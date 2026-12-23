@@ -44,9 +44,7 @@ void CSkeletonX::_Copy		(CSkeletonX *B)
 	RMS_boneid				= B->RMS_boneid;
 	RMS_bonecount			= B->RMS_bonecount;
 
-#if defined(USE_DX10) || defined(USE_DX11)
 	m_Indices				= B->m_Indices;
-#endif	//	USE_DX10
 }
 //////////////////////////////////////////////////////////////////////
 void CSkeletonX::_Render	(ref_geom& hGeom, u32 vCount, u32 iOffset, u32 pCount)
@@ -173,10 +171,6 @@ void CSkeletonX::_Load	(const char* N, IReader *data, u32& dwVertCount)
 	//	Igor: some shaders in r1 need more free constant registers
 	u16			hw_bones_cnt		= u16((HW.Caps.geometry.dwRegisters-22-3)/3);
 
-	#if RENDER == R_R1
-		if ( ps_r1_SoftwareSkinning == 1 )
-			hw_bones_cnt = 0;
-	#endif // RENDER == R_R1
 
 	u16			sw_bones_cnt		= 0;
 
@@ -537,7 +531,6 @@ void CSkeletonX::_FillVerticesSoft2W(const Fmatrix& view, CSkeletonWallmark& wm,
 	}
 }
 
-#if defined(USE_DX10) || defined(USE_DX11)
 void CSkeletonX::_DuplicateIndices(const char* N, IReader *data)
 {
 	//	We will have trouble with container since don't know were to take readable indices
@@ -551,4 +544,3 @@ void CSkeletonX::_DuplicateIndices(const char* N, IReader *data)
 	u32 crc					= crc32( data->pointer(), size);
 	m_Indices.create		( crc, iCount, (u16*)data->pointer());
 }
-#endif	//	USE_DX10
