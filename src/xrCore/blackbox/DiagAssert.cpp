@@ -525,7 +525,7 @@ static DWORD ConvertAddress ( DWORD dwAddr , LPTSTR szOutBuff )
     }
 
     // Get the function.
-    DWORD dwDisp ;
+    DWORD_PTR dwDisp = 0 ;
     if ( 0 != g_cSym.SymGetSymFromAddr ( dwAddr , &dwDisp , pIHS ) )
     {
         if ( 0 == dwDisp )

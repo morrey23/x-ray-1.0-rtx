@@ -12,7 +12,11 @@ void BuildStackTrace (struct _EXCEPTION_POINTERS *g_BlackBoxUIExPtrs)
 	for (int i = 0; i != MAX_STACK_TRACE; ++i)
 		FillMemory(g_stackTrace[i], 4096, 0);
 
-	const TCHAR* traceDump = GetFirstStackTraceString(GSTSO_MODULE | GSTSO_SYMBOL | GSTSO_SRCLINE, g_BlackBoxUIExPtrs);
+	// the walk changes the context on x64, so it works on a copy
+	CONTEXT					context = *g_BlackBoxUIExPtrs->ContextRecord;
+	EXCEPTION_POINTERS		ex_ptrs = { g_BlackBoxUIExPtrs->ExceptionRecord, &context };
+
+	const TCHAR* traceDump = GetFirstStackTraceString(GSTSO_MODULE | GSTSO_SYMBOL | GSTSO_SRCLINE, &ex_ptrs);
 	g_stackTraceCount = 0;
 
 	int incr = 85;
@@ -33,7 +37,7 @@ void BuildStackTrace (struct _EXCEPTION_POINTERS *g_BlackBoxUIExPtrs)
 		g_stackTraceCount++;
 
 		incr += 2;
-		traceDump = GetNextStackTraceString(GSTSO_MODULE | GSTSO_SYMBOL | GSTSO_SRCLINE, g_BlackBoxUIExPtrs);
+		traceDump = GetNextStackTraceString(GSTSO_MODULE | GSTSO_SYMBOL | GSTSO_SRCLINE, &ex_ptrs);
 	}
 }
 
@@ -74,6 +78,9 @@ void BuildStackTrace	()
     DWORD                   *ESP = &context.Esp;
 #endif // _EDITOR
 
+#ifdef _M_AMD64
+	RtlCaptureContext		(&context);
+#else // _M_AMD64
 	if (!GetThreadContext(GetCurrentThread(),&context))
 		return;
 
@@ -85,6 +92,7 @@ void BuildStackTrace	()
 	__asm					mov EBP, ebp
 	__asm					mov ESP, esp
 #endif // _EDITOR
+#endif // _M_AMD64
 
 	EXCEPTION_POINTERS		ex_ptrs;
 	ex_ptrs.ContextRecord	= &context;

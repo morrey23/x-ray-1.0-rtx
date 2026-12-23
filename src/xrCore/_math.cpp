@@ -22,27 +22,21 @@ u16			getFPUsw()		{ return 0;	}
 namespace	FPU 
 {
 	XRCORE_API void 	m24		(void)	{
-		_control87	( _PC_24,   MCW_PC );
 		_control87	( _RC_CHOP, MCW_RC );
 	}
 	XRCORE_API void 	m24r	(void)	{
-		_control87	( _PC_24,   MCW_PC );
 		_control87	( _RC_NEAR, MCW_RC );
 	}
 	XRCORE_API void 	m53		(void)	{
-		_control87	( _PC_53,   MCW_PC );
 		_control87	( _RC_CHOP, MCW_RC );
 	}
 	XRCORE_API void 	m53r	(void)	{
-		_control87	( _PC_53,   MCW_PC );
 		_control87	( _RC_NEAR, MCW_RC );
 	}
 	XRCORE_API void 	m64		(void)	{
-		_control87	( _PC_64,   MCW_PC );
 		_control87	( _RC_CHOP, MCW_RC );
 	}
 	XRCORE_API void 	m64r	(void)	{
-		_control87	( _PC_64,   MCW_PC );
 		_control87	( _RC_NEAR, MCW_RC );
 	}
 
@@ -200,7 +194,9 @@ namespace CPU
 		clk_per_milisec	=	clk_per_second/1000;
 		clk_per_microsec	=	clk_per_milisec/1000;
 
+#ifndef _M_AMD64
 		_control87	( _PC_64,   MCW_PC );
+#endif
 //		_control87	( _RC_CHOP, MCW_RC );
 		double a,b;
 		a = 1;		b = double(clk_per_second);
@@ -302,7 +298,7 @@ void	thread_name	(const char* name)
 	tn.dwFlags		= 0;
 	__try
 	{
-		RaiseException(0x406D1388,0,sizeof(tn)/sizeof(DWORD),(DWORD*)&tn);
+		RaiseException(0x406D1388,0,sizeof(tn)/sizeof(ULONG_PTR),(ULONG_PTR*)&tn);
 	}
 	__except(EXCEPTION_CONTINUE_EXECUTION)
 	{

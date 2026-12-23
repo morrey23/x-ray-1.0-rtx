@@ -74,7 +74,7 @@ LPCTSTR __stdcall
 
 // The internal SymGetLineFromAddr function
 BOOL InternalSymGetLineFromAddr ( IN  HANDLE          hProcess        ,
-                                  IN  DWORD           dwAddr          ,
+                                  IN  DWORD_PTR           dwAddr          ,
                                   OUT PDWORD          pdwDisplacement ,
                                   OUT PIMAGEHLP_LINE  Line            );
 
@@ -301,7 +301,7 @@ LONG __stdcall CrashHandlerExceptionFilter (EXCEPTION_POINTERS* pExPtrs)
             else
             {
                 HINSTANCE hBaseAddr = (HINSTANCE)
-                      SymGetModuleBase((HANDLE)GetCurrentProcessId ( ) ,
+                      SymGetModuleBase(GetCurrentProcess ( ) ,
                                        (DWORD)pExPtrs->
                                             ExceptionRecord->
                                                       ExceptionAddress);
@@ -415,8 +415,8 @@ LPCTSTR __stdcall GetFaultReason ( EXCEPTION_POINTERS * pExPtrs )
         iCurr += wsprintf ( g_szBuff + iCurr , _T ( " in module " ) ) ;
 
         dwTemp =
-            SymGetModuleBase ( (HANDLE)GetCurrentProcessId ( ) ,
-                               (DWORD)pExPtrs->ExceptionRecord->
+            SymGetModuleBase ( GetCurrentProcess ( ) ,
+                               (DWORD_PTR)pExPtrs->ExceptionRecord->
                                                     ExceptionAddress ) ;
         ASSERT ( NULL != dwTemp ) ;
 
@@ -434,7 +434,7 @@ LPCTSTR __stdcall GetFaultReason ( EXCEPTION_POINTERS * pExPtrs )
 
     #ifdef _WIN64
         iCurr += wsprintf ( g_szBuff + iCurr    ,
-                            _T ( " at %016X" )   ,
+                            _T ( " at %016IX" )   ,
                             pExPtrs->ExceptionRecord->ExceptionAddress);
     #else
         iCurr += wsprintf ( g_szBuff + iCurr                ,
@@ -451,10 +451,10 @@ LPCTSTR __stdcall GetFaultReason ( EXCEPTION_POINTERS * pExPtrs )
         pSym->SizeOfStruct = sizeof ( IMAGEHLP_SYMBOL ) ;
         pSym->MaxNameLength = SYM_BUFF_SIZE - sizeof ( IMAGEHLP_SYMBOL);
 
-        DWORD dwDisp ;
+        DWORD_PTR dwDisp = 0 ;
         if ( TRUE ==
-              SymGetSymFromAddr ( (HANDLE)GetCurrentProcessId ( )     ,
-                                  (DWORD)pExPtrs->ExceptionRecord->
+              SymGetSymFromAddr ( GetCurrentProcess ( )     ,
+                                  (DWORD_PTR)pExPtrs->ExceptionRecord->
                                                      ExceptionAddress ,
                                   &dwDisp                             ,
                                   pSym                                ))
@@ -513,7 +513,7 @@ LPCTSTR __stdcall GetFaultReason ( EXCEPTION_POINTERS * pExPtrs )
                                           (DWORD)pExPtrs->
                                                     ExceptionRecord->
                                                       ExceptionAddress ,
-                                          &dwDisp                      ,
+                                          (PDWORD)&dwDisp                      ,
                                           &g_stLine                   ))
         {
             iCurr += wsprintf ( g_szBuff + iCurr , _T ( ", " ) ) ;
@@ -611,6 +611,13 @@ LPCTSTR  __stdcall
     g_stFrame.AddrStack.Mode      = AddrModeFlat                ;
     g_stFrame.AddrFrame.Offset    = pExPtrs->ContextRecord->Ebp ;
     g_stFrame.AddrFrame.Mode      = AddrModeFlat                ;
+    #elif defined(_M_AMD64)
+    g_stFrame.AddrPC.Offset       = pExPtrs->ContextRecord->Rip ;
+    g_stFrame.AddrPC.Mode         = AddrModeFlat                ;
+    g_stFrame.AddrStack.Offset    = pExPtrs->ContextRecord->Rsp ;
+    g_stFrame.AddrStack.Mode      = AddrModeFlat                ;
+    g_stFrame.AddrFrame.Offset    = pExPtrs->ContextRecord->Rbp ;
+    g_stFrame.AddrFrame.Mode      = AddrModeFlat                ;
     #else
     g_stFrame.AddrPC.Offset       = (DWORD)pExPtrs->ContextRecord->Fir ;
     g_stFrame.AddrPC.Mode         = AddrModeFlat ;
@@ -644,11 +651,15 @@ BOOL __stdcall CH_ReadProcessMemory ( HANDLE                      ,
                                       DWORD   nSize               ,
                                       LPDWORD lpNumberOfBytesRead  )
 {
-    return ( ReadProcessMemory ( GetCurrentProcess ( ) ,
+    SIZE_T nRead = 0 ;
+    BOOL bRet = ReadProcessMemory ( GetCurrentProcess ( ) ,
                                  lpBaseAddress         ,
                                  lpBuffer              ,
                                  nSize                 ,
-                                 lpNumberOfBytesRead    ) ) ;
+                                 &nRead ) ;
+    if ( lpNumberOfBytesRead )
+        *lpNumberOfBytesRead = (DWORD)nRead ;
+    return ( bRet ) ;
 }
 
 // The internal function that does all the stack walking
@@ -673,7 +684,7 @@ LPCTSTR __stdcall
     DWORD dwTemp ;
     // The module base address. I look this up right after the stack
     // walk to ensure that the module is valid.
-    DWORD dwModBase ;
+    DWORD_PTR dwModBase ;
 
     __try
     {
@@ -681,14 +692,14 @@ LPCTSTR __stdcall
         InitSymEng ( ) ;
 
 #ifdef _WIN64
-#define CH_MACHINE IMAGE_FILE_MACHINE_IA64
+#define CH_MACHINE IMAGE_FILE_MACHINE_AMD64
 #else
 #define CH_MACHINE IMAGE_FILE_MACHINE_I386
 #endif
         // Note:  If the source file and line number functions are used,
         //        StackWalk can cause an access violation.
         BOOL bSWRet = StackWalk ( CH_MACHINE                        ,
-                                  (HANDLE)GetCurrentProcessId ( )   ,
+                                  GetCurrentProcess ( )   ,
                                   GetCurrentThread ( )              ,
                                   &g_stFrame                        ,
                                   pExPtrs->ContextRecord            ,
@@ -708,7 +719,7 @@ LPCTSTR __stdcall
         // by StackWalk really exists. I've seen cases in which
         // StackWalk returns TRUE but the address doesn't belong to
         // a module in the process.
-        dwModBase = SymGetModuleBase ( (HANDLE)GetCurrentProcessId ( ),
+        dwModBase = SymGetModuleBase ( GetCurrentProcess ( ),
                                         g_stFrame.AddrPC.Offset       );
         if ( 0 == dwModBase )
         {
@@ -721,7 +732,7 @@ LPCTSTR __stdcall
         // At a minimum, put in the address.
 #ifdef _WIN64
         iCurr += wsprintf ( g_szBuff + iCurr        ,
-                            _T ( "0x%016X" )         ,
+                            _T ( "0x%016IX" )         ,
                             g_stFrame.AddrPC.Offset  ) ;
 #else
         iCurr += wsprintf ( g_szBuff + iCurr              ,
@@ -754,7 +765,7 @@ LPCTSTR __stdcall
         }
 
         ASSERT ( iCurr < ( BUFF_SIZE - MAX_PATH ) ) ;
-        DWORD dwDisp ;
+        DWORD_PTR dwDisp = 0 ;
 
         // Output the symbol name?
         if ( GSTSO_SYMBOL == ( dwOpts & GSTSO_SYMBOL ) )
@@ -768,7 +779,7 @@ LPCTSTR __stdcall
                                   sizeof ( IMAGEHLP_SYMBOL ) ;
 
             if ( TRUE ==
-                  SymGetSymFromAddr ( (HANDLE)GetCurrentProcessId ( ) ,
+                  SymGetSymFromAddr ( GetCurrentProcess ( ) ,
                                       g_stFrame.AddrPC.Offset         ,
                                       &dwDisp                         ,
                                       pSym                            ))
@@ -826,7 +837,7 @@ LPCTSTR __stdcall
                    InternalSymGetLineFromAddr ( (HANDLE)
                                                   GetCurrentProcessId(),
                                                 g_stFrame.AddrPC.Offset,
-                                                &dwDisp                ,
+                                                (PDWORD)&dwDisp                ,
                                                 &g_stLine             ))
             {
                 iCurr += wsprintf ( g_szBuff + iCurr , _T ( ", " ) ) ;
@@ -1114,7 +1125,7 @@ LPCTSTR ConvertSimpleException ( DWORD dwExcept )
 }
 
 BOOL InternalSymGetLineFromAddr ( IN  HANDLE          hProcess        ,
-                                  IN  DWORD           dwAddr          ,
+                                  IN  DWORD_PTR           dwAddr          ,
                                   OUT PDWORD          pdwDisplacement ,
                                   OUT PIMAGEHLP_LINE  Line            )
 {
@@ -1172,7 +1183,7 @@ void InitSymEng ( void )
 
         // Force the invade process flag no matter what operating system
         // I'm on.
-        HANDLE hPID = (HANDLE)GetCurrentProcessId ( ) ;
+        HANDLE hPID = GetCurrentProcess ( ) ;
         VERIFY ( BSUSymInitialize ( (DWORD)hPID ,
                                     hPID        ,
                                     g_application_path,
@@ -1186,7 +1197,7 @@ void CleanupSymEng ( void )
 {
     if ( TRUE == g_bSymEngInit )
     {
-        VERIFY ( SymCleanup ( (HANDLE)GetCurrentProcessId ( ) ) ) ;
+        VERIFY ( SymCleanup ( GetCurrentProcess ( ) ) ) ;
         g_bSymEngInit = FALSE ;
     }
 }

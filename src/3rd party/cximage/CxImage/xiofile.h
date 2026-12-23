@@ -10,7 +10,7 @@ public:
 	CxIOFile(FILE* fp = NULL)
 	{
 		m_fp = fp;
-		m    oseFile = (bool)(fp==0);
+		m_bCloseFile = (bool)(fp==0);
 	}
 
 	~CxIOFile()
@@ -25,7 +25,7 @@ public:
 		m_fp = _tfopen(filename, mode);
 		if (!m_fp) return false;
 
-		m    oseFile = true;
+		m_bCloseFile = true;
 
 		return true;
 	}
@@ -33,7 +33,7 @@ public:
 	virtual bool Close()
 	{
 		int iErr = 0;
-		if ( (m_fp) && (m    oseFile) ){ 
+		if ( (m_fp) && (m_bCloseFile) ){ 
 			iErr = fclose(m_fp);
 			m_fp = NULL;
 		}
@@ -119,7 +119,7 @@ public:
 //////////////////////////////////////////////////////////
 protected:
 	FILE *m_fp;
-	bool m    oseFile;
+	bool m_bCloseFile;
 	};
 
 #endif

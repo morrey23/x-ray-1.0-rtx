@@ -63,7 +63,8 @@
 #include <stdarg.h>
 #include <math.h>
 #include <string.h>
-#include <typeinfo.h>
+#include <typeinfo>
+#include <functional>
 //#include <process.h>
 
 #ifndef DEBUG

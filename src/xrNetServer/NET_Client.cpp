@@ -8,7 +8,6 @@
 #pragma warning(push)
 #pragma warning(disable:4995)
 #include <malloc.h>
-#include "dxerr.h"
 //#pragma warning(pop)
 
 static	INetLog* pClNetLog = NULL; 
@@ -367,7 +366,6 @@ BOOL IPureClient::Connect	(LPCSTR options)
 		//---------------------------	
 		if (CoCreateInstanceRes != S_OK)
 		{
-			DXTRACE_ERR(tmp, CoCreateInstanceRes );
 			CHK_DX(CoCreateInstanceRes );
 		}	
 		//---------------------------
@@ -554,7 +552,6 @@ BOOL IPureClient::Connect	(LPCSTR options)
 
 					//				const char* x = DXGetErrorString9(res);
 					string1024 tmp = "";
-					DXTRACE_ERR(tmp, res);
 #endif				
 					c_port++;
 				}
@@ -604,7 +601,6 @@ BOOL IPureClient::Connect	(LPCSTR options)
 #ifdef DEBUG	
 			//		const char* x = DXGetErrorString9(res);
 			string1024 tmp = "";
-			DXTRACE_ERR(tmp, res);
 #endif
 			switch (res)
 			{
@@ -774,7 +770,6 @@ HRESULT	IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
 					if (pMsg->hResultCode != S_OK)
 					{
 						string1024 tmp="";
-						DXTRACE_ERR(tmp, pMsg->hResultCode);
 					}					
 #endif
 					if (pMsg->dwApplicationReplyDataSize)
@@ -867,7 +862,6 @@ void	IPureClient::SendTo_LL(void* data, u32 size, u32 dwFlags, u32 dwTimeout)
 		Msg	("! ERROR: Failed to send net-packet, reason: %s",::Debug.error2string(hr));
 //		const char* x = DXGetErrorString9(hr);
 		string1024 tmp="";
-		DXTRACE_ERR(tmp, hr);
 	}
 
 //	UpdateStatistic();

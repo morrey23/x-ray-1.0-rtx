@@ -4,8 +4,6 @@
 #include "xrdebug.h"
 #include "os_clipboard.h"
 
-#include "DxErr.h"
-
 #pragma warning(push)
 #pragma warning(disable:4995)
 #include <malloc.h>
@@ -24,19 +22,13 @@ extern bool shared_str_initialized;
     #   define USE_BUG_TRAP
 #else
  //   #   define USE_BUG_TRAP
-    #	define DEBUG_INVOKE	__asm int 3
+    #	define DEBUG_INVOKE	DebugBreak()
         static BOOL			bException	= FALSE;
 #endif
 
 #ifndef USE_BUG_TRAP
 #	include <exception>
 #endif // #ifndef USE_BUG_TRAP
-
-#ifndef _M_AMD64
-#	ifndef __BORLANDC__
-#		pragma comment(lib,"DxErr.lib")
-#	endif
-#endif
 
 #include <dbghelp.h>						// MiniDump flags
 
@@ -254,10 +246,6 @@ LPCSTR xrDebug::error2string	(long code)
 	LPCSTR				result	= 0;
 	static	string1024	desc_storage;
 
-#ifdef _M_AMD64
-#else
-	result				= DXGetErrorDescription	(code);
-#endif
 	if (0==result) 
 	{
 		FormatMessage	(FORMAT_MESSAGE_FROM_SYSTEM,0,code,0,desc_storage,sizeof(desc_storage)-1,0);
