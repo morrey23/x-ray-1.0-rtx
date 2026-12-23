@@ -9,7 +9,7 @@
 #include <dxgi1_2.h>
 
 // built from the .hlsl files beside this one
-#include "copy_depth.h"
+#include "copy_surface.h"
 #include "skinning.h"
 #include "sun_rays.h"
 #include "sun_rays_more.h"
@@ -23,12 +23,15 @@
 #include "bounce_filter.h"
 #include "bounce_filter_back.h"
 #include "bounce_spread.h"
+#include "mirror_rays.h"
+#include "mirror_gather.h"
 
 #pragma comment(lib, "d3d12.lib")
 
 #define r5_RT_ray_shadow	"$user$ray_shadow"
 #define r5_RT_ray_lights	"$user$ray_lights"
 #define r5_RT_ray_bounce	"$user$ray_bounce"
+#define r5_RT_ray_mirror	"$user$ray_mirror"
 
 // Logs what failed and leaves the calling function with false.
 #define CHECK_RAYS(expression)																\
@@ -84,7 +87,12 @@ struct CRayTracer::SBounce
 	Fvector				ground;
 	float				lumscale;
 	u32					sky		[4];
+	Fvector				fog;
+	float				fog_near;
+	Fvector				ambient;
+	float				fog_far;
 	SLamp				lamps	[MAX_LAMPS];
+	Fvector4			models	[MAX_MODELS];
 };
 
 static D3D12_RESOURCE_BARRIER GetTransition(ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after)
@@ -168,6 +176,7 @@ CRayTracer::CRayTracer()
 	m_height			= 0;
 	m_frame				= 0;
 	m_scene_frame		= u32(-1);
+	m_bounce_frame		= u32(-1);
 	m_history_frame		= u32(-1);
 	m_history_view.identity	();
 	m_history_eye.set	(0.f, 0.f, 0.f);
@@ -179,6 +188,7 @@ void CRayTracer::Create()
 	m_shadow_texture.create	(r5_RT_ray_shadow);
 	m_lights_texture.create	(r5_RT_ray_lights);
 	m_bounce_texture.create	(r5_RT_ray_bounce);
+	m_mirror_texture.create	(r5_RT_ray_mirror);
 
 	if (RImplementation.o.dx10_msaa) {
 		Msg				("! rays: not with MSAA, the shadow maps stay");
@@ -200,10 +210,19 @@ void CRayTracer::Destroy()
 		m_lights_texture->surface_set	(NULL);
 	if (m_bounce_texture)
 		m_bounce_texture->surface_set	(NULL);
+	if (m_mirror_texture)
+		m_mirror_texture->surface_set	(NULL);
 	m_shadow_texture.destroy	();
 	m_lights_texture.destroy	();
 	m_bounce_texture.destroy	();
-	m_copy_depth.Reset	();
+	m_mirror_texture.destroy	();
+	m_copy_surfaces.Reset	();
+	m_copy_params.Reset	();
+	m_surface11.Reset	();
+	m_surface.Reset		();
+	m_mirror11.Reset	();
+	m_mirror.Reset		();
+	m_seen.Reset		();
 	m_shadow11.Reset	();
 	m_depth11.Reset		();
 	m_lights.Reset		();
@@ -213,6 +232,7 @@ void CRayTracer::Destroy()
 		m_gathered[i].Reset	();
 		m_history[i].Reset	();
 		m_history_distance[i].Reset	();
+		m_mirror_history[i].Reset	();
 	}
 	m_shadow.Reset		();
 	m_depth.Reset		();
@@ -276,6 +296,8 @@ bool CRayTracer::CreateDevice()
 		{ g_bounce_filter,	sizeof(g_bounce_filter) },
 		{ g_bounce_filter_back,	sizeof(g_bounce_filter_back) },
 		{ g_bounce_spread,	sizeof(g_bounce_spread) },
+		{ g_mirror_rays,	sizeof(g_mirror_rays) },
+		{ g_mirror_gather,	sizeof(g_mirror_gather) },
 	};
 	for (u32 i = 0; i < PASSES; ++i) {
 		D3D12_COMPUTE_PIPELINE_STATE_DESC	pipeline = {};
@@ -308,7 +330,9 @@ bool CRayTracer::CreateDevice()
 	const HRESULT		opened	= device11->OpenSharedFence(handle, IID_PPV_ARGS(&m_fence11));
 	CloseHandle			(handle);
 	CHECK_RAYS			(opened);
-	CHECK_RAYS			(HW.pDevice->CreateComputeShader(g_copy_depth, sizeof(g_copy_depth), NULL, &m_copy_depth));
+	CHECK_RAYS			(HW.pDevice->CreateComputeShader(g_copy_surface, sizeof(g_copy_surface), NULL, &m_copy_surfaces));
+	const CD3D11_BUFFER_DESC	params	(sizeof(Fvector4) * 3, D3D11_BIND_CONSTANT_BUFFER);
+	CHECK_RAYS			(HW.pDevice->CreateBuffer(&params, NULL, &m_copy_params));
 
 	Msg					("* rays: DXR tier %d.%d", options.RaytracingTier / 10, options.RaytracingTier % 10);
 	return				true;
@@ -330,11 +354,11 @@ bool CRayTracer::CreateTargets()
 	desc.BindFlags		= D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS | D3D11_BIND_RENDER_TARGET;
 	desc.MiscFlags		= D3D11_RESOURCE_MISC_SHARED_NTHANDLE | D3D11_RESOURCE_MISC_SHARED;
 
-	ComPtr<ID3D11Texture2D>	textures[4];
-	ComPtr<ID3D12Resource>*	shared[4]	= { &m_depth, &m_shadow, &m_lights, &m_bounce };
-	const DXGI_FORMAT		formats[4]	= { DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT };
-	const u32				layers[4]	= { 1, 1, MAX_LIGHTS, 1 };
-	for (u32 i = 0; i < 4; ++i) {
+	ComPtr<ID3D11Texture2D>	textures[6];
+	ComPtr<ID3D12Resource>*	shared[6]	= { &m_depth, &m_shadow, &m_lights, &m_bounce, &m_mirror, &m_surface };
+	const DXGI_FORMAT		formats[6]	= { DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT };
+	const u32				layers[6]	= { 1, 1, MAX_LIGHTS, 1, 1, 1 };
+	for (u32 i = 0; i < 6; ++i) {
 		desc.Format		= formats[i];
 		desc.ArraySize	= layers[i];
 		CHECK_RAYS		(HW.pDevice->CreateTexture2D(&desc, NULL, &textures[i]));
@@ -352,6 +376,9 @@ bool CRayTracer::CreateTargets()
 	m_lights_texture->surface_set	(textures[2].Get());
 	CHECK_RAYS			(HW.pDevice->CreateRenderTargetView(textures[3].Get(), NULL, m_bounce11.ReleaseAndGetAddressOf()));
 	m_bounce_texture->surface_set	(textures[3].Get());
+	CHECK_RAYS			(HW.pDevice->CreateRenderTargetView(textures[4].Get(), NULL, m_mirror11.ReleaseAndGetAddressOf()));
+	m_mirror_texture->surface_set	(textures[4].Get());
+	CHECK_RAYS			(HW.pDevice->CreateUnorderedAccessView(textures[5].Get(), NULL, m_surface11.ReleaseAndGetAddressOf()));
 
 	D3D12_HEAP_PROPERTIES	heap = {};
 	heap.Type			= D3D12_HEAP_TYPE_DEFAULT;
@@ -361,13 +388,23 @@ bool CRayTracer::CreateTargets()
 	between.MipLevels	= 1;
 	between.SampleDesc.Count	= 1;
 	between.Flags		= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-	ComPtr<ID3D12Resource>*	pairs[4]	= { m_between, m_gathered, m_history, m_history_distance };
-	const DXGI_FORMAT		pair_formats[4]	= { DXGI_FORMAT_R16G16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R32_FLOAT };
-	for (u32 i = 0; i < 8; ++i) {
-		between.Width	= Device.dwWidth / (i < 2 ? 1 : 2);
-		between.Height	= Device.dwHeight / (i < 2 ? 1 : 2);
-		between.Format	= pair_formats[i / 2];
-		CHECK_RAYS		(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &between, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, NULL, IID_PPV_ARGS(pairs[i / 2][i % 2].ReleaseAndGetAddressOf())));
+	struct {
+		ComPtr<ID3D12Resource>*	texture;
+		DXGI_FORMAT				format;
+		u32						part;		// of the size of the frame
+	}					inner[11]	= {
+		{ &m_between[0],			DXGI_FORMAT_R16G16_FLOAT, 1 },			{ &m_between[1],			DXGI_FORMAT_R16G16_FLOAT, 1 },
+		{ &m_gathered[0],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },	{ &m_gathered[1],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },
+		{ &m_history[0],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },	{ &m_history[1],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },
+		{ &m_history_distance[0],	DXGI_FORMAT_R32_FLOAT, 2 },				{ &m_history_distance[1],	DXGI_FORMAT_R32_FLOAT, 2 },
+		{ &m_mirror_history[0],		DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },	{ &m_mirror_history[1],		DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },
+		{ &m_seen,					DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },
+	};
+	for (u32 i = 0; i < 11; ++i) {
+		between.Width	= Device.dwWidth / inner[i].part;
+		between.Height	= Device.dwHeight / inner[i].part;
+		between.Format	= inner[i].format;
+		CHECK_RAYS		(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &between, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, NULL, IID_PPV_ARGS(inner[i].texture->ReleaseAndGetAddressOf())));
 	}
 	m_history_frame		= u32(-1);
 
@@ -383,11 +420,13 @@ bool CRayTracer::CreateTargets()
 
 	// for the bounce twice: what one frame writes as its history is read by the next one
 	for (u32 now = 0; now < 2; ++now) {
-		ID3D12Resource*	bounce_read[4]		= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[1 - now].Get(), m_history_distance[1 - now].Get() };
-		ID3D12Resource*	bounce_written[5]	= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get() };
-		for (u32 i = 0; i < 4; ++i, descriptor.ptr += step)
+		ID3D12Resource*	bounce_read[7]		= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[1 - now].Get(), m_history_distance[1 - now].Get(),
+												m_surface.Get(), m_seen.Get(), m_mirror_history[1 - now].Get() };
+		ID3D12Resource*	bounce_written[8]	= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(),
+												m_seen.Get(), m_mirror_history[now].Get(), m_mirror.Get() };
+		for (u32 i = 0; i < 7; ++i, descriptor.ptr += step)
 			m_device->CreateShaderResourceView	(bounce_read[i], NULL, descriptor);
-		for (u32 i = 0; i < 5; ++i, descriptor.ptr += step)
+		for (u32 i = 0; i < 8; ++i, descriptor.ptr += step)
 			m_device->CreateUnorderedAccessView	(bounce_written[i], NULL, NULL, descriptor);
 	}
 
@@ -1094,7 +1133,8 @@ void CRayTracer::AddModel(dxRender_Visual* visual, const Fmatrix& transform)
 		if (_abs(place.i.dotproduct(Fvector().crossproduct(place.j, place.k))) < EPS)
 			return;		// a hidden bone is shrunk to a point
 		m_instances.push_back	(GetInstance(model.structure.Get(), place));
-		m_instances.back().InstanceID	= MODEL;
+		m_instances.back().InstanceID	= MODEL + m_rigid_albedos.size();
+		m_rigid_albedos.push_back	(m_albedos[GetColor(visual, m_frames[m_frame % FRAMES].temporary)]);
 	} else {
 		const SBentModel	bent	= { &model, m_bones.size() , m_bent_count };
 		for (u32 i = 0; i < skeleton->RMS_bonecount; ++i) {
@@ -1104,6 +1144,7 @@ void CRayTracer::AddModel(dxRender_Visual* visual, const Fmatrix& transform)
 			m_bones.push_back	(Fvector4().set(place._13, place._23, place._33, place._43));
 		}
 		m_bent.push_back	(bent);
+		m_bent_albedos.push_back	(m_albedos[GetColor(visual, m_frames[m_frame % FRAMES].temporary)]);
 		m_bent_count		+= model.vertex_count;
 	}
 	visual->m_bRayTraced	= true;
@@ -1117,8 +1158,14 @@ void CRayTracer::ReleaseModels()
 	m_taken.clear		();
 	m_instances.resize	(m_static_instances);
 	m_bent.clear		();
+	m_rigid_albedos.clear	();
+	m_bent_albedos.clear	();
 	m_bones.clear		();
 	m_bent_count		= 0;
+
+	// for the next frame this one is the last
+	m_history_view		= Device.mFullTransform;
+	m_history_eye		= Device.vCameraPosition;
 }
 
 // Every object whose shadow may reach the picture: the sun, if there is one, throws it there, or a lamp in the picture shines on it.
@@ -1199,7 +1246,7 @@ bool CRayTracer::BuildModels()
 		if (!BuildStructure(inputs, frame.temporary, m_bent_structure))
 			return		false;
 		m_instances.push_back	(GetInstance(m_bent_structure.resource.Get(), Fidentity));
-		m_instances.back().InstanceID	= MODEL;
+		m_instances.back().InstanceID	= MODEL + m_rigid_albedos.size();
 	}
 
 	if (!FillUpload(&m_instances.front(), m_instances.size() * sizeof(m_instances.front()), frame.temporary, frame.instances))
@@ -1234,7 +1281,12 @@ bool CRayTracer::IsBounceEnabled() const
 	return				m_static_instances && ps_r2_ls_flags_ext.test(R2FLAGEXT_BOUNCE_RAYS);
 }
 
-void CRayTracer::CopyDepth()
+bool CRayTracer::IsMirrorEnabled() const
+{
+	return				m_static_instances && ps_r2_ls_flags_ext.test(R2FLAGEXT_MIRROR_RAYS);
+}
+
+void CRayTracer::CopySurfaces()
 {
 	// the depth buffer cannot be read while it is bound
 	RCache.set_RT		(NULL, 0);
@@ -1243,22 +1295,36 @@ void CRayTracer::CopyDepth()
 	RCache.set_ZB		(NULL);
 	HW.pContext->OMSetRenderTargets	(0, NULL, NULL);
 
-	ComPtr<ID3D11ComputeShader>			shader;
-	ComPtr<ID3D11ShaderResourceView>	texture;
+	ComPtr<ID3D11ComputeShader>	shader;
+	ID3D11ShaderResourceView*	textures[3]	= { NULL, NULL, NULL };
+	ComPtr<ID3D11Buffer>		constants;
 	HW.pContext->CSGetShader			(&shader, NULL, NULL);
-	HW.pContext->CSGetShaderResources	(0, 1, &texture);
+	HW.pContext->CSGetShaderResources	(0, 3, textures);
+	HW.pContext->CSGetConstantBuffers	(0, 1, &constants);
 
-	ID3D11UnorderedAccessView*			target	= m_depth11.Get();
-	HW.pContext->CSSetShader			(m_copy_depth.Get(), NULL, 0);
-	HW.pContext->CSSetShaderResources	(0, 1, &HW.pBaseZBSRView);
-	HW.pContext->CSSetUnorderedAccessViews	(0, 1, &target, NULL);
+	Fmatrix				world;
+	world.invert		(Device.mView);
+	const Fvector4		rows[3]		= {
+		Fvector4().set(world._11, world._21, world._31, 0.f), Fvector4().set(world._12, world._22, world._32, 0.f), Fvector4().set(world._13, world._23, world._33, 0.f)
+	};
+	CRenderTarget&		target		= *RImplementation.Target;
+	ID3D11ShaderResourceView*	from[3]		= { HW.pBaseZBSRView, target.rt_Position->pTexture->get_SRView(), target.rt_Color->pTexture->get_SRView() };
+	ID3D11UnorderedAccessView*	to[2]		= { m_depth11.Get(), m_surface11.Get() };
+	HW.pContext->UpdateSubresource		(m_copy_params.Get(), 0, NULL, rows, 0, 0);
+	HW.pContext->CSSetShader			(m_copy_surfaces.Get(), NULL, 0);
+	HW.pContext->CSSetConstantBuffers	(0, 1, m_copy_params.GetAddressOf());
+	HW.pContext->CSSetShaderResources	(0, 3, from);
+	HW.pContext->CSSetUnorderedAccessViews	(0, 2, to, NULL);
 	HW.pContext->Dispatch				((m_width + 7) / 8, (m_height + 7) / 8, 1);
 
 	// the renderer remembers what it has bound, give it back
-	target				= NULL;
-	HW.pContext->CSSetUnorderedAccessViews	(0, 1, &target, NULL);
-	HW.pContext->CSSetShaderResources	(0, 1, texture.GetAddressOf());
+	to[0]				= to[1]	= NULL;
+	HW.pContext->CSSetUnorderedAccessViews	(0, 2, to, NULL);
+	HW.pContext->CSSetShaderResources	(0, 3, textures);
+	HW.pContext->CSSetConstantBuffers	(0, 1, constants.GetAddressOf());
 	HW.pContext->CSSetShader			(shader.Get(), NULL, 0);
+	for (u32 i = 0; i < 3; ++i)
+		_RELEASE		(textures[i]);
 }
 
 // Opens the list for a pass and binds what all of them read. The first pass in a frame also builds the scene and brings the depth.
@@ -1288,7 +1354,7 @@ bool CRayTracer::BeginPass(const Fvector* sun_direction)
 		EndTime			();
 
 		// DX12 waits here for all that DX11 did before, also for its last use of the shadows
-		CopyDepth		();
+		CopySurfaces	();
 		m_context11->Signal	(m_fence11.Get(), ++m_fence_value);
 		HW.pContext->Flush	();
 		m_queue->Wait	(m_fence.Get(), m_fence_value);
@@ -1311,16 +1377,22 @@ bool CRayTracer::BeginPass(const Fvector* sun_direction)
 	views.ptr			+= (FIRST_COLOR - FIRST_SKY) * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	m_list->SetComputeRootDescriptorTable		(10, views);
 
-	const D3D12_RESOURCE_BARRIER	readable	= GetTransition(m_depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-	m_list->ResourceBarrier			(1, &readable);
+	const D3D12_RESOURCE_BARRIER	readable[2]	= {
+		GetTransition(m_depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+		GetTransition(m_surface.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+	};
+	m_list->ResourceBarrier			(2, readable);
 	return				true;
 }
 
 // Sends the list off; DX11 goes on when it is done.
 void CRayTracer::EndPass()
 {
-	const D3D12_RESOURCE_BARRIER	idle	= GetTransition(m_depth.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
-	m_list->ResourceBarrier	(1, &idle);
+	const D3D12_RESOURCE_BARRIER	idle[2]	= {
+		GetTransition(m_depth.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON),
+		GetTransition(m_surface.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON),
+	};
+	m_list->ResourceBarrier	(2, idle);
 	m_list->Close		();
 
 	ID3D12CommandList*	list		= m_list.Get();
@@ -1512,40 +1584,12 @@ void CRayTracer::RenderBounce()
 	PIX_EVENT			(RAYS_BOUNCE);
 	if (!BeginPass(NULL))
 		return;
-
-	const CEnvironment&		environment	= g_pGamePersistent->Environment();
-	const CEnvDescriptorMixer&	env		= *environment.CurrentEnv;
-	const light&		sun			= *(light*)RImplementation.Lights.sun_adapted._get();
-	SBounce				bounce;
-	ZeroMemory			(&bounce, sizeof(bounce));
-	bounce.previous		= m_history_view;
-	bounce.eye_previous	= m_history_eye;
-	bounce.frame		= Device.dwFrame;
-	bounce.is_fresh		= m_history_frame + 1 != Device.dwFrame;
-	bounce.to_sun.invert	(sun.direction).normalize();
-	bounce.sun_color.set	(sun.color.r, sun.color.g, sun.color.b);
-	bounce.sky_color.set	(env.hemi_color.x, env.hemi_color.y, env.hemi_color.z).mul(4.f * ps_r2_sun_lumscale_hemi);	// env_color of phase_combine
-	bounce.sky_weight	= env.weight;
-	bounce.ground.set	(env.fog_color).mul(0.5f);
-	bounce.lumscale		= ps_r5_bounce_lumscale;
-	for (u32 i = 0; i < 2; ++i) {
-		const CEnvDescriptor&	sky	= environment.Current[i] ? *environment.Current[i] : env;
-		bounce.sky[i]		= GetSky(sky.sky_texture_env_name);
-		bounce.sky[2 + i]	= u32(iFloor(sky.sky_rotation / PI_DIV_2 + 0.5f)) & 3;
-	}
-	GetLamps			(bounce);
-
-	SFrame&				frame		= m_frames[m_frame % FRAMES];
-	if (!FillUpload(&bounce, sizeof(bounce), frame.temporary, frame.bounce)) {
+	if (!FillBounce()) {
 		EndPass			();
 		return;
 	}
-	const u32			now			= Device.dwFrame % 2;
-	D3D12_GPU_DESCRIPTOR_HANDLE	views	= m_descriptors->GetGPUDescriptorHandleForHeapStart();
-	views.ptr			+= (VIEWS + BOUNCE_VIEWS * now) * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-	m_list->SetComputeRootConstantBufferView	(6, frame.bounce->GetGPUVirtualAddress());
-	m_list->SetComputeRootDescriptorTable		(8, views);
 
+	const u32			now			= Device.dwFrame % 2;
 	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON;
 	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 	const D3D12_RESOURCE_STATES	write	= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
@@ -1584,8 +1628,97 @@ void CRayTracer::RenderBounce()
 	EndPass				();
 
 	m_history_frame		= Device.dwFrame;
-	m_history_view		= Device.mFullTransform;
-	m_history_eye		= Device.vCameraPosition;
+}
+
+void CRayTracer::RenderMirror()
+{
+	if (!m_device || !CreateTargets())
+		return;
+	if (!IsMirrorEnabled()) {
+		const float		none[4]		= { 0.f, 0.f, 0.f, 0.f };
+		HW.pContext->ClearRenderTargetView	(m_mirror11.Get(), none);
+		m_time[TIME_MIRROR]	= 0.f;
+		return;
+	}
+	PIX_EVENT			(RAYS_MIRROR);
+	if (!BeginPass(NULL))
+		return;
+	if (!FillBounce()) {
+		EndPass			();
+		return;
+	}
+
+	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON;
+	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+	const D3D12_RESOURCE_STATES	write	= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+	ID3D12Resource*		history		= m_mirror_history[Device.dwFrame % 2].Get();
+	const D3D12_RESOURCE_BARRIER	before	= GetTransition(m_seen.Get(), read, write);
+	const D3D12_RESOURCE_BARRIER	between[3]	= { GetTransition(m_seen.Get(), write, read), GetTransition(history, read, write), GetTransition(m_mirror.Get(), idle, write) };
+	const D3D12_RESOURCE_BARRIER	after[2]	= { GetTransition(history, write, read), GetTransition(m_mirror.Get(), write, idle) };
+	SRays				rays;
+	FillRays			(rays);
+	rays.extent[0]		= m_width / 2;		// of the history of the bounce, the mirrors look into it
+	rays.extent[1]		= m_height / 2;
+	BeginTime			(TIME_MIRROR);
+	m_list->SetComputeRoot32BitConstants	(0, sizeof(rays) / 4, &rays, 0);
+	m_list->ResourceBarrier	(1, &before);
+	m_list->SetPipelineState	(m_passes[PASS_MIRROR].Get());
+	m_list->Dispatch	((m_width + 7) / 8, (m_height + 7) / 8, 1);
+	m_list->ResourceBarrier	(3, between);
+	m_list->SetPipelineState	(m_passes[PASS_MIRROR_GATHER].Get());
+	m_list->Dispatch	((m_width + 7) / 8, (m_height + 7) / 8, 1);
+	m_list->ResourceBarrier	(2, after);
+	EndTime				();
+	EndPass				();
+}
+
+// The constants that the bounce and the mirrors share, once in a frame, and binds them with their textures.
+bool CRayTracer::FillBounce()
+{
+	SFrame&				frame		= m_frames[m_frame % FRAMES];
+	D3D12_GPU_DESCRIPTOR_HANDLE	views	= m_descriptors->GetGPUDescriptorHandleForHeapStart();
+	views.ptr			+= (VIEWS + BOUNCE_VIEWS * (Device.dwFrame % 2)) * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+	m_list->SetComputeRootDescriptorTable		(8, views);
+	if (m_bounce_frame == Device.dwFrame) {
+		m_list->SetComputeRootConstantBufferView	(6, frame.bounce->GetGPUVirtualAddress());
+		return			true;
+	}
+
+	const CEnvironment&		environment	= g_pGamePersistent->Environment();
+	const CEnvDescriptorMixer&	env		= *environment.CurrentEnv;
+	const light&		sun			= *(light*)RImplementation.Lights.sun_adapted._get();
+	SBounce				bounce;
+	ZeroMemory			(&bounce, sizeof(bounce));
+	bounce.previous		= m_history_view;
+	bounce.eye_previous	= m_history_eye;
+	bounce.frame		= Device.dwFrame;
+	bounce.is_fresh		= m_history_frame + 1 != Device.dwFrame;
+	bounce.to_sun.invert	(sun.direction).normalize();
+	bounce.sun_color.set	(sun.color.r, sun.color.g, sun.color.b);
+	bounce.sky_color.set	(env.hemi_color.x, env.hemi_color.y, env.hemi_color.z).mul(4.f * ps_r2_sun_lumscale_hemi);	// env_color of phase_combine
+	bounce.sky_weight	= env.weight;
+	bounce.ground.set	(env.fog_color).mul(0.5f);
+	bounce.lumscale		= ps_r5_bounce_lumscale;
+	for (u32 i = 0; i < 2; ++i) {
+		const CEnvDescriptor&	sky	= environment.Current[i] ? *environment.Current[i] : env;
+		bounce.sky[i]		= GetSky(sky.sky_texture_env_name);
+		bounce.sky[2 + i]	= u32(iFloor(sky.sky_rotation / PI_DIV_2 + 0.5f)) & 3;
+	}
+	bounce.fog.set		(env.fog_color);
+	bounce.fog_near		= env.fog_near;
+	bounce.fog_far		= env.fog_far;
+	bounce.ambient.set	(env.ambient).mul(2.f * ps_r2_sun_lumscale_amb);		// L_ambient of phase_combine
+	for (u32 i = 0; i < MAX_MODELS && i < m_rigid_albedos.size() + m_bent_albedos.size(); ++i) {
+		const Fvector&	albedo		= i < m_rigid_albedos.size() ? m_rigid_albedos[i] : m_bent_albedos[i - m_rigid_albedos.size()];
+		bounce.models[i].set	(albedo.x, albedo.y, albedo.z, 1.f);
+	}
+	GetLamps			(bounce);
+
+	if (!FillUpload(&bounce, sizeof(bounce), frame.temporary, frame.bounce))
+		return			false;
+	m_list->SetComputeRootConstantBufferView	(6, frame.bounce->GetGPUVirtualAddress());
+	m_bounce_frame		= Device.dwFrame;
+	return				true;
 }
 
 void CRayTracer::BeginTime(ETime of)

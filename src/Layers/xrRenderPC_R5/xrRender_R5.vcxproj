@@ -578,9 +578,9 @@
     <ClCompile Include="..\xrRenderPC_R4\xrRender_R4.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <CustomBuild Include="copy_depth.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\fxc.exe" /nologo /T cs_5_0 /E main /Vn g_copy_depth /Fh "$(IntDir)copy_depth.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)copy_depth.h</Outputs>
+    <CustomBuild Include="copy_surface.hlsl">
+      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\fxc.exe" /nologo /T cs_5_0 /E main /Vn g_copy_surface /Fh "$(IntDir)copy_surface.h" "%(FullPath)"</Command>
+      <Outputs>$(IntDir)copy_surface.h</Outputs>
       <Message>%(Filename)%(Extension)</Message>
     </CustomBuild>
     <CustomBuild Include="skinning.hlsl">
@@ -613,29 +613,42 @@
     <CustomBuild Include="bounce_rays.hlsl">
       <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_bounce_rays -Fh "$(IntDir)bounce_rays.h" "%(FullPath)"</Command>
       <Outputs>$(IntDir)bounce_rays.h</Outputs>
-      <AdditionalInputs>rays.hlsli;bounce.hlsli</AdditionalInputs>
+      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
       <Message>%(Filename)%(Extension)</Message>
     </CustomBuild>
     <CustomBuild Include="bounce_gather.hlsl">
       <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_bounce_gather -Fh "$(IntDir)bounce_gather.h" "%(FullPath)"</Command>
       <Outputs>$(IntDir)bounce_gather.h</Outputs>
-      <AdditionalInputs>rays.hlsli;bounce.hlsli</AdditionalInputs>
+      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
       <Message>%(Filename)%(Extension)</Message>
     </CustomBuild>
     <CustomBuild Include="bounce_filter.hlsl">
       <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_bounce_filter -Fh "$(IntDir)bounce_filter.h" "%(FullPath)"
 "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D BACK -Vn g_bounce_filter_back -Fh "$(IntDir)bounce_filter_back.h" "%(FullPath)"</Command>
       <Outputs>$(IntDir)bounce_filter.h;$(IntDir)bounce_filter_back.h</Outputs>
-      <AdditionalInputs>rays.hlsli;bounce.hlsli</AdditionalInputs>
+      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
       <Message>%(Filename)%(Extension)</Message>
     </CustomBuild>
     <CustomBuild Include="bounce_spread.hlsl">
       <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_bounce_spread -Fh "$(IntDir)bounce_spread.h" "%(FullPath)"</Command>
       <Outputs>$(IntDir)bounce_spread.h</Outputs>
-      <AdditionalInputs>rays.hlsli;bounce.hlsli</AdditionalInputs>
+      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
+      <Message>%(Filename)%(Extension)</Message>
+    </CustomBuild>
+    <CustomBuild Include="mirror_rays.hlsl">
+      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_mirror_rays -Fh "$(IntDir)mirror_rays.h" "%(FullPath)"</Command>
+      <Outputs>$(IntDir)mirror_rays.h</Outputs>
+      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
+      <Message>%(Filename)%(Extension)</Message>
+    </CustomBuild>
+    <CustomBuild Include="mirror_gather.hlsl">
+      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_mirror_gather -Fh "$(IntDir)mirror_gather.h" "%(FullPath)"</Command>
+      <Outputs>$(IntDir)mirror_gather.h</Outputs>
+      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
       <Message>%(Filename)%(Extension)</Message>
     </CustomBuild>
     <None Include="rays.hlsli" />
+    <None Include="found.hlsli" />
     <None Include="bounce.hlsli" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

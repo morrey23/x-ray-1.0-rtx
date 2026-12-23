@@ -491,6 +491,7 @@ void CRender::Render		()
 	}
 #ifdef USE_DXR
 	Rays.RenderBounce							();
+	Rays.RenderMirror							();
 	Rays.ReleaseModels							();
 #endif
 

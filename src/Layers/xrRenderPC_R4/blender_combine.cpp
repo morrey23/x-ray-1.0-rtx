@@ -29,6 +29,7 @@ void	CBlender_combine::Compile(CBlender_Compile& C)
 		//C.r_Sampler_clf		("sky_s1",			r2_T_sky1			);
 
 		RAYS_TEXTURE		(C,"s_ray_bounce","$user$ray_bounce");
+		RAYS_TEXTURE		(C,"s_ray_mirror","$user$ray_mirror");
 		C.r_dx10Texture		("s_position",		r2_RT_P				);
 		C.r_dx10Texture		("s_normal",		r2_RT_N				);
 		C.r_dx10Texture		("s_diffuse",		r2_RT_albedo		);

@@ -10,6 +10,7 @@
 uniform	Texture2D					s_half_depth;
 #ifdef USE_RAYS
 Texture2D<float4>					s_ray_bounce;	// light from around, by the rays of R5; alpha is 0 if there is none
+Texture2D<float4>					s_ray_mirror;	// what is seen in the surface; alpha is how much of it to take
 #endif
 
 //#include "ssao_blur.ps"
@@ -164,6 +165,9 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 #endif
 #endif // USE_HDAO
 	
+#ifdef USE_RAYS
+	ray_mirror = s_ray_mirror.Load( int3( I.tc0.xy * pos_decompression_params2.xy, 0 ) );
+#endif
 	hmodel	(hdiffuse, hspecular, mtl, N.w, D.w, P.xyz, N.xyz);
 #ifdef USE_RAYS
 	float4 bounce = s_ray_bounce.Load( int3( I.tc0.xy * pos_decompression_params2.xy, 0 ) );

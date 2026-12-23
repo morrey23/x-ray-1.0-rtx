@@ -11,6 +11,7 @@ struct lamp	// CRayTracer::SLamp
 	float	unused;
 };
 static const uint	MAX_LAMPS	= 32;
+static const uint	MAX_MODELS	= 256;
 
 cbuffer bounce : register(b1)	// CRayTracer::SBounce
 {
@@ -26,18 +27,29 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float3		ground;			// what a ray sees that misses all and goes down
 	float		lumscale;		// of what surfaces give back
 	uint4		sky;			// which two of skies, and how many quarters each is turned
+	float3		fog;			// what is far away turns into
+	float		fog_near;
+	float3		ambient;		// that is everywhere
+	float		fog_far;
 	lamp		lamps[MAX_LAMPS];
+	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
 };
 
 Texture2D<float4>		bounce_a			: register(t7);		// light that comes to a surface; how many frames it was gathered
 Texture2D<float4>		bounce_b			: register(t8);
 Texture2D<float4>		history				: register(t9);		// the same of the last frame
 Texture2D<float>		history_distance	: register(t10);	// from the eye
+Texture2D<float4>		surface_in			: register(t11);	// of every pixel: its normal with the bumps, and how much it shines
+Texture2D<float4>		mirror				: register(t12);	// what is seen in it; how much of a mirror it is
+Texture2D<float4>		mirror_history		: register(t13);	// the same of the last frame; distance from the eye
 RWTexture2D<float4>		bounce_a_out		: register(u4);
 RWTexture2D<float4>		bounce_b_out		: register(u5);
 RWTexture2D<float4>		history_out			: register(u6);
 RWTexture2D<float>		history_distance_out	: register(u7);
 RWTexture2D<float4>		bounce_out			: register(u8);		// of the whole frame, for DX11
+RWTexture2D<float4>		mirror_out			: register(u9);
+RWTexture2D<float4>		mirror_history_out	: register(u10);
+RWTexture2D<float4>		mirror_shared_out	: register(u11);	// for DX11
 TextureCube<float4>		skies[]				: register(t0, space2);
 Texture2D<float4>		colors[]			: register(t0, space3);
 

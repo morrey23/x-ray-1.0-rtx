@@ -16,7 +16,7 @@ class light;
 class CRayTracer
 {
 public:
-	enum ETime				{ TIME_SCENE, TIME_SUN, TIME_LIGHTS, TIME_BOUNCE, TIMES };
+	enum ETime				{ TIME_SCENE, TIME_SUN, TIME_LIGHTS, TIME_BOUNCE, TIME_MIRROR, TIMES };
 
 							CRayTracer			();
 
@@ -39,6 +39,9 @@ public:
 	// The light that comes from the sky and from what the sun and the lamps light, into $user$ray_bounce. Alpha 0: there is none.
 	void					RenderBounce		();
 
+	// What is seen in the surfaces that shine, into $user$ray_mirror. Alpha tells how much of it to take.
+	void					RenderMirror		();
+
 	// The models of the frame. Before the first rays the objects around are asked to draw themselves, and while it is
 	// collecting, the renderer hands over what they draw instead of sorting it. ReleaseModels ends their frame.
 	bool					IsCollecting		() const	{ return m_collecting; }
@@ -51,6 +54,7 @@ public:
 	bool					IsLightsEnabled		() const;
 	bool					IsAllLightsEnabled	() const;
 	bool					IsBounceEnabled		() const;
+	bool					IsMirrorEnabled		() const;
 
 	// Milliseconds of the GPU for every frame, averaged over the last ones. A pass includes its filter.
 	float					GetTime				(ETime of) const	{ return m_time[of]; }
@@ -60,15 +64,15 @@ private:
 
 	enum					{ FRAMES = 3 };
 	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_LIGHT, PASS_LIGHT_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_FILTER_LIGHT,
-							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASSES };
+							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASSES };
 	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
-	enum					{ VIEWS = 7, BOUNCE_VIEWS = 9, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
+	enum					{ VIEWS = 7, BOUNCE_VIEWS = 15, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
-	enum					{ MAX_LAMPS = 32 };		// that light what the bounce finds
+	enum					{ MAX_LAMPS = 32, MAX_MODELS = 256 };	// that the bounce and the mirrors know of
 	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.hlsli: they have no line among the surfaces
 	enum					{ MAX_LIGHTS = 16 };	// in a frame, the others keep their shadow maps
-	enum					{ MAX_SPANS = 6 };		// of time measured in a frame
+	enum					{ MAX_SPANS = 8 };		// of time measured in a frame
 
 	struct SBuffer
 	{
@@ -150,6 +154,7 @@ private:
 	u32						GetTexture			(const shared_str& name, SLoading& loading);
 	u32						GetSky				(const shared_str& name);
 	void					GetLamps			(SBounce& bounce) const;
+	bool					FillBounce			();
 	bool					BuildScene			(SLoading& loading);
 	bool					BuildStructure		(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& inputs, resources& temporary, SStructure& structure);
 	bool					BuildMeshes			(const D3D12_RAYTRACING_GEOMETRY_DESC* meshes, u32 count, resources& temporary, ComPtr<ID3D12Resource>& structure);
@@ -159,7 +164,7 @@ private:
 	void					EndPass				();
 	void					FillRays			(SRays& rays) const;
 	void					Trace				(const SRays& rays, u32 pass, u32 last_filter);	// pass and the one after it
-	void					CopyDepth			();
+	void					CopySurfaces		();
 	void					BeginTime			(ETime of);
 	void					EndTime				();
 	void					ReadTime			(u32 frame);
@@ -177,6 +182,9 @@ private:
 	ComPtr<ID3D12Resource>				m_gathered		[2];	// the same for the bounce, of half the size
 	ComPtr<ID3D12Resource>				m_history		[2];	// what the bounce brought up to the last frame and up to this one
 	ComPtr<ID3D12Resource>				m_history_distance[2];
+	ComPtr<ID3D12Resource>				m_seen;				// in the mirrors in this frame
+	ComPtr<ID3D12Resource>				m_mirror_history[2];
+	u32									m_bounce_frame;		// Device.dwFrame that the constants were filled for
 	u32									m_history_frame;	// Device.dwFrame of the last one
 	Fmatrix								m_history_view;		// Device.mFullTransform of that frame
 	Fvector								m_history_eye;
@@ -211,6 +219,8 @@ private:
 	xr_vector<ISpatial*>				m_objects;
 	xr_vector<dxRender_Visual*>			m_taken;
 	xr_vector<SBentModel>				m_bent;
+	xr_vector<Fvector>					m_rigid_albedos;		// in the order of their instances
+	xr_vector<Fvector>					m_bent_albedos;
 	xr_vector<Fvector4>					m_bones;
 	u32									m_bent_count;			// vertices
 	bool								m_collecting;
@@ -221,16 +231,22 @@ private:
 	u64									m_fence_value;
 	ComPtr<ID3D11DeviceContext4>		m_context11;
 	ComPtr<ID3D12Resource>				m_depth;
+	ComPtr<ID3D12Resource>				m_surface;				// normals and gloss
 	ComPtr<ID3D12Resource>				m_shadow;
 	ComPtr<ID3D12Resource>				m_lights;
 	ComPtr<ID3D12Resource>				m_bounce;
+	ComPtr<ID3D12Resource>				m_mirror;
 	ComPtr<ID3D11UnorderedAccessView>	m_depth11;
+	ComPtr<ID3D11UnorderedAccessView>	m_surface11;
 	ComPtr<ID3D11RenderTargetView>		m_shadow11;
 	ComPtr<ID3D11RenderTargetView>		m_bounce11;
-	ComPtr<ID3D11ComputeShader>			m_copy_depth;
+	ComPtr<ID3D11RenderTargetView>		m_mirror11;
+	ComPtr<ID3D11ComputeShader>			m_copy_surfaces;
+	ComPtr<ID3D11Buffer>				m_copy_params;
 	ref_texture							m_shadow_texture;
 	ref_texture							m_lights_texture;
 	ref_texture							m_bounce_texture;
+	ref_texture							m_mirror_texture;
 	u32									m_width;
 	u32									m_height;
 	u32									m_frame;

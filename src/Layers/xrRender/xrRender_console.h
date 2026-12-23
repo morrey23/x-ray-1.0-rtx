@@ -201,6 +201,7 @@ enum
 	R2FLAGEXT_LIGHT_RAYS			= (1<<10),
 	R2FLAGEXT_LIGHT_RAYS_ALL		= (1<<11),
 	R2FLAGEXT_BOUNCE_RAYS			= (1<<12),
+	R2FLAGEXT_MIRROR_RAYS			= (1<<13),
 };
 
 extern void						xrRender_initconsole	();
