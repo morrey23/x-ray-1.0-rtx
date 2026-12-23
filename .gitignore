@@ -1,0 +1,15 @@
+# build output
+/binaries/
+/intermediate/
+/libraries/
+.vs/
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.pch
+*.ipch
+*.tlog
+*.sdf
+*.VC.db
+*.VC.opendb
