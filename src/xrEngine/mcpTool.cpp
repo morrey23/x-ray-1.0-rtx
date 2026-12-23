@@ -151,7 +151,7 @@ public:
 			"level: %s\nframe: %u, %.1f fps, loading frames left: %u\ncamera position: %.3f %.3f %.3f\ncamera direction: %.3f %.3f %.3f\n"
 			"window: %ux%u, active: %s, paused: %s\nmemory: %u MB",
 			g_pGameLevel ? g_pGameLevel->name().c_str() : "none, main menu",
-			Device.dwFrame, Device.Statistic->fFPS, Device.dwPrecacheFrame,
+			Device.dwFrame, Device.fTimeDelta > 0.f ? 1.f / Device.fTimeDelta : 0.f, Device.dwPrecacheFrame,
 			VPUSH(Device.vCameraPosition), VPUSH(Device.vCameraDirection),
 			Device.dwWidth, Device.dwHeight, Device.b_is_Active ? "yes" : "no", Device.Paused() ? "yes" : "no",
 			Memory.mem_usage() / (1024 * 1024));
