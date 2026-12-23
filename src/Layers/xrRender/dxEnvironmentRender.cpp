@@ -56,12 +56,12 @@ struct v_skybox				{
 	u32			color;
 	Fvector3	uv	[2];
 
-	void		set			(Fvector3& _p, u32 _c, Fvector3& _tc)
+	void		set			(Fvector3& _p, u32 _c, const Fvector3& _tc0, const Fvector3& _tc1)
 	{
 		p					= _p;
 		color				= _c;
-		uv[0]				= _tc;
-		uv[1]				= _tc;
+		uv[0]				= _tc0;
+		uv[1]				= _tc1;
 	}
 };
 const	u32 v_skybox_fvf	= D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX2 | D3DFVF_TEXCOORDSIZE3(0) | D3DFVF_TEXCOORDSIZE3(1);
@@ -231,9 +231,18 @@ void dxEnvironmentRender::RenderSky(CEnvironment &env)
 
 	dxEnvDescriptorMixerRender &mixRen = *(dxEnvDescriptorMixerRender*)&*env.CurrentEnv->m_pDescriptorMixer;
 
-	// draw sky box
-	Fmatrix						mSky;
-	mSky.rotateY				(env.CurrentEnv->sky_rotation);
+	// draw sky box; each of the two skies keeps its own quarters of a turn, or both would spin while one turns into the other
+	// only a quarter puts the cube back onto the box, what is left of the rotation turns the box itself
+	Fmatrix						mSky, mTurn	[2];
+	float						fRest	[2];
+	for (u32 i=0; i<2; i++)		{
+		// the first frames of a level come before its weather is selected
+		const CEnvDescriptor*	sky	= env.Current[i] ? env.Current[i] : env.CurrentEnv;
+		const float				quarters	= PI_DIV_2*iFloor(sky->sky_rotation/PI_DIV_2+.5f);
+		mTurn[i].rotateY		(-quarters);
+		fRest[i]				= sky->sky_rotation-quarters;
+	}
+	mSky.rotateY				(fRest[0]+(fRest[1]-fRest[0])*env.CurrentEnv->weight);
 	mSky.translate_over			(Device.vCameraPosition);
 
 	u32		i_offset,v_offset;
@@ -246,7 +255,12 @@ void dxEnvironmentRender::RenderSky(CEnvironment &env)
 
 	// Fill vertex buffer
 	v_skybox* pv				= (v_skybox*)	RCache.Vertex.Lock	(12,sh_2geom.stride(),v_offset);
-	for (u32 v=0; v<12; v++)	pv[v].set		(hbox_verts[v*2],C,hbox_verts[v*2+1]);
+	for (u32 v=0; v<12; v++)	{
+		Fvector3				tc	[2];
+		mTurn[0].transform_dir	(tc[0],hbox_verts[v*2+1]);
+		mTurn[1].transform_dir	(tc[1],hbox_verts[v*2+1]);
+		pv[v].set				(hbox_verts[v*2],C,tc[0],tc[1]);
+	}
 	RCache.Vertex.Unlock		(12,sh_2geom.stride());
 
 	// Render
