@@ -15,7 +15,7 @@ class light;
 class CRayTracer
 {
 public:
-	enum ETime				{ TIME_SCENE, TIME_SUN, TIME_LIGHTS, TIMES };
+	enum ETime				{ TIME_SCENE, TIME_SUN, TIME_LIGHTS, TIME_BOUNCE, TIMES };
 
 							CRayTracer			();
 
@@ -36,6 +36,9 @@ public:
 	// u16(-1), needs its shadow map.
 	void					RenderLights		(const xr_vector<light*>& lights);
 
+	// The light that comes from the sky and from what the sun and the lamps light, into $user$ray_bounce. Alpha 0: there is none.
+	void					RenderBounce		();
+
 	// The models of the frame. Before the first rays the objects around are asked to draw themselves, and while it is
 	// collecting, the renderer hands over what they draw instead of sorting it. ReleaseModels ends their frame.
 	bool					IsCollecting		() const	{ return m_collecting; }
@@ -47,6 +50,7 @@ public:
 	// And of the lamps: of those that had a shadow map, or also of the spots that the level gives none.
 	bool					IsLightsEnabled		() const;
 	bool					IsAllLightsEnabled	() const;
+	bool					IsBounceEnabled		() const;
 
 	// Milliseconds of the GPU for every frame, averaged over the last ones. A pass includes its filter.
 	float					GetTime				(ETime of) const	{ return m_time[of]; }
@@ -55,20 +59,26 @@ private:
 	template <class T> using ComPtr = Microsoft::WRL::ComPtr<T>;
 
 	enum					{ FRAMES = 3 };
-	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_LIGHT, PASS_LIGHT_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_FILTER_LIGHT, PASSES };
-	enum					{ VIEWS = 7 };		// descriptors of the passes, the textures of the scene follow them
-	enum					{ MAX_TEXTURES = 1024 };
+	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_LIGHT, PASS_LIGHT_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_FILTER_LIGHT,
+							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASSES };
+	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the textures, the skies
+	enum					{ VIEWS = 7, BOUNCE_VIEWS = 9, MAX_TEXTURES = 1024, MAX_SKIES = 64 };
+	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES };
+	enum					{ MAX_LAMPS = 32 };		// that light what the bounce finds
+	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.hlsli: they have no line among the surfaces
 	enum					{ MAX_LIGHTS = 16 };	// in a frame, the others keep their shadow maps
-	enum					{ MAX_SPANS = 4 };		// of time measured in a frame
+	enum					{ MAX_SPANS = 6 };		// of time measured in a frame
 
 	struct SBuffer
 	{
 		ComPtr<ID3D12Resource>	resource;
 		xr_vector<u8>			copy;
 	};
-	// A mesh with holes: where its triangles have their texture coordinates and which texture tells a hole. As in rays.hlsli.
-	struct SCutout
+	// What a mesh of the level is made of, and if it has holes, what tells them. As in rays.hlsli.
+	struct SSurface
 	{
+		Fvector					albedo;
+		u32						first_normal;
 		u32						first_uv;
 		u32						texture;
 		float					uv_scale;
@@ -84,6 +94,7 @@ private:
 		ComPtr<ID3D12CommandAllocator>	allocator;
 		ComPtr<ID3D12Resource>	instances;
 		ComPtr<ID3D12Resource>	bones;
+		ComPtr<ID3D12Resource>	bounce;			// SBounce
 		resources				temporary;
 		u64						used;			// fence value after which it is free again
 		ETime					spans	[MAX_SPANS];	// what was measured
@@ -113,6 +124,7 @@ private:
 		u32						index_count;	// 0 if the rays cannot take it
 	};
 	struct SRays;								// params of the shaders
+	struct SBounce;
 
 	struct SBentModel
 	{
@@ -126,13 +138,17 @@ private:
 	bool					CreateBuffer		(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, ComPtr<ID3D12Resource>& buffer);
 	bool					CreateUpload		(const void* data, u64 size, ComPtr<ID3D12Resource>& buffer);
 	bool					CreateCopy			(const void* data, u64 size, resources& temporary, ComPtr<ID3D12Resource>& buffer);
+	bool					CreateTexture		(const xr_vector<u8>& data, u32 width, u32 height, u32 layers, u32 pitch, DXGI_FORMAT format, resources& temporary, ComPtr<ID3D12Resource>& texture);
 	bool					ReserveBuffer		(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, resources& temporary, ComPtr<ID3D12Resource>& buffer);
 	bool					FillUpload			(const void* data, u64 size, resources& temporary, ComPtr<ID3D12Resource>& buffer);
 	bool					AddBuffer			(xr_vector<SBuffer>& buffers, const void* data, u32 size);
-	bool					GetMesh				(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SCutout& cutout);
+	bool					GetMesh				(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
+	Fvector					GetAlbedo			(const dxRender_Visual* visual, SLoading& loading);
 	const SModel&			GetModel			(const Fvisual& visual, const CSkeletonX& skeleton);
 	bool					LoadModel			(const Fvisual& visual, const CSkeletonX& skeleton, SModel& model);
 	u32						GetTexture			(const shared_str& name, SLoading& loading);
+	u32						GetSky				(const shared_str& name);
+	void					GetLamps			(SBounce& bounce) const;
 	bool					BuildScene			(SLoading& loading);
 	bool					BuildStructure		(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& inputs, resources& temporary, SStructure& structure);
 	bool					BuildMeshes			(const D3D12_RAYTRACING_GEOMETRY_DESC* meshes, u32 count, resources& temporary, ComPtr<ID3D12Resource>& structure);
@@ -157,6 +173,12 @@ private:
 	ComPtr<ID3D12RootSignature>			m_root;
 	ComPtr<ID3D12PipelineState>			m_passes		[PASSES];
 	ComPtr<ID3D12Resource>				m_between		[2];	// what the passes hand on to each other
+	ComPtr<ID3D12Resource>				m_gathered		[2];	// the same for the bounce, of half the size
+	ComPtr<ID3D12Resource>				m_history		[2];	// what the bounce brought up to the last frame and up to this one
+	ComPtr<ID3D12Resource>				m_history_distance[2];
+	u32									m_history_frame;	// Device.dwFrame of the last one
+	Fmatrix								m_history_view;		// Device.mFullTransform of that frame
+	Fvector								m_history_eye;
 	ComPtr<ID3D12QueryHeap>				m_times;
 	ComPtr<ID3D12Resource>				m_times_read;
 	float								m_time			[TIMES];
@@ -169,8 +191,11 @@ private:
 	u32									m_static_instances;
 	SStructure							m_scene;				// built of the instances
 	ComPtr<ID3D12Resource>				m_uvs;
-	ComPtr<ID3D12Resource>				m_cutouts;
+	ComPtr<ID3D12Resource>				m_surfaces;
+	ComPtr<ID3D12Resource>				m_normals;
 	resources							m_textures;				// their transparency only
+	xr_map<shared_str, u32>				m_sky_indices;
+	resources							m_skies;
 
 	// the models
 	xr_map<ID3DVertexBuffer*, SModel>	m_models;
@@ -194,11 +219,14 @@ private:
 	ComPtr<ID3D12Resource>				m_depth;
 	ComPtr<ID3D12Resource>				m_shadow;
 	ComPtr<ID3D12Resource>				m_lights;
+	ComPtr<ID3D12Resource>				m_bounce;
 	ComPtr<ID3D11UnorderedAccessView>	m_depth11;
 	ComPtr<ID3D11RenderTargetView>		m_shadow11;
+	ComPtr<ID3D11RenderTargetView>		m_bounce11;
 	ComPtr<ID3D11ComputeShader>			m_copy_depth;
 	ref_texture							m_shadow_texture;
 	ref_texture							m_lights_texture;
+	ref_texture							m_bounce_texture;
 	u32									m_width;
 	u32									m_height;
 	u32									m_frame;

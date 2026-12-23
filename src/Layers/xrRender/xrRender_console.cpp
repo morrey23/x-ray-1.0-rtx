@@ -156,7 +156,7 @@ Flags32		ps_r2_ls_flags				= { R2FLAG_SUN
 
 Flags32		ps_r2_ls_flags_ext			= {
 		/*R2FLAGEXT_SSAO_OPT_DATA |*/ R2FLAGEXT_SSAO_HALF_DATA
-		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_SUN_RAYS|R2FLAGEXT_LIGHT_RAYS|R2FLAGEXT_LIGHT_RAYS_ALL
+		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_SUN_RAYS|R2FLAGEXT_LIGHT_RAYS|R2FLAGEXT_LIGHT_RAYS_ALL|R2FLAGEXT_BOUNCE_RAYS
 	};
 
 float		ps_r2_df_parallax_h			= 0.02f;
@@ -339,8 +339,8 @@ public:
 	CCC_RaysTime(LPCSTR N) : IConsole_Command(N)  { bEmptyArgsHandled = TRUE; };
 	virtual void Execute(LPCSTR args) {
 		const CRayTracer& rays = RImplementation.Rays;
-		const float scene = rays.GetTime(CRayTracer::TIME_SCENE), sun = rays.GetTime(CRayTracer::TIME_SUN), lights = rays.GetTime(CRayTracer::TIME_LIGHTS);
-		Msg("- rays: %.2f ms of the GPU per frame: scene %.2f, sun %.2f, lamps %.2f", scene + sun + lights, scene, sun, lights);
+		const float scene = rays.GetTime(CRayTracer::TIME_SCENE), sun = rays.GetTime(CRayTracer::TIME_SUN), lights = rays.GetTime(CRayTracer::TIME_LIGHTS), bounce = rays.GetTime(CRayTracer::TIME_BOUNCE);
+		Msg("- rays: %.2f ms of the GPU per frame: scene %.2f, sun %.2f, lamps %.2f, bounce %.2f", scene + sun + lights + bounce, scene, sun, lights, bounce);
 	}
 };
 #endif
@@ -870,6 +870,8 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r5_light_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_LIGHT_RAYS);
 	CMD3(CCC_Mask,		"r5_light_rays_all",			&ps_r2_ls_flags_ext,		R2FLAGEXT_LIGHT_RAYS_ALL);
 	CMD4(CCC_Float,		"r5_light_size",				&ps_r5_light_size,			0.f,	0.5f);
+	CMD3(CCC_Mask,		"r5_bounce_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_BOUNCE_RAYS);
+	CMD4(CCC_Float,		"r5_bounce_lumscale",			&ps_r5_bounce_lumscale,		0.f,	5.f);
 	CMD1(CCC_RaysTime,	"r5_rays_time");
 #endif
 	CMD3(CCC_Mask,		"r2_steep_parallax",			&ps_r2_ls_flags,			R2FLAG_STEEP_PARALLAX);

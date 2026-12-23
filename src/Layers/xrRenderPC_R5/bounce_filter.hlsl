@@ -1,0 +1,46 @@
+// DX12: spreads the light over the surface. Several passes, each with steps twice as wide (layer), from b to a and back (BACK).
+#include "bounce.hlsli"
+
+#ifdef BACK
+#	define input	bounce_a
+#	define output	bounce_b_out
+#else
+#	define input	bounce_b
+#	define output	bounce_a_out
+#endif
+
+[RootSignature(ROOT)]
+[numthreads(8, 8, 1)]
+void main(uint3 id : SV_DispatchThreadID)
+{
+	if (any(id.xy >= extent))
+		return;
+	const int2 pixel	= get_pixel(id.xy);
+	const float4 centre	= input[id.xy];
+	output[id.xy]		= centre;
+	if (depth[pixel] >= 1)
+		return;
+
+	static const float	KERNEL[3]	= { 0.375, 0.25, 0.0625 };
+	const float2 size	= get_size();
+	const float3 p		= get_position(pixel, size);
+	const float3 normal	= get_normal(p, pixel, size);
+	const int step		= 1 << layer;
+	const float metres	= pixel_size * length(eye - p) * 2 * step;
+	const float thickness	= 0.03 + metres * 0.5;
+	const bool rough	= is_rough(p, normal, pixel, size);
+
+	float3 sum		= centre.rgb * KERNEL[0] * KERNEL[0];
+	float weight	= KERNEL[0] * KERNEL[0];
+	for (int y = -2; y <= 2; ++y)
+		for (int x = -2; x <= 2; ++x)
+		{
+			const int2 other	= int2(id.xy) + int2(x, y) * step;
+			if ((!x && !y) || any(other < 0) || any(other >= int2(extent)) || depth[get_pixel(other)] >= 1)
+				continue;
+			const float w	= KERNEL[abs(x)] * KERNEL[abs(y)] * get_likeness(get_position(get_pixel(other), size) - p, normal, rough, thickness);
+			sum		+= input[other].rgb * w;
+			weight	+= w;
+		}
+	output[id.xy]	= float4(sum / weight, centre.a);
+}

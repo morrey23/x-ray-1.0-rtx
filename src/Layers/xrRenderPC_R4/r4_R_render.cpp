@@ -490,6 +490,7 @@ void CRender::Render		()
 		render_lights							(LP_pending);
 	}
 #ifdef USE_DXR
+	Rays.RenderBounce							();
 	Rays.ReleaseModels							();
 #endif
 

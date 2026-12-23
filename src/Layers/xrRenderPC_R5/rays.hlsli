@@ -2,6 +2,9 @@
 #define ROOT "RootConstants(num32BitConstants=34, b0), SRV(t0), SRV(t4), SRV(t5), " \
 	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=4)), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
+	"CBV(b1), SRV(t6), " \
+	"DescriptorTable(SRV(t7, numDescriptors=4, flags=DATA_VOLATILE), UAV(u4, numDescriptors=5)), " \
+	"DescriptorTable(SRV(t0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT)"
 
 cbuffer params : register(b0)	// SRays in RayTracer.cpp
@@ -28,16 +31,20 @@ RWTexture2D<float2>				between_b_out	: register(u1);
 RWTexture2D<unorm float>		shadow_out	: register(u2);	// of the sun
 RWTexture2DArray<unorm float>	lights_out	: register(u3);	// of the lamps, each in its own layer
 
-// A mesh with holes, for example leaves: CRayTracer::SCutout
-struct cutout
+// What a mesh of the level is made of: CRayTracer::SSurface. Its line is the InstanceID and the index of the geometry together.
+struct surface
 {
-	uint	first_uv;	// three for every triangle
-	uint	texture;
+	float3	albedo;			// of all its texture on the average
+	uint	first_normal;	// one for every triangle
+	uint	first_uv;		// three for every triangle, if it has holes
+	uint	texture;		// which tells the holes
 	float	uv_scale;
 	uint	unused;
 };
+static const uint	MODEL	= 0x800000;	// InstanceID of a model: nothing is known of its surface
 StructuredBuffer<uint>			uvs			: register(t4);	// two signed shorts
-StructuredBuffer<cutout>		cutouts		: register(t5);
+StructuredBuffer<surface>		surfaces	: register(t5);
+StructuredBuffer<uint>			normals		: register(t6);	// two signed shorts, the octahedron
 Texture2D<float>				alphas[]	: register(t0, space1);
 SamplerState					linear_wrap	: register(s0);
 
@@ -129,7 +136,7 @@ float2 get_uv(uint index, float scale)
 // The shadow map cuts the leaves out by the same rule: def_aref in common_defines.h.
 bool is_hole(uint mesh, uint triangle_index, float2 place)
 {
-	const cutout c	= cutouts[mesh];
+	const surface c	= surfaces[mesh];
 	const uint first	= c.first_uv + triangle_index * 3;
 	const float2 uv	= get_uv(first, c.uv_scale) * (1 - place.x - place.y) + get_uv(first + 1, c.uv_scale) * place.x + get_uv(first + 2, c.uv_scale) * place.y;
 	return alphas[NonUniformResourceIndex(c.texture)].SampleLevel(linear_wrap, uv, 0) < 200.0 / 255.0;
