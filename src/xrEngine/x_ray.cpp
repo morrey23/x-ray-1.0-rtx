@@ -490,7 +490,12 @@ int APIENTRY WinMain_impl(HINSTANCE hInstance,
 	
 	HANDLE hCheckPresenceMutex = INVALID_HANDLE_VALUE;
 	hCheckPresenceMutex = OpenMutex( READ_CONTROL , FALSE ,  STALKER_PRESENCE_MUTEX );
-	if ( hCheckPresenceMutex == NULL || strstr( lpCmdLine, "-mcp_port " ) ) {	// a copy for the assistant may run beside the player's
+	if ( strstr( lpCmdLine, "-mcp_port " ) ) {
+		// A copy for the assistant runs beside the player's game and does not stand in its way
+		if ( hCheckPresenceMutex )
+			CloseHandle( hCheckPresenceMutex );
+		hCheckPresenceMutex = NULL;
+	} else if ( hCheckPresenceMutex == NULL ) {
 		// New mutex
 		hCheckPresenceMutex = CreateMutex( NULL , FALSE , STALKER_PRESENCE_MUTEX );
 		if ( hCheckPresenceMutex == NULL )
