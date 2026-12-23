@@ -18,15 +18,20 @@ static xr_string ConvertText(LPCSTR text, UINT from, UINT to)
 	return				xr_string(&result.front());
 }
 
+static bool IsLogLine(u32 index, LPCSTR filter)
+{
+	LPCSTR				line	= *(*LogFile)[index];
+	return				line && (!filter || strstr(line, filter));
+}
+
 // Lines of the log from the given one; with a filter, only those that contain it.
 static xr_string GetLogLines(u32 from, LPCSTR filter = NULL)
 {
 	xr_string			result;
 	for (u32 i = from; i < LogFile->size(); ++i) {
-		LPCSTR			line	= *(*LogFile)[i];
-		if (!line || (filter && !strstr(line, filter)))
+		if (!IsLogLine(i, filter))
 			continue;
-		result			+= line;
+		result			+= *(*LogFile)[i];
 		result			+= "\n";
 	}
 	return				result;
@@ -121,17 +126,22 @@ public:
 
 	virtual void		DescribeInput	(cJSON* properties) const
 	{
-		AddArgument		(properties, "lines", "integer", "How many of the last lines to look at, 50 by default");
-		AddArgument		(properties, "filter", "string", "Only the lines that contain this text");
+		AddArgument		(properties, "lines", "integer", "How many lines to return at most, 50 by default");
+		AddArgument		(properties, "filter", "string", "Only the lines that contain this text, of the whole log");
 	}
 
 	virtual bool		Call			(const cJSON* params, cJSON* content) const
 	{
 		const cJSON*	lines		= cJSON_GetObjectItem(params, "lines");
-		LPCSTR			filter		= cJSON_GetStringValue(cJSON_GetObjectItem(params, "filter"));
-		const u32		count		= cJSON_IsNumber(lines) && lines->valueint > 0 ? lines->valueint : 50;
-		const u32		size		= LogFile->size();
-		const xr_string	found		= GetLogLines(size > count ? size - count : 0, filter ? ConvertText(filter, CP_UTF8, 1251).c_str() : NULL);
+		LPCSTR			text		= cJSON_GetStringValue(cJSON_GetObjectItem(params, "filter"));
+		const xr_string	converted	= text ? ConvertText(text, CP_UTF8, 1251) : xr_string();
+		LPCSTR			filter		= text ? converted.c_str() : NULL;
+		u32				left		= cJSON_IsNumber(lines) && lines->valueint > 0 ? lines->valueint : 50;
+		u32				from		= LogFile->size();
+		while (from && left)
+			if (IsLogLine(--from, filter))
+				--left;
+		const xr_string	found		= GetLogLines(from, filter);
 		AddText			(content, found.empty() ? "no such lines" : found.c_str());
 		return			true;
 	}
