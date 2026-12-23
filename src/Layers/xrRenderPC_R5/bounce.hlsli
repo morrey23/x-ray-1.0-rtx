@@ -31,6 +31,11 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float		fog_near;
 	float3		ambient;		// that is everywhere
 	float		fog_far;
+	float3		sky_view;		// the brightness of the sky as the eye sees it
+	float		wetness;		// of the ground: 0 is dry, 1 after a long rain
+	uint2		sky_large;		// the same two of skies in full size
+	float		time;
+	float		rain;			// falls now
 	lamp		lamps[MAX_LAMPS];
 	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
 };
@@ -42,6 +47,7 @@ Texture2D<float>		history_distance	: register(t10);	// from the eye
 Texture2D<float4>		surface_in			: register(t11);	// of every pixel: its normal with the bumps, and how much it shines
 Texture2D<float4>		mirror				: register(t12);	// what is seen in it; how much of a mirror it is
 Texture2D<float4>		mirror_history		: register(t13);	// the same of the last frame; distance from the eye
+Texture2D<float4>		water				: register(t14);	// its normal with the waves; distance from the eye, 0 if there is no water
 RWTexture2D<float4>		bounce_a_out		: register(u4);
 RWTexture2D<float4>		bounce_b_out		: register(u5);
 RWTexture2D<float4>		history_out			: register(u6);
@@ -75,4 +81,38 @@ bool is_rough(float3 p, float3 normal, int2 pixel, float2 size)
 float get_likeness(float3 way, float3 normal, bool rough, float thickness)
 {
 	return saturate(1 - (rough ? length(way) / (0.8 + thickness * 2) : abs(dot(way, normal)) / thickness));
+}
+
+// What shines in this pixel: the water, if it is there, or the surface itself.
+struct shining
+{
+	float3	position;
+	float3	normal;		// with the bumps or the waves
+	float3	flat;		// without
+	float	gloss;		// below zero if nothing is there
+	bool	is_water;
+};
+
+shining get_shining(int2 pixel, float2 size)
+{
+	shining s;
+	const float4 waves	= water[pixel];
+	if (waves.w > 0)
+	{
+		const float2 uv		= (pixel + 0.5) / size;
+		const float4 any_place	= mul(m_unproject, float4(uv.x * 2 - 1, 1 - uv.y * 2, 0.5, 1));
+		s.position	= eye + normalize(any_place.xyz / any_place.w - eye) * waves.w;
+		s.flat		= float3(0, 1, 0);
+		s.normal	= waves.xyz;
+		s.gloss		= 1;
+		s.is_water	= true;
+		return s;
+	}
+	const float4 surface	= surface_in[pixel];
+	s.position	= get_position(pixel, size);
+	s.flat		= get_normal(s.position, pixel, size);
+	s.normal	= normalize(surface.xyz);
+	s.gloss		= depth[pixel] < 1 ? surface.w : -1;
+	s.is_water	= false;
+	return s;
 }

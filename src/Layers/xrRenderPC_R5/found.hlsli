@@ -45,6 +45,14 @@ float3 get_sky(float3 way)
 	return color * color;	// as hmodel.h does
 }
 
+// The sky as it stands behind the level: sky2.ps.
+float3 get_view(float3 way)
+{
+	if (way.y <= 0)
+		return fog;
+	return sky_view * lerp(get_sky_colour(sky_large.x, sky.z, way), get_sky_colour(sky_large.y, sky.w, way), sky_weight);
+}
+
 struct place
 {
 	float3	position;

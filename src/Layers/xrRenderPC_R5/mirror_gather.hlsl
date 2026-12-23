@@ -15,7 +15,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	float distance		= 0;
 	if (now.a > 0)
 	{
-		const float3 p		= get_position(id.xy, size);
+		const float3 p		= get_shining(id.xy, size).position;
 		distance			= length(p - eye);
 
 		// what the neighbours see: a reflection moves with the eye, the old one may not stand out of it

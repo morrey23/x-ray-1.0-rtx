@@ -167,6 +167,10 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 	
 #ifdef USE_RAYS
 	ray_mirror = s_ray_mirror.Load( int3( I.tc0.xy * pos_decompression_params2.xy, 0 ) );
+	float puddle = saturate( ray_mirror.a - 1 );	// above 1 it is a puddle, not the surface itself
+	float3 puddle_view = ray_mirror.rgb;
+	if (puddle > 0)
+		ray_mirror.a = 0;
 #endif
 	hmodel	(hdiffuse, hspecular, mtl, N.w, D.w, P.xyz, N.xyz);
 #ifdef USE_RAYS
@@ -223,6 +227,15 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 					color 		= spec;
 #endif
 ////////////////////////////////////////////////////////////////////////////////
+
+#ifdef USE_RAYS
+	if (puddle > 0)
+	{
+		// the ground is darker under the water, and the flatter one looks, the more it reflects
+		float reflects = calc_fresnel( normalize( mul( m_v2w, normalize( P.xyz ) ) ), float3( 0, 1, 0 ) );
+		color = lerp( color*lerp( 1, 0.6, puddle ), puddle_view, reflects*puddle );
+	}
+#endif
 
         // here should be distance fog
         float3        	pos        		= P.xyz;

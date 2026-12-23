@@ -105,6 +105,14 @@ float3	calc_reflection( float3 pos_w, float3 norm_w )
     return reflect(normalize(pos_w-eye_position), norm_w);
 }
 
+//	How much water reflects: 1 is all, the flatter one looks, the more.
+//	The colours here are as the screen shows them, not as light adds up, so the share is brought to the same scale.
+float	calc_fresnel( float3 view_w, float3 norm_w )
+{
+	float	share	= 0.04 + 0.96*pow( 1 - saturate( -dot( view_w, norm_w ) ), 5 );
+	return	pow( share, 1/2.2 );
+}
+
 #define USABLE_BIT_1                uint(0x00002000)
 #define USABLE_BIT_2                uint(0x00004000)
 #define USABLE_BIT_3                uint(0x00008000)

@@ -91,6 +91,11 @@ struct CRayTracer::SBounce
 	float				fog_near;
 	Fvector				ambient;
 	float				fog_far;
+	Fvector				sky_view;
+	float				wetness;
+	u32					sky_large[2];
+	float				time;
+	float				rain;
 	SLamp				lamps	[MAX_LAMPS];
 	Fvector4			models	[MAX_MODELS];
 };
@@ -180,6 +185,7 @@ CRayTracer::CRayTracer()
 	m_history_frame		= u32(-1);
 	m_history_view.identity	();
 	m_history_eye.set	(0.f, 0.f, 0.f);
+	m_wetness			= 0.f;
 }
 
 void CRayTracer::Create()
@@ -220,6 +226,8 @@ void CRayTracer::Destroy()
 	m_copy_params.Reset	();
 	m_surface11.Reset	();
 	m_surface.Reset		();
+	m_water11.Reset		();
+	m_water.Reset		();
 	m_mirror11.Reset	();
 	m_mirror.Reset		();
 	m_seen.Reset		();
@@ -354,11 +362,11 @@ bool CRayTracer::CreateTargets()
 	desc.BindFlags		= D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS | D3D11_BIND_RENDER_TARGET;
 	desc.MiscFlags		= D3D11_RESOURCE_MISC_SHARED_NTHANDLE | D3D11_RESOURCE_MISC_SHARED;
 
-	ComPtr<ID3D11Texture2D>	textures[6];
-	ComPtr<ID3D12Resource>*	shared[6]	= { &m_depth, &m_shadow, &m_lights, &m_bounce, &m_mirror, &m_surface };
-	const DXGI_FORMAT		formats[6]	= { DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT };
-	const u32				layers[6]	= { 1, 1, MAX_LIGHTS, 1, 1, 1 };
-	for (u32 i = 0; i < 6; ++i) {
+	ComPtr<ID3D11Texture2D>	textures[7];
+	ComPtr<ID3D12Resource>*	shared[7]	= { &m_depth, &m_shadow, &m_lights, &m_bounce, &m_mirror, &m_surface, &m_water };
+	const DXGI_FORMAT		formats[7]	= { DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT };
+	const u32				layers[7]	= { 1, 1, MAX_LIGHTS, 1, 1, 1, 1 };
+	for (u32 i = 0; i < 7; ++i) {
 		desc.Format		= formats[i];
 		desc.ArraySize	= layers[i];
 		CHECK_RAYS		(HW.pDevice->CreateTexture2D(&desc, NULL, &textures[i]));
@@ -379,6 +387,7 @@ bool CRayTracer::CreateTargets()
 	CHECK_RAYS			(HW.pDevice->CreateRenderTargetView(textures[4].Get(), NULL, m_mirror11.ReleaseAndGetAddressOf()));
 	m_mirror_texture->surface_set	(textures[4].Get());
 	CHECK_RAYS			(HW.pDevice->CreateUnorderedAccessView(textures[5].Get(), NULL, m_surface11.ReleaseAndGetAddressOf()));
+	CHECK_RAYS			(HW.pDevice->CreateRenderTargetView(textures[6].Get(), NULL, m_water11.ReleaseAndGetAddressOf()));
 
 	D3D12_HEAP_PROPERTIES	heap = {};
 	heap.Type			= D3D12_HEAP_TYPE_DEFAULT;
@@ -420,11 +429,11 @@ bool CRayTracer::CreateTargets()
 
 	// for the bounce twice: what one frame writes as its history is read by the next one
 	for (u32 now = 0; now < 2; ++now) {
-		ID3D12Resource*	bounce_read[7]		= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[1 - now].Get(), m_history_distance[1 - now].Get(),
-												m_surface.Get(), m_seen.Get(), m_mirror_history[1 - now].Get() };
+		ID3D12Resource*	bounce_read[8]		= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[1 - now].Get(), m_history_distance[1 - now].Get(),
+												m_surface.Get(), m_seen.Get(), m_mirror_history[1 - now].Get(), m_water.Get() };
 		ID3D12Resource*	bounce_written[8]	= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(),
 												m_seen.Get(), m_mirror_history[now].Get(), m_mirror.Get() };
-		for (u32 i = 0; i < 7; ++i, descriptor.ptr += step)
+		for (u32 i = 0; i < 8; ++i, descriptor.ptr += step)
 			m_device->CreateShaderResourceView	(bounce_read[i], NULL, descriptor);
 		for (u32 i = 0; i < 8; ++i, descriptor.ptr += step)
 			m_device->CreateUnorderedAccessView	(bounce_written[i], NULL, NULL, descriptor);
@@ -727,7 +736,7 @@ u32 CRayTracer::GetColor(const dxRender_Visual* visual, resources& temporary)
 	return				index;
 }
 
-// The index of the small copy of a sky among the skies of the shaders, 0 if it cannot be read.
+// The index of a sky among the skies of the shaders, 0 if it cannot be read.
 u32 CRayTracer::GetSky(const shared_str& name)
 {
 	const xr_map<shared_str, u32>::const_iterator	known	= m_sky_indices.find(name);
@@ -745,20 +754,20 @@ u32 CRayTracer::GetSky(const shared_str& name)
 	if (FAILED(loaded) || file.GetMetadata().arraySize != 6)
 		return			0;
 
-	DirectX::ScratchImage	plain	[6];
+	// as it is packed in the file, not more than 512 pixels wide
+	size_t				level	= 0;
+	while (level + 1 < file.GetMetadata().mipLevels && file.GetImage(level, 0, 0)->width > 512)
+		++level;
 	DirectX::Image		faces	[6];
-	for (u32 i = 0; i < 6; ++i) {
-		if (FAILED(Unpack(*file.GetImage(0, i, 0), plain[i])))
-			return		0;
-		faces[i]		= *plain[i].GetImage(0, 0, 0);
-	}
+	for (u32 i = 0; i < 6; ++i)
+		faces[i]		= *file.GetImage(level, i, 0);
 	ComPtr<ID3D12Resource>	texture;
 	if (!CreateTexture(faces, 6, 6, m_frames[m_frame % FRAMES].temporary, texture))
 		return			0;
 
 	const u32			index	= m_skies.size();
 	D3D12_SHADER_RESOURCE_VIEW_DESC	view = {};
-	view.Format			= DXGI_FORMAT_R8G8B8A8_UNORM;
+	view.Format			= faces[0].format;
 	view.ViewDimension	= D3D12_SRV_DIMENSION_TEXTURECUBE;
 	view.Shader4ComponentMapping	= D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 	view.TextureCube.MipLevels	= 1;
@@ -896,6 +905,9 @@ bool CRayTracer::BuildScene(SLoading& loading)
 	SSurface									surface;
 	for (u32 i = 0; i < RImplementation.Visuals.size(); ++i) {
 		dxRender_Visual*	visual	= RImplementation.Visuals[i];
+		const ShaderElement*	drawn	= visual->shader ? visual->shader->E[SE_R2_NORMAL_HQ]._get() : NULL;
+		if (drawn && !drawn->passes.empty() && drawn->passes[0]->ps && strstr(*drawn->passes[0]->ps->cName, "water"))
+			m_waters.push_back	(visual);
 		if (const FTreeVisual* tree = dynamic_cast<const FTreeVisual*>(visual)) {
 			const tree_kind	kind	(std::make_pair(tree->p_rm_Vertices, tree->vBase), std::make_pair(tree->shader._get(), tree->iBase));
 			xr_map<tree_kind, u32>::iterator	known	= kinds.find(kind);
@@ -961,7 +973,9 @@ bool CRayTracer::BuildScene(SLoading& loading)
 	for (u32 i = 0; i < m_structures.size(); ++i)
 		loading.memory	+= u32(m_structures[i]->GetDesc().Width);
 	loading.memory		+= u32(m_uvs->GetDesc().Width + m_normals->GetDesc().Width + m_surfaces->GetDesc().Width);
-	Msg					("* rays: %d solid meshes, %d with holes, %d trees of %d kinds, %d textures with holes, %d colours", solid.size(), holes.size(), places.size(), trees.size(), loading.textures.size(), m_colors.size());
+	Msg					("* rays: %d solid meshes, %d with holes, %d trees of %d kinds, %d textures with holes, %d colours, %d of water", solid.size(), holes.size(), places.size(), trees.size(), loading.textures.size(), m_colors.size(), m_waters.size());
+	if (!m_waters.empty())
+		m_water_shader.create	("effects\\water_mirror");
 	return				true;
 }
 
@@ -1019,6 +1033,9 @@ void CRayTracer::Unload()
 	m_textures.clear	();
 	m_skies.clear		();
 	m_colors.clear		();
+	m_waters.clear		();
+	m_water_shader.destroy	();
+	m_wetness			= 0.f;
 	m_albedos.clear		();
 	m_color_indices.clear	();
 	m_sky_indices.clear	();
@@ -1286,8 +1303,40 @@ bool CRayTracer::IsMirrorEnabled() const
 	return				m_static_instances && ps_r2_ls_flags_ext.test(R2FLAGEXT_MIRROR_RAYS);
 }
 
+// The waves of the water that is in view, for the mirrors: it is not among the surfaces, the renderer draws it later over them.
+void CRayTracer::DrawWater()
+{
+	const float			none[4]		= { 0.f, 0.f, 0.f, 0.f };
+	HW.pContext->ClearRenderTargetView	(m_water11.Get(), none);
+	if (!IsMirrorEnabled())
+		return;
+	bool				ready		= false;
+	for (u32 i = 0; i < m_waters.size(); ++i) {
+		vis_data&		vis			= m_waters[i]->vis;
+		if (!RImplementation.ViewBase.testSphere_dirty(vis.sphere.P, vis.sphere.R))
+			continue;
+		if (!ready) {
+			ready		= true;
+			RCache.set_RT	(m_water11.Get(), 0);
+			RCache.set_RT	(NULL, 1);
+			RCache.set_RT	(NULL, 2);
+			RCache.set_ZB	(HW.pBaseZB);
+			RCache.set_CullMode	(CULL_NONE);
+			RCache.set_Stencil	(FALSE);
+			RCache.set_ColorWriteEnable	();
+			RCache.set_xform_world		(Fidentity);
+			RCache.set_xform_view		(Device.mView);
+			RCache.set_xform_project	(Device.mProject);
+		}
+		RCache.set_Element	(m_water_shader->E[0]);
+		m_waters[i]->Render	(0.f);
+	}
+}
+
 void CRayTracer::CopySurfaces()
 {
+	DrawWater			();
+
 	// the depth buffer cannot be read while it is bound
 	RCache.set_RT		(NULL, 0);
 	RCache.set_RT		(NULL, 1);
@@ -1377,22 +1426,24 @@ bool CRayTracer::BeginPass(const Fvector* sun_direction)
 	views.ptr			+= (FIRST_COLOR - FIRST_SKY) * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	m_list->SetComputeRootDescriptorTable		(10, views);
 
-	const D3D12_RESOURCE_BARRIER	readable[2]	= {
+	const D3D12_RESOURCE_BARRIER	readable[3]	= {
 		GetTransition(m_depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
 		GetTransition(m_surface.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+		GetTransition(m_water.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
 	};
-	m_list->ResourceBarrier			(2, readable);
+	m_list->ResourceBarrier			(3, readable);
 	return				true;
 }
 
 // Sends the list off; DX11 goes on when it is done.
 void CRayTracer::EndPass()
 {
-	const D3D12_RESOURCE_BARRIER	idle[2]	= {
+	const D3D12_RESOURCE_BARRIER	idle[3]	= {
 		GetTransition(m_depth.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON),
 		GetTransition(m_surface.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON),
+		GetTransition(m_water.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON),
 	};
-	m_list->ResourceBarrier	(2, idle);
+	m_list->ResourceBarrier	(3, idle);
 	m_list->Close		();
 
 	ID3D12CommandList*	list		= m_list.Get();
@@ -1702,12 +1753,20 @@ bool CRayTracer::FillBounce()
 	for (u32 i = 0; i < 2; ++i) {
 		const CEnvDescriptor&	sky	= environment.Current[i] ? *environment.Current[i] : env;
 		bounce.sky[i]		= GetSky(sky.sky_texture_env_name);
+		bounce.sky_large[i]	= GetSky(sky.sky_texture_name);
 		bounce.sky[2 + i]	= u32(iFloor(sky.sky_rotation / PI_DIV_2 + 0.5f)) & 3;
 	}
 	bounce.fog.set		(env.fog_color);
 	bounce.fog_near		= env.fog_near;
 	bounce.fog_far		= env.fog_far;
 	bounce.ambient.set	(env.ambient).mul(2.f * ps_r2_sun_lumscale_amb);		// L_ambient of phase_combine
+	bounce.sky_view.set	(env.sky_color).mul(0.66f);		// sky2.vs and sky2.ps
+	bounce.time			= Device.fTimeGlobal;
+	bounce.rain			= _min(env.rain_density * 3.f, 1.f);
+	// puddles come in half a minute and go in some minutes
+	m_wetness			+= (env.rain_density > 0.05f ? 1.f / 30.f : -1.f / 240.f) * Device.fTimeDelta;
+	clamp				(m_wetness, 0.f, 1.f);
+	bounce.wetness		= m_wetness;
 	for (u32 i = 0; i < MAX_MODELS && i < m_rigid_albedos.size() + m_bent_albedos.size(); ++i) {
 		const Fvector&	albedo		= i < m_rigid_albedos.size() ? m_rigid_albedos[i] : m_bent_albedos[i - m_rigid_albedos.size()];
 		bounce.models[i].set	(albedo.x, albedo.y, albedo.z, 1.f);

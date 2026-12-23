@@ -66,7 +66,7 @@ private:
 	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_LIGHT, PASS_LIGHT_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_FILTER_LIGHT,
 							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASSES };
 	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
-	enum					{ VIEWS = 7, BOUNCE_VIEWS = 15, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
+	enum					{ VIEWS = 7, BOUNCE_VIEWS = 16, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
 	enum					{ MAX_LAMPS = 32, MAX_MODELS = 256 };	// that the bounce and the mirrors know of
@@ -164,6 +164,7 @@ private:
 	void					EndPass				();
 	void					FillRays			(SRays& rays) const;
 	void					Trace				(const SRays& rays, u32 pass, u32 last_filter);	// pass and the one after it
+	void					DrawWater			();
 	void					CopySurfaces		();
 	void					BeginTime			(ETime of);
 	void					EndTime				();
@@ -208,6 +209,9 @@ private:
 	xr_map<shared_str, u32>				m_color_indices;
 	xr_map<shared_str, u32>				m_sky_indices;
 	resources							m_skies;
+	xr_vector<dxRender_Visual*>			m_waters;
+	ref_shader							m_water_shader;
+	float								m_wetness;				// of the ground, from 0 to 1
 
 	// the models
 	xr_map<ID3DVertexBuffer*, SModel>	m_models;
@@ -232,12 +236,14 @@ private:
 	ComPtr<ID3D11DeviceContext4>		m_context11;
 	ComPtr<ID3D12Resource>				m_depth;
 	ComPtr<ID3D12Resource>				m_surface;				// normals and gloss
+	ComPtr<ID3D12Resource>				m_water;
 	ComPtr<ID3D12Resource>				m_shadow;
 	ComPtr<ID3D12Resource>				m_lights;
 	ComPtr<ID3D12Resource>				m_bounce;
 	ComPtr<ID3D12Resource>				m_mirror;
 	ComPtr<ID3D11UnorderedAccessView>	m_depth11;
 	ComPtr<ID3D11UnorderedAccessView>	m_surface11;
+	ComPtr<ID3D11RenderTargetView>		m_water11;
 	ComPtr<ID3D11RenderTargetView>		m_shadow11;
 	ComPtr<ID3D11RenderTargetView>		m_bounce11;
 	ComPtr<ID3D11RenderTargetView>		m_mirror11;

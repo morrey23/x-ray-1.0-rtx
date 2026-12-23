@@ -1,9 +1,68 @@
 // DX12: what is seen in a surface that shines. One ray from every such pixel to where the eye looks after the reflection.
+// The share in alpha: up to 1 of a surface that shines or of water; from 1 to 2 of a puddle, 2 is all puddle.
 #include "found.hlsli"
 
 static const float	SHINES_FROM	= 0.12;	// gloss: below the surface is dull and keeps the reflection of the sky from its shader
 static const float	SHINES_ALL	= 0.25;	// above all that is seen in it comes from the rays
 static const float	BRIGHTEST	= 6;
+
+float get_hash(float2 cell)
+{
+	return frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+}
+
+float get_hills(float2 place)	// smooth, from 0 to 1
+{
+	const float2 cell	= floor(place);
+	float2 part			= place - cell;
+	part				= part * part * (3 - 2 * part);
+	return lerp(lerp(get_hash(cell), get_hash(cell + float2(1, 0)), part.x), lerp(get_hash(cell + float2(0, 1)), get_hash(cell + float2(1, 1)), part.x), part.y);
+}
+
+// How much of a puddle stands there: on even ground, in its hollows, and under the open sky.
+float get_puddle(shining s)
+{
+	static const float	DEEPEST	= 0.2;	// what a real hollow adds to the drawn ones
+	static const float	REACH	= 0.7;
+	if (wetness <= 0 || s.gloss < 0 || s.flat.y < 0.95)
+		return 0;
+	float hollow		= get_hills(s.position.xz * 0.35) * 0.7 + get_hills(s.position.xz * 1.3 + 31) * 0.3;
+	const float level	= 1 - 0.55 * wetness;
+	if (hollow + DEEPEST < level)
+		return 0;
+
+	// the slope is taken from the heights around: that of the triangle itself would cut the puddle along its edges
+	float heights[4];
+	for (int i = 0; i < 4; ++i)
+	{
+		const float side	= i % 2 ? REACH : -REACH;
+		place ground;
+		heights[i]	= find(s.position + float3(i < 2 ? side : 0, 0.4, i < 2 ? 0 : side), float3(0, -1, 0), 4, ground) ? clamp(ground.position.y - s.position.y, -0.3, 0.3) : 0;
+	}
+	const float slope	= length(float2(heights[1] - heights[0], heights[3] - heights[2])) / (2 * REACH);
+	hollow				+= clamp((heights[0] + heights[1] + heights[2] + heights[3]) * 0.5, -DEEPEST, DEEPEST);
+	const float puddle	= smoothstep(level, level + 0.08, hollow) * saturate((0.25 - slope) * 10);
+	return puddle > 0 && !is_hidden(s.position + float3(0, 0.05, 0), float3(0, 1, 0), 60) ? puddle : 0;
+}
+
+// Rings from the drops: in every cell one after another, each at a new place.
+float2 get_rings(float2 place)
+{
+	float2 slope = 0;
+	for (int i = 0; i < 2; ++i)
+	{
+		const float2 net	= place * (3.1 + i * 1.7) + i * 17;
+		const float2 cell	= floor(net);
+		const float moment	= time * 1.3 + get_hash(cell) * 10;
+		const float2 middle	= 0.3 + 0.4 * float2(get_hash(cell + floor(moment) * 7.3), get_hash(cell + floor(moment) * 3.7 + 5));
+		const float2 away	= net - cell - middle;
+		const float far		= length(away);
+		const float ring	= frac(moment) * 0.5;
+		const float wave	= sin((far - ring) * 40) * exp(-pow((far - ring) * 14, 2)) * (1 - frac(moment));
+		slope	+= away / max(far, 0.01) * wave;
+	}
+	return slope * rain;
+}
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
@@ -13,28 +72,37 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (any(id.xy >= uint2(size)))
 		return;
 	mirror_out[id.xy]	= 0;
-	const float4 surface	= surface_in[id.xy];
-	const float share	= saturate((surface.w - SHINES_FROM) / (SHINES_ALL - SHINES_FROM));
-	if (depth[id.xy] >= 1 || share <= 0)
+	shining s			= get_shining(id.xy, size);
+	if (s.gloss < 0)	// sky
 		return;
 	seed				= uint3(id.xy, frame);
 
-	const float3 p		= get_position(id.xy, size);
-	const float3 flat	= get_normal(p, id.xy, size);
-	const float3 bumpy	= normalize(surface.xyz);
-	const float3 look	= normalize(p - eye);
+	float share			= saturate((s.gloss - SHINES_FROM) / (SHINES_ALL - SHINES_FROM));
+	const float puddle	= s.is_water ? 0 : get_puddle(s);
+	if (puddle > 0)
+	{
+		const float2 slope	= get_rings(s.position.xz) * 0.25 + (float2(get_hills(s.position.xz * 3 + time), get_hills(s.position.zx * 3 - time)) - 0.5) * 0.02;
+		s.normal	= normalize(float3(slope.x, 1, slope.y));
+		s.flat		= float3(0, 1, 0);
+		s.gloss		= 1;
+		share		= 1 + puddle;
+	}
+	if (share <= 0)
+		return;
+
+	const float3 look	= normalize(s.position - eye);
 	// the duller the surface, the wider the rays spread
-	const float spread	= 0.12 * saturate(1 - surface.w * 1.5);
-	float3 way			= normalize(reflect(look, bumpy) + (get_way(bumpy) - bumpy) * spread);
-	const float inside	= dot(way, flat);
+	const float spread	= 0.12 * saturate(1 - s.gloss * 1.5);
+	float3 way			= normalize(reflect(look, s.normal) + (get_way(s.normal) - s.normal) * spread);
+	const float inside	= dot(way, s.flat);
 	if (inside < 0.02)	// a bump must not send the ray into the surface
-		way				= normalize(way + flat * (0.02 - inside));
+		way				= normalize(way + s.flat * (0.02 - inside));
 
 	float3 light;
 	place first, second;
-	if (find(get_origin(p, flat), way, 0, first))
+	if (find(get_origin(s.position, s.flat), way, 0, first))
 	{
-		const float distance	= length(first.position - p);
+		const float distance	= length(first.position - s.position);
 		float3 around;
 		if (!recall(first.position, around))
 		{
@@ -42,9 +110,11 @@ void main(uint3 id : SV_DispatchThreadID)
 			around	= find(first.position, further, 4, second) ? 0 : get_sky(further);
 		}
 		light	= (get_light(first) + around + ambient) * first.albedo;
-		light	= lerp(light, fog, saturate((distance - fog_near) / (fog_far - fog_near)));
+		// as combine_1.ps: into the fog, and with it into the sky
+		const float far	= saturate((distance - fog_near) / (fog_far - fog_near));
+		light	= lerp(lerp(light, fog, far), get_view(way), far * far);
 	}
 	else
-		light	= get_sky(way);
+		light	= get_view(way);
 	mirror_out[id.xy]	= float4(min(light, BRIGHTEST), share);
 }

@@ -1,0 +1,29 @@
+#include "common.h"
+
+struct   vf		// of water.vs with NEED_SOFT_WATER
+{
+	float2	tbase	: TEXCOORD0;
+	float2	tnorm0	: TEXCOORD1;
+	float2	tnorm1	: TEXCOORD2;
+	float3	M1		: TEXCOORD3;
+	float3	M2		: TEXCOORD4;
+	float3	M3		: TEXCOORD5;
+	float3	v2point	: TEXCOORD6;
+#ifdef	USE_SOFT_WATER
+	float4	tctexgen: TEXCOORD7;
+#endif	//	USE_SOFT_WATER
+	float4	c0		: COLOR0;
+	float	fog		: FOG;
+	float4	hpos	: SV_Position;
+};
+
+Texture2D	s_nmap;
+
+float4 main( vf I ) : SV_Target
+{
+	// as water.ps does
+	float3	n0	= s_nmap.Sample( smp_base, I.tnorm0);
+	float3	n1	= s_nmap.Sample( smp_base, I.tnorm1);
+	float3	Nw	= mul (float3x3(I.M1, I.M2, I.M3), n0 + n1 - 1);
+	return	float4( normalize (Nw), length (I.v2point) );
+}
