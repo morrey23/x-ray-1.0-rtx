@@ -53,6 +53,9 @@ public:
 	IDXGISwapChain*         m_pSwapChain;
 	ID3D11RenderTargetView*	pBaseRT;	//	combine with DX9 pBaseRT via typedef
 	ID3D11DepthStencilView*	pBaseZB;
+#ifdef USE_DXR
+	ID3D11ShaderResourceView*	pBaseZBSRView;	//	the rays start from the depth
+#endif
 
 	CHWCaps					Caps;
 

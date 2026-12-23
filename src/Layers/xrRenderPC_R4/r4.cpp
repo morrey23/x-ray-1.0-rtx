@@ -384,6 +384,10 @@ void					CRender::create					()
 
 	m_bMakeAsyncSS				= false;
 
+#ifdef USE_DXR
+	m_bSunSkipsStatic			= false;
+	Rays.Create					();
+#endif
 	Target						= xr_new<CRenderTarget>		();	// Main target
 
 	Models						= xr_new<CModelPool>		();
@@ -423,6 +427,9 @@ void					CRender::destroy				()
 	HWOCC.occq_destroy			();
 	xr_delete					(Models);
 	xr_delete					(Target);
+#ifdef USE_DXR
+	Rays.Destroy				();
+#endif
 	PSLibrary.OnDestroy			();
 	Device.seqFrame.Remove		(this);
 	r_dsgraph_destroy			();

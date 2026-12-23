@@ -18,6 +18,9 @@
 #include "light_render_direct.h"
 #include "../xrRender/LightTrack.h"
 #include "../xrRender/r_sun_cascades.h"
+#ifdef USE_DXR
+#include "../xrRenderPC_R5/RayTracer.h"
+#endif
 
 #include "../../xrEngine/irenderable.h"
 #include "../../xrEngine/fmesh.h"
@@ -127,6 +130,10 @@ public:
 	CDB::MODEL*													rmPortals;
 	CHOM														HOM;
 	R_occlusion													HWOCC;
+#ifdef USE_DXR
+	CRayTracer													Rays;
+	bool														m_bSunSkipsStatic;	// the shadow map being drawn leaves the static level to the rays
+#endif
 
 	// Global vertex-buffer container
 	xr_vector<FSlideWindowItem>									SWIs;

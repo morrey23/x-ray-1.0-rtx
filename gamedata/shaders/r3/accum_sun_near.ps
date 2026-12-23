@@ -15,6 +15,10 @@
 
 #include "shadow.h"
 
+#ifdef USE_RAYS
+Texture2D<float>	s_ray_shadow;	// R5: the static level's shadow by rays, 1 is shadow
+#endif
+
 #ifdef USE_SUNFILTER
 #ifdef MSAA_OPTIMIZATION
 float4 main ( v2p_volume I, uint iSample : SV_SAMPLEINDEX  ) : SV_Target
@@ -83,6 +87,9 @@ float4 main ( v2p_volume I ) : SV_Target
 			s *= shadow( PS );
 #endif
 	#endif
+#ifdef USE_RAYS
+	s	*= 1 - s_ray_shadow.Load( int3( I.hpos.xy, 0 ) );
+#endif
 
 	return 		blend( Ldynamic_color * light * s/*float4( 1.f, 0.2f, 0.2f, 1.f)*/, I.tc );
 }

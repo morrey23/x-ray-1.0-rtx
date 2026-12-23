@@ -79,6 +79,9 @@ void CRender::level_Load(IReader* fs)
 		chunk						= fs->open_chunk(fsL_VISUALS);
 		LoadVisuals					(chunk);
 		chunk->close				();
+#ifdef USE_DXR
+		Rays.Load					();
+#endif
 
 		// Details
 		g_pGamePersistent->LoadTitle("st_loading_details");
@@ -117,6 +120,9 @@ void CRender::level_Unload()
 
 	// HOM
 	HOM.Unload				();
+#ifdef USE_DXR
+	Rays.Unload				();
+#endif
 
 	//*** Details
 	Details->Unload			();
@@ -215,6 +221,9 @@ void CRender::LoadBuffers		(CStreamReader *base_fs,	BOOL _alternative)
 			BYTE*	pData		= xr_alloc<BYTE>(vCount*vSize);
 			fs->r				(pData,vCount*vSize);
 			dx10BufferUtils::CreateVertexBuffer(&_VB[i], pData, vCount*vSize);
+#ifdef USE_DXR
+			if (_alternative)	Rays.AddVertices	(pData,vCount*vSize);
+#endif
 			xr_free(pData);
 
 //			fs->advance			(vCount*vSize);
@@ -245,6 +254,9 @@ void CRender::LoadBuffers		(CStreamReader *base_fs,	BOOL _alternative)
 			BYTE*	pData		= xr_alloc<BYTE>(iCount*2);
 			fs->r				(pData,iCount*2);
 			dx10BufferUtils::CreateIndexBuffer(&_IB[i], pData, iCount*2);
+#ifdef USE_DXR
+			if (_alternative)	Rays.AddIndices		(pData,iCount*2);
+#endif
 			xr_free(pData);
 
 //			fs().advance		(iCount*2);

@@ -284,6 +284,9 @@ void CHW::DestroyDevice()
 	BSManager.ClearStateArray();
 	SSManager.ClearStateArray();
 
+#ifdef USE_DXR
+	_RELEASE				(pBaseZBSRView);
+#endif
 	_SHOW_REF				("refCount:pBaseZB",pBaseZB);
 	_RELEASE				(pBaseZB);
 
@@ -617,13 +620,15 @@ void CHW::updateWindowProps(HWND m_hWnd)
 
 			AdjustWindowRect		(	&m_rcWindowBounds, dwWindowStyle, FALSE );
 
-			SetWindowPos			(	m_hWnd, 
-				HWND_NOTOPMOST,	
-				m_rcWindowBounds.left, 
+			// a game that runs in the background stays behind the other windows
+			BOOL			bBack = psDeviceFlags.test(rsAlwaysActive);
+			SetWindowPos			(	m_hWnd,
+				bBack ? HWND_BOTTOM : HWND_NOTOPMOST,
+				m_rcWindowBounds.left,
 				m_rcWindowBounds.top,
 				( m_rcWindowBounds.right - m_rcWindowBounds.left ),
 				( m_rcWindowBounds.bottom - m_rcWindowBounds.top ),
-				SWP_SHOWWINDOW|SWP_NOCOPYBITS|SWP_DRAWFRAME );
+				SWP_SHOWWINDOW|SWP_NOCOPYBITS|SWP_DRAWFRAME|(bBack ? SWP_NOACTIVATE : 0) );
 		}
 	}
 	else
@@ -632,7 +637,8 @@ void CHW::updateWindowProps(HWND m_hWnd)
 	}
 
 	ShowCursor	(FALSE);
-	SetForegroundWindow( m_hWnd );
+	if (!psDeviceFlags.test(rsAlwaysActive))
+		SetForegroundWindow( m_hWnd );
 }
 
 
@@ -868,13 +874,26 @@ void CHW::UpdateViews()
 	descDepth.BindFlags = D3D_BIND_DEPTH_STENCIL;
 	descDepth.CPUAccessFlags = 0;
 	descDepth.MiscFlags = 0;
+#ifdef USE_DXR
+	descDepth.Format = DXGI_FORMAT_R24G8_TYPELESS;
+	descDepth.BindFlags |= D3D_BIND_SHADER_RESOURCE;
+#endif
 	R = pDevice->CreateTexture2D( &descDepth,       // Texture desc
 		NULL,                  // Initial data
 		&pDepthStencil ); // [out] Texture
 	R_CHK(R);
 
 	//	Create Depth/stencil view
+#ifdef USE_DXR
+	CD3D11_DEPTH_STENCIL_VIEW_DESC	descZB( D3D11_DSV_DIMENSION_TEXTURE2D, DXGI_FORMAT_D24_UNORM_S8_UINT );
+	R = pDevice->CreateDepthStencilView( pDepthStencil, &descZB, &pBaseZB );
+	R_CHK(R);
+	CD3D11_SHADER_RESOURCE_VIEW_DESC	descSR( D3D11_SRV_DIMENSION_TEXTURE2D, DXGI_FORMAT_R24_UNORM_X8_TYPELESS, 0, 1 );
+	_RELEASE(pBaseZBSRView);
+	R = pDevice->CreateShaderResourceView( pDepthStencil, &descSR, &pBaseZBSRView );
+#else
 	R = pDevice->CreateDepthStencilView( pDepthStencil, NULL, &pBaseZB );
+#endif
 	R_CHK(R);
 
 	pDepthStencil->Release();
