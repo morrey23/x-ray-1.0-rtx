@@ -385,7 +385,7 @@ void					CRender::create					()
 	m_bMakeAsyncSS				= false;
 
 #ifdef USE_DXR
-	m_bSunSkipsStatic			= false;
+	m_bSunSkipsTraced			= false;
 	Rays.Create					();
 #endif
 	Target						= xr_new<CRenderTarget>		();	// Main target

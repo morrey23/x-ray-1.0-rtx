@@ -132,7 +132,7 @@ public:
 	R_occlusion													HWOCC;
 #ifdef USE_DXR
 	CRayTracer													Rays;
-	bool														m_bSunSkipsStatic;	// the shadow map being drawn leaves the static level to the rays
+	bool														m_bSunSkipsTraced;	// the shadow map being drawn leaves out what the rays cast
 #endif
 
 	// Global vertex-buffer container

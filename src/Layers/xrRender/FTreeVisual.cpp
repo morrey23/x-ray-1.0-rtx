@@ -176,7 +176,7 @@ void FTreeVisual_ST::Load		(const char* N, IReader *data, u32 dwFlags)
 void FTreeVisual_ST::Render		(float LOD)
 {
 #ifdef USE_DXR
-	if (m_bRayTraced && RImplementation.m_bSunSkipsStatic)	return;
+	if (m_bRayTraced && RImplementation.m_bSunSkipsTraced)	return;
 #endif
 	inherited::Render			(LOD);
 	RCache.set_Geometry			(rm_geom);
@@ -215,7 +215,7 @@ void FTreeVisual_PM::Load		(const char* N, IReader *data, u32 dwFlags)
 void FTreeVisual_PM::Render		(float LOD)
 {
 #ifdef USE_DXR
-	if (m_bRayTraced && RImplementation.m_bSunSkipsStatic)	return;
+	if (m_bRayTraced && RImplementation.m_bSunSkipsTraced)	return;
 #endif
 	inherited::Render			(LOD);
 	int lod_id					= last_lod;

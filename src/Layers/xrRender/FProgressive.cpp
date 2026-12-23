@@ -68,7 +68,7 @@ void FProgressive::Load		(const char* N, IReader *data, u32 dwFlags)
 void FProgressive::Render	(float LOD)
 {
 #ifdef USE_DXR
-	if (m_bRayTraced && RImplementation.m_bSunSkipsStatic)	return;
+	if (m_bRayTraced && RImplementation.m_bSunSkipsTraced)	return;
 #endif
 	if (m_fast && RImplementation.phase==CRender::PHASE_SMAP)
 	{

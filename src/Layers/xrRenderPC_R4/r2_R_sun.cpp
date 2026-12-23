@@ -70,12 +70,12 @@ void CRender::render_sun_cascades ( )
 	{
 #ifdef USE_DXR
 		// the sunshafts are made from the last shadow map, it has to stay complete
-		m_bSunSkipsStatic = Rays.IsEnabled() && !( b_need_to_render_sunshafts && i == m_sun_cascades.size()-1 );
+		m_bSunSkipsTraced = Rays.IsEnabled() && !( b_need_to_render_sunshafts && i == m_sun_cascades.size()-1 );
 #endif
 		render_sun_cascade ( i );
 	}
 #ifdef USE_DXR
-	m_bSunSkipsStatic = false;
+	m_bSunSkipsTraced = false;
 #endif
 
 	if ( b_need_to_render_sunshafts )
