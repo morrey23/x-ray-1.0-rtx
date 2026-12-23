@@ -936,6 +936,7 @@ CPHDestroyable*		CAI_Stalker::ph_destroyable()
 }
 
 #include "../../enemy_manager.h"
+#include "../../ai_object_location_impl.h"
 
 void CAI_Stalker::shedule_Update(u32 DT)
 {
