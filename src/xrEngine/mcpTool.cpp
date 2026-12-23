@@ -164,6 +164,7 @@ MCP_TOOL_REGISTER		(CMcpToolStatistic);
 class CMcpToolScreenshot : public CMcpTool
 {
 public:
+	virtual bool		IsRenderTask	() const	{ return true; }
 	virtual LPCSTR		GetName			() const	{ return "screenshot"; }
 	virtual LPCSTR		GetDescription	() const	{ return "Returns the last drawn frame as a picture, even when other windows cover the game."; }
 

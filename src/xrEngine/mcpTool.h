@@ -16,6 +16,8 @@ public:
 	virtual void		DescribeInput	(cJSON* properties) const	{}
 	// Runs on the main thread, between frames. False is a refusal, its reason goes into the content.
 	virtual bool		Call			(const cJSON* params, cJSON* content) const = 0;
+	// Is called when a frame is drawn and not yet shown: afterwards nobody promises that its picture is still there.
+	virtual bool		IsRenderTask	() const	{ return false; }
 
 	CMcpTool*			GetNext			() const	{ return m_next; }
 

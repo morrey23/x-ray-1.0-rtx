@@ -41,7 +41,9 @@ CMcpServer::CMcpServer()
 	}
 
 	Msg					("* MCP: listening on http://127.0.0.1:%d/", port);
+	m_call_for_render	= false;
 	Device.seqFrame.Add	(this);
+	Device.seqRender.Add	(this, -1000);	// after everything, the cursor is -3
 	ResetEvent			(m_finished);
 	thread_spawn		(ListenThread, "X-RAY MCP thread", 0, this);
 }
@@ -53,6 +55,7 @@ CMcpServer::~CMcpServer()
 		closesocket		(m_listener);
 		WaitForSingleObject	(m_finished, INFINITE);
 		Device.seqFrame.Remove	(this);
+		Device.seqRender.Remove	(this);
 	}
 	CloseHandle			(m_finished);
 	CloseHandle			(m_call_done);
@@ -61,6 +64,25 @@ CMcpServer::~CMcpServer()
 
 void CMcpServer::OnFrame()
 {
+	if (m_call != CALL_WAITING)
+		return;
+	// when a call left for OnRender is still here a frame later, nothing is being drawn: then it is better now than never
+	const CMcpTool*		tool		= FindTool(m_call_params);
+	if (tool && tool->IsRenderTask() && !m_call_for_render)
+		m_call_for_render	= true;
+	else
+		RunCall			();
+}
+
+void CMcpServer::OnRender()
+{
+	if (m_call_for_render)
+		RunCall			();
+}
+
+void CMcpServer::RunCall()
+{
+	m_call_for_render	= false;
 	if (InterlockedCompareExchange(&m_call, CALL_RUNNING, CALL_WAITING) != CALL_WAITING)
 		return;
 	m_call_result		= RunTool(m_call_params);
@@ -228,13 +250,18 @@ cJSON* CMcpServer::CallTool(const cJSON* params)
 	return				m_call_result;
 }
 
-cJSON* CMcpServer::RunTool(const cJSON* params)
+const CMcpTool* CMcpServer::FindTool(const cJSON* params)
 {
 	LPCSTR				name		= cJSON_GetStringValue(cJSON_GetObjectItem(params, "name"));
 	const CMcpTool*		tool		= CMcpTool::GetFirst();
 	while (tool && (!name || xr_strcmp(tool->GetName(), name)))
 		tool			= tool->GetNext();
+	return				tool;
+}
 
+cJSON* CMcpServer::RunTool(const cJSON* params)
+{
+	const CMcpTool*		tool		= FindTool(params);
 	cJSON*				result		= cJSON_CreateObject();
 	cJSON*				content		= cJSON_AddArrayToObject(result, "content");
 	const bool			done		= tool && tool->Call(cJSON_GetObjectItem(params, "arguments"), content);
