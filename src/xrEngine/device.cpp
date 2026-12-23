@@ -15,12 +15,6 @@
 #include "x_ray.h"
 #include "render.h"
 
-// must be defined before include of FS_impl.h
-#define INCLUDE_FROM_ENGINE
-#include "../xrCore/FS_impl.h"
-
-
-#include "xrSash.h"
 #include "igame_persistent.h"
 
 ENGINE_API CRenderDevice Device;
@@ -135,10 +129,6 @@ void CRenderDevice::End		(void)
 			Msg												("* MEMORY USAGE: %d K",Memory.mem_usage()/1024);
 			Msg												("* End of synchronization A[%d] R[%d]",b_is_Active, b_is_Ready);
 
-#ifdef FIND_CHUNK_BENCHMARK_ENABLE
-			g_find_chunk_counter.flush();
-#endif // FIND_CHUNK_BENCHMARK_ENABLE
-
 			CheckPrivilegySlowdown							();
 			
 			if(g_pGamePersistent->GameType()==1)//haCk
@@ -153,9 +143,6 @@ void CRenderDevice::End		(void)
 
 	g_bRendering		= FALSE;
 	// end scene
-	//	Present goes here, so call OA Frame end.
-	if (g_SASH.IsBenchmarkRunning())
-		g_SASH.DisplayFrame(Device.fTimeGlobal);
 	m_pRender->End();
 	//RCache.OnFrameEnd	();
 	//Memory.dbg_check		();
@@ -241,10 +228,6 @@ void CRenderDevice::on_idle		()
 		return;
 	}else 
 	{
-		if ( (!Device.dwPrecacheFrame) && (!g_SASH.IsBenchmarkRunning())
-			&& g_bLoaded)
-			g_SASH.StartBenchmark();
-
 		FrameMove						( );
 	}
 

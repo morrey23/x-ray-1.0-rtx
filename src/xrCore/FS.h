@@ -133,26 +133,8 @@ public:
 // Read
 //------------------------------------------------------------------------------------
 
-// Uncomment following line to try other implementations in FS_impl.h
-//#define TESTING_IREADER
-
-#ifdef TESTING_IREADER
-struct IReaderBase_Test;
-
-struct XRCORE_API IReaderTestPolicy
-{
-	IReaderBase_Test*	m_test;
-	IReaderTestPolicy() { m_test = NULL; }
-	~IReaderTestPolicy(); // defined in FS.cpp
-};
-#endif // TESTING_IREADER
-
 template <typename implementation_type>
 class IReaderBase
-
-#ifdef TESTING_IREADER
-	: public IReaderTestPolicy // inheriting
-#endif //TESTING_IREADER
 
 {
 public:
@@ -236,6 +218,8 @@ public:
 private:
 	u32					m_last_pos;
 };
+
+#include "FS_impl.h"
 
 class XRCORE_API IReader : public IReaderBase<IReader> {
 protected:

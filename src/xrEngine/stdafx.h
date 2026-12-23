@@ -6,10 +6,6 @@
 #include "../xrCore/xrCore.h"
 #include "../xrCore/xrAPI.h"
 
-//#ifndef NDEBUG
-#		define	INGAME_EDITOR
-//#endif // #ifndef NDEBUG
-
 #ifdef _DEBUG
 #	define D3D_DEBUG_INFO
 #endif
@@ -55,7 +51,7 @@ extern ENGINE_API CInifile *pGameIni;
 #pragma comment( lib, "xrCDB.lib"	)
 #pragma comment( lib, "xrSound.lib"	)
 
-#include "lua/library_linkage.h"
+#pragma comment( lib, "lua51.lib"	)
 #include "luabind/library_linkage.h"
 
 #pragma comment( lib, "winmm.lib"		)

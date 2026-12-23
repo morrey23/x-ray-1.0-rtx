@@ -12,11 +12,6 @@
 #include <stdarg.h>
 #include "doug_lea_memory_allocator.h"
 
-#ifndef DEBUG
-#	include "opt.lua.h"
-#	include "opt_inline.lua.h"
-#endif // #ifndef DEBUG
-
 LPCSTR	file_header_old = "\
 local function script_name() \
 return \"%s\" \
@@ -116,19 +111,6 @@ CScriptStorage::~CScriptStorage()
 		lua_close(m_virtual_machine);
 }
 
-#ifndef DEBUG
-static void put_function(lua_State* state, u8 const* buffer, u32 const buffer_size, LPCSTR package_id)
-{
-	lua_getglobal(state, "package");
-	lua_pushstring(state, "preload");
-	lua_gettable(state, -2);
-
-	lua_pushstring(state, package_id);
-	luaL_loadbuffer(state, (char*)buffer, buffer_size, package_id);
-	lua_settable(state, -3);
-}
-#endif // #ifndef DEBUG
-
 void CScriptStorage::reinit()
 {
 	if (m_virtual_machine)
@@ -167,13 +149,8 @@ void CScriptStorage::reinit()
 	luajit::open_lib(lua(), LUA_DBLIBNAME, luaopen_debug);
 #endif // #ifdef DEBUG
 
-	if (!strstr(Core.Params, "-nojit")) {
+	if (!strstr(Core.Params, "-nojit"))
 		luajit::open_lib(lua(), LUA_JITLIBNAME, luaopen_jit);
-#ifndef DEBUG
-		put_function(lua(), opt_lua_binary, sizeof(opt_lua_binary), "jit.opt");
-		put_function(lua(), opt_inline_lua_binary, sizeof(opt_lua_binary), "jit.opt_inline");
-#endif // #ifndef DEBUG
-	}
 
 	if (strstr(Core.Params, "-_g"))
 		file_header = file_header_new;

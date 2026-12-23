@@ -19,8 +19,6 @@
 #include "actor.h"
 #include "spectator.h"
 
-#include "../xrEngine/xrSASH.h"
-
 #ifndef MASTER_GOLD
 #	include "custommonster.h"
 #endif // MASTER_GOLD
@@ -429,7 +427,7 @@ void CGamePersistent::WeathersUpdate()
 
 void CGamePersistent::start_logo_intro()
 {
-	if ((0 != strstr(Core.Params, "-nointro")) || g_SASH.IsRunning())
+	if (0 != strstr(Core.Params, "-nointro"))
 	{
 		m_intro_event = 0;
 		Console->Show();
@@ -459,7 +457,7 @@ void CGamePersistent::update_logo_intro()
 
 void CGamePersistent::start_game_intro()
 {
-	if ((0 != strstr(Core.Params, "-nointro")) || g_SASH.IsRunning())
+	if (0 != strstr(Core.Params, "-nointro"))
 	{
 		m_intro_event = 0;
 		return;

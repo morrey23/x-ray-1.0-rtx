@@ -525,9 +525,6 @@
     <ClInclude Include="doug_lea_memory_allocator.h">
       <Filter>RenderRef\doug_lea_memory_allocator</Filter>
     </ClInclude>
-    <ClInclude Include="xrSASH.h">
-      <Filter>OpenAutomate</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="defines.cpp">
@@ -802,9 +799,6 @@
     </ClCompile>
     <ClCompile Include="doug_lea_memory_allocator.c">
       <Filter>RenderRef\doug_lea_memory_allocator</Filter>
-    </ClCompile>
-    <ClCompile Include="xrSASH.cpp">
-      <Filter>OpenAutomate</Filter>
     </ClCompile>
     <ClCompile Include="XR_IOConsole_control.cpp">
       <Filter>Engine\Console</Filter>

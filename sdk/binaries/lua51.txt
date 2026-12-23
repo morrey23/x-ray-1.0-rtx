@@ -1,0 +1,2 @@
+LuaJIT 2.1 (commit b82d612), built for x64 with src\msvcbuild.bat, v143.
+Headers: sdk\include\lua, import library: sdk\libraries\lua51.lib.
