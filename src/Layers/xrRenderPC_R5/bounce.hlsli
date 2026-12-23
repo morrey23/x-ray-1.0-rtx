@@ -39,6 +39,7 @@ RWTexture2D<float4>		history_out			: register(u6);
 RWTexture2D<float>		history_distance_out	: register(u7);
 RWTexture2D<float4>		bounce_out			: register(u8);		// of the whole frame, for DX11
 TextureCube<float4>		skies[]				: register(t0, space2);
+Texture2D<float4>		colors[]			: register(t0, space3);
 
 int2 get_pixel(uint2 id)
 {

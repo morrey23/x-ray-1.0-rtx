@@ -5,6 +5,7 @@
 static const float	FAR			= 300;
 static const float3	MODEL_ALBEDO	= float3(0.22, 0.19, 0.16);
 static const float	BRIGHTEST	= 3;	// a rare ray that finds more would only make a spot
+static const float	BLURRED		= 4;	// level of the textures: the rays go to random places anyway
 
 static uint3 seed;
 float2 get_random()		// pcg3d
@@ -55,8 +56,8 @@ struct place
 	float3	albedo;
 };
 
-// False if the ray leaves the level.
-bool find(float3 origin, float3 way, out place found)
+// False if the ray leaves the level. The colour is as blurred as the level of its texture says.
+bool find(float3 origin, float3 way, float level, out place found)
 {
 	RayDesc ray;
 	ray.Origin		= origin;
@@ -84,7 +85,7 @@ bool find(float3 origin, float3 way, out place found)
 			normal.xy		= (1 - abs(normal.yx)) * float2(normal.x < 0 ? -1 : 1, normal.y < 0 ? -1 : 1);
 		normal				= normalize(mul((float3x3)query.CommittedObjectToWorld3x4(), normal));
 		found.normal		= dot(normal, way) > 0 ? -normal : normal;
-		found.albedo		= s.albedo;
+		found.albedo		= colors[NonUniformResourceIndex(s.color)].SampleLevel(linear_wrap, get_uv(s, query.CommittedPrimitiveIndex(), query.CommittedTriangleBarycentrics()), level).rgb;
 	}
 	found.position	+= found.normal * 0.01;
 	return true;
@@ -151,14 +152,14 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 origin	= rough ? p + way : get_origin(p, normal);
 	float3 light;
 	place first, second;
-	if (find(origin, way, first))
+	if (find(origin, way, BLURRED, first))
 	{
 		// what comes there from around: known, or at least the sky, if nothing stands before it
 		float3 around;
 		if (!recall(first.position, around))
 		{
 			const float3 further	= get_way(first.normal);
-			around	= find(first.position, further, second) ? 0 : get_sky(further);
+			around	= find(first.position, further, BLURRED, second) ? 0 : get_sky(further);
 		}
 		light	= get_light(first) + around;
 		light	*= first.albedo * lumscale;

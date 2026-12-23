@@ -7,6 +7,7 @@
 class ISpatial;
 class Fvisual;
 class CSkeletonX;
+namespace DirectX { struct Image; }
 class light;
 
 // The shadows of the level and of the models in it, by ray tracing: from the sun and from the lamps.
@@ -22,10 +23,9 @@ public:
 	void					Create				();
 	void					Destroy				();
 
-	// The level's geometry: the loader hands over the buffers, of level.geom and of the alternative, simpler level.geomx,
-	// then Load builds the scene of them.
-	void					AddVertices			(const void* data, u32 size, BOOL alternative);
-	void					AddIndices			(const void* data, u32 size, BOOL alternative);
+	// The level's geometry: the loader hands over the buffers of level.geom, then Load builds the scene of them.
+	void					AddVertices			(const void* data, u32 size);
+	void					AddIndices			(const void* data, u32 size);
 	void					Load				();
 	void					Unload				();
 
@@ -61,9 +61,10 @@ private:
 	enum					{ FRAMES = 3 };
 	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_LIGHT, PASS_LIGHT_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_FILTER_LIGHT,
 							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASSES };
-	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the textures, the skies
-	enum					{ VIEWS = 7, BOUNCE_VIEWS = 9, MAX_TEXTURES = 1024, MAX_SKIES = 64 };
-	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES };
+	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
+	enum					{ VIEWS = 7, BOUNCE_VIEWS = 9, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
+	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
+							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
 	enum					{ MAX_LAMPS = 32 };		// that light what the bounce finds
 	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.hlsli: they have no line among the surfaces
 	enum					{ MAX_LIGHTS = 16 };	// in a frame, the others keep their shadow maps
@@ -82,7 +83,7 @@ private:
 		u32						first_uv;
 		u32						texture;
 		float					uv_scale;
-		u32						unused;
+		u32						color;
 	};
 	struct SLoading;							// what is needed only while the scene is being built
 
@@ -138,12 +139,12 @@ private:
 	bool					CreateBuffer		(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, ComPtr<ID3D12Resource>& buffer);
 	bool					CreateUpload		(const void* data, u64 size, ComPtr<ID3D12Resource>& buffer);
 	bool					CreateCopy			(const void* data, u64 size, resources& temporary, ComPtr<ID3D12Resource>& buffer);
-	bool					CreateTexture		(const xr_vector<u8>& data, u32 width, u32 height, u32 layers, u32 pitch, DXGI_FORMAT format, resources& temporary, ComPtr<ID3D12Resource>& texture);
+	bool					CreateTexture		(const DirectX::Image* images, u32 count, u32 layers, resources& temporary, ComPtr<ID3D12Resource>& texture);
 	bool					ReserveBuffer		(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, resources& temporary, ComPtr<ID3D12Resource>& buffer);
 	bool					FillUpload			(const void* data, u64 size, resources& temporary, ComPtr<ID3D12Resource>& buffer);
 	bool					AddBuffer			(xr_vector<SBuffer>& buffers, const void* data, u32 size);
 	bool					GetMesh				(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
-	Fvector					GetAlbedo			(const dxRender_Visual* visual, SLoading& loading);
+	u32						GetColor			(const dxRender_Visual* visual, resources& temporary);
 	const SModel&			GetModel			(const Fvisual& visual, const CSkeletonX& skeleton);
 	bool					LoadModel			(const Fvisual& visual, const CSkeletonX& skeleton, SModel& model);
 	u32						GetTexture			(const shared_str& name, SLoading& loading);
@@ -184,8 +185,8 @@ private:
 	float								m_time			[TIMES];
 
 	// the scene
-	xr_vector<SBuffer>					m_vertices		[2];	// of level.geom and level.geomx, only until Load
-	xr_vector<SBuffer>					m_indices		[2];
+	xr_vector<SBuffer>					m_vertices;				// of level.geom, only until Load
+	xr_vector<SBuffer>					m_indices;
 	resources							m_structures;			// the solid level, the level with holes, every kind of tree
 	xr_vector<D3D12_RAYTRACING_INSTANCE_DESC>	m_instances;	// where they stand, and after them the models of the frame
 	u32									m_static_instances;
@@ -194,6 +195,9 @@ private:
 	ComPtr<ID3D12Resource>				m_surfaces;
 	ComPtr<ID3D12Resource>				m_normals;
 	resources							m_textures;				// their transparency only
+	resources							m_colors;				// the textures themselves, small
+	xr_vector<Fvector>					m_albedos;				// and what they are on the average
+	xr_map<shared_str, u32>				m_color_indices;
 	xr_map<shared_str, u32>				m_sky_indices;
 	resources							m_skies;
 

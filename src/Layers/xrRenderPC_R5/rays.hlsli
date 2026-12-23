@@ -5,6 +5,7 @@
 	"CBV(b1), SRV(t6), " \
 	"DescriptorTable(SRV(t7, numDescriptors=4, flags=DATA_VOLATILE), UAV(u4, numDescriptors=5)), " \
 	"DescriptorTable(SRV(t0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
+	"DescriptorTable(SRV(t0, space=3, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT)"
 
 cbuffer params : register(b0)	// SRays in RayTracer.cpp
@@ -36,10 +37,10 @@ struct surface
 {
 	float3	albedo;			// of all its texture on the average
 	uint	first_normal;	// one for every triangle
-	uint	first_uv;		// three for every triangle, if it has holes
+	uint	first_uv;		// three for every triangle
 	uint	texture;		// which tells the holes
 	float	uv_scale;
-	uint	unused;
+	uint	color;			// the texture itself, among colors
 };
 static const uint	MODEL	= 0x800000;	// InstanceID of a model: nothing is known of its surface
 StructuredBuffer<uint>			uvs			: register(t4);	// two signed shorts
@@ -133,13 +134,17 @@ float2 get_uv(uint index, float scale)
 	return float2(packed << 16 >> 16, packed >> 16) * scale;
 }
 
+float2 get_uv(surface s, uint triangle_index, float2 place)
+{
+	const uint first	= s.first_uv + triangle_index * 3;
+	return get_uv(first, s.uv_scale) * (1 - place.x - place.y) + get_uv(first + 1, s.uv_scale) * place.x + get_uv(first + 2, s.uv_scale) * place.y;
+}
+
 // The shadow map cuts the leaves out by the same rule: def_aref in common_defines.h.
 bool is_hole(uint mesh, uint triangle_index, float2 place)
 {
-	const surface c	= surfaces[mesh];
-	const uint first	= c.first_uv + triangle_index * 3;
-	const float2 uv	= get_uv(first, c.uv_scale) * (1 - place.x - place.y) + get_uv(first + 1, c.uv_scale) * place.x + get_uv(first + 2, c.uv_scale) * place.y;
-	return alphas[NonUniformResourceIndex(c.texture)].SampleLevel(linear_wrap, uv, 0) < 200.0 / 255.0;
+	const surface s	= surfaces[mesh];
+	return alphas[NonUniformResourceIndex(s.texture)].SampleLevel(linear_wrap, get_uv(s, triangle_index, place), 0) < 200.0 / 255.0;
 }
 
 // The way to what the ray hits first, 0 if nothing is there.
