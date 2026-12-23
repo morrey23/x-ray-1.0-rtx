@@ -222,7 +222,7 @@ void CRender::LoadBuffers		(CStreamReader *base_fs,	BOOL _alternative)
 			fs->r				(pData,vCount*vSize);
 			dx10BufferUtils::CreateVertexBuffer(&_VB[i], pData, vCount*vSize);
 #ifdef USE_DXR
-			if (_alternative)	Rays.AddVertices	(pData,vCount*vSize);
+			Rays.AddVertices	(pData,vCount*vSize,_alternative);
 #endif
 			xr_free(pData);
 
@@ -255,7 +255,7 @@ void CRender::LoadBuffers		(CStreamReader *base_fs,	BOOL _alternative)
 			fs->r				(pData,iCount*2);
 			dx10BufferUtils::CreateIndexBuffer(&_IB[i], pData, iCount*2);
 #ifdef USE_DXR
-			if (_alternative)	Rays.AddIndices		(pData,iCount*2);
+			Rays.AddIndices		(pData,iCount*2,_alternative);
 #endif
 			xr_free(pData);
 

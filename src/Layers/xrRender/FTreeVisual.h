@@ -17,6 +17,7 @@ private:
 protected:
 	_5color						c_scale;
 	_5color						c_bias;
+public:
 	Fmatrix						xform;
 public:
 	virtual void Render			(float LOD		);									// LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
@@ -47,8 +48,9 @@ private:
 class FTreeVisual_PM :	public FTreeVisual
 {
 	typedef FTreeVisual inherited;
-private:
+public:
 	FSlideWindowItem*	pSWI;
+private:
 	u32					last_lod;
 public:
 					FTreeVisual_PM	(void);

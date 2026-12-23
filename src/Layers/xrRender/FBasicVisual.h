@@ -49,8 +49,11 @@ public:
 	u32							Type		;				// visual's type
 	vis_data					vis			;				// visibility-data
 	ref_shader					shader		;				// pipe state, shared
+#ifdef USE_DXR
+	bool						m_bRayTraced;				// in the scene of the rays, they cast its shadow
+#endif
 
-	virtual void				Render						(float LOD)		{};		// LOD - Level Of Detail  [0..1], Ignored
+	virtual void				Render					(float LOD)		{};		// LOD - Level Of Detail  [0..1], Ignored
 	virtual void				Load						(const char* N, IReader *data, u32 dwFlags);
 	virtual void				Release						();						// Shared memory release
 	virtual void				Copy						(dxRender_Visual* from);

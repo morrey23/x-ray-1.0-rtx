@@ -12,9 +12,9 @@ struct	FSlideWindowItem;
 class	FProgressive	: public Fvisual
 {
 public:
+	FSlideWindowItem	nSWI		;
 	FSlideWindowItem*	xSWI		;	// the levels of detail of m_fast
 protected:
-	FSlideWindowItem	nSWI		;
 	u32					last_lod	;
 public:
     					FProgressive();

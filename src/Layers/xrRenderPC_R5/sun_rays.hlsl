@@ -3,6 +3,21 @@
 
 static const uint	RAYS	= 8;
 
+float2 get_uv(uint index, float scale)
+{
+	const int packed	= int(uvs[index]);
+	return float2(packed << 16 >> 16, packed >> 16) * scale;
+}
+
+// The shadow map cuts the leaves out by the same rule: def_aref in common_defines.h.
+bool is_hole(uint mesh, uint triangle_index, float2 place)
+{
+	const cutout c	= cutouts[mesh];
+	const uint first	= c.first_uv + triangle_index * 3;
+	const float2 uv	= get_uv(first, c.uv_scale) * (1 - place.x - place.y) + get_uv(first + 1, c.uv_scale) * place.x + get_uv(first + 2, c.uv_scale) * place.y;
+	return alphas[NonUniformResourceIndex(c.texture)].SampleLevel(linear_wrap, uv, 0) < 200.0 / 255.0;
+}
+
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID)
@@ -30,23 +45,31 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float turn	= get_noise(id.xy) * 6.2831853;
 	const uint rays		= sun_size > 0 ? RAYS : 1;
 
-	float hidden = 0, blocker = 0;
-	for (uint i = 0; i < rays; ++i)
+	float hidden = 0, blocker = 0, traced = 0;
+	for (uint n = 0; n < rays; ++n)
 	{
-		// a spiral covers the disc evenly
+		// most pixels are all in the light or all in the shade: when half of the rays agree, the rest are not needed
+		if (n == RAYS / 2 && (hidden == 0 || hidden == n))
+			break;
+		++traced;
+
+		// a spiral covers the disc evenly, and its first half taken over one does too
+		const uint i		= n * 5 % RAYS;
 		const float radius	= sun_size * sqrt((i + 0.5) / rays);
 		float2 on_disc;
 		sincos(i * 2.3999632 + turn, on_disc.y, on_disc.x);
 		ray.Direction	= normalize(to_sun + (side * on_disc.x + up * on_disc.y) * radius);
 
-		RayQuery<RAY_FLAG_FORCE_OPAQUE> query;
+		RayQuery<RAY_FLAG_NONE> query;
 		query.TraceRayInline(scene, RAY_FLAG_NONE, 0xff, ray);
-		query.Proceed();
+		while (query.Proceed())
+			if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
+				query.CommitNonOpaqueTriangleHit();
 		if (query.CommittedStatus() == COMMITTED_TRIANGLE_HIT)
 		{
 			hidden		+= 1;
 			blocker		+= query.CommittedRayT();
 		}
 	}
-	raw_out[id.xy]	= float2(hidden / rays, hidden > 0 ? blocker / hidden : 0);
+	raw_out[id.xy]	= float2(hidden / traced, hidden > 0 ? blocker / hidden : 0);
 }

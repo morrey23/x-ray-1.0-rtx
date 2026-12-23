@@ -167,7 +167,7 @@ void Fvisual::Load		(const char* N, IReader *data, u32 dwFlags)
 void Fvisual::Render		(float )
 {
 #ifdef USE_DXR
-	if (m_fast && RImplementation.m_bSunSkipsStatic)	return;
+	if (m_bRayTraced && RImplementation.m_bSunSkipsStatic)	return;
 #endif
 	if (m_fast && RImplementation.phase==CRender::PHASE_SMAP && !RCache.is_TessEnabled())
 	{

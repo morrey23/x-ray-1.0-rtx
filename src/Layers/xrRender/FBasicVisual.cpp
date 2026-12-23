@@ -25,6 +25,9 @@ dxRender_Visual::dxRender_Visual		()
 	Type				= 0;
 	shader				= 0;
 	vis.clear			();
+#ifdef USE_DXR
+	m_bRayTraced		= false;
+#endif
 }
 
 dxRender_Visual::~dxRender_Visual		()

@@ -1,6 +1,8 @@
 // What the passes of CRayTracer share: the bindings and the way back from the depth to the world.
-#define ROOT "RootConstants(num32BitConstants=28, b0), SRV(t0), " \
-	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=3))"
+#define ROOT "RootConstants(num32BitConstants=28, b0), SRV(t0), SRV(t4), SRV(t5), " \
+	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=3)), " \
+	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
+	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT)"
 
 cbuffer params : register(b0)
 {
@@ -20,6 +22,19 @@ Texture2D<float2>				smooth		: register(t3);	// the same after the first pass of
 RWTexture2D<float2>				raw_out		: register(u0);
 RWTexture2D<float2>				smooth_out	: register(u1);
 RWTexture2D<unorm float>		shadow_out	: register(u2);
+
+// A mesh with holes, for example leaves: CRayTracer::SCutout
+struct cutout
+{
+	uint	first_uv;	// three for every triangle
+	uint	texture;
+	float	uv_scale;
+	uint	unused;
+};
+StructuredBuffer<uint>			uvs			: register(t4);	// two signed shorts
+StructuredBuffer<cutout>		cutouts		: register(t5);
+Texture2D<float>				alphas[]	: register(t0, space1);
+SamplerState					linear_wrap	: register(s0);
 
 float2 get_size()
 {

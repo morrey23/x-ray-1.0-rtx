@@ -15,9 +15,10 @@ public:
 	void					Create				();
 	void					Destroy				();
 
-	// The level's shadow geometry (level.geomx): the loader hands over the buffers, then Load builds the scene of them.
-	void					AddVertices			(const void* data, u32 size);
-	void					AddIndices			(const void* data, u32 size);
+	// The level's geometry: the loader hands over the buffers, of level.geom and of the alternative, simpler level.geomx,
+	// then Load builds the scene of them.
+	void					AddVertices			(const void* data, u32 size, BOOL alternative);
+	void					AddIndices			(const void* data, u32 size, BOOL alternative);
 	void					Load				();
 	void					Unload				();
 
@@ -35,12 +36,34 @@ private:
 
 	enum					{ FRAMES = 3 };
 	enum					{ PASSES = 3 };		// the rays, then the filter twice
+	enum					{ VIEWS = 6 };		// descriptors of the passes, the textures of the scene follow them
+	enum					{ MAX_TEXTURES = 1024 };
+
+	struct SBuffer
+	{
+		ComPtr<ID3D12Resource>	resource;
+		xr_vector<u8>			copy;
+	};
+	// A mesh with holes: where its triangles have their texture coordinates and which texture tells a hole. As in rays.hlsli.
+	struct SCutout
+	{
+		u32						first_uv;
+		u32						texture;
+		float					uv_scale;
+		u32						unused;
+	};
+	struct SLoading;							// what is needed only while the scene is being built
 
 	bool					CreateDevice		();
 	bool					CreateTargets		();
 	bool					CreateBuffer		(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, ComPtr<ID3D12Resource>& buffer);
-	bool					AddBuffer			(xr_vector<ComPtr<ID3D12Resource> >& buffers, const void* data, u32 size);
-	bool					BuildStructure		(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& inputs, ComPtr<ID3D12Resource>& structure, ComPtr<ID3D12Resource>& scratch);
+	bool					CreateUpload		(const void* data, u64 size, ComPtr<ID3D12Resource>& buffer);
+	bool					AddBuffer			(xr_vector<SBuffer>& buffers, const void* data, u32 size);
+	bool					GetMesh				(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SCutout& cutout);
+	u32						GetTexture			(const shared_str& name, SLoading& loading);
+	bool					BuildScene			(SLoading& loading);
+	bool					BuildStructure		(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& inputs, SLoading& loading, ComPtr<ID3D12Resource>& structure);
+	bool					BuildMeshes			(const D3D12_RAYTRACING_GEOMETRY_DESC* meshes, u32 count, SLoading& loading);
 	void					CopyDepth			();
 	void					ReadTime			(u32 frame);
 	void					WaitIdle			();
@@ -61,10 +84,13 @@ private:
 	float								m_time;
 
 	// the scene
-	xr_vector<ComPtr<ID3D12Resource> >	m_vertices;
-	xr_vector<ComPtr<ID3D12Resource> >	m_indices;
-	ComPtr<ID3D12Resource>				m_level;
-	ComPtr<ID3D12Resource>				m_scene;
+	xr_vector<SBuffer>					m_vertices		[2];	// of level.geom and level.geomx, only until Load
+	xr_vector<SBuffer>					m_indices		[2];
+	xr_vector<ComPtr<ID3D12Resource> >	m_structures;			// the solid level, the level with holes, every kind of tree
+	ComPtr<ID3D12Resource>				m_scene;				// where they stand
+	ComPtr<ID3D12Resource>				m_uvs;
+	ComPtr<ID3D12Resource>				m_cutouts;
+	xr_vector<ComPtr<ID3D12Resource> >	m_textures;				// their transparency only
 
 	// shared with DX11
 	ComPtr<ID3D12Fence>					m_fence;
