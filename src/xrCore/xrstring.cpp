@@ -4,7 +4,6 @@
 #include "xrstring.h"
 
 XRCORE_API	extern		str_container*	g_pStringContainer	= NULL;
-#define		HEADER		16			// ref + len + crc + next
 
 
 struct str_container_impl
@@ -133,7 +132,7 @@ str_value*	str_container::dock		(str_c value)
 	// calc len
 	u32		s_len				= xr_strlen(value);
 	u32		s_len_with_zero		= (u32)s_len+1;
-	VERIFY	(HEADER+s_len_with_zero < 4096);
+	VERIFY	(sizeof(str_value)+s_len_with_zero < 4096);
 
 	// setup find structure
 	char	header[sizeof(str_value)];
@@ -156,7 +155,7 @@ str_value*	str_container::dock		(str_c value)
 #endif //DEBUG
 		) {
 
-		result					= (str_value*)Memory.mem_alloc(HEADER+s_len_with_zero
+		result					= (str_value*)Memory.mem_alloc(sizeof(str_value)+s_len_with_zero	// 20 bytes on x64: ref + len + crc + next
 #ifdef DEBUG_MEMORY_NAME
 			, "storage: sstring"
 #endif // DEBUG_MEMORY_NAME

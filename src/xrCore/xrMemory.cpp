@@ -74,17 +74,6 @@ void	xrMemory::_initialize	(BOOL bDebug)
 		mem_fill32	= xrMemFill32_x86;
 	}
 
-	if (!strstr(Core.Params,"-pure_alloc")) {
-		// initialize POOLs
-		u32	element		= mem_pools_ebase;
-		u32 sector		= mem_pools_ebase*1024;
-		for (u32 pid=0; pid<mem_pools_count; pid++)
-		{
-			mem_pools[pid]._initialize(element,sector,0x1);
-			element		+=	mem_pools_ebase;
-		}
-	}
-
 #ifdef DEBUG_MEMORY_MANAGER
 	if (0==strstr(Core.Params,"-memo"))	mem_initialized				= TRUE;
 	else								g_bMEMO						= TRUE;
