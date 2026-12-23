@@ -85,6 +85,9 @@
     <Filter Include="Render\Font output">
       <UniqueIdentifier>{1ba0824a-edc2-4ba6-9867-990e4e629eeb}</UniqueIdentifier>
     </Filter>
+    <Filter Include="MCP">
+      <UniqueIdentifier>{5b0c8f0e-7a55-4a0c-9a3e-3737c0de3737}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Render\Execution &amp; 3D">
       <UniqueIdentifier>{27a1ae68-8fbe-4cf8-8546-c0f8ee1fed66}</UniqueIdentifier>
     </Filter>
@@ -453,6 +456,12 @@
     <ClInclude Include="Text_Console.h">
       <Filter>Render\Execution &amp; 3D\TextConsole</Filter>
     </ClInclude>
+    <ClInclude Include="mcpServer.h">
+      <Filter>MCP</Filter>
+    </ClInclude>
+    <ClInclude Include="mcpTool.h">
+      <Filter>MCP</Filter>
+    </ClInclude>
     <ClInclude Include="Properties.h">
       <Filter>Engine</Filter>
     </ClInclude>
@@ -709,6 +718,15 @@
     </ClCompile>
     <ClCompile Include="Text_Console.cpp">
       <Filter>Render\Execution &amp; 3D\TextConsole</Filter>
+    </ClCompile>
+    <ClCompile Include="mcpServer.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
+    <ClCompile Include="mcpTool.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
+    <ClCompile Include="..\3rd party\cJSON\cJSON.c">
+      <Filter>MCP</Filter>
     </ClCompile>
     <ClCompile Include="Text_Console_WndProc.cpp">
       <Filter>Render\Execution &amp; 3D\TextConsole</Filter>

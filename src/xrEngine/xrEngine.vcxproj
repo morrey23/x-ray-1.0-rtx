@@ -488,6 +488,8 @@
     <ClInclude Include="ISpatial.h" />
     <ClInclude Include="LightAnimLibrary.h" />
     <ClInclude Include="line_editor.h" />
+    <ClInclude Include="mcpServer.h" />
+    <ClInclude Include="mcpTool.h" />
     <ClInclude Include="line_edit_control.h" />
     <ClInclude Include="MbHelpers.h" />
     <ClInclude Include="motion.h" />
@@ -615,6 +617,11 @@
     <ClCompile Include="ISpatial_verify.cpp" />
     <ClCompile Include="LightAnimLibrary.cpp" />
     <ClCompile Include="line_editor.cpp" />
+    <ClCompile Include="mcpServer.cpp" />
+    <ClCompile Include="mcpTool.cpp" />
+    <ClCompile Include="..\3rd party\cJSON\cJSON.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="line_edit_control.cpp" />
     <ClCompile Include="mailSlot.cpp" />
     <ClCompile Include="MbHelpers.cpp" />

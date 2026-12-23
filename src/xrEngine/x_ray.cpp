@@ -21,6 +21,7 @@
 #include "LightAnimLibrary.h"
 #include "ispatial.h"
 #include "Text_Console.h"
+#include "mcpServer.h"
 #include <process.h>
 #include <locale.h>
 
@@ -220,7 +221,9 @@ void Startup()
 
 	// Main cycle
 Memory.mem_usage();
+	CMcpServer*	mcp_server		= xr_new<CMcpServer>	();
 	Device.Run					( );
+	xr_delete					( mcp_server			);
 
 	// Destroy APP
 	xr_delete					( g_SpatialSpacePhysic	);

@@ -70,6 +70,11 @@ void CRender::ScreenshotImpl	(ScreenshotMode mode, LPCSTR name, CMemoryWriter* m
 				sprintf_s			(buf,sizeof(buf),"ss_%s_%s_(%s).jpg",Core.UserName,timestamp(t_stemp),(g_pGameLevel)?g_pGameLevel->name().c_str():"mainmenu");
 				if (SUCCEEDED(DirectX::SaveToWICMemory(*image.GetImage(0,0,0), DirectX::WIC_FLAGS_NONE, GUID_ContainerFormatJpeg, saved)))
 				{
+					if (memory_writer)
+					{
+						memory_writer->w	(saved.GetBufferPointer(),(u32)saved.GetBufferSize());
+						break;
+					}
 					IWriter*		fs	= FS.w_open	("$screenshots$",buf); R_ASSERT(fs);
 					fs->w				(saved.GetBufferPointer(),(u32)saved.GetBufferSize());
 					FS.w_close			(fs);
@@ -133,7 +138,7 @@ void CRender::Screenshot(ScreenshotMode mode, LPCSTR name)
 
 void CRender::Screenshot(ScreenshotMode mode, CMemoryWriter& memory_writer)
 {
-	if (mode != SM_FOR_MPSENDING)
+	if (mode != SM_FOR_MPSENDING && mode != SM_NORMAL)
 	{
 		Log("~ Not implemented screenshot mode...");
 		return;
