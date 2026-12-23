@@ -76,6 +76,7 @@ void CRender::render_sun_cascades ( )
 	}
 #ifdef USE_DXR
 	m_bSunSkipsTraced = false;
+	Rays.ReleaseModels ();
 #endif
 
 	if ( b_need_to_render_sunshafts )

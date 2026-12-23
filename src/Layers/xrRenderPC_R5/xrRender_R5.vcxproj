@@ -583,6 +583,11 @@
       <Outputs>$(IntDir)copy_depth.h</Outputs>
       <Message>%(Filename)%(Extension)</Message>
     </CustomBuild>
+    <CustomBuild Include="skinning.hlsl">
+      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_skinning -Fh "$(IntDir)skinning.h" "%(FullPath)"</Command>
+      <Outputs>$(IntDir)skinning.h</Outputs>
+      <Message>%(Filename)%(Extension)</Message>
+    </CustomBuild>
     <CustomBuild Include="sun_rays.hlsl">
       <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_sun_rays -Fh "$(IntDir)sun_rays.h" "%(FullPath)"</Command>
       <Outputs>$(IntDir)sun_rays.h</Outputs>
