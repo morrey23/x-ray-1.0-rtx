@@ -146,6 +146,98 @@ void CRender::Screenshot(ScreenshotMode mode, CMemoryWriter& memory_writer)
 	ScreenshotImpl(mode, NULL, &memory_writer);
 }
 
+// Any texture of the renderer by its name, for example $user$accum: what is in it goes to the log, the picture to $screenshots$.
+void ScreenshotTarget(LPCSTR name)
+{
+	ref_texture			texture;
+	texture.create		(name);
+	ID3DBaseTexture*	surface	= texture->surface_get();
+	if (!surface)
+	{
+		Msg				("! %s: no such texture or it is empty", name);
+		return;
+	}
+
+	DirectX::ScratchImage	captured, image, shown;
+	HRESULT hr			= DirectX::CaptureTexture(HW.pDevice, HW.pContext, surface, captured);
+	_RELEASE			(surface);
+	if (SUCCEEDED(hr))
+		hr				= captured.GetMetadata().format == DXGI_FORMAT_R32G32B32A32_FLOAT
+			? image.InitializeFromImage(*captured.GetImage(0,0,0))
+			: DirectX::Convert(*captured.GetImage(0,0,0), DXGI_FORMAT_R32G32B32A32_FLOAT, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, image);
+	if (FAILED(hr))
+	{
+		Msg				("! %s: cannot be read, 0x%08x, format %d", name, hr, captured.GetMetadata().format);
+		return;
+	}
+
+	// the library reads a NaN of half precision as a number above the largest one
+	DirectX::Image		pixels	= *image.GetImage(0,0,0);
+	if (captured.GetMetadata().format == DXGI_FORMAT_R16G16B16A16_FLOAT || captured.GetMetadata().format == DXGI_FORMAT_R16G16_FLOAT || captured.GetMetadata().format == DXGI_FORMAT_R16_FLOAT)
+		for (u32 y=0; y<pixels.height; ++y)
+		{
+			float*		value	= (float*)(pixels.pixels + y*pixels.rowPitch);
+			for (u32 i=0; i<pixels.width*4; ++i)
+				if (_abs(value[i]) > 65504.f)	value[i] = flt_max*2.f;
+		}
+	float				low[4], high[4];
+	double				sum[4]	= { 0., 0., 0., 0. };
+	u32					bad		= 0, count = 0;
+	Ivector2			first_bad	= { -1, -1 };
+	for (u32 c=0; c<4; ++c)		{ low[c] = flt_max; high[c] = -flt_max; }
+	for (u32 y=0; y<pixels.height; ++y)
+	{
+		float*			pixel	= (float*)(pixels.pixels + y*pixels.rowPitch);
+		for (u32 x=0; x<pixels.width; ++x, pixel+=4)
+		{
+			if (!_valid(pixel[0]) || !_valid(pixel[1]) || !_valid(pixel[2]) || !_valid(pixel[3]))
+			{
+				if (!bad++)	first_bad.set(int(x),int(y));
+				continue;
+			}
+			++count;
+			for (u32 c=0; c<4; ++c)
+			{
+				low[c]	= _min(low[c],pixel[c]);
+				high[c]	= _max(high[c],pixel[c]);
+				sum[c]	+= pixel[c];
+			}
+		}
+	}
+	Msg					("- %s: %dx%d, format %d, not numbers: %d, the first at %d,%d", name, pixels.width, pixels.height, captured.GetMetadata().format, bad, first_bad.x, first_bad.y);
+	for (u32 c=0; c<4 && count; ++c)
+		Msg				("-   %c: from %g to %g, average %g", "rgba"[c], low[c], high[c], sum[c]/count);
+
+	// for the eye: from the lowest value to the highest, what is not a number is magenta
+	const float			from	= _min(low[0],_min(low[1],low[2]));
+	const float			range	= _max(_max(high[0],_max(high[1],high[2]))-from, EPS_S);
+	for (u32 y=0; y<pixels.height; ++y)
+	{
+		float*			pixel	= (float*)(pixels.pixels + y*pixels.rowPitch);
+		for (u32 x=0; x<pixels.width; ++x, pixel+=4)
+		{
+			const bool	valid	= _valid(pixel[0]) && _valid(pixel[1]) && _valid(pixel[2]) && _valid(pixel[3]);
+			for (u32 c=0; c<3; ++c)
+				pixel[c]	= valid ? (pixel[c]-from)/range : (c==1 ? 0.f : 1.f);
+			pixel[3]	= 1.f;
+		}
+	}
+	DirectX::Blob		saved;
+	if (SUCCEEDED(DirectX::Convert(pixels, DXGI_FORMAT_R8G8B8A8_UNORM, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, shown)) &&
+		SUCCEEDED(DirectX::SaveToWICMemory(*shown.GetImage(0,0,0), DirectX::WIC_FLAGS_NONE, GUID_ContainerFormatPng, saved)))
+	{
+		string_path		file, path;
+		sprintf_s		(file, "%s.png", name[0]=='$' ? strrchr(name,'$')+1 : "texture");
+		FS.update_path	(path, "$screenshots$", file);
+		if (IWriter* fs = FS.w_open(path))
+		{
+			fs->w		(saved.GetBufferPointer(),(u32)saved.GetBufferSize());
+			FS.w_close	(fs);
+			Msg			("-   %s", path);
+		}
+	}
+}
+
 void CRender::ScreenshotAsyncBegin()
 {
 	VERIFY(!m_bMakeAsyncSS);

@@ -358,6 +358,16 @@ public:
 	}
 };
 
+void ScreenshotTarget(LPCSTR name);
+class CCC_ScreenshotTarget : public IConsole_Command
+{
+public:
+	CCC_ScreenshotTarget(LPCSTR N) : IConsole_Command(N)  { };
+	virtual void Execute(LPCSTR args) {
+		ScreenshotTarget(args);
+	}
+};
+
 class CCC_RestoreQuadIBData : public IConsole_Command
 {
 public:
@@ -667,6 +677,7 @@ void		xrRender_initconsole	()
 
 // Common
 	CMD1(CCC_Screenshot,"screenshot"			);
+	CMD1(CCC_ScreenshotTarget,"screenshot_target"	);
 
 	//	Igor: just to test bug with rain/particles corruption
 	CMD1(CCC_RestoreQuadIBData,	"r_restore_quad_ib_data");
