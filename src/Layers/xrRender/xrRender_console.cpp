@@ -332,6 +332,17 @@ public:
 		}
 	}
 };
+#ifdef USE_DXR
+class CCC_RaysTime : public IConsole_Command
+{
+public:
+	CCC_RaysTime(LPCSTR N) : IConsole_Command(N)  { bEmptyArgsHandled = TRUE; };
+	virtual void Execute(LPCSTR args) {
+		Msg("- rays: %.2f ms of the GPU per frame", RImplementation.Rays.GetTime());
+	}
+};
+#endif
+
 class CCC_Screenshot : public IConsole_Command
 {
 public:
@@ -842,6 +853,8 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r4_wireframe",					&ps_r2_ls_flags_ext,		R2FLAGEXT_WIREFRAME);//Need restart
 #ifdef USE_DXR
 	CMD3(CCC_Mask,		"r5_sun_rays",					&ps_r2_ls_flags_ext,		R2FLAGEXT_SUN_RAYS);
+	CMD4(CCC_Float,		"r5_sun_size",					&ps_r5_sun_size,			0.f,	5.f);
+	CMD1(CCC_RaysTime,	"r5_rays_time");
 #endif
 	CMD3(CCC_Mask,		"r2_steep_parallax",			&ps_r2_ls_flags,			R2FLAG_STEEP_PARALLAX);
 	CMD4(CCC_detail_radius, "r__detail_radius",         &ps_r__detail_radius,       49, 250);

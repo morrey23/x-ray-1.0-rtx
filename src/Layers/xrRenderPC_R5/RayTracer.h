@@ -27,10 +27,14 @@ public:
 	// The rays cast the shadow of the static level in this frame, so the shadow map has to leave it out.
 	bool					IsEnabled			() const;
 
+	// Milliseconds the GPU spends on the rays and their filter, averaged over the last frames.
+	float					GetTime				() const	{ return m_time; }
+
 private:
 	template <class T> using ComPtr = Microsoft::WRL::ComPtr<T>;
 
 	enum					{ FRAMES = 3 };
+	enum					{ PASSES = 3 };		// the rays, then the filter twice
 
 	bool					CreateDevice		();
 	bool					CreateTargets		();
@@ -38,6 +42,7 @@ private:
 	bool					AddBuffer			(xr_vector<ComPtr<ID3D12Resource> >& buffers, const void* data, u32 size);
 	bool					BuildStructure		(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& inputs, ComPtr<ID3D12Resource>& structure, ComPtr<ID3D12Resource>& scratch);
 	void					CopyDepth			();
+	void					ReadTime			(u32 frame);
 	void					WaitIdle			();
 
 	// DX12
@@ -48,7 +53,12 @@ private:
 	ComPtr<ID3D12GraphicsCommandList4>	m_list;
 	ComPtr<ID3D12DescriptorHeap>		m_descriptors;
 	ComPtr<ID3D12RootSignature>			m_root;
-	ComPtr<ID3D12PipelineState>			m_sun_rays;
+	ComPtr<ID3D12PipelineState>			m_passes		[PASSES];
+	ComPtr<ID3D12Resource>				m_raw;			// what the rays found
+	ComPtr<ID3D12Resource>				m_smooth;		// the same after the first pass of the filter
+	ComPtr<ID3D12QueryHeap>				m_times;
+	ComPtr<ID3D12Resource>				m_times_read;
+	float								m_time;
 
 	// the scene
 	xr_vector<ComPtr<ID3D12Resource> >	m_vertices;

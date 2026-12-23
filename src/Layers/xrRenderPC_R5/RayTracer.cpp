@@ -8,6 +8,8 @@
 // built from the .hlsl files beside this one
 #include "copy_depth.h"
 #include "sun_rays.h"
+#include "sun_filter_1.h"
+#include "sun_filter_2.h"
 
 #pragma comment(lib, "d3d12.lib")
 
@@ -23,14 +25,30 @@
 		}																					\
 	} while (0)
 
+float					ps_r5_sun_size	= 0.27f;	// the real sun
+
+// params in rays.hlsli
 struct SSunRays
 {
 	Fmatrix				unproject;
 	Fvector				to_sun;
 	float				ray_length;
 	Fvector				eye;
-	float				unused;
+	float				sun_size;
+	float				pixel_size;
+	Fvector				unused;
 };
+
+static D3D12_RESOURCE_BARRIER GetTransition(ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after)
+{
+	D3D12_RESOURCE_BARRIER	barrier = {};
+	barrier.Type		= D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+	barrier.Transition.pResource	= resource;
+	barrier.Transition.Subresource	= D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+	barrier.Transition.StateBefore	= before;
+	barrier.Transition.StateAfter	= after;
+	return				barrier;
+}
 
 CRayTracer::CRayTracer()
 {
@@ -39,6 +57,7 @@ CRayTracer::CRayTracer()
 	m_width				= 0;
 	m_height			= 0;
 	m_frame				= 0;
+	m_time				= 0.f;
 }
 
 void CRayTracer::Create()
@@ -68,13 +87,18 @@ void CRayTracer::Destroy()
 	m_depth11.Reset		();
 	m_shadow.Reset		();
 	m_depth.Reset		();
+	m_raw.Reset			();
+	m_smooth.Reset		();
 	m_context11.Reset	();
 	m_fence11.Reset		();
 	m_fence.Reset		();
 	m_width				= 0;
 	m_height			= 0;
 
-	m_sun_rays.Reset	();
+	m_times_read.Reset	();
+	m_times.Reset		();
+	for (u32 i = 0; i < PASSES; ++i)
+		m_passes[i].Reset	();
 	m_root.Reset		();
 	m_descriptors.Reset	();
 	m_list.Reset		();
@@ -104,14 +128,26 @@ bool CRayTracer::CreateDevice()
 	CHECK_RAYS			(m_device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, m_allocators[0].Get(), NULL, IID_PPV_ARGS(&m_list)));
 	CHECK_RAYS			(m_list->Close());
 
-	D3D12_DESCRIPTOR_HEAP_DESC	heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 2, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
+	D3D12_DESCRIPTOR_HEAP_DESC	heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 6, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
 	CHECK_RAYS			(m_device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
 	CHECK_RAYS			(m_device->CreateRootSignature(0, g_sun_rays, sizeof(g_sun_rays), IID_PPV_ARGS(&m_root)));
-	D3D12_COMPUTE_PIPELINE_STATE_DESC	pipeline = {};
-	pipeline.pRootSignature	= m_root.Get();
-	pipeline.CS.pShaderBytecode	= g_sun_rays;
-	pipeline.CS.BytecodeLength	= sizeof(g_sun_rays);
-	CHECK_RAYS			(m_device->CreateComputePipelineState(&pipeline, IID_PPV_ARGS(&m_sun_rays)));
+	const D3D12_SHADER_BYTECODE	shaders[PASSES] = {
+		{ g_sun_rays,		sizeof(g_sun_rays) },
+		{ g_sun_filter_1,	sizeof(g_sun_filter_1) },
+		{ g_sun_filter_2,	sizeof(g_sun_filter_2) },
+	};
+	for (u32 i = 0; i < PASSES; ++i) {
+		D3D12_COMPUTE_PIPELINE_STATE_DESC	pipeline = {};
+		pipeline.pRootSignature	= m_root.Get();
+		pipeline.CS		= shaders[i];
+		CHECK_RAYS		(m_device->CreateComputePipelineState(&pipeline, IID_PPV_ARGS(&m_passes[i])));
+	}
+
+	// two moments of every frame, the start and the end
+	D3D12_QUERY_HEAP_DESC	times = { D3D12_QUERY_HEAP_TYPE_TIMESTAMP, FRAMES * 2 };
+	CHECK_RAYS			(m_device->CreateQueryHeap(&times, IID_PPV_ARGS(&m_times)));
+	if (!CreateBuffer(FRAMES * 2 * sizeof(u64), D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, m_times_read))
+		return			false;
 
 	// the fence both devices wait on
 	ComPtr<ID3D11Device5>	device11;
@@ -130,7 +166,7 @@ bool CRayTracer::CreateDevice()
 	return				true;
 }
 
-// The two textures that both devices see, of the size of the frame.
+// Of the size of the frame: the two textures that both devices see, and the two the passes hand on to each other.
 bool CRayTracer::CreateTargets()
 {
 	if (m_width == Device.dwWidth && m_height == Device.dwHeight)
@@ -164,10 +200,29 @@ bool CRayTracer::CreateTargets()
 	CHECK_RAYS			(HW.pDevice->CreateRenderTargetView(textures[1].Get(), NULL, m_shadow11.ReleaseAndGetAddressOf()));
 	m_shadow_texture->surface_set	(textures[1].Get());
 
+	D3D12_HEAP_PROPERTIES	heap = {};
+	heap.Type			= D3D12_HEAP_TYPE_DEFAULT;
+	D3D12_RESOURCE_DESC	between = {};
+	between.Dimension	= D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+	between.Width		= Device.dwWidth;
+	between.Height		= Device.dwHeight;
+	between.DepthOrArraySize	= 1;
+	between.MipLevels	= 1;
+	between.Format		= DXGI_FORMAT_R16G16_FLOAT;
+	between.SampleDesc.Count	= 1;
+	between.Flags		= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+	CHECK_RAYS			(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &between, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, NULL, IID_PPV_ARGS(m_raw.ReleaseAndGetAddressOf())));
+	CHECK_RAYS			(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &between, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, NULL, IID_PPV_ARGS(m_smooth.ReleaseAndGetAddressOf())));
+
+	// in the order of ROOT in rays.hlsli
 	D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_descriptors->GetCPUDescriptorHandleForHeapStart();
-	m_device->CreateShaderResourceView	(m_depth.Get(), NULL, descriptor);
-	descriptor.ptr		+= m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-	m_device->CreateUnorderedAccessView	(m_shadow.Get(), NULL, NULL, descriptor);
+	const u32			step		= m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+	ID3D12Resource*		read[3]		= { m_depth.Get(), m_raw.Get(), m_smooth.Get() };
+	ID3D12Resource*		written[3]	= { m_raw.Get(), m_smooth.Get(), m_shadow.Get() };
+	for (u32 i = 0; i < 3; ++i, descriptor.ptr += step)
+		m_device->CreateShaderResourceView	(read[i], NULL, descriptor);
+	for (u32 i = 0; i < 3; ++i, descriptor.ptr += step)
+		m_device->CreateUnorderedAccessView	(written[i], NULL, NULL, descriptor);
 
 	m_width				= Device.dwWidth;
 	m_height			= Device.dwHeight;
@@ -392,25 +447,20 @@ void CRayTracer::Render(const Fvector& sun_direction)
 	const u32			frame		= m_frame++ % FRAMES;
 	while (m_fence->GetCompletedValue() < m_allocators_used[frame])
 		SwitchToThread	();
+	if (m_allocators_used[frame])
+		ReadTime		(frame);
 	m_allocators[frame]->Reset	();
-	m_list->Reset		(m_allocators[frame].Get(), m_sun_rays.Get());
-
-	D3D12_RESOURCE_BARRIER	barriers[2] = {};
-	for (u32 i = 0; i < 2; ++i) {
-		barriers[i].Type	= D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-		barriers[i].Transition.pResource	= i ? m_shadow.Get() : m_depth.Get();
-		barriers[i].Transition.Subresource	= D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-		barriers[i].Transition.StateBefore	= D3D12_RESOURCE_STATE_COMMON;
-		barriers[i].Transition.StateAfter	= i ? D3D12_RESOURCE_STATE_UNORDERED_ACCESS : D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-	}
-	m_list->ResourceBarrier	(2, barriers);
+	m_list->Reset		(m_allocators[frame].Get(), NULL);
+	m_list->EndQuery	(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, frame * 2);
 
 	SSunRays			params;
 	params.unproject	= Device.mInvFullTransform;
 	params.to_sun.invert	(sun_direction).normalize();
 	params.ray_length	= 1000.f;
 	params.eye			= Device.vCameraPosition;
-	params.unused		= 0.f;
+	params.sun_size		= tanf(deg2rad(ps_r5_sun_size));
+	params.pixel_size	= 2.f * tanf(deg2rad(Device.fFOV) * 0.5f) / float(m_height);
+	params.unused.set	(0.f, 0.f, 0.f);
 
 	ID3D12DescriptorHeap*	heap	= m_descriptors.Get();
 	m_list->SetDescriptorHeaps		(1, &heap);
@@ -418,11 +468,26 @@ void CRayTracer::Render(const Fvector& sun_direction)
 	m_list->SetComputeRoot32BitConstants		(0, sizeof(params) / 4, &params, 0);
 	m_list->SetComputeRootShaderResourceView	(1, m_scene->GetGPUVirtualAddress());
 	m_list->SetComputeRootDescriptorTable		(2, m_descriptors->GetGPUDescriptorHandleForHeapStart());
-	m_list->Dispatch	((m_width + 7) / 8, (m_height + 7) / 8, 1);
 
-	for (u32 i = 0; i < 2; ++i)
-		std::swap		(barriers[i].Transition.StateBefore, barriers[i].Transition.StateAfter);
-	m_list->ResourceBarrier	(2, barriers);
+	// every pass writes what the next one reads
+	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON;
+	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+	const D3D12_RESOURCE_STATES	write	= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+	const D3D12_RESOURCE_BARRIER	barriers[PASSES + 1][2] = {
+		{ GetTransition(m_depth.Get(), idle, read),		GetTransition(m_raw.Get(), read, write) },
+		{ GetTransition(m_raw.Get(), write, read),		GetTransition(m_smooth.Get(), read, write) },
+		{ GetTransition(m_smooth.Get(), write, read),	GetTransition(m_shadow.Get(), idle, write) },
+		{ GetTransition(m_depth.Get(), read, idle),		GetTransition(m_shadow.Get(), write, idle) },
+	};
+	for (u32 i = 0; i < PASSES; ++i) {
+		m_list->ResourceBarrier		(2, barriers[i]);
+		m_list->SetPipelineState	(m_passes[i].Get());
+		m_list->Dispatch			((m_width + 7) / 8, (m_height + 7) / 8, 1);
+	}
+	m_list->ResourceBarrier	(2, barriers[PASSES]);
+
+	m_list->EndQuery	(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, frame * 2 + 1);
+	m_list->ResolveQueryData	(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, frame * 2, 2, m_times_read.Get(), frame * 2 * sizeof(u64));
 	m_list->Close		();
 
 	ID3D12CommandList*	list		= m_list.Get();
@@ -430,6 +495,19 @@ void CRayTracer::Render(const Fvector& sun_direction)
 	m_queue->Signal		(m_fence.Get(), ++m_fence_value);
 	m_allocators_used[frame]	= m_fence_value;
 	m_context11->Wait	(m_fence11.Get(), m_fence_value);
+}
+
+void CRayTracer::ReadTime(u32 frame)
+{
+	const u64*			times		= NULL;
+	u64					frequency	= 0;
+	const D3D12_RANGE	range		= { frame * 2 * sizeof(u64), (frame + 1) * 2 * sizeof(u64) };
+	const D3D12_RANGE	nothing		= { 0, 0 };
+	if (FAILED(m_queue->GetTimestampFrequency(&frequency)) || FAILED(m_times_read->Map(0, &range, (void**)&times)))
+		return;
+	const float			time		= float(double(times[frame * 2 + 1] - times[frame * 2]) * 1000. / double(frequency));
+	m_times_read->Unmap	(0, &nothing);
+	m_time				+= (time - m_time) * 0.05f;
 }
 
 void CRayTracer::WaitIdle()

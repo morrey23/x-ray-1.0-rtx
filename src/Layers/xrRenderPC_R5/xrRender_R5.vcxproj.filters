@@ -717,6 +717,8 @@
     <ClInclude Include="RayTracer.h" />
     <CustomBuild Include="sun_rays.hlsl" />
     <CustomBuild Include="copy_depth.hlsl" />
+    <CustomBuild Include="sun_filter.hlsl" />
+    <None Include="rays.hlsli" />
     <ClCompile Include="..\xrRenderPC_R4\stdafx.cpp">
       <Filter>Kernel</Filter>
     </ClCompile>
