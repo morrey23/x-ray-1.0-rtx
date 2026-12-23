@@ -280,6 +280,9 @@ CRenderTarget::CRenderTarget		()
 	if( RImplementation.o.dx10_gbuffer_opt )
 		Msg		("dx10_gbuffer_opt = on" );
 #endif // DEBUG
+	// nobody sets these two in Shadow of Chernobyl, it has no colour maps; what was in the memory made the world black at times
+	param_color_map_influence	= 0.f;
+	param_color_map_interpolate	= 0.f;
 	param_blur			= 0.f;
 	param_gray			= 0.f;
 	param_noise			= 0.f;
