@@ -147,8 +147,17 @@ void CRender::Screenshot(ScreenshotMode mode, CMemoryWriter& memory_writer)
 }
 
 // Any texture of the renderer by its name, for example $user$accum: what is in it goes to the log, the picture to $screenshots$.
-void ScreenshotTarget(LPCSTR name)
+// Of a texture with layers one is taken, the first or the given: $user$ray_lights:2.
+void ScreenshotTarget(LPCSTR args)
 {
+	string256			name;
+	strcpy_s			(name, args);
+	u32					layer	= 0;
+	if (char* colon = strrchr(name,':'))
+	{
+		*colon			= 0;
+		layer			= atoi(colon+1);
+	}
 	ref_texture			texture;
 	texture.create		(name);
 	ID3DBaseTexture*	surface	= texture->surface_get();
@@ -161,10 +170,12 @@ void ScreenshotTarget(LPCSTR name)
 	DirectX::ScratchImage	captured, image, shown;
 	HRESULT hr			= DirectX::CaptureTexture(HW.pDevice, HW.pContext, surface, captured);
 	_RELEASE			(surface);
+	if (SUCCEEDED(hr) && layer >= captured.GetMetadata().arraySize)
+		hr				= E_INVALIDARG;
 	if (SUCCEEDED(hr))
 		hr				= captured.GetMetadata().format == DXGI_FORMAT_R32G32B32A32_FLOAT
-			? image.InitializeFromImage(*captured.GetImage(0,0,0))
-			: DirectX::Convert(*captured.GetImage(0,0,0), DXGI_FORMAT_R32G32B32A32_FLOAT, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, image);
+			? image.InitializeFromImage(*captured.GetImage(0,layer,0))
+			: DirectX::Convert(*captured.GetImage(0,layer,0), DXGI_FORMAT_R32G32B32A32_FLOAT, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, image);
 	if (FAILED(hr))
 	{
 		Msg				("! %s: cannot be read, 0x%08x, format %d", name, hr, captured.GetMetadata().format);
@@ -204,7 +215,7 @@ void ScreenshotTarget(LPCSTR name)
 			}
 		}
 	}
-	Msg					("- %s: %dx%d, format %d, not numbers: %d, the first at %d,%d", name, pixels.width, pixels.height, captured.GetMetadata().format, bad, first_bad.x, first_bad.y);
+	Msg					("- %s, layer %d of %d: %dx%d, format %d, not numbers: %d, the first at %d,%d", name, layer, (int)captured.GetMetadata().arraySize, pixels.width, pixels.height, captured.GetMetadata().format, bad, first_bad.x, first_bad.y);
 	for (u32 c=0; c<4 && count; ++c)
 		Msg				("-   %c: from %g to %g, average %g", "rgba"[c], low[c], high[c], sum[c]/count);
 

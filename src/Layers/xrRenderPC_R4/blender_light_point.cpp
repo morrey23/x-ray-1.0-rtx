@@ -43,7 +43,8 @@ void	CBlender_accum_point::Compile(CBlender_Compile& C)
 		C.r_End				();
 		break;
 	case SE_L_NORMAL:		// normal
-		C.r_Pass			("accum_volume",	"accum_omni_normal_nomsaa",		false,	FALSE,FALSE,blend,D3DBLEND_ONE,dest);
+		C.r_Pass			("accum_volume",	RAYS_SHADER("accum_omni_normal_nomsaa"),		false,	FALSE,FALSE,blend,D3DBLEND_ONE,dest);
+		RAYS_TEXTURE		(C,"s_ray_lights","$user$ray_lights");
 		//C.r_Sampler_rtf		("s_position",		r2_RT_P);
 		//C.r_Sampler_rtf		("s_normal",		r2_RT_N);
 		//C.r_Sampler_clw		("s_material",		r2_material);
@@ -70,7 +71,8 @@ void	CBlender_accum_point::Compile(CBlender_Compile& C)
 		C.r_End				();
 		break;
 	case SE_L_FULLSIZE:		// normal-fullsize
-		C.r_Pass			("accum_volume",	"accum_omni_normal_nomsaa",		false,	FALSE,FALSE,blend,D3DBLEND_ONE,dest);
+		C.r_Pass			("accum_volume",	RAYS_SHADER("accum_omni_normal_nomsaa"),		false,	FALSE,FALSE,blend,D3DBLEND_ONE,dest);
+		RAYS_TEXTURE		(C,"s_ray_lights","$user$ray_lights");
 		//C.r_Sampler_rtf		("s_position",		r2_RT_P);
 		//C.r_Sampler_rtf		("s_normal",		r2_RT_N);
 		//C.r_Sampler_clw		("s_material",		r2_material);

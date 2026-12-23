@@ -489,6 +489,9 @@ void CRender::Render		()
 		PIX_EVENT(DEFER_LIGHT_OCCQ);
 		render_lights							(LP_pending);
 	}
+#ifdef USE_DXR
+	Rays.ReleaseModels							();
+#endif
 
 	// Postprocess
 	{

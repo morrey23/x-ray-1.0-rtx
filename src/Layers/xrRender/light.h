@@ -62,6 +62,9 @@ public:
 		bool		visible;		// visible/invisible
 		bool		pending;		// test is still pending
 		u16			smap_ID;
+#ifdef USE_DXR
+		u16			ray_ID;			// layer of $user$ray_lights with its shadow, u16(-1) if it has only the shadow map
+#endif
 	}				vis;
 
 	union			_xform	{

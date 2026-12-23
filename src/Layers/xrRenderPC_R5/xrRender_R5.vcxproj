@@ -589,15 +589,24 @@
       <Message>%(Filename)%(Extension)</Message>
     </CustomBuild>
     <CustomBuild Include="sun_rays.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_sun_rays -Fh "$(IntDir)sun_rays.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)sun_rays.h</Outputs>
+      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_sun_rays -Fh "$(IntDir)sun_rays.h" "%(FullPath)"
+"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D MORE -Vn g_sun_rays_more -Fh "$(IntDir)sun_rays_more.h" "%(FullPath)"</Command>
+      <Outputs>$(IntDir)sun_rays.h;$(IntDir)sun_rays_more.h</Outputs>
       <AdditionalInputs>rays.hlsli</AdditionalInputs>
       <Message>%(Filename)%(Extension)</Message>
     </CustomBuild>
-    <CustomBuild Include="sun_filter.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_sun_filter_1 -Fh "$(IntDir)sun_filter_1.h" "%(FullPath)"
-"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D SECOND_PASS -Vn g_sun_filter_2 -Fh "$(IntDir)sun_filter_2.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)sun_filter_1.h;$(IntDir)sun_filter_2.h</Outputs>
+    <CustomBuild Include="light_rays.hlsl">
+      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_light_rays -Fh "$(IntDir)light_rays.h" "%(FullPath)"
+"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D MORE -Vn g_light_rays_more -Fh "$(IntDir)light_rays_more.h" "%(FullPath)"</Command>
+      <Outputs>$(IntDir)light_rays.h;$(IntDir)light_rays_more.h</Outputs>
+      <AdditionalInputs>rays.hlsli</AdditionalInputs>
+      <Message>%(Filename)%(Extension)</Message>
+    </CustomBuild>
+    <CustomBuild Include="shadow_filter.hlsl">
+      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_filter -Fh "$(IntDir)filter.h" "%(FullPath)"
+"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D SUN -Vn g_filter_sun -Fh "$(IntDir)filter_sun.h" "%(FullPath)"
+"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D LIGHT -Vn g_filter_light -Fh "$(IntDir)filter_light.h" "%(FullPath)"</Command>
+      <Outputs>$(IntDir)filter.h;$(IntDir)filter_sun.h;$(IntDir)filter_light.h</Outputs>
       <AdditionalInputs>rays.hlsli</AdditionalInputs>
       <Message>%(Filename)%(Extension)</Message>
     </CustomBuild>

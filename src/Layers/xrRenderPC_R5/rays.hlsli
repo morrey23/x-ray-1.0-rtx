@@ -1,27 +1,32 @@
-// What the passes of CRayTracer share: the bindings and the way back from the depth to the world.
-#define ROOT "RootConstants(num32BitConstants=28, b0), SRV(t0), SRV(t4), SRV(t5), " \
-	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=3)), " \
+// What the passes of CRayTracer share: the bindings, the way back from the depth to the world, and the ray itself.
+#define ROOT "RootConstants(num32BitConstants=34, b0), SRV(t0), SRV(t4), SRV(t5), " \
+	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=4)), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT)"
 
-cbuffer params : register(b0)
+cbuffer params : register(b0)	// SRays in RayTracer.cpp
 {
 	float4x4	m_unproject;	// from the screen to the world; the engine's row vectors arrive here transposed
-	float3		to_sun;
-	float		ray_length;
 	float3		eye;
-	float		sun_size;		// tangent of the sun's angular radius, 0 is a point
 	float		pixel_size;		// of a pixel in the world, one metre away from the eye
-	float3		unused;
+	float3		source;			// the way to the sun, or the place of a lamp
+	float		source_size;	// tangent of the sun's angular radius, or the radius of a lamp; 0 is a point
+	float3		axis;			// where a lamp shines
+	float		cone;			// cosine of the angle around the axis that it lights
+	float		range;			// how far the rays go
+	uint		layer;			// of lights_out, for a lamp
+	uint2		corner;			// the part of the frame to work on: its first pixel
+	uint2		extent;			// and its size
 };
 
 RaytracingAccelerationStructure	scene		: register(t0);
 Texture2D<float>				depth		: register(t1);
-Texture2D<float2>				raw			: register(t2);	// share of the sun that is hidden, distance to what hides it
-Texture2D<float2>				smooth		: register(t3);	// the same after the first pass of the filter
-RWTexture2D<float2>				raw_out		: register(u0);
-RWTexture2D<float2>				smooth_out	: register(u1);
-RWTexture2D<unorm float>		shadow_out	: register(u2);
+Texture2D<float2>				between_a	: register(t2);	// share of the source that is hidden, half of the penumbra in metres;
+Texture2D<float2>				between_b	: register(t3);	// the passes hand it on to each other in these two
+RWTexture2D<float2>				between_a_out	: register(u0);
+RWTexture2D<float2>				between_b_out	: register(u1);
+RWTexture2D<unorm float>		shadow_out	: register(u2);	// of the sun
+RWTexture2DArray<unorm float>	lights_out	: register(u3);	// of the lamps, each in its own layer
 
 // A mesh with holes, for example leaves: CRayTracer::SCutout
 struct cutout
@@ -35,6 +40,9 @@ StructuredBuffer<uint>			uvs			: register(t4);	// two signed shorts
 StructuredBuffer<cutout>		cutouts		: register(t5);
 Texture2D<float>				alphas[]	: register(t0, space1);
 SamplerState					linear_wrap	: register(s0);
+
+static const uint	RAYS	= 8;	// from a pixel, at most
+static const float	MAX_RADIUS	= 24;	// of the filter, pixels
 
 float2 get_size()
 {
@@ -66,8 +74,80 @@ float3 get_normal(float3 p, int2 pixel, float2 size)
 	return dot(normal, eye - p) < 0 ? -normal : normal;
 }
 
+// A step off the surface, the further the more: the depth gets coarser with distance.
+float3 get_origin(float3 p, float3 normal)
+{
+	return p + normal * (0.01 + length(eye - p) * 0.0005);
+}
+
 // Interleaved gradient noise: neighbouring pixels get values far from each other, a small filter averages them well.
 float get_noise(float2 pixel)
 {
 	return frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715))));
+}
+
+// Looks around the pixel. True if not all there is in the same light; then half of the penumbra is there about so wide.
+bool is_edge(Texture2D<float2> input, int2 pixel, out float width)
+{
+	static const float	RINGS[3]	= { 2, MAX_RADIUS * 0.3, MAX_RADIUS * 0.75 };
+	const int2 first	= int2(corner);
+	const int2 last		= int2(corner + extent) - 1;	// what lies outside is of another lamp
+	const float2 centre	= input[pixel];
+	float found	= centre.y > 0;
+	bool edge	= false;
+	width		= centre.y;
+	for (uint i = 0; i < 12; ++i)
+	{
+		float2 way;
+		sincos(i * 0.7853982, way.y, way.x);
+		const float2 near	= input[clamp(int2(round(pixel + way * RINGS[i % 3])), first, last)];
+		width		+= near.y;
+		found		+= near.y > 0;
+		edge		= edge || near.x != centre.x;
+	}
+	width		/= max(found, 1);
+	return edge && found > 0;
+}
+
+// Place number n of RAYS on a disc of radius 1 across the way. A spiral covers it evenly, and any half in a row does too.
+float3 get_place(uint n, float turn, float3 way)
+{
+	const float3 side	= normalize(cross(way, abs(way.y) < 0.9 ? float3(0, 1, 0) : float3(1, 0, 0)));
+	const float3 up		= cross(side, way);
+	const uint i		= n * 5 % RAYS;
+	float2 on_disc;
+	sincos(i * 2.3999632 + turn, on_disc.y, on_disc.x);
+	return (side * on_disc.x + up * on_disc.y) * sqrt((i + 0.5) / RAYS);
+}
+
+float2 get_uv(uint index, float scale)
+{
+	const int packed	= int(uvs[index]);
+	return float2(packed << 16 >> 16, packed >> 16) * scale;
+}
+
+// The shadow map cuts the leaves out by the same rule: def_aref in common_defines.h.
+bool is_hole(uint mesh, uint triangle_index, float2 place)
+{
+	const cutout c	= cutouts[mesh];
+	const uint first	= c.first_uv + triangle_index * 3;
+	const float2 uv	= get_uv(first, c.uv_scale) * (1 - place.x - place.y) + get_uv(first + 1, c.uv_scale) * place.x + get_uv(first + 2, c.uv_scale) * place.y;
+	return alphas[NonUniformResourceIndex(c.texture)].SampleLevel(linear_wrap, uv, 0) < 200.0 / 255.0;
+}
+
+// The way to what the ray hits first, 0 if nothing is there.
+float trace(float3 origin, float3 direction, float length)
+{
+	RayDesc ray;
+	ray.Origin		= origin;
+	ray.Direction	= direction;
+	ray.TMin		= 0.001;
+	ray.TMax		= length;
+
+	RayQuery<RAY_FLAG_NONE> query;
+	query.TraceRayInline(scene, RAY_FLAG_NONE, 0xff, ray);
+	while (query.Proceed())
+		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
+			query.CommitNonOpaqueTriangleHit();
+	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? query.CommittedRayT() : 0;
 }

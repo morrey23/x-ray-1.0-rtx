@@ -3,14 +3,6 @@
 
 #include "Blender_light_direct.h"
 
-#ifdef USE_DXR	// the same shaders, multiplied by the shadow the rays bring
-#	define	SUN_SHADER(name)	name "_rays"
-#	define	SUN_RAYS(C)			C.r_dx10Texture("s_ray_shadow", "$user$ray_shadow")
-#else
-#	define	SUN_SHADER(name)	name
-#	define	SUN_RAYS(C)
-#endif
-
 CBlender_accum_direct::CBlender_accum_direct	()	{ description.CLS		= 0;	}
 CBlender_accum_direct::~CBlender_accum_direct	()	{	}
 
@@ -29,8 +21,8 @@ void	CBlender_accum_direct::Compile(CBlender_Compile& C)
 	case SE_SUN_NEAR:		// near pass - enable Z-test to perform depth-clipping
 	case SE_SUN_MIDDLE:		// middle pass - enable Z-test to perform depth-clipping
 		//	FVF::TL2uv
-		C.r_Pass			("accum_sun",SUN_SHADER("accum_sun_near_nomsaa_nominmax"),	false,	TRUE,	FALSE,blend,D3DBLEND_ONE,dest);
-		SUN_RAYS			(C);
+		C.r_Pass			("accum_sun",RAYS_SHADER("accum_sun_near_nomsaa_nominmax"),	false,	TRUE,	FALSE,blend,D3DBLEND_ONE,dest);
+		RAYS_TEXTURE		(C,"s_ray_shadow","$user$ray_shadow");
 
 		C.r_CullMode		(D3DCULL_NONE);
 		C.PassSET_ZB		(TRUE,FALSE,TRUE	);	// force inverted Z-Buffer
@@ -54,8 +46,8 @@ void	CBlender_accum_direct::Compile(CBlender_Compile& C)
 	case SE_SUN_FAR:		// far pass, only stencil clipping performed
 		//	FVF::TL2uv
 		//C.r_Pass			("null",			"accum_sun_far",	false,	TRUE,	FALSE,blend,D3DBLEND_ONE,dest);
-		C.r_Pass			("accum_sun",SUN_SHADER("accum_sun_far_nomsaa"),	false,	TRUE,	FALSE,blend,D3DBLEND_ONE,dest);
-		SUN_RAYS			(C);
+		C.r_Pass			("accum_sun",RAYS_SHADER("accum_sun_far_nomsaa"),	false,	TRUE,	FALSE,blend,D3DBLEND_ONE,dest);
+		RAYS_TEXTURE		(C,"s_ray_shadow","$user$ray_shadow");
 		C.r_CullMode		(D3DCULL_NONE);
 		//C.r_Sampler_rtf		("s_position",		r2_RT_P			);
 		//C.r_Sampler_rtf		("s_normal",		r2_RT_N			);
@@ -114,8 +106,8 @@ void	CBlender_accum_direct::Compile(CBlender_Compile& C)
 		//	SE_SUN_NEAR for min/max
 	case SE_SUN_NEAR_MINMAX:		// near pass - enable Z-test to perform depth-clipping
 		//	FVF::TL2uv
-		C.r_Pass			("accum_sun",SUN_SHADER("accum_sun_near_nomsaa_minmax"),	false,	TRUE,	FALSE,blend,D3DBLEND_ONE,dest);
-		SUN_RAYS			(C);
+		C.r_Pass			("accum_sun",RAYS_SHADER("accum_sun_near_nomsaa_minmax"),	false,	TRUE,	FALSE,blend,D3DBLEND_ONE,dest);
+		RAYS_TEXTURE		(C,"s_ray_shadow","$user$ray_shadow");
 		C.r_CullMode		(D3DCULL_NONE);
 		C.PassSET_ZB		(TRUE,FALSE,TRUE	);	// force inverted Z-Buffer
 

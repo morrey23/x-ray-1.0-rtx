@@ -63,20 +63,19 @@ void CRender::render_sun_cascades ( )
 		m_sun_cascades[m_sun_cascades.size()-1].reset_chain = true;
 
 #ifdef USE_DXR
-	Rays.Render ( ((light*)Lights.sun_adapted._get())->direction );
+	Rays.RenderSun ( ((light*)Lights.sun_adapted._get())->direction );
 #endif
 
 	for( u32 i = 0; i < m_sun_cascades.size(); ++i )
 	{
 #ifdef USE_DXR
 		// the sunshafts are made from the last shadow map, it has to stay complete
-		m_bSunSkipsTraced = Rays.IsEnabled() && !( b_need_to_render_sunshafts && i == m_sun_cascades.size()-1 );
+		m_bSunSkipsTraced = Rays.IsSunEnabled() && !( b_need_to_render_sunshafts && i == m_sun_cascades.size()-1 );
 #endif
 		render_sun_cascade ( i );
 	}
 #ifdef USE_DXR
 	m_bSunSkipsTraced = false;
-	Rays.ReleaseModels ();
 #endif
 
 	if ( b_need_to_render_sunshafts )

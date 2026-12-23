@@ -82,6 +82,7 @@ extern ECORE_API Flags32		ps_r2_ls_flags;				// r2-only
 extern ECORE_API Flags32		ps_r2_ls_flags_ext;
 #ifdef USE_DXR
 extern float					ps_r5_sun_size;				// radius of the sun in degrees, 0 is a hard shadow
+extern float					ps_r5_light_size;			// radius of a lamp in metres, 0 is a hard shadow
 #endif
 extern ECORE_API float			ps_r2_df_parallax_h;		// r2-only
 extern ECORE_API float			ps_r2_df_parallax_range;	// r2-only
@@ -196,6 +197,8 @@ enum
 	R_FLAGEXT_HOM_DEPTH_DRAW		= (1<<7),
 	R2FLAGEXT_SUN_ZCULLING			= (1<<8),
 	R2FLAGEXT_SUN_RAYS				= (1<<9),
+	R2FLAGEXT_LIGHT_RAYS			= (1<<10),
+	R2FLAGEXT_LIGHT_RAYS_ALL		= (1<<11),
 };
 
 extern void						xrRender_initconsole	();

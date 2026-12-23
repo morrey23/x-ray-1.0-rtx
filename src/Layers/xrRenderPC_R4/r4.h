@@ -20,6 +20,12 @@
 #include "../xrRender/r_sun_cascades.h"
 #ifdef USE_DXR
 #include "../xrRenderPC_R5/RayTracer.h"
+// the shaders of light are the same, only the shadow in them comes from the rays
+#define RAYS_SHADER(name)			name "_rays"
+#define RAYS_TEXTURE(C,name,rt)		C.r_dx10Texture(name,rt)
+#else
+#define RAYS_SHADER(name)			name
+#define RAYS_TEXTURE(C,name,rt)
 #endif
 
 #include "../../xrEngine/irenderable.h"

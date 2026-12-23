@@ -74,6 +74,14 @@ void					CTexture::surface_set	(ID3DBaseTexture* surf )
 				ViewDesc.TextureCube.MostDetailedMip = 0;
 				ViewDesc.TextureCube.MipLevels = desc.MipLevels;
 			}
+			else if (desc.ArraySize > 1)
+			{
+				ViewDesc.ViewDimension = D3D_SRV_DIMENSION_TEXTURE2DARRAY;
+				ViewDesc.Texture2DArray.MostDetailedMip = 0;
+				ViewDesc.Texture2DArray.MipLevels = desc.MipLevels;
+				ViewDesc.Texture2DArray.FirstArraySlice = 0;
+				ViewDesc.Texture2DArray.ArraySize = desc.ArraySize;
+			}
 			else
 			{
             if(desc.SampleDesc.Count <= 1 )

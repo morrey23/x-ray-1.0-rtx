@@ -35,6 +35,9 @@ light::light		(void)	: ISpatial(g_SpatialSpace)
 	vis.query_order	= 0;
 	vis.visible		= true;
 	vis.pending		= false;
+#ifdef USE_DXR
+	vis.ray_ID		= u16(-1);
+#endif
 }
 
 light::~light	()

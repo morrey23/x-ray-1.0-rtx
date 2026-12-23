@@ -28,6 +28,40 @@ void	CRender::render_lights	(light_Package& LP)
 		}
 	}
 
+#ifdef USE_DXR
+	// The rays bring the shadows of these, they need no shadow map. Only the light in the air is still made from it.
+	xr_vector<light*>	L_rays;
+	{
+		const bool			volumetric		= RImplementation.o.advancedpp && ps_r2_ls_flags.is(R2FLAG_VOLUMETRIC_LIGHTS);
+		xr_vector<light*>	source			= LP.v_shadowed;
+		LP.v_shadowed.clear	();
+		for (u32 it=0; it<LP.v_spot.size(); it++)
+		{
+			light*	L		= LP.v_spot[it];
+			L->vis.ray_ID	= u16(-1);
+			if (!Rays.IsAllLightsEnabled())	continue;
+			L->vis_update	();
+			if (L->vis.visible)
+			{
+				LR.compute_xf_spot	(L);
+				source.push_back	(L);
+			}
+			LP.v_spot.erase	(LP.v_spot.begin()+it);
+			it--;
+		}
+		Rays.RenderLights	(source);
+		for (u32 it=0; it<source.size(); it++)
+		{
+			light*	L		= source[it];
+			const bool	traced	= L->vis.ray_ID!=u16(-1) && !(volumetric && L->flags.bVolumetric);
+			if (traced)						L_rays.push_back		(L);
+			else if (L->flags.bShadow)		LP.v_shadowed.push_back	(L);
+			else							LP.v_spot.push_back		(L);
+			if (traced && L->flags.bShadow)	Lights_LastFrame.push_back	(L);
+		}
+	}
+#endif
+
 	// 2. refactor - infact we could go from the backside and sort in ascending order
 	{
 		xr_vector<light*>&		source		= LP.v_shadowed;
@@ -179,6 +213,19 @@ void	CRender::render_lights	(light_Package& LP)
 			L_spot_s.clear	();
 		}
 	}
+
+#ifdef USE_DXR
+	if (!L_rays.empty())
+	{
+		Target->phase_accumulator		();
+		HOM.Disable						();
+		for (u32 it=0; it<L_rays.size(); it++)
+		{
+			Target->accum_spot			(L_rays[it]);
+			render_indirect				(L_rays[it]);
+		}
+	}
+#endif
 
    PIX_EVENT(POINT_LIGHTS_ACCUM);
 	// Point lighting (unshadowed, if left)

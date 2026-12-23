@@ -7,13 +7,16 @@
 class ISpatial;
 class Fvisual;
 class CSkeletonX;
+class light;
 
-// The sun's shadow of the level and of the models in it, by ray tracing.
+// The shadows of the level and of the models in it, by ray tracing: from the sun and from the lamps.
 // The renderer stays on DX11. This is a DX12 device beside it on the same GPU: the depth of the frame goes there through
-// a shared texture, the shadow comes back the same way, and a shared fence keeps the two in order.
+// a shared texture, the shadows come back the same way, and a shared fence keeps the two in order.
 class CRayTracer
 {
 public:
+	enum ETime				{ TIME_SCENE, TIME_SUN, TIME_LIGHTS, TIMES };
+
 							CRayTracer			();
 
 	void					Create				();
@@ -27,27 +30,36 @@ public:
 	void					Unload				();
 
 	// Traces the sun through the depth of the current frame into $user$ray_shadow: 1 is shadow.
-	void					Render				(const Fvector& sun_direction);
+	void					RenderSun			(const Fvector& direction);
 
-	// The models of the frame. Render asks the objects around to draw themselves, and while it is collecting, the renderer
-	// hands over what they draw instead of sorting it. ReleaseModels ends their frame, when the shadow maps are done.
+	// The same for lamps, every one into its own layer of $user$ray_lights: light::vis.ray_ID. A lamp that gets none,
+	// u16(-1), needs its shadow map.
+	void					RenderLights		(const xr_vector<light*>& lights);
+
+	// The models of the frame. Before the first rays the objects around are asked to draw themselves, and while it is
+	// collecting, the renderer hands over what they draw instead of sorting it. ReleaseModels ends their frame.
 	bool					IsCollecting		() const	{ return m_collecting; }
 	void					AddModel			(dxRender_Visual* visual, const Fmatrix& transform);
 	void					ReleaseModels		();
 
-	// The rays cast shadows in this frame, so the shadow map has to leave out every visual with m_bRayTraced.
-	bool					IsEnabled			() const;
+	// The rays cast the shadow of the sun in this frame, so the shadow map has to leave out every visual with m_bRayTraced.
+	bool					IsSunEnabled		() const;
+	// And of the lamps: of those that had a shadow map, or also of the spots that the level gives none.
+	bool					IsLightsEnabled		() const;
+	bool					IsAllLightsEnabled	() const;
 
-	// Milliseconds the GPU spends on the models, the rays and their filter, averaged over the last frames.
-	float					GetTime				() const	{ return m_time; }
+	// Milliseconds of the GPU for every frame, averaged over the last ones. A pass includes its filter.
+	float					GetTime				(ETime of) const	{ return m_time[of]; }
 
 private:
 	template <class T> using ComPtr = Microsoft::WRL::ComPtr<T>;
 
 	enum					{ FRAMES = 3 };
-	enum					{ PASSES = 3 };		// the rays, then the filter twice
-	enum					{ VIEWS = 6 };		// descriptors of the passes, the textures of the scene follow them
+	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_LIGHT, PASS_LIGHT_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_FILTER_LIGHT, PASSES };
+	enum					{ VIEWS = 7 };		// descriptors of the passes, the textures of the scene follow them
 	enum					{ MAX_TEXTURES = 1024 };
+	enum					{ MAX_LIGHTS = 16 };	// in a frame, the others keep their shadow maps
+	enum					{ MAX_SPANS = 4 };		// of time measured in a frame
 
 	struct SBuffer
 	{
@@ -74,6 +86,8 @@ private:
 		ComPtr<ID3D12Resource>	bones;
 		resources				temporary;
 		u64						used;			// fence value after which it is free again
+		ETime					spans	[MAX_SPANS];	// what was measured
+		u32						span_count;
 	};
 	// What is built anew in every frame keeps its buffers.
 	struct SStructure
@@ -98,6 +112,8 @@ private:
 		u32						vertex_count;
 		u32						index_count;	// 0 if the rays cannot take it
 	};
+	struct SRays;								// params of the shaders
+
 	struct SBentModel
 	{
 		const SModel*			model;
@@ -121,8 +137,14 @@ private:
 	bool					BuildStructure		(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& inputs, resources& temporary, SStructure& structure);
 	bool					BuildMeshes			(const D3D12_RAYTRACING_GEOMETRY_DESC* meshes, u32 count, resources& temporary, ComPtr<ID3D12Resource>& structure);
 	bool					BuildModels			();
-	void					CollectModels		(const Fvector& sun_direction);
+	void					CollectModels		(const Fvector* sun_direction);
+	bool					BeginPass			(const Fvector* sun_direction);
+	void					EndPass				();
+	void					FillRays			(SRays& rays) const;
+	void					Trace				(const SRays& rays, u32 pass, u32 last_filter);	// pass and the one after it
 	void					CopyDepth			();
+	void					BeginTime			(ETime of);
+	void					EndTime				();
 	void					ReadTime			(u32 frame);
 	void					WaitIdle			();
 
@@ -134,11 +156,10 @@ private:
 	ComPtr<ID3D12DescriptorHeap>		m_descriptors;
 	ComPtr<ID3D12RootSignature>			m_root;
 	ComPtr<ID3D12PipelineState>			m_passes		[PASSES];
-	ComPtr<ID3D12Resource>				m_raw;			// what the rays found
-	ComPtr<ID3D12Resource>				m_smooth;		// the same after the first pass of the filter
+	ComPtr<ID3D12Resource>				m_between		[2];	// what the passes hand on to each other
 	ComPtr<ID3D12QueryHeap>				m_times;
 	ComPtr<ID3D12Resource>				m_times_read;
-	float								m_time;
+	float								m_time			[TIMES];
 
 	// the scene
 	xr_vector<SBuffer>					m_vertices		[2];	// of level.geom and level.geomx, only until Load
@@ -172,11 +193,15 @@ private:
 	ComPtr<ID3D11DeviceContext4>		m_context11;
 	ComPtr<ID3D12Resource>				m_depth;
 	ComPtr<ID3D12Resource>				m_shadow;
+	ComPtr<ID3D12Resource>				m_lights;
 	ComPtr<ID3D11UnorderedAccessView>	m_depth11;
 	ComPtr<ID3D11RenderTargetView>		m_shadow11;
 	ComPtr<ID3D11ComputeShader>			m_copy_depth;
 	ref_texture							m_shadow_texture;
+	ref_texture							m_lights_texture;
 	u32									m_width;
 	u32									m_height;
 	u32									m_frame;
+	u32									m_scene_frame;		// Device.dwFrame that the scene was built for
+	xr_vector<light*>					m_layers;			// which lamp has which layer in this frame
 };
