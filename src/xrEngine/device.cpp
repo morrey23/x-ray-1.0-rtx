@@ -131,7 +131,7 @@ void CRenderDevice::End		(void)
 
 			CheckPrivilegySlowdown							();
 			
-			if(g_pGamePersistent->GameType()==1)//haCk
+			if(g_pGamePersistent->GameType()==1 && !psDeviceFlags.test(rsAlwaysActive))//haCk
 			{
 				WINDOWINFO	wi;
 				GetWindowInfo(m_hWnd,&wi);
@@ -266,7 +266,7 @@ void CRenderDevice::on_idle		()
 #ifndef DEDICATED_SERVER
 	Statistic->RenderTOTAL_Real.FrameStart	();
 	Statistic->RenderTOTAL_Real.Begin		();
-	if (b_is_Active)							{
+	if (b_is_Active || psDeviceFlags.test(rsAlwaysActive))	{
 		if (Begin())				{
 
 			seqRender.Process						(rp_Render);

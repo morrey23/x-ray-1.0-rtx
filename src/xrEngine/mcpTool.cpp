@@ -176,8 +176,8 @@ public:
 			return		false;
 		}
 		AddImage		(content, image.pointer(), image.size(), "image/jpeg");
-		if (!Device.b_is_Active)
-			AddText		(content, "the window is not active, so this frame is old: the engine draws only while its window is active");
+		if (!Device.b_is_Active && !psDeviceFlags.test(rsAlwaysActive))
+			AddText		(content, "the window is not active, so this frame is old: rs_always_active on makes the game go on in the background");
 		return			true;
 	}
 };

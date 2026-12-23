@@ -660,7 +660,7 @@ void CGamePersistent::OnAppActivate()
 
 void CGamePersistent::OnAppDeactivate()
 {
-	if (!bEntryFlag) return;
+	if (!bEntryFlag || psDeviceFlags.test(rsAlwaysActive)) return;
 
 	bool bIsMP = (g_pGameLevel && Level().game && GameID() != eGameIDSingle);
 

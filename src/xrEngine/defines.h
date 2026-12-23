@@ -40,7 +40,7 @@ enum {
 	rsR2							= (1ul<<19ul),
 	rsR3							= (1ul<<20ul),
 	rsR4                            = (1ul<<21ul),
-	// 22-32 bit - reserved to Editor
+	rsAlwaysActive					= (1ul<<22ul),	// the game goes on while its window is in the background
 };
 
 
