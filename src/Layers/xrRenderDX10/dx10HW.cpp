@@ -4,9 +4,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#pragma warning(disable:4995)
-#include <d3dx9.h>
-#pragma warning(default:4995)
+#include <dxgi1_6.h>
 #include "../xrRender/HW.h"
 #include "../../xrEngine/XR_IOConsole.h"
 #include "../../xrCore/xrAPI.h"
@@ -16,27 +14,13 @@
 
 #define ReleaseObject(aObject) if ((aObject) != nullptr) { aObject->Release(); aObject = nullptr; } 
 
-#ifndef _EDITOR
 void	fill_vid_mode_list			(CHW* _hw);
 void	free_vid_mode_list			();
 
 void	fill_render_mode_list		();
 void	free_render_mode_list		();
-#else
-void	fill_vid_mode_list			(CHW* _hw)	{}
-void	free_vid_mode_list			()			{}
-void	fill_render_mode_list		()			{}
-void	free_render_mode_list		()			{}
-#endif
 
 CHW			HW;
-
-//	DX10: Don't neeed this?
-/*
-#ifdef DEBUG
-IDirect3DStateBlock9*	dwDebugSB = 0;
-#endif
-*/
 
 CHW::CHW() : 
 //	hD3D(NULL),
@@ -61,66 +45,14 @@ CHW::~CHW()
 //////////////////////////////////////////////////////////////////////
 void CHW::CreateD3D()
 {
-	/*	Partially implemented dynamic load
-	LPCSTR		_name			= "d3d10.dll";
+	IDXGIFactory6 * pFactory;
+	R_CHK( CreateDXGIFactory1(IID_PPV_ARGS(&pFactory)) );
 
-	hD3D            			= LoadLibrary(_name);
-
-	//	If library can't be loaded computer don't support DirectX 10 at all
-	if (!hD3D)					return;
-	//	check if adapter support Direc3D 10 interface
-
-	typedef HRESULT _CreateDXGIFactory( REFIID riid,	void **ppFactory);
-
-	_CreateDXGIFactory  *CreateFactory = (_CreateDXGIFactory*)GetProcAddress(hD3D,"CreateDXGIFactory");
-	R_ASSERT(CreateFactory);
-
-	IDXGIFactory * pFactory;
-	R_CHK( CreateFactory(__uuidof(IDXGIFactory), (void**)(&pFactory)) );
-	pFactory->EnumAdapters(0, &m_pAdapter);
-	pFactory->Release();
-	*/
-
-	IDXGIFactory * pFactory;
-	R_CHK( CreateDXGIFactory(__uuidof(IDXGIFactory), (void**)(&pFactory)) );
-
+	// a laptop lists its integrated GPU first: ask for the discrete one
 	m_pAdapter = 0;
-	m_bUsePerfhud = false;
-
-#ifndef	MASTER_GOLD
-	// Look for 'NVIDIA NVPerfHUD' adapter
-	// If it is present, override default settings
-	UINT i = 0;
-	while(pFactory->EnumAdapters(i, &m_pAdapter) != DXGI_ERROR_NOT_FOUND)
-	{
-		DXGI_ADAPTER_DESC desc;
-		m_pAdapter->GetDesc(&desc);
-		if(!wcscmp(desc.Description,L"NVIDIA PerfHUD"))
-		{
-			m_bUsePerfhud = true;
-			break;
-		}
-		else
-		{
-			m_pAdapter->Release();
-			m_pAdapter = 0;
-		}
-		++i;
-	}
-#endif	//	MASTER_GOLD
-
-	if (!m_pAdapter)
-		pFactory->EnumAdapters(0, &m_pAdapter);
+	R_CHK( pFactory->EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&m_pAdapter)) );
 
 	pFactory->Release();
-
-	/*
-	R_ASSERT2	           	 	(hD3D,"Can't find 'd3d10.dll'\nPlease install latest version of DirectX before running this program");
-	typedef IDirect3D9 * WINAPI _Direct3DCreate9(UINT SDKVersion);
-	_Direct3DCreate9* createD3D	= (_Direct3DCreate9*)GetProcAddress(hD3D,"Direct3DCreate9");	R_ASSERT(createD3D);
-	this->pD3D 					= createD3D( D3D_SDK_VERSION );
-	R_ASSERT2					(this->pD3D,"Please install DirectX 9.0c");
-	*/
 }
 
 void CHW::DestroyD3D()
@@ -138,54 +70,11 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 	m_move_window			= move_window;
 	CreateD3D();
 
-	/* Partially implemented dynamic load
-	typedef HRESULT _D3DxxCreateDeviceAndSwapChain(
-		IDXGIAdapter *pAdapter,
-		D3Dxx_DRIVER_TYPE DriverType,
-		HMODULE Software,
-		UINT Flags,
-		UINT SDKVersion,
-		DXGI_SWAP_CHAIN_DESC *pSwapChainDesc,
-		IDXGISwapChain **ppSwapChain,
-		ID3DxxDevice **ppDevice
-		);
-
-
-
-	_D3DxxCreateDeviceAndSwapChain *CreateDeviceAndSwapChain = 
-		(_D3DxxCreateDeviceAndSwapChain*)
-		GetProcAddress(hD3D,"D3DxxCreateDeviceAndSwapChain");
-	R_ASSERT(CreateDeviceAndSwapChain);
-	*/
-
-	// TODO: DX10: Create appropriate initialization
-
 	// General - select adapter and device
 	BOOL  bWindowed			= !psDeviceFlags.is(rsFullscreen);
 
-	m_DriverType = Caps.bForceGPU_REF ? 
-		D3D_DRIVER_TYPE_REFERENCE : D3D_DRIVER_TYPE_HARDWARE;
-
-	if (m_bUsePerfhud)
-		m_DriverType = D3D_DRIVER_TYPE_REFERENCE;
-
-	//	For DirectX 10 adapter is already created in create D3D.
-	/*
-	//. #ifdef DEBUG
-	// Look for 'NVIDIA NVPerfHUD' adapter
-	// If it is present, override default settings
-	for (UINT Adapter=0;Adapter<pD3D->GetAdapterCount();Adapter++)	{
-		D3DADAPTER_IDENTIFIER9 Identifier;
-		HRESULT Res=pD3D->GetAdapterIdentifier(Adapter,0,&Identifier);
-		if (SUCCEEDED(Res) && (xr_strcmp(Identifier.Description,"NVIDIA PerfHUD")==0))
-		{
-			DevAdapter	=Adapter;
-			DevT		=D3DDEVTYPE_REF;
-			break;
-		}
-	}
-	//. #endif
-	*/
+	// the adapter is chosen in CreateD3D, so the driver type has to be "unknown"
+	m_DriverType = D3D_DRIVER_TYPE_UNKNOWN;
 
 	// Display the name of video board
 	DXGI_ADAPTER_DESC Desc;
@@ -330,15 +219,13 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 #endif
    HRESULT R;
 
-#ifdef USE_DX11
-
     static const D3D_FEATURE_LEVEL pFeatureLevels[] =
     {
 		D3D_FEATURE_LEVEL_11_1,
 		D3D_FEATURE_LEVEL_11_0,
     };
 	
-    R =  D3D11CreateDeviceAndSwapChain(   nullptr,
+    R =  D3D11CreateDeviceAndSwapChain(   m_pAdapter,
 		                                  m_DriverType,
 		                                  nullptr,
                                           createDeviceFlags,
@@ -351,87 +238,6 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 		                                  &FeatureLevel,
 										  &pContext);
 
-	HRESULT hr = pDevice->QueryInterface(__uuidof(ID3D11Device1), reinterpret_cast<void**>(&pDevice1));
-	if (SUCCEEDED(hr))
-	{
-		pContext->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(&pContext1));
-
-		ReleaseObject(pDevice);
-		ReleaseObject(pContext);
-
-		pDevice = pDevice1;
-		pContext = pContext1;
-
-		FeatureLevel = D3D_FEATURE_LEVEL_11_1;
-
-		IDXGIDevice *dxgiDevice;
-
-		pDevice1->QueryInterface(__uuidof(IDXGIDevice), (void **)&dxgiDevice);
-
-		// Get the GPU we are using
-		IDXGIAdapter *dxgiAdapter;
-		dxgiDevice->GetAdapter(&dxgiAdapter);
-
-		// Get the DXGI factory instance
-		IDXGIFactory2 *dxgiFactory;
-		dxgiAdapter->GetParent(IID_PPV_ARGS(&dxgiFactory));
-
-		// DXGI swap chain
-		IDXGISwapChain1 *DXGISwapChain;
-
-		// Describe Windows 7-compatible Windowed swap chain
-		DXGI_SWAP_CHAIN_DESC1 swapChainDesc = { 0 };
-		
-		selectResolution(swapChainDesc.Width, swapChainDesc.Height, bWindowed);
-
-		swapChainDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-		swapChainDesc.Stereo = false;
-		swapChainDesc.SampleDesc.Count = 1;
-		swapChainDesc.SampleDesc.Quality = 0;
-		swapChainDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-		swapChainDesc.BufferCount = 2;
-		swapChainDesc.Scaling = DXGI_SCALING_STRETCH;
-		swapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
-		swapChainDesc.Flags = 0;
-
-		// Create DXGI swap chain targeting a window handle (the only Windows 7-compatible option)
-		dxgiFactory->CreateSwapChainForHwnd(pDevice1, m_hWnd, &swapChainDesc, nullptr, nullptr, &DXGISwapChain);
-
-		// Get the back buffer as an IDXGISurface (Direct2D doesn't accept an ID3D11Texture2D directly as a render target)
-		IDXGISurface *dxgiBackBuffer;
-		DXGISwapChain->GetBuffer(0, IID_PPV_ARGS(&dxgiBackBuffer));
-	}
-
-#else
-   R =  D3DX10CreateDeviceAndSwapChain(   m_pAdapter,
-                                          m_DriverType,
-                                          NULL,
-                                          createDeviceFlags,
-                                          &sd,
-                                          &m_pSwapChain,
-		                                    &pDevice );
-
-   pContext = pDevice;
-   FeatureLevel = D3D_FEATURE_LEVEL_10_0;
-   if(!FAILED(R))
-   {
-      D3DX10GetFeatureLevel1( pDevice, &pDevice1 );
-	  FeatureLevel = D3D_FEATURE_LEVEL_10_1;
-   }
-   pContext1 = pDevice1;
-#endif
-
-	/*
-	if (FAILED(R))	{
-		R	= HW.pD3D->CreateDevice(	DevAdapter,
-			DevT,
-			m_hWnd,
-			GPU | D3DCREATE_MULTITHREADED,	//. ? locks at present
-			&P,
-			&pDevice );
-	}
-	*/
-	//if (D3DERR_DEVICELOST==R)	{
 	if (FAILED(R))
 	{
 		// Fatal error! Cannot create rendering device AT STARTUP !!!
@@ -445,41 +251,28 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 	};
 	R_CHK(R);
 
-	_SHOW_REF	("* CREATE: DeviceREF:",HW.pDevice);
-	/*
-	switch (GPU)
+	// the 11.1 interfaces of the same device and context
+	if (SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&pDevice1))))
 	{
-	case D3DCREATE_SOFTWARE_VERTEXPROCESSING:
-		Log	("* Vertex Processor: SOFTWARE");
-		break;
-	case D3DCREATE_MIXED_VERTEXPROCESSING:
-		Log	("* Vertex Processor: MIXED");
-		break;
-	case D3DCREATE_HARDWARE_VERTEXPROCESSING:
-		Log	("* Vertex Processor: HARDWARE");
-		break;
-	case D3DCREATE_HARDWARE_VERTEXPROCESSING|D3DCREATE_PUREDEVICE:
-		Log	("* Vertex Processor: PURE HARDWARE");
-		break;
-	}
-	*/
+		R_CHK(pContext->QueryInterface(IID_PPV_ARGS(&pContext1)));
 
-	// Capture misc data
-//	DX10: Don't neeed this?
-//#ifdef DEBUG
-//	R_CHK	(pDevice->CreateStateBlock			(D3DSBT_ALL,&dwDebugSB));
-//#endif
+		ReleaseObject(pDevice);
+		ReleaseObject(pContext);
+
+		pDevice = pDevice1;
+		pContext = pContext1;
+	}
+
+	_SHOW_REF	("* CREATE: DeviceREF:",HW.pDevice);
+
 	//	Create render target and depth-stencil views here
 	UpdateViews();
 
 	//u32	memory									= pDevice->GetAvailableTextureMem	();
 	size_t	memory									= Desc.DedicatedVideoMemory;
-	Msg		("*     Texture memory: %d M",		memory/(1024*1024));
-	//Msg		("*          DDI-level: %2.1f",		float(D3DXGetDriverLevel(pDevice))/100.f);
-#ifndef _EDITOR
+	Msg		("*     Texture memory: %d M",		u32(memory/(1024*1024)));
 	updateWindowProps							(m_hWnd);
 	fill_vid_mode_list							(this);
-#endif
 }
 
 void CHW::DestroyDevice()
@@ -496,32 +289,21 @@ void CHW::DestroyDevice()
 
 	_SHOW_REF				("refCount:pBaseRT",pBaseRT);
 	_RELEASE				(pBaseRT);
-//#ifdef DEBUG
-//	_SHOW_REF				("refCount:dwDebugSB",dwDebugSB);
-//	_RELEASE				(dwDebugSB);
-//#endif
 
 	//	Must switch to windowed mode to release swap chain
 	if (!m_ChainDesc.Windowed) m_pSwapChain->SetFullscreenState( FALSE, NULL);
 	_SHOW_REF				("refCount:m_pSwapChain",m_pSwapChain);
 	_RELEASE				(m_pSwapChain);
 
-#ifdef USE_DX11
 	_RELEASE				(pContext);
-#endif
 
-#ifndef USE_DX11
-	_RELEASE				(HW.pDevice1);
-#endif
 	_SHOW_REF				("DeviceREF:",HW.pDevice);
 	_RELEASE				(HW.pDevice);
 
 
 	DestroyD3D				();
 
-#ifndef _EDITOR
 	free_vid_mode_list		();
-#endif
 }
 
 //////////////////////////////////////////////////////////////////////

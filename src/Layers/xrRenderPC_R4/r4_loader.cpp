@@ -11,7 +11,6 @@
 #include "../xrRender/dxRenderDeviceRender.h"
 
 #include "../xrRenderDX10/dx10BufferUtils.h"
-#include "../xrRenderDX10/3DFluid/dx103DFluidVolume.h"
 
 #include "../xrRender/FHierrarhyVisual.h"
 
@@ -89,9 +88,6 @@ void CRender::level_Load(IReader* fs)
 	// Sectors
 	g_pGamePersistent->LoadTitle("st_loading_sectors_portals");
 	LoadSectors					(fs);
-
-	// 3D Fluid
-	Load3DFluid					();
 
 	// HOM
 	HOM.Load					();
@@ -198,13 +194,13 @@ void CRender::LoadBuffers		(CStreamReader *base_fs,	BOOL _alternative)
 			fs->r				(dcl,buffer_size);
 			fs->advance			(-(int)buffer_size);
 
-			u32 dcl_len			= D3DXGetDeclLength		(dcl)+1;
+			u32 dcl_len			= (u32)FVF::GetDeclLength	(dcl)+1;
 			_DC[i].resize		(dcl_len);
 			fs->r				(_DC[i].begin(),dcl_len*sizeof(D3DVERTEXELEMENT9));
 
 			// count, size
 			u32 vCount			= fs->r_u32	();
-			u32 vSize			= D3DXGetDeclVertexSize	(dcl,0);
+			u32 vSize			= (u32)FVF::ComputeVertexSize	(dcl,0);
 			Msg	("* [Loading VB] %d verts, %d Kb",vCount,(vCount*vSize)/1024);
 
 			// Create and fill
@@ -385,43 +381,5 @@ void CRender::LoadSWIs(CStreamReader* base_fs)
 			fs->r			(swi.sw,sizeof(FSlideWindow)*swi.count);
 		}
 		fs->close			();
-	}
-}
-
-void CRender::Load3DFluid()
-{
-	//if (strstr(Core.Params,"-no_volumetric_fog"))
-	if (!RImplementation.o.volumetricfog)
-		return;
-
-	string_path fn_game;
-	if ( FS.exist( fn_game, "$level$", "level.fog_vol" ) )
-	{
-		IReader *F	= FS.r_open( fn_game );
-		u16 version	= F->r_u16();
-
-		if(version == 3)
-		{
-			u32 cnt = F->r_u32();
-			for(u32 i=0; i<cnt; ++i)
-			{
-				dx103DFluidVolume *pVolume = xr_new<dx103DFluidVolume>();
-				pVolume->Load("", F, 0);
-
-				//	Attach to sector's static geometry
-				CSector *pSector = (CSector*)detectSector(pVolume->getVisData().sphere.P);
-				//	3DFluid volume must be in render sector
-				VERIFY(pSector);
-
-				dxRender_Visual* pRoot = pSector->root();
-				//	Sector must have root
-				VERIFY(pRoot);
-				VERIFY(pRoot->getType() == MT_HIERRARHY);
-				
-				((FHierrarhyVisual*)pRoot)->children.push_back(pVolume);
-			}
-		}
-
-		FS.r_close(F);
 	}
 }

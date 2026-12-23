@@ -345,17 +345,11 @@
     <ClInclude Include="..\xrRender\Blender_tree.h">
       <Filter>Shading templates\R1</Filter>
     </ClInclude>
-    <ClInclude Include="..\xrRenderDX10\3DFluid\dx103DFluidBlenders.h">
-      <Filter>Shading templates\3dFluid</Filter>
-    </ClInclude>
     <ClInclude Include="..\xrRenderDX10\DX10 Rain\dx10RainBlender.h">
       <Filter>Shading templates\DX10 Rain</Filter>
     </ClInclude>
     <ClInclude Include="..\xrRender\ModelPool.h">
       <Filter>Models</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderDX10\3DFluid\dx103DFluidVolume.h">
-      <Filter>Models\Visuals</Filter>
     </ClInclude>
     <ClInclude Include="..\xrRender\FLOD.h">
       <Filter>Models\Visuals</Filter>
@@ -711,24 +705,6 @@
     <ClInclude Include="..\xrRender\Utils\dxHashHelper.h">
       <Filter>Utils</Filter>
     </ClInclude>
-    <ClInclude Include="..\xrRenderDX10\3DFluid\dx103DFluidData.h">
-      <Filter>3DFluid</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderDX10\3DFluid\dx103DFluidEmitters.h">
-      <Filter>3DFluid</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderDX10\3DFluid\dx103DFluidGrid.h">
-      <Filter>3DFluid</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderDX10\3DFluid\dx103DFluidManager.h">
-      <Filter>3DFluid</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderDX10\3DFluid\dx103DFluidObstacles.h">
-      <Filter>3DFluid</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderDX10\3DFluid\dx103DFluidRenderer.h">
-      <Filter>3DFluid</Filter>
-    </ClInclude>
     <ClInclude Include="..\xrRender\Debug\dxPixEventWrapper.h">
       <Filter>Debug</Filter>
     </ClInclude>
@@ -944,17 +920,11 @@
     <ClCompile Include="..\xrRender\Blender_tree.cpp">
       <Filter>Shading templates\R1</Filter>
     </ClCompile>
-    <ClCompile Include="..\xrRenderDX10\3DFluid\dx103DFluidBlenders.cpp">
-      <Filter>Shading templates\3dFluid</Filter>
-    </ClCompile>
     <ClCompile Include="..\xrRenderDX10\DX10 Rain\dx10RainBlender.cpp">
       <Filter>Shading templates\DX10 Rain</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRender\ModelPool.cpp">
       <Filter>Models</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderDX10\3DFluid\dx103DFluidVolume.cpp">
-      <Filter>Models\Visuals</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRender\FLOD.cpp">
       <Filter>Models\Visuals</Filter>
@@ -1318,24 +1288,6 @@
     </ClCompile>
     <ClCompile Include="..\xrRender\Utils\dxHashHelper.cpp">
       <Filter>Utils</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderDX10\3DFluid\dx103DFluidData.cpp">
-      <Filter>3DFluid</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderDX10\3DFluid\dx103DFluidEmitters.cpp">
-      <Filter>3DFluid</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderDX10\3DFluid\dx103DFluidGrid.cpp">
-      <Filter>3DFluid</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderDX10\3DFluid\dx103DFluidManager.cpp">
-      <Filter>3DFluid</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderDX10\3DFluid\dx103DFluidObstacles.cpp">
-      <Filter>3DFluid</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderDX10\3DFluid\dx103DFluidRenderer.cpp">
-      <Filter>3DFluid</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRender\Debug\dxPixEventWrapper.cpp">
       <Filter>Debug</Filter>

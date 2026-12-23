@@ -35,7 +35,7 @@ void CRender::render_rain()
 
 	PIX_EVENT(render_rain);
 
-	D3DXMATRIX		m_LightViewProj;
+	using namespace DirectX;
 
 	//	Use light as placeholder for rain data.
 	light			RainLight;
@@ -55,7 +55,7 @@ void CRender::render_rain()
 		const float fRainFar = ps_r3_dyn_wet_surf_far;
 		ex_project.build_projection	(deg2rad(Device.fFOV/* *Device.fASPECT*/),Device.fASPECT,VIEWPORT_NEAR, fRainFar); 
 		ex_full.mul					(ex_project,Device.mView);
-		D3DXMatrixInverse			((D3DXMATRIX*)&ex_full_inverse,0,(D3DXMATRIX*)&ex_full);
+		XMStoreFloat4x4				((XMFLOAT4X4*)&ex_full_inverse, XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&ex_full)));
 
 		//	Calculate view frustum were we can see dynamic rain radius
 		{
@@ -172,8 +172,7 @@ void CRender::render_rain()
 		bb.min.y = -fBoundingSphereRadius + vRectOffset.z;
 		bb.max.y = fBoundingSphereRadius + vRectOffset.z;
 
-		//D3DXMatrixOrthoOffCenterLH	((D3DXMATRIX*)&mdir_Project,bb.min.x,bb.max.x,  bb.min.y,bb.max.y,  bb.min.z-tweak_rain_ortho_xform_initial_offs,bb.max.z);
-		D3DXMatrixOrthoOffCenterLH	((D3DXMATRIX*)&mdir_Project,bb.min.x,bb.max.x,  bb.min.y,bb.max.y,  bb.min.z-tweak_rain_ortho_xform_initial_offs,bb.min.z+2*tweak_rain_ortho_xform_initial_offs);
+		XMStoreFloat4x4				((XMFLOAT4X4*)&mdir_Project, XMMatrixOrthographicOffCenterLH(bb.min.x,bb.max.x,  bb.min.y,bb.max.y,  bb.min.z-tweak_rain_ortho_xform_initial_offs,bb.min.z+2*tweak_rain_ortho_xform_initial_offs));
 
 		cull_xform.mul		(mdir_Project,mdir_View	);
 
@@ -189,7 +188,7 @@ void CRender::render_rain()
 			view_dim/2.f+fTexelOffs,	view_dim/2.f+fTexelOffs,		0.0f,		1.0f
 		};
 		Fmatrix				m_viewport_inv;
-		D3DXMatrixInverse	((D3DXMATRIX*)&m_viewport_inv,0,(D3DXMATRIX*)&m_viewport);
+		XMStoreFloat4x4		((XMFLOAT4X4*)&m_viewport_inv, XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&m_viewport)));
 
 		// snap view-position to pixel
 		//	snap zero point to pixel

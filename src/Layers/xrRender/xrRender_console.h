@@ -172,7 +172,6 @@ enum
 	R2FLAG_DETAIL_BUMP			= (1<<25),
 
 	R3FLAG_DYN_WET_SURF			= (1<<26),
-	R3FLAG_VOLUMETRIC_SMOKE		= (1<<27),
 
 	//R3FLAG_MSAA					= (1<<28),
 	R3FLAG_MSAA_HYBRID			= (1<<28),
@@ -193,7 +192,6 @@ enum
 	R2FLAGEXT_WIREFRAME				= (1<<6),
 	R_FLAGEXT_HOM_DEPTH_DRAW		= (1<<7),
 	R2FLAGEXT_SUN_ZCULLING			= (1<<8),
-	R2FLAGEXT_SUN_OLD				= (1<<9),
 };
 
 extern void						xrRender_initconsole	();

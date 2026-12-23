@@ -324,7 +324,6 @@ void xrSASH::GetAllOptions()
 	//Option.Dependency.ComparisonValType = GetOptionType("renderer");
 	{
 		DescribeOption("r3_dynamic_wet_surfaces",Option.Dependency);
-		DescribeOption("r3_volumetric_smoke",	Option.Dependency);
 		DescribeOption("r3_gbuff_opt",			Option.Dependency);
 		DescribeOption("r3_use_dx10_1",			Option.Dependency);
 		DescribeOption("r3_minmax_sm",			Option.Dependency);
@@ -381,7 +380,6 @@ void xrSASH::GetCurrentOptions()
 
 	//	>=r3
 	GetOption("r3_dynamic_wet_surfaces");
-	GetOption("r3_volumetric_smoke");
 	GetOption("r3_use_dx10_1");
 	GetOption("r3_minmax_sm");
 	GetOption("r3_msaa");

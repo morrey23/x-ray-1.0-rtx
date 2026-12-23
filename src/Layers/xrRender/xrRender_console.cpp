@@ -140,7 +140,6 @@ Flags32		ps_r2_ls_flags				= { R2FLAG_SUN
 	| R2FLAG_EXP_DONT_TEST_UNSHADOWED 
 	| R2FLAG_USE_NVSTENCIL | R2FLAG_EXP_SPLIT_SCENE 
 	| R2FLAG_EXP_MT_CALC | R3FLAG_DYN_WET_SURF
-	| R3FLAG_VOLUMETRIC_SMOKE
 	//| R3FLAG_MSAA 
 	//| R3FLAG_MSAA_OPT
 	| R3FLAG_GBUFFER_OPT
@@ -643,22 +642,6 @@ public:
 	}
 };
 
-//	Allow real-time fog config reload
-#ifdef	DEBUG
-
-#include "../xrRenderDX10/3DFluid/dx103DFluidManager.h"
-
-class CCC_Fog_Reload : public IConsole_Command
-{
-public:
-	CCC_Fog_Reload(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-	virtual void Execute(LPCSTR args) 
-	{
-		FluidManager.UpdateProfiles();
-	}
-};
-#endif	//	DEBUG
-
 //-----------------------------------------------------------------------
 void		xrRender_initconsole	()
 {
@@ -816,7 +799,6 @@ void		xrRender_initconsole	()
 #endif // DEBUG
 
 	CMD3(CCC_Mask,		"r2_shadow_cascede_zcul",&ps_r2_ls_flags_ext,		R2FLAGEXT_SUN_ZCULLING);
-	CMD3(CCC_Mask,		"r2_shadow_cascede_old", &ps_r2_ls_flags_ext,		R2FLAGEXT_SUN_OLD);
 
 	CMD4(CCC_Float,		"r2_ls_depth_scale",	&ps_r2_ls_depth_scale,		0.5,	1.5		);
 	CMD4(CCC_Float,		"r2_ls_depth_bias",		&ps_r2_ls_depth_bias,		-0.5,	+0.5	);
@@ -882,7 +864,6 @@ void		xrRender_initconsole	()
 
 	//	Allow real-time fog config reload
 #ifdef	DEBUG
-	CMD1(CCC_Fog_Reload,"r3_fog_reload");
 #endif	//	DEBUG
 
 	CMD3(CCC_Mask,		"r3_dynamic_wet_surfaces",		&ps_r2_ls_flags,			R3FLAG_DYN_WET_SURF);
@@ -890,7 +871,6 @@ void		xrRender_initconsole	()
 	CMD4(CCC_Float,		"r3_dynamic_wet_surfaces_far",	&ps_r3_dyn_wet_surf_far,	30,	100		);
 	CMD4(CCC_Integer,	"r3_dynamic_wet_surfaces_sm_res",&ps_r3_dyn_wet_surf_sm_res,64,	2048	);
 
-	CMD3(CCC_Mask,			"r3_volumetric_smoke",			&ps_r2_ls_flags,			R3FLAG_VOLUMETRIC_SMOKE);
 	CMD1(CCC_memory_stats,	"render_memory_stats" );
 	
 

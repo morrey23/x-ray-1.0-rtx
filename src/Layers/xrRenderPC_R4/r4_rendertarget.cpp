@@ -18,7 +18,7 @@
 
 #include "../xrRender/dxRenderDeviceRender.h"
 
-#include <D3DX10Tex.h>
+#include <DirectXTex.h>
 
 void	CRenderTarget::u_setrt			(const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, ID3DDepthStencilView* zb)
 {
@@ -943,17 +943,13 @@ CRenderTarget::CRenderTarget		()
 
 			//	Create noise mipped
 			{
-				//	Autogen mipmaps
-				desc.MipLevels = 0;
-				R_CHK( HW.pDevice->CreateTexture2D(&desc, 0, &t_noise_surf_mipped) );
+				DirectX::Image			top		= { TEX_jitter, TEX_jitter, desc.Format, subData[0].SysMemPitch, sizeof(tempData[0]), (uint8_t*)tempData[0] };
+				DirectX::ScratchImage	mipped;
+				R_CHK( DirectX::GenerateMipMaps(top, DirectX::TEX_FILTER_POINT | DirectX::TEX_FILTER_FORCE_NON_WIC, 0, mipped) );
+				R_CHK( DirectX::CreateTexture(HW.pDevice, mipped.GetImages(), mipped.GetImageCount(), mipped.GetMetadata(), (ID3DResource**)&t_noise_surf_mipped) );
+
 				t_noise_mipped = dxRenderDeviceRender::Instance().Resources->_CreateTexture(r2_jitter_mipped);
 				t_noise_mipped->surface_set(t_noise_surf_mipped);
-
-				//	Update texture. Generate mips.
-
-				HW.pContext->CopySubresourceRegion( t_noise_surf_mipped, 0, 0, 0, 0, t_noise_surf[0], 0, 0 );
-
-				D3DX11FilterTexture(HW.pContext, t_noise_surf_mipped, 0, D3DX10_FILTER_POINT);
 			}
 		}
 	}

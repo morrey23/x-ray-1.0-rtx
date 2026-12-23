@@ -91,7 +91,6 @@ public:
 		u32		Tshadows			: 1;						// transluent shadows
 		u32		disasm				: 1;
 		u32		advancedpp			: 1;	//	advanced post process (DOF, SSAO, volumetrics, etc.)
-		u32		volumetricfog		: 1;
 
       u32		dx10_msaa			: 1;	//	DX10.0 path
 	  u32		dx10_msaa_hybrid	: 1;	//	DX10.0 main path with DX10.1 A-test msaa allowed
@@ -174,7 +173,6 @@ private:
 	void							LoadPortals					(IReader	*fs);
 	void							LoadSectors					(IReader	*fs);
 	void							LoadSWIs					(CStreamReader	*fs);
-	void							Load3DFluid					();
 
 	BOOL							add_Dynamic					(dxRender_Visual*pVisual, u32 planes);		// normal processing
 	void							add_Static					(dxRender_Visual*pVisual, u32 planes);
@@ -188,9 +186,6 @@ public:
 	void							render_smap_direct			(Fmatrix& mCombined);
 	void							render_indirect				(light*			L	);
 	void							render_lights				(light_Package& LP	);
-	void							render_sun					();
-	void							render_sun_near				();
-	void							render_sun_filtered			();
 	void							render_menu					();
 	void							render_rain					();
 
