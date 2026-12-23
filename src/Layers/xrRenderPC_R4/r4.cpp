@@ -693,7 +693,6 @@ void CRender::addShaderOption(const char* name, const char* value)
 
 // XXX nitrocaster: workaround to eliminate conflict between different GUIDs from DXSDK/Windows SDK
 // 0a233719-3960-4578-9d7c-203b8b1d9cc1
-static const GUID guidShaderReflection = { 0x0a233719, 0x3960, 0x4578,{ 0x9d, 0x7c, 0x20, 0x3b, 0x8b, 0x1d, 0x9c, 0xc1 } };
 
 template <typename T>
 static HRESULT create_shader				(
@@ -709,7 +708,7 @@ static HRESULT create_shader				(
 
 	ID3DShaderReflection *pReflection = 0;
 
-	HRESULT const _hr	= D3DReflect( buffer, buffer_size, guidShaderReflection, (void**)&pReflection);
+	HRESULT const _hr	= D3DReflect( buffer, buffer_size, IID_ID3DShaderReflection, (void**)&pReflection);
 	if (SUCCEEDED(_hr) && pReflection)
 	{
 		// Parse constant table data
@@ -746,7 +745,7 @@ static HRESULT create_shader				(
 
 		ID3DShaderReflection *pReflection = 0;
 
-		_result			= D3DReflect( buffer, buffer_size, guidShaderReflection, (void**)&pReflection);
+		_result			= D3DReflect( buffer, buffer_size, IID_ID3DShaderReflection, (void**)&pReflection);
 
 		//	Parse constant, texture, sampler binding
 		//	Store input signature blob
@@ -774,7 +773,7 @@ static HRESULT create_shader				(
 		}
 
 		ID3DShaderReflection *pReflection = 0;
-		_result			= D3DReflect( buffer, buffer_size, guidShaderReflection, (void**)&pReflection);
+		_result			= D3DReflect( buffer, buffer_size, IID_ID3DShaderReflection, (void**)&pReflection);
 		
 		//	Parse constant, texture, sampler binding
 		//	Store input signature blob
@@ -814,7 +813,7 @@ static HRESULT create_shader				(
 
 		ID3DShaderReflection *pReflection = 0;
 
-		_result			= D3DReflect( buffer, buffer_size, guidShaderReflection, (void**)&pReflection);
+		_result			= D3DReflect( buffer, buffer_size, IID_ID3DShaderReflection, (void**)&pReflection);
 
 		//	Parse constant, texture, sampler binding
 		//	Store input signature blob
@@ -1374,46 +1373,11 @@ HRESULT	CRender::shader_compile			(
 	// 
 	if (0==xr_strcmp(pFunctionName,"main"))	
 	{
-		if ('v'==pTarget[0])
-		{
-			if( HW.FeatureLevel == D3D_FEATURE_LEVEL_10_0 )
-				pTarget = "vs_4_0";
-			else if( HW.FeatureLevel == D3D_FEATURE_LEVEL_10_1 )
-				pTarget = "vs_4_1";
-			else if( HW.FeatureLevel == D3D_FEATURE_LEVEL_11_0 )
-				pTarget = "vs_5_0";
-			else if (HW.FeatureLevel == D3D_FEATURE_LEVEL_11_1)
-				pTarget = "vs_5_1";
-		}
-		else if ('p'==pTarget[0])
-		{
-			if( HW.FeatureLevel == D3D_FEATURE_LEVEL_10_0 )
-				pTarget = "ps_4_0";
-			else if( HW.FeatureLevel == D3D_FEATURE_LEVEL_10_1 )
-				pTarget = "ps_4_1";
-			else if( HW.FeatureLevel == D3D_FEATURE_LEVEL_11_0 )
-				pTarget = "ps_5_0";
-			else if (HW.FeatureLevel == D3D_FEATURE_LEVEL_11_1)
-				pTarget = "ps_5_1";
-		}
-		else if ('g'==pTarget[0])		
-		{
-			if( HW.FeatureLevel == D3D_FEATURE_LEVEL_10_0 )
-				pTarget = "gs_4_0";
-			else if( HW.FeatureLevel == D3D_FEATURE_LEVEL_10_1 )
-				pTarget = "gs_4_1";
-			else if( HW.FeatureLevel == D3D_FEATURE_LEVEL_11_0 )
-				pTarget = "gs_5_0";
-			else if (HW.FeatureLevel == D3D_FEATURE_LEVEL_11_1)
-				pTarget = "gs_5_1";
-		}
-		else if ('c'==pTarget[0])		
-		{
-			if( HW.FeatureLevel == D3D_FEATURE_LEVEL_11_0 )
-				pTarget = "cs_5_0";
-			else if (HW.FeatureLevel == D3D_FEATURE_LEVEL_11_1)
-				pTarget = "cs_5_1";
-		}
+		// the device is always 11_0 or better; model 5.1 is for DX12 only
+		if ('v'==pTarget[0])			pTarget = "vs_5_0";
+		else if ('p'==pTarget[0])		pTarget = "ps_5_0";
+		else if ('g'==pTarget[0])		pTarget = "gs_5_0";
+		else if ('c'==pTarget[0])		pTarget = "cs_5_0";
 	}
 
 	HRESULT		_result = E_FAIL;
