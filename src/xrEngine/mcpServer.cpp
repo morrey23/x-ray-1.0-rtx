@@ -19,24 +19,28 @@ CMcpServer::CMcpServer()
 	m_call_result		= NULL;
 	m_call_done			= CreateEvent(NULL, FALSE, FALSE, NULL);
 
+	int					port		= PORT;
+	if (LPCSTR given = strstr(Core.Params, "-mcp_port "))
+		sscanf			(given, "-mcp_port %d", &port);
+
 	WSADATA				data;
 	WSAStartup			(MAKEWORD(2, 2), &data);
 
 	sockaddr_in			address;
 	ZeroMemory			(&address, sizeof(address));
 	address.sin_family	= AF_INET;
-	address.sin_port	= htons(PORT);
+	address.sin_port	= htons((u16)port);
 	address.sin_addr.s_addr	= htonl(INADDR_LOOPBACK);
 
 	m_listener			= socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
 	if (bind(m_listener, (sockaddr*)&address, sizeof(address)) || listen(m_listener, SOMAXCONN)) {
-		Msg				("! MCP: port %d is not available, error %d", PORT, WSAGetLastError());
+		Msg				("! MCP: port %d is not available, error %d", port, WSAGetLastError());
 		closesocket		(m_listener);
 		m_listener		= INVALID_SOCKET;
 		return;
 	}
 
-	Msg					("* MCP: listening on http://127.0.0.1:%d/", PORT);
+	Msg					("* MCP: listening on http://127.0.0.1:%d/", port);
 	Device.seqFrame.Add	(this);
 	ResetEvent			(m_finished);
 	thread_spawn		(ListenThread, "X-RAY MCP thread", 0, this);

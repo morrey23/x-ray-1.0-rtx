@@ -4,7 +4,8 @@
 
 struct cJSON;
 
-// Lets an assistant see the game and drive it: MCP, that is JSON-RPC messages posted to http://127.0.0.1:3737/.
+// Lets an assistant see the game and drive it: MCP, that is JSON-RPC messages posted to http://127.0.0.1:3737/
+// (another port: -mcp_port <number>, such a copy may run beside a game that is being played).
 // The listener thread only carries messages; a tool is called on the main thread, once per frame.
 class CMcpServer : public pureFrame
 {

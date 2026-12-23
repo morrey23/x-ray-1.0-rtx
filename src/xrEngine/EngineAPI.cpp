@@ -7,6 +7,7 @@
 #include "xrXRC.h"
 
 extern xr_token* vid_quality_token;
+extern u32 renderer_value;
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -53,14 +54,14 @@ ENGINE_API bool is_enough_address_space_available()
 void CEngineAPI::Initialize(void)
 {
 	//////////////////////////////////////////////////////////////////////////
-	// render: R4 (DX11) is the only one so far, R5 (DX12) will stand next to it
+	// render: R4 is DX11, R5 is the same renderer with rays on DX12
 	{
-		LPCSTR			r4_name	= "xrRender_R4.dll";
-		Log				("Loading DLL:",	r4_name);
-		hRender			= LoadLibrary		(r4_name);
+		g_current_renderer = renderer_value == 6 ? 5 : 4;
+		LPCSTR			r_name	= g_current_renderer == 5 ? "xrRender_R5.dll" : "xrRender_R4.dll";
+		Log				("Loading DLL:",	r_name);
+		hRender			= LoadLibrary		(r_name);
 		if (0==hRender)	R_CHK				(HRESULT_FROM_WIN32(GetLastError()));
 		R_ASSERT2		(hRender,"Can't load the renderer DLL");
-		g_current_renderer = 4;
 	}
 
 	Device.ConnectToRender();
@@ -106,9 +107,11 @@ void CEngineAPI::CreateRendererList()
 	if(vid_quality_token != NULL)		return;
 
 	// the ids are the ones the "renderer" console command has always used: 5 is R4
-	vid_quality_token						= xr_alloc<xr_token>(2);
+	vid_quality_token						= xr_alloc<xr_token>(3);
 	vid_quality_token[0].id					= 5;
 	vid_quality_token[0].name				= xr_strdup("renderer_r4");
-	vid_quality_token[1].id					= -1;
-	vid_quality_token[1].name				= NULL;
+	vid_quality_token[1].id					= 6;
+	vid_quality_token[1].name				= xr_strdup("renderer_r5");
+	vid_quality_token[2].id					= -1;
+	vid_quality_token[2].name				= NULL;
 }

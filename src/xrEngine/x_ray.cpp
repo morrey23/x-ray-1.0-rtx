@@ -206,7 +206,7 @@ void Startup()
 
 	// Initialize APP
 //#ifndef DEDICATED_SERVER
-	ShowWindow( Device.m_hWnd , SW_SHOWNORMAL );
+	ShowWindow( Device.m_hWnd , psDeviceFlags.test(rsAlwaysActive) ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL );
 	Device.Create				( );
 //#endif
 	LALib.OnCreate				( );
@@ -490,7 +490,7 @@ int APIENTRY WinMain_impl(HINSTANCE hInstance,
 	
 	HANDLE hCheckPresenceMutex = INVALID_HANDLE_VALUE;
 	hCheckPresenceMutex = OpenMutex( READ_CONTROL , FALSE ,  STALKER_PRESENCE_MUTEX );
-	if ( hCheckPresenceMutex == NULL ) {
+	if ( hCheckPresenceMutex == NULL || strstr( lpCmdLine, "-mcp_port " ) ) {	// a copy for the assistant may run beside the player's
 		// New mutex
 		hCheckPresenceMutex = CreateMutex( NULL , FALSE , STALKER_PRESENCE_MUTEX );
 		if ( hCheckPresenceMutex == NULL )
@@ -505,8 +505,6 @@ int APIENTRY WinMain_impl(HINSTANCE hInstance,
 #else // DEDICATED_SERVER
 	g_dedicated_server			= true;
 #endif // DEDICATED_SERVER
-
-	SetThreadAffinityMask		(GetCurrentThread(),1);
 
 	// Title window
 	logoWindow					= CreateDialog(GetModuleHandle(NULL),	MAKEINTRESOURCE(IDD_STARTUP), 0, logDlgProc );
@@ -526,7 +524,7 @@ int APIENTRY WinMain_impl(HINSTANCE hInstance,
 		0,
 		logoRect.right - logoRect.left,
 		logoRect.bottom - logoRect.top,
-		SWP_NOMOVE | SWP_SHOWWINDOW// | SWP_NOSIZE
+		SWP_NOMOVE | (strstr(lpCmdLine, "-mcp_port ") ? SWP_HIDEWINDOW | SWP_NOACTIVATE : SWP_SHOWWINDOW)// | SWP_NOSIZE
 	);
 	UpdateWindow(logoWindow);
 
