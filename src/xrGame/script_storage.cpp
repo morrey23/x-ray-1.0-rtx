@@ -145,6 +145,9 @@ void CScriptStorage::reinit()
 	luajit::open_lib(lua(), LUA_MATHLIBNAME, luaopen_math);
 	luajit::open_lib(lua(), LUA_STRLIBNAME, luaopen_string);
 
+	// the game scripts still use these Lua 5.0 names
+	luaL_dostring(lua(), "string.gfind = string.gmatch; math.mod = math.fmod");
+
 #ifdef DEBUG
 	luajit::open_lib(lua(), LUA_DBLIBNAME, luaopen_debug);
 #endif // #ifdef DEBUG
@@ -351,9 +354,7 @@ bool CScriptStorage::load_buffer(lua_State *L, LPCSTR caBuffer, size_t tSize, LP
 	}
 
 	if (l_iErrorCode) {
-#ifdef DEBUG
 		print_output(L, caScriptName, l_iErrorCode);
-#endif
 		on_error(L);
 		return			(false);
 	}
@@ -406,9 +407,7 @@ bool CScriptStorage::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
 #	endif // #ifndef USE_LUA_STUDIO
 #endif // #ifdef USE_DEBUGGER
 	if (l_iErrorCode) {
-#ifdef DEBUG
 		print_output(lua(), caScriptName, l_iErrorCode);
-#endif
 		on_error(lua());
 		lua_settop(lua(), start);
 		return		(false);

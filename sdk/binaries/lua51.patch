@@ -1,0 +1,31 @@
+diff --git a/src/lj_lex.c b/src/lj_lex.c
+index 7a9ab09..cf1bb11 100644
+--- a/src/lj_lex.c
++++ b/src/lj_lex.c
+@@ -397,6 +397,26 @@ static LexToken lex_scan(LexState *ls, TValue *tv)
+       while (!lex_iseol(ls) && ls->c != LEX_EOF)
+ 	lex_next(ls);
+       continue;
++    case '/':  /* X-Ray: the game scripts also use C-style comments. */
++      lex_next(ls);
++      if (ls->c == '/') {
++	while (!lex_iseol(ls) && ls->c != LEX_EOF)
++	  lex_next(ls);
++	continue;
++      }
++      if (ls->c != '*') return '/';
++      lex_next(ls);
++      while (ls->c != LEX_EOF) {
++	if (ls->c == '*') {
++	  lex_next(ls);
++	  if (ls->c == '/') { lex_next(ls); break; }
++	} else if (lex_iseol(ls)) {
++	  lex_newline(ls);
++	} else {
++	  lex_next(ls);
++	}
++      }
++      continue;
+     case '[': {
+       int sep = lex_skipeq(ls);
+       if (sep >= 0) {
