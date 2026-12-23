@@ -713,7 +713,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="HW12.cpp" />
     <ClCompile Include="RayTracer.cpp" />
+    <ClInclude Include="HW12.h" />
     <ClInclude Include="RayTracer.h" />
     <CustomBuild Include="sun_rays.hlsl" />
     <CustomBuild Include="copy_depth.hlsl" />

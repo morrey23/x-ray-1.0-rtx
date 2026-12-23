@@ -192,6 +192,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="HW12.h" />
     <ClInclude Include="RayTracer.h" />
     <ClInclude Include="..\..\Include\xrRender\ApplicationRender.h" />
     <ClInclude Include="..\..\Include\xrRender\ConsoleRender.h" />
@@ -370,6 +371,7 @@
     <ClInclude Include="..\xrRenderPC_R4\stdafx.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="HW12.cpp" />
     <ClCompile Include="RayTracer.cpp" />
     <ClCompile Include="..\..\xrEngine\ai_script_lua_debug.cpp" />
     <ClCompile Include="..\..\xrEngine\ai_script_lua_extension.cpp" />

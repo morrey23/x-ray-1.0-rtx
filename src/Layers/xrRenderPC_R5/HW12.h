@@ -1,0 +1,100 @@
+#pragma once
+
+#include <d3d11_4.h>
+#include <d3d12.h>
+#include <wrl/client.h>
+
+namespace DirectX { struct Image; }
+
+// Logs what failed and leaves the calling function with false.
+#define CHECK_DX12(expression)																\
+	do {																					\
+		const HRESULT	result	= (expression);												\
+		if (FAILED(result)) {																\
+			Msg			("! DX12: 0x%08x at %s(%d): %s", result, __FUNCTION__, __LINE__, #expression);	\
+			return		false;																\
+		}																					\
+	} while (0)
+
+// A DX12 device beside HW, on the same GPU: the renderer moves to it part by part. What the two hand to each other lies in
+// textures that both of them see, and a shared fence keeps them in order.
+class CHW12
+{
+public:
+	template <class T> using ComPtr = Microsoft::WRL::ComPtr<T>;
+	typedef xr_vector<ComPtr<ID3D12Resource> >	resources;
+
+	enum					{ FRAMES = 3 };		// that the GPU may be busy with
+	enum ETime				{ TIME_SCENE, TIME_SUN, TIME_LIGHTS, TIME_BOUNCE, TIME_MIRROR, TIMES };
+
+							CHW12				();
+
+	// False if this GPU cannot trace rays from compute shaders.
+	bool					CreateDevice		();
+	void					DestroyDevice		();
+
+	// Opens pList; the first pass in a frame waits until the GPU is done with the oldest one.
+	void					BeginPass			();
+	// The pass starts after all that DX11 was told up to now.
+	void					WaitContext			();
+	// Sends the list off; DX11 goes on when it is done.
+	void					EndPass				();
+	void					WaitIdle			();
+
+	// Which of FRAMES this one is, and what has to live until the GPU is done with it.
+	u32						GetFrame			() const	{ return m_frame % FRAMES; }
+	resources&				GetTemporary		()			{ return m_frames[GetFrame()].temporary; }
+
+	bool					CreateBuffer		(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, ComPtr<ID3D12Resource>& buffer);
+	bool					CreateUpload		(const void* data, u64 size, ComPtr<ID3D12Resource>& buffer);
+	// The data in the memory of the GPU, for the shaders and the structures, once the list is executed.
+	bool					CreateCopy			(const void* data, u64 size, resources& temporary, ComPtr<ID3D12Resource>& buffer);
+	// The images are the levels of one texture, or with layers, its layers. They may lie in a file, nothing of them is kept.
+	bool					CreateTexture		(const DirectX::Image* images, u32 count, u32 layers, resources& temporary, ComPtr<ID3D12Resource>& texture);
+	// One that only DX12 sees, for its shaders to write.
+	bool					CreateTarget		(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D12Resource>& texture);
+	// One that both devices see. Between the passes DX12 has to leave it in the common state.
+	bool					CreateShared		(DXGI_FORMAT format, u32 width, u32 height, u32 layers, ComPtr<ID3D11Texture2D>& texture11, ComPtr<ID3D12Resource>& texture);
+	// Keeps the buffer if it is big enough. The old one stays among the temporary: the GPU may still be reading it.
+	bool					ReserveBuffer		(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, resources& temporary, ComPtr<ID3D12Resource>& buffer);
+	// As CreateUpload, but into the buffer of an earlier frame that the GPU is done with.
+	bool					FillUpload			(const void* data, u64 size, resources& temporary, ComPtr<ID3D12Resource>& buffer);
+
+	// Milliseconds of the GPU for every frame, averaged over the last ones.
+	void					BeginTime			(ETime of);
+	void					EndTime				();
+	float					GetTime				(ETime of) const	{ return m_time[of]; }
+
+	static D3D12_RESOURCE_BARRIER	GetTransition	(ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after);
+
+	ComPtr<ID3D12Device5>				pDevice;		// empty if there is none
+	ComPtr<ID3D12GraphicsCommandList4>	pList;
+
+private:
+	enum					{ MAX_SPANS = 8 };	// of time measured in a frame
+
+	struct SFrame
+	{
+		ComPtr<ID3D12CommandAllocator>	allocator;
+		resources				temporary;
+		u64						used;			// fence value after which it is free again
+		ETime					spans	[MAX_SPANS];	// what was measured
+		u32						span_count;
+	};
+
+	void					ReadTime			();
+
+	ComPtr<ID3D12CommandQueue>			m_queue;
+	SFrame								m_frames		[FRAMES];
+	u32									m_frame;
+	u32									m_opened;		// Device.dwFrame that m_frame belongs to
+	ComPtr<ID3D12Fence>					m_fence;
+	ComPtr<ID3D11Fence>					m_fence11;
+	u64									m_fence_value;
+	ComPtr<ID3D11DeviceContext4>		m_context11;
+	ComPtr<ID3D12QueryHeap>				m_times;
+	ComPtr<ID3D12Resource>				m_times_read;
+	float								m_time			[TIMES];
+};
+
+extern CHW12				HW12;

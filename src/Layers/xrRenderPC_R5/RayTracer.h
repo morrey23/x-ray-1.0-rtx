@@ -1,23 +1,17 @@
 #pragma once
 
-#include <d3d11_4.h>
-#include <d3d12.h>
-#include <wrl/client.h>
+#include "HW12.h"
 
 class ISpatial;
 class Fvisual;
 class CSkeletonX;
-namespace DirectX { struct Image; }
 class light;
 
 // The shadows of the level and of the models in it, by ray tracing: from the sun and from the lamps.
-// The renderer stays on DX11. This is a DX12 device beside it on the same GPU: the depth of the frame goes there through
-// a shared texture, the shadows come back the same way, and a shared fence keeps the two in order.
+// The depth of the frame goes to HW12 through a shared texture, the shadows come back the same way.
 class CRayTracer
 {
 public:
-	enum ETime				{ TIME_SCENE, TIME_SUN, TIME_LIGHTS, TIME_BOUNCE, TIME_MIRROR, TIMES };
-
 							CRayTracer			();
 
 	void					Create				();
@@ -56,13 +50,10 @@ public:
 	bool					IsBounceEnabled		() const;
 	bool					IsMirrorEnabled		() const;
 
-	// Milliseconds of the GPU for every frame, averaged over the last ones. A pass includes its filter.
-	float					GetTime				(ETime of) const	{ return m_time[of]; }
-
 private:
-	template <class T> using ComPtr = Microsoft::WRL::ComPtr<T>;
+	template <class T> using ComPtr = CHW12::ComPtr<T>;
+	typedef CHW12::resources	resources;
 
-	enum					{ FRAMES = 3 };
 	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_LIGHT, PASS_LIGHT_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_FILTER_LIGHT,
 							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASSES };
 	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
@@ -72,7 +63,6 @@ private:
 	enum					{ MAX_LAMPS = 32, MAX_MODELS = 256 };	// that the bounce and the mirrors know of
 	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.hlsli: they have no line among the surfaces
 	enum					{ MAX_LIGHTS = 16 };	// in a frame, the others keep their shadow maps
-	enum					{ MAX_SPANS = 8 };		// of time measured in a frame
 
 	struct SBuffer
 	{
@@ -91,19 +81,12 @@ private:
 	};
 	struct SLoading;							// what is needed only while the scene is being built
 
-	typedef xr_vector<ComPtr<ID3D12Resource> >	resources;
-
 	// What the GPU may still be reading while the CPU prepares the next frame.
 	struct SFrame
 	{
-		ComPtr<ID3D12CommandAllocator>	allocator;
 		ComPtr<ID3D12Resource>	instances;
 		ComPtr<ID3D12Resource>	bones;
 		ComPtr<ID3D12Resource>	bounce;			// SBounce
-		resources				temporary;
-		u64						used;			// fence value after which it is free again
-		ETime					spans	[MAX_SPANS];	// what was measured
-		u32						span_count;
 	};
 	// What is built anew in every frame keeps its buffers.
 	struct SStructure
@@ -138,14 +121,8 @@ private:
 		u32						first_vertex;
 	};
 
-	bool					CreateDevice		();
+	bool					CreatePasses		();
 	bool					CreateTargets		();
-	bool					CreateBuffer		(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, ComPtr<ID3D12Resource>& buffer);
-	bool					CreateUpload		(const void* data, u64 size, ComPtr<ID3D12Resource>& buffer);
-	bool					CreateCopy			(const void* data, u64 size, resources& temporary, ComPtr<ID3D12Resource>& buffer);
-	bool					CreateTexture		(const DirectX::Image* images, u32 count, u32 layers, resources& temporary, ComPtr<ID3D12Resource>& texture);
-	bool					ReserveBuffer		(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, resources& temporary, ComPtr<ID3D12Resource>& buffer);
-	bool					FillUpload			(const void* data, u64 size, resources& temporary, ComPtr<ID3D12Resource>& buffer);
 	bool					AddBuffer			(xr_vector<SBuffer>& buffers, const void* data, u32 size);
 	bool					GetMesh				(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
 	u32						GetColor			(const dxRender_Visual* visual, resources& temporary);
@@ -166,18 +143,10 @@ private:
 	void					Trace				(const SRays& rays, u32 pass, u32 last_filter);	// pass and the one after it
 	void					DrawWater			();
 	void					CopySurfaces		();
-	void					BeginTime			(ETime of);
-	void					EndTime				();
-	void					ReadTime			(u32 frame);
-	void					WaitIdle			();
 
-	// DX12
-	ComPtr<ID3D12Device5>				m_device;
-	ComPtr<ID3D12CommandQueue>			m_queue;
-	SFrame								m_frames		[FRAMES];
-	ComPtr<ID3D12GraphicsCommandList4>	m_list;
+	SFrame								m_frames		[CHW12::FRAMES];
 	ComPtr<ID3D12DescriptorHeap>		m_descriptors;
-	ComPtr<ID3D12RootSignature>			m_root;
+	ComPtr<ID3D12RootSignature>			m_root;				// empty if there is nothing to trace with
 	ComPtr<ID3D12PipelineState>			m_passes		[PASSES];
 	ComPtr<ID3D12Resource>				m_between		[2];	// what the passes hand on to each other
 	ComPtr<ID3D12Resource>				m_gathered		[2];	// the same for the bounce, of half the size
@@ -189,9 +158,6 @@ private:
 	u32									m_history_frame;	// Device.dwFrame of the last one
 	Fmatrix								m_history_view;		// Device.mFullTransform of that frame
 	Fvector								m_history_eye;
-	ComPtr<ID3D12QueryHeap>				m_times;
-	ComPtr<ID3D12Resource>				m_times_read;
-	float								m_time			[TIMES];
 
 	// the scene
 	xr_vector<SBuffer>					m_vertices;				// of level.geom, only until Load
@@ -230,10 +196,6 @@ private:
 	bool								m_collecting;
 
 	// shared with DX11
-	ComPtr<ID3D12Fence>					m_fence;
-	ComPtr<ID3D11Fence>					m_fence11;
-	u64									m_fence_value;
-	ComPtr<ID3D11DeviceContext4>		m_context11;
 	ComPtr<ID3D12Resource>				m_depth;
 	ComPtr<ID3D12Resource>				m_surface;				// normals and gloss
 	ComPtr<ID3D12Resource>				m_water;
@@ -255,7 +217,6 @@ private:
 	ref_texture							m_mirror_texture;
 	u32									m_width;
 	u32									m_height;
-	u32									m_frame;
 	u32									m_scene_frame;		// Device.dwFrame that the scene was built for
 	xr_vector<light*>					m_layers;			// which lamp has which layer in this frame
 };

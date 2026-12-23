@@ -300,6 +300,9 @@ void					CRender::create					()
 	//	MSAA option dependencies
 
 	o.dx10_msaa			= !!ps_r3_msaa;
+#ifdef USE_DXR
+	o.dx10_msaa			= FALSE;	// the rays and the end of the frame take one sample for a pixel
+#endif
 	o.dx10_msaa_samples = (1 << ps_r3_msaa);
 
 	o.dx10_msaa_opt		= ps_r2_ls_flags.test(R3FLAG_MSAA_OPT);
@@ -386,6 +389,7 @@ void					CRender::create					()
 
 #ifdef USE_DXR
 	m_bSunSkipsTraced			= false;
+	CHECK_OR_EXIT				(HW12.CreateDevice(), "The renderer R5 needs DirectX 12 with ray tracing (DXR 1.1). Please start the game with R4.");
 	Rays.Create					();
 #endif
 	Target						= xr_new<CRenderTarget>		();	// Main target
@@ -429,6 +433,7 @@ void					CRender::destroy				()
 	xr_delete					(Target);
 #ifdef USE_DXR
 	Rays.Destroy				();
+	HW12.DestroyDevice			();
 #endif
 	PSLibrary.OnDestroy			();
 	Device.seqFrame.Remove		(this);

@@ -1,0 +1,327 @@
+#include "stdafx.h"
+#include "HW12.h"
+
+#include <DirectXTex.h>
+#include <dxgi1_2.h>
+
+#pragma comment(lib, "d3d12.lib")
+
+CHW12					HW12;
+
+CHW12::CHW12()
+{
+	for (u32 i = 0; i < FRAMES; ++i) {
+		m_frames[i].used		= 0;
+		m_frames[i].span_count	= 0;
+	}
+	for (u32 i = 0; i < TIMES; ++i)
+		m_time[i]		= 0.f;
+	m_frame				= 0;
+	m_opened			= u32(-1);
+	m_fence_value		= 0;
+}
+
+bool CHW12::CreateDevice()
+{
+	ComPtr<ID3D12Device5>	device;
+	CHECK_DX12			(D3D12CreateDevice(HW.m_pAdapter, D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&device)));
+
+	D3D12_FEATURE_DATA_D3D12_OPTIONS5	options = {};
+	CHECK_DX12			(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &options, sizeof(options)));
+	if (options.RaytracingTier < D3D12_RAYTRACING_TIER_1_1) {
+		Msg				("! DX12: this GPU has no DXR 1.1");
+		return			false;
+	}
+
+	D3D12_COMMAND_QUEUE_DESC	queue = {};
+	CHECK_DX12			(device->CreateCommandQueue(&queue, IID_PPV_ARGS(&m_queue)));
+	for (u32 i = 0; i < FRAMES; ++i)
+		CHECK_DX12		(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&m_frames[i].allocator)));
+	CHECK_DX12			(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, m_frames[0].allocator.Get(), NULL, IID_PPV_ARGS(&pList)));
+	CHECK_DX12			(pList->Close());
+
+	// the fence both devices wait on
+	ComPtr<ID3D11Device5>	device11;
+	HANDLE				handle	= NULL;
+	CHECK_DX12			(HW.pDevice->QueryInterface(IID_PPV_ARGS(&device11)));
+	CHECK_DX12			(HW.pContext->QueryInterface(IID_PPV_ARGS(&m_context11)));
+	m_fence_value		= 0;
+	CHECK_DX12			(device->CreateFence(0, D3D12_FENCE_FLAG_SHARED, IID_PPV_ARGS(&m_fence)));
+	CHECK_DX12			(device->CreateSharedHandle(m_fence.Get(), NULL, GENERIC_ALL, NULL, &handle));
+	const HRESULT		opened	= device11->OpenSharedFence(handle, IID_PPV_ARGS(&m_fence11));
+	CloseHandle			(handle);
+	CHECK_DX12			(opened);
+
+	pDevice				= device;
+
+	// two moments for every span, the start and the end
+	D3D12_QUERY_HEAP_DESC	times = { D3D12_QUERY_HEAP_TYPE_TIMESTAMP, FRAMES * MAX_SPANS * 2 };
+	CHECK_DX12			(pDevice->CreateQueryHeap(&times, IID_PPV_ARGS(&m_times)));
+	if (!CreateBuffer(FRAMES * MAX_SPANS * 2 * sizeof(u64), D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, m_times_read))
+		return			false;
+
+	Msg					("* DX12: DXR tier %d.%d", options.RaytracingTier / 10, options.RaytracingTier % 10);
+	return				true;
+}
+
+void CHW12::DestroyDevice()
+{
+	if (pDevice)
+		WaitIdle		();
+	m_times_read.Reset	();
+	m_times.Reset		();
+	m_context11.Reset	();
+	m_fence11.Reset		();
+	m_fence.Reset		();
+	pList.Reset			();
+	for (u32 i = 0; i < FRAMES; ++i) {
+		m_frames[i]		= SFrame();
+		m_frames[i].used		= 0;
+		m_frames[i].span_count	= 0;
+	}
+	m_opened			= u32(-1);
+	m_queue.Reset		();
+	pDevice.Reset		();
+}
+
+//////////////////////////////////////////////////////////////////////////
+// The passes
+
+void CHW12::BeginPass()
+{
+	if (m_opened != Device.dwFrame) {
+		m_opened		= Device.dwFrame;
+		SFrame&			frame		= m_frames[++m_frame % FRAMES];
+		while (m_fence->GetCompletedValue() < frame.used)
+			SwitchToThread	();
+		ReadTime		();
+		frame.span_count	= 0;
+		frame.temporary.clear	();
+		frame.allocator->Reset	();
+	}
+	pList->Reset		(m_frames[GetFrame()].allocator.Get(), NULL);
+}
+
+void CHW12::WaitContext()
+{
+	m_context11->Signal	(m_fence11.Get(), ++m_fence_value);
+	HW.pContext->Flush	();
+	m_queue->Wait		(m_fence.Get(), m_fence_value);
+}
+
+void CHW12::EndPass()
+{
+	pList->Close		();
+	ID3D12CommandList*	list		= pList.Get();
+	m_queue->ExecuteCommandLists	(1, &list);
+	m_queue->Signal		(m_fence.Get(), ++m_fence_value);
+	m_frames[GetFrame()].used	= m_fence_value;
+	m_context11->Wait	(m_fence11.Get(), m_fence_value);
+}
+
+void CHW12::WaitIdle()
+{
+	m_queue->Signal		(m_fence.Get(), ++m_fence_value);
+	while (m_fence->GetCompletedValue() < m_fence_value)
+		SwitchToThread	();
+}
+
+//////////////////////////////////////////////////////////////////////////
+// The buffers and the textures
+
+bool CHW12::CreateBuffer(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, ComPtr<ID3D12Resource>& buffer)
+{
+	D3D12_HEAP_PROPERTIES	properties = {};
+	properties.Type		= heap;
+	D3D12_RESOURCE_DESC	desc = {};
+	desc.Dimension		= D3D12_RESOURCE_DIMENSION_BUFFER;
+	desc.Width			= size;
+	desc.Height			= 1;
+	desc.DepthOrArraySize	= 1;
+	desc.MipLevels		= 1;
+	desc.SampleDesc.Count	= 1;
+	desc.Layout			= D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+	desc.Flags			= flags;
+	CHECK_DX12			(pDevice->CreateCommittedResource(&properties, D3D12_HEAP_FLAG_NONE, &desc, state, NULL, IID_PPV_ARGS(buffer.ReleaseAndGetAddressOf())));
+	return				true;
+}
+
+bool CHW12::CreateUpload(const void* data, u64 size, ComPtr<ID3D12Resource>& buffer)
+{
+	if (!CreateBuffer(size, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_GENERIC_READ, buffer))
+		return			false;
+	void*				mapped	= NULL;
+	CHECK_DX12			(buffer->Map(0, NULL, &mapped));
+	CopyMemory			(mapped, data, (size_t)size);
+	buffer->Unmap		(0, NULL);
+	return				true;
+}
+
+bool CHW12::CreateCopy(const void* data, u64 size, resources& temporary, ComPtr<ID3D12Resource>& buffer)
+{
+	ComPtr<ID3D12Resource>	upload;
+	if (!CreateUpload(data, size, upload) || !CreateBuffer(size, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COMMON, buffer))
+		return			false;
+	pList->CopyBufferRegion	(buffer.Get(), 0, upload.Get(), 0, size);
+	const D3D12_RESOURCE_BARRIER	readable	= GetTransition(buffer.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+	pList->ResourceBarrier	(1, &readable);
+	temporary.push_back	(upload);
+	return				true;
+}
+
+bool CHW12::ReserveBuffer(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, resources& temporary, ComPtr<ID3D12Resource>& buffer)
+{
+	if (buffer && buffer->GetDesc().Width >= size)
+		return			true;
+	if (buffer) {
+		temporary.push_back	(buffer);
+		size			+= size / 2;
+	}
+	return				CreateBuffer(size, heap, flags, state, buffer);
+}
+
+bool CHW12::FillUpload(const void* data, u64 size, resources& temporary, ComPtr<ID3D12Resource>& buffer)
+{
+	if (!ReserveBuffer(size, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_GENERIC_READ, temporary, buffer))
+		return			false;
+	void*				mapped	= NULL;
+	CHECK_DX12			(buffer->Map(0, NULL, &mapped));
+	CopyMemory			(mapped, data, (size_t)size);
+	buffer->Unmap		(0, NULL);
+	return				true;
+}
+
+bool CHW12::CreateTexture(const DirectX::Image* images, u32 count, u32 layers, resources& temporary, ComPtr<ID3D12Resource>& texture)
+{
+	D3D12_HEAP_PROPERTIES	heap = {};
+	heap.Type			= D3D12_HEAP_TYPE_DEFAULT;
+	D3D12_RESOURCE_DESC	desc = {};
+	desc.Dimension		= D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+	desc.Width			= images->width;
+	desc.Height			= (UINT)images->height;
+	desc.DepthOrArraySize	= UINT16(layers);
+	desc.MipLevels		= UINT16(count / layers);
+	desc.Format			= images->format;
+	desc.SampleDesc.Count	= 1;
+	CHECK_DX12			(pDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, NULL, IID_PPV_ARGS(texture.ReleaseAndGetAddressOf())));
+
+	enum				{ MAX_IMAGES = 16 };
+	D3D12_PLACED_SUBRESOURCE_FOOTPRINT	places	[MAX_IMAGES];
+	UINT				rows	[MAX_IMAGES];
+	UINT64				row_sizes[MAX_IMAGES], size = 0;
+	VERIFY				(count <= MAX_IMAGES);
+	pDevice->GetCopyableFootprints	(&desc, 0, count, 0, places, rows, row_sizes, &size);
+
+	ComPtr<ID3D12Resource>	upload;
+	u8*					mapped	= NULL;
+	if (!CreateBuffer(size, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_GENERIC_READ, upload))
+		return			false;
+	CHECK_DX12			(upload->Map(0, NULL, (void**)&mapped));
+	for (u32 i = 0; i < count; ++i)
+		for (u32 y = 0; y < rows[i]; ++y)
+			CopyMemory	(mapped + places[i].Offset + y * places[i].Footprint.RowPitch, images[i].pixels + y * images[i].rowPitch, (size_t)row_sizes[i]);
+	upload->Unmap		(0, NULL);
+
+	for (u32 i = 0; i < count; ++i) {
+		D3D12_TEXTURE_COPY_LOCATION	from = {}, to = {};
+		from.pResource	= upload.Get();
+		from.Type		= D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+		from.PlacedFootprint	= places[i];
+		to.pResource	= texture.Get();
+		to.Type			= D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+		to.SubresourceIndex	= i;
+		pList->CopyTextureRegion	(&to, 0, 0, 0, &from, NULL);
+	}
+	const D3D12_RESOURCE_BARRIER	readable	= GetTransition(texture.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+	pList->ResourceBarrier	(1, &readable);
+	temporary.push_back	(upload);
+	return				true;
+}
+
+bool CHW12::CreateTarget(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D12Resource>& texture)
+{
+	D3D12_HEAP_PROPERTIES	heap = {};
+	heap.Type			= D3D12_HEAP_TYPE_DEFAULT;
+	D3D12_RESOURCE_DESC	desc = {};
+	desc.Dimension		= D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+	desc.Width			= width;
+	desc.Height			= height;
+	desc.DepthOrArraySize	= 1;
+	desc.MipLevels		= 1;
+	desc.Format			= format;
+	desc.SampleDesc.Count	= 1;
+	desc.Flags			= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+	CHECK_DX12			(pDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, NULL, IID_PPV_ARGS(texture.ReleaseAndGetAddressOf())));
+	return				true;
+}
+
+bool CHW12::CreateShared(DXGI_FORMAT format, u32 width, u32 height, u32 layers, ComPtr<ID3D11Texture2D>& texture11, ComPtr<ID3D12Resource>& texture)
+{
+	D3D11_TEXTURE2D_DESC	desc = {};
+	desc.Width			= width;
+	desc.Height			= height;
+	desc.MipLevels		= 1;
+	desc.ArraySize		= layers;
+	desc.Format			= format;
+	desc.SampleDesc.Count	= 1;
+	desc.BindFlags		= D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS | D3D11_BIND_RENDER_TARGET;
+	desc.MiscFlags		= D3D11_RESOURCE_MISC_SHARED_NTHANDLE | D3D11_RESOURCE_MISC_SHARED;
+	CHECK_DX12			(HW.pDevice->CreateTexture2D(&desc, NULL, texture11.ReleaseAndGetAddressOf()));
+
+	ComPtr<IDXGIResource1>	resource;
+	HANDLE				handle	= NULL;
+	CHECK_DX12			(texture11.As(&resource));
+	CHECK_DX12			(resource->CreateSharedHandle(NULL, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE, NULL, &handle));
+	const HRESULT		opened	= pDevice->OpenSharedHandle(handle, IID_PPV_ARGS(texture.ReleaseAndGetAddressOf()));
+	CloseHandle			(handle);
+	CHECK_DX12			(opened);
+	return				true;
+}
+
+D3D12_RESOURCE_BARRIER CHW12::GetTransition(ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after)
+{
+	D3D12_RESOURCE_BARRIER	barrier = {};
+	barrier.Type		= D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+	barrier.Transition.pResource	= resource;
+	barrier.Transition.Subresource	= D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+	barrier.Transition.StateBefore	= before;
+	barrier.Transition.StateAfter	= after;
+	return				barrier;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// The time
+
+void CHW12::BeginTime(ETime of)
+{
+	SFrame&				frame		= m_frames[GetFrame()];
+	VERIFY				(frame.span_count < MAX_SPANS);
+	frame.spans[frame.span_count]	= of;
+	pList->EndQuery		(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, (GetFrame() * MAX_SPANS + frame.span_count) * 2);
+}
+
+void CHW12::EndTime()
+{
+	const u32			query		= (GetFrame() * MAX_SPANS + m_frames[GetFrame()].span_count++) * 2;
+	pList->EndQuery		(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, query + 1);
+	pList->ResolveQueryData	(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, query, 2, m_times_read.Get(), query * sizeof(u64));
+}
+
+// Of the last time this one of FRAMES was drawn. What was not measured in it took no time.
+void CHW12::ReadTime()
+{
+	const SFrame&		frame		= m_frames[GetFrame()];
+	const u64*			times		= NULL;
+	u64					frequency	= 0;
+	const u32			first		= GetFrame() * MAX_SPANS * 2;
+	const D3D12_RANGE	range		= { first * sizeof(u64), (first + MAX_SPANS * 2) * sizeof(u64) };
+	const D3D12_RANGE	nothing		= { 0, 0 };
+	if (FAILED(m_queue->GetTimestampFrequency(&frequency)) || FAILED(m_times_read->Map(0, &range, (void**)&times)))
+		return;
+	float				sums		[TIMES]	= {};
+	for (u32 i = 0; i < frame.span_count; ++i)
+		sums[frame.spans[i]]	+= float(double(times[first + i * 2 + 1] - times[first + i * 2]) * 1000. / double(frequency));
+	m_times_read->Unmap	(0, &nothing);
+	for (u32 i = 0; i < TIMES; ++i)
+		m_time[i]		+= (sums[i] - m_time[i]) * 0.05f;
+}
