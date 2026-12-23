@@ -624,7 +624,6 @@ public:
 };
 
 
-#ifndef MASTER_GOLD
 class CCC_Script : public IConsole_Command {
 public:
 	CCC_Script(LPCSTR N) : IConsole_Command(N)  { bEmptyArgsHandled = true; };
@@ -648,7 +647,7 @@ public:
 
 class CCC_ScriptCommand : public IConsole_Command {
 public:
-	CCC_ScriptCommand	(LPCSTR N) : IConsole_Command(N)  { bEmptyArgsHandled = true; };
+	CCC_ScriptCommand	(LPCSTR N) : IConsole_Command(N)  { bEmptyArgsHandled = true; bLowerCaseArgs = false; };
 	virtual void	Execute				(LPCSTR args) {
 		if (!xr_strlen(args))
 			Log("* Specify string to run!");
@@ -658,7 +657,6 @@ public:
 		}
 	}
 };
-#endif // MASTER_GOLD
 
 #ifdef DEBUG
 
@@ -1485,10 +1483,8 @@ void CCC_RegisterCommands()
 	CMD1(CCC_JumpToLevel,	"jump_to_level"		);
 	CMD3(CCC_Mask,			"g_god",			&psActorFlags,	AF_GODMODE	);
 	CMD3(CCC_Mask,			"g_unlimitedammo",	&psActorFlags,	AF_UNLIMITEDAMMO);
-#ifndef MASTER_GOLD
 	CMD1(CCC_Script,		"run_script");
 	CMD1(CCC_ScriptCommand,	"run_string");
-#endif // MASTER_GOLD
 	CMD1(CCC_TimeFactor,	"time_factor");		
 	CMD3(CCC_Mask,		"g_autopickup",			&psActorFlags,	AF_AUTOPICKUP);
 
