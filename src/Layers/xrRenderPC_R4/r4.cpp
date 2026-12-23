@@ -939,6 +939,14 @@ public:
 
 static inline bool match_shader_id		( LPCSTR const debug_shader_id, LPCSTR const full_shader_id, FS_FileSet const& file_set, string_path& result );
 
+static u32 get_checksum					( LPD3DBLOB source, void const* code, size_t size )
+{
+	boost::crc_32_type				processor;
+	processor.process_bytes			( source->GetBufferPointer(), source->GetBufferSize() );
+	processor.process_bytes			( code, size );
+	return							processor.checksum( );
+}
+
 HRESULT	CRender::shader_compile			(
 	LPCSTR							name,
 	DWORD const*                    pSrcData,
@@ -1420,6 +1428,20 @@ HRESULT	CRender::shader_compile			(
 		strcat_s		( file_name, temp_file_name );
 	}
 
+	// the text together with all that it includes: a shader that has changed must not come from the cache
+	includer						Includer;
+	LPD3DBLOB						pSource		= NULL;
+	LPD3DBLOB						pErrorBuf	= NULL;
+	if (FAILED(D3DPreprocess(pSrcData, SrcDataLen, "", defines, &Includer, &pSource, &pErrorBuf)))
+	{
+		Log							("! ", file_name);
+		if ( pErrorBuf )
+			Log						("! error: ",(LPCSTR)pErrorBuf->GetBufferPointer());
+		_RELEASE					(pErrorBuf);
+		return						_result;
+	}
+	_RELEASE						(pErrorBuf);
+
 	if (FS.exist(file_name))
 	{
 		IReader* file = FS.r_open(file_name);
@@ -1428,11 +1450,7 @@ HRESULT	CRender::shader_compile			(
 			u32 crc = 0;
 			crc = file->r_u32();
 
-			boost::crc_32_type		processor;
-			processor.process_block	( file->pointer(), ((char*)file->pointer()) + file->elapsed() );
-			u32 const real_crc		= processor.checksum( );
-
-			if ( real_crc == crc ) {
+			if ( crc == get_checksum(pSource, file->pointer(), file->elapsed()) ) {
 				_result				= create_shader(pTarget, (DWORD*)file->pointer(), file->elapsed(), file_name, result, o.disasm);
 			}
 		}
@@ -1441,15 +1459,13 @@ HRESULT	CRender::shader_compile			(
 
 	if (FAILED(_result))
 	{
-		includer					Includer;
 		LPD3DBLOB					pShaderBuf	= NULL;
-		LPD3DBLOB					pErrorBuf	= NULL;
-		_result						= 
-			D3DCompile( 
-				pSrcData, 
-				SrcDataLen,
+		_result						=
+			D3DCompile(
+				pSource->GetBufferPointer(),
+				pSource->GetBufferSize(),
 				"",//NULL, //LPCSTR pFileName,	//	NVPerfHUD bug workaround.
-				defines, &Includer, pFunctionName,
+				NULL, NULL, pFunctionName,
 				pTarget,
 				Flags, 0,
 				&pShaderBuf,
@@ -1460,11 +1476,7 @@ HRESULT	CRender::shader_compile			(
 		{
 			IWriter* file = FS.w_open(file_name);
 
-			boost::crc_32_type		processor;
-			processor.process_block	( pShaderBuf->GetBufferPointer(), ((char*)pShaderBuf->GetBufferPointer()) + pShaderBuf->GetBufferSize() );
-			u32 const crc			= processor.checksum( );
-
-			file->w_u32				(crc);
+			file->w_u32				(get_checksum(pSource, pShaderBuf->GetBufferPointer(), pShaderBuf->GetBufferSize()));
 			file->w					(pShaderBuf->GetBufferPointer(), (u32)pShaderBuf->GetBufferSize());
 			FS.w_close				(file);
 
@@ -1478,7 +1490,10 @@ HRESULT	CRender::shader_compile			(
 			else
 				Msg					("Can't compile shader hr=0x%08x", _result);
 		}
+		_RELEASE					(pShaderBuf);
+		_RELEASE					(pErrorBuf);
 	}
+	_RELEASE						(pSource);
 
 	return		_result;
 }
