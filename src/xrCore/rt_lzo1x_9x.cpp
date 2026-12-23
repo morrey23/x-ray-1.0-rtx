@@ -83,14 +83,6 @@
 #  error
 #endif
 
-#if 0
-#  define HEAD3(b,p) \
-    ((((((lzo_xint)b[p]<<3)^b[p+1])<<3)^b[p+2]) & (SWD_HSIZE-1))
-#endif
-#if 0 && defined(LZO_UNALIGNED_OK_4) && defined(LZO_ABI_LITTLE_ENDIAN)
-#  define HEAD3(b,p) \
-    (((* (lzo_uint32p) &b[p]) ^ ((* (lzo_uint32p) &b[p])>>10)) & (SWD_HSIZE-1))
-#endif
 
 #include "rt_lzo_mchw.ch"
 
@@ -122,33 +114,6 @@ code_match ( LZO_COMPRESS_T *c, lzo_bytep op, lzo_uint m_len, lzo_uint m_off )
 
     c->match_bytes += (unsigned long) m_len;
 
-#if 0
-/*
-    static lzo_uint last_m_len = 0, last_m_off = 0;
-    static lzo_uint prev_m_off[4];
-    static int prev_m_off_ptr = 0;
-    int i;
-
-    //if (m_len >= 3 && m_len <= M2_MAX_LEN && m_off <= M2_MAX_OFFSET)
-    if (m_len >= 3 && m_len <= M2_MAX_LEN)
-    {
-    //if (m_len == last_m_len && m_off == last_m_off)
-        //printf("last_m_len + last_m_off\n");
-    //else
-    if (m_off == last_m_off)
-        printf("last_m_off\n");
-    else
-    {
-        for (i = 0; i < 4; i++)
-            if (m_off == prev_m_off[i])
-                printf("prev_m_off %d: %5ld\n",i,(long)m_off);
-    }
-    }
-    last_m_len = m_len;
-    last_m_off = prev_m_off[prev_m_off_ptr] = m_off;
-    prev_m_off_ptr = (prev_m_off_ptr + 1) & 3;
-*/
-#endif
 
     assert(op > c->out);
     if (m_len == 2)
@@ -391,10 +356,6 @@ min_gain(lzo_uint ahead, lzo_uint lit1, lzo_uint lit2, int l1, int l2, int l3)
     assert (ahead >= 1);
     lazy_match_min_gain += ahead;
 
-#if 0
-    if (l3 > 0)
-        lit2 -= ahead;
-#endif
 
     if (lit1 <= 3)
         lazy_match_min_gain += (lit2 <= 3) ? 0 : 2;
@@ -408,11 +369,6 @@ min_gain(lzo_uint ahead, lzo_uint lit1, lzo_uint lit2, int l1, int l2, int l3)
     if (lazy_match_min_gain < 0)
         lazy_match_min_gain = 0;
 
-#if 0
-    if (l1 == 2)
-        if (lazy_match_min_gain == 0)
-            lazy_match_min_gain = 1;
-#endif
 
     return lazy_match_min_gain;
 }
@@ -471,7 +427,6 @@ better_match ( const lzo_swd_p swd, lzo_uint *m_len, lzo_uint *m_off )
 #if defined(LZO1Z)
     if (*m_off == c->last_m_off && *m_len <= M2_MAX_LEN)
         return;
-#if 1
     if (*m_len >= M2_MIN_LEN + 1 && *m_len <= M2_MAX_LEN + 1 &&
         c->last_m_off && swd->best_off[*m_len-1] == c->last_m_off)
     {
@@ -480,12 +435,10 @@ better_match ( const lzo_swd_p swd, lzo_uint *m_len, lzo_uint *m_off )
         return;
     }
 #endif
-#endif
 
     if (*m_off <= M2_MAX_OFFSET)
         return;
 
-#if 1
     /* M3/M4 -> M2 */
     if (*m_off > M2_MAX_OFFSET &&
         *m_len >= M2_MIN_LEN + 1 && *m_len <= M2_MAX_LEN + 1 &&
@@ -495,9 +448,7 @@ better_match ( const lzo_swd_p swd, lzo_uint *m_len, lzo_uint *m_off )
         *m_off = swd->best_off[*m_len];
         return;
     }
-#endif
 
-#if 1
     /* M4 -> M2 */
     if (*m_off > M3_MAX_OFFSET &&
         *m_len >= M4_MAX_LEN + 1 && *m_len <= M2_MAX_LEN + 2 &&
@@ -507,9 +458,7 @@ better_match ( const lzo_swd_p swd, lzo_uint *m_len, lzo_uint *m_off )
         *m_off = swd->best_off[*m_len];
         return;
     }
-#endif
 
-#if 1
     /* M4 -> M3 */
     if (*m_off > M3_MAX_OFFSET &&
         *m_len >= M4_MAX_LEN + 1 && *m_len <= M3_MAX_LEN + 1 &&
@@ -518,7 +467,6 @@ better_match ( const lzo_swd_p swd, lzo_uint *m_len, lzo_uint *m_off )
         *m_len = *m_len - 1;
         *m_off = swd->best_off[*m_len];
     }
-#endif
 }
 
 #endif
@@ -622,13 +570,11 @@ lzo1x_999_compress_internal ( const lzo_bytep in , lzo_uint  in_len,
 
         if ( m_len < 2 ||
             (m_len == 2 && (m_off > M1_MAX_OFFSET || lit == 0 || lit >= 4)) ||
-#if 1
             /* Do not accept this match for compressed-data compatibility
              * with LZO v1.01 and before
              * [ might be a problem for decompress() and optimize() ]
              */
             (m_len == 2 && op == out) ||
-#endif
             (op == out && lit == 0))
         {
             /* a literal */
@@ -673,11 +619,7 @@ lzo1x_999_compress_internal ( const lzo_bytep in , lzo_uint  in_len,
             /* yes, try a lazy match */
             l1 = len_of_coded_match(m_len,m_off,lit);
             assert(l1 > 0);
-#if 1
             max_ahead = LZO_MIN(try_lazy, l1 - 1);
-#else
-            max_ahead = LZO_MIN3(try_lazy, l1, m_len - 1);
-#endif
         }
 
 
@@ -703,10 +645,8 @@ lzo1x_999_compress_internal ( const lzo_bytep in , lzo_uint  in_len,
 #endif
             if (c->m_len < m_len)
                 continue;
-#if 1
             if (c->m_len == m_len && c->m_off >= m_off)
                 continue;
-#endif
 #if defined(SWD_BEST_OFF)
             if (swd->use_best_off)
                 better_match(swd,&c->m_len,&c->m_off);
@@ -714,18 +654,10 @@ lzo1x_999_compress_internal ( const lzo_bytep in , lzo_uint  in_len,
             l2 = len_of_coded_match(c->m_len,c->m_off,lit+ahead);
             if (l2 < 0)
                 continue;
-#if 0
-            if (c->m_len == m_len && l2 >= l1)
-                continue;
-#endif
 
 
-#if 1
             /* compressed-data compatibility [see above] */
             l3 = (op == out) ? -1 : len_of_coded_match(ahead,m_off,lit);
-#else
-            l3 = len_of_coded_match(ahead,m_off,lit);
-#endif
 
             lazy_match_min_gain = min_gain(ahead,lit,lit+ahead,l1,l2,l3);
             if (c->m_len >= m_len + lazy_match_min_gain)
@@ -785,12 +717,6 @@ lazy_match_done: ;
     if (c->cb && c->cb->nprogress)
         (*c->cb->nprogress)(c->cb, c->textsize, c->codesize, 0);
 
-#if 0
-    printf("%ld %ld -> %ld  %ld: %ld %ld %ld %ld %ld  %ld: %ld %ld %ld  %ld\n",
-        (long) c->textsize, (long) in_len, (long) c->codesize,
-        c->match_bytes, c->m1a_m, c->m1b_m, c->m2_m, c->m3_m, c->m4_m,
-        c->lit_bytes, c->lit1_r, c->lit2_r, c->lit3_r, c->lazy);
-#endif
     assert(c->lit_bytes + c->match_bytes == in_len);
 
     return LZO_E_OK;
@@ -840,11 +766,7 @@ lzo1x_999_compress_level    ( const lzo_bytep in , lzo_uint  in_len,
                                        c[compression_level].try_lazy,
                                        c[compression_level].good_length,
                                        c[compression_level].max_lazy,
-#if 0
-                                       c[compression_level].nice_length,
-#else
                                        0,
-#endif
                                        c[compression_level].max_chain,
                                        c[compression_level].flags);
 }

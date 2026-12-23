@@ -16,7 +16,6 @@ XRCORE_API	Fmatrix			Fidentity;
 XRCORE_API	Dmatrix			Didentity;
 XRCORE_API	CRandom			Random;
 
-#ifdef _M_AMD64
 u16			getFPUsw()		{ return 0;	}
 
 namespace	FPU 
@@ -42,80 +41,6 @@ namespace	FPU
 
 	void		initialize		()				{}
 };
-#else
-u16 getFPUsw() 
-{
-	u16		SW;
-	__asm	fstcw SW;
-	return	SW;
-}
-
-namespace FPU 
-{
-	u16			_24	=0;
-	u16			_24r=0;
-	u16			_53	=0;
-	u16			_53r=0;
-	u16			_64	=0;
-	u16			_64r=0;
-
-	XRCORE_API void 	m24		()	{
-		u16		p	= _24;
-		__asm fldcw p;	
-	}
-	XRCORE_API void 	m24r	()	{
-		u16		p	= _24r;
-		__asm fldcw p;  
-	}
-	XRCORE_API void 	m53		()	{
-		u16		p	= _53;
-		__asm fldcw p;	
-	}
-	XRCORE_API void 	m53r	()	{
-		u16		p	= _53r;
-		__asm fldcw p;	
-	}
-	XRCORE_API void 	m64		()	{ 
-		u16		p	= _64;
-		__asm fldcw p;	
-	}
-	XRCORE_API void 	m64r	()	{
-		u16		p	= _64r;
-		__asm fldcw p;  
-	}
-
-	void		initialize		()
-	{
-		_clear87	();
-
-		_control87	( _PC_24,   MCW_PC );
-		_control87	( _RC_CHOP, MCW_RC );
-		_24			= getFPUsw();	// 24, chop
-		_control87	( _RC_NEAR, MCW_RC );
-		_24r		= getFPUsw();	// 24, rounding
-
-		_control87	( _PC_53,   MCW_PC );
-		_control87	( _RC_CHOP, MCW_RC );
-		_53			= getFPUsw();	// 53, chop
-		_control87	( _RC_NEAR, MCW_RC );
-		_53r		= getFPUsw();	// 53, rounding
-
-		_control87	( _PC_64,   MCW_PC );
-		_control87	( _RC_CHOP, MCW_RC );
-		_64			= getFPUsw();	// 64, chop
-		_control87	( _RC_NEAR, MCW_RC );
-		_64r		= getFPUsw();	// 64, rounding
-
-#ifndef XRCORE_STATIC
-
-		m24r		();
-
-#endif	//XRCORE_STATIC
-
-		::Random.seed	( u32(CPU::GetCLK()%(1i64<<32i64)) );
-	}
-};
-#endif
 
 namespace CPU 
 {
@@ -139,13 +64,6 @@ namespace CPU
 		return	_dest	;
 	}
 
-#ifdef M_BORLAND
-	u64	__fastcall GetCLK		(void)
-	{
-		_asm    db 0x0F;
-		_asm    db 0x31;
-	}
-#endif
 
 	void Detect	()
 	{
@@ -194,9 +112,6 @@ namespace CPU
 		clk_per_milisec	=	clk_per_second/1000;
 		clk_per_microsec	=	clk_per_milisec/1000;
 
-#ifndef _M_AMD64
-		_control87	( _PC_64,   MCW_PC );
-#endif
 //		_control87	( _RC_CHOP, MCW_RC );
 		double a,b;
 		a = 1;		b = double(clk_per_second);
@@ -244,11 +159,6 @@ void _initialize_cpu	(void)
 	g_initialize_cpu_called = true;
 }
 
-#ifdef M_BORLAND
-void _initialize_cpu_thread	()
-{
-}
-#else
 // per-thread initialization
 #include <xmmintrin.h>
 #define _MM_DENORMALS_ZERO_MASK 0x0040
@@ -264,10 +174,8 @@ void debug_on_thread_spawn	();
 void _initialize_cpu_thread	()
 {
 	debug_on_thread_spawn	();
-#ifndef XRCORE_STATIC
 	// fpu & sse 
 	FPU::m24r	();
-#endif  // XRCORE_STATIC
 	if (CPU::ID.feature&_CPU_FEATURE_SSE)	{
 		//_mm_setcsr ( _mm_getcsr() | (_MM_FLUSH_ZERO_ON+_MM_DENORMALS_ZERO_ON) );
 		_MM_SET_FLUSH_ZERO_MODE			(_MM_FLUSH_ZERO_ON);
@@ -280,7 +188,6 @@ void _initialize_cpu_thread	()
 		}
 	}
 }
-#endif
 // threading API 
 #pragma pack(push,8)
 struct THREAD_NAME	{

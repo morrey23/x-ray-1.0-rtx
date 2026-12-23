@@ -153,12 +153,8 @@
 #  include <assert.h>
 #endif
 
-#if 0 && defined(__BOUNDS_CHECKING_ON)
-#  include <unchecked.h>
-#else
 #  define BOUNDS_CHECKING_OFF_DURING(stmt)      stmt
 #  define BOUNDS_CHECKING_OFF_IN_EXPR(expr)     (expr)
-#endif
 
 #if !defined(__lzo_inline)
 #  define __lzo_inline
@@ -175,11 +171,7 @@
 //
 ************************************************************************/
 
-#if 1
 #  define LZO_BYTE(x)       ((unsigned char) (x))
-#else
-#  define LZO_BYTE(x)       ((unsigned char) ((x) & 0xff))
-#endif
 
 #define LZO_MAX(a,b)        ((a) >= (b) ? (a) : (b))
 #define LZO_MIN(a,b)        ((a) <= (b) ? (a) : (b))
@@ -201,13 +193,7 @@
 #define LZO_UMASK(bits)     (LZO_USIZE(bits) - 1)
 
 #if !defined(DMUL)
-#if 0
-   /* 32*32 multiplies may be faster than 64*64 on some 64-bit machines,
-    * but then we need extra casts from unsigned<->size_t */
-#  define DMUL(a,b) ((lzo_xint) ((lzo_uint32)(a) * (lzo_uint32)(b)))
-#else
 #  define DMUL(a,b) ((lzo_xint) ((a) * (b)))
-#endif
 #endif
 
 
@@ -284,9 +270,6 @@ LZO_EXTERN(const lzo_bytep) lzo_copyright(void);
 
 
 #define LZO_DICT_USE_PTR
-#if 0 && (LZO_ARCH_I086)
-#  undef LZO_DICT_USE_PTR
-#endif
 
 #if defined(LZO_DICT_USE_PTR)
 #  define lzo_dict_t    const lzo_bytep

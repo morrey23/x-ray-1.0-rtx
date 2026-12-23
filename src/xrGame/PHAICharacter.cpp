@@ -82,15 +82,6 @@ bool CPHAICharacter::TryPosition(Fvector pos,bool exact_state){
 	SetVelocity(cur_vel);
 	Fvector	pos_new;GetPosition(pos_new);
 
-#if 0
-	Fvector	dif;dif .sub( pos, pos_new );
-	float	dif_m = dif.magnitude();
-	if(ret&&dif_m>EPS_L)
-	{
-		Msg("dif vec %f,%f,%f \n",dif.x,dif.y,dif.z);
-		Msg("dif mag %f \n",dif_m);
-	}
-#endif
 
 	SetPosition(pos_new);
 	m_last_move.sub(pos_new,current_pos).mul(1.f/Device.fTimeDelta);

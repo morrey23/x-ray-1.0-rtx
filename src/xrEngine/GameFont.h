@@ -7,9 +7,7 @@
 #include "../Include/xrRender/FontRender.h"
 
 class ENGINE_API CGameFont
-#ifndef M_BORLAND
 	: public pureRender
-#endif
 {
 	friend class dxFontRender;
 public:

@@ -241,21 +241,6 @@ __LZO_EXTERN_C const lzo_uint32 _lzo_crc32_table[256];
 #define _LZO_ECONCAT4(a,b,c,d)      _LZO_CONCAT4(a,b,c,d)
 #define _LZO_ECONCAT5(a,b,c,d,e)    _LZO_CONCAT5(a,b,c,d,e)
 
-#if 0
-
-#define __LZO_IS_COMPRESS_QUERY(i,il,o,ol,w)    ((lzo_voidp)(o) == (w))
-#define __LZO_QUERY_COMPRESS(i,il,o,ol,w,n,s) \
-	(*ol = (n)*(s), LZO_E_OK)
-
-#define __LZO_IS_DECOMPRESS_QUERY(i,il,o,ol,w)  ((lzo_voidp)(o) == (w))
-#define __LZO_QUERY_DECOMPRESS(i,il,o,ol,w,n,s) \
-	(*ol = (n)*(s), LZO_E_OK)
-
-#define __LZO_IS_OPTIMIZE_QUERY(i,il,o,ol,w)    ((lzo_voidp)(o) == (w))
-#define __LZO_QUERY_OPTIMIZE(i,il,o,ol,w,n,s) \
-	(*ol = (n)*(s), LZO_E_OK)
-
-#endif
 
 #ifndef __LZO_PTR_H
 #define __LZO_PTR_H
@@ -394,12 +379,7 @@ __lzo_align_gap(const lzo_voidp ptr, lzo_uint size)
 
 	p = __lzo_ptr_linear(ptr);
 	s = (lzo_ptr_t) (size - 1);
-#if 0
-	assert((size & (size - 1)) == 0);
-	n = ((p + s) & ~s) - p;
-#else
 	n = (((p + s) / size) * size) - p;
-#endif
 
 	assert((long)n >= 0);
 	assert(n <= s);
@@ -428,22 +408,6 @@ extern "C" {
 #endif
 #endif
 
-#if 0 && !defined(MEMCPY8_DS)
-
-#define MEMCPY8_DS(dest,src,len) \
-	{ do { \
-	*dest++ = *src++; \
-	*dest++ = *src++; \
-	*dest++ = *src++; \
-	*dest++ = *src++; \
-	*dest++ = *src++; \
-	*dest++ = *src++; \
-	*dest++ = *src++; \
-	*dest++ = *src++; \
-	len -= 8; \
-	} while (len > 0); }
-
-#endif
 
 #if !defined(MEMCPY8_DS)
 
@@ -470,37 +434,8 @@ extern "C" {
 	do *dest++ = *src++; \
 	while (--len > 0)
 
-#if 1
 #define BZERO8_PTR(s,l,n)   memset((s),0,(lzo_uint)(l)*(n))
-#else
-#define BZERO8_PTR(s,l,n)   memset((lzo_voidp)(s),0,(lzo_uint)(l)*(n))
-#endif
 
-#if 0
-#if defined(__GNUC__) && defined(__i386__)
-
-	unsigned char lzo_rotr8(unsigned char value, int shift);
-	extern __inline__ unsigned char lzo_rotr8(unsigned char value, int shift)
-	{
-		unsigned char result;
-
-		__asm__ __volatile__ ("movb %b1, %b0; rorb %b2, %b0"
-			: "=a"(result) : "g"(value), "c"(shift));
-		return result;
-	}
-
-	unsigned short lzo_rotr16(unsigned short value, int shift);
-	extern __inline__ unsigned short lzo_rotr16(unsigned short value, int shift)
-	{
-		unsigned short result;
-
-		__asm__ __volatile__ ("movw %b1, %b0; rorw %b2, %b0"
-			: "=a"(result) : "g"(value), "c"(shift));
-		return result;
-	}
-
-#endif
-#endif
 
 #ifdef __cplusplus
 }
@@ -579,8 +514,6 @@ LZO_VERSION_STRING;
 "$Id: LZO " LZO_VERSION_STRING " built " __DATE__ " " __TIME__
 #if defined(__GNUC__) && defined(__VERSION__)
 " by gcc " __VERSION__
-#elif defined(__BORLANDC__)
-" by Borland C " _LZO_MEXPAND(__BORLANDC__)
 #elif defined(_MSC_VER)
 " by Microsoft C " _LZO_MEXPAND(_MSC_VER)
 #elif defined(__PUREC__)
@@ -673,13 +606,8 @@ lzo_adler32(lzo_uint32 adler, const lzo_byte *buf, lzo_uint len)
 }
 
 
-#if 0
-#  define IS_SIGNED(type)       (((type) (1ul << (8 * sizeof(type) - 1))) < 0)
-#  define IS_UNSIGNED(type)     (((type) (1ul << (8 * sizeof(type) - 1))) > 0)
-#else
 #  define IS_SIGNED(type)       (((type) (-1)) < ((type) 0))
 #  define IS_UNSIGNED(type)     (((type) (-1)) > ((type) 0))
-#endif
 
 #define IS_POWER_OF_2(x)        (((x) & ((x) - 1)) == 0)
 
@@ -703,11 +631,7 @@ static lzo_bool __lzo_assert_fail(const char *s, unsigned line)
 #endif
 
 #undef COMPILE_TIME_ASSERT
-#if 0
-#  define COMPILE_TIME_ASSERT(expr)     r &= __lzo_assert(expr)
-#else
 #  define COMPILE_TIME_ASSERT(expr)     LZO_COMPILE_TIME_ASSERT(expr)
-#endif
 
 static lzo_bool basic_integral_check(void)
 {
@@ -856,12 +780,8 @@ static lzo_bool ptr_check(void)
 
 	wrkmem = LZO_PTR_ALIGN_UP((lzo_byte *)_wrkmem,sizeof(lzo_full_align_t));
 
-#if 0
-	dict = (lzo_bytepp) wrkmem;
-#else
 
 	u.a_lzo_bytep = wrkmem; dict = u.a_lzo_bytepp;
-#endif
 
 	d = (long) ((const lzo_bytep) dict - (const lzo_bytep) _wrkmem);
 	r &= __lzo_assert(d >= 0);
@@ -925,16 +845,11 @@ static lzo_bool ptr_check(void)
 		if (r == 1)
 		{
 			lzo_uint32 v0, v1;
-#if 0
-			v0 = * (lzo_uint32 *) &x[k];
-			v1 = * (lzo_uint32 *) &x[k+n];
-#else
 
 			u.a_uchar_p = &x[k];
 			v0 = *u.a_lzo_uint32_p;
 			u.a_uchar_p = &x[k+n];
 			v1 = *u.a_lzo_uint32_p;
-#endif
 			r &= __lzo_assert(v0 > 0);
 			r &= __lzo_assert(v1 > 0);
 		}
@@ -958,12 +873,6 @@ _lzo_config_check(void)
 	COMPILE_TIME_ASSERT( (int) ((unsigned char) ((signed char) -1)) == 255);
 	COMPILE_TIME_ASSERT( (((unsigned char)128) << (int)(8*sizeof(int)-8)) < 0);
 
-#if 0
-	r &= __lzo_assert((const void *)&u == (const void *)&u.a);
-	r &= __lzo_assert((const void *)&u == (const void *)&u.b);
-	r &= __lzo_assert((const void *)&u == (const void *)&u.x[0]);
-	r &= __lzo_assert((const void *)&u == (const void *)&u.aa[0]);
-#endif
 
 	r &= basic_integral_check();
 	r &= basic_ptr_check();
@@ -1421,11 +1330,7 @@ lzo_uint do_compress     ( const lzo_byte *in , lzo_uint  in_len,
 						  lzo_byte *out, lzo_uintp out_len,
 						  lzo_voidp wrkmem )
 {
-#if 0 && defined(__GNUC__) && defined(__i386__)
-	register const lzo_byte *ip __asm__("%esi");
-#else
 	register const lzo_byte *ip;
-#endif
 	lzo_byte *op;
 	const lzo_byte * const in_end = in + in_len;
 	const lzo_byte * const ip_end = in + in_len - M2_MAX_LEN - 5;
@@ -1439,11 +1344,7 @@ lzo_uint do_compress     ( const lzo_byte *in , lzo_uint  in_len,
 	ip += 4;
 	for (;;)
 	{
-#if 0 && defined(__GNUC__) && defined(__i386__)
-		register const lzo_byte *m_pos __asm__("%edi");
-#else
 		register const lzo_byte *m_pos;
-#endif
 		lzo_moff_t m_off;
 		lzo_uint m_len;
 		lzo_uint dindex;
@@ -1452,11 +1353,9 @@ lzo_uint do_compress     ( const lzo_byte *in , lzo_uint  in_len,
 		GINDEX(m_pos,m_off,dict,dindex,in);
 		if (LZO_CHECK_MPOS_NON_DET(m_pos,m_off,in,ip,M4_MAX_OFFSET))
 			goto literal;
-#if 1
 		if (m_off <= M2_MAX_OFFSET || m_pos[3] == ip[3])
 			goto try_match;
 		DINDEX2(dindex,ip);
-#endif
 		GINDEX(m_pos,m_off,dict,dindex,in);
 		if (LZO_CHECK_MPOS_NON_DET(m_pos,m_off,in,ip,M4_MAX_OFFSET))
 			goto literal;
@@ -1476,43 +1375,10 @@ try_match:
 		{
 			if (m_pos[2] == ip[2])
 			{
-#if 0
-				if (m_off <= M2_MAX_OFFSET)
-					goto match;
-				if (lit <= 3)
-					goto match;
-				if (lit == 3)
-				{
-					assert(op - 2 > out); op[-2] |= LZO_BYTE(3);
-					*op++ = *ii++; *op++ = *ii++; *op++ = *ii++;
-					goto code_match;
-				}
-				if (m_pos[3] == ip[3])
-#endif
 					goto match;
 			}
 			else
 			{
-#if 0
-#if 0
-				if (m_off <= M1_MAX_OFFSET && lit > 0 && lit <= 3)
-#else
-				if (m_off <= M1_MAX_OFFSET && lit == 3)
-#endif
-				{
-					register lzo_uint t;
-
-					t = lit;
-					assert(op - 2 > out); op[-2] |= LZO_BYTE(t);
-					do *op++ = *ii++; while (--t > 0);
-					assert(ii == ip);
-					m_off -= 1;
-					*op++ = LZO_BYTE(M1_MARKER | ((m_off & 3) << 2));
-					*op++ = LZO_BYTE(m_off >> 2);
-					ip += 2;
-					goto match_done;
-				}
-#endif
 			}
 		}
 
@@ -1649,9 +1515,6 @@ m3_m4_offset:
 			*op++ = LZO_BYTE(m_off >> 6);
 		}
 
-#if 0
-match_done:
-#endif
 		ii = ip;
 		if (ip >= ip_end)
 			break;

@@ -755,7 +755,6 @@ HRESULT	IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
 		break;
 	default:
 		{
-#if	1
 			LPSTR	msg = "";	
 			switch (dwMessageType)
 			{
@@ -799,7 +798,6 @@ HRESULT	IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
 			default:									msg = "???"; break;
 			}
 			//Msg("! ************************************ : %s",msg);
-#endif
 		}
 		break;
 	}

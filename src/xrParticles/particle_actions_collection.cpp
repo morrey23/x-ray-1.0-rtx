@@ -1242,18 +1242,6 @@ void PARandomVelocity::Transform(const Fmatrix& m)
 }
 //-------------------------------------------------------------------------------------------------
 
-#if 0
-// Produce coefficients of a velocity function v(t)=at^2 + bt + c
-// satisfying initial x(0)=x0,v(0)=v0 and desired x(t)=xf,v(t)=vf,
-// where x = x(0) + integrate(v(T),0,t)
-static inline void _pconstrain(float x0, float v0, float xf, float vf,
-							   float t, float *a, float *b, float *c)
-{
-	*c = v0;
-	*b = 2 * (-t*vf - 2*t*v0 + 3*xf - 3*x0) / (t * t);
-	*a = 3 * (t*vf + t*v0 - 2*xf + 2*x0) / (t * t * t);
-}
-#endif
 
 // Over time, restore particles to initial positions
 // Put all particles on the surface of a statue, explode the statue,
@@ -1280,7 +1268,6 @@ void PARestore::Execute(ParticleEffect *effect, float dt)
 		
 		for(u32 i = 0; i < effect->p_count; i++)
 		{
-#if 1
 			Particle &m = effect->particles[i];
 			
 			// Solve for a desired-behavior velocity function in each axis
@@ -1306,32 +1293,6 @@ void PARestore::Execute(ParticleEffect *effect, float dt)
 			
 			// Figure new velocity at next timestep
 			m.vel.z += a + b;
-#else
-			Particle &m = effect->particles[i];
-			
-			// XXX Optimize this.
-			// Solve for a desired-behavior velocity function in each axis
-			float a, b, c; // Coefficients of velocity function needed
-			
-			_pconstrain(m.pos.x, m.vel.x, m.posB.x, 0.,
-				timeLeft, &a, &b, &c);
-			
-			// Figure new velocity at next timestep
-			m.vel.x = a * dtSqr + b * dt + c;
-			
-			_pconstrain(m.pos.y, m.vel.y, m.posB.y, 0.,
-				timeLeft, &a, &b, &c);
-			
-			// Figure new velocity at next timestep
-			m.vel.y = a * dtSqr + b * dt + c;
-			
-			_pconstrain(m.pos.z, m.vel.z, m.posB.z, 0.,
-				timeLeft, &a, &b, &c);
-			
-			// Figure new velocity at next timestep
-			m.vel.z = a * dtSqr + b * dt + c;
-			
-#endif
 		}
 	}
 	

@@ -1015,18 +1015,6 @@ bool CCustomMonster::update_critical_wounded	(const u16 &bone_id, const float &p
 	m_critical_wound_accumulator	+= power - m_critical_wound_decrease_quant*time_delta;
 	clamp							(m_critical_wound_accumulator,0.f,m_critical_wound_threshold);
 
-#if 0//def _DEBUG
-	Msg								(
-		"%6d [%s] update_critical_wounded: %f[%f] (%f,%f) [%f]",
-		Device.dwTimeGlobal,
-		*cName(),
-		m_critical_wound_accumulator,
-		power,
-		m_critical_wound_threshold,
-		m_critical_wound_decrease_quant,
-		time_delta
-	);
-#endif // DEBUG
 
 	m_last_hit_time					= Device.dwTimeGlobal;
 	if (m_critical_wound_accumulator < m_critical_wound_threshold)

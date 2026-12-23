@@ -30,7 +30,6 @@ MotionID CStalkerAnimationManager::aim_animation(const u32 &slot, const xr_vecto
 	if (slot != 2)
 		return						(animation[6].A[index]);
 
-#if 1//def DEBUG
 	if (animation[6].A.size() < 7) {
 		Msg(
 			"! cannot find special danger animations for object with visual %s",
@@ -38,7 +37,6 @@ MotionID CStalkerAnimationManager::aim_animation(const u32 &slot, const xr_vecto
 			);
 		return						(animation[6].A[index]);
 	}
-#endif // DEBUG
 
 	switch (index) {
 	case 0: return			(animation[6].A[4]);

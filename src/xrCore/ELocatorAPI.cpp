@@ -16,11 +16,7 @@
 
 CLocatorAPI*	xr_FS	= NULL;
 
-#ifdef _EDITOR
-#define FSLTX	"fs.ltx"
-#else
 #define FSLTX	"fsgame.ltx"
-#endif
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -355,9 +351,6 @@ IWriter* CLocatorAPI::w_open	(LPCSTR path, LPCSTR _fname)
 	xr_strlwr(strcpy(fname,_fname));//,".$");
 	if (path&&path[0]) update_path(fname,path,fname);
     CFileWriter* W 	= xr_new<CFileWriter>(fname,false); 
-#ifdef _EDITOR
-	if (!W->valid()) xr_delete(W);
-#endif    
 	return W;
 }
 
@@ -367,9 +360,6 @@ IWriter* CLocatorAPI::w_open_ex	(LPCSTR path, LPCSTR _fname)
 	xr_strlwr(strcpy(fname,_fname));//,".$");
 	if (path&&path[0]) update_path(fname,path,fname);
     CFileWriter* W 	= xr_new<CFileWriter>(fname,true); 
-#ifdef _EDITOR
-	if (!W->valid()) xr_delete(W);
-#endif    
 	return W;
 }
 

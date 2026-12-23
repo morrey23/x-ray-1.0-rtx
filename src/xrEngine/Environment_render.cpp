@@ -2,16 +2,12 @@
 #pragma hdrstop
 
 #include "Environment.h"
-#ifndef _EDITOR
     #include "render.h"
-#endif
 #include "xr_efflensflare.h"
 #include "rain.h"
 #include "thunderbolt.h"
 
-#ifndef _EDITOR
 #	include "igame_level.h"
-#endif
 /*
 //////////////////////////////////////////////////////////////////////////
 // half box def
@@ -91,9 +87,7 @@ extern ENGINE_API float psHUD_FOV;
 //BOOL bNeed_re_create_env = FALSE;
 void CEnvironment::RenderSky		()
 {
-#ifndef _EDITOR
 	if (0==g_pGameLevel)		return;
-#endif
 
 	m_pRender->RenderSky(*this);
 	/*
@@ -147,9 +141,7 @@ void CEnvironment::RenderSky		()
 
 void CEnvironment::RenderClouds			()
 {
-#ifndef _EDITOR
 	if (0==g_pGameLevel)		return	;
-#endif
 	// draw clouds
 	if (fis_zero(CurrentEnv->clouds_color.w,EPS_L))	return;
 
@@ -197,18 +189,14 @@ void CEnvironment::RenderClouds			()
 
 void CEnvironment::RenderFlares		()
 {
-#ifndef _EDITOR
 	if (0==g_pGameLevel)			return	;
-#endif
 	// 1
 	eff_LensFlare->Render			(FALSE,TRUE,TRUE);
 }
 
 void CEnvironment::RenderLast		()
 {
-#ifndef _EDITOR
 	if (0==g_pGameLevel)			return	;
-#endif
 	// 2
 	eff_Rain->Render				();
 	eff_Thunderbolt->Render			();
@@ -283,11 +271,4 @@ void CEnvironment::OnDeviceDestroy()
 
 }
 
-#ifdef _EDITOR
-void CEnvironment::ED_Reload()
-{
-	OnDeviceDestroy			();
-	OnDeviceCreate			();
-}
-#endif
 

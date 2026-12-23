@@ -1,9 +1,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#ifndef _EDITOR
 #include "render.h"
-#endif
 
 #include "Environment.h"
 #include "xr_efflensflare.h"
@@ -701,25 +699,6 @@ void CEnvironment::load_weather_effects	()
 
 	FS.file_list_close				(file_list);
 
-#if 0
-	int line_count	= pSettings->line_count("weather_effects");
-	for (int w_idx=0; w_idx<line_count; w_idx++){
-		LPCSTR weather, sect_w;
-		if (pSettings->r_line("weather_effects",w_idx,&weather,&sect_w)){
-			EnvVec& env		= WeatherFXs[weather];
-			env.push_back	(xr_new<CEnvDescriptor>("00:00:00")); env.back()->exec_time_loaded = 0;
-//. why?	env.push_back	(xr_new<CEnvDescriptor>("00:00:00")); env.back()->exec_time_loaded = 0;
-			int env_count	= pSettings->line_count(sect_w);
-			LPCSTR exec_tm, sect_e;
-			for (int env_idx=0; env_idx<env_count; env_idx++){
-				if (pSettings->r_line(sect_w,env_idx,&exec_tm,&sect_e))
-					env.push_back	(create_descriptor(sect_e));
-			}
-			env.push_back	(create_descriptor("23:59:59"));
-			env.back()->exec_time_loaded = DAY_LENGTH;
-		}
-	}
-#endif // #if 0
 
 	// sorting weather envs
 	EnvsMapIt _I=WeatherFXs.begin();

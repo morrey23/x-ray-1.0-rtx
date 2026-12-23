@@ -1906,21 +1906,18 @@ void CSE_ALifeOnlineOfflineGroup::STATE_Write				(NET_Packet &tNetPacket)
 {
 	inherited1::STATE_Write		(tNetPacket);
 
-#if 1
 	tNetPacket.w_u32			(m_members.size());
 
 	MEMBERS::iterator			I = m_members.begin();
 	MEMBERS::iterator			E = m_members.end();
 	for ( ; I != E; ++I)
 		save_data				((*I).first,tNetPacket);
-#endif
 }
 
 void CSE_ALifeOnlineOfflineGroup::STATE_Read				(NET_Packet &tNetPacket, u16 size)
 {
 	inherited1::STATE_Read		(tNetPacket, size);
 
-#if 1
 	u32							container_size = tNetPacket.r_u32();
 	for (u32 i=0; i<container_size; ++i) {
 		MEMBERS::value_type		pair;
@@ -1928,7 +1925,6 @@ void CSE_ALifeOnlineOfflineGroup::STATE_Read				(NET_Packet &tNetPacket, u16 siz
 		pair.second				= 0;
 		m_members.insert		(pair);
 	}
-#endif
 }
 
 void CSE_ALifeOnlineOfflineGroup::UPDATE_Write				(NET_Packet &tNetPacket)

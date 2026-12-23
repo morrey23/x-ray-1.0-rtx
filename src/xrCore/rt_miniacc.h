@@ -59,21 +59,11 @@
 #endif
 #if defined(__KEIL__) && defined(__C166__)
 #  pragma warning disable = 322
-#elif 0 && defined(__C251__)
-#  pragma warning disable = 322
 #endif
 #if defined(_MSC_VER) && !defined(__INTEL_COMPILER) && !defined(__MWERKS__)
 #  if (_MSC_VER >= 1300)
 #    pragma warning(disable: 4668)
 #  endif
-#endif
-#if 0 && defined(__WATCOMC__)
-#  if (__WATCOMC__ >= 1050) && (__WATCOMC__ < 1060)
-#    pragma warning 203 9
-#  endif
-#endif
-#if defined(__BORLANDC__) && defined(__MSDOS__) && !defined(__FLAT__)
-#  pragma option -h
 #endif
 #if defined(ACC_CFG_NO_CONFIG_HEADER)
 #elif defined(ACC_CFG_CONFIG_HEADER)
@@ -146,26 +136,13 @@
 #else
 #  include <limits.h>
 #endif
-#if 0
-#define ACC_0xffffL             0xfffful
-#define ACC_0xffffffffL         0xfffffffful
-#else
 #define ACC_0xffffL             65535ul
 #define ACC_0xffffffffL         4294967295ul
-#endif
 #if (ACC_0xffffL == ACC_0xffffffffL)
 #  error "your preprocessor is broken 1"
 #endif
 #if (16ul * 16384ul != 262144ul)
 #  error "your preprocessor is broken 2"
-#endif
-#if 0
-#if (32767 >= 4294967295ul)
-#  error "your preprocessor is broken 3"
-#endif
-#if (65535u >= 4294967295ul)
-#  error "your preprocessor is broken 4"
-#endif
 #endif
 #if (UINT_MAX == ACC_0xffffL)
 #if defined(__ZTC__) && defined(__I86__) && !defined(__OS2__)
@@ -174,15 +151,6 @@
 #  endif
 #  if !defined(_MSDOS)
 #    define _MSDOS 1
-#  endif
-#elif 0 && defined(__VERSION) && defined(MB_LEN_MAX)
-#  if (__VERSION == 520) && (MB_LEN_MAX == 1)
-#    if !defined(__AZTEC_C__)
-#      define __AZTEC_C__ __VERSION
-#    endif
-#    if !defined(__DOS__)
-#      define __DOS__ 1
-#    endif
 #  endif
 #endif
 #endif
@@ -342,9 +310,6 @@
 #elif defined(__BORLANDC__) && defined(__DPMI32__) && (__BORLANDC__ >= 0x0460)
 #  define ACC_OS_DOS32          1
 #  define ACC_INFO_OS           "dos32"
-#elif defined(__BORLANDC__) && defined(__DPMI16__)
-#  define ACC_OS_DOS16          1
-#  define ACC_INFO_OS           "dos16"
 #elif defined(__ZTC__) && defined(DOS386)
 #  define ACC_OS_DOS32          1
 #  define ACC_INFO_OS           "dos32"
@@ -495,10 +460,6 @@
 #  else
 #    define ACC_INFO_CCVER      "unknown"
 #  endif
-#elif 0 && defined(SDCC) && defined(__VERSION__) && !defined(__GNUC__)
-#  define ACC_CC_SDCC           1
-#  define ACC_INFO_CC           "sdcc"
-#  define ACC_INFO_CCVER        ACC_CPP_MACRO_EXPAND(SDCC)
 #elif defined(__PATHSCALE__) && defined(__PATHCC_PATCHLEVEL__)
 #  define ACC_CC_PATHSCALE      (__PATHCC__ * 0x10000L + __PATHCC_MINOR__ * 0x100 + __PATHCC_PATCHLEVEL__)
 #  define ACC_INFO_CC           "Pathscale C"
@@ -529,10 +490,6 @@
 #  define ACC_CC_AZTECC         1
 #  define ACC_INFO_CC           "Aztec C"
 #  define ACC_INFO_CCVER        ACC_CPP_MACRO_EXPAND(__AZTEC_C__)
-#elif defined(__BORLANDC__)
-#  define ACC_CC_BORLANDC       1
-#  define ACC_INFO_CC           "Borland C"
-#  define ACC_INFO_CCVER        ACC_CPP_MACRO_EXPAND(__BORLANDC__)
 #elif defined(__DMC__) && defined(__SC__)
 #  define ACC_CC_DMC            1
 #  define ACC_INFO_CC           "Digital Mars C"
@@ -3218,14 +3175,6 @@ typedef unsigned short wchar_t;
 #  else
 #    define ACC_PTR_MK_FP(s,o)  ((void __far*)(((unsigned long)(s)<<16)+(unsigned)(o)))
 #  endif
-#  if 0
-#    undef ACC_PTR_FP_OFF
-#    undef ACC_PTR_FP_SEG
-#    undef ACC_PTR_MK_FP
-#    define ACC_PTR_FP_OFF(x)   (((const unsigned __far*)&(x))[0])
-#    define ACC_PTR_FP_SEG(x)   (((const unsigned __far*)&(x))[1])
-#    define ACC_PTR_MK_FP(s,o)  ((void __far*)(((unsigned long)(s)<<16)+(unsigned)(o)))
-#  endif
 #endif
 #endif
 #endif
@@ -3268,15 +3217,6 @@ typedef unsigned short wchar_t;
 #else
 #  define acclib_handle_t       long
 #  define acclib_uhandle_t      unsigned long
-#endif
-#if 0
-ACCLIB_EXTERN(int, acc_ascii_digit)   (int);
-ACCLIB_EXTERN(int, acc_ascii_islower) (int);
-ACCLIB_EXTERN(int, acc_ascii_isupper) (int);
-ACCLIB_EXTERN(int, acc_ascii_tolower) (int);
-ACCLIB_EXTERN(int, acc_ascii_toupper) (int);
-ACCLIB_EXTERN(int, acc_ascii_utolower) (int);
-ACCLIB_EXTERN(int, acc_ascii_utoupper) (int);
 #endif
 #define acc_ascii_isdigit(c)    (((unsigned)(c) - 48) < 10)
 #define acc_ascii_islower(c)    (((unsigned)(c) - 97) < 26)
@@ -3422,8 +3362,7 @@ ACCLIB_EXTERN(int, acc_fnmatch) (const acc_hchar_p, const acc_hchar_p, int);
 #undef __ACCLIB_USE_OPENDIR
 #if (HAVE_DIRENT_H || ACC_CC_WATCOMC)
 #  define __ACCLIB_USE_OPENDIR 1
-#  if (ACC_OS_DOS32 && defined(__BORLANDC__))
-#  elif (ACC_OS_DOS32 && ACC_CC_GNUC) && defined(__DJGPP__)
+#  if (ACC_OS_DOS32 && ACC_CC_GNUC) && defined(__DJGPP__)
 #  elif (ACC_OS_OS2 || ACC_OS_OS216)
 #  elif (ACC_OS_TOS && ACC_CC_GNUC)
 #  elif (ACC_OS_WIN32 && !defined(ACC_HAVE_WINDOWS_H))
@@ -4663,14 +4602,6 @@ ACCLIB_PUBLIC(void, acc_srandmt64) (acc_randmt64_p r, acc_uint64l_t seed)
     } while (i != 312);
     r->n = i;
 }
-#if 0
-ACCLIB_PUBLIC(acc_uint32l_t, acc_randmt64) (acc_randmt64_p r)
-{
-    acc_uint64l_t v;
-    v = (__ACCLIB_FUNCNAME(acc_randmt64_r64)(r)) >> 33;
-    return (acc_uint32l_t) v;
-}
-#endif
 ACCLIB_PUBLIC(acc_uint64l_t, acc_randmt64_r64) (acc_randmt64_p r)
 {
     acc_uint64l_t v;
@@ -4843,33 +4774,22 @@ ACCLIB_PUBLIC(int, acc_dos_free) (void __far* p)
 #endif
 #endif
 #if (__ACCLIB_HALLOC_USE_DAH)
-#if 0 && (ACC_OS_OS216)
-#include <os2.h>
-#else
 ACC_EXTERN_C unsigned short __far __pascal DosAllocHuge(unsigned short, unsigned short, unsigned short __far *, unsigned short, unsigned short);
 ACC_EXTERN_C unsigned short __far __pascal DosFreeSeg(unsigned short);
 #endif
-#endif
 #if (__ACCLIB_HALLOC_USE_GA)
-#if 0
-#define STRICT 1
-#include <windows.h>
-#else
 ACC_EXTERN_C const void __near* __far __pascal GlobalAlloc(unsigned, unsigned long);
 ACC_EXTERN_C const void __near* __far __pascal GlobalFree(const void __near*);
 ACC_EXTERN_C unsigned long __far __pascal GlobalHandle(unsigned);
 ACC_EXTERN_C void __far* __far __pascal GlobalLock(const void __near*);
 ACC_EXTERN_C int __far __pascal GlobalUnlock(const void __near*);
 #endif
-#endif
 ACCLIB_PUBLIC(acc_hvoid_p, acc_halloc) (acc_hsize_t size)
 {
     acc_hvoid_p p = 0;
     if (size <= 0)
         return p;
-#if 0 && defined(__palmos__)
-    p = MemPtrNew(size);
-#elif !defined(ACC_HAVE_MM_HUGE_PTR)
+#if !defined(ACC_HAVE_MM_HUGE_PTR)
     if (size < (size_t) -1)
         p = malloc((size_t) size);
 #else
@@ -4913,9 +4833,7 @@ ACCLIB_PUBLIC(void, acc_hfree) (acc_hvoid_p p)
 {
     if (!p)
         return;
-#if 0 && defined(__palmos__)
-    MemPtrFree(p);
-#elif !defined(ACC_HAVE_MM_HUGE_PTR)
+#if !defined(ACC_HAVE_MM_HUGE_PTR)
     free(p);
 #else
 #if (__ACCLIB_HALLOC_USE_DAH)
@@ -5129,15 +5047,7 @@ ACCLIB_PUBLIC(long, acc_safe_hwrite) (int fd, const acc_hvoid_p buf, long size)
 #    elif (ACC_CC_MWERKS)
 #      define LPUINT __ACC_MMSYSTEM_H_LPUINT
 #    endif
-#    if 1
 #      include <mmsystem.h>
-#    else
-#      if (ACC_CC_INTELC || ACC_CC_MSC || ACC_CC_PELLESC)
-         ACC_EXTERN_C __declspec(dllimport) unsigned long __stdcall timeGetTime(void);
-#      else
-         ACC_EXTERN_C unsigned long __stdcall timeGetTime(void);
-#      endif
-#    endif
 #    if (ACC_CC_DMC)
 #      pragma DMC includelib "winmm.lib"
 #    elif (ACC_CC_INTELC || ACC_CC_MSC || ACC_CC_PELLESC)
@@ -5604,11 +5514,6 @@ ACCLIB_PUBLIC_NOINLINE(int, acc_debug_running_on_valgrind) (void)
 #  define ACCLIB_PUBLIC(r,f)    r __ACCLIB_FUNCNAME(f)
 #endif
 #if (ACC_OS_DOS16 || ACC_OS216 || ACC_OS_WIN16)
-#if 0 && (ACC_CC_MSC)
-ACC_EXTERN_C int __acc_cdecl __setargv(void);
-ACC_EXTERN_C int __acc_cdecl _setargv(void);
-ACC_EXTERN_C int __acc_cdecl _setargv(void) { return __setargv(); }
-#endif
 #endif
 #if (ACC_OS_WIN32 || ACC_OS_WIN64)
 #if (ACC_CC_INTELC || ACC_CC_MSC)

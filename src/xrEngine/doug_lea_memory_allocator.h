@@ -189,8 +189,6 @@ size_t dlmalloc_footprint();
   be kept as longs, the reported values may wrap around zero and
   thus be inaccurate.
 */
-#if 1//ndef HAVE_USR_INCLUDE_MALLOC_H
-#if 1//ndef _MALLOC_H
 #ifndef MALLINFO_FIELD_TYPE
 #define MALLINFO_FIELD_TYPE size_t
 #endif /* MALLINFO_FIELD_TYPE */
@@ -206,8 +204,6 @@ struct mallinfo {
   MALLINFO_FIELD_TYPE fordblks; /* total free space */
   MALLINFO_FIELD_TYPE keepcost; /* releasable (via malloc_trim) space */
 };
-#endif  /* _MALLOC_H */
-#endif  /* HAVE_USR_INCLUDE_MALLOC_H */
 
 struct mallinfo dlmallinfo(void);
 #endif  /* NO_MALLINFO */

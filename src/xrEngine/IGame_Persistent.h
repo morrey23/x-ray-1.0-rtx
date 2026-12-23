@@ -3,19 +3,15 @@
 #pragma once
 
 #include "..\xrGame\gametype_chooser.h"
-#ifndef _EDITOR
 #include "Environment.h"
 #include "IGame_ObjectPool.h"
-#endif
 
 class IRenderVisual;
 class IMainMenu;
 class ENGINE_API CPS_Instance;
 //-----------------------------------------------------------------------------------------------------------
 class ENGINE_API IGame_Persistent	: 
-#ifndef _EDITOR
 	public DLL_Pure,
-#endif
 	public pureAppStart, 
 	public pureAppEnd,
 	public pureAppActivate, 
@@ -61,11 +57,9 @@ public:
 	virtual void					PreStart			(LPCSTR op);
 	virtual void					Start				(LPCSTR op);
 	virtual void					Disconnect			();
-#ifndef _EDITOR
 	IGame_ObjectPool				ObjectPool;
 	CEnvironment*					pEnvironment;
 	CEnvironment&					Environment()	{return *pEnvironment;};
-#endif
 	IMainMenu*						m_pMainMenu;	
 
 
@@ -90,28 +84,16 @@ public:
 	virtual void					OnAssetsChanged		();
 
 	virtual void					RegisterModel		(IRenderVisual* V)
-#ifndef _EDITOR
      = 0;
-#else
-	{}
-#endif
 	virtual	float					MtlTransparent		(u32 mtl_idx)
-#ifndef _EDITOR
 	= 0;
-#else
-	{return 1.f;}
-#endif
 
 	IGame_Persistent				();
 	virtual ~IGame_Persistent		();
 
 	ICF		u32						GameType			() {return m_game_params.m_e_game_type;};
 	virtual void					Statistics			(CGameFont* F)
-#ifndef _EDITOR
      = 0;
-#else
-	{}
-#endif
 	virtual	void					LoadTitle			(LPCSTR str){}
 	virtual bool					CanBePaused			()		{ return true;}
 };

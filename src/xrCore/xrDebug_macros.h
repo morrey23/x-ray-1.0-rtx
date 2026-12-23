@@ -4,15 +4,11 @@
 
 //#define ANONYMOUS_BUILD
 
-#ifndef __BORLANDC__
 #	ifndef ANONYMOUS_BUILD
 #		define DEBUG_INFO				__FILE__,__LINE__,__FUNCTION__
 #	else // ANONYMOUS_BUILD
 #		define DEBUG_INFO				"",__LINE__,""
 #	endif // ANONYMOUS_BUILD
-#else // __BORLANDC__
-#	define DEBUG_INFO					__FILE__,__LINE__,__FILE__
-#endif // __BORLANDC__
 
 #ifdef ANONYMOUS_BUILD
 	#define _TRE(arg)	""
@@ -43,11 +39,7 @@
 #		define VERIFY4(expr,e2,e3,e4)do {static bool ignore_always = false; if (!ignore_always && !(expr)) ::Debug.fail(#expr,e2,e3,e4,DEBUG_INFO,ignore_always);} while(0)
 #		define CHK_DX(expr)				do {static bool ignore_always = false; HRESULT hr = expr; if (!ignore_always && FAILED(hr)) ::Debug.error(hr,#expr,DEBUG_INFO,ignore_always);} while(0)
 #	else // DEBUG
-#		ifdef __BORLANDC__
-#			define NODEFAULT
-#		else
 #			define NODEFAULT __assume(0)
-#		endif
 #		define VERIFY(expr)				do {} while (0)
 #		define VERIFY2(expr, e2)		do {} while (0)
 #		define VERIFY3(expr, e2, e3)	do {} while (0)

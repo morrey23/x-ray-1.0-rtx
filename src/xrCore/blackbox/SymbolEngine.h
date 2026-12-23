@@ -32,10 +32,8 @@ USE_BUGSLAYERUTIL - If defined, the class will have another
 #include <tchar.h>
 
 // Include these in case the user forgets to link against them.
-#ifndef _EDITOR
 #	pragma comment (lib,"dbghelp.lib")
 #	pragma comment (lib,"version.lib")
-#endif // _EDITOR
 
 // The great Bugslayer idea of creating wrapper classes on structures
 // that have size fields came from fellow MSJ columnist, Paul DiLascia.
@@ -401,11 +399,7 @@ public      :
     {
         return ( ::SymRegisterCallback ( m_hProcess         ,
                                          CallbackFunction   ,
-                                         #ifdef _WIN64
                                          (ULONG64)UserContext
-#else
-                                         UserContext
-#endif
                                                               ) ) ;
     }
 

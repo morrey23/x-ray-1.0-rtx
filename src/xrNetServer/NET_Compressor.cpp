@@ -35,12 +35,10 @@
 
 
 
-#if 1//def DEBUG
 //static FILE*    OriginalTrafficDump     = NULL;
 //static FILE*    CompressedTrafficDump   = NULL;
 static FILE*    RawTrafficDump          = NULL;
 static FILE*    CompressionDump         = NULL;
-#endif // DEBUG
 
 #define NOWARN
 
@@ -271,7 +269,6 @@ NET_Compressor::NET_Compressor()
 
 NET_Compressor::~NET_Compressor()
 {
-#if 1//def DEBUG
 //	if( strstr(Core.Params,"-dump_traffic") ) 
 //	{
 //		fclose( OriginalTrafficDump );
@@ -287,7 +284,6 @@ NET_Compressor::~NET_Compressor()
         fclose( RawTrafficDump );
         RawTrafficDump = NULL;
     }
-#endif // DEBUG
 }
 
 /*
@@ -295,13 +291,11 @@ void NET_Compressor::Initialize	()
 {
 	CS.Enter		();
 
-#if 1//def DEBUG
 	if( strstr(Core.Params,"-dump_traffic") ) 
 	{
 		OriginalTrafficDump     = fopen( "x:/network_out_original.dat", "wb" );
 		CompressedTrafficDump   = fopen( "x:/network_out_compressed.dat", "wb" );
 	}
-#endif // DEBUG
 
 	CS.Leave		();
 }*/
@@ -345,13 +339,11 @@ u16 NET_Compressor::Compress(BYTE* dest, const u32 &dest_size, BYTE* src, const 
 	VERIFY(src);
 	VERIFY(count);
 
-#if 1//def DEBUG
 //	if( strstr(Core.Params,"-dump_traffic") ) 
 //	{
 //		fwrite( src,count,1,OriginalTrafficDump );
 //		fflush( OriginalTrafficDump );
 //	}
-#endif // DEBUG
 
 #if !NET_USE_COMPRESSION
 
@@ -428,13 +420,11 @@ u16 NET_Compressor::Compress(BYTE* dest, const u32 &dest_size, BYTE* src, const 
 	if(g_net_compressor_gather_stats && b_compress_packet)
 		_p->compressed_size		+= compressed_size;
 
-    #if 1//def DEBUG
 //	if( strstr(Core.Params,"-dump_traffic")) 
 //	{
 //		fwrite(dest,compressed_size,1,CompressedTrafficDump);
 //		fflush(CompressedTrafficDump);
 //	}	
-    #endif // DEBUG
 
     #ifdef DEBUG
 /*

@@ -245,7 +245,5 @@ struct bullet_test_callback_data
 	Fvector			collide_position;
 	SBullet*		pBullet;
 	float			collide_time;
-#if 1//def DEBUG
 	float			high_time;
-#endif // #ifdef DEBUG
 };

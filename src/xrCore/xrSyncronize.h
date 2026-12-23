@@ -2,9 +2,6 @@
 #define xrSyncronizeH
 #pragma once
 
-#if 0//def DEBUG
-#	define PROFILE_CRITICAL_SECTIONS
-#endif // DEBUG
 
 #ifdef PROFILE_CRITICAL_SECTIONS
 	typedef void	(*add_profile_portion_callback)	(LPCSTR id, const u64 &time);

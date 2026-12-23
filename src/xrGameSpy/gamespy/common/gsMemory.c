@@ -14,18 +14,11 @@
 
 // toDo: move some of this to platform.h
 #ifdef _PS3
-	#if(0)
-		typedef gsi_u64			gsi_uint;
-		#define PTR_ALIGNMENT	32
-		#define GSI_64BIT		(1) 
-		#define GS_BIG_ENDIAN
-	#else
 		// changed as of SDK 0.8  Sony moved back to using 32 bit pointers
 		typedef gsi_u32			gsi_uint;
 		#define PTR_ALIGNMENT	16	
 		#define GSI_64BIT		(0) 
 		#define GS_BIG_ENDIAN
-	#endif
 #else
 	typedef gsi_u32			gsi_uint;
 	#define PTR_ALIGNMENT	16
@@ -182,11 +175,7 @@ static	gsi_u32			MemTagStackIndex					= 0;
 #define MEM_IS_POWER_OF_2(x)	(((x) & ((x)-1)) == 0)	
 #define MEMALIGN_POWEROF2(x,a)	(((gsi_uint)(x)+(a-1)) &~ ( ((gsi_uint)(a)) -1))
 
-#if(1)	// enable assert, otherwise this runs faster
 	#define MP_ASSERT(x)	GS_ASSERT(x)
-#else
-	#define MP_ASSERT(x)	
-#endif
 
 
 #define MEM_TYPES_MAX	127
@@ -918,15 +907,6 @@ void MEM_CHUNK_POOLFreeChunk(MEM_CHUNK_POOL *_this,MEM_CHUNK *header)
 	MEM_CHUNKFree(prev);
 
 
-#if(0)
-	//ToDo: steal unused memory from previous used chunk 
-	gsi_u32 destptr	= (gsi_u32)prev->prev + prev->prev->MemAvailGet() + sizeof(MEM_CHUNK);
-	destptr	= MEMALIGN_POWEROF2(destptr,sizeof(MEM_CHUNK));
-
-	// we can move back to this ptr.  Is it worth it?
-	if	(destptr < (gsi_u32)prev )
-		ChunkMove(prev,(MEM_CHUNK *)destptr);
-#endif
 }
 
 
@@ -1392,20 +1372,6 @@ void gsMemMgrDestroy(gsMemMgrContext context)
 	MEM_CHUNK_POOLDestroy(&gChunkPool[context]);
 
 	// if this is the last one, 
-#if(0)
-	{
-		// Set call backs.
-		gsiMemoryCallbacksSet(malloc,free,realloc,memalign);
-
-		// Reset memmgr
-		gsiDeleteCriticalSection(&gMemCrit);
-
-		//	#ifdef _GSI_MULTI_THREADED_
-		//	gsiLeaveCriticalSection(&gMemCrit);
-		//	gsiEnterCriticalSection(&gMemCrit);
-		//	#endif
-	}
-#endif
 }
 
 
@@ -1534,39 +1500,6 @@ void gsMemMgrValidateMemoryPool()
 // Show allocated, free, total memory, num blocks
 void gsMemMgrDumpStats()
 {
-#if(0)
-	int numUsed = 0;
-	int numFree = 0;
-	
-	struct GSIMemoryBlock* aTempPtr = NULL;
-
-	gsiEnterCriticalSection(&gMemCrit);
-
-	// Display the number of free blocks
-	//   TODO: dump size statistics
-	aTempPtr = gMemoryMgr->mFirstFreeBlock;
-	while(aTempPtr != NULL)
-	{
-		numFree++;
-		aTempPtr = aTempPtr->mNext;
-	}
-
-	// Display the number of used blocks
-	//   TODO: dump size statistics
-	aTempPtr = gMemoryMgr->mFirstUsedBlock;
-	while(aTempPtr != NULL)
-	{
-		numUsed++;
-		aTempPtr = aTempPtr->mNext;
-	}
-
-	// Display info - App type b/c it was requested by the app
-	gsDebugFormat(GSIDebugCat_App, GSIDebugType_Memory, GSIDebugLevel_Comment,
-		"BytesUsed: %d, BlocksUsed: %d, BlocksFree: %d\r\n", 
-		gMemoryMgr->mMemUsed, numUsed, numFree);
-
-	gsiLeaveCriticalSection(&gMemCrit);
-#endif
 }
 
 
@@ -1574,70 +1507,10 @@ void gsMemMgrDumpStats()
 ///////////////////////////////////////////////////////////////////////////////
 void gsMemMgrDumpAllocations()
 {
-#if(0)
-	struct GSIMemoryBlock* aBlockPtr = NULL;
-	gsi_time aStartTime = 0;
-	gsi_i32 aNumAllocations = 0;
-	gsi_i32 aNumBytesAllocated = 0;
-
-	gsiEnterCriticalSection(&gMemCrit);
-
-	aStartTime = current_time();
-	aBlockPtr = (GSIMemoryBlock*)gMemoryMgr->mPoolStart;
-
-	// Announce start
-	gsDebugFormat(GSIDebugCat_App, GSIDebugType_Memory, GSIDebugLevel_Comment,
-		"Dumping allocations from pool - [0x%08x] %d bytes.\r\n", 
-		gMemoryMgr->mPoolStart, gMemoryMgr->mPoolSize);
-
-	// Dump information about each allocated block
-	//    -  Do this in linear order, not list order
-	while(aBlockPtr != NULL)
-	{
-		// If it's in use, verify contents and dump info
-		if (gsiMemBlockIsFlagged(aBlockPtr, BlockFlag_Used))
-		{
-			int anObjectSize = gsiMemBlockGetObjectSize(aBlockPtr);
-			aNumAllocations++;
-			aNumBytesAllocated += anObjectSize;
-
-			if (aBlockPtr == gMemoryMgr->mPoolStart)
-			{
-				gsDebugFormat(GSIDebugCat_App, GSIDebugType_Memory, GSIDebugLevel_Comment,
-					"\t[0x%08x] Size: %d (memmgr instance)\r\n", (gsi_u32)aBlockPtr, anObjectSize);
-			}
-			else
-			{
-				gsDebugFormat(GSIDebugCat_App, GSIDebugType_Memory, GSIDebugLevel_Comment,
-					"\t[0x%08x] Size: %d\r\n", (gsi_u32)(gsiMemBlockGetObjectPtr(aBlockPtr)), anObjectSize);
-			}
-		}
-		else
-		{
-			// Verify that the block has the correct memory fill
-		}
-		// Get linear next (not list next!)
-		aBlockPtr = gsiMemBlockGetLinearNext(aBlockPtr);
-	}
-
-	// Announce finish
-	gsDebugFormat(GSIDebugCat_App, GSIDebugType_Memory, GSIDebugLevel_Comment,
-		"\t--%d allocations, %d bytes allocated.\r\n", aNumAllocations, aNumBytesAllocated);
-	gsDebugFormat(GSIDebugCat_App, GSIDebugType_Memory, GSIDebugLevel_Comment,
-		"\t--%d peak memory usage\r\n", gMemoryMgr->mPeakMemoryUsage);
-
-	gsDebugFormat(GSIDebugCat_App, GSIDebugType_Memory, GSIDebugLevel_Comment,
-		"Memory dump complete. (%d ms)\r\n", current_time() - aStartTime);
-
-	gsiLeaveCriticalSection(&gMemCrit);
-
-	GSI_UNUSED(aStartTime); // may be unused if common debug is not defined
-#endif
 }
 
 
 
-#if (1)	// test stuff
 
 #define PTR_TABLE_SIZE		2048
 static int	 PtrTableCount = 0;
@@ -1709,12 +1582,7 @@ void gsMemMgrSelfText()
 
 			// realloc
 			k = Random(1024) +1;
-			#if(1)
 				PtrTable[j] = MEM_CHUNK_POOLrealloc(&gChunkPool,PtrTable[j], k);
-			#else
-				// skip
-				PtrTable[j] = PtrTable[j];
-			#endif
 
 			if(PtrTable[j])
 			{
@@ -1735,7 +1603,6 @@ void gsMemMgrSelfText()
 }
 
 
-#endif
 
 
 

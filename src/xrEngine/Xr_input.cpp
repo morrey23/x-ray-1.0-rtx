@@ -21,10 +21,6 @@ float stop_vibration_time				= flt_max;
 static bool g_exclusive	= true;
 static void on_error_dialog			(bool before)
 {
-#ifdef INGAME_EDITOR
-	if (Device.editor())
-		return;
-#endif // #ifdef INGAME_EDITOR
 	if (!pInput || !g_exclusive)
 		return;
 
@@ -130,9 +126,6 @@ HRESULT CInput::CreateInputDevice( LPDIRECTINPUTDEVICE8* device, GUID guidDevice
 
 	// Set the cooperativity level to let DirectInput know how this device
 	// should interact with the system and with other DirectInput applications.
-#ifdef INGAME_EDITOR
-	if (!Device.editor())
-#endif // #ifdef INGAME_EDITOR
 	{
 		HRESULT	_hr = (*device)->SetCooperativeLevel( Device.m_hWnd, dwFlags );
 		if (FAILED(_hr) && (_hr==E_NOTIMPL)) Msg("! INPUT: Can't set coop level. Emulation???");
@@ -211,7 +204,6 @@ void CInput::KeyUpdate	( )
 		SendMessage(Device.m_hWnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
 
 /*
-#ifndef _EDITOR
 //update xinput if exist
     for( DWORD iUserIndex=0; iUserIndex<DXUT_MAX_CONTROLLERS; iUserIndex++ )
 	{
@@ -244,16 +236,13 @@ void CInput::KeyUpdate	( )
 		set_vibration			(0, 0);
 	}
 //xinput
-#endif
 */
-#ifndef _EDITOR
 	if(!b_altF4 && iGetAsyncKeyState(DIK_F4) && (iGetAsyncKeyState(DIK_RMENU) || iGetAsyncKeyState(DIK_LMENU)))
 	{
 		b_altF4				= TRUE;
 		Engine.Event.Defer	("KERNEL:disconnect");
 		Engine.Event.Defer	("KERNEL:quit");
 	}
-#endif
 
 }
 
@@ -484,18 +473,12 @@ void CInput::unacquire				()
 void CInput::acquire				(const bool &exclusive)
 {
 	pKeyboard->SetCooperativeLevel	(
-#ifdef INGAME_EDITOR
-		Device.editor() ? Device.editor()->main_handle() : 
-#endif // #ifdef INGAME_EDITOR
 		Device.m_hWnd,
 		(exclusive ? DISCL_EXCLUSIVE : DISCL_NONEXCLUSIVE) | DISCL_FOREGROUND
 	);
 	pKeyboard->Acquire				();
 
 	pMouse->SetCooperativeLevel		(
-#ifdef INGAME_EDITOR
-		Device.editor() ? Device.editor()->main_handle() :
-#endif // #ifdef INGAME_EDITOR
 		Device.m_hWnd,
 		(exclusive ? DISCL_EXCLUSIVE : DISCL_NONEXCLUSIVE) | DISCL_FOREGROUND | DISCL_NOWINKEY
 	);
@@ -516,7 +499,5 @@ bool CInput::get_exclusive_mode		()
 void  CInput::feedback(u16 s1, u16 s2, float time)
 {
 	stop_vibration_time = Device.fTimeGlobal + time;
-#ifndef _EDITOR
 //.	set_vibration (s1, s2);
-#endif
 }

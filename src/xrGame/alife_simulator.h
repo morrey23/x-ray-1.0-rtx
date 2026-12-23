@@ -28,9 +28,6 @@ public:
 	virtual			~CALifeSimulator	();
 	virtual	void	destroy				();
 
-#if 0//def DEBUG
-			void	validate			();
-#endif //DEBUG
 
 	DECLARE_SCRIPT_REGISTER_FUNCTION
 };

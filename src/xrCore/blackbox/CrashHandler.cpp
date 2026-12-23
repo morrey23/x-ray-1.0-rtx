@@ -432,16 +432,9 @@ LPCTSTR __stdcall GetFaultReason ( EXCEPTION_POINTERS * pExPtrs )
                                             BUFF_SIZE - iCurr      ) ;
         }
 
-    #ifdef _WIN64
         iCurr += wsprintf ( g_szBuff + iCurr    ,
                             _T ( " at %016IX" )   ,
                             pExPtrs->ExceptionRecord->ExceptionAddress);
-    #else
-        iCurr += wsprintf ( g_szBuff + iCurr                ,
-                            _T ( " at %04X:%08p" )          ,
-                            pExPtrs->ContextRecord->SegCs   ,
-                            pExPtrs->ExceptionRecord->ExceptionAddress);
-    #endif
 
         ASSERT ( iCurr < ( BUFF_SIZE - 200 ) ) ;
 
@@ -691,11 +684,7 @@ LPCTSTR __stdcall
         // Initialize the symbol engine in case it isn't initialized.
         InitSymEng ( ) ;
 
-#ifdef _WIN64
 #define CH_MACHINE IMAGE_FILE_MACHINE_AMD64
-#else
-#define CH_MACHINE IMAGE_FILE_MACHINE_I386
-#endif
         // Note:  If the source file and line number functions are used,
         //        StackWalk can cause an access violation.
         BOOL bSWRet = StackWalk ( CH_MACHINE                        ,
@@ -730,16 +719,9 @@ LPCTSTR __stdcall
         int iCurr = 0 ;
 
         // At a minimum, put in the address.
-#ifdef _WIN64
         iCurr += wsprintf ( g_szBuff + iCurr        ,
                             _T ( "0x%016IX" )         ,
                             g_stFrame.AddrPC.Offset  ) ;
-#else
-        iCurr += wsprintf ( g_szBuff + iCurr              ,
-                            _T ( "%04X:%08X" )            ,
-                            pExPtrs->ContextRecord->SegCs ,
-                            g_stFrame.AddrPC.Offset        ) ;
-#endif
 
         // Output the parameters?
         if ( GSTSO_PARAMS == ( dwOpts & GSTSO_PARAMS ) )
@@ -963,34 +945,7 @@ LPCTSTR __stdcall GetRegisterString ( EXCEPTION_POINTERS * pExPtrs )
         return ( NULL ) ;
     }
 
-#ifdef _WIN64
     ASSERT ( !"IA64 is not supported (YET!) " ) ;
-#else
-    // This call puts 48 bytes on the stack, which could be a problem when
-    // the stack is blown.
-    wsprintf ( g_szBuff ,
-               _T ("EAX=%08X  EBX=%08X  ECX=%08X  EDX=%08X  ESI=%08X\n"\
-                   "EDI=%08X  EBP=%08X  ESP=%08X  EIP=%08X  FLG=%08X\n"\
-                   "CS=%04X   DS=%04X  SS=%04X  ES=%04X   "\
-                   "FS=%04X  GS=%04X" ) ,
-                   pExPtrs->ContextRecord->Eax      ,
-                   pExPtrs->ContextRecord->Ebx      ,
-                   pExPtrs->ContextRecord->Ecx      ,
-                   pExPtrs->ContextRecord->Edx      ,
-                   pExPtrs->ContextRecord->Esi      ,
-                   pExPtrs->ContextRecord->Edi      ,
-                   pExPtrs->ContextRecord->Ebp      ,
-                   pExPtrs->ContextRecord->Esp      ,
-                   pExPtrs->ContextRecord->Eip      ,
-                   pExPtrs->ContextRecord->EFlags   ,
-                   pExPtrs->ContextRecord->SegCs    ,
-                   pExPtrs->ContextRecord->SegDs    ,
-                   pExPtrs->ContextRecord->SegSs    ,
-                   pExPtrs->ContextRecord->SegEs    ,
-                   pExPtrs->ContextRecord->SegFs    ,
-                   pExPtrs->ContextRecord->SegGs     ) ;
-
-#endif
     return ( g_szBuff ) ;
 
 }

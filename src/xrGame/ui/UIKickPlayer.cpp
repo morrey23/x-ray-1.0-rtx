@@ -183,37 +183,7 @@ void CUIKickPlayer::Update()
 	if (m_prev_upd_time > Device.dwTimeContinual - 1000) return;
 
 	m_prev_upd_time						= Device.dwTimeContinual;
-#if 1
 	const game_cl_GameState::PLAYERS_MAP& items = Game().players;
-#else
-	ClientID				cid;
-
-	//.init
-	static bool b_inited = false;
-	if(!b_inited)
-	{
-		for(u32 e=0;e<15;++e)
-		{
-			game_PlayerState* ps	= xr_new<game_PlayerState>();
-			strcpy					(ps->name, _names[e]);
-			g_ps.push_back			(ps);
-		}
-		for(u32 _i=0; _i<3; ++_i)
-		{
-			game_cl_GameState::PLAYERS_MAP& items1	= (_i==0)?test_map1:(_i==1)?test_map2:test_map3;
-			u32* vn									= (_i==0)?ids1:(_i==1)?ids2:ids3;
-			for(u32 i=0; i<szs[_i];++i)
-			{
-				cid.set				(_i*500 + i);
-				items1[cid]			= g_ps[vn[i]];
-			}
-		}
-		b_inited = true;
-	}
-	static int iiii = 0;
-	const game_cl_GameState::PLAYERS_MAP& items =	(iiii==0)?test_map1:(iiii==1)?test_map2:test_map3;
-
-#endif
 
 	game_cl_GameState::PLAYERS_MAP_CIT I = items.begin();
 	game_cl_GameState::PLAYERS_MAP_CIT E = items.end();

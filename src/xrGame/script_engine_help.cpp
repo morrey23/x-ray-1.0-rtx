@@ -53,7 +53,6 @@ xr_string &process_signature(xr_string &str)
 
 xr_string member_to_string(luabind::object const& e, LPCSTR function_signature)
 {
-#if 1 || !defined(LUABIND_NO_ERROR_CHECKING)
 	using namespace luabind;
 	lua_State* L = e.lua_state();
 	LUABIND_CHECK_STACK(L);
@@ -105,9 +104,6 @@ xr_string member_to_string(luabind::object const& e, LPCSTR function_signature)
 	}
 
 	return to_string(e);
-#else
-	return "";
-#endif
 }
 
 void print_class(lua_State *L, luabind::detail::class_rep *crep)

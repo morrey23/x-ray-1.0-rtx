@@ -969,9 +969,6 @@ void CAI_Stalker::shedule_Update(u32 DT)
 #endif // USE_SCHEDULER_IN_AGENT_MANAGER
 
 		//		bool			check = !!memory().enemy().selected();
-#if 0//def DEBUG
-		memory().visual().check_visibles();
-#endif
 		if (false && g_mt_config.test(mtAiVision))
 			Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
 		else {
@@ -1124,26 +1121,6 @@ void CAI_Stalker::Think()
 	//	try {
 	movement().update(update_delta);
 	//	}
-#if 0//def DEBUG
-	catch (luabind::cast_failed &message) {
-		Msg("! Expression \"%s\" from luabind::object to %s", message.what(), message.info()->name());
-		movement().initialize();
-		movement().update(update_delta);
-		throw;
-	}
-	catch (std::exception &message) {
-		Msg("! Expression \"%s\"", message.what());
-		movement().initialize();
-		movement().update(update_delta);
-		throw;
-	}
-	catch (...) {
-		Msg("! unknown exception occured");
-		movement().initialize();
-		movement().update(update_delta);
-		throw;
-	}
-#endif // DEBUG
 
 	STOP_PROFILE
 		STOP_PROFILE

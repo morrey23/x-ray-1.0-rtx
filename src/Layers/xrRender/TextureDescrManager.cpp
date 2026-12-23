@@ -94,19 +94,6 @@ void CTextureDescrMngr::LoadLTX()
 				desc.m_spec->m_use_steep_parallax = false;
 			}
 		}//"specification"
-#ifdef _EDITOR
-		if (ini.section_exist("types"))
-		{
-			CInifile::Sect& 	data = ini.r_section("types");
-			for (CInifile::SectCIt I = data.Data.begin(); I != data.Data.end(); I++)
-			{
-				CInifile::Item& item = *I;
-
-				texture_desc& desc = m_texture_details[item.first];
-				desc.m_type = (u16)atoi(item.second.c_str());
-			}
-		}//"types"
-#endif
 	}//file-exist
 }
 

@@ -1234,31 +1234,7 @@ char * gsXxteaDecrypt(const char * iStr, int iLength, char key[XXTEA_KEY_SIZE], 
 void gsiCheckStack(void)
 {
 #if defined(_NITRO)
-#if 1
 	OS_CheckStack(OS_GetCurrentThread());
-#elif 1
-	static gsi_bool checkFailed = gsi_false;
-	if(!checkFailed)
-	{
-		OSStackStatus status = OS_GetStackStatus(OS_GetCurrentThread());
-		if(status != 0)
-		{
-			const char * reason;
-			if(status == OS_STACK_OVERFLOW)
-				reason = "OVERFLOW";
-			else if(status == OS_STACK_ABOUT_TO_OVERFLOW)
-				reason = "ABOUT TO OVERFLOW";
-			else if(status == OS_STACK_UNDERFLOW)
-				reason = "UNDERFLOW";
-			else
-				reason = "UNKOWN REASON";
-
-			OS_TPrintf("STACK CHECK FAILED!: %s\n", reason);
-
-			checkFailed = gsi_true;
-		}
-	}
-#endif
 #endif // nitro
 }
 #endif // _DEBUG

@@ -1167,15 +1167,8 @@ GHIEncryptionResult ghttpEncryptorProcessSSLHandshake(struct GHIConnection * con
 			sslInterface->premastersecret[1] = GS_SSL_VERSION_MINOR;
 			for (i=2; i<GS_SSL_MASTERSECRET_LEN; i++)
 			{
-				#if 0
-					#pragma message ("!!!WARNING: SSL Random disable for debug purposes.  SSL not secured!!!")
-					// Use zero as the random so we can packet sniff for debug
-					//   warning! : this compromises the SSL security
-					sslInterface->premastersecret[i] = 0; // rand()
-				#else
 					Util_RandSeed(current_time());
 					sslInterface->premastersecret[i] = (unsigned char)(Util_RandInt(0, 0x0100)); // range = [0...FF]
-				#endif
 			}
 
 			clientKeyExchange = (gsSSLClientKeyExchangeMsg*)&connection->sendBuffer.data[connection->sendBuffer.len];

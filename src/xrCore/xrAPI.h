@@ -1,7 +1,6 @@
 #pragma once
 #include "xrCore.h"
 
-#ifndef _EDITOR
 class IRender_interface;
 extern XRCORE_API IRender_interface* Render;
 
@@ -22,9 +21,3 @@ class IDebugRender;
 extern XRCORE_API IDebugRender* DRender;
 #endif
 
-#else
-extern ENGINE_API CRender* Render;
-
-class IRenderFactory;
-extern ENGINE_API IRenderFactory* RenderFactory;
-#endif

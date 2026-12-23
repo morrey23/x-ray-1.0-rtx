@@ -1585,10 +1585,6 @@ static inline bool match_shader		( LPCSTR const debug_shader_id, LPCSTR const fu
 
 static inline bool match_shader_id	( LPCSTR const debug_shader_id, LPCSTR const full_shader_id, FS_FileSet const& file_set, string_path& result )
 {
-#if 0
-	strcpy_s					( result, "" );
-	return						false;
-#else // #if 1
 #ifdef DEBUG
 	LPCSTR temp					= "";
 	bool found					= false;
@@ -1616,5 +1612,4 @@ static inline bool match_shader_id	( LPCSTR const debug_shader_id, LPCSTR const 
 
 	return						false;
 #endif // #ifdef DEBUG
-#endif// #if 1
 }

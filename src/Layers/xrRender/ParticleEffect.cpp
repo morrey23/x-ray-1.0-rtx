@@ -3,9 +3,7 @@
 
 #include "ParticleEffect.h"
 
-#ifndef _EDITOR
 #include <xmmintrin.h>
-#endif
 
 using namespace PAPI;
 using namespace PS;
@@ -364,7 +362,6 @@ void CParticleEffect::Render(float )
 			RCache.Vertex.Unlock(dwCount,geom->vb_stride);
 			if (dwCount)    
 			{
-#ifndef _EDITOR
 				Fmatrix Pold						= Device.mProject;
 				Fmatrix FTold						= Device.mFullTransform;
 				if(GetHudMode())
@@ -379,7 +376,6 @@ void CParticleEffect::Render(float )
 					RImplementation.rmNear		();
 					ApplyTexgen(Device.mFullTransform);
 				}
-#endif
 
 				RCache.set_xform_world	(Fidentity);
 				RCache.set_Geometry		(geom);
@@ -387,7 +383,6 @@ void CParticleEffect::Render(float )
                 RCache.set_CullMode		(m_Def->m_Flags.is(CPEDef::dfCulling)?(m_Def->m_Flags.is(CPEDef::dfCullCCW)?CULL_CCW:CULL_CW):CULL_NONE);
 				RCache.Render	   		(D3DPT_TRIANGLELIST,dwOffset,0,dwCount,0,dwCount/2);
                 RCache.set_CullMode		(CULL_CCW	); 
-#ifndef _EDITOR
 				if(GetHudMode())
 				{
 					RImplementation.rmNormal	();
@@ -396,7 +391,6 @@ void CParticleEffect::Render(float )
 					RCache.set_xform_project	(Device.mProject);
 					ApplyTexgen(Device.mFullTransform);
 				}
-#endif
 			}
 		}
 	}

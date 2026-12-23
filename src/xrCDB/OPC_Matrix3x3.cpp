@@ -104,13 +104,6 @@ Matrix3x3& Matrix3x3::FromTo(const Point& from, const Point& to)
 	}
 	else	// the most common case, unless "from"="to", or "from"=-"to"
 	{
-	#if 0
-		// unoptimized version - a good compiler will optimize this.
-		h=(1.0-e)/DOT(v,v);
-		mtx[0][0]=e+h*v[0]*v[0];    mtx[0][1]=h*v[0]*v[1]-v[2]; mtx[0][2]=h*v[0]*v[2]+v[1];
-		mtx[1][0]=h*v[0]*v[1]+v[2]; mtx[1][1]=e+h*v[1]*v[1];    mtx[1][2]=h*v[1]*v[2]-v[0];
-		mtx[2][0]=h*v[0]*v[2]-v[1]; mtx[2][1]=h*v[1]*v[2]+v[0]; mtx[2][2]=e+h*v[2]*v[2];
-	#else
 		// ...otherwise use this hand optimized version (9 mults less)
 		float h=(1.0f - e) / (v|v);
 		float hvx  = h*v.x;
@@ -121,7 +114,6 @@ Matrix3x3& Matrix3x3::FromTo(const Point& from, const Point& to)
 		m[0][0]=e+hvx*v.x;	m[1][0]=hvxy-v.z;		m[2][0]=hvxz+v.y;
 		m[0][1]=hvxy+v.z;	m[1][1]=e+h*v.y*v.y;	m[2][1]=hvyz-v.x;
 		m[0][2]=hvxz-v.y;	m[1][2]=hvyz+v.x;		m[2][2]=e+hvz*v.z;
-	#endif
 	}
 	return *this;
 }

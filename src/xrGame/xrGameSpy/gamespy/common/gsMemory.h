@@ -12,18 +12,8 @@
 // - routing to a specific mempool
 // - collecting mem usage stats
 // (x) is a enumerated type for the specific module
-#if(1)
 	#define GSI_PRE_ALLOC(x)		
 	#define GSI_POST_ALLOC()
-#elif(0)
-	// - collecting mem usage stats
-	#define GSI_PRE_ALLOC(x)	gsMemMgrTagPush	(x);
-	#define GSI_POST_ALLOC()	gsMemMgrTagPop	();
-#elif(0)
-	// - routing to a specific mempool
-	#define GSI_PRE_ALLOC(x)	gsMemMgrContextPush	(x);
-	#define GSI_POST_ALLOC()	gsMemMgrContextPop	();
-#endif
 
 #if defined (__cplusplus)
 extern "C"

@@ -698,12 +698,7 @@ void CKinematicsAnimated::Load(const char* N, IReader *data, u32 dwFlags)
             {
                 if (!FS.exist(fn, "$game_meshes$", nm))
                 {
-#ifdef _EDITOR
-                    Msg			("!Can't find motion file '%s'.",nm);
-                    return;
-#else
                     Debug.fatal	(DEBUG_INFO,"Can't find motion file '%s'.",nm);
-#endif
                 }
             }
             // Check compatibility
@@ -737,12 +732,7 @@ void CKinematicsAnimated::Load(const char* N, IReader *data, u32 dwFlags)
             {
                 if (!FS.exist(fn, "$game_meshes$", nm))
                 {
-#ifdef _EDITOR
-                    Msg			("!Can't find motion file '%s'.",nm);
-                    return;
-#else
                     Debug.fatal	(DEBUG_INFO,"Can't find motion file '%s'.",nm);
-#endif
                 }
             }
             // Check compatibility
@@ -852,7 +842,6 @@ void	CKinematicsAnimated::LL_BoneMatrixBuild	( CBoneInstance &bi, const Fmatrix 
 	RES.mk_xform			(Result.Q,Result.T);
 	bi.mTransform.mul_43	(*parent,RES);
 #ifdef DEBUG
-#ifndef _EDITOR
 		if(!check_scale(RES))
 		{
 			VERIFY(check_scale(bi.mTransform));
@@ -869,7 +858,6 @@ void	CKinematicsAnimated::LL_BoneMatrixBuild	( CBoneInstance &bi, const Fmatrix 
 		//	Msg("bone %s",*bd->name)	;
 		//}
 		//BONE_INST.mPrevTransform.set(RES);
-#endif
 #endif
 }
 
@@ -964,21 +952,3 @@ void	CKinematicsAnimated::SetBlendDestroyCallback		( IBlendDestroyCallback	*cb )
 	m_blend_destroy_callback = cb;
 }
 
-#ifdef _EDITOR
-MotionID CKinematicsAnimated::ID_Motion(LPCSTR  N, u16 slot)
-{
-	MotionID 				motion_ID;
-    if (slot<MAX_ANIM_SLOT){
-        shared_motions* s_mots	= &m_Motions[slot].motions;
-        // find in cycles
-        accel_map::iterator I 	= s_mots->cycle()->find(LPSTR(N));
-        if (I!=s_mots->cycle()->end())	motion_ID.set(slot,I->second);
-        if (!motion_ID.valid()){
-            // find in fx's
-            accel_map::iterator I 	= s_mots->fx()->find(LPSTR(N));
-            if (I!=s_mots->fx()->end())	motion_ID.set(slot,I->second);
-        }
-    }
-    return motion_ID;
-}
-#endif

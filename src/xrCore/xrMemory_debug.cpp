@@ -7,12 +7,6 @@ void	xrMemory::dbg_unregister	(void* _p)									{ }
 void	xrMemory::dbg_check			()											{ }
 
 #else // DEBUG_MEMORY_MANAGER
-#	if 0
-#		define DEBUG_MEMORY_LEAK		
-#		define MEMORY_LEAK_DESCRIPTION	"C++ NEW"
-//#		define MEMORY_LEAK_DESCRIPTION	"class luabind::functor<bool>"
-#		define MEMORY_LEAK_SIZE			12
-#	endif
 
 #include <malloc.h>
 
