@@ -49,6 +49,8 @@ dx10ConstantBuffer::dx10ConstantBuffer(ID3DShaderReflectionConstantBuffer* pTabl
 	VERIFY(m_pBuffer);
 	m_pBufferData = xr_malloc(Desc.Size);
 	VERIFY(m_pBufferData);
+	//	a constant nobody has set is zero and not whatever was in the memory
+	ZeroMemory(m_pBufferData, Desc.Size);
 }
 
 bool dx10ConstantBuffer::Similar(dx10ConstantBuffer &_in)
