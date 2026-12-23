@@ -7,6 +7,7 @@
 #include "entity_alive.h"
 #include "ui/UIInventoryUtilities.h"
 #include "UI/UIXmlInit.h"
+#include "UI/UITextureMaster.h"
 
 #include "InfoPortion.h"
 #include "PhraseDialog.h"
@@ -113,6 +114,8 @@ void clean_game_globals()
 	CUIXmlInit::DeleteColorDefs						();
 	// Очищение таблицы идентификаторов рангов и отношений сталкеров
 	InventoryUtilities::ClearCharacterInfoStrings	();
+	// the shaders of the interface, while the renderer is still there to take them
+	CUITextureMaster::FreeTexInfo					();
 
 	xr_delete										(g_sound_collection_storage);
 	
