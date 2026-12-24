@@ -310,6 +310,7 @@ CRenderTarget::CRenderTarget		()
 	b_accum_point			= xr_new<CBlender_accum_point>			();
 	b_accum_spot			= xr_new<CBlender_accum_spot>			();
 	b_accum_reflected		= xr_new<CBlender_accum_reflected>		();
+#ifndef USE_DXR		// CPostProcess does what these are for
 	b_bloom					= xr_new<CBlender_bloom_build>			();
 	if( RImplementation.o.dx10_msaa )
 	{
@@ -317,6 +318,7 @@ CRenderTarget::CRenderTarget		()
 		b_postprocess_msaa	= xr_new<CBlender_postprocess_msaa>	();
 	}
 	b_luminance				= xr_new<CBlender_luminance>		();
+#endif
 	b_combine				= xr_new<CBlender_combine>			();
 	b_ssao					= xr_new<CBlender_SSAO_noMSAA>		();
 
@@ -578,6 +580,8 @@ CRenderTarget::CRenderTarget		()
 		}
 	}	
 
+	f_luminance_adapt				= 0.5f;
+#ifndef USE_DXR
 	// BLOOM
 	{
 		D3DFORMAT	fmt				= D3DFMT_A8R8G8B8;			//;		// D3DFMT_X8R8G8B8
@@ -604,7 +608,6 @@ CRenderTarget::CRenderTarget		()
 		rt_LUM_64.create			(r2_RT_luminance_t64,	64, 64,	D3DFMT_A16B16G16R16F	);
 		rt_LUM_8.create				(r2_RT_luminance_t8,	8,	8,	D3DFMT_A16B16G16R16F	);
 		s_luminance.create			(b_luminance,				"r2\\luminance");
-		f_luminance_adapt			= 0.5f;
 
 		t_LUM_src.create			(r2_RT_luminance_src);
 		t_LUM_dest.create			(r2_RT_luminance_cur);
@@ -621,6 +624,7 @@ CRenderTarget::CRenderTarget		()
 		}
 		u_setrt						( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pBaseZB);
 	}
+#endif
 
 	// HBAO
 	if (RImplementation.o.ssao_opt_data)
@@ -957,9 +961,11 @@ CRenderTarget::CRenderTarget		()
 		}
 	}
 
+#ifndef USE_DXR
 	// PP
 	s_postprocess.create				("postprocess");
 	g_postprocess.create				(D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_SPECULAR|D3DFVF_TEX3,RCache.Vertex.Buffer(),RCache.QuadIB);
+#endif
 
 	// Menu
 	s_menu.create						("distort");
@@ -982,8 +988,10 @@ CRenderTarget::~CRenderTarget	()
 #endif // DEBUG
 	_RELEASE					(t_material_surf);
 
+#ifndef USE_DXR
 	t_LUM_src->surface_set		(NULL);
 	t_LUM_dest->surface_set		(NULL);
+#endif
 
 #ifdef DEBUG
 	ID3DBaseTexture*	pSurf = 0;
@@ -1029,8 +1037,10 @@ CRenderTarget::~CRenderTarget	()
 
 	// Blenders
 	xr_delete					(b_combine				);
+#ifndef USE_DXR
 	xr_delete					(b_luminance			);
 	xr_delete					(b_bloom				);
+#endif
 	xr_delete					(b_accum_reflected		);
 	xr_delete					(b_accum_spot			);
 	xr_delete					(b_accum_point			);

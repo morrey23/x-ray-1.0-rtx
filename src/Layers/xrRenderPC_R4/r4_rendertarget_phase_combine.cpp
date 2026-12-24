@@ -45,12 +45,14 @@ void	CRenderTarget::phase_combine	()
 	u32			Offset					= 0;
 	Fvector2	p0,p1;
 
+#ifndef USE_DXR		// CPostProcess keeps the exposure
 	//*** exposure-pipeline
 	u32			gpu_id	= Device.dwFrame%HW.Caps.iGPUNum;
 	{
 		t_LUM_src->surface_set		(rt_LUM_pool[gpu_id*2+0]->pSurface);
 		t_LUM_dest->surface_set		(rt_LUM_pool[gpu_id*2+1]->pSurface);
 	}
+#endif
 
     if( RImplementation.o.ssao_hdao && RImplementation.o.ssao_ultra)
     {
@@ -290,8 +292,12 @@ void	CRenderTarget::phase_combine	()
       HW.pContext->ResolveSubresource( rt_Generic_0->pTexture->surface_get(), 0, rt_Generic_0_r->pTexture->surface_get(), 0, DXGI_FORMAT_R8G8B8A8_UNORM );
    }
 
+#ifdef USE_DXR
+	RImplementation.Post.CopyBright	( rt_Generic_1->pSurface );
+#else
    // for msaa we need a resolved color buffer - Holger
 	phase_bloom			( );												// HDR RT invalidated here
+#endif
 
 	//RImplementation.rmNormal();
 	//u_setrt(rt_Generic_1,0,0,HW.pBaseZB);
@@ -333,6 +339,15 @@ void	CRenderTarget::phase_combine	()
    }
    */
 
+#ifdef USE_DXR
+	// the flares lie under the effects of the game, so they go into the picture first
+	u_setrt						( rt_Generic_0,0,0,HW.pBaseZB );
+	RCache.set_CullMode			( CULL_NONE );
+	RCache.set_Stencil			( FALSE );
+	RCache.set_ColorWriteEnable	( );
+	g_pGamePersistent->Environment().RenderFlares	();
+	phase_post					( bDistort );
+#else
 	// PP enabled ?
 	//	Render to RT texture to be able to copy RT even in windowed mode.
 	BOOL	PP_Complex		= u_need_PP	() | (BOOL)RImplementation.m_bMakeAsyncSS;
@@ -439,6 +454,7 @@ void	CRenderTarget::phase_combine	()
 		t_LUM_src->surface_set		(NULL);
 		t_LUM_dest->surface_set		(NULL);
 	}
+#endif
 
 #ifdef DEBUG
 	RCache.set_CullMode	( CULL_CCW );

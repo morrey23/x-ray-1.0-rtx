@@ -20,6 +20,7 @@
 #include "../xrRender/r_sun_cascades.h"
 #ifdef USE_DXR
 #include "../xrRenderPC_R5/RayTracer.h"
+#include "../xrRenderPC_R5/PostProcess.h"
 // the shaders of light are the same, only the shadow in them comes from the rays
 #define RAYS_SHADER(name)			name "_rays"
 #define RAYS_TEXTURE(C,name,rt)		C.r_dx10Texture(name,rt)
@@ -138,6 +139,7 @@ public:
 	R_occlusion													HWOCC;
 #ifdef USE_DXR
 	CRayTracer													Rays;
+	CPostProcess												Post;
 	bool														m_bSunSkipsTraced;	// the shadow map being drawn leaves out what the rays cast
 #endif
 

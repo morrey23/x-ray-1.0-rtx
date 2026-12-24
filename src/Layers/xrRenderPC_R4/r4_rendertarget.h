@@ -241,7 +241,7 @@ public:
 	void						u_setrt					(const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, ID3DDepthStencilView* zb);
 	void						u_setrt					(const ref_rt& _1, const ref_rt& _2, ID3DDepthStencilView* zb);
 	void						u_setrt					(u32 W, u32 H, ID3DRenderTargetView* _1, ID3DRenderTargetView* _2, ID3DRenderTargetView* _3, ID3DDepthStencilView* zb);
-	void						u_calc_tc_noise			(Fvector2& p0, Fvector2& p1);
+	void						u_calc_tc_noise			(u32 W, u32 H, Fvector2& p0, Fvector2& p1);	// size of the texture
 	void						u_calc_tc_duality_ss	(Fvector2& r0, Fvector2& r1, Fvector2& l0, Fvector2& l1);
 	BOOL						u_need_PP				();
 	bool						u_need_CM				();
@@ -298,6 +298,9 @@ public:
 	void						phase_combine			();
 	void						phase_combine_volumetric();
 	void						phase_pp				();
+#ifdef USE_DXR
+	void						phase_post				(BOOL bDistort);	// instead of phase_bloom, phase_luminance and phase_pp
+#endif
 
 	virtual void				set_blur				(float	f)		{ param_blur=f;						}
 	virtual void				set_gray				(float	f)		{ param_gray=f;						}

@@ -391,6 +391,7 @@ void					CRender::create					()
 	m_bSunSkipsTraced			= false;
 	CHECK_OR_EXIT				(HW12.CreateDevice(), "The renderer R5 needs DirectX 12 with ray tracing (DXR 1.1). Please start the game with R4.");
 	Rays.Create					();
+	Post.Create					();
 #endif
 	Target						= xr_new<CRenderTarget>		();	// Main target
 
@@ -432,6 +433,7 @@ void					CRender::destroy				()
 	xr_delete					(Models);
 	xr_delete					(Target);
 #ifdef USE_DXR
+	Post.Destroy				();
 	Rays.Destroy				();
 	HW12.DestroyDevice			();
 #endif

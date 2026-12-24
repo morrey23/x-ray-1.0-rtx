@@ -1,12 +1,10 @@
 #include "stdafx.h"
 #include "r4_rendertarget.h"
 
-void	CRenderTarget::u_calc_tc_noise		(Fvector2& p0, Fvector2& p1)
+void	CRenderTarget::u_calc_tc_noise		(u32 W, u32 H, Fvector2& p0, Fvector2& p1)
 {
-	CTexture*	T					= RCache.get_ActiveTexture	(2);
-	VERIFY2		(T, "Texture #3 in noise shader should be setted up");
-	u32			tw					= iCeil(float(T->get_Width	())*param_noise_scale+EPS_S);
-	u32			th					= iCeil(float(T->get_Height ())*param_noise_scale+EPS_S);
+	u32			tw					= iCeil(float(W)*param_noise_scale+EPS_S);
+	u32			th					= iCeil(float(H)*param_noise_scale+EPS_S);
 	VERIFY2		(tw && th, "Noise scale can't be zero in any way");
 
 	// calculate shift from FPSes
@@ -53,6 +51,7 @@ void CRenderTarget::u_calc_tc_duality_ss	(Fvector2& r0, Fvector2& r1, Fvector2& 
 	l0.set(p0.x+shift_u,p0.y+shift_v);	l1.set(p1.x,p1.y);
 }
 
+#ifndef USE_DXR		// the rest is in phase_post
 BOOL CRenderTarget::u_need_PP	()
 {
 	bool	_blur	= (param_blur>0.001f);
@@ -139,7 +138,9 @@ void CRenderTarget::phase_pp		()
 	
 	Fvector2			n0,n1,r0,r1,l0,l1;
 	u_calc_tc_duality_ss	(r0,r1,l0,l1);
-	u_calc_tc_noise			(n0,n1);
+	CTexture*			T	= RCache.get_ActiveTexture	(2);
+	VERIFY2					(T, "Texture #3 in noise shader should be setted up");
+	u_calc_tc_noise			(T->get_Width(),T->get_Height(),n0,n1);
 
 	// Fill vertex buffer
 	float				du	= ps_r1_pps_u, dv = ps_r1_pps_v;
@@ -158,3 +159,4 @@ void CRenderTarget::phase_pp		()
 	RCache.set_Geometry	(g_postprocess);
 	RCache.Render		(D3DPT_TRIANGLELIST,Offset,0,4,0,2);
 }
+#endif
