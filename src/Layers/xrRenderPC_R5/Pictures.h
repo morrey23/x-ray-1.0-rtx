@@ -28,6 +28,7 @@ private:
 		u32						count;
 		u32						milliseconds;	// that each of them is shown
 		u32						age;			// of the file of a saved game, of all others 0
+		bool					cycles;			// there and back
 	};
 
 	static u32				GetAge				(const shared_str& name);

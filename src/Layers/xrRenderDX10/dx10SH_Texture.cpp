@@ -501,7 +501,10 @@ void CTexture::Load		()
 						}
 					}
 				}
-				pSurface	= 0;
+				// the first one tells the size until apply_seq shows one of them
+				pSurface	= seqDATA.empty() ? 0 : seqDATA.front();
+				m_pSRView	= seqDATA.empty() ? 0 : m_seqSRView.front();
+				bCreateView	= false;
 				FS.r_close	(_fs);
 			} 
 			else

@@ -33,7 +33,7 @@ void CPictures::Load(const shared_str& name)
 	if (IsLoaded(name))
 		return;
 
-	STexture			texture		= { m_pictures.size(), 0, 1, GetAge(name) };
+	STexture			texture		= { m_pictures.size(), 0, 1, GetAge(name), false };
 	xr_vector<shared_str>	names;
 	string_path			path;
 	if (FS.exist(path, "$game_textures$", *name, ".seq")) {
@@ -41,6 +41,9 @@ void CPictures::Load(const shared_str& name)
 		string256		line;
 		IReader*		reader		= FS.r_open(path);
 		reader->r_string	(line, sizeof(line));
+		texture.cycles	= !stricmp(line, "cycled");
+		if (texture.cycles)
+			reader->r_string	(line, sizeof(line));
 		texture.milliseconds	= 1000 / _max(atoi(line), 1);
 		while (!reader->eof()) {
 			reader->r_string	(line, sizeof(line));
@@ -73,7 +76,10 @@ u32 CPictures::Get(const shared_str& name)
 {
 	Load				(name);
 	const STexture&		texture		= m_textures[name];
-	return				texture.count ? texture.first + Device.dwTimeContinual / texture.milliseconds % texture.count : u32(-1);
+	if (!texture.count)
+		return			u32(-1);
+	const u32			frame		= Device.dwTimeContinual / texture.milliseconds % (texture.count * (texture.cycles ? 2 : 1));
+	return				texture.first + (frame < texture.count ? frame : texture.count * 2 - 1 - frame);
 }
 
 u64 CPictures::GetSize() const
