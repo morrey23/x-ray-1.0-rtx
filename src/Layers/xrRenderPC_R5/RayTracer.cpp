@@ -1364,6 +1364,8 @@ bool CRayTracer::IsFill(const light& lamp)
 {
 	if (lamp.flags.type != IRender_Light::POINT || lamp.flags.bShadow)
 		return			false;
+	if (_max(lamp.color.r, _max(lamp.color.g, lamp.color.b)) < 0.2f)
+		return			true;
 	const lamps&		around		= GetLampsAround();
 	for (u32 i = 0; i < around.size(); ++i) {
 		const light&	other		= *around[i].second;

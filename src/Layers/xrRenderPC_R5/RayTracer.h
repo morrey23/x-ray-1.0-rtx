@@ -64,7 +64,7 @@ public:
 	static const float		LAMP_DISTANCE;
 	typedef xr_vector<std::pair<float, light*> >	lamps;		// with how far away their light begins
 	const lamps&			GetLampsAround		();
-	// One that only stands for the light which another one beside it throws back from the walls.
+	// One without a shadow that stands for light thrown back from the walls: it is weak, or hangs beside a real one.
 	bool					IsFill				(const light& lamp);
 
 private:
