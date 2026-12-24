@@ -43,7 +43,10 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float3 beam	= get_beam(lamps[i], side, squared);
 		if (!any(beam > 0))
 			continue;
-		const float2 answer	= get_answer(material, dot(normal, side), dot(normal, normalize(side - look)));
+		const float half_way	= dot(normal, normalize(side - look));
+		float2 answer	= get_answer(material, dot(normal, side), half_way);
+		if (material > 0.75)	// the metal of the game shines in rings, and what is wet is metal to it: many lamps would make a zebra of them
+			answer.y	= pow(saturate(half_way), 40) * saturate(dot(normal, side) * 8);
 		const float mean	= dot(beam, 0.3333);
 		const float4 light	= float4(beam * answer.x, gloss_factor * (mean < 1 ? pow(mean, 0.6667) : mean) * answer.y);	// u_diffuse2s
 		const float weight	= dot(light.rgb, 0.3333) + light.a * surface.w + 0.00001;
