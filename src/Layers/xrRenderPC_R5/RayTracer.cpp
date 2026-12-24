@@ -982,8 +982,11 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
 	SGlow				glow;
 	glow.name			= effects.empty() ? shared_str() : ((PS::CParticleEffect*)effects.front())->Name();
 	glow.position		= centre;
-	glow.color.set		(light).mul(_min(1.f, 0.5f * _sqrt(bright)) / bright);
-	glow.core			= clampr(1.f + _sqrt(bright), 1.f, 6.f);
+	// the mean of a texture is paler than what the eye sees burn in it
+	const float			grey		= (light.x + light.y + light.z) / 3.f;
+	glow.color.set		(_max(0.f, grey + (light.x - grey) * 2.2f), _max(0.f, grey + (light.y - grey) * 2.2f), _max(0.f, grey + (light.z - grey) * 2.2f));
+	glow.color.mul		(_min(1.5f, 0.9f * _sqrt(bright)) / _max(glow.color.x, _max(glow.color.y, glow.color.z)));
+	glow.core			= clampr(1.2f + 1.2f * _sqrt(bright), 1.f, 6.f);
 	glow.radius			= clampr(0.3f * _sqrt(area), 0.05f, 0.6f);
 	m_glows.push_back	(glow);
 }
