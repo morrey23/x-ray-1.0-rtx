@@ -12,10 +12,9 @@ static const uint	TRACED		= 1;		// in layer: r5_mirror_rays. Without the rays th
 // If a roof keeps the rain off this place. Leaves do not, nor does who stands there; and as it never falls quite straight, the edge is not a line.
 bool is_sheltered(float3 place)
 {
-	// every drop comes at an angle of its own: around what stays dry the ground is spotted
-	const float2 slant	= float2(get_hills(place.xz * 35 + place.y * 35), get_hills(place.zx * 35 + place.y * 35 + 17)) - 0.5;
+	const float2 slant	= float2(get_hills(place.xz * 2 + place.y), get_hills(place.zx * 2 + 17)) - 0.5;
 	RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_CULL_NON_OPAQUE> query;
-	query.TraceRayInline(scene, RAY_FLAG_NONE, LEVEL, get_ray(place, normalize(float3(slant.x * 0.45, 1, slant.y * 0.45)), 60));
+	query.TraceRayInline(scene, RAY_FLAG_NONE, LEVEL, get_ray(place, normalize(float3(slant.x * 0.2, 1, slant.y * 0.2)), 60));
 	query.Proceed();
 	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
 }
@@ -28,28 +27,22 @@ float get_puddle(shining s)
 	const int2 first	= int2(floor(at));
 	if (wetness <= 0 || s.rough < 0 || s.flat.y < 0.9 || any(first < 1) || any(first > FLOOD_SIZE - 3))
 		return 0;
-	float level = 0, weight = 0, covered = 0;
+	float level = 0, weight = 0;
 	for (int i = 0; i < 4; ++i)
 	{
 		const int2 corner	= int2(i % 2, i / 2);
 		const float flood	= flood_in[first + corner];
-		const float2 part	= 1 - abs(at - first - corner);
-		const float share	= part.x * part.y + 0.0001;
 		if (flood <= ground_in[first + corner] + 0.002)
-		{
-			// nothing is known of the water where it is dry, or where a roof is above
-			covered	+= ground_in[first + corner] > s.position.y + 0.3 ? share : 0;
-			continue;
-		}
-		level	+= flood * share;
-		weight	+= share;
+			continue;		// nothing is known of the water where it is dry
+		const float2 part	= 1 - abs(at - first - corner);
+		level	+= flood * (part.x * part.y + 0.0001);
+		weight	+= part.x * part.y + 0.0001;
 	}
 	if (weight <= 0)
 		return 0;
 	const float depth	= level / weight - (1 - wetness) * FLOOD_DEPTH - s.position.y - get_grain(s.position.xz);
 	const float2 edge	= min(at, FLOOD_SIZE - 1 - at) * FLOOD_STEP;
-	const float open	= smoothstep(0.6, 0.4, covered + (get_hills(s.position.xz * 9) - 0.5) * 0.4);		// or the places of the map would show under the edge of a roof
-	return depth > FLOOD_DEPTH * 2 ? 0 : smoothstep(0, SHORE, depth) * open * saturate(min(edge.x, edge.y) / 4);		// far below a roof that the rain falls on
+	return depth > FLOOD_DEPTH * 2 ? 0 : smoothstep(0, SHORE, depth) * saturate(min(edge.x, edge.y) / 4);		// far below a roof that the rain falls on
 }
 
 // How wet a surface is that no puddle stands on: walls less than what lies open to the sky.
@@ -81,7 +74,7 @@ float2 get_rings(float2 place)
 	return slope * rain;
 }
 
-// The lamps and the fires that the ray passes on its way: they shine, but the scene does not hold them all.
+// The lamps and the fires that the ray passes on its way: they shine, but the scene does not hold them.
 float3 get_flames(float3 origin, float3 way, float reach)
 {
 	float3 light = 0;
@@ -90,7 +83,7 @@ float3 get_flames(float3 origin, float3 way, float reach)
 		const lamp l		= lamps[i];
 		const float3 path	= l.position - origin;
 		const float along	= dot(path, way);
-		if (along <= 0 || along >= reach || dot(-normalize(path), l.axis) < l.cone || (l.pattern == NO_PATTERN && l.right.z > 0.5))
+		if (along <= 0 || along >= reach || dot(-normalize(path), l.axis) < l.cone)
 			continue;
 		const float radius	= max(l.pattern == NO_PATTERN ? l.right.x : 0, 0.12);
 		float3 away			= (path - way * along) / radius;
@@ -144,18 +137,16 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float puddle	= s.is_water || s.is_glass ? 0 : get_puddle(s);
 	if (puddle > 0)
 	{
-		// the wind drives small ripples over it, in still air it is a mirror. The smallest of all draw a lamp out into a streak. It is shallow
-		// water: all of them are low, one always sees what stands on the other side
+		// the wind drives small ripples over it, in still air it is a mirror. The smallest of all draw a lamp out into a streak
 		const float2 driven	= s.position.xz * 7 - wind.xy * time * 5;
-		const float2 slope	= get_rings(s.position.xz) * 0.12 + (float2(get_hills(driven), get_hills(driven.yx + 17)) - 0.5) * (0.004 + 0.035 * wind.z) + (get_random() - 0.5) * (0.004 + 0.008 * rain);
+		const float2 slope	= get_rings(s.position.xz) * 0.25 + (float2(get_hills(driven), get_hills(driven.yx + 17)) - 0.5) * (0.005 + 0.12 * wind.z) + (get_random() - 0.5) * (0.012 + 0.05 * rain);
 		s.normal	= normalize(float3(slope.x, 1, slope.y));
 		s.flat		= float3(0, 1, 0);
 		s.rough		= 0;
 		share		= 1 + puddle;
 	}
 	const float wet		= puddle > 0 ? 0 : get_wet(s);
-	float hemi;
-	const float film	= get_film(get_stuff(id.xy, hemi).kind, albedo[id.xy].a, wet);
+	const float film	= get_film(wet, albedo[id.xy].a);
 	if (wet > 0)
 	{
 		// a film of water lies over the grain
@@ -180,13 +171,6 @@ void main(uint3 id : SV_DispatchThreadID)
 		mirror_out[id.xy]	= float4(sqrt(bounce_in[id.xy].rgb), share);
 		return;
 	}
-	if (wet > 0 && s.flat.y > 0.7)
-	{
-		// the drops draw rings into the film as well, smaller ones than into a puddle, and steeper: the rays spread here, lower ones would be lost.
-		// Far away they are finer than a pixel
-		const float2 slope	= get_rings(s.position.xz * 2) * 0.25 * saturate(2 - length(s.position - eye) / 8);
-		s.normal	= normalize(s.normal + float3(slope.x, 0, slope.y));
-	}
 	// the duller the surface, the wider the rays spread
 	const float spread	= s.rough * s.rough;
 	float3 way			= normalize(reflect(look, s.normal) + (get_way(s.normal) - s.normal) * spread);
@@ -201,7 +185,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	if ((layer & TRACED) && find(origin, way, 0, first))
 	{
 		distance	= length(first.position - s.position);
-		light	= sqrt(get_light(first) + get_around(first, 4) + first.shine) * first.albedo;
+		light	= sqrt(get_light(first) + get_around(first, 4)) * first.albedo;
 		// as combine_1.ps: into the fog, and with it into the sky
 		const float far	= saturate((distance - fog_near) / (fog_far - fog_near));
 		light	= lerp(lerp(light, get_fog(way), far), get_mirrored_view(way), far * far);

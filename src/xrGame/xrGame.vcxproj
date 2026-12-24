@@ -825,6 +825,11 @@
     <ClInclude Include="AI_PhraseDialogManager.h" />
     <ClInclude Include="ai_sounds.h" />
     <ClInclude Include="ai_space.h" />
+    <ClInclude Include="moving_object.h" />
+    <ClInclude Include="moving_object_inline.h" />
+    <ClInclude Include="moving_objects.h" />
+    <ClInclude Include="moving_objects_inline.h" />
+    <ClInclude Include="moving_objects_impl.h" />
     <ClInclude Include="ai_space_inline.h" />
     <ClInclude Include="alife_abstract_registry.h" />
     <ClInclude Include="alife_abstract_registry_inline.h" />
@@ -1428,6 +1433,19 @@
     <ClInclude Include="relation_registry_defs.h" />
     <ClInclude Include="relation_registry_inline.h" />
     <ClInclude Include="restricted_object.h" />
+    <ClInclude Include="restricted_object_obstacle.h" />
+    <ClInclude Include="ai_obstacle.h" />
+    <ClInclude Include="ai_obstacle_inline.h" />
+    <ClInclude Include="obstacles_query.h" />
+    <ClInclude Include="obstacles_query_inline.h" />
+    <ClInclude Include="refreshable_obstacles_query.h" />
+    <ClInclude Include="refreshable_obstacles_query_inline.h" />
+    <ClInclude Include="magic_box3.h" />
+    <ClInclude Include="magic_box3_inline.h" />
+    <ClInclude Include="magic_minimize_1d.h" />
+    <ClInclude Include="magic_minimize_1d_inline.h" />
+    <ClInclude Include="magic_minimize_nd.h" />
+    <ClInclude Include="magic_minimize_nd_inline.h" />
     <ClInclude Include="restricted_object_inline.h" />
     <ClInclude Include="restriction_space.h" />
     <ClInclude Include="RGD5.h" />
@@ -1636,6 +1654,12 @@
     <ClInclude Include="stalker_kill_wounded_actions.h" />
     <ClInclude Include="stalker_kill_wounded_planner.h" />
     <ClInclude Include="stalker_movement_manager.h" />
+    <ClInclude Include="stalker_movement_manager_obstacles.h" />
+    <ClInclude Include="stalker_movement_manager_obstacles_inline.h" />
+    <ClInclude Include="static_obstacles_avoider.h" />
+    <ClInclude Include="static_obstacles_avoider_inline.h" />
+    <ClInclude Include="dynamic_obstacles_avoider.h" />
+    <ClInclude Include="dynamic_obstacles_avoider_inline.h" />
     <ClInclude Include="stalker_movement_manager_inline.h" />
     <ClInclude Include="stalker_movement_manager_space.h" />
     <ClInclude Include="stalker_movement_params.h" />
@@ -2623,6 +2647,11 @@
     <ClCompile Include="AI_PhraseDialogManager.cpp" />
     <ClCompile Include="ai_sounds.cpp" />
     <ClCompile Include="ai_space.cpp" />
+    <ClCompile Include="moving_object.cpp" />
+    <ClCompile Include="moving_objects.cpp" />
+    <ClCompile Include="moving_objects_dynamic.cpp" />
+    <ClCompile Include="moving_objects_dynamic_collision.cpp" />
+    <ClCompile Include="moving_objects_static.cpp" />
     <ClCompile Include="ai_stalker_alife.cpp" />
     <ClCompile Include="alife_anomalous_zone.cpp" />
     <ClCompile Include="alife_combat_manager.cpp" />
@@ -4294,6 +4323,12 @@
     </ClCompile>
     <ClCompile Include="relation_registry_fights.cpp" />
     <ClCompile Include="restricted_object.cpp" />
+    <ClCompile Include="restricted_object_obstacle.cpp" />
+    <ClCompile Include="ai_obstacle.cpp" />
+    <ClCompile Include="obstacles_query.cpp" />
+    <ClCompile Include="magic_box3.cpp" />
+    <ClCompile Include="magic_minimize_1d.cpp" />
+    <ClCompile Include="min_obb.cpp" />
     <ClCompile Include="RGD5.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -5504,6 +5539,10 @@
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="stalker_movement_manager.cpp" />
+    <ClCompile Include="stalker_movement_manager_obstacles.cpp" />
+    <ClCompile Include="stalker_movement_manager_obstacles_path.cpp" />
+    <ClCompile Include="static_obstacles_avoider.cpp" />
+    <ClCompile Include="dynamic_obstacles_avoider.cpp" />
     <ClCompile Include="stalker_planner.cpp" />
     <ClCompile Include="stalker_property_evaluators.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>

@@ -27,6 +27,7 @@ class CMovementManager;
 class CSoundPlayer;
 class CAI_Stalker;
 class CDangerObject;
+class moving_object;
 
 class CCustomMonster : 
 	public CEntityAlive, 
@@ -310,6 +311,15 @@ private:
 public:
 	IC		void					invulnerable								(const bool &invulnerable);
 	IC		bool					invulnerable								() const;
+
+private:
+	moving_object					*m_moving_object;
+
+public:
+	IC			moving_object		*get_moving_object	() const;
+	virtual		void				spatial_move		();
+	virtual		Fvector				predict_position	(const float &time_to_check) const;
+	virtual		Fvector				target_position		() const;
 
 protected:
 	bool	m_update_rotation_on_frame;

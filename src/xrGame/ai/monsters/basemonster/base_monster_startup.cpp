@@ -37,8 +37,6 @@ void CBaseMonster::Load(LPCSTR section)
 	m_enemy_cover_evaluator			= xr_new<CCoverEvaluatorFarFromEnemy>	(&movement().restrictions());
 	m_cover_evaluator_close_point	= xr_new<CCoverEvaluatorCloseToEnemy>	(&movement().restrictions());
 
-	movement().Load					(section);
-
 	MeleeChecker.load				(section);
 	Morale.load						(section);
 

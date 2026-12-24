@@ -28,6 +28,7 @@
 #include "game_level_cross_table.h"
 #include "animation_movement_controller.h"
 #include "game_object_space.h"
+#include "ai_obstacle.h"
 
 #ifdef DEBUG
 #	include "debug_renderer.h"
@@ -38,6 +39,9 @@ ENGINE_API bool g_dedicated_server;
 
 CGameObject::CGameObject		()
 {
+	m_ai_obstacle				= 0;
+	m_previous_matrix.identity	();
+
 	init						();
 	//-----------------------------------------
 	m_bCrPr_Activated			= false;
@@ -58,6 +62,7 @@ CGameObject::~CGameObject		()
 	VERIFY						(!m_spawned);
 	xr_delete					(m_ai_location);
 	xr_delete					(m_callbacks);
+	xr_delete					(m_ai_obstacle);
 }
 
 void CGameObject::init			()
@@ -217,6 +222,7 @@ BOOL CGameObject::net_Spawn		(CSE_Abstract*	DC)
 	VERIFY							(!m_spawned);
 	m_spawned						= true;
 	m_spawn_time					= Device.dwFrame;
+	m_ai_obstacle					= xr_new<ai_obstacle>(this);
 	CSE_Abstract					*E = (CSE_Abstract*)DC;
 	VERIFY							(E);
 
@@ -889,9 +895,39 @@ void CGameObject::update_animation_movement_controller	()
 	destroy_anim_mov_ctrl();
 }
 
+static bool similar					(const Fmatrix &_0, const Fmatrix &_1, const float &epsilon = EPS)
+{
+	// note: we do not compare projection here
+	return							(
+		_0.i.similar(_1.i,epsilon) &&
+		_0.j.similar(_1.j,epsilon) &&
+		_0.k.similar(_1.k,epsilon) &&
+		_0.c.similar(_1.c,epsilon)
+	);
+}
+
 void	CGameObject::		UpdateCL			( )
 {
 	inherited::UpdateCL			();
+
+	if (H_Parent())
+		return;
+
+	if (similar(XFORM(),m_previous_matrix))
+		return;
+
+	on_matrix_change			(m_previous_matrix);
+	m_previous_matrix			= XFORM();
+}
+
+void	CGameObject::		on_matrix_change	(const Fmatrix &previous)
+{
+	obstacle().on_move			();
+}
+
+bool	CGameObject::		is_ai_obstacle		() const
+{
+	return						(false);
 }
 
 void	CGameObject::OnChangeVisual	( )

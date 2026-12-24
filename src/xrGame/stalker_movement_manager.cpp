@@ -730,3 +730,8 @@ void CStalkerMovementManager::check_for_bad_path	()
 			return;
 	}
 }
+
+void CStalkerMovementManager::remove_links			(CObject *object)
+{
+	m_last_query_object			= 0;
+}

@@ -211,12 +211,9 @@ void DoAsyncScreenshot();
 void dxRenderDeviceRender::End()
 {
 #ifdef USE_DXR
-	HW12.SetHostPart	(CHW12::TIME_INTERFACE);
 	RImplementation.Interface.Render	();
 	Memory.dbg_check		();
-	HW12.SetHostPart	(CHW12::TIME_PRESENT);
 	HW12.Present		();
-	HW12.SetHostPart	(CHW12::TIME_IDLE);
 #else
 	VERIFY	(HW.pDevice);
 
@@ -256,13 +253,9 @@ void dxRenderDeviceRender::SetCacheXform(Fmatrix &mView, Fmatrix &mProject)
 
 bool dxRenderDeviceRender::HWSupportsShaderYUV2RGB()
 {
-#ifdef USE_DXR
-	return			false;		// CFilm shows a picture on walls and to the rays as well, they want its colours
-#else
 	u32		v_dev	= CAP_VERSION(HW.Caps.raster_major, HW.Caps.raster_minor);
 	u32		v_need	= CAP_VERSION(2,0);
 	return (v_dev>=v_need);
-#endif
 }
 
 void  dxRenderDeviceRender::OnAssetsChanged()

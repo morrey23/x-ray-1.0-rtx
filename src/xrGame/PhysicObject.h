@@ -37,6 +37,7 @@ public:
 	virtual void						net_Save						(NET_Packet& P)																	;
 	virtual	BOOL						net_SaveRelevant				()																				;
 	virtual BOOL						UsedAI_Locations				()																				;
+	virtual	bool						is_ai_obstacle					() const																		;
 	virtual SCollisionHitCallback		*get_collision_hit_callback		()																				;
 	virtual bool						set_collision_hit_callback		(SCollisionHitCallback *cc)														;
 protected:

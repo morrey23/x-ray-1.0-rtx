@@ -42,7 +42,6 @@ protected:
 
 	IC			void	build_path					(const _vertex_id_type start_vertex_id, const _vertex_id_type dest_vertex_id);
 	IC	const _VertexEvaluator	*evaluator			() const;
-	IC			void	make_inactual				();
 	IC	virtual	void	before_search				(const _vertex_id_type start_vertex_id, const _vertex_id_type dest_vertex_id);
 	IC	virtual	void	after_search				();
 	IC	virtual	bool	check_vertex				(const _vertex_id_type vertex_id) const;
@@ -58,6 +57,8 @@ public:
 	IC	virtual	bool	completed					() const;
 	IC			bool	failed						() const;
 	IC			void	reset						();
+	IC			void	invalidate_failed_info		();
+	IC			void	make_inactual				();
 	IC	virtual	void	select_intermediate_vertex	();
 	IC	CRestrictedObject &object					() const;
 	

@@ -100,3 +100,8 @@ IC		bool CCustomMonster::invulnerable			() const
 {
 	return			(m_invulnerable);
 }
+
+IC	moving_object *CCustomMonster::get_moving_object() const
+{
+	return			(m_moving_object);
+}

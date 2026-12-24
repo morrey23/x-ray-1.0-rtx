@@ -2,9 +2,6 @@
 // exposure for the next frame. As bloom_luminance_1.ps to 3.
 #include "r5\post.h"
 
-static const float	BRIGHTEST	= 0.25;	// how bright all of the frame may be, as a share of middle_gray
-static const float	BURNT		= 0.6;	// more than this is white anyway
-
 #ifndef LAST
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
@@ -24,16 +21,10 @@ void main(uint3 id : SV_DispatchThreadID)
 void main()
 {
 	// to most of what it sees: a window in a dark room counts by its size, not by how bright it is
-	float sum = 0, all = 0;
+	float sum = 0;
 	for (uint i = 0; i < 64; ++i)
-	{
-		const float found	= luminance[uint2(i % 8, i / 8)];
-		sum	+= log(found + 0.002);
-		all	+= min(found, BURNT) * min(found, BURNT);	// what is bright counts for more
-	}
-	const float known	= exposure[uint2(0, 0)];
-	// but the whole does not get so bright that over a dark land the sky burns out
-	const float wanted	= min(middle_gray / (exp(sum / 64) * adapts + low_luminance), known * middle_gray * BRIGHTEST / max(sqrt(all / 64), 0.0001));
-	exposure[uint2(0, 0)]	= clamp(lerp(known, wanted, adaptation), 1.0 / 128, 20);
+		sum	+= log(luminance[uint2(i % 8, i / 8)] + 0.002);
+	const float wanted	= middle_gray / (exp(sum / 64) * adapts + low_luminance);
+	exposure[uint2(0, 0)]	= clamp(lerp(exposure[uint2(0, 0)], wanted, adaptation), 1.0 / 128, 20);
 }
 #endif

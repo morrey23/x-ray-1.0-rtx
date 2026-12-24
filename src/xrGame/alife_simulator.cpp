@@ -16,6 +16,8 @@
 #include "object_factory.h"
 #include "alife_object_registry.h"
 #include "../xrEngine/xr_ioconsole.h"
+#include "ai_space.h"
+#include "moving_objects.h"
 
 LPCSTR alife_section = "alife";
 
@@ -30,6 +32,8 @@ void restart_all				()
 	MainMenu()->DestroyInternal	(true);
 	xr_delete					(g_object_factory);
 	ai().script_engine().init	();
+
+	ai().moving_objects().clear	();
 }
 
 CALifeSimulator::CALifeSimulator		(xrServer *server, shared_str *command_line) :

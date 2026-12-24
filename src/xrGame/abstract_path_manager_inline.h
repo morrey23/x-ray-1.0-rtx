@@ -182,5 +182,13 @@ IC void	CPathManagerTemplate::reset()
 	m_failed = false;
 }
 
+TEMPLATE_SPECIALIZATION
+IC	void CPathManagerTemplate::invalidate_failed_info		()
+{
+	reset					();
+	m_failed_start_vertex_id= _vertex_id_type(-1);
+	m_failed_dest_vertex_id	= _vertex_id_type(-1);
+}
+
 #undef CPathManagerTemplate
 #undef TEMPLATE_SPECIALIZATION

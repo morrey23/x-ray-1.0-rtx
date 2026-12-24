@@ -1,5 +1,5 @@
 // DX12: the finished picture. What combine_2_naa.ps and postprocess.ps did one after the other: the hot air that bends the
-// view, the focus, the trace of what moves, the glow, then the effects that the game lays over all of it.
+// view, the focus, the glow, then the effects that the game lays over all of it.
 #include "r5\post.h"
 
 static const float	SKY	= 0.0001;	// a distance below it
@@ -56,52 +56,6 @@ float3 get_focused(float2 place)
 	return sum / count;
 }
 
-// How far what is seen there goes while the shutter is open, in parts of the screen.
-float2 get_moved(float2 place)
-{
-	static const float LONGEST	= 0.06;		// in heights of the screen: a quick turn must not wipe the picture out
-	const int2 pixel	= clamp(int2(place * size), 0, int2(size) - 1);
-	const float2 way	= get_way(pixel, depth[pixel]);
-	if (any(abs(way) > 1))					// it was behind the eye
-		return 0;
-	return way * min(mblur, LONGEST * size.y / max(length(way * size), 0.001));
-}
-
-float get_distance(float2 place)
-{
-	const float distance	= position.SampleLevel(point_clamp, place, 0).z;
-	return distance > SKY ? distance : 1000000;
-}
-
-// What moves leaves a trace, as on film: half of it before the thing and half behind. What comes before this place covers it as far as that goes
-// itself, past its own edge one sees as far as it goes: so the weapon in the hands stays sharp while the land turns behind it.
-float3 get_mblur(float2 place, float3 sharp)
-{
-	static const uint STEPS	= 12;
-	const float2 own	= get_moved(place);
-	float2 way	= own;
-	for (uint i = 0; i < 8; ++i)			// something may be passing by
-	{
-		float2 side;
-		sincos(i * 0.7853982, side.y, side.x);
-		const float2 other	= get_moved(place + side * (i & 1 ? 0.012 : 0.03) * size.y / size);
-		way		= length(other * size) > length(way * size) ? other : way;
-	}
-	if (length(way * window) < 1)
-		return sharp;
-
-	const float distance	= get_distance(place);
-	const float start		= frac(52.9829189 * frac(dot(place * window, float2(0.06711056, 0.00583715))));	// grain instead of twelve pale copies
-	float3 sum	= 0;
-	for (uint k = 0; k < STEPS; ++k)
-	{
-		const float2 off	= way * ((k + start) / STEPS - 0.5);
-		const float2 goes	= get_distance(place + off) < distance * 0.95 ? get_moved(place + off) : own;
-		sum		+= length(off * window) <= length(goes * window) * 0.5 + 0.5 ? image.SampleLevel(linear_clamp, place + off, 0).rgb : sharp;
-	}
-	return sum / STEPS;
-}
-
 // What is brighter than white comes slowly up to it: a wall right before the torch, the sun, a flame keep their drawing.
 float3 compress(float3 c)
 {
@@ -139,17 +93,7 @@ float3 get_picture(float2 place)
 			place	= other;
 	}
 	const float4 light	= glow.SampleLevel(linear_clamp, place, 0);
-	float3 seen			= get_focused(place);
-	if (mblur > 0)
-		seen	= get_mblur(place, seen);
-	seen	= lerp(seen, light.rgb * HDR, hazy);
-	if (has_drops)
-	{
-		// a drop is somewhere else in every frame, post_smooth.cs would leave a sixteenth of it. It was drawn shifted as the scene
-		const float4 rain	= drops.SampleLevel(linear_clamp, place + jitter / size, 0);
-		seen	= seen * (1 - rain.a) + rain.rgb;
-	}
-	return compress(get_contrast(seen + light.rgb * light.a + get_spread(light.rgb)));
+	return compress(get_contrast(lerp(get_focused(place), light.rgb * HDR, hazy) + light.rgb * light.a + get_spread(light.rgb)));
 }
 
 [RootSignature(ROOT)]

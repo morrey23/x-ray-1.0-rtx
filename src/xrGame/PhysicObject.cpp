@@ -263,6 +263,11 @@ BOOL CPhysicObject::net_SaveRelevant()
 }
 
 
+bool CPhysicObject::is_ai_obstacle() const
+{
+	return							(true);
+}
+
 BOOL CPhysicObject::UsedAI_Locations()
 {
 	return					(FALSE);
