@@ -44,8 +44,10 @@ void main(uint3 id : SV_DispatchThreadID)
 {
 	if (any(id.xy >= uint2(size)))
 		return;
-	float3 color	= min(drawn[id.xy].rgb, BRIGHTEST);
+	// the shifted viewport leaves the last column and the last row empty
+	const uint2 from	= is_smooth ? min(id.xy, uint2(size) - 2) : id.xy;
+	float3 color	= min(drawn[from].rgb, BRIGHTEST);
 	if (has_air)
-		color	= to_screen(from_screen(color) + get_air(id.xy) * exposure[uint2(0, 0)]);
+		color	= to_screen(from_screen(color) + get_air(from) * exposure[uint2(0, 0)]);
 	rough_out[id.xy]	= float4(color, 1);
 }
