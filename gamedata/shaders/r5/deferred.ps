@@ -1,4 +1,5 @@
-// DX12: the surface of a wall or of the ground, for the light that comes later: deffer_base_*.ps with sload.h. HOLES: of a fence or a net.
+// DX12: the surface of a wall or of the ground, for the light that comes later: deffer_base_*.ps with sload.h. HOLES: of a fence or a net. GROUND: mixed
+// of four, as deffer_impl_flat.ps does it.
 #include "r5\deferred.h"
 
 static const float	HOLE			= 200.0 / 255;	// def_aref in common_defines.h, and so on
@@ -51,6 +52,26 @@ surface main(surface_point p)
 #endif
 	float3 bumps	= float3(0, 0, 1);
 	float gloss		= DULL;
+	float hemi		= p.to_eye.w;
+#ifdef GROUND
+	hemi	= color.a;
+	if (mode & DETAIL)
+	{
+		const float2 often	= p.place * detail_scale;
+		float4 shares		= get_texel(detail, place);
+		shares	/= dot(shares, 1);
+		float3 mixed = 0;
+		float4 packed = 0;		// the bumps, and the gloss in x
+		for (int i = 0; i < 4; ++i)
+		{
+			mixed	+= get_texel(grounds[i], often).rgb * shares[i];
+			packed	+= get_texel(ground_bumps[i], often) * shares[i];
+		}
+		color.rgb	*= mixed * 2;
+		bumps		= (packed.wzy - 0.5) * float3(1, 1, 0.5);
+		gloss		= packed.x;
+	}
+#else
 	if (mode & BUMP)
 	{
 		const float4 packed	= get_texel(bump, place);
@@ -73,9 +94,9 @@ surface main(surface_point p)
 	}
 	if (mode & BUMP)
 		bumps.z	*= 0.5;		// as sload() does it
+#endif
 	const float3 normal	= normalize(float3(dot(p.right, bumps), dot(p.up, bumps), dot(p.ahead, bumps)));
 
-	float hemi		= p.to_eye.w;
 	if (mode & LIGHT_MAP)
 	{
 		const float4 light	= textures[NonUniformResourceIndex(light_map)].Sample(linear_clamp, p.light_place);

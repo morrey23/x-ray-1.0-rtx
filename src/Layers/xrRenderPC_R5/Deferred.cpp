@@ -29,6 +29,7 @@ void CDeferred::Create()
 	const DXGI_FORMAT	formats	[3]	= { DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R32_FLOAT };	// rt_Position, rt_Color, the depth
 	const D3D12_DESCRIPTOR_HEAP_DESC	heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, MAX_PICTURES, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
 	const bool			created		= HW12.CreatePass("deferred", NULL, formats, 3, m_root, m_passes[PASS_SOLID])
+		&& HW12.CreatePass("deferred", "GROUND", formats, 3, m_root, m_passes[PASS_GROUND])
 		&& HW12.CreatePass("deferred", "HOLES", formats, 3, m_root, m_passes[PASS_HOLES])
 		&& SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
 	CHECK_OR_EXIT		(created, "DirectX 12 could not prepare the surfaces of the level, see the log.");
@@ -139,14 +140,16 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	look.pass			= PASSES;
 	if (!element || element->passes.size() != 1 || element->flags.iPriority / 2 || element->flags.bStrictB2F || element->flags.bEmissive || element->flags.bWmark || element->flags.bDistort)
 		return			false;
-	// deffer_base[_lmh][_aref]_flat|_bump|_steep[_d|_db][-hq], as uber_deffer puts it together
+	// deffer_base[_lmh][_aref]_flat|_bump|_steep[_d|_db][-hq], as uber_deffer puts it together; of the ground deffer_impl_flat[_d]
 	const SPass&		pass		= *element->passes[0];
 	const LPCSTR		name		= pass.ps ? *pass.ps->cName : NULL;
-	if (!name || strncmp(name, "deffer_base_", 12) || strstr(name, "_steep") || strstr(name, "_atoc") || strchr(name, '('))
+	const bool			is_ground	= name && !strncmp(name, "deffer_impl_flat", 16);
+	if (!name || (strncmp(name, "deffer_base_", 12) && !is_ground) || strstr(name, "_steep") || strstr(name, "_atoc") || strchr(name, '('))
 		return			false;
 	const LPCSTR		detail		= strstr(name, "_d");
 	const bool			has_detail	= detail && (detail[2] == 0 || detail[2] == '-' || detail[2] == 'b');
 	SDraw&				draw		= look.draw;
+	ZeroMemory			(&draw, sizeof(draw));
 	draw.mode			= (strstr(name, "_bump") ? BUMP : 0) | (has_detail ? DETAIL : 0) | (has_detail && detail[2] == 'b' ? DETAIL_BUMP : 0) | (strstr(name, "_lmh") ? LIGHT_MAP : 0);
 	if (draw.mode & BUMP && strstr(name, "-hq"))
 		draw.mode		|= PARALLAX;
@@ -155,16 +158,24 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	draw.base			= LoadTexture(base);
 	draw.bump			= draw.mode & BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_bump")) : 0;
 	draw.bump_rest		= draw.mode & BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_bumpX")) : 0;
-	draw.detail			= draw.mode & DETAIL ? LoadTexture(CTextureFile::GetName(pass, "s_detail")) : 0;
+	draw.detail			= draw.mode & DETAIL ? LoadTexture(CTextureFile::GetName(pass, is_ground ? "s_mask" : "s_detail")) : 0;
 	draw.detail_bump	= draw.mode & DETAIL_BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_detailBump")) : 0;
 	draw.detail_bump_rest	= draw.mode & DETAIL_BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_detailBumpX")) : 0;
 	draw.light_map		= draw.mode & LIGHT_MAP ? LoadTexture(CTextureFile::GetName(pass, "s_hemi")) : 0;
+	for (u32 i = 0; is_ground && draw.mode & DETAIL && i < 4; ++i) {
+		const char		channel		= "rgba"[i];
+		const char		picture[]	= { 's', '_', 'd', 't', '_', channel, 0 }, bump[] = { 's', '_', 'd', 'n', '_', channel, 0 };
+		draw.grounds[i]	= LoadTexture(CTextureFile::GetName(pass, picture));
+		draw.ground_bumps[i]	= LoadTexture(CTextureFile::GetName(pass, bump));
+		if (draw.grounds[i] == u32(-1) || draw.ground_bumps[i] == u32(-1))
+			return		false;
+	}
 	if (draw.base == u32(-1) || draw.bump == u32(-1) || draw.bump_rest == u32(-1) || draw.detail == u32(-1) || draw.detail_bump == u32(-1) || draw.detail_bump_rest == u32(-1) || draw.light_map == u32(-1))
 		return			false;
 	const CTextureDescrMngr&	about	= dxRenderDeviceRender::Instance().Resources->m_textures_description;
 	draw.material		= (about.GetMaterial(base) + .5f) / 4.f;		// CRender::apply_lmaterial
 	draw.detail_scale	= draw.mode & DETAIL ? about.GetDetailScale(base) : 1.f;
-	look.pass			= strstr(name, "_aref") ? PASS_HOLES : PASS_SOLID;
+	look.pass			= is_ground ? PASS_GROUND : strstr(name, "_aref") ? PASS_HOLES : PASS_SOLID;
 	return				true;
 }
 

@@ -5,8 +5,8 @@
 class dxRender_Visual;
 struct FSlideWindowItem;
 
-// What the light falls on, drawn by HW12 before it: CForward draws what comes after. Up to now that is the level itself but for the ground
-// with its mixed textures and the trees; the rest DX11 draws on top, so it is handed the depth as well.
+// What the light falls on, drawn by HW12 before it: CForward draws what comes after. Up to now that is the level itself but for the trees;
+// the rest DX11 draws on top, so it is handed the depth as well.
 class CDeferred
 {
 public:
@@ -31,7 +31,7 @@ public:
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
-	enum					{ PASS_SOLID, PASS_HOLES, PASSES };
+	enum					{ PASS_SOLID, PASS_GROUND, PASS_HOLES, PASSES };
 	enum					{ MAX_PICTURES = 2048 };
 
 	struct SParams;
@@ -52,6 +52,9 @@ private:
 		u32						mode;
 		float					material;
 		float					detail_scale;
+		u32						unused	[2];	// the shader has the next ones aligned
+		u32						grounds	[4];
+		u32						ground_bumps[4];
 	};
 	struct SLook
 	{

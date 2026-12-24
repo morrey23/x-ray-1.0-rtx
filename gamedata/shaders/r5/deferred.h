@@ -1,5 +1,5 @@
 // What the shaders of CDeferred share: the bindings and what goes from the corners to the pixels.
-#define ROOT "RootConstants(num32BitConstants=14, b0), CBV(b1), SRV(t0, visibility=SHADER_VISIBILITY_VERTEX), " \
+#define ROOT "RootConstants(num32BitConstants=24, b0), CBV(b1), SRV(t0, visibility=SHADER_VISIBILITY_VERTEX), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"StaticSampler(s0, filter=FILTER_ANISOTROPIC, maxAnisotropy=16), " \
 	"StaticSampler(s1, filter=FILTER_MIN_MAG_MIP_LINEAR, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP)"
@@ -13,13 +13,16 @@ cbuffer draw : register(b0)		// CDeferred::SDraw
 	uint	base;				// textures
 	uint	bump;
 	uint	bump_rest;			// what the packing of the first one has lost: name#
-	uint	detail;
+	uint	detail;				// of the ground: how much there is of each of the four
 	uint	detail_bump;
 	uint	detail_bump_rest;
 	uint	light_map;
 	uint	mode;
 	float	material;
 	float	detail_scale;
+	float2	unused;
+	uint4	grounds;			// four that the ground is mixed of, and their bumps
+	uint4	ground_bumps;
 };
 static const uint	BUMP		= 1;	// in mode
 static const uint	DETAIL		= 2;
