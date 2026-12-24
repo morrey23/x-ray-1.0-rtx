@@ -42,6 +42,8 @@
 #define		r2_RT_smap_depth	"$user$smap_depth"		// ---directional
 #define		r2_RT_smap_depth_minmax	"$user$smap_depth_minmax"	
 
+#define		r5_RT_ray_mirror	"$user$ray_mirror"		// --- CRayTracer: what the water shows
+#define		r5_RT_ray_smoke		"$user$ray_smoke"		// --- and the light that comes to the smoke
 #define		r2_material			"$user$material"		// ---
 #define		r2_ds2_fade			"$user$ds2_fade"		// ---
 

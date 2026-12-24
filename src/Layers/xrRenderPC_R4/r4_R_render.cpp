@@ -512,6 +512,7 @@ void CRender::Render		()
 	Rays.RenderBounce							();
 	Rays.RenderMirror							();
 	Rays.RenderAir								();
+	Rays.RenderSmoke							();
 	Rays.ReleaseModels							();
 #endif
 

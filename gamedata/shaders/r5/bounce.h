@@ -69,6 +69,7 @@ Texture2D<float4>		lamp_history		: register(t25);	// the same of the last frames
 Texture2D<float4>		lamp_history_now	: register(t26);
 Texture2D<float>		distance_previous	: register(t27);	// from the eye, in the last frame: CPostProcess
 Texture2D<float>		sun_shadow			: register(t28);	// shadow_out when it is finished
+Texture2D<float4>		smoke_history		: register(t29);	// smoke_history_out of the last frame
 RWTexture2D<float4>		bounce_a_out		: register(u4);
 RWTexture2D<float4>		bounce_b_out		: register(u5);
 RWTexture2D<float4>		history_out			: register(u6);
@@ -84,6 +85,8 @@ RWTexture2D<float4>		bright_out			: register(u15);	// the same divided by HDR, f
 RWTexture2D<float4>		lamp_sum_out		: register(u16);
 RWTexture2D<float4>		lamp_share_out		: register(u17);
 RWTexture2D<float4>		lamp_history_out	: register(u18);
+RWTexture2D<float4>		smoke_history_out	: register(u19);	// the light in the air, smoke.h, as brightness; how many frames it was gathered
+RWTexture2D<float4>		smoke_out			: register(u20);	// the same as DX11 takes it for the smoke
 TextureCube<float4>		skies[]				: register(t0, space2);
 Texture2D<float4>		colors[]			: register(t0, space3);
 

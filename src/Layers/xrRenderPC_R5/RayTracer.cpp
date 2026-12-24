@@ -12,7 +12,6 @@
 
 #include <DirectXTex.h>
 
-#define r5_RT_ray_mirror	"$user$ray_mirror"
 
 float					ps_r5_sun_size		= 0.27f;	// the real sun
 float					ps_r5_light_size	= 0.04f;	// a bulb
@@ -166,6 +165,8 @@ CRayTracer::CRayTracer()
 	m_bounce_frame		= u32(-1);
 	m_lamps_frame		= u32(-1);
 	m_air_frame			= u32(-1);
+	m_smoke_frame		= u32(-1);
+	m_has_smoke			= false;
 	m_sun_frame			= u32(-1);
 	m_lit_frame			= u32(-1);
 	m_history_frame		= u32(-1);
@@ -175,8 +176,9 @@ CRayTracer::CRayTracer()
 
 void CRayTracer::Create()
 {
-	// the water asks for it even when there are no rays
+	// the water and the smoke ask for them even when there are no rays
 	m_mirror_texture.create	(r5_RT_ray_mirror);
+	m_smoke_texture.create	(r5_RT_ray_smoke);
 
 	if (!CreatePasses())
 		Destroy			();
@@ -188,7 +190,10 @@ void CRayTracer::Destroy()
 
 	if (m_mirror_texture)
 		m_mirror_texture->surface_set	(NULL);
+	if (m_smoke_texture)
+		m_smoke_texture->surface_set	(NULL);
 	m_mirror_texture.destroy	();
+	m_smoke_texture.destroy	();
 	*this				= CRayTracer();		// nothing may outlive HW12, whatever is added to this class
 }
 
@@ -206,6 +211,7 @@ bool CRayTracer::CreatePasses()
 		{ "bounce_rays" },		{ "bounce_gather" },			{ "bounce_filter" },	{ "bounce_filter", "BACK" },	{ "bounce_spread" },
 		{ "mirror_rays" },		{ "mirror_gather" },
 		{ "air_rays" },			{ "air_gather" },
+		{ "smoke_rays" },
 		{ "combine" },
 	};
 	for (u32 i = 0; i < PASSES; ++i)
@@ -238,9 +244,11 @@ bool CRayTracer::CreateTargets()
 
 	const u32			width		= Device.dwWidth, height = Device.dwHeight;
 	const DXGI_FORMAT	full		= DXGI_FORMAT_R16G16B16A16_FLOAT, plain = DXGI_FORMAT_R8G8B8A8_UNORM;
-	ComPtr<ID3D11Texture2D>	depth, mirror, surface, water;
+	const u32			smoke_width	= 64 * 8, smoke_height = 36 * 4;		// smoke.h
+	ComPtr<ID3D11Texture2D>	depth, mirror, surface, water, smoke;
 	if (!HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, width, height, 1, depth, m_depth) ||
 		!HW12.CreateShared(full, width, height, 1, mirror, m_mirror) ||
+		!HW12.CreateShared(full, smoke_width, smoke_height, 1, smoke, m_smoke) ||
 		!HW12.CreateShared(full, width, height, 1, surface, m_surface) ||
 		!HW12.CreateShared(full, width, height, 1, water, m_water) ||
 		!HW12.CreateShared(plain, width, height, 1, m_albedo11, m_albedo) ||		// as rt_Color, and so on
@@ -252,6 +260,8 @@ bool CRayTracer::CreateTargets()
 	CHECK_DX12			(HW.pDevice->CreateUnorderedAccessView(depth.Get(), NULL, m_depth11.ReleaseAndGetAddressOf()));
 	CHECK_DX12			(HW.pDevice->CreateRenderTargetView(mirror.Get(), NULL, m_mirror11.ReleaseAndGetAddressOf()));
 	m_mirror_texture->surface_set	(mirror.Get());
+	CHECK_DX12			(HW.pDevice->CreateRenderTargetView(smoke.Get(), NULL, m_smoke11.ReleaseAndGetAddressOf()));
+	m_smoke_texture->surface_set	(smoke.Get());
 	CHECK_DX12			(HW.pDevice->CreateUnorderedAccessView(surface.Get(), NULL, m_surface11.ReleaseAndGetAddressOf()));
 	CHECK_DX12			(HW.pDevice->CreateRenderTargetView(water.Get(), NULL, m_water11.ReleaseAndGetAddressOf()));
 
@@ -274,6 +284,9 @@ bool CRayTracer::CreateTargets()
 	for (u32 i = 0; i < 20; ++i)
 		if (!HW12.CreateTarget(inner[i].format, Device.dwWidth / inner[i].part, Device.dwHeight / inner[i].part, *inner[i].texture))
 			return		false;
+	for (u32 i = 0; i < 2; ++i)
+		if (!HW12.CreateTarget(full, smoke_width, smoke_height, m_smoke_history[i]))
+			return		false;
 	m_history_frame		= u32(-1);
 
 	// in the order of ROOT in rays.h
@@ -291,10 +304,10 @@ bool CRayTracer::CreateTargets()
 		ID3D12Resource*	bounce_read[BOUNCE_READ]		= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[1 - now].Get(), m_history_distance[1 - now].Get(),
 												m_surface.Get(), m_seen.Get(), m_mirror_history[1 - now].Get(), m_water.Get(), m_air.Get(), m_air_history[1 - now].Get(),
 												m_bounce.Get(), m_mirror.Get(), m_albedo.Get(), m_position.Get(), m_light.Get(), RImplementation.Post.GetExposure(),
-												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[1 - now].Get(), m_lamp_history[now].Get(), RImplementation.Post.GetDistance(1 - now), m_shadow.Get() };
+												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[1 - now].Get(), m_lamp_history[now].Get(), RImplementation.Post.GetDistance(1 - now), m_shadow.Get(), m_smoke_history[1 - now].Get() };
 		ID3D12Resource*	bounce_written[BOUNCE_WRITTEN]	= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(),
 												m_seen.Get(), m_mirror_history[now].Get(), m_mirror.Get(), m_air.Get(), m_air_history[now].Get(), m_image.Get(), m_bright.Get(),
-												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[now].Get() };
+												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[now].Get(), m_smoke_history[now].Get(), m_smoke.Get() };
 		for (u32 i = 0; i < BOUNCE_READ; ++i, descriptor.ptr += step)
 			HW12.pDevice->CreateShaderResourceView	(bounce_read[i], NULL, descriptor);
 		for (u32 i = 0; i < BOUNCE_WRITTEN; ++i, descriptor.ptr += step)
@@ -974,7 +987,7 @@ void CRayTracer::ReleaseModels()
 	m_history_eye		= Device.vCameraPosition;
 }
 
-// The particles that add their colour to what is behind them give light; smoke and dust only cover it.
+// The particles that add their colour to what is behind them give light; smoke and dust only cover it, RenderSmoke has to know of them.
 void CRayTracer::AddGlow(dxRender_Visual* visual)
 {
 	xr_vector<dxRender_Visual*>	effects;
@@ -990,7 +1003,10 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
 	for (u32 i = 0; i < effects.size(); ++i) {
 		PS::CParticleEffect*	effect	= (PS::CParticleEffect*)effects[i];
 		const PS::CPEDef*	about	= effect ? effect->GetDefinition() : NULL;
-		if (!about || !about->m_ShaderName.size() || !strstr(*about->m_ShaderName, "add"))
+		if (!about || !about->m_ShaderName.size())
+			continue;
+		m_has_smoke		= m_has_smoke || effect->ParticlesCount();
+		if (!strstr(*about->m_ShaderName, "add"))
 			continue;
 		const Fvector	picture		= m_albedos[LoadColor(about->m_TextureName, HW12.GetTemporary())];
 		PAPI::Particle*	particles	= NULL;
@@ -1077,6 +1093,7 @@ void CRayTracer::CollectModels(const Fvector* sun_direction)
 	RImplementation.set_Object	(NULL);
 	g_SpatialSpace->q_sphere	(m_objects, 0, STYPE_RENDERABLE, Device.vCameraPosition, distance);
 	m_glows.clear		();
+	m_has_smoke			= false;
 	for (u32 i = 0; i < m_objects.size(); ++i) {
 		ISpatial&		object		= *m_objects[i];
 		const Fsphere&	sphere		= object.spatial.sphere;
@@ -1188,6 +1205,11 @@ bool CRayTracer::IsMirrorEnabled() const
 bool CRayTracer::IsAirEnabled() const
 {
 	return				m_static_instances && ps_r5_air_haze > 0.f && ps_r2_ls_flags_ext.test(R2FLAGEXT_AIR_RAYS);
+}
+
+bool CRayTracer::IsSmokeEnabled() const
+{
+	return				m_static_instances && ps_r2_ls_flags_ext.test(R2FLAGEXT_SMOKE_RAYS);
 }
 
 bool CRayTracer::HasAir() const
@@ -1718,6 +1740,47 @@ void CRayTracer::RenderAir()
 	HW12.EndTime				();
 	EndPass				();
 	m_air_frame			= Device.dwFrame;
+}
+
+void CRayTracer::RenderSmoke()
+{
+	if (!m_root || !CreateTargets())
+		return;
+	if (!IsSmokeEnabled()) {
+		const float		none[4]		= { 0.f, 0.f, 0.f, 0.f };
+		HW.pContext->ClearRenderTargetView	(m_smoke11.Get(), none);
+		return;
+	}
+	if (!m_has_smoke)
+		return;
+	PIX_EVENT			(RAYS_SMOKE);
+	if (!BeginPass(NULL))
+		return;
+	if (!FillBounce()) {
+		EndPass			();
+		return;
+	}
+
+	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON;
+	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+	const D3D12_RESOURCE_STATES	write	= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+	ID3D12Resource*		history		= m_smoke_history[Device.dwFrame % 2].Get();
+	ID3D12Resource*		exposure	= RImplementation.Post.GetExposure();
+	const D3D12_RESOURCE_BARRIER	before[3]	= { CHW12::GetTransition(history, read, write), CHW12::GetTransition(m_smoke.Get(), idle, write), CHW12::GetTransition(exposure, idle, read) };
+	const D3D12_RESOURCE_BARRIER	after[3]	= { CHW12::GetTransition(history, write, read), CHW12::GetTransition(m_smoke.Get(), write, idle), CHW12::GetTransition(exposure, read, idle) };
+	const D3D12_RESOURCE_DESC		size	= m_smoke->GetDesc();
+	SRays				rays;
+	FillRays			(rays);
+	rays.layer			= m_smoke_frame + 1 == Device.dwFrame ? 0 : 1;		// FRESH of smoke_rays.cs
+	HW12.BeginTime		(CHW12::TIME_SMOKE);
+	HW12.pList->SetComputeRoot32BitConstants	(0, sizeof(rays) / 4, &rays, 0);
+	HW12.pList->ResourceBarrier	(3, before);
+	HW12.pList->SetPipelineState	(m_passes[PASS_SMOKE].Get());
+	HW12.pList->Dispatch	((u32(size.Width) + 7) / 8, (size.Height + 7) / 8, 1);
+	HW12.pList->ResourceBarrier	(3, after);
+	HW12.EndTime				();
+	EndPass				();
+	m_smoke_frame		= Device.dwFrame;
 }
 
 // The constants that the bounce and the mirrors share, once in a frame, and binds them with their textures.

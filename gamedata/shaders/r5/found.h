@@ -105,11 +105,13 @@ float get_dust(lamp l)
 	return clamp(40 / l.core, 1, 12);
 }
 
-// What the lamps bring to a place on a surface, as brightness, or, without a normal, in the air, where the eye looks that way. One of them is asked
+// What the lamps bring to a place: on a surface, as brightness; without a normal to the haze, where the eye looks that way; and with neither, as
+// brightness again, to smoke, that does not care from which side it comes. One of them is asked
 // whether something stands before it, the brighter it is here, the more often, and stands for all.
 float3 get_lamps(float3 position, float3 normal, float3 look)
 {
-	const bool is_air	= !any(normal);
+	const bool is_air	= any(look);
+	const bool is_smoke	= !is_air && !any(normal);
 	float3 chosen	= 0;
 	float random	= get_random().x;
 	float3 to		= 0;
@@ -122,7 +124,7 @@ float3 get_lamps(float3 position, float3 normal, float3 look)
 			continue;
 		const float3 side	= path / sqrt(max(squared, 0.0001));
 		const float3 beam	= get_beam(lamps[i], side, squared);
-		const float3 light	= is_air ? beam * get_phase(dot(look, side)) * get_dust(lamps[i]) : get_bright(beam * saturate(dot(normal, side)));
+		const float3 light	= is_air ? beam * get_phase(dot(look, side)) * get_dust(lamps[i]) : get_bright(beam * (is_smoke ? 1 : saturate(dot(normal, side))));
 		const float weight	= dot(light, 0.3333);
 		sum	+= weight;
 		if (weight <= 0)

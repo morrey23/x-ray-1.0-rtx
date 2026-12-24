@@ -16,12 +16,27 @@ struct v2p
 
 //	Must be less than view near
 #define	DEPTH_EPSILON	0.1h
+
+#ifdef	PARTICLE_LIT
+#include "r5\smoke.h"
+Texture2D	s_smoke;	// $user$ray_smoke, all zero if the rays do not light it
+
+float3 get_lit(float3 color, float4 hpos)
+{
+	const float4 light	= get_smoke(s_smoke, smp_rtlinear, hpos.xy / pos_decompression_params2.xy, hpos.w);
+	const float3 lit	= color * light.rgb;
+	return lerp(color, lit * (1 + lit / (1.7 * 1.7)) / (1 + lit), light.a);		// as combine.cs
+}
+#endif
 //////////////////////////////////////////////////////////////////////////////////////////
 // Pixel
 float4 main( v2p I ) : SV_Target
 {
 //	float4 result = I.c*tex2D	(s_base,I.tc0);
 	float4 result = I.c * s_base.Sample( smp_base, I.tc0);
+#ifdef	PARTICLE_LIT
+	result.rgb	= get_lit(result.rgb, I.hpos);
+#endif
 
 	//	Igor: additional depth test
 #ifdef	USE_SOFT_PARTICLES
