@@ -236,8 +236,18 @@ BOOL CTextureDescrMngr::UseSteepParallax(const shared_str& tex_name) const
 	return FALSE;
 }
 
+#ifdef USE_DXR
+const float CTextureDescrMngr::POLISHED	= 4.9f;
+#endif
+
 float CTextureDescrMngr::GetMaterial(const shared_str& tex_name) const
 {
+#ifdef USE_DXR
+	static const LPCSTR	polished[]	= { "plitk", "plitc", "mramor", "marble", "linol" };	// tiles, marble, linoleum
+	for (u32 i=0; i<sizeof(polished)/sizeof(polished[0]); ++i)
+		if (strstr(*tex_name, polished[i]))
+			return POLISHED;
+#endif
 	map_TD::const_iterator I = m_texture_details.find	(tex_name);
 	if (I!=m_texture_details.end())
 	{

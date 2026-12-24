@@ -70,7 +70,7 @@ Texture2D<float4>		bounce_a			: register(t7);		// light that comes to a surface,
 Texture2D<float4>		bounce_b			: register(t8);
 Texture2D<float4>		history				: register(t9);		// the same of the last frame
 Texture2D<float>		history_distance	: register(t10);	// from the eye
-Texture2D<float4>		surface_in			: register(t11);	// of every pixel: its normal with the bumps, and how much it shines
+Texture2D<float4>		surface_in			: register(t11);	// of every pixel: its normal with the bumps, and how much it shines, 2 more if it is polished
 Texture2D<float4>		mirror				: register(t12);	// what is seen in it; how much of a mirror it is
 Texture2D<float4>		mirror_history		: register(t13);	// the same of the last frame; distance from the eye
 Texture2D<float4>		water				: register(t14);	// its normal with the waves; distance from the eye, 0 if there is no water
@@ -276,6 +276,7 @@ struct shining
 	float3	flat;		// without
 	float	gloss;		// below zero if nothing is there
 	bool	is_water;
+	bool	is_polished;	// tiles and the like
 };
 
 shining get_shining(int2 pixel, float2 size)
@@ -290,14 +291,16 @@ shining get_shining(int2 pixel, float2 size)
 		s.flat		= float3(0, 1, 0);
 		s.normal	= waves.xyz;
 		s.gloss		= 1;
-		s.is_water	= true;
+		s.is_water		= true;
+		s.is_polished	= false;
 		return s;
 	}
 	const float4 surface	= surface_in[pixel];
 	s.position	= get_position(pixel, size);
 	s.flat		= get_normal(s.position, pixel, size);
 	s.normal	= normalize(surface.xyz);
-	s.gloss		= depth[pixel] < 1 ? surface.w : -1;
-	s.is_water	= false;
+	s.gloss		= depth[pixel] < 1 ? surface.w % 2 : -1;
+	s.is_water		= false;
+	s.is_polished	= surface.w >= 2;
 	return s;
 }

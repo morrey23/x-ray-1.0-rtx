@@ -37,6 +37,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 look		= normalize(p - eye);
 	const float4 surface	= surface_in[id.xy];
 	const float3 normal		= normalize(surface.xyz);
+	const float gloss		= surface.w % 2;	// without the mark of what is polished
 	float hemi, material;
 	unpack(position_in[id.xy].w, hemi, material);
 	seed					= uint3(id.xy, frame);
@@ -56,7 +57,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float4 light	= get_lamp_light(lamps[i], path, squared, normal, look, material);
 		if (!any(light > 0))
 			continue;
-		const float weight	= get_weight(light, surface.w);
+		const float weight	= get_weight(light, gloss);
 		all	+= light;
 		sum	+= weight;
 		const float share	= weight / sum;
@@ -80,7 +81,7 @@ void main(uint3 id : SV_DispatchThreadID)
 			continue;
 		const float3 path	= l.position - p;
 		const float4 light	= get_lamp_light(l, path, dot(path, path), normal, look, material);
-		share	+= min(light.rgb / max(all.rgb, 0.00001) * sum / get_weight(light, surface.w), 4) * get_clear(p, normalize(path), length(path));
+		share	+= min(light.rgb / max(all.rgb, 0.00001) * sum / get_weight(light, gloss), 4) * get_clear(p, normalize(path), length(path));
 	}
 	lamp_share_out[id.xy]	= float4(share / rays, 1);
 }

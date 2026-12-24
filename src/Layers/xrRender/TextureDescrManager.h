@@ -42,6 +42,11 @@ public:
 	void		Load		();
 	void		UnLoad		();
 public:
+#ifdef USE_DXR
+	// What is glazed or polished; the game has no such material and gives it that of concrete. apply_lmaterial packs it as the last of 32
+	// numbers, of which the game uses 26: copy_surface.cs, surface.h.
+	static const float	POLISHED;
+#endif
 	shared_str	GetBumpName		(const shared_str& tex_name) const;
 	float		GetMaterial		(const shared_str& tex_name) const;
 	void		GetTextureUsage	(const shared_str& tex_name, BOOL& bDiffuse, BOOL& bBump) const;

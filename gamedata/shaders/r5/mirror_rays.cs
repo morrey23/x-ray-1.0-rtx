@@ -97,6 +97,13 @@ void main(uint3 id : SV_DispatchThreadID)
 	seed				= uint3(id.xy, frame);
 
 	float share			= saturate((s.gloss - SHINES_FROM) / (SHINES_ALL - SHINES_FROM));
+	if (s.is_polished)
+	{
+		// the dirt on it is where the gloss is low; under the glaze lie the bumps of the texture, the glaze itself is nearly even
+		share		= saturate(0.4 + s.gloss * 6);
+		s.gloss		= 0.5;
+		s.normal	= normalize(lerp(s.flat, s.normal, 0.3));
+	}
 	const float puddle	= s.is_water ? 0 : get_puddle(s);
 	if (puddle > 0)
 	{
@@ -133,7 +140,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	}
 	else
 		light	= get_mirrored_view(way);
-	if ((layer & TRACED) && (share > 1 || s.is_water))	// on what is only smooth they shine already, from lamp_rays
+	if ((layer & TRACED) && (share > 1 || s.is_water || s.is_polished))	// on what is only smooth they shine already, from lamp_rays
 		light	+= get_flames(origin, way, distance);
 	mirror_out[id.xy]	= float4(min(light, BRIGHTEST), share);
 }

@@ -30,5 +30,6 @@ void unpack(float both, out float hemi, out float material)
 {
 	const uint bits	= asuint(both);
 	hemi		= ((bits >> 13) & 255) / 254.8;
-	material	= (((bits >> 21) & 15) + (bits & 0x80000000 ? 16 : 0)) / 31.0 * 1.333333333;
+	const uint number	= ((bits >> 21) & 15) + (bits & 0x80000000 ? 16 : 0);
+	material	= number == 31 ? 0.375 : number / 31.0 * 1.333333333;	// what is polished answers as most things do, and is a mirror besides
 }

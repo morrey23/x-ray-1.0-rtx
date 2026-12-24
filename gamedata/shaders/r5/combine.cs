@@ -54,19 +54,30 @@ void main(uint3 id : SV_DispatchThreadID)
 	back.y					= back.y * 2 - 1;	// fake remapping of hmodel.h
 	const float3 sky_light	= get_small_sky(normal) * answer.x + ambient;
 	float3 around			= sky_light;
-	float3 shine			= lerp(get_small_sky(back) * answer.y, seen.rgb * get_answer(material, max(hemi, 0.8), half_way).y, is_mirror);
+	float3 shine			= seen.rgb * get_answer(material, max(hemi, 0.8), half_way).y * is_mirror;
+	float3 sheen			= 0;
 	if (layer & BOUNCE)
 	{
-		around	= sqrt(bounce_in[id.xy].rgb);
 		// the gloss of a surface is made of the light that comes there, not of a sky that may be behind the wall
-		shine	*= lerp(saturate(dot(around, 1) / max(dot(sky_light, 1), 0.001)), 1, is_mirror);
+		const float4 bounce	= bounce_in[id.xy];
+		around	= sqrt(bounce.rgb);
+		sheen	= bounce.rgb * bounce.a * (0.04 + 2 * colour.a * colour.a) * (1 - is_mirror);
 	}
+	else
+		shine	+= get_small_sky(back) * answer.y * (1 - is_mirror);
 	float3 color	= colour.rgb * sqrt(lit.rgb + get_bright(around)) + colour.a * (sqrt(lit.a) + shine);
+	color			= sqrt(get_bright(color) + sheen);
 
 	if (puddle > 0)
 	{
 		// the ground is darker under the water
 		color	= lerp(color * lerp(1, 0.6, puddle), seen.rgb, get_reflected(-look.y) * puddle);
+	}
+	else if (is_mirror > 0)
+	{
+		// tiles, paint and polish are a mirror for who looks along them, and hardly one from the front
+		const float reflects	= get_reflected(dot(-look, normal));
+		color	= sqrt(lerp(get_bright(color), get_bright(seen.rgb), reflects * reflects * is_mirror));
 	}
 
 	// into the fog, and with it into the sky

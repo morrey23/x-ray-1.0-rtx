@@ -14,6 +14,17 @@ float get_relief(float4 ways, float3 flat, float3 bumps)
 	return clamp((even + 1.5 * dot(bumps, way)) / max(even + 1.5 * dot(flat, way), 0.25), 0.15, 2);
 }
 
+// The light from around has a gloss as well, on the side that it comes from: what comes from all sides alike lies evenly on everything, what
+// comes through a door draws the edges and the rust.
+float get_sheen(float4 ways, float3 bumps, float3 look, float gloss)
+{
+	const float3 way	= ways.xyz / max(ways.w, 0.00001);
+	const float aslant	= saturate((length(way) - 0.667) * 3);
+	const float sharp	= lerp(2, lerp(5, 30, saturate(gloss * 3)), aslant);
+	const float3 middle	= normalize(normalize(way + bumps * 0.0001) - look);
+	return pow(saturate(dot(bumps, middle)), sharp) * (sharp + 2) / 6 * lerp(0.2, 1, aslant);
+}
+
 float get_open(float3 p, float3 flat, float3 bumps)
 {
 	const float3 origin	= get_origin(p, flat);
@@ -63,11 +74,14 @@ void main(uint3 id : SV_DispatchThreadID)
 			weight	+= w;
 		}
 	sum	= weight > 0 ? sum / weight : 0;
+	float sheen	= 0;
 	if (!rough)
 	{
 		seed	= uint3(id.xy, frame);
-		const float3 bumps	= normalize(surface_in[id.xy].xyz);
+		const float4 surface	= surface_in[id.xy];
+		const float3 bumps	= normalize(surface.xyz);
+		sheen	= get_sheen(ways, bumps, normalize(p - eye), surface.w % 2);
 		sum		*= get_relief(ways, normal, bumps) * get_open(p, normal, bumps);
 	}
-	bounce_out[id.xy]	= float4(sum, 1);
+	bounce_out[id.xy]	= float4(sum, sheen);
 }
