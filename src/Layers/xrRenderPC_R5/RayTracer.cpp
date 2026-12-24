@@ -406,12 +406,10 @@ struct CRayTracer::SLoading
 	u32											memory;
 };
 
-bool CRayTracer::AddBuffer(xr_vector<SBuffer>& buffers, const void* data, u32 size)
+static void AddBuffer(xr_vector<xr_vector<u8> >& buffers, const void* data, u32 size)
 {
-	buffers.push_back	(SBuffer());
-	SBuffer&			buffer	= buffers.back();
-	buffer.copy.assign	((const u8*)data, (const u8*)data + size);
-	return				HW12.CreateUpload(data, size, buffer.resource);
+	buffers.push_back	(xr_vector<u8>());
+	buffers.back().assign	((const u8*)data, (const u8*)data + size);
 }
 
 void CRayTracer::AddVertices(const void* data, u32 size)
@@ -625,7 +623,11 @@ u32 CRayTracer::GetSky(const shared_str& name)
 bool CRayTracer::GetMesh(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface)
 {
 	SLevelTriangles		t;
-	if (!visual->shader || !visual->shader->E[SE_R2_SHADOW] || visual->shader->E[SE_R2_SHADOW]->passes.empty() || !t.Find(visual) || t.vb >= m_vertices.size() || t.ib >= m_indices.size())
+	if (!visual->shader || !visual->shader->E[SE_R2_SHADOW] || visual->shader->E[SE_R2_SHADOW]->passes.empty() || !t.Find(visual))
+		return			false;
+	ID3D12Resource*		vertices	= RImplementation.Deferred.GetVertices(t.vb);
+	ID3D12Resource*		indices		= RImplementation.Deferred.GetIndices(t.ib);
+	if (!vertices || !indices)
 		return			false;
 
 	const D3DVERTEXELEMENT9*	uv		= NULL;
@@ -640,8 +642,8 @@ bool CRayTracer::GetMesh(const dxRender_Visual* visual, SLoading& loading, D3D12
 
 	ZeroMemory			(&surface, sizeof(surface));
 	mesh				= GetTriangles(
-		m_vertices[t.vb].resource->GetGPUVirtualAddress() + t.first_vertex * t.stride, t.stride, t.vertex_count,
-		m_indices[t.ib].resource->GetGPUVirtualAddress() + t.first * sizeof(u16), t.count);
+		vertices->GetGPUVirtualAddress() + t.first_vertex * t.stride, t.stride, t.vertex_count,
+		indices->GetGPUVirtualAddress() + t.first * sizeof(u16), t.count);
 
 	// whether it has holes knows the shader of the shadow map
 	const SPass&		pass		= *visual->shader->E[SE_R2_SHADOW]->passes[0];
@@ -659,8 +661,8 @@ bool CRayTracer::GetMesh(const dxRender_Visual* visual, SLoading& loading, D3D12
 	surface.first_uv	= loading.uvs.size();
 	surface.uv_scale	= dynamic_cast<const FTreeVisual*>(visual) ? 1.f / float(FTreeVisual_quant) : 32.f / 32768.f;
 	surface.first_normal	= loading.normals.size();
-	const u16*			corners		= (const u16*)&m_indices[t.ib].copy.front() + t.first;
-	const u8*			positions	= &m_vertices[t.vb].copy.front() + t.first_vertex * t.stride;
+	const u16*			corners		= (const u16*)&m_indices[t.ib].front() + t.first;
+	const u8*			positions	= &m_vertices[t.vb].front() + t.first_vertex * t.stride;
 	for (u32 i = 0; i < t.count; ++i)
 		loading.uvs.push_back	(uv ? *(const u32*)(positions + corners[i] * t.stride + uv->Offset) : 0);
 	for (u32 i = 0; i + 2 < t.count; i += 3) {
@@ -752,7 +754,7 @@ bool CRayTracer::BuildMeshes(const D3D12_RAYTRACING_GEOMETRY_DESC* meshes, u32 c
 bool CRayTracer::BuildScene(SLoading& loading)
 {
 	// a tree is a mesh put into many places, everything else stands where it was modelled
-	typedef std::pair<std::pair<ID3DVertexBuffer*, u32>, std::pair<const Shader*, u32> >	tree_kind;
+	typedef std::pair<std::pair<u32, u32>, std::pair<const Shader*, u32> >	tree_kind;
 	xr_map<tree_kind, u32>						kinds;
 	xr_vector<D3D12_RAYTRACING_GEOMETRY_DESC>	solid, holes, trees;
 	xr_vector<SSurface>							solid_surfaces, holes_surfaces, trees_surfaces;
@@ -763,9 +765,9 @@ bool CRayTracer::BuildScene(SLoading& loading)
 		dxRender_Visual*	visual	= RImplementation.Visuals[i];
 		SLevelTriangles	late;
 		if (CForward::IsLate(*visual) && late.Find(visual))
-			RImplementation.Forward.LoadMesh	(visual, late.format, late.stride, &m_vertices[late.vb].copy.front() + late.first_vertex * late.stride, (const u16*)&m_indices[late.ib].copy.front() + late.first, late.count);
+			RImplementation.Forward.LoadMesh	(visual, late.format, late.stride, &m_vertices[late.vb].front() + late.first_vertex * late.stride, (const u16*)&m_indices[late.ib].front() + late.first, late.count);
 		if (const FTreeVisual* tree = dynamic_cast<const FTreeVisual*>(visual)) {
-			const tree_kind	kind	(std::make_pair(tree->p_rm_Vertices, tree->vBase), std::make_pair(tree->shader._get(), tree->iBase));
+			const tree_kind	kind	(std::make_pair(tree->vb, tree->vBase), std::make_pair(tree->shader._get(), tree->iBase));
 			xr_map<tree_kind, u32>::iterator	known	= kinds.find(kind);
 			if (known == kinds.end()) {
 				const bool	taken	= GetMesh(visual, loading, mesh, surface);
@@ -958,13 +960,12 @@ bool CRayTracer::LoadModel(const SModelTriangles& triangles, SModel& model)
 
 const CRayTracer::SModel& CRayTracer::GetModel(const SModelTriangles& triangles)
 {
+	const xr_map<u32, SModel>::const_iterator	known	= m_models.find(triangles.key);
+	if (known != m_models.end())
+		return			known->second;
 	SModel&				model		= m_models[triangles.key];
-	if (!model.key) {
-		model.key			= triangles.key;
+	if (!LoadModel(triangles, model))
 		model.index_count	= 0;
-		if (!LoadModel(triangles, model))
-			model.index_count	= 0;
-	}
 	return				model;
 }
 

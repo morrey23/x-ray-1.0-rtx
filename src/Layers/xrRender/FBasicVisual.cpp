@@ -14,11 +14,13 @@
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
+#ifndef USE_DXR
 IRender_Mesh::~IRender_Mesh()		
 { 
 	_RELEASE(p_rm_Vertices); 
 	_RELEASE(p_rm_Indices);		
 }
+#endif
 
 dxRender_Visual::dxRender_Visual		()
 {

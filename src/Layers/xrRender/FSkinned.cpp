@@ -397,6 +397,27 @@ void CSkeletonX_ST::Load(const char* N, IReader *data, u32 dwFlags)
 }
 
 
+#ifdef USE_DXR
+template <class T> static void KeepVertices	(ref_smem<T>& to, const Fvisual& V, void* from)
+{
+	to.create				(crc32(from,V.vCount*sizeof(T)),V.vCount,(T*)from);
+}
+
+// HW12 makes its own buffers of them, one for a model and all of its copies: SModelTriangles.
+void CSkeletonX_ext::_Load_hw	(Fvisual& V, void *	_verts_)
+{
+	static u32	models			= 0;
+	V.vb						= IRender_Mesh::FIRST_MODEL + models++;
+	switch	(RenderMode)
+	{
+	case RM_SINGLE:
+	case RM_SKINNING_1B:	KeepVertices	(Vertices1W,V,_verts_);	break;
+	case RM_SKINNING_2B:	KeepVertices	(Vertices2W,V,_verts_);	break;
+	case RM_SKINNING_3B:	KeepVertices	(Vertices3W,V,_verts_);	break;
+	case RM_SKINNING_4B:	KeepVertices	(Vertices4W,V,_verts_);	break;
+	}
+}
+#else
 void CSkeletonX_ext::_Load_hw	(Fvisual& V, void *	_verts_)
 {
 	// Create HW VB in case this is possible
@@ -581,6 +602,7 @@ void CSkeletonX_ext::_Load_hw	(Fvisual& V, void *	_verts_)
 		}break;
 	}
 }
+#endif
 
 
 //-----------------------------------------------------------------------------------------------------

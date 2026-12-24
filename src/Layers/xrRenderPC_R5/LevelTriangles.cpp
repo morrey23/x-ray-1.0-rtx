@@ -14,11 +14,9 @@ bool SLevelTriangles::Find(const dxRender_Visual* visual)
 	if (!source)
 		return			false;
 
-	const xr_vector<ID3DVertexBuffer*>&	vbs	= RImplementation.nVB;
-	const xr_vector<ID3DIndexBuffer*>&	ibs	= RImplementation.nIB;
-	vb					= u32(std::find(vbs.begin(), vbs.end(), source->p_rm_Vertices) - vbs.begin());
-	ib					= u32(std::find(ibs.begin(), ibs.end(), source->p_rm_Indices) - ibs.begin());
-	if (vb >= vbs.size() || ib >= ibs.size())
+	vb					= source->vb;
+	ib					= source->ib;
+	if (vb >= RImplementation.nDC.size())
 		return			false;
 
 	first_vertex		= source->vBase;

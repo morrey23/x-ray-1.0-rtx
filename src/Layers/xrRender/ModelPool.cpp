@@ -425,6 +425,7 @@ void CModelPool::memory_stats		( u32& vb_mem_video, u32& vb_mem_system, u32& ib_
 	ib_mem_video = 0;
 	ib_mem_system = 0;
 
+#ifndef USE_DXR
 	xr_vector<ModelDef>::iterator		it = Models.begin();
 	xr_vector<ModelDef>::const_iterator	en = Models.end();
 
@@ -455,5 +456,6 @@ void CModelPool::memory_stats		( u32& vb_mem_video, u32& vb_mem_system, u32& ib_
 
 
 	}
+#endif
 } 
 

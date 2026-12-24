@@ -24,8 +24,10 @@ Fvisual::Fvisual()  : dxRender_Visual()
 
 Fvisual::~Fvisual()
 {
+#ifndef USE_DXR
  	HW.stats_manager.decrement_stats_vb	(p_rm_Vertices);
  	HW.stats_manager.decrement_stats_ib	(p_rm_Indices);
+#endif
 	xr_delete	(m_fast);
 }
 
@@ -34,6 +36,32 @@ void Fvisual::Release	()
 	dxRender_Visual::Release			();
 }
 
+#ifdef USE_DXR
+// Only where its triangles lie. HW12 has level.geom, and of the models it takes what CSkeletonX keeps; the fast meshes are for shadow maps alone.
+void Fvisual::Load		(const char* N, IReader *data, u32 dwFlags)
+{
+	dxRender_Visual::Load		(N,data,dwFlags);
+
+	if (data->find_chunk(OGF_GCONTAINER)) {
+		vb					= data->r_u32					();
+		vBase				= data->r_u32					();
+		vCount				= data->r_u32					();
+		ib					= data->r_u32					();
+		iBase				= data->r_u32					();
+	} else {
+		if ((dwFlags&VLOAD_NOVERTICES)==0) {
+			R_ASSERT		(data->find_chunk(OGF_VERTICES));
+			data->r_u32		();		// fvf
+			vBase			= 0;
+			vCount			= data->r_u32					();
+		}
+		R_ASSERT			(data->find_chunk(OGF_INDICES));
+		iBase				= 0;
+	}
+	iCount					= data->r_u32					();
+	dwPrimitives			= iCount/3;
+}
+#else
 void Fvisual::Load		(const char* N, IReader *data, u32 dwFlags)
 {
 	dxRender_Visual::Load		(N,data,dwFlags);
@@ -163,6 +191,7 @@ void Fvisual::Load		(const char* N, IReader *data, u32 dwFlags)
 	else	
 		rm_geom.create		(vFormat,p_rm_Vertices,p_rm_Indices);
 }
+#endif
 
 void Fvisual::Render		(float )
 {
@@ -187,11 +216,16 @@ void	Fvisual::Copy			(dxRender_Visual *pSrc)
 
 	PCOPY	(rm_geom);
 
+#ifdef USE_DXR
+	PCOPY	(vb);
+	PCOPY	(ib);
+#else
 	PCOPY	(p_rm_Vertices); if (p_rm_Vertices) p_rm_Vertices->AddRef();
+	PCOPY	(p_rm_Indices); if (p_rm_Indices) p_rm_Indices->AddRef();
+#endif
 	PCOPY	(vBase);
 	PCOPY	(vCount);
 
-	PCOPY	(p_rm_Indices); if (p_rm_Indices) p_rm_Indices->AddRef();
 	PCOPY	(iBase);
 	PCOPY	(iCount);
 	PCOPY	(dwPrimitives);

@@ -16,6 +16,7 @@ void CBackend::RestoreQuadIBData()
 
 void CBackend::CreateQuadIB		()
 {
+#ifndef USE_DXR
 	static const u32 dwTriCount	= 4*1024;
 	static const u32 dwIdxCount	= dwTriCount*2*3;
 	u16		IndexBuffer[dwIdxCount];
@@ -57,6 +58,7 @@ void CBackend::CreateQuadIB		()
 	//R_CHK(HW.pDevice->CreateIndexBuffer(dwIdxCount*2,dwUsage,D3DFMT_INDEX16,D3DPOOL_MANAGED,&QuadIB,NULL));
 	R_CHK(HW.pDevice->CreateBuffer		( &desc, &subData, &QuadIB));
 	HW.stats_manager.increment_stats_ib	( QuadIB);
+#endif
 }
 
 

@@ -26,7 +26,7 @@ struct SModelTriangles
 	void					GetBones			(const Fmatrix& transform, xr_vector<Fvector4>& rows) const;
 
 	const CSkeletonX*		skeleton;
-	ID3DVertexBuffer*		key;			// all the copies of a model share it
+	u32						key;			// all the copies of a model share it, no other one ever gets it
 	u32						corner_count;
 	u32						bone_count;
 	bool					is_rigid;		// all of it hangs on a single bone

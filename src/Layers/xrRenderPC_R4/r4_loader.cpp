@@ -67,6 +67,7 @@ void CRender::level_Load(IReader* fs)
 			FS.r_close				(geom);
 		}
 
+#ifndef USE_DXR
 		//...and alternate/fast geometry
 		{
 			CStreamReader			*geom = FS.rs_open("$level$","level.geomx");
@@ -74,6 +75,7 @@ void CRender::level_Load(IReader* fs)
 			LoadBuffers				(geom,TRUE);
 			FS.r_close				(geom);
 		}
+#endif
 
 		// Visuals
 		g_pGamePersistent->LoadTitle("st_loading_spatial_db");
@@ -162,12 +164,14 @@ void CRender::level_Unload()
 	SWIs.clear				();
 
 	//*** VB/IB
+#ifndef USE_DXR
 	for (I=0; I<nVB.size(); I++)	_RELEASE(nVB[I]);
 	for (I=0; I<xVB.size(); I++)	_RELEASE(xVB[I]);
 	nVB.clear(); xVB.clear();
 	for (I=0; I<nIB.size(); I++)	_RELEASE(nIB[I]);
 	for (I=0; I<xIB.size(); I++)	_RELEASE(xIB[I]);
 	nIB.clear(); xIB.clear();
+#endif
 	nDC.clear(); xDC.clear();
 
 	//*** Components
@@ -186,8 +190,10 @@ void CRender::LoadBuffers		(CStreamReader *base_fs,	BOOL _alternative)
 //	u32	dwUsage					= D3DUSAGE_WRITEONLY;
 
 	xr_vector<VertexDeclarator>				&_DC	= _alternative?xDC:nDC;
+#ifndef USE_DXR
 	xr_vector<ID3DVertexBuffer*>		&_VB	= _alternative?xVB:nVB;
 	xr_vector<ID3DIndexBuffer*>		&_IB	= _alternative?xIB:nIB;
+#endif
 
 	// Vertex buffers
 	{
@@ -196,7 +202,9 @@ void CRender::LoadBuffers		(CStreamReader *base_fs,	BOOL _alternative)
 		R_ASSERT2				(fs,"Could not load geometry. File 'level.geom?' corrupted.");
 		u32 count				= fs->r_u32();
 		_DC.resize				(count);
+#ifndef USE_DXR
 		_VB.resize				(count);
+#endif
 		for (u32 i=0; i<count; i++)
 		{
 			// decl
@@ -226,10 +234,11 @@ void CRender::LoadBuffers		(CStreamReader *base_fs,	BOOL _alternative)
 			//	Check if buffer is less then 2048 kb
 			BYTE*	pData		= xr_alloc<BYTE>(vCount*vSize);
 			fs->r				(pData,vCount*vSize);
-			dx10BufferUtils::CreateVertexBuffer(&_VB[i], pData, vCount*vSize);
 #ifdef USE_DXR
-			if (!_alternative)	Rays.AddVertices	(pData,vCount*vSize);
-			if (!_alternative)	Deferred.AddVertices	(pData,vCount*vSize);
+			Rays.AddVertices	(pData,vCount*vSize);
+			Deferred.AddVertices	(pData,vCount*vSize);
+#else
+			dx10BufferUtils::CreateVertexBuffer(&_VB[i], pData, vCount*vSize);
 #endif
 			xr_free(pData);
 
@@ -242,7 +251,9 @@ void CRender::LoadBuffers		(CStreamReader *base_fs,	BOOL _alternative)
 	{
 		CStreamReader			*fs	= base_fs->open_chunk(fsL_IB);
 		u32 count				= fs->r_u32();
+#ifndef USE_DXR
 		_IB.resize				(count);
+#endif
 		for (u32 i=0; i<count; i++)
 		{
 			u32 iCount			= fs->r_u32	();
@@ -260,10 +271,11 @@ void CRender::LoadBuffers		(CStreamReader *base_fs,	BOOL _alternative)
 			//	Check if buffer is less then 2048 kb
 			BYTE*	pData		= xr_alloc<BYTE>(iCount*2);
 			fs->r				(pData,iCount*2);
-			dx10BufferUtils::CreateIndexBuffer(&_IB[i], pData, iCount*2);
 #ifdef USE_DXR
-			if (!_alternative)	Rays.AddIndices		(pData,iCount*2);
-			if (!_alternative)	Deferred.AddIndices	(pData,iCount*2);
+			Rays.AddIndices		(pData,iCount*2);
+			Deferred.AddIndices	(pData,iCount*2);
+#else
+			dx10BufferUtils::CreateIndexBuffer(&_IB[i], pData, iCount*2);
 #endif
 			xr_free(pData);
 
