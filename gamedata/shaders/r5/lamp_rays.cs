@@ -43,7 +43,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	seed					= uint3(id.xy, frame);
 
 	int2 before;
-	const uint rays	= was_seen(p, size, before) && lamp_history[before].a >= RAYS_NEW ? 1 : RAYS_NEW;
+	const uint rays	= was_seen(id.xy, p, size, before) && lamp_history[before].a >= RAYS_NEW ? 1 : RAYS_NEW;
 	float4 random	= float4(get_random(), get_random());	// for each ray the lamp is chosen anew
 	uint4 chosen	= 0;
 	float4 all		= 0;	// the light, and what of it shines

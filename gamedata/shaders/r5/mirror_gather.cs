@@ -36,11 +36,11 @@ void main(uint3 id : SV_DispatchThreadID)
 				++count;
 			}
 
-		const float expected	= length(p - eye_previous);
-		const float4 screen	= mul(m_previous, float4(p, 1));
-		const float2 place	= screen.xy / screen.w * float2(0.5, -0.5) + 0.5;
+		float2 place;
+		float expected;
+		const bool is_found	= find_motion(id.xy, p, size, place, expected);
 		const int2 pixel	= int2(place * size);
-		const bool seen		= screen.w > 0 && all(place >= 0) && all(place < 1);
+		const bool seen		= is_found && all(place >= 0) && all(place < 1);
 		const float4 before	= seen ? mirror_history[pixel] : 0;
 		if (seen && abs(before.a - expected) < 0.03 + expected * 0.02)
 			result	= lerp(clamp(before.rgb, low, high), now.rgb, NEW);

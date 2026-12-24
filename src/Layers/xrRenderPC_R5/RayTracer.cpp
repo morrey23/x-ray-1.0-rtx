@@ -91,7 +91,7 @@ struct CRayTracer::SBounce
 	float				cloud_shade;
 	Fvector2			clouds_way;
 	float				cloud_cover;
-	float				unused;
+	u32					has_motion;
 	Fvector				horizon;
 	float				is_lightning;
 	Fvector				to_lightning;
@@ -276,6 +276,7 @@ bool CRayTracer::CreateSurfaces()
 	m_albedo			= m_is_direct ? deferred.GetColor() : m_shared[1].Get();
 	m_position			= m_is_direct ? deferred.GetPosition() : m_shared[2].Get();
 	m_light				= m_is_direct ? deferred.GetShine() : m_shared[3].Get();
+	m_motion			= deferred.GetMotion();
 	return				true;
 }
 
@@ -283,7 +284,7 @@ bool CRayTracer::CreateSurfaces()
 bool CRayTracer::CreateTargets()
 {
 	if (m_width == HW.m_SceneWidth && m_height == HW.m_SceneHeight) {
-		if (m_is_direct == RImplementation.Deferred.IsComplete())
+		if (m_is_direct == RImplementation.Deferred.IsComplete() && m_motion.Get() == RImplementation.Deferred.GetMotion())
 			return		true;
 		HW12.WaitIdle	();
 		if (!CreateSurfaces())
@@ -351,6 +352,11 @@ void CRayTracer::CreateViews()
 	shine.ViewDimension	= D3D12_SRV_DIMENSION_TEXTURE2D;
 	shine.Shader4ComponentMapping	= D3D12_ENCODE_SHADER_4_COMPONENT_MAPPING(0, 0, 0, D3D12_SHADER_COMPONENT_MAPPING_FORCE_VALUE_0);
 	shine.Texture2D.MipLevels	= 1;
+	D3D12_SHADER_RESOURCE_VIEW_DESC	nothing	= {};		// a texture that is not there has to tell what it would be
+	nothing.Format		= DXGI_FORMAT_R16G16B16A16_FLOAT;
+	nothing.ViewDimension	= D3D12_SRV_DIMENSION_TEXTURE2D;
+	nothing.Shader4ComponentMapping	= D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+	nothing.Texture2D.MipLevels	= 1;
 	D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_descriptors->GetCPUDescriptorHandleForHeapStart();
 	const u32			step		= HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	ID3D12Resource*		read[3]		= { m_depth.Get(), m_between[0].Get(), m_between[1].Get() };
@@ -366,13 +372,13 @@ void CRayTracer::CreateViews()
 												m_surface.Get(), m_seen.Get(), m_mirror_history[1 - now].Get(), m_water.Get(), m_air.Get(), m_air_history[1 - now].Get(),
 												m_bounce.Get(), m_mirror.Get(), m_albedo.Get(), m_position.Get(), m_light.Get(), RImplementation.Post.GetExposure(),
 												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[1 - now].Get(), m_lamp_history[now].Get(), RImplementation.Post.GetDistance(1 - now), m_shadow.Get(), m_smoke_history[1 - now].Get(),
-												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[1 - now].Get(), m_ground.Get(), m_flood.Get() };
+												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[1 - now].Get(), m_ground.Get(), m_flood.Get(), m_motion.Get() };
 		ID3D12Resource*	bounce_written[BOUNCE_WRITTEN]	= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(),
 												m_seen.Get(), m_mirror_history[now].Get(), m_mirror.Get(), m_air.Get(), m_air_history[now].Get(), m_image.Get(), m_bright.Get(),
 												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[now].Get(), m_smoke_history[now].Get(), m_smoke.Get(),
 												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[now].Get(), m_ground.Get(), m_flood.Get(), m_surface.Get() };
 		for (u32 i = 0; i < BOUNCE_READ; ++i, descriptor.ptr += step)
-			HW12.pDevice->CreateShaderResourceView	(bounce_read[i], m_is_direct && bounce_read[i] == m_light.Get() ? &shine : NULL, descriptor);
+			HW12.pDevice->CreateShaderResourceView	(bounce_read[i], !bounce_read[i] ? &nothing : m_is_direct && bounce_read[i] == m_light.Get() ? &shine : NULL, descriptor);
 		for (u32 i = 0; i < BOUNCE_WRITTEN; ++i, descriptor.ptr += step)
 			HW12.pDevice->CreateUnorderedAccessView	(bounce_written[i], NULL, NULL, descriptor);
 	}
@@ -1883,6 +1889,7 @@ bool CRayTracer::DoFillBounce()
 	bounce.eye_previous	= m_history_eye;
 	bounce.frame		= Device.dwFrame;
 	bounce.is_fresh		= m_history_frame + 1 != Device.dwFrame;
+	bounce.has_motion	= RImplementation.Deferred.HasMotion();
 	bounce.to_sun.invert	(sun.direction).normalize();
 	bounce.sun_color.set	(sun.color.r, sun.color.g, sun.color.b);
 	bounce.sky_color.set	(env.hemi_color.x, env.hemi_color.y, env.hemi_color.z).mul(4.f * ps_r2_sun_lumscale_hemi);	// env_color of phase_combine

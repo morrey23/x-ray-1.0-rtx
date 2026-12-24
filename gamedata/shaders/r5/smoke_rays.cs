@@ -9,7 +9,6 @@ static const float	MAX_FRAMES	= 16;
 static const uint	RAYS_NEW	= 4;	// where nothing is known yet
 static const uint	FRESH		= 1;	// layer: the last frame has left nothing, CRayTracer::RenderSmoke
 static const uint	FLASH		= 2;	// a lamp went on just now, or off again: what is known counts little, and all the cells ask
-static const float	HUD			= 0.02;	// as in post_smooth.cs
 
 // Out there in the world, but not behind what stands in the way: there is no smoke to be seen.
 float3 get_air(float2 place, float distance, float2 size, bool is_seen)
