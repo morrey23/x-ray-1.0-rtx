@@ -869,6 +869,7 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r5_deferred",					&ps_r2_ls_flags_ext,		R2FLAGEXT_DEFERRED);
 	CMD4(CCC_Float,		"r5_air_haze",					&ps_r5_air_haze,			0.f,	5.f);
 	CMD4(CCC_Float,		"r5_cloud_shade",				&ps_r5_cloud_shade,			0.f,	1.f);
+	CMD4(CCC_Float,		"r5_relief",					&ps_r5_relief,				0.f,	0.1f);
 	CMD4(CCC_Integer,	"r5_scene_height",				&ps_r5_scene_height,		360,	2160);
 	CMD3(CCC_Mask,		"r5_aa",						&ps_r2_ls_flags_ext,		R2FLAGEXT_AA);
 	CMD1(CCC_RaysTime,	"r5_rays_time");

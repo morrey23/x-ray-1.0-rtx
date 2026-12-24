@@ -21,7 +21,7 @@ cbuffer draw : register(b0)		// CDeferred::SDraw
 	uint	mode;
 	float	material;
 	float	detail_scale;
-	float2	unused;
+	float2	heights;			// the lowest and the highest that there are in bump_rest
 	uint4	grounds;			// four that the ground is mixed of, and their bumps
 	uint4	ground_bumps;
 };
@@ -30,6 +30,7 @@ static const uint	DETAIL		= 2;
 static const uint	DETAIL_BUMP	= 4;
 static const uint	LIGHT_MAP	= 8;	// it tells how much of the sky there is, not the corners
 static const uint	PARALLAX	= 16;	// near: what is higher hides what lies behind it
+static const uint	RELIEF		= 64;	// near: its heights are drawn, not only the light on them
 static const uint	SWAYS		= 32;	// a tree, and not a car or a stone that is kept as one
 
 cbuffer frame : register(b1)	// CDeferred::SParams
@@ -38,7 +39,8 @@ cbuffer frame : register(b1)	// CDeferred::SParams
 	float4x4	m_view;
 	float		mip_bias;
 	float		height;			// that the bumps have in the texture: r2_parallax_h
-	float2		unused1;
+	float		relief;			// how deep it is, in widths of the texture: r5_relief
+	float		unused1;
 	float4		wave;			// of the trembling leaves: how it goes through the world, and when it is
 	float2		wind;			// how far they go
 };

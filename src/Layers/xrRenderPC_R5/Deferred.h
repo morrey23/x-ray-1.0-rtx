@@ -54,7 +54,7 @@ private:
 		u32						mode;
 		float					material;
 		float					detail_scale;
-		u32						unused	[2];	// the shader has the next ones aligned
+		Fvector2				heights;		// the lowest and the highest that there are in bump_rest
 		u32						grounds	[4];
 		u32						ground_bumps[4];
 	};
@@ -84,6 +84,7 @@ private:
 
 	bool					CreateTargets		();
 	u32						LoadTexture			(const shared_str& name);		// u32(-1) if there is none
+	const Fvector2&			GetHeights			(const shared_str& name);		// SDraw::heights
 	void					LoadMesh			(const dxRender_Visual* visual);
 	bool					FindLook			(const ShaderElement* element, SLook& look);
 	bool					Draw				();
@@ -113,6 +114,7 @@ private:
 	xr_vector<ComPtr<ID3D12Resource> >	m_indices;
 	xr_map<shared_str, u32>				m_textures;
 	xr_vector<ComPtr<ID3D12Resource> >	m_pictures;
+	xr_map<shared_str, Fvector2>		m_heights;
 	u64									m_loading;		// bytes that wait for the GPU to take them over
 	xr_map<const dxRender_Visual*, SMesh>	m_meshes;
 	xr_vector<SBatch>					m_batches;		// of this frame

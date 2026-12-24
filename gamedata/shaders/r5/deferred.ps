@@ -38,15 +38,53 @@ float pack(float hemi, float material)	// gbuf_pack_hemi_mtl
 	return asfloat(packed);
 }
 
+float get_height(float2 place, float level)		// 0 is the bottom, 1 the top
+{
+	return saturate((textures[NonUniformResourceIndex(bump_rest)].SampleLevel(smooth_wrap, place, level).w - heights.x) / (heights.y - heights.x));
+}
+
+// The look goes on into the surface until it meets what is as high as it still is itself. The middle of the heights lies in the triangle. In open
+// how much light gets to that place: what lies deeper than all around it is dark.
+float2 find_relief(float2 place, float3 back, float distance, out float open)
+{
+	static const float	NEAR = 10, FAR = 18;	// metres, from here on it gets flat, and is
+	const float deep	= relief * smoothstep(FAR, NEAR, distance) * saturate((heights.y - heights.x) * 1.5);
+	open	= 1;
+	const float level	= textures[NonUniformResourceIndex(bump_rest)].CalculateLevelOfDetail(smooth_wrap, place) + mip_bias;
+	if (deep <= 0)
+		return place;
+	const uint steps	= uint(lerp(32, 10, saturate(back.z)));
+	const float2 whole	= -back.xy / max(back.z, 0.25) * deep;		// the way from the top to the bottom
+	const float down	= 1.0 / steps;
+	float2 at			= place - whole * 0.5;
+	float ray = 1, found = get_height(at, level), before = found;
+	for (uint i = 0; i < steps && found < ray; ++i)
+	{
+		before	= found;
+		ray		-= down;
+		at		+= whole * down;
+		found	= get_height(at, level);
+	}
+	const float under	= found - ray, over = ray + down - before;		// between the last two of them
+	at		-= whole * down * saturate(under / max(under + over, 0.0001));
+	open	= saturate(1 - max(get_height(at, level + 4) - get_height(at, level), 0) * 1.6 * deep / relief);
+	return at;
+}
+
 surface main(surface_point p)
 {
 	float2 place	= p.place;
+	float open		= 1;
 	if (mode & PARALLAX)
 	{
-		const float3 back	= -(p.right * p.to_eye.x + p.up * p.to_eye.y + p.ahead * p.to_eye.z);	// to the eye, as the bumps lie
-		place	+= (get_texel(bump_rest, place).w - 0.5) * height * normalize(back).xy;
+		const float3 back	= normalize(-(p.right * p.to_eye.x + p.up * p.to_eye.y + p.ahead * p.to_eye.z));	// to the eye, as the bumps lie
+		if ((mode & RELIEF) && relief > 0)
+			place	= find_relief(place, back, length(p.to_eye.xyz), open);
+		else
+			place	+= (get_texel(bump_rest, place).w - 0.5) * height * back.xy;
 	}
 	float4 color	= get_texel(base, place);
+	color.rgb		*= open;
 #if defined(HOLES) || defined(TREE_HOLES)
 	clip(color.a - HOLE);
 #endif
@@ -80,7 +118,7 @@ surface main(surface_point p)
 	}
 	if (mode & DETAIL)
 	{
-		const float2 often	= p.place * detail_scale;
+		const float2 often	= ((mode & RELIEF) && relief > 0 ? place : p.place) * detail_scale;
 		const float4 fine	= get_texel(detail, often);
 		color.rgb	*= fine.rgb * 2;
 		if (mode & DETAIL_BUMP)

@@ -14,7 +14,8 @@ struct CDeferred::SParams
 	Fmatrix				view;
 	float				mip_bias;
 	float				height;
-	Fvector2			unused;
+	float				relief;
+	float				unused;
 	Fvector4			wave;
 	Fvector2			wind;
 };
@@ -29,7 +30,7 @@ struct CDeferred::STree
 	Fvector				unused;
 };
 
-enum					{ BUMP = 1, DETAIL = 2, DETAIL_BUMP = 4, LIGHT_MAP = 8, PARALLAX = 16, SWAYS = 32 };	// mode of SDraw
+enum					{ BUMP = 1, DETAIL = 2, DETAIL_BUMP = 4, LIGHT_MAP = 8, PARALLAX = 16, SWAYS = 32, RELIEF = 64 };	// mode of SDraw
 
 CDeferred::CDeferred()
 {
@@ -151,6 +152,31 @@ u32 CDeferred::LoadTexture(const shared_str& name)
 	return				index;
 }
 
+const Fvector2& CDeferred::GetHeights(const shared_str& name)
+{
+	const xr_map<shared_str, Fvector2>::const_iterator	known	= m_heights.find(name);
+	if (known != m_heights.end())
+		return			known->second;
+
+	// a few points may lie as they like, the rest tells
+	Fvector2			heights		= { 0.f, 0.f };
+	CTextureFile		file;
+	DirectX::ScratchImage	plain;
+	if (file.Open(name, 128) && SUCCEEDED(CTextureFile::Unpack(file.levels[0], plain))) {
+		const DirectX::Image&	image	= *plain.GetImage(0, 0, 0);
+		const u32		few			= u32(image.width * image.height / 40);
+		u32				found	[256]	= {};
+		for (size_t y = 0; y < image.height; ++y)
+			for (size_t x = 0; x < image.width; ++x)
+				++found[image.pixels[y * image.rowPitch + x * 4 + 3]];
+		u32				low = 0, high = 255;
+		for (u32 sum = found[low]; sum <= few && low < 255; sum += found[++low]);
+		for (u32 sum = found[high]; sum <= few && high > low; sum += found[--high]);
+		heights.set		(low / 255.f, high / 255.f);
+	}
+	return				m_heights.insert(std::make_pair(name, heights)).first->second;
+}
+
 bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 {
 	look.pass			= PASSES;
@@ -168,7 +194,12 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	ZeroMemory			(&draw, sizeof(draw));
 	draw.mode			= (strstr(name, "_bump") ? BUMP : 0) | (has_detail ? DETAIL : 0) | (has_detail && detail[2] == 'b' ? DETAIL_BUMP : 0) | (strstr(name, "_lmh") ? LIGHT_MAP : 0);
 	if (draw.mode & BUMP && strstr(name, "-hq"))
+	{
 		draw.mode		|= PARALLAX;
+		draw.heights	= GetHeights(CTextureFile::GetName(pass, "s_bumpX"));
+		if (draw.heights.y - draw.heights.x > 0.08f)		// else it is flat, and only the packing trembles
+			draw.mode	|= RELIEF;
+	}
 
 	const shared_str	base		= CTextureFile::GetName(pass, "s_base");
 	draw.base			= LoadTexture(base);
@@ -254,7 +285,10 @@ void CDeferred::Load()
 		const D3D12_RESOURCE_DESC	desc	= m_pictures[i]->GetDesc();
 		size			+= HW12.pDevice->GetResourceAllocationInfo(0, 1, &desc).SizeInBytes;
 	}
-	Msg					("* DX12: %d meshes of the level out of %d, %d textures, %d MB, in %d ms", m_meshes.size(), RImplementation.Visuals.size(), m_pictures.size(), u32(size >> 20), timer.GetElapsed_ms());
+	u32					deep		= 0;
+	for (xr_map<const dxRender_Visual*, SMesh>::const_iterator i = m_meshes.begin(); i != m_meshes.end(); ++i)
+		deep			+= i->second.looks[0].draw.mode & RELIEF ? 1 : 0;
+	Msg					("* DX12: %d meshes of the level out of %d, %d with a relief, %d textures, %d MB, in %d ms", m_meshes.size(), RImplementation.Visuals.size(), deep, m_pictures.size(), u32(size >> 20), timer.GetElapsed_ms());
 }
 
 void CDeferred::Unload()
@@ -265,6 +299,7 @@ void CDeferred::Unload()
 	m_meshes.clear		();
 	m_textures.clear	();
 	m_pictures.clear	();
+	m_heights.clear		();
 	m_vertices.clear	();
 	m_indices.clear		();
 }
@@ -273,6 +308,7 @@ void CDeferred::Unload()
 // The frame
 
 extern float			r_ssaGLOD_start, r_ssaGLOD_end;
+float					ps_r5_relief			= 0.03f;
 
 bool CDeferred::AddMesh(const dxRender_Visual* visual, float area, bool is_near)
 {
@@ -302,6 +338,7 @@ bool CDeferred::Draw()
 	params.view			= Device.mView;
 	params.mip_bias		= RImplementation.Post.GetMipBias();
 	params.height		= ps_r2_df_parallax_h;
+	params.relief		= ps_r5_relief;
 	FTreeVisual::GetWave	(params.wave, params.wind);
 	if (!HW12.FillUpload(&params, sizeof(params), HW12.GetTemporary(), constants))
 		return			false;
