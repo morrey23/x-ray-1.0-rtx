@@ -51,7 +51,7 @@ public:
 	// there is no depth buffer: the second one has to compare.
 	bool					CreatePass			(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass);
 	// The same into some pictures at once, with a depth buffer: only what is nearest stays, and of the triangles those that face the eye.
-	bool					CreatePass			(LPCSTR name, LPCSTR variant, const DXGI_FORMAT* formats, u32 count, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass);
+	bool					CreatePass			(LPCSTR name, LPCSTR variant, const DXGI_FORMAT* formats, u32 count, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, D3D12_CULL_MODE cull = D3D12_CULL_MODE_BACK);
 	// The triangles go there from now on, all over it. It has to be in the state of a target.
 	void					SetTarget			(ID3D12Resource* target);
 	void					SetTarget			(ID3D12Resource* const* targets, u32 count, ID3D12Resource* depth);	// the depth starts anew

@@ -1,13 +1,14 @@
 #pragma once
 
 #include "HW12.h"
+#include "../xrRender/DetailManager.h"
 
 class dxRender_Visual;
 class FTreeVisual;
 struct FSlideWindowItem;
 
 // What the light falls on, drawn by HW12 before it: CForward draws what comes after. Up to now that is the level itself with its
-// trees; the rest DX11 draws on top, so it is handed the depth as well.
+// trees and its grass; the rest DX11 draws on top, so it is handed the depth as well.
 class CDeferred
 {
 public:
@@ -32,11 +33,13 @@ public:
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
-	enum					{ PASS_SOLID, PASS_GROUND, PASS_TREE, PASS_HOLES, PASS_TREE_HOLES, PASSES };
+	enum					{ PASS_SOLID, PASS_GROUND, PASS_TREE, PASS_HOLES, PASS_TREE_HOLES, PASS_GRASS, PASSES };
 	enum					{ MAX_PICTURES = 2048 };
 
 	struct SParams;
 	struct STree;
+	struct STufts;
+	struct SBlade;
 	// How a mesh is drawn, draw in deferred.h.
 	struct SDraw
 	{
@@ -73,6 +76,12 @@ private:
 		const FSlideWindowItem*	details;
 		const FTreeVisual*		tree;			// NULL if it is none
 	};
+	struct SGrass								// a kind of it, as CDetailManager::objects has them
+	{
+		SLook					look;
+		u32						first;			// index
+		u32						count;
+	};
 	struct SBatch
 	{
 		const SMesh*			mesh;
@@ -86,8 +95,10 @@ private:
 	u32						LoadTexture			(const shared_str& name);		// u32(-1) if there is none
 	const Fvector2&			GetHeights			(const shared_str& name);		// SDraw::heights
 	void					LoadMesh			(const dxRender_Visual* visual);
+	void					LoadGrass			();
 	bool					FindLook			(const ShaderElement* element, SLook& look);
 	bool					Draw				();
+	void					DrawGrass			();
 	void					Fill				();
 
 	ComPtr<ID3D12RootSignature>			m_root;
@@ -110,7 +121,7 @@ private:
 	u32									m_width;
 	u32									m_height;
 
-	xr_vector<ComPtr<ID3D12Resource> >	m_vertices;
+	xr_vector<ComPtr<ID3D12Resource> >	m_vertices;		// the last ones are those of the grass, if there is any
 	xr_vector<ComPtr<ID3D12Resource> >	m_indices;
 	xr_map<shared_str, u32>				m_textures;
 	xr_vector<ComPtr<ID3D12Resource> >	m_pictures;
@@ -118,4 +129,7 @@ private:
 	u64									m_loading;		// bytes that wait for the GPU to take them over
 	xr_map<const dxRender_Visual*, SMesh>	m_meshes;
 	xr_vector<SBatch>					m_batches;		// of this frame
+	xr_vector<SGrass>					m_grass;
+	xr_vector<CDetailManager::STuft>	m_tufts;		// of this frame
+	ComPtr<ID3D12Resource>				m_tufts_upload	[CHW12::FRAMES];
 };

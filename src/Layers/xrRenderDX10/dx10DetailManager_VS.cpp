@@ -47,7 +47,7 @@ void CDetailManager::hw_Load_Shaders()
 	hwc_s_array			= T1.get("array");
 }
 
-void CDetailManager::hw_Render()
+void CDetailManager::hw_GetWaves(SWave (&waves)[2])
 {
 	// Render-prepare
 	//	Update timer
@@ -56,45 +56,61 @@ void CDetailManager::hw_Render()
 	if ( (fDelta<0) || (fDelta>1))	fDelta = 0.03;
 	m_global_time_old = Device.fTimeGlobal;
 
-	// the blades tremble along the wind, the harder it blows, the more and the faster; the gusts bend them in hw_Render_dump
+	// the blades tremble along the wind, the harder it blows, the more and the faster; the gusts bend them in hw_GetTufts
 	const float		strength	= g_pGamePersistent->Environment().wind_strength_factor;
 	const Fvector&	direction	= g_pGamePersistent->Environment().eff_Wind->GetDirection();
+	swing_current.lerp		(swing_desc[0],swing_desc[1],strength);
 	m_time_pos		+= fDelta*(1.5f + 5.f*strength);
 
-	Fvector4	dir1,dir2;
-	dir1.set				(direction.x,0,direction.z,0).mul(swing_current.amp1*(.2f + .8f*strength));
-	dir2.set				(direction.x*.8f - direction.z*.6f,0,direction.z*.8f + direction.x*.6f,0).mul(swing_current.amp2*(.2f + .8f*strength));
+	waves[0].wind.set		(direction.x,0,direction.z,0).mul(swing_current.amp1*(.2f + .8f*strength));
+	waves[1].wind.set		(direction.x*.8f - direction.z*.6f,0,direction.z*.8f + direction.x*.6f,0).mul(swing_current.amp2*(.2f + .8f*strength));
+	waves[0].wave.set		(1.f/5.f,		1.f/7.f,	1.f/3.f,	m_time_pos).div(PI_MUL_2);
+	waves[1].wave.set		(1.f/3.f,		1.f/7.f,	1.f/5.f,	m_time_pos).div(PI_MUL_2);
+}
+
+void CDetailManager::hw_GetTufts(u32 var_id, u32 object_id, xr_vector<STuft>& tufts)
+{
+	xr_vector<SlotItemVec*>&	slots	= m_visibles[var_id][object_id];
+	for (u32 i=0; i<slots.size(); ++i)
+	{
+		const SlotItemVec&	items	= *slots[i];
+		// all that grows in this slot leans the same way: it is two metres wide, a gust much more
+		Fvector2		lean		= { 0.f, 0.f };
+		if (var_id!=0 && !items.empty())
+			lean					= g_pGamePersistent->Environment().eff_Wind->GetLean(items[0]->mRotY.c, .5f);
+		for (u32 k=0; k<items.size(); ++k)
+		{
+			const SlotItem&	item	= *items[k];
+			const float		scale	= item.scale_calculated;
+			const Fmatrix&	M		= item.mRotY;
+			STuft			tuft;
+			tuft.to_world[0].set	((M._11 + lean.x*M._12)*scale,	(M._21 + lean.x*M._22)*scale,	(M._31 + lean.x*M._32)*scale,	M._41	);
+			tuft.to_world[1].set	(M._12*scale,	M._22*scale,	M._32*scale,	M._42	);
+			tuft.to_world[2].set	((M._13 + lean.y*M._12)*scale,	(M._23 + lean.y*M._22)*scale,	(M._33 + lean.y*M._32)*scale,	M._43	);
+			tuft.light.set			(item.c_sun,	item.c_sun,		item.c_sun,		item.c_hemi	);
+			tufts.push_back			(tuft);
+		}
+	}
+	slots.clear_not_free		();
+}
+
+void CDetailManager::hw_Render()
+{
+	SWave		waves[2];
+	hw_GetWaves				(waves);
 
 	// Setup geometry and DMA
 	RCache.set_Geometry		(hw_Geom);
 
-	// Wave0
 	float		scale			=	1.f/float(quant);
-	Fvector4	wave;
 	Fvector4	consts;
 	consts.set				(scale,		scale,		ps_r__Detail_l_aniso,	ps_r__Detail_l_ambient);
-	//wave.set				(1.f/5.f,		1.f/7.f,	1.f/3.f,	Device.fTimeGlobal*swing_current.speed);
-	wave.set				(1.f/5.f,		1.f/7.f,	1.f/3.f,	m_time_pos);
-	//RCache.set_c			(&*hwc_consts,	scale,		scale,		ps_r__Detail_l_aniso,	ps_r__Detail_l_ambient);				// consts
-	//RCache.set_c			(&*hwc_wave,	wave.div(PI_MUL_2));	// wave
-	//RCache.set_c			(&*hwc_wind,	dir1);																					// wind-dir
-	//hw_Render_dump			(&*hwc_array,	1, 0, c_hdr );
-	hw_Render_dump(consts, wave.div(PI_MUL_2), dir1, 1, 0);
-
-	// Wave1
-	//wave.set				(1.f/3.f,		1.f/7.f,	1.f/5.f,	Device.fTimeGlobal*swing_current.speed);
-	wave.set				(1.f/3.f,		1.f/7.f,	1.f/5.f,	m_time_pos);
-	//RCache.set_c			(&*hwc_wave,	wave.div(PI_MUL_2));	// wave
-	//RCache.set_c			(&*hwc_wind,	dir2);																					// wind-dir
-	//hw_Render_dump			(&*hwc_array,	2, 0, c_hdr );
-	hw_Render_dump(consts, wave.div(PI_MUL_2), dir2, 2, 0);
+	hw_Render_dump			(consts, waves[0].wave, waves[0].wind, 1, 0);
+	hw_Render_dump			(consts, waves[1].wave, waves[1].wind, 2, 0);
 
 	// Still
 	consts.set				(scale,		scale,		scale,				1.f);
-	//RCache.set_c			(&*hwc_s_consts,scale,		scale,		scale,				1.f);
-	//RCache.set_c			(&*hwc_s_xform,	Device.mFullTransform);
-	//hw_Render_dump			(&*hwc_s_array,	0, 1, c_hdr );
-	hw_Render_dump(consts, wave.div(PI_MUL_2), dir2, 0, 1);
+	hw_Render_dump			(consts, waves[1].wave, waves[1].wind, 0, 1);
 }
 
 void CDetailManager::hw_Render_dump(const Fvector4 &consts, const Fvector4 &wave, const Fvector4 &wind, u32 var_id, u32 lod_id)
@@ -110,125 +126,42 @@ void CDetailManager::hw_Render_dump(const Fvector4 &consts, const Fvector4 &wave
 	// Matrices and offsets
 	u32		vOffset	=	0;
 	u32		iOffset	=	0;
-
-	vis_list& list	=	m_visibles	[var_id];
-
-	CEnvDescriptor&	desc	= *g_pGamePersistent->Environment().CurrentEnv;
-	Fvector					c_sun,c_ambient,c_hemi;
-	c_sun.set				(desc.sun_color.x,	desc.sun_color.y,	desc.sun_color.z);	c_sun.mul(.5f);
-	c_ambient.set			(desc.ambient.x,	desc.ambient.y,		desc.ambient.z);
-	c_hemi.set				(desc.hemi_color.x, desc.hemi_color.y,	desc.hemi_color.z);
+	xr_vector<STuft>	tufts;
 
 	// Iterate
 	for (u32 O=0; O<objects.size(); O++)
 	{
 		CDetail&	Object				= *objects	[O];
-		xr_vector <SlotItemVec* >& vis	= list		[O];
-		if (!vis.empty())
+		tufts.clear_not_free			();
+		hw_GetTufts						(var_id, O, tufts);
+		for ( u32 iPass=0; !tufts.empty() && iPass<Object.shader->E[lod_id]->passes.size(); ++iPass)
 		{
-			for ( u32 iPass=0; iPass<Object.shader->E[lod_id]->passes.size(); ++iPass)
+			// Setup matrices + colors (and flush it as necessary)
+			RCache.set_Element				(Object.shader->E[lod_id], iPass);
+			RImplementation.apply_lmaterial	();
+
+			//	This could be cached in the corresponding consatant buffer
+			//	as it is done for DX9
+			RCache.set_c(strConsts, consts);
+			RCache.set_c(strWave, wave);
+			RCache.set_c(strDir2D, wind);
+			RCache.set_c(strXForm, Device.mFullTransform);
+
+			for (u32 first=0; first<tufts.size(); first+=hw_BatchSize)
 			{
-				// Setup matrices + colors (and flush it as necessary)
-				//RCache.set_Element				(Object.shader->E[lod_id]);
-				RCache.set_Element				(Object.shader->E[lod_id], iPass);
-				RImplementation.apply_lmaterial	();
-
-				//	This could be cached in the corresponding consatant buffer
-				//	as it is done for DX9
-				RCache.set_c(strConsts, consts);
-				RCache.set_c(strWave, wave);
-				RCache.set_c(strDir2D, wind);
-				RCache.set_c(strXForm, Device.mFullTransform);
-
-				//ref_constant constArray = RCache.get_c(strArray);
-				//VERIFY(constArray);
-
-				//u32			c_base				= x_array->vs.index;
-				//Fvector4*	c_storage			= RCache.get_ConstantCache_Vertex().get_array_f().access(c_base);
-				Fvector4*	c_storage=0;
+				const u32	dwBatch			= _min(hw_BatchSize, u32(tufts.size())-first);
 				//	Map constants to memory directly
-				{
-					void*	pVData;
-					RCache.get_ConstantDirect( strArray, 
-						hw_BatchSize*sizeof(Fvector4)*4,
-						&pVData, 0, 0);
-					c_storage = (Fvector4*) pVData;
-				}
-				VERIFY(c_storage);
+				void*		pVData;
+				RCache.get_ConstantDirect	(strArray, hw_BatchSize*sizeof(STuft), &pVData, 0, 0);
+				VERIFY						(pVData);
+				CopyMemory					(pVData, &tufts[first], dwBatch*sizeof(STuft));
 
-				u32 dwBatch	= 0;
-
-				xr_vector <SlotItemVec* >::iterator _vI = vis.begin();
-				xr_vector <SlotItemVec* >::iterator _vE = vis.end();
-				for (; _vI!=_vE; _vI++){
-					SlotItemVec*	items		= *_vI;
-					SlotItemVecIt _iI			= items->begin();
-					SlotItemVecIt _iE			= items->end();
-					// all that grows in this slot leans the same way: it is two metres wide, a gust much more
-					Fvector2		lean		= { 0.f, 0.f };
-					if (var_id!=0 && _iI!=_iE)
-						lean					= g_pGamePersistent->Environment().eff_Wind->GetLean((*_iI)->mRotY.c, .5f);
-					for (; _iI!=_iE; _iI++){
-						SlotItem&	Instance	= **_iI;
-						u32			base		= dwBatch*4;
-
-						// Build matrix ( 3x4 matrix, last row - color )
-						float		scale		= Instance.scale_calculated;
-						Fmatrix&	M			= Instance.mRotY;
-						c_storage[base+0].set	((M._11 + lean.x*M._12)*scale,	(M._21 + lean.x*M._22)*scale,	(M._31 + lean.x*M._32)*scale,	M._41	);
-						c_storage[base+1].set	(M._12*scale,	M._22*scale,	M._32*scale,	M._42	);
-						c_storage[base+2].set	((M._13 + lean.y*M._12)*scale,	(M._23 + lean.y*M._22)*scale,	(M._33 + lean.y*M._32)*scale,	M._43	);
-						//RCache.set_ca(&*constArray, base+0, M._11*scale,	M._21*scale,	M._31*scale,	M._41	);
-						//RCache.set_ca(&*constArray, base+1, M._12*scale,	M._22*scale,	M._32*scale,	M._42	);
-						//RCache.set_ca(&*constArray, base+2, M._13*scale,	M._23*scale,	M._33*scale,	M._43	);
-
-						// Build color
-						// R2 only needs hemisphere
-						float		h			= Instance.c_hemi;
-						float		s			= Instance.c_sun;
-						c_storage[base+3].set	(s,				s,				s,				h		);
-						//RCache.set_ca(&*constArray, base+3, s,				s,				s,				h		);
-						dwBatch	++;
-						if (dwBatch == hw_BatchSize)	{
-							// flush
-							Device.Statistic->RenderDUMP_DT_Count					+=	dwBatch;
-							u32 dwCNT_verts			= dwBatch * Object.number_vertices;
-							u32 dwCNT_prims			= (dwBatch * Object.number_indices)/3;
-							//RCache.get_ConstantCache_Vertex().b_dirty				=	TRUE;
-							//RCache.get_ConstantCache_Vertex().get_array_f().dirty	(c_base,c_base+dwBatch*4);
-							RCache.Render			(D3DPT_TRIANGLELIST,vOffset, 0, dwCNT_verts,iOffset,dwCNT_prims);
-							RCache.stat.r.s_details.add	(dwCNT_verts);
-
-							// restart
-							dwBatch					= 0;
-
-							//	Remap constants to memory directly (just in case anything goes wrong)
-							{
-								void*	pVData;
-								RCache.get_ConstantDirect( strArray, 
-									hw_BatchSize*sizeof(Fvector4)*4,
-									&pVData, 0, 0);
-								c_storage = (Fvector4*) pVData;
-							}
-							VERIFY(c_storage);
-						}
-					}
-				}
-				// flush if nessecary
-				if (dwBatch)
-				{
-					Device.Statistic->RenderDUMP_DT_Count	+= dwBatch;
-					u32 dwCNT_verts			= dwBatch * Object.number_vertices;
-					u32 dwCNT_prims			= (dwBatch * Object.number_indices)/3;
-					//RCache.get_ConstantCache_Vertex().b_dirty				=	TRUE;
-					//RCache.get_ConstantCache_Vertex().get_array_f().dirty	(c_base,c_base+dwBatch*4);
-					RCache.Render				(D3DPT_TRIANGLELIST,vOffset,0,dwCNT_verts,iOffset,dwCNT_prims);
-					RCache.stat.r.s_details.add	(dwCNT_verts);
-				}
-
+				Device.Statistic->RenderDUMP_DT_Count	+= dwBatch;
+				u32 dwCNT_verts				= dwBatch * Object.number_vertices;
+				u32 dwCNT_prims				= (dwBatch * Object.number_indices)/3;
+				RCache.Render				(D3DPT_TRIANGLELIST,vOffset,0,dwCNT_verts,iOffset,dwCNT_prims);
+				RCache.stat.r.s_details.add	(dwCNT_verts);
 			}
-			// Clean up
-			vis.clear_not_free			();
 		}
 		vOffset		+=	hw_BatchSize * Object.number_vertices;
 		iOffset		+=	hw_BatchSize * Object.number_indices;

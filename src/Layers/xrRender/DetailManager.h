@@ -143,6 +143,20 @@ public:
 	void							hw_Unload		();
 	void							hw_Render		();
 	void							hw_Render_dump	(const Fvector4 &consts, const Fvector4 &wave, const Fvector4 &wind, u32 var_id, u32 lod_id);
+	struct STuft
+	{
+		Fvector4					to_world[3];		// rows
+		Fvector4					light;				// of the sun, and of the sky in w
+	};
+	struct SWave
+	{
+		Fvector4					wave;				// how it goes through the world, and when it is
+		Fvector4					wind;				// how far it takes the blades
+	};
+	// What can be seen of one kind of grass in this frame, behind those that are there already; it is taken out of m_visibles.
+	void							hw_GetTufts		(u32 var_id, u32 object_id, xr_vector<STuft>& tufts);
+	// For the tufts of m_visibles[1] and [2].
+	void							hw_GetWaves		(SWave (&waves)[2]);
 
 public:
 	// get unpacked slot

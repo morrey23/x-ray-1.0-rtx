@@ -1,7 +1,15 @@
 // DX12: a corner of the level, as deffer_base_bump.vs and deffer_base_flat.vs have it. TREE, TREE_HOLES: of a tree, as deffer_tree_*.vs.
+// GRASS: of a tuft, as deffer_detail_*_flat.vs.
 #include "r5\deferred.h"
 
 ByteAddressBuffer	corners		: register(t0);
+
+struct tuft						// CDetailManager::STuft
+{
+	float4	to_world[3];
+	float4	light;
+};
+StructuredBuffer<tuft>	tufts	: register(t1);
 
 float4 unpack_color(uint color)		// D3DCOLOR
 {
@@ -14,11 +22,35 @@ float2 load_place(uint at)			// two signed shorts
 	return float2(int(both << 16) >> 16, int(both) >> 16);
 }
 
+float calc_cyclic(float x)		// common_functions.h
+{
+	const float moment	= frac(x) * sqrt(2.0) - sqrt(0.5);
+	return moment * moment * 4 - 1;
+}
+
 [RootSignature(ROOT)]
-surface_point main(uint number : SV_VertexID)
+surface_point main(uint number : SV_VertexID, uint copy : SV_InstanceID)
 {
 	const uint at		= first + number * stride;
 	float3 p			= asfloat(corners.Load3(at));
+#ifdef GRASS
+	const tuft t		= tufts[first_tuft + copy];
+	const float3 blade	= asfloat(corners.Load3(at + place_offset));		// the texture, and how high it is on it
+	p	= float3(dot(t.to_world[0], float4(p, 1)), dot(t.to_world[1], float4(p, 1)), dot(t.to_world[2], float4(p, 1)));
+	const float3 root	= float3(t.to_world[0].w, t.to_world[1].w, t.to_world[2].w);
+	if (mode & SWAYS)
+		p.xz	+= tuft_wind * (p.y - root.y) * calc_cyclic(tuft_wave.w + dot(p, tuft_wave.xyz)) * blade.z;
+	const float3 n		= mul((float3x3)m_view, normalize(p - root + float3(0, 0.75, 0)));		// a tuft is lit as a hill is
+	surface_point o;
+	o.place			= blade.xy;
+	o.light_place	= 0;
+	o.to_eye		= float4(mul(m_view, float4(p, 1)).xyz, t.light.w);
+	o.right			= float3(0, 0, n.x);
+	o.up			= float3(0, 0, n.y);
+	o.ahead			= float3(0, 0, n.z);
+	o.position		= mul(m_view_project, float4(p, 1));
+	return o;
+#else
 	const uint3 colors	= corners.Load3(at + 12);
 	const float4 normal	= unpack_color(colors.x), tangent = unpack_color(colors.y), binormal = unpack_color(colors.z);
 	surface_point o;
@@ -28,9 +60,8 @@ surface_point main(uint number : SV_VertexID)
 	if (mode & SWAYS)
 	{
 		// the leaves tremble, all of the tree leans
-		const float moment	= frac(wave.w + dot(p, wave.xyz)) * sqrt(2.0) - sqrt(0.5);	// calc_cyclic
 		const float above	= max(p.y - ground, 0);
-		p.xz	+= wind * (moment * moment * 4 - 1) * above * load_place(at + place_offset + 4).x * QUANT + lean * above;
+		p.xz	+= wind * calc_cyclic(wave.w + dot(p, wave.xyz)) * above * load_place(at + place_offset + 4).x * QUANT + lean * above;
 	}
 	o.place			= load_place(at + place_offset) * QUANT;
 	const float sky	= normal.w * hemi.x + hemi.y;
@@ -49,4 +80,5 @@ surface_point main(uint number : SV_VertexID)
 	o.up			= to_view[1];
 	o.ahead			= to_view[2];
 	return o;
+#endif
 }

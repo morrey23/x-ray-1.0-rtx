@@ -236,11 +236,11 @@ bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BL
 	return				DoCreatePass(name, variant, pipeline, root, pass);
 }
 
-bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const DXGI_FORMAT* formats, u32 count, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
+bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const DXGI_FORMAT* formats, u32 count, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, D3D12_CULL_MODE cull)
 {
 	VERIFY				(count <= MAX_TARGETS);
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC	pipeline = {};
-	pipeline.RasterizerState.CullMode	= D3D12_CULL_MODE_BACK;
+	pipeline.RasterizerState.CullMode	= cull;
 	pipeline.NumRenderTargets	= count;
 	for (u32 i = 0; i < count; ++i)
 		pipeline.RTVFormats[i]	= formats[i];

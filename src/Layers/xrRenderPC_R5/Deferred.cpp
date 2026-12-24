@@ -30,6 +30,23 @@ struct CDeferred::STree
 	Fvector				unused;
 };
 
+// tufts in deferred.h
+struct CDeferred::STufts
+{
+	Fvector4			wave;
+	Fvector2			wind;
+	u32					first;
+	u32					unused;
+};
+
+// A corner of a tuft, as deferred.vs reads it.
+struct CDeferred::SBlade
+{
+	Fvector				P;
+	Fvector2			place;
+	float				height;		// from 0 at the ground to 1
+};
+
 enum					{ BUMP = 1, DETAIL = 2, DETAIL_BUMP = 4, LIGHT_MAP = 8, PARALLAX = 16, SWAYS = 32, RELIEF = 64 };	// mode of SDraw
 
 CDeferred::CDeferred()
@@ -48,6 +65,7 @@ void CDeferred::Create()
 		&& HW12.CreatePass("deferred", "HOLES", formats, 3, m_root, m_passes[PASS_HOLES])
 		&& HW12.CreatePass("deferred", "TREE", formats, 3, m_root, m_passes[PASS_TREE])
 		&& HW12.CreatePass("deferred", "TREE_HOLES", formats, 3, m_root, m_passes[PASS_TREE_HOLES])
+		&& HW12.CreatePass("deferred", "GRASS", formats, 3, m_root, m_passes[PASS_GRASS], D3D12_CULL_MODE_NONE)
 		&& SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
 	CHECK_OR_EXIT		(created, "DirectX 12 could not prepare the surfaces of the level, see the log.");
 }
@@ -223,10 +241,10 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	draw.material		= (about.GetMaterial(base) + .5f) / 4.f;		// CRender::apply_lmaterial
 	draw.detail_scale	= draw.mode & DETAIL ? about.GetDetailScale(base) : 1.f;
 	const LPCSTR		corners		= *pass.vs->cName;
-	const bool			is_tree		= !strncmp(corners, "deffer_tree_", 12), has_holes = !!strstr(name, "_aref");
+	const bool			is_tree		= !strncmp(corners, "deffer_tree_", 12), is_grass = !strncmp(corners, "deffer_detail_", 14), has_holes = !!strstr(name, "_aref");
 	if (is_tree && strncmp(corners, "deffer_tree_s_", 14))
 		draw.mode		|= SWAYS;
-	look.pass			= is_ground ? PASS_GROUND : is_tree ? (has_holes ? PASS_TREE_HOLES : PASS_TREE) : has_holes ? PASS_HOLES : PASS_SOLID;
+	look.pass			= is_ground ? PASS_GROUND : is_grass ? PASS_GRASS : is_tree ? (has_holes ? PASS_TREE_HOLES : PASS_TREE) : has_holes ? PASS_HOLES : PASS_SOLID;
 	return				true;
 }
 
@@ -253,7 +271,7 @@ void CDeferred::LoadMesh(const dxRender_Visual* visual)
 		return;
 	for (u32 i = 0; i < 2; ++i) {
 		SDraw&			draw		= mesh.looks[i].draw;
-		if ((draw.mode & LIGHT_MAP && !places[1]) || (tree != NULL) != (mesh.looks[i].pass == PASS_TREE || mesh.looks[i].pass == PASS_TREE_HOLES))
+		if ((draw.mode & LIGHT_MAP && !places[1]) || (tree != NULL) != (mesh.looks[i].pass == PASS_TREE || mesh.looks[i].pass == PASS_TREE_HOLES) || mesh.looks[i].pass == PASS_GRASS)
 			return;
 		draw.first		= triangles.first_vertex * triangles.stride;
 		draw.stride		= triangles.stride;
@@ -269,10 +287,48 @@ void CDeferred::LoadMesh(const dxRender_Visual* visual)
 	m_meshes[visual]	= mesh;
 }
 
+void CDeferred::LoadGrass()
+{
+	const CDetailManager&	details	= *RImplementation.Details;
+	xr_vector<SBlade>	blades;
+	xr_vector<u16>		indices;
+	m_grass.resize		(details.objects.size());
+	HW12.BeginPass		();
+	for (u32 i = 0; i < m_grass.size(); ++i) {
+		const CDetail&	kind		= *details.objects[i];
+		SGrass&			grass		= m_grass[i];
+		if (!FindLook(kind.shader->E[SE_R2_NORMAL_HQ]._get(), grass.look) || grass.look.pass != PASS_GRASS || grass.look.draw.mode) {
+			grass.look.pass	= PASSES;
+			continue;
+		}
+		grass.look.draw.first	= blades.size() * sizeof(SBlade);
+		grass.look.draw.stride	= sizeof(SBlade);
+		grass.look.draw.place_offset	= offsetof(SBlade, place);
+		grass.first		= indices.size();
+		grass.count		= kind.number_indices;
+		for (u32 k = 0; k < kind.number_vertices; ++k) {
+			SBlade		blade;
+			blade.P		= kind.vertices[k].P;
+			blade.place.set	(kind.vertices[k].u, kind.vertices[k].v);
+			blade.height	= blade.P.y / (kind.bv_bb.max.y - kind.bv_bb.min.y);
+			blades.push_back	(blade);
+		}
+		indices.insert	(indices.end(), kind.indices, kind.indices + kind.number_indices);
+	}
+	HW12.EndPass		();
+	if (blades.empty())
+		m_grass.clear	();
+	else {
+		AddVertices		(&blades.front(), blades.size() * sizeof(SBlade));
+		AddIndices		(&indices.front(), indices.size() * sizeof(u16));
+	}
+}
+
 void CDeferred::Load()
 {
 	CTimer				timer;
 	timer.Start			();
+	LoadGrass			();
 	HW12.BeginPass		();
 	for (u32 i = 0; i < RImplementation.Visuals.size(); ++i)
 		LoadMesh		(RImplementation.Visuals[i]);
@@ -288,7 +344,7 @@ void CDeferred::Load()
 	u32					deep		= 0;
 	for (xr_map<const dxRender_Visual*, SMesh>::const_iterator i = m_meshes.begin(); i != m_meshes.end(); ++i)
 		deep			+= i->second.looks[0].draw.mode & RELIEF ? 1 : 0;
-	Msg					("* DX12: %d meshes of the level out of %d, %d with a relief, %d textures, %d MB, in %d ms", m_meshes.size(), RImplementation.Visuals.size(), deep, m_pictures.size(), u32(size >> 20), timer.GetElapsed_ms());
+	Msg					("* DX12: %d meshes of the level out of %d, %d with a relief, %d kinds of grass, %d textures, %d MB, in %d ms", m_meshes.size(), RImplementation.Visuals.size(), deep, m_grass.size(), m_pictures.size(), u32(size >> 20), timer.GetElapsed_ms());
 }
 
 void CDeferred::Unload()
@@ -297,6 +353,7 @@ void CDeferred::Unload()
 		HW12.WaitIdle	();
 	m_batches.clear		();
 	m_meshes.clear		();
+	m_grass.clear		();
 	m_textures.clear	();
 	m_pictures.clear	();
 	m_heights.clear		();
@@ -394,9 +451,66 @@ bool CDeferred::Draw()
 		}
 		HW12.pList->DrawIndexedInstanced	(batch.count, 1, batch.first, 0, 0);
 	}
+	DrawGrass			();
 	HW12.pList->ResourceBarrier	(3, after);
 	HW12.EndTime		();
 	return				true;
+}
+
+// The list and the bindings of Draw are open. What is not taken here CDetailManager::Render still finds.
+void CDeferred::DrawGrass()
+{
+	struct SPart
+	{
+		u32				kind;
+		u32				wave;		// 0 stands still, as CDetailManager::m_visibles
+		u32				first;
+		u32				count;
+	};
+	if (m_grass.empty() || !psDeviceFlags.is(rsDetails))
+		return;
+	CDetailManager&		details		= *RImplementation.Details;
+	details.MT_SYNC		();
+	xr_vector<SPart>	parts;
+	m_tufts.clear		();
+	for (u32 wave = 0; wave < 3; ++wave)
+		for (u32 i = 0; i < m_grass.size(); ++i) {
+			SPart		part		= { i, wave, m_tufts.size(), 0 };
+			if (m_grass[i].look.pass == PASSES)
+				continue;
+			details.hw_GetTufts	(wave, i, m_tufts);
+			part.count	= m_tufts.size() - part.first;
+			if (part.count)
+				parts.push_back	(part);
+		}
+	ComPtr<ID3D12Resource>&	upload	= m_tufts_upload[HW12.GetFrame()];
+	if (parts.empty() || !HW12.FillUpload(&m_tufts.front(), m_tufts.size() * sizeof(m_tufts[0]), HW12.GetTemporary(), upload))
+		return;
+
+	CDetailManager::SWave	waves	[2];
+	details.hw_GetWaves	(waves);
+	ID3D12Resource*		indices		= m_indices.back().Get();
+	const D3D12_INDEX_BUFFER_VIEW	view	= { indices->GetGPUVirtualAddress(), UINT(indices->GetDesc().Width), DXGI_FORMAT_R16_UINT };
+	HW12.pList->SetPipelineState	(m_passes[PASS_GRASS].Get());
+	HW12.pList->IASetIndexBuffer	(&view);
+	HW12.pList->SetGraphicsRootShaderResourceView	(2, m_vertices.back()->GetGPUVirtualAddress());
+	HW12.pList->SetGraphicsRootShaderResourceView	(5, upload->GetGPUVirtualAddress());
+	for (u32 i = 0; i < parts.size(); ++i) {
+		const SPart&	part		= parts[i];
+		const SGrass&	grass		= m_grass[part.kind];
+		SDraw			draw		= grass.look.draw;
+		STufts			tufts		= {};
+		if (part.wave) {
+			const CDetailManager::SWave&	wave	= waves[part.wave - 1];
+			draw.mode	= SWAYS;
+			tufts.wave	= wave.wave;
+			tufts.wind.set	(wave.wind.x, wave.wind.z);
+		}
+		tufts.first		= part.first;
+		HW12.pList->SetGraphicsRoot32BitConstants	(0, sizeof(draw) / 4, &draw, 0);
+		HW12.pList->SetGraphicsRoot32BitConstants	(4, sizeof(tufts) / 4, &tufts, 0);
+		HW12.pList->DrawIndexedInstanced	(grass.count, part.count, grass.first, 0, 0);
+	}
 }
 
 void CDeferred::Fill()

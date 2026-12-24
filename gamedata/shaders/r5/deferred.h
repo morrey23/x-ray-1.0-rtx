@@ -1,7 +1,7 @@
 // What the shaders of CDeferred share: the bindings and what goes from the corners to the pixels.
 #define ROOT "RootConstants(num32BitConstants=24, b0), CBV(b1), SRV(t0, visibility=SHADER_VISIBILITY_VERTEX), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
-	"RootConstants(num32BitConstants=20, b2, visibility=SHADER_VISIBILITY_VERTEX), " \
+	"RootConstants(num32BitConstants=20, b2, visibility=SHADER_VISIBILITY_VERTEX), SRV(t1, visibility=SHADER_VISIBILITY_VERTEX), " \
 	"StaticSampler(s0, filter=FILTER_ANISOTROPIC, maxAnisotropy=16), " \
 	"StaticSampler(s1, filter=FILTER_MIN_MAG_MIP_LINEAR, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP)"
 
@@ -31,7 +31,7 @@ static const uint	DETAIL_BUMP	= 4;
 static const uint	LIGHT_MAP	= 8;	// it tells how much of the sky there is, not the corners
 static const uint	PARALLAX	= 16;	// near: what is higher hides what lies behind it
 static const uint	RELIEF		= 64;	// near: its heights are drawn, not only the light on them
-static const uint	SWAYS		= 32;	// a tree, and not a car or a stone that is kept as one
+static const uint	SWAYS		= 32;	// a tree, and not a car or a stone that is kept as one; grass near the eye
 
 cbuffer frame : register(b1)	// CDeferred::SParams
 {
@@ -45,6 +45,14 @@ cbuffer frame : register(b1)	// CDeferred::SParams
 	float2		wind;			// how far they go
 };
 
+#ifdef GRASS
+cbuffer tufts : register(b2)	// CDeferred::STufts
+{
+	float4	tuft_wave;			// as wave and wind of the leaves
+	float2	tuft_wind;
+	uint	first_tuft;
+};
+#else
 cbuffer tree : register(b2)		// CDeferred::STree
 {
 	float4	to_world[3];		// rows
@@ -53,6 +61,7 @@ cbuffer tree : register(b2)		// CDeferred::STree
 	float	ground;
 	float3	unused2;
 };
+#endif
 
 Texture2D<float4>	textures[]	: register(t0, space1);
 SamplerState	smooth_wrap		: register(s0);
