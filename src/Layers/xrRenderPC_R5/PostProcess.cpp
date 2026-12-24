@@ -3,14 +3,6 @@
 
 #include <DirectXTex.h>
 
-// built from the .hlsl files beside this one
-#include "post_bright.h"
-#include "post_blur.h"
-#include "post_blur_down.h"
-#include "post_adapt.h"
-#include "post_adapt_last.h"
-#include "post_mix.h"
-
 // Two bells over each other, the wide one and a narrow one: 1 to 7 steps away from the middle, and the middle itself.
 static void GetWeights(float radius, float sum, Fvector4& near_steps, Fvector4& far_steps)
 {
@@ -49,21 +41,13 @@ void CPostProcess::Destroy()
 
 bool CPostProcess::CreatePasses()
 {
-	CHECK_DX12			(HW12.pDevice->CreateRootSignature(0, g_post_mix, sizeof(g_post_mix), IID_PPV_ARGS(&m_root)));
-	const D3D12_SHADER_BYTECODE	shaders[PASSES] = {
-		{ g_post_bright,		sizeof(g_post_bright) },
-		{ g_post_blur,			sizeof(g_post_blur) },
-		{ g_post_blur_down,		sizeof(g_post_blur_down) },
-		{ g_post_adapt,			sizeof(g_post_adapt) },
-		{ g_post_adapt_last,	sizeof(g_post_adapt_last) },
-		{ g_post_mix,			sizeof(g_post_mix) },
-	};
-	for (u32 i = 0; i < PASSES; ++i) {
-		D3D12_COMPUTE_PIPELINE_STATE_DESC	pipeline = {};
-		pipeline.pRootSignature	= m_root.Get();
-		pipeline.CS		= shaders[i];
-		CHECK_DX12		(HW12.pDevice->CreateComputePipelineState(&pipeline, IID_PPV_ARGS(&m_passes[i])));
-	}
+	const struct {
+		LPCSTR			name;
+		LPCSTR			variant;
+	}					passes[PASSES]	= { { "post_bright" }, { "post_blur" }, { "post_blur", "DOWN" }, { "post_adapt" }, { "post_adapt", "LAST" }, { "post_mix" } };
+	for (u32 i = 0; i < PASSES; ++i)
+		if (!HW12.CreatePass(passes[i].name, passes[i].variant, m_root, m_passes[i]))
+			return		false;
 	const D3D12_DESCRIPTOR_HEAP_DESC	heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, READ + WRITTEN, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
 	CHECK_DX12			(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
 	return				true;
@@ -113,7 +97,7 @@ bool CPostProcess::LoadNoise()
 	return				created;
 }
 
-// In the order of ROOT in post.hlsli.
+// In the order of ROOT in post.h.
 void CPostProcess::CreateViews()
 {
 	ID3D12Resource*		read	[READ]		= { m_image.Get(), m_bright.Get(), m_distortion.Get(), m_position.Get(), m_noise.Get(), m_glow.Get(), m_glow_between.Get(), m_luminance.Get() };

@@ -24,9 +24,11 @@
 // the shaders of light are the same, only the shadow in them comes from the rays
 #define RAYS_SHADER(name)			name "_rays"
 #define RAYS_TEXTURE(C,name,rt)		C.r_dx10Texture(name,rt)
+#define SHADERS_CACHE				"shaders_cache\\r5\\"
 #else
 #define RAYS_SHADER(name)			name
 #define RAYS_TEXTURE(C,name,rt)
+#define SHADERS_CACHE				"shaders_cache\\r4\\"
 #endif
 
 #include "../../xrEngine/irenderable.h"
@@ -283,6 +285,16 @@ public:
 		LPCSTR                          pTarget,
 		DWORD                           Flags,
 		void*&							result);
+	// The code of a shader: from its file in SHADERS_CACHE, or compiled, if the text and all that it includes are not those of the file.
+	HRESULT							shader_load				(
+		LPCSTR							file_name,
+		LPCSTR							text,
+		u32								size,
+		D3D_SHADER_MACRO const*			defines,
+		LPCSTR							entry,
+		LPCSTR							target,
+		DWORD							flags,
+		ID3DBlob**						code);
 
 	// Information
 	virtual void					Statistics					(CGameFont* F);

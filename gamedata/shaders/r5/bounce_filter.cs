@@ -1,5 +1,5 @@
 // DX12: spreads the light over the surface. Several passes, each with steps twice as wide (layer), from b to a and back (BACK).
-#include "bounce.hlsli"
+#include "r5\bounce.h"
 
 #ifdef BACK
 #	define input	bounce_a

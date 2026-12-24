@@ -1,5 +1,5 @@
 // DX12: adds what is seen in a mirror to what was seen there in the last frames, as far as it still looks like that now.
-#include "bounce.hlsli"
+#include "r5\bounce.h"
 
 static const float	NEW	= 0.15;	// share of this frame
 

@@ -1,6 +1,6 @@
 // DX12: the light that comes to a surface from around. One ray to a random side: it brings the sky, or the colour of what it
 // hits, as the sun, a lamp and the sky light it there.
-#include "found.hlsli"
+#include "r5\found.h"
 
 static const float	BRIGHTEST	= 3;	// a rare ray that finds more would only make a spot
 static const float	BLURRED		= 4;	// level of the textures: the rays go to random places anyway

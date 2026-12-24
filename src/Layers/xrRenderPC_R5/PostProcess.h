@@ -6,7 +6,7 @@
 class CPostProcess
 {
 public:
-	// params in post.hlsli. CRenderTarget::phase_post knows what the game wants, the size and the weights are filled here.
+	// params in post.h. CRenderTarget::phase_post knows what the game wants, the size and the weights are filled here.
 	struct SParams
 	{
 		Fvector2				size;
@@ -45,7 +45,7 @@ private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
 	enum					{ PASS_BRIGHT, PASS_BLUR, PASS_BLUR_DOWN, PASS_ADAPT, PASS_ADAPT_LAST, PASS_MIX, PASSES };
-	enum					{ READ = 8, WRITTEN = 5 };	// descriptors, as in ROOT of post.hlsli
+	enum					{ READ = 8, WRITTEN = 5 };	// descriptors, as in ROOT of post.h
 
 	bool					CreatePasses		();
 	bool					CreateTargets		();

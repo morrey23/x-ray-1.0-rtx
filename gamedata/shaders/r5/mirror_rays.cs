@@ -1,6 +1,6 @@
 // DX12: what is seen in a surface that shines. One ray from every such pixel to where the eye looks after the reflection.
 // The share in alpha: up to 1 of a surface that shines or of water; from 1 to 2 of a puddle, 2 is all puddle.
-#include "found.hlsli"
+#include "r5\found.h"
 
 static const float	SHINES_FROM	= 0.12;	// gloss: below the surface is dull and keeps the reflection of the sky from its shader
 static const float	SHINES_ALL	= 0.25;	// above all that is seen in it comes from the rays

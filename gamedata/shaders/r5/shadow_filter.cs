@@ -1,6 +1,6 @@
 // DX12: takes the grain out of a shadow. Two passes, across the penumbra and no wider, never over the edge of a surface.
 // The first pass is for all, the second one brings the shadow of the sun (SUN) or of a lamp (LIGHT) to its place.
-#include "rays.hlsli"
+#include "r5\rays.h"
 
 #if defined(SUN) || defined(LIGHT)
 #	define SECOND_PASS

@@ -9,24 +9,6 @@
 
 #include <DirectXTex.h>
 
-// built from the .hlsl files beside this one
-#include "copy_surface.h"
-#include "skinning.h"
-#include "sun_rays.h"
-#include "sun_rays_more.h"
-#include "light_rays.h"
-#include "light_rays_more.h"
-#include "filter.h"
-#include "filter_sun.h"
-#include "filter_light.h"
-#include "bounce_rays.h"
-#include "bounce_gather.h"
-#include "bounce_filter.h"
-#include "bounce_filter_back.h"
-#include "bounce_spread.h"
-#include "mirror_rays.h"
-#include "mirror_gather.h"
-
 #define r5_RT_ray_shadow	"$user$ray_shadow"
 #define r5_RT_ray_lights	"$user$ray_lights"
 #define r5_RT_ray_bounce	"$user$ray_bounce"
@@ -36,7 +18,7 @@ float					ps_r5_sun_size		= 0.27f;	// the real sun
 float					ps_r5_light_size	= 0.04f;	// a bulb
 float					ps_r5_bounce_lumscale	= 3.f;
 
-// params in rays.hlsli
+// params in rays.h
 struct CRayTracer::SRays
 {
 	Fmatrix				unproject;
@@ -52,7 +34,7 @@ struct CRayTracer::SRays
 	u32					extent	[2];
 };
 
-// bounce in bounce.hlsli
+// bounce in bounce.h
 struct CRayTracer::SBounce
 {
 	struct SLamp
@@ -105,7 +87,7 @@ static D3D12_RAYTRACING_GEOMETRY_DESC GetTriangles(D3D12_GPU_VIRTUAL_ADDRESS ver
 	return				mesh;
 }
 
-// Onto an octahedron and flat, two signed shorts: bounce_rays.hlsl unfolds it.
+// Onto an octahedron and flat, two signed shorts: bounce_rays.cs unfolds it.
 static u32 PackNormal(const Fvector& normal)
 {
 	const float			sum		= _abs(normal.x) + _abs(normal.y) + _abs(normal.z);
@@ -246,38 +228,32 @@ bool CRayTracer::CreatePasses()
 {
 	D3D12_DESCRIPTOR_HEAP_DESC	heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, DESCRIPTORS, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
 	CHECK_DX12			(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
-	CHECK_DX12			(HW12.pDevice->CreateRootSignature(0, g_sun_rays, sizeof(g_sun_rays), IID_PPV_ARGS(&m_root)));
-	const D3D12_SHADER_BYTECODE	shaders[PASSES] = {
-		{ g_sun_rays,		sizeof(g_sun_rays) },
-		{ g_sun_rays_more,	sizeof(g_sun_rays_more) },
-		{ g_light_rays,		sizeof(g_light_rays) },
-		{ g_light_rays_more,	sizeof(g_light_rays_more) },
-		{ g_filter,			sizeof(g_filter) },
-		{ g_filter_sun,		sizeof(g_filter_sun) },
-		{ g_filter_light,	sizeof(g_filter_light) },
-		{ g_bounce_rays,	sizeof(g_bounce_rays) },
-		{ g_bounce_gather,	sizeof(g_bounce_gather) },
-		{ g_bounce_filter,	sizeof(g_bounce_filter) },
-		{ g_bounce_filter_back,	sizeof(g_bounce_filter_back) },
-		{ g_bounce_spread,	sizeof(g_bounce_spread) },
-		{ g_mirror_rays,	sizeof(g_mirror_rays) },
-		{ g_mirror_gather,	sizeof(g_mirror_gather) },
+	const struct {
+		LPCSTR			name;
+		LPCSTR			variant;
+	}					passes[PASSES]	= {
+		{ "sun_rays" },			{ "sun_rays", "MORE" },
+		{ "light_rays" },		{ "light_rays", "MORE" },
+		{ "shadow_filter" },	{ "shadow_filter", "SUN" },		{ "shadow_filter", "LIGHT" },
+		{ "bounce_rays" },		{ "bounce_gather" },			{ "bounce_filter" },	{ "bounce_filter", "BACK" },	{ "bounce_spread" },
+		{ "mirror_rays" },		{ "mirror_gather" },
 	};
-	for (u32 i = 0; i < PASSES; ++i) {
-		D3D12_COMPUTE_PIPELINE_STATE_DESC	pipeline = {};
-		pipeline.pRootSignature	= m_root.Get();
-		pipeline.CS		= shaders[i];
-		CHECK_DX12		(HW12.pDevice->CreateComputePipelineState(&pipeline, IID_PPV_ARGS(&m_passes[i])));
-	}
+	for (u32 i = 0; i < PASSES; ++i)
+		if (!HW12.CreatePass(passes[i].name, passes[i].variant, m_root, m_passes[i]))
+			return		false;
+	if (!HW12.CreatePass("skinning", NULL, m_skinning_root, m_skinning))
+		return			false;
 
-	D3D12_COMPUTE_PIPELINE_STATE_DESC	skinning = {};
-	CHECK_DX12			(HW12.pDevice->CreateRootSignature(0, g_skinning, sizeof(g_skinning), IID_PPV_ARGS(&m_skinning_root)));
-	skinning.pRootSignature	= m_skinning_root.Get();
-	skinning.CS.pShaderBytecode	= g_skinning;
-	skinning.CS.BytecodeLength	= sizeof(g_skinning);
-	CHECK_DX12			(HW12.pDevice->CreateComputePipelineState(&skinning, IID_PPV_ARGS(&m_skinning)));
-
-	CHECK_DX12			(HW.pDevice->CreateComputeShader(g_copy_surface, sizeof(g_copy_surface), NULL, &m_copy_surfaces));
+	// this one is for DX11
+	string_path			file_name;
+	FS.update_path		(file_name, "$app_data_root$", SHADERS_CACHE "copy_surface.cs\\main");
+	IReader*			text		= FS.r_open("$game_shaders$", "r5\\copy_surface.cs");
+	CHECK_DX12			(text ? S_OK : E_FAIL);
+	ComPtr<ID3DBlob>	code;
+	const HRESULT		loaded		= RImplementation.shader_load(file_name, (LPCSTR)text->pointer(), text->length(), NULL, "main", "cs_5_0", 0, &code);
+	FS.r_close			(text);
+	CHECK_DX12			(loaded);
+	CHECK_DX12			(HW.pDevice->CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), NULL, &m_copy_surfaces));
 	const CD3D11_BUFFER_DESC	params	(sizeof(Fvector4) * 3, D3D11_BIND_CONSTANT_BUFFER);
 	CHECK_DX12			(HW.pDevice->CreateBuffer(&params, NULL, &m_copy_params));
 	return				true;
@@ -325,7 +301,7 @@ bool CRayTracer::CreateTargets()
 			return		false;
 	m_history_frame		= u32(-1);
 
-	// in the order of ROOT in rays.hlsli
+	// in the order of ROOT in rays.h
 	D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_descriptors->GetCPUDescriptorHandleForHeapStart();
 	const u32			step		= HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	ID3D12Resource*		read[3]		= { m_depth.Get(), m_between[0].Get(), m_between[1].Get() };

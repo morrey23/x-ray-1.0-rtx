@@ -1,5 +1,5 @@
 // What the passes of the reflected light share. They work on every second pixel both ways, only the last one brings it to all.
-#include "rays.hlsli"
+#include "r5\rays.h"
 
 struct lamp	// CRayTracer::SLamp
 {

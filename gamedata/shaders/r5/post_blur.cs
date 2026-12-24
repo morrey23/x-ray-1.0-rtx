@@ -1,5 +1,5 @@
 // DX12: blurs the glow along x, and with DOWN along y. As bloom_filter.ps: every sample lies between two pixels.
-#include "post.hlsli"
+#include "r5\post.h"
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]

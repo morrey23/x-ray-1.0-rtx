@@ -1,6 +1,6 @@
 // DX12: the finished picture. What combine_2_naa.ps and postprocess.ps did one after the other: the hot air that bends the
 // view, the focus, the glow, then the effects that the game lays over all of it.
-#include "post.hlsli"
+#include "r5\post.h"
 
 static const float	SKY	= 0.0001;	// a distance below it
 

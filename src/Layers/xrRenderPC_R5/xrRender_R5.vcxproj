@@ -76,7 +76,7 @@
     <ClCompile>
       <Optimization>Disabled</Optimization>
       <EnableFiberSafeOptimizations>true</EnableFiberSafeOptimizations>
-      <AdditionalIncludeDirectories>..\xrRenderPC_R4;$(IntDir);../../../sdk/include/stlport;../../../sdk/include/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\xrRenderPC_R4;../../../sdk/include/stlport;../../../sdk/include/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>MSAA_DX10_1;MSAA_SAMPLES=4;USE_MSAA;GBUFFER_OPTIMIZATION;WIN32;DEBUG;_WINDOWS;_USRDLL;XRRENDER_R4_EXPORTS;USE_DXR;_WIN32_WINNT=0x0A00;_SECURE_SCL=0;USE_DX11;USE_RESOURCE_DEBUGGER;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ExceptionHandling>Sync</ExceptionHandling>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
@@ -116,7 +116,7 @@
       <OmitFramePointers>true</OmitFramePointers>
       <EnableFiberSafeOptimizations>true</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>false</WholeProgramOptimization>
-      <AdditionalIncludeDirectories>..\xrRenderPC_R4;$(IntDir);.\;$(SolutionDir)engine;$(SolutionDir)sdk\include;$(SolutionDir)3rd party;$(DXSDK_DIR)Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\xrRenderPC_R4;.\;$(SolutionDir)engine;$(SolutionDir)sdk\include;$(SolutionDir)3rd party;$(DXSDK_DIR)Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>USE_DX11;WIN32;NDEBUG;_WINDOWS;_USRDLL;XRRENDER_R4_EXPORTS;USE_DXR;_WIN32_WINNT=0x0A00;_SECURE_SCL=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
       <ExceptionHandling />
@@ -161,7 +161,7 @@
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>false</OmitFramePointers>
       <EnableFiberSafeOptimizations>true</EnableFiberSafeOptimizations>
-      <AdditionalIncludeDirectories>..\xrRenderPC_R4;$(IntDir);C:\Program Files (x86)\Microsoft DirectX SDK (March 2009)\Include;../../../sdk/include/stlport;../../../sdk/include/;.;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\xrRenderPC_R4;C:\Program Files (x86)\Microsoft DirectX SDK (March 2009)\Include;../../../sdk/include/stlport;../../../sdk/include/;.;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>MIXED;WIN32;DEBUG;_WINDOWS;_USRDLL;XRRENDER_R4_EXPORTS;USE_DXR;_WIN32_WINNT=0x0A00;_SECURE_SCL=0;USE_DX11;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
@@ -578,106 +578,6 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\xrRenderPC_R4\xrRender_R4.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <CustomBuild Include="copy_surface.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\fxc.exe" /nologo /T cs_5_0 /E main /Vn g_copy_surface /Fh "$(IntDir)copy_surface.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)copy_surface.h</Outputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="skinning.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_skinning -Fh "$(IntDir)skinning.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)skinning.h</Outputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="sun_rays.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_sun_rays -Fh "$(IntDir)sun_rays.h" "%(FullPath)"
-"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D MORE -Vn g_sun_rays_more -Fh "$(IntDir)sun_rays_more.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)sun_rays.h;$(IntDir)sun_rays_more.h</Outputs>
-      <AdditionalInputs>rays.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="light_rays.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_light_rays -Fh "$(IntDir)light_rays.h" "%(FullPath)"
-"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D MORE -Vn g_light_rays_more -Fh "$(IntDir)light_rays_more.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)light_rays.h;$(IntDir)light_rays_more.h</Outputs>
-      <AdditionalInputs>rays.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="shadow_filter.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_filter -Fh "$(IntDir)filter.h" "%(FullPath)"
-"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D SUN -Vn g_filter_sun -Fh "$(IntDir)filter_sun.h" "%(FullPath)"
-"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D LIGHT -Vn g_filter_light -Fh "$(IntDir)filter_light.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)filter.h;$(IntDir)filter_sun.h;$(IntDir)filter_light.h</Outputs>
-      <AdditionalInputs>rays.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="bounce_rays.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_bounce_rays -Fh "$(IntDir)bounce_rays.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)bounce_rays.h</Outputs>
-      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="bounce_gather.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_bounce_gather -Fh "$(IntDir)bounce_gather.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)bounce_gather.h</Outputs>
-      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="bounce_filter.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_bounce_filter -Fh "$(IntDir)bounce_filter.h" "%(FullPath)"
-"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D BACK -Vn g_bounce_filter_back -Fh "$(IntDir)bounce_filter_back.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)bounce_filter.h;$(IntDir)bounce_filter_back.h</Outputs>
-      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="bounce_spread.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_bounce_spread -Fh "$(IntDir)bounce_spread.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)bounce_spread.h</Outputs>
-      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="mirror_rays.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_mirror_rays -Fh "$(IntDir)mirror_rays.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)mirror_rays.h</Outputs>
-      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="mirror_gather.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_mirror_gather -Fh "$(IntDir)mirror_gather.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)mirror_gather.h</Outputs>
-      <AdditionalInputs>rays.hlsli;bounce.hlsli;found.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="post_bright.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_post_bright -Fh "$(IntDir)post_bright.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)post_bright.h</Outputs>
-      <AdditionalInputs>post.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="post_blur.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_post_blur -Fh "$(IntDir)post_blur.h" "%(FullPath)"
-"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D DOWN -Vn g_post_blur_down -Fh "$(IntDir)post_blur_down.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)post_blur.h;$(IntDir)post_blur_down.h</Outputs>
-      <AdditionalInputs>post.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="post_adapt.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_post_adapt -Fh "$(IntDir)post_adapt.h" "%(FullPath)"
-"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -D LAST -Vn g_post_adapt_last -Fh "$(IntDir)post_adapt_last.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)post_adapt.h;$(IntDir)post_adapt_last.h</Outputs>
-      <AdditionalInputs>post.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <CustomBuild Include="post_mix.hlsl">
-      <Command>"$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxc.exe" -nologo -T cs_6_5 -E main -Vn g_post_mix -Fh "$(IntDir)post_mix.h" "%(FullPath)"</Command>
-      <Outputs>$(IntDir)post_mix.h</Outputs>
-      <AdditionalInputs>post.hlsli</AdditionalInputs>
-      <Message>%(Filename)%(Extension)</Message>
-    </CustomBuild>
-    <None Include="rays.hlsli" />
-    <None Include="found.hlsli" />
-    <None Include="bounce.hlsli" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

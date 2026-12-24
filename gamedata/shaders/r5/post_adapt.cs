@@ -1,6 +1,6 @@
 // DX12: the eye gets used to how bright the frame is. First the brightness of 8 by 8 parts of it, then with LAST the
 // exposure for the next frame. As bloom_luminance_1.ps to 3.
-#include "post.hlsli"
+#include "r5\post.h"
 
 #ifndef LAST
 [RootSignature(ROOT)]

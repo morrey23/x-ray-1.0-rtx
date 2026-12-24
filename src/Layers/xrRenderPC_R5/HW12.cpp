@@ -68,6 +68,7 @@ void CHW12::DestroyDevice()
 {
 	if (pDevice)
 		WaitIdle		();
+	m_compiler.Reset	();
 	m_times_read.Reset	();
 	m_times.Reset		();
 	m_context11.Reset	();
@@ -128,6 +129,64 @@ void CHW12::WaitIdle()
 
 //////////////////////////////////////////////////////////////////////////
 // The buffers and the textures
+
+HRESULT CHW12::CompileShader(ID3DBlob* text, LPCSTR entry, LPCSTR target, ID3DBlob** code, ID3DBlob** errors)
+{
+	if (!m_compiler) {
+		const HMODULE	library		= LoadLibraryA("dxcompiler.dll");
+		const DxcCreateInstanceProc	create	= library ? DxcCreateInstanceProc(GetProcAddress(library, "DxcCreateInstance")) : NULL;
+		if (!create) {
+			Msg			("! DX12: no dxcompiler.dll beside the game");
+			return		E_NOINTERFACE;
+		}
+		const HRESULT	created		= create(CLSID_DxcCompiler, IID_PPV_ARGS(&m_compiler));
+		if (FAILED(created))
+			return		created;
+	}
+
+	wchar_t				entry_wide	[64], target_wide[16];
+	mbstowcs_s			(NULL, entry_wide, entry, _TRUNCATE);
+	mbstowcs_s			(NULL, target_wide, target, _TRUNCATE);
+	LPCWSTR				arguments	[]	= { L"-E", entry_wide, L"-T", target_wide };
+	const DxcBuffer		source		= { text->GetBufferPointer(), text->GetBufferSize(), DXC_CP_ACP };
+	ComPtr<IDxcResult>	compiled;
+	HRESULT				result		= m_compiler->Compile(&source, arguments, 4, NULL, IID_PPV_ARGS(&compiled));
+	if (FAILED(result))
+		return			result;
+	compiled->GetStatus	(&result);
+	compiled->GetOutput	(DXC_OUT_ERRORS, IID_PPV_ARGS(errors), NULL);
+	if (SUCCEEDED(result))
+		result			= compiled->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(code), NULL);
+	return				result;
+}
+
+bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
+{
+	string_path			path, file_name;
+	sprintf_s			(path, "r5\\%s.cs", name);
+	IReader*			text		= FS.r_open("$game_shaders$", path);
+	if (!text) {
+		Msg				("! DX12: no shader %s", path);
+		return			false;
+	}
+	sprintf_s			(path, SHADERS_CACHE "%s.cs\\%s", name, variant ? variant : "main");
+	FS.update_path		(file_name, "$app_data_root$", path);
+
+	const D3D_SHADER_MACRO	defines[]	= { { variant, "1" }, { NULL, NULL } };
+	ComPtr<ID3DBlob>	code;
+	const HRESULT		loaded		= RImplementation.shader_load(file_name, (LPCSTR)text->pointer(), text->length(), defines, "main", "cs_6_5", 0, &code);
+	FS.r_close			(text);
+	CHECK_DX12			(loaded);
+
+	if (!root)
+		CHECK_DX12		(pDevice->CreateRootSignature(0, code->GetBufferPointer(), code->GetBufferSize(), IID_PPV_ARGS(&root)));
+	D3D12_COMPUTE_PIPELINE_STATE_DESC	pipeline = {};
+	pipeline.pRootSignature	= root.Get();
+	pipeline.CS.pShaderBytecode	= code->GetBufferPointer();
+	pipeline.CS.BytecodeLength	= code->GetBufferSize();
+	CHECK_DX12			(pDevice->CreateComputePipelineState(&pipeline, IID_PPV_ARGS(pass.ReleaseAndGetAddressOf())));
+	return				true;
+}
 
 bool CHW12::CreateBuffer(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, ComPtr<ID3D12Resource>& buffer)
 {

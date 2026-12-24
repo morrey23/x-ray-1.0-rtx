@@ -1,5 +1,5 @@
 // DX12: what is bright in the frame, small, for the glow. In alpha how much of it will glow. As bloom_build.ps.
-#include "post.hlsli"
+#include "r5\post.h"
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]

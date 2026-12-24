@@ -2,6 +2,7 @@
 
 #include <d3d11_4.h>
 #include <d3d12.h>
+#include <dxcapi.h>
 #include <wrl/client.h>
 
 namespace DirectX { struct Image; }
@@ -40,6 +41,12 @@ public:
 	// Sends the list off; DX11 goes on when it is done.
 	void					EndPass				();
 	void					WaitIdle			();
+
+	// As D3DCompile, for the models from 6.0 on that it does not know: by dxcompiler.dll.
+	HRESULT					CompileShader		(ID3DBlob* text, LPCSTR entry, LPCSTR target, ID3DBlob** code, ID3DBlob** errors);
+	// A pass by the compute shader name.cs of gamedata\shaders\r5; if it comes in variants, the word tells which. The root signature
+	// is taken from it unless there is one already.
+	bool					CreatePass			(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass);
 
 	// Which of FRAMES this one is, and what has to live until the GPU is done with it.
 	u32						GetFrame			() const	{ return m_frame % FRAMES; }
@@ -85,6 +92,7 @@ private:
 	void					ReadTime			();
 
 	ComPtr<ID3D12CommandQueue>			m_queue;
+	ComPtr<IDxcCompiler3>				m_compiler;		// only if something had to be compiled
 	SFrame								m_frames		[FRAMES];
 	u32									m_frame;
 	u32									m_opened;		// Device.dwFrame that m_frame belongs to

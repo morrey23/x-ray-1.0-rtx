@@ -62,7 +62,7 @@ private:
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
 	enum					{ MAX_LAMPS = 32, MAX_MODELS = 256 };	// that the bounce and the mirrors know of
-	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.hlsli: they have no line among the surfaces
+	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.h: they have no line among the surfaces
 	enum					{ MAX_LIGHTS = 16 };	// in a frame, the others keep their shadow maps
 
 	struct SBuffer
@@ -70,7 +70,7 @@ private:
 		ComPtr<ID3D12Resource>	resource;
 		xr_vector<u8>			copy;
 	};
-	// What a mesh of the level is made of, and if it has holes, what tells them. As in rays.hlsli.
+	// What a mesh of the level is made of, and if it has holes, what tells them. As in rays.h.
 	struct SSurface
 	{
 		Fvector					albedo;
@@ -95,7 +95,7 @@ private:
 		ComPtr<ID3D12Resource>	resource;
 		ComPtr<ID3D12Resource>	scratch;
 	};
-	// As in skinning.hlsl.
+	// As in skinning.cs.
 	struct SVertex
 	{
 		Fvector					position;

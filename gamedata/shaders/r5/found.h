@@ -1,5 +1,5 @@
 // What a ray finds, and the light there: for the reflected light and for the mirrors.
-#include "bounce.hlsli"
+#include "r5\bounce.h"
 
 static const float	FAR	= 300;
 

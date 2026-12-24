@@ -1,5 +1,5 @@
 // DX12: from every second pixel to all of them, each takes from those around that lie on its surface.
-#include "bounce.hlsli"
+#include "r5\bounce.h"
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]

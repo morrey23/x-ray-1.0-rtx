@@ -1,5 +1,5 @@
 // DX12: adds what the rays found in this frame to what they found before at the same place in the world.
-#include "bounce.hlsli"
+#include "r5\bounce.h"
 
 static const float	FRAMES	= 32;	// of memory
 

@@ -1434,7 +1434,7 @@ HRESULT	CRender::shader_compile			(
 	string_path temp_file_name, file_name;
 	if ( !match_shader_id(name, sh_name, m_file_set, temp_file_name) ) {
 		string_path file;
-		strcpy_s		( file, "shaders_cache\\r4\\" );
+		strcpy_s		( file, SHADERS_CACHE );
 		strcat_s		( file, name );
 		strcat_s		( file, "." );
 		strcat_s		( file, extension );
@@ -1447,74 +1447,71 @@ HRESULT	CRender::shader_compile			(
 		strcat_s		( file_name, temp_file_name );
 	}
 
+	ID3DBlob*					code		= NULL;
+	_result						= shader_load(file_name, (LPCSTR)pSrcData, SrcDataLen, defines, pFunctionName, pTarget, Flags, &code);
+	if (SUCCEEDED(_result))
+		_result					= create_shader(pTarget, (DWORD*)code->GetBufferPointer(), (u32)code->GetBufferSize(), file_name, result, o.disasm);
+	_RELEASE						(code);
+	return						_result;
+}
+
+HRESULT	CRender::shader_load			(
+	LPCSTR							file_name,
+	LPCSTR							text,
+	u32								size,
+	D3D_SHADER_MACRO const*			defines,
+	LPCSTR							entry,
+	LPCSTR							target,
+	DWORD							flags,
+	ID3DBlob**						code)
+{
 	// the text together with all that it includes: a shader that has changed must not come from the cache
 	includer						Includer;
-	LPD3DBLOB						pSource		= NULL;
-	LPD3DBLOB						pErrorBuf	= NULL;
-	if (FAILED(D3DPreprocess(pSrcData, SrcDataLen, "", defines, &Includer, &pSource, &pErrorBuf)))
+	ID3DBlob*						source		= NULL;
+	ID3DBlob*						errors		= NULL;
+	HRESULT							result		= D3DPreprocess(text, size, "", defines, &Includer, &source, &errors);
+
+	*code							= NULL;
+	if (SUCCEEDED(result) && FS.exist(file_name))
+	{
+		IReader*					file		= FS.r_open(file_name);
+		if (file->length() > 4 && file->r_u32() == get_checksum(source, file->pointer(), file->elapsed()))
+		{
+			R_CHK					(D3DCreateBlob(file->elapsed(), code));
+			CopyMemory				((*code)->GetBufferPointer(), file->pointer(), file->elapsed());
+		}
+		FS.r_close					(file);
+	}
+
+	if (SUCCEEDED(result) && !*code)
+	{
+		_RELEASE					(errors);
+#ifdef USE_DXR
+		if (target[3] >= '6')
+			result					= HW12.CompileShader(source, entry, target, code, &errors);
+		else
+#endif
+			result					= D3DCompile(source->GetBufferPointer(), source->GetBufferSize(), "", NULL, NULL, entry, target, flags, 0, code, &errors);
+		if (SUCCEEDED(result))
+		{
+			IWriter*				file		= FS.w_open(file_name);
+			file->w_u32				(get_checksum(source, (*code)->GetBufferPointer(), (*code)->GetBufferSize()));
+			file->w					((*code)->GetBufferPointer(), (u32)(*code)->GetBufferSize());
+			FS.w_close				(file);
+		}
+	}
+
+	if (FAILED(result))
 	{
 		Log							("! ", file_name);
-		if ( pErrorBuf )
-			Log						("! error: ",(LPCSTR)pErrorBuf->GetBufferPointer());
-		_RELEASE					(pErrorBuf);
-		return						_result;
+		if (errors)
+			Log						("! error: ", (LPCSTR)errors->GetBufferPointer());
+		else
+			Msg						("! can't compile the shader, hr=0x%08x", result);
 	}
-	_RELEASE						(pErrorBuf);
-
-	if (FS.exist(file_name))
-	{
-		IReader* file = FS.r_open(file_name);
-		if (file->length()>4)
-		{
-			u32 crc = 0;
-			crc = file->r_u32();
-
-			if ( crc == get_checksum(pSource, file->pointer(), file->elapsed()) ) {
-				_result				= create_shader(pTarget, (DWORD*)file->pointer(), file->elapsed(), file_name, result, o.disasm);
-			}
-		}
-		file->close();
-	}
-
-	if (FAILED(_result))
-	{
-		LPD3DBLOB					pShaderBuf	= NULL;
-		_result						=
-			D3DCompile(
-				pSource->GetBufferPointer(),
-				pSource->GetBufferSize(),
-				"",//NULL, //LPCSTR pFileName,	//	NVPerfHUD bug workaround.
-				NULL, NULL, pFunctionName,
-				pTarget,
-				Flags, 0,
-				&pShaderBuf,
-				&pErrorBuf
-			);
-
-		if (SUCCEEDED(_result))
-		{
-			IWriter* file = FS.w_open(file_name);
-
-			file->w_u32				(get_checksum(pSource, pShaderBuf->GetBufferPointer(), pShaderBuf->GetBufferSize()));
-			file->w					(pShaderBuf->GetBufferPointer(), (u32)pShaderBuf->GetBufferSize());
-			FS.w_close				(file);
-
-			_result					= create_shader(pTarget, (DWORD*)pShaderBuf->GetBufferPointer(), (u32)pShaderBuf->GetBufferSize(), file_name, result, o.disasm);
-		}
-		else {
-//			Msg						( "! shader compilation failed" );
-			Log						("! ", file_name);
-			if ( pErrorBuf )
-				Log					("! error: ",(LPCSTR)pErrorBuf->GetBufferPointer());
-			else
-				Msg					("Can't compile shader hr=0x%08x", _result);
-		}
-		_RELEASE					(pShaderBuf);
-		_RELEASE					(pErrorBuf);
-	}
-	_RELEASE						(pSource);
-
-	return		_result;
+	_RELEASE						(errors);
+	_RELEASE						(source);
+	return							result;
 }
 
 static inline bool match_shader		( LPCSTR const debug_shader_id, LPCSTR const full_shader_id, LPCSTR const mask, size_t const mask_length )
