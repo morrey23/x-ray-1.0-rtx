@@ -353,11 +353,9 @@ void CHUDManager::OnScreenResolutionChanged()
 
 void CHUDManager::OnDisconnected()
 {
-	if (b_online)			return;
-	b_online = true;
-	if (pUI){
-		Device.seqFrame.Add(pUI, REG_PRIORITY_LOW - 1000);
-	}
+	b_online				= false;
+	if(pUI)
+		Device.seqFrame.Remove	(pUI);
 }
 
 void CHUDManager::OnConnected()
