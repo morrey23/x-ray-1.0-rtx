@@ -10,6 +10,7 @@ static const float	LAMPS		= 0.55;	// the eye is used to the dark where they shin
 static const float	OUTSIDE		= 0.3;	// of all this, under the open sky
 static const float	GLARE		= 0.5;	// no more of it comes into the picture, however near a lamp shines into the eye: a few places on the way could not tell it calmly
 static const float	CLEAR		= 3;	// metres before the eye where the light of the lamps in the air only comes up: who stands in a beam would see nothing else
+static const float	BLINDING	= 2.5;	// how much more of it at most comes from a lamp that shines into the eye than from one that shines aside
 static const float	ROOM		= 7;	// under a roof there is dust in the air, and damp under the trees
 
 // The haze hangs in clouds, that go with the wind; in a room they only turn slowly.
@@ -102,7 +103,7 @@ float3 get_lamps_on_way(float3 way, float far, float dust)
 	const float3 light	= get_bright(get_beam(l, side) * window * window) / max(dot(get_bright(l.color), 0.3333), 0.0001);
 	if (!any(light > 0) || (distance > 0.1 && is_hidden(at, side, distance - 0.1)))
 		return 0;
-	return light * sum * smoothstep(0, CLEAR, t) * get_phase(dot(way, side)) * get_haze(at, dust) * exp(-haze * dust * t) * get_clear(at, side, distance);
+	return light * sum * smoothstep(0, CLEAR, t) * min(get_phase(dot(way, side)), BLINDING) * get_haze(at, dust) * exp(-haze * dust * t) * get_clear(at, side, distance);
 }
 
 [RootSignature(ROOT)]
