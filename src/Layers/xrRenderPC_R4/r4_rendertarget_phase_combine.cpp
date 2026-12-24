@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../../xrEngine/xr_efflensflare.h"
 #include "../../xrEngine/igame_persistent.h"
 #include "../../xrEngine/environment.h"
 
@@ -74,15 +75,21 @@ void	CRenderTarget::phase_combine	()
     }
 #endif
 
+#ifdef USE_DXR
+	const bool	combined	= RImplementation.Rays.Combine();		// with the sky
+#else
+	const bool	combined	= false;
+#endif
+
 	FLOAT ColorRGBA[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 	// low/hi RTs
-	if( !RImplementation.o.dx10_msaa )
+	if( !combined && !RImplementation.o.dx10_msaa )
 	{
 		HW.pContext->ClearRenderTargetView(rt_Generic_0->pRT, ColorRGBA);
 		HW.pContext->ClearRenderTargetView(rt_Generic_1->pRT, ColorRGBA);
 		u_setrt				( rt_Generic_0,rt_Generic_1,0,HW.pBaseZB );
 	}
-	else
+	else if( !combined )
 	{
 		HW.pContext->ClearRenderTargetView(rt_Generic_0_r->pRT, ColorRGBA);
 		HW.pContext->ClearRenderTargetView(rt_Generic_1_r->pRT, ColorRGBA);
@@ -95,7 +102,7 @@ void	CRenderTarget::phase_combine	()
 	if (ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE))	split_the_scene_to_minimize_wait=TRUE;
 
 	// draw skybox
-	if (1)
+	if (!combined)
 	{
 		SCENE_JITTER;
 		//	Moved to shader!
@@ -137,11 +144,6 @@ void	CRenderTarget::phase_combine	()
 	}
 
 	// Draw full-screen quad textured with our scene image
-#ifdef USE_DXR
-	const bool	combined	= RImplementation.Rays.Combine();
-#else
-	const bool	combined	= false;
-#endif
 	if (!_menu_pp && !combined)
 	{
 		PIX_EVENT(combine_1);
@@ -282,6 +284,7 @@ void	CRenderTarget::phase_combine	()
 		RCache.set_ColorWriteEnable		();
 		//	TODO: DX10: CHeck this!
 		//g_pGamePersistent->Environment().RenderClouds	();
+		if (combined && g_pGameLevel)	g_pGamePersistent->Environment().eff_LensFlare->Render	(TRUE,FALSE,FALSE);		// the sun, else RenderSky does it
 		RImplementation.render_forward	();
 		if (g_pGamePersistent)	g_pGamePersistent->OnRenderPPUI_main()	;	// PP-UI
 	}

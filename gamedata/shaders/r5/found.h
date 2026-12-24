@@ -33,7 +33,9 @@ float3 get_sky_colour(uint index, uint quarters, float3 way)
 		way.xz	= float2(-way.z, way.x);
 	// the box of the sky is two high and stands on the horizon: dxEnvironmentRender.cpp
 	const float far		= max(abs(way.x), abs(way.z));
-	const float3 place	= way.y <= 2 * far ? float3(way.x, way.y - far, way.z) : float3(way.x * 2, way.y, way.z * 2);
+	float3 place		= way.y <= 2 * far ? float3(way.x, way.y - far, way.z) : float3(way.x * 2, way.y, way.z * 2);
+	if (way.y < 0)	// under it the lowest row goes down one more, there lies the bottom
+		place	= float3(way.x, way.y * 0.01, way.z) - float3(0, max(far, -way.y), 0);
 	return skies[NonUniformResourceIndex(index)].SampleLevel(linear_wrap, place, 0).rgb;
 }
 
@@ -45,12 +47,31 @@ float3 get_sky(float3 way)
 	return get_bright(color * color * 1.4 + ambient);	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
 }
 
-// The sky as it stands behind the level: sky2.ps.
+float3 get_turned(float3 way, float angle)
+{
+	float2 turn;
+	sincos(angle, turn.y, turn.x);
+	return float3(way.x * turn.x - way.z * turn.y, way.y, way.x * turn.y + way.z * turn.x);
+}
+
+// The sky as it stands behind the level: sky2.ps, and the clouds over it: clouds.vs, clouds.ps.
+float3 get_background(float3 way)
+{
+	const float3 turned	= get_turned(way, sky_turn);
+	const float3 color	= sky_view * lerp(get_sky_colour(sky_large.x, sky.z, turned), get_sky_colour(sky_large.y, sky.w, turned), sky_weight);
+	if (way.y <= 0 || clouds_color.a <= 0)
+		return color;
+	// they lie on a flat dome that the wind drives them over in two layers
+	const float3 dome	= normalize(get_turned(way, clouds_turn) * float3(0.1, 2.5, 0.1));
+	const float4 cover	= colors[NonUniformResourceIndex(clouds.x)].SampleLevel(linear_wrap, dome.xz * 0.7 + float2(-0.7071, 0.7071) * time * 0.01, 0)
+		+ colors[NonUniformResourceIndex(clouds.y)].SampleLevel(linear_wrap, dome.xz * 2.8 + float2(-0.9239, 0.3827) * time * 0.005, 0);
+	return lerp(color, clouds_color.rgb * cover.rgb, saturate(clouds_color.a * pow(dome.y, 25) * cover.a));
+}
+
+// What of it is seen in a mirror: below the horizon there is always something, though it may be too far for the rays.
 float3 get_view(float3 way)
 {
-	if (way.y <= 0)
-		return fog;
-	return sky_view * lerp(get_sky_colour(sky_large.x, sky.z, way), get_sky_colour(sky_large.y, sky.w, way), sky_weight);
+	return way.y <= 0 ? fog : get_background(way);
 }
 
 struct place

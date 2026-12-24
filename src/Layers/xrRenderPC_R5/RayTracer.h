@@ -45,8 +45,8 @@ public:
 	// How much light comes to the smoke and to all that flies there, in $user$ray_smoke for the particles that DX11 draws.
 	void					RenderSmoke			();
 
-	// The light and the colours of the surfaces come together, and the fog, in rt_Generic_0 and 1, where the sky is already.
-	// False if it could not be done: then combine_1 of R4 has to do it.
+	// The light and the colours of the surfaces come together, with the fog and the sky, in rt_Generic_0 and 1.
+	// False if it could not be done: then RenderSky and combine_1 of R4 have to do it.
 	bool					Combine				();
 
 	// The depth of the frame for the other parts of HW12, NULL if there is none.

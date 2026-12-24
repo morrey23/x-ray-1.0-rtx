@@ -39,6 +39,7 @@ private:
 	ref_texture			sky_texture		;
 	ref_texture			sky_texture_env	;
 	ref_texture			clouds_texture	;
+	float				sky_rotation	;
 };
 
 class dxEnvDescriptorMixerRender : public IEnvDescriptorMixerRender
@@ -54,6 +55,7 @@ public:
 	STextureList		sky_r_textures;		
 	STextureList		sky_r_textures_env;	
 	STextureList		clouds_r_textures;	
+	float				sky_rotation		[2];	// of each of the two skies: CEnvironment::Current may be reset by now
 };
 
 class dxEnvironmentRender : public IEnvironmentRender

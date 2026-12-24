@@ -51,6 +51,10 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float		haze;			// share of the light that the air catches on every metre
 	float		gloss_factor;	// r2_gloss_factor
 	uint		puff_count;
+	float		sky_turn;		// what is left of the rotation of the sky beside its quarters
+	float4		clouds_color;	// how much there is of them in w
+	uint2		clouds;			// which two of colors
+	float		clouds_turn;
 	float		unused;
 	lamp		lamps[MAX_LAMPS];
 	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which

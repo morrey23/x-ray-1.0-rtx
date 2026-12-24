@@ -123,6 +123,9 @@ void dxEnvDescriptorMixerRender::Clear()
 	clouds_r_textures.push_back	(zero);
 	clouds_r_textures.push_back	(zero);
 	clouds_r_textures.push_back	(zero);
+
+	sky_rotation[0]				= 0.f;
+	sky_rotation[1]				= 0.f;
 }
 
 void dxEnvDescriptorMixerRender::lerp(IEnvDescriptorRender *inA, IEnvDescriptorRender *inB)
@@ -142,6 +145,9 @@ void dxEnvDescriptorMixerRender::lerp(IEnvDescriptorRender *inA, IEnvDescriptorR
 	clouds_r_textures.clear		();
 	clouds_r_textures.push_back	(mk_pair(0,pA->clouds_texture));
 	clouds_r_textures.push_back	(mk_pair(1,pB->clouds_texture));
+
+	sky_rotation[0]				= pA->sky_rotation;
+	sky_rotation[1]				= pB->sky_rotation;
 }
 
 void dxEnvDescriptorRender::OnDeviceCreate(CEnvDescriptor &owner)
@@ -154,6 +160,8 @@ void dxEnvDescriptorRender::OnDeviceCreate(CEnvDescriptor &owner)
 
 	if (owner.clouds_texture_name.size())	
 		clouds_texture.create	(owner.clouds_texture_name.c_str());
+
+	sky_rotation				= owner.sky_rotation;
 }
 
 void dxEnvDescriptorRender::OnDeviceDestroy()
@@ -236,11 +244,9 @@ void dxEnvironmentRender::RenderSky(CEnvironment &env)
 	Fmatrix						mSky, mTurn	[2];
 	float						fRest	[2];
 	for (u32 i=0; i<2; i++)		{
-		// the first frames of a level come before its weather is selected
-		const CEnvDescriptor*	sky	= env.Current[i] ? env.Current[i] : env.CurrentEnv;
-		const float				quarters	= PI_DIV_2*iFloor(sky->sky_rotation/PI_DIV_2+.5f);
+		const float				quarters	= PI_DIV_2*iFloor(mixRen.sky_rotation[i]/PI_DIV_2+.5f);
 		mTurn[i].rotateY		(-quarters);
-		fRest[i]				= sky->sky_rotation-quarters;
+		fRest[i]				= mixRen.sky_rotation[i]-quarters;
 	}
 	mSky.rotateY				(fRest[0]+(fRest[1]-fRest[0])*env.CurrentEnv->weight);
 	mSky.translate_over			(Device.vCameraPosition);

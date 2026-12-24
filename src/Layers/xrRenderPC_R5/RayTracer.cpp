@@ -7,6 +7,7 @@
 #include "../xrRender/SkeletonX.h"
 #include "../xrRender/ParticleEffect.h"
 #include "../xrRender/ParticleGroup.h"
+#include "../xrRender/dxEnvironmentRender.h"
 #include "../../xrEngine/rain.h"
 #include "../../xrEngine/wind.h"
 
@@ -82,6 +83,10 @@ struct CRayTracer::SBounce
 	float				haze;
 	float				gloss_factor;
 	u32					puff_count;
+	float				sky_turn;
+	Fvector4			clouds_color;
+	u32					clouds	[2];
+	float				clouds_turn;
 	float				unused;
 	SLamp				lamps	[MAX_LAMPS];
 	Fvector4			models	[MAX_MODELS];
@@ -557,12 +562,14 @@ u32 CRayTracer::GetSky(const shared_str& name)
 	IReader*			reader	= FS.r_open(path);
 	const HRESULT		loaded	= DirectX::LoadFromDDSMemory((const u8*)reader->pointer(), reader->length(), DirectX::DDS_FLAGS_NONE, NULL, file);
 	FS.r_close			(reader);
-	if (FAILED(loaded) || file.GetMetadata().arraySize != 6)
+	if (FAILED(loaded) || file.GetMetadata().arraySize != 6) {
+		Msg				("! rays: the sky %s cannot be read", *name);
 		return			0;
+	}
 
-	// as it is packed in the file, not more than 512 pixels wide
+	// as it is packed in the file, not more than 1024 pixels wide
 	size_t				level	= 0;
-	while (level + 1 < file.GetMetadata().mipLevels && file.GetImage(level, 0, 0)->width > 512)
+	while (level + 1 < file.GetMetadata().mipLevels && file.GetImage(level, 0, 0)->width > 1024)
 		++level;
 	DirectX::Image		faces	[6];
 	for (u32 i = 0; i < 6; ++i)
@@ -1757,8 +1764,6 @@ bool CRayTracer::Combine()
 	if (m_lit_frame != Device.dwFrame)
 		HW.pContext->CopyResource	(m_position11.Get(), target.rt_Position->pSurface);
 	HW.pContext->CopyResource	(m_light11.Get(), target.rt_Accumulator->pSurface);
-	HW.pContext->CopyResource	(m_image11.Get(), target.rt_Generic_0->pSurface);
-	HW.pContext->CopyResource	(m_bright11.Get(), target.rt_Generic_1->pSurface);
 
 	if (!BeginPass(NULL))
 		return			false;
@@ -1902,12 +1907,22 @@ bool CRayTracer::FillBounce()
 	bounce.sky_weight	= env.weight;
 	bounce.ground.set	(env.fog_color).mul(0.5f);
 	bounce.lumscale		= ps_r5_bounce_lumscale;
+	float				rest	[2];		// quarters turn the picture, the rest turns the box: RenderSky
+	const dxEnvDescriptorMixerRender&	mixed	= *(dxEnvDescriptorMixerRender*)&*env.m_pDescriptorMixer;
 	for (u32 i = 0; i < 2; ++i) {
-		const CEnvDescriptor&	sky	= environment.Current[i] ? *environment.Current[i] : env;
-		bounce.sky[i]		= GetSky(sky.sky_texture_env_name);
-		bounce.sky_large[i]	= GetSky(sky.sky_texture_name);
-		bounce.sky[2 + i]	= u32(iFloor(sky.sky_rotation / PI_DIV_2 + 0.5f)) & 3;
+		const ref_texture&	small_sky	= mixed.sky_r_textures_env[i].second;
+		const ref_texture&	large_sky	= mixed.sky_r_textures[i].second;
+		const ref_texture&	clouds		= mixed.clouds_r_textures[i].second;
+		const int			quarters	= iFloor(mixed.sky_rotation[i] / PI_DIV_2 + 0.5f);
+		rest[i]				= mixed.sky_rotation[i] - PI_DIV_2 * quarters;
+		bounce.sky[i]		= small_sky ? GetSky(small_sky->cName) : 0;
+		bounce.sky[2 + i]	= u32(quarters) & 3;
+		bounce.sky_large[i]	= large_sky ? GetSky(large_sky->cName) : 0;
+		bounce.clouds[i]	= clouds ? LoadColor(clouds->cName, HW12.GetTemporary()) : 0;
 	}
+	bounce.sky_turn		= rest[0] + (rest[1] - rest[0]) * env.weight;
+	bounce.clouds_turn	= env.sky_rotation;
+	bounce.clouds_color	= env.clouds_color;
 	bounce.fog.set		(env.fog_color);
 	bounce.fog_near		= env.fog_near;
 	bounce.fog_far		= env.fog_far;

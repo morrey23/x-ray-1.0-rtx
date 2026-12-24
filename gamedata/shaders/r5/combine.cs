@@ -1,4 +1,4 @@
-// DX12: the light and the surfaces come together, then the fog. What combine_1.ps does for R4, with the light from around and the
+// DX12: the light and the surfaces come together, then the fog, and behind it the sky. What combine_1.ps does for R4, with the light from around and the
 // reflections of the rays, and without anything that shines by itself.
 #include "r5\found.h"
 #include "r5\surface.h"
@@ -20,11 +20,18 @@ float3 get_small_sky(float3 way)
 void main(uint3 id : SV_DispatchThreadID)
 {
 	const float2 size	= get_size();
-	if (any(id.xy >= uint2(size)) || depth[id.xy] >= 1)		// the sky is drawn already
+	if (any(id.xy >= uint2(size)))
 		return;
 	const float3 p			= get_position(id.xy, size);
 	const float distance	= length(p - eye);
 	const float3 look		= (p - eye) / distance;
+	const float3 behind		= get_background(look) * exposure[uint2(0, 0)];
+	if (depth[id.xy] >= 1)
+	{
+		frame_out[id.xy]	= float4(behind, 1);
+		bright_out[id.xy]	= float4(behind / HDR, 1);
+		return;
+	}
 	const float3 normal		= normalize(surface_in[id.xy].xyz);
 	const float4 colour		= albedo[id.xy];
 	float hemi, material;
@@ -63,9 +70,9 @@ void main(uint3 id : SV_DispatchThreadID)
 		color	= lerp(color * lerp(1, 0.6, puddle), seen.rgb, reflects * puddle);
 	}
 
-	// into the fog, and with it into the sky that is there already
+	// into the fog, and with it into the sky
 	const float far		= saturate((distance - fog_near) / (fog_far - fog_near));
 	color				= lerp(color, fog, far) * exposure[uint2(0, 0)];
-	frame_out[id.xy]	= float4(lerp(color * (1 + color / WHITE) / (1 + color), frame_out[id.xy].rgb, far * far), far * far);
-	bright_out[id.xy]	= float4(lerp(color / HDR, bright_out[id.xy].rgb, far * far), far * far);
+	frame_out[id.xy]	= float4(lerp(color * (1 + color / WHITE) / (1 + color), behind, far * far), far * far);
+	bright_out[id.xy]	= float4(lerp(color / HDR, behind / HDR, far * far), far * far);
 }
