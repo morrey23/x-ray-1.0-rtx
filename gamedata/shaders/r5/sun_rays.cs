@@ -1,6 +1,6 @@
 // DX12: rays to the sun from every pixel of the frame, each to its own place on the disc of the sun.
 // First one from every pixel. Then (MORE) the others, only where the first ones do not agree: there is the edge of a shadow.
-#include "r5\rays.h"
+#include "r5\bounce.h"
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
@@ -27,13 +27,18 @@ void main(uint3 id : SV_DispatchThreadID)
 
 	const float2 size	= get_size();
 	const float3 p		= get_position(pixel, size);
-	const float3 normal	= get_normal(p, pixel, size);
+	float3 normal		= get_normal(p, pixel, size);
 	if (dot(source, normal) < -0.1)	// its back is turned to the sun
 	{
+		// the normal that a leaf is lit by is that of the crown, not its own: there the light comes through
+		if (dot(source, normalize(surface_in[pixel].xyz)) < 0.1)
+		{
 #ifndef MORE
-		between_a_out[pixel]	= float2(1, 0);
+			between_a_out[pixel]	= float2(1, 0);
 #endif
-		return;
+			return;
+		}
+		normal	= -normal;
 	}
 	const float3 origin	= get_origin(p, normal);
 	for (uint n = uint(traced); n < rays; ++n)

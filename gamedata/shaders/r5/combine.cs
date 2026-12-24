@@ -5,6 +5,8 @@
 
 static const float	HDR		= 9;			// def_hdr in common_defines.h
 static const float	WHITE	= 1.7 * 1.7;	// fWhiteIntensitySQR of tonemap() in common_functions.h
+static const uint	LAMPS	= 1;			// in layer: the rays have done them, CRayTracer::Combine
+static const uint	SUN		= 2;
 
 float3 get_small_sky(float3 way)
 {
@@ -24,11 +26,15 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 look		= (p - eye) / distance;
 	const float3 normal		= normalize(surface_in[id.xy].xyz);
 	const float4 colour		= albedo[id.xy];
-	float4 lit				= light_in[id.xy];		// by the sun, and by the lamps if DX11 does it; its shine
-	if (layer)	// the lamps by lamp_rays
-		lit	+= lamp_sum[id.xy] * float4(lamp_share[id.xy].rgb, dot(lamp_share[id.xy].rgb, 0.3333));
 	float hemi, material;
 	unpack(position_in[id.xy].w, hemi, material);
+
+	float4 lit				= light_in[id.xy];
+	if (layer & LAMPS)
+		lit	+= lamp_sum[id.xy] * float4(lamp_share[id.xy].rgb, dot(lamp_share[id.xy].rgb, 0.3333));
+	if (layer & SUN)
+		lit	+= float4(sun_color, get_gloss(sun_color)) * (1 - sun_shadow[id.xy])
+			* get_answer(material, dot(normal, to_sun), dot(normal, normalize(to_sun - look))).xxxy;
 
 	// what shines in the surface
 	const float4 seen		= mirror_in[id.xy];

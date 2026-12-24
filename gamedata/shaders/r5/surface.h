@@ -16,12 +16,13 @@ float2 get_answer(uint kind, float along, float half_way)
 	return float2(along, pow(max(max(a, b), c), 24) * pow(along, 1 / 7.0));
 }
 
+// The table is smooth from one to the next, and after the last one the first follows again: smp_material wraps.
 float2 get_answer(float material, float along, float half_way)
 {
-	const float at	= clamp(material * 4 - 0.5, 0, 3);
+	const float at	= material * 4 + 3.5;
 	along		= saturate(along);
 	half_way	= saturate(half_way);
-	return saturate(lerp(get_answer(uint(at), along, half_way), get_answer(min(uint(at) + 1, 3), along, half_way), frac(at)));
+	return saturate(lerp(get_answer(uint(at) % 4, along, half_way), get_answer((uint(at) + 1) % 4, along, half_way), frac(at)));
 }
 
 // gbuf_unpack_hemi and gbuf_unpack_mtl in common_functions.h
@@ -29,5 +30,5 @@ void unpack(float both, out float hemi, out float material)
 {
 	const uint bits	= asuint(both);
 	hemi		= ((bits >> 13) & 255) / 254.8;
-	material	= (((bits >> 21) & 15) + (bits & 0x8000 ? 16 : 0)) / 31.0 * 1.333333333;
+	material	= (((bits >> 21) & 15) + (bits & 0x80000000 ? 16 : 0)) / 31.0 * 1.333333333;
 }

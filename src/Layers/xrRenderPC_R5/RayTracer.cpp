@@ -11,7 +11,6 @@
 
 #include <DirectXTex.h>
 
-#define r5_RT_ray_shadow	"$user$ray_shadow"
 #define r5_RT_ray_mirror	"$user$ray_mirror"
 
 float					ps_r5_sun_size		= 0.27f;	// the real sun
@@ -164,6 +163,7 @@ CRayTracer::CRayTracer()
 	m_bounce_frame		= u32(-1);
 	m_lamps_frame		= u32(-1);
 	m_air_frame			= u32(-1);
+	m_sun_frame			= u32(-1);
 	m_lit_frame			= u32(-1);
 	m_history_frame		= u32(-1);
 	m_history_view.identity	();
@@ -172,8 +172,7 @@ CRayTracer::CRayTracer()
 
 void CRayTracer::Create()
 {
-	// the shaders ask for the textures even when there are no rays: empty means no shadow
-	m_shadow_texture.create	(r5_RT_ray_shadow);
+	// the water asks for it even when there are no rays
 	m_mirror_texture.create	(r5_RT_ray_mirror);
 
 	if (!CreatePasses())
@@ -184,11 +183,8 @@ void CRayTracer::Destroy()
 {
 	Unload				();
 
-	if (m_shadow_texture)
-		m_shadow_texture->surface_set	(NULL);
 	if (m_mirror_texture)
 		m_mirror_texture->surface_set	(NULL);
-	m_shadow_texture.destroy	();
 	m_mirror_texture.destroy	();
 	*this				= CRayTracer();		// nothing may outlive HW12, whatever is added to this class
 }
@@ -239,9 +235,8 @@ bool CRayTracer::CreateTargets()
 
 	const u32			width		= Device.dwWidth, height = Device.dwHeight;
 	const DXGI_FORMAT	full		= DXGI_FORMAT_R16G16B16A16_FLOAT, plain = DXGI_FORMAT_R8G8B8A8_UNORM;
-	ComPtr<ID3D11Texture2D>	depth, shadow, mirror, surface, water;
+	ComPtr<ID3D11Texture2D>	depth, mirror, surface, water;
 	if (!HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, width, height, 1, depth, m_depth) ||
-		!HW12.CreateShared(DXGI_FORMAT_R8_UNORM, width, height, 1, shadow, m_shadow) ||
 		!HW12.CreateShared(full, width, height, 1, mirror, m_mirror) ||
 		!HW12.CreateShared(full, width, height, 1, surface, m_surface) ||
 		!HW12.CreateShared(full, width, height, 1, water, m_water) ||
@@ -252,8 +247,6 @@ bool CRayTracer::CreateTargets()
 		!HW12.CreateShared(plain, width, height, 1, m_bright11, m_bright))
 		return			false;
 	CHECK_DX12			(HW.pDevice->CreateUnorderedAccessView(depth.Get(), NULL, m_depth11.ReleaseAndGetAddressOf()));
-	CHECK_DX12			(HW.pDevice->CreateRenderTargetView(shadow.Get(), NULL, m_shadow11.ReleaseAndGetAddressOf()));
-	m_shadow_texture->surface_set	(shadow.Get());
 	CHECK_DX12			(HW.pDevice->CreateRenderTargetView(mirror.Get(), NULL, m_mirror11.ReleaseAndGetAddressOf()));
 	m_mirror_texture->surface_set	(mirror.Get());
 	CHECK_DX12			(HW.pDevice->CreateUnorderedAccessView(surface.Get(), NULL, m_surface11.ReleaseAndGetAddressOf()));
@@ -263,7 +256,7 @@ bool CRayTracer::CreateTargets()
 		ComPtr<ID3D12Resource>*	texture;
 		DXGI_FORMAT				format;
 		u32						part;		// of the size of the frame
-	}					inner[19]	= {
+	}					inner[20]	= {
 		{ &m_between[0],			DXGI_FORMAT_R16G16_FLOAT, 1 },			{ &m_between[1],			DXGI_FORMAT_R16G16_FLOAT, 1 },
 		{ &m_gathered[0],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },	{ &m_gathered[1],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },
 		{ &m_history[0],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },	{ &m_history[1],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },
@@ -273,9 +266,9 @@ bool CRayTracer::CreateTargets()
 		{ &m_air_history[0],		DXGI_FORMAT_R16G16B16A16_FLOAT, AIR },	{ &m_air_history[1],		DXGI_FORMAT_R16G16B16A16_FLOAT, AIR },
 		{ &m_bounce,				DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },	{ &m_lamp_sum,				DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },
 		{ &m_lamp_history[0],		DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },	{ &m_lamp_history[1],		DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },
-		{ &m_lamp_share,			DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },
+		{ &m_lamp_share,			DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },	{ &m_shadow,				DXGI_FORMAT_R8_UNORM, 1 },
 	};
-	for (u32 i = 0; i < 19; ++i)
+	for (u32 i = 0; i < 20; ++i)
 		if (!HW12.CreateTarget(inner[i].format, Device.dwWidth / inner[i].part, Device.dwHeight / inner[i].part, *inner[i].texture))
 			return		false;
 	m_history_frame		= u32(-1);
@@ -295,7 +288,7 @@ bool CRayTracer::CreateTargets()
 		ID3D12Resource*	bounce_read[BOUNCE_READ]		= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[1 - now].Get(), m_history_distance[1 - now].Get(),
 												m_surface.Get(), m_seen.Get(), m_mirror_history[1 - now].Get(), m_water.Get(), m_air.Get(), m_air_history[1 - now].Get(),
 												m_bounce.Get(), m_mirror.Get(), m_albedo.Get(), m_position.Get(), m_light.Get(), RImplementation.Post.GetExposure(),
-												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[1 - now].Get(), m_lamp_history[now].Get(), RImplementation.Post.GetDistance(1 - now) };
+												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[1 - now].Get(), m_lamp_history[now].Get(), RImplementation.Post.GetDistance(1 - now), m_shadow.Get() };
 		ID3D12Resource*	bounce_written[BOUNCE_WRITTEN]	= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(),
 												m_seen.Get(), m_mirror_history[now].Get(), m_mirror.Get(), m_air.Get(), m_air_history[now].Get(), m_image.Get(), m_bright.Get(),
 												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[now].Get() };
@@ -1297,18 +1290,17 @@ void CRayTracer::Trace(const SRays& rays, u32 pass, u32 last_filter)
 	}
 }
 
-void CRayTracer::RenderSun(const Fvector& direction)
+bool CRayTracer::RenderSun(const Fvector& direction)
 {
-	if (!m_root || !CreateTargets())
-		return;
-	if (!IsSunEnabled()) {
-		const float		light[4]	= { 0.f, 0.f, 0.f, 0.f };
-		HW.pContext->ClearRenderTargetView	(m_shadow11.Get(), light);
-		return;
-	}
+	if (!m_root || !CreateTargets() || !IsSunEnabled())
+		return			false;
 	PIX_EVENT			(RAYS_SUN);
 	if (!BeginPass(&direction))
-		return;
+		return			false;
+	if (!FillBounce()) {
+		EndPass			();
+		return			false;
+	}
 
 	SRays				rays;
 	FillRays			(rays);
@@ -1316,16 +1308,17 @@ void CRayTracer::RenderSun(const Fvector& direction)
 	rays.source_size	= tanf(deg2rad(ps_r5_sun_size));
 	rays.range			= 1000.f;
 
-	const D3D12_RESOURCE_BARRIER	writable	= CHW12::GetTransition(m_shadow.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-	const D3D12_RESOURCE_BARRIER	idle		= CHW12::GetTransition(m_shadow.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
+	const D3D12_RESOURCE_BARRIER	writable	= CHW12::GetTransition(m_shadow.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	const D3D12_RESOURCE_BARRIER	readable	= CHW12::GetTransition(m_shadow.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 	HW12.BeginTime		(CHW12::TIME_SUN);
 	HW12.pList->ResourceBarrier	(1, &writable);
 	Trace				(rays, PASS_SUN, PASS_FILTER_SUN);
-	HW12.pList->ResourceBarrier	(1, &idle);
+	HW12.pList->ResourceBarrier	(1, &readable);
 	HW12.EndTime				();
 	EndPass				();
+	m_sun_frame			= Device.dwFrame;
+	return				true;
 }
-
 
 void CRayTracer::RenderLamps()
 {
@@ -1590,7 +1583,7 @@ bool CRayTracer::Combine()
 	};
 	SRays				rays;
 	FillRays			(rays);
-	rays.layer			= m_lit_frame == Device.dwFrame;
+	rays.layer			= (m_lit_frame == Device.dwFrame ? 1 : 0) | (m_sun_frame == Device.dwFrame ? 2 : 0);	// LAMPS and SUN of combine.cs
 	HW12.BeginTime		(CHW12::TIME_COMBINE);
 	HW12.pList->SetComputeRoot32BitConstants	(0, sizeof(rays) / 4, &rays, 0);
 	HW12.pList->ResourceBarrier	(7, before);

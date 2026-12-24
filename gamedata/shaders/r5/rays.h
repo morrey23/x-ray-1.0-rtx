@@ -3,7 +3,7 @@
 	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=3)), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"CBV(b1), SRV(t6), " \
-	"DescriptorTable(SRV(t7, numDescriptors=21, flags=DATA_VOLATILE), UAV(u4, numDescriptors=15)), " \
+	"DescriptorTable(SRV(t7, numDescriptors=22, flags=DATA_VOLATILE), UAV(u4, numDescriptors=15)), " \
 	"DescriptorTable(SRV(t0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"DescriptorTable(SRV(t0, space=3, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT)"

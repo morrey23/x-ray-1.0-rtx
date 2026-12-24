@@ -61,13 +61,14 @@ Texture2D<float4>		bounce_in			: register(t17);	// bounce_out when it is finishe
 Texture2D<float4>		mirror_in			: register(t18);	// mirror_finished_out; alpha tells how much of it to take, above 1 it is a puddle
 Texture2D<float4>		albedo				: register(t19);	// of every pixel, and its gloss
 Texture2D<float4>		position_in			: register(t20);	// in w the baked light of the sky and the material
-Texture2D<float4>		light_in			: register(t21);	// what the sun and the lamps bring, by DX11; in w what of it shines
+Texture2D<float4>		light_in			: register(t21);	// what shines by itself, and what DX11 lights if the rays do not; in w what of it shines
 Texture2D<float>		exposure			: register(t22);	// of the eye, CPostProcess
 Texture2D<float4>		lamp_sum			: register(t23);	// the light of all lamps as if nothing stood in the way; in w what of it shines
 Texture2D<float4>		lamp_share			: register(t24);	// how much of it is there
 Texture2D<float4>		lamp_history		: register(t25);	// the same of the last frames; how many they were
 Texture2D<float4>		lamp_history_now	: register(t26);
 Texture2D<float>		distance_previous	: register(t27);	// from the eye, in the last frame: CPostProcess
+Texture2D<float>		sun_shadow			: register(t28);	// shadow_out when it is finished
 RWTexture2D<float4>		bounce_a_out		: register(u4);
 RWTexture2D<float4>		bounce_b_out		: register(u5);
 RWTexture2D<float4>		history_out			: register(u6);
@@ -85,6 +86,13 @@ RWTexture2D<float4>		lamp_share_out		: register(u17);
 RWTexture2D<float4>		lamp_history_out	: register(u18);
 TextureCube<float4>		skies[]				: register(t0, space2);
 Texture2D<float4>		colors[]			: register(t0, space3);
+
+// How strong a light shines in a surface: u_diffuse2s.
+float get_gloss(float3 light)
+{
+	const float mean	= dot(light, 0.3333);
+	return gloss_factor * (mean < 1 ? pow(mean, 0.6667) : mean);
+}
 
 // A lamp gets weaker all the way, nearly with the square of the distance, and to nothing at the end. The same stands in accum_base.ps.
 float get_falloff(lamp l, float squared)

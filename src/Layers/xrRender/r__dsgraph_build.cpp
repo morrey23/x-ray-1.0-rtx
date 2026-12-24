@@ -42,7 +42,6 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 		RI.Rays.AddModel	(pVisual,*RI.val_pTransform);
 		return;
 	}
-	if (pVisual->m_bRayTraced && RI.m_bSunSkipsTraced)	return;
 #endif
 
 	if (pVisual->vis.marker	==	RI.marker)	return	;

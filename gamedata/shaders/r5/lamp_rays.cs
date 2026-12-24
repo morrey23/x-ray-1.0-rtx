@@ -12,12 +12,8 @@ float4 get_lamp_light(lamp l, float3 path, float squared, float3 normal, float3 
 {
 	const float3 side	= path / sqrt(max(squared, 0.0001));
 	const float3 beam	= get_beam(l, side, squared);
-	const float half_way	= dot(normal, normalize(side - look));
-	float2 answer	= get_answer(material, dot(normal, side), half_way);
-	if (material > 0.75)	// the metal of the game shines in rings, and what is wet is metal to it: many lamps would make a zebra of them
-		answer.y	= pow(saturate(half_way), 40) * saturate(dot(normal, side) * 8);
-	const float mean	= dot(beam, 0.3333);
-	return float4(beam * answer.x, gloss_factor * (mean < 1 ? pow(mean, 0.6667) : mean) * answer.y);	// u_diffuse2s
+	const float2 answer	= get_answer(material, dot(normal, side), dot(normal, normalize(side - look)));
+	return float4(beam * answer.x, get_gloss(beam) * answer.y);
 }
 
 float get_weight(float4 light, float gloss)

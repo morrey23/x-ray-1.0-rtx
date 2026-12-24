@@ -24,8 +24,8 @@ public:
 	void					Load				();
 	void					Unload				();
 
-	// Traces the sun through the depth of the current frame into $user$ray_shadow: 1 is shadow.
-	void					RenderSun			(const Fvector& direction);
+	// The shadow of the sun, for Combine. False if the renderer has to light the frame by the sun itself, with its shadow maps.
+	bool					RenderSun			(const Fvector& direction);
 
 	// The light of all the lamps around at once, for Combine. The renderer has nothing to do for them then.
 	void					RenderLamps			();
@@ -54,9 +54,8 @@ public:
 	void					AddModel			(dxRender_Visual* visual, const Fmatrix& transform);
 	void					ReleaseModels		();
 
-	// The rays cast the shadow of the sun in this frame, so the shadow map has to leave out every visual with m_bRayTraced.
+	// What the rays do, the renderer leaves alone.
 	bool					IsSunEnabled		() const;
-	// And they do all that there is to the lamps.
 	bool					IsLampsEnabled		() const;
 	bool					IsBounceEnabled		() const;
 	bool					IsMirrorEnabled		() const;
@@ -86,7 +85,7 @@ private:
 	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_LAMPS, PASS_LAMPS_GATHER, PASS_LAMPS_FILTER,
 							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASS_AIR, PASS_AIR_GATHER, PASS_COMBINE, PASSES };
 	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
-	enum					{ VIEWS = 6, BOUNCE_READ = 21, BOUNCE_WRITTEN = 15, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
+	enum					{ VIEWS = 6, BOUNCE_READ = 22, BOUNCE_WRITTEN = 15, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
 	enum					{ MAX_LAMPS = 128, MAX_MODELS = 256 };	// that the bounce and the mirrors know of
@@ -180,6 +179,7 @@ private:
 	ComPtr<ID3D12RootSignature>			m_root;				// empty if there is nothing to trace with
 	ComPtr<ID3D12PipelineState>			m_passes		[PASSES];
 	ComPtr<ID3D12Resource>				m_between		[2];	// what the passes hand on to each other
+	ComPtr<ID3D12Resource>				m_shadow;			// of the sun
 	ComPtr<ID3D12Resource>				m_gathered		[2];	// the same for the bounce, of half the size
 	ComPtr<ID3D12Resource>				m_history		[2];	// what the bounce brought up to the last frame and up to this one
 	ComPtr<ID3D12Resource>				m_history_distance[2];
@@ -192,7 +192,8 @@ private:
 	ComPtr<ID3D12Resource>				m_lamp_sum;
 	ComPtr<ID3D12Resource>				m_lamp_share;
 	ComPtr<ID3D12Resource>				m_lamp_history	[2];
-	u32									m_lit_frame;		// Device.dwFrame that the lamps were done in
+	u32									m_sun_frame;		// Device.dwFrame that the sun was done in
+	u32									m_lit_frame;		// and the lamps
 	u32									m_bounce_frame;		// Device.dwFrame that the constants were filled for
 	lamps								m_lamps;
 	xr_vector<SGlow>					m_glows;
@@ -241,7 +242,6 @@ private:
 	ComPtr<ID3D12Resource>				m_depth;
 	ComPtr<ID3D12Resource>				m_surface;				// normals and gloss
 	ComPtr<ID3D12Resource>				m_water;
-	ComPtr<ID3D12Resource>				m_shadow;
 	ComPtr<ID3D12Resource>				m_mirror;
 	ComPtr<ID3D12Resource>				m_albedo;
 	ComPtr<ID3D12Resource>				m_position;
@@ -251,7 +251,6 @@ private:
 	ComPtr<ID3D11UnorderedAccessView>	m_depth11;
 	ComPtr<ID3D11UnorderedAccessView>	m_surface11;
 	ComPtr<ID3D11RenderTargetView>		m_water11;
-	ComPtr<ID3D11RenderTargetView>		m_shadow11;
 	ComPtr<ID3D11RenderTargetView>		m_mirror11;
 	ComPtr<ID3D11Texture2D>				m_albedo11;
 	ComPtr<ID3D11Texture2D>				m_position11;
@@ -260,7 +259,6 @@ private:
 	ComPtr<ID3D11Texture2D>				m_bright11;
 	ComPtr<ID3D11ComputeShader>			m_copy_surfaces;
 	ComPtr<ID3D11Buffer>				m_copy_params;
-	ref_texture							m_shadow_texture;
 	ref_texture							m_mirror_texture;
 	u32									m_width;
 	u32									m_height;
