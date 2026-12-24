@@ -7,9 +7,11 @@ if node mcp.js statistic >/dev/null 2>&1; then node mcp.js console quit >/dev/nu
 [ "$(running)" = 0 ] || { echo "another game runs, not started"; exit 1; }
 mkdir -p bin_cover _cover_/savedgames _cover_/logs
 [ -f bin_cover/xrEngine.exe ] || cp bin_mcp/*.{dll,exe,pdb} bin_cover/
+E=../engine_covers; [ -f $E/binaries/Release/xrGame.dll ] && cp $E/binaries/Release/xrGame.{dll,pdb} bin_cover/	# the game library of the covers branch
+cp -r $E/gamedata/config/misc $E/gamedata/config/creatures gamedata/config/
 [ -d _cover_/shaders ] || cp -r _mcp_/shaders _cover_/
 sed 's/_mcp_/_cover_/' fsgame_mcp.ltx > fsgame_cover.ltx
-sed -e 's/^renderer .*/renderer renderer_r4/' -e 's/^rs_fps_limit .*/rs_fps_limit 30/' -e 's/^rs_always_active .*/rs_always_active on/' -e 's/^r2_sun_quality .*/r2_sun_quality st_opt_low/' -e 's/^r2_sun_shafts .*/r2_sun_shafts st_opt_off/' _mcp_/user.ltx > _cover_/user.ltx
+sed -e 's/^renderer .*/renderer renderer_r5/' -e 's/^rs_fps_limit .*/rs_fps_limit 30/' -e 's/^rs_always_active .*/rs_always_active on/' -e 's/^r2_sun_quality .*/r2_sun_quality st_opt_low/' -e 's/^r2_sun_shafts .*/r2_sun_shafts st_opt_off/' _mcp_/user.ltx > _cover_/user.ltx
 [ "$SAVE" = new ] && START="server(all/single/alife/new)" || { cp -n _mcp_/savedgames/$SAVE.* _cover_/savedgames/ 2>/dev/null; START="server($SAVE/single/alife/load)"; }
 for i in $(seq 1 25); do [ "$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader | cut -d. -f1)" -le 72 ] && break; sleep 1; done
 (./bin_cover/xrEngine.exe -nointro -fsltx fsgame_cover.ltx -mcp_port $MCP_PORT -start "$START" "client(localhost)" >/dev/null 2>&1 &)

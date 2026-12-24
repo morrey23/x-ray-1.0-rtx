@@ -4,13 +4,18 @@ cov = cov or {}
 local function V(x, y, z) return vector():set(x, y, z) end
 function cov.say(s) log("COV " .. s) end
 
--- a stalker at the spot, his weapon comes when he is online
-function cov.spawn(x, y, z)
+-- a stalker at the spot, lv is the node of the AI map next to it (the wall itself has none), held from the first moment he is online
+function cov.spawn(x, y, z, lv, dx, dz, crouch)
 	local p = V(x, y, z)
-	local lv, gv = level.vertex_id(p), db.actor:game_vertex_id()
+	local gv = db.actor:game_vertex_id()
 	local o = alife():create("esc_stalker_respawn_1", p, lv, gv)
 	cov.id, cov.at = o.id, p
-	cov.say("spawned " .. o.id .. " at vertex " .. lv)
+	for i = 1, 100 do
+		if cov.npc() then break end
+		wait(50)
+	end
+	cov.hold(dx, dz, crouch)
+	cov.arm()
 end
 function cov.npc() return level.object_by_id(cov.id) end
 function cov.arm(gun, ammo)
@@ -29,10 +34,15 @@ function cov.hold(dx, dz, crouch)
 	n:set_mental_state(anim.danger)
 	n:set_body_state(crouch and move.crouch or move.standing)
 	n:set_movement_type(move.stand)
+	n:set_path_type(game_object.level_path)
+	n:set_dest_level_vertex_id(n:level_vertex_id())
+	n:movement_enabled(false)
 	cov.dir = V(-dx, 0, -dz)
 	n:set_sight(look.direction, cov.dir, 0)
-	local g = n:item_in_slot(2)
-	if g then n:set_item(object.idle, g) end
+end
+function cov.gun()
+	local g = cov.npc():item_in_slot(2)
+	if g then cov.npc():set_item(object.idle, g) end
 	cov.say("weapon " .. (g and g:section() or "none"))
 end
 -- names of motions, the last one is repeated
@@ -55,7 +65,7 @@ function cov.cam(dx, dz, deg, dist, up)
 	local a = math.atan2(dx, dz) + math.rad(deg)
 	local p = V(cov.at.x + math.sin(a) * dist, cov.at.y + (up or 0.2), cov.at.z + math.cos(a) * dist)
 	db.actor:set_actor_position(p)
-	db.actor:set_actor_direction(-math.atan2(cov.at.x - p.x, cov.at.z - p.z))
+	db.actor:set_actor_direction(math.atan2(cov.at.x - p.x, cov.at.z - p.z))
 end
 function cov.gone() local o = alife():object(cov.id) if o then alife():release(o, true) end end
 cov.say("loaded")
