@@ -243,7 +243,7 @@ const float CTextureDescrMngr::POLISHED	= 4.9f;
 float CTextureDescrMngr::GetMaterial(const shared_str& tex_name) const
 {
 #ifdef USE_DXR
-	static const LPCSTR	polished[]	= { "plitk", "plitc", "mramor", "marble", "linol" };	// tiles, marble, linoleum
+	static const LPCSTR	polished[]	= { "plitk", "plitc", "mramor", "marble", "linol", "glas", "steklo", "monitor", "prop_tv" };	// tiles, marble, linoleum, panes, visors, screens
 	for (u32 i=0; i<sizeof(polished)/sizeof(polished[0]); ++i)
 		if (strstr(*tex_name, polished[i]))
 			return POLISHED;

@@ -60,6 +60,8 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float		cloud_cover;	// share of the sky that they hide
 	float		unused;
 	float3		horizon;		// what the sky looks like there, on the average of all sides
+	float		is_lightning;	// 1 while it burns
+	float3		to_lightning;
 	float		unused2;
 	lamp		lamps[MAX_LAMPS];
 	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
@@ -276,6 +278,7 @@ struct shining
 	float3	flat;		// without
 	float	gloss;		// below zero if nothing is there
 	bool	is_water;
+	bool	is_glass;		// before what else is seen in this pixel
 	bool	is_polished;	// tiles and the like
 };
 
@@ -283,16 +286,17 @@ shining get_shining(int2 pixel, float2 size)
 {
 	shining s;
 	const float4 waves	= water[pixel];
-	if (waves.w > 0)
+	s.is_water		= waves.w > 0;
+	s.is_glass		= waves.w < 0;
+	s.is_polished	= false;
+	if (waves.w != 0)
 	{
 		const float2 uv		= (pixel + 0.5) / size;
 		const float4 any_place	= mul(m_unproject, float4(uv.x * 2 - 1, 1 - uv.y * 2, 0.5, 1));
-		s.position	= eye + normalize(any_place.xyz / any_place.w - eye) * waves.w;
-		s.flat		= float3(0, 1, 0);
+		s.position	= eye + normalize(any_place.xyz / any_place.w - eye) * abs(waves.w);
+		s.flat		= s.is_water ? float3(0, 1, 0) : waves.xyz;
 		s.normal	= waves.xyz;
 		s.gloss		= 1;
-		s.is_water		= true;
-		s.is_polished	= false;
 		return s;
 	}
 	const float4 surface	= surface_in[pixel];
@@ -300,7 +304,6 @@ shining get_shining(int2 pixel, float2 size)
 	s.flat		= get_normal(s.position, pixel, size);
 	s.normal	= normalize(surface.xyz);
 	s.gloss		= depth[pixel] < 1 ? surface.w % 2 : -1;
-	s.is_water		= false;
 	s.is_polished	= surface.w >= 2;
 	return s;
 }

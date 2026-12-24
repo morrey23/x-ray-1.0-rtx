@@ -177,15 +177,6 @@ bool is_hidden(float3 origin, float3 direction, float length, uint what = REST)
 	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
 }
 
-// If a roof keeps the rain off this place. Leaves do not, nor does who stands there; and as it never falls quite straight, the edge is not a line.
-bool is_sheltered(float3 place, float2 slant)
-{
-	RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_CULL_NON_OPAQUE> query;
-	query.TraceRayInline(scene, RAY_FLAG_NONE, LEVEL, get_ray(place, normalize(float3(slant.x, 1, slant.y)), 60));
-	query.Proceed();
-	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
-}
-
 // The way to what the ray hits first, 0 if nothing is there.
 float trace(float3 origin, float3 direction, float length, uint what = REST)
 {

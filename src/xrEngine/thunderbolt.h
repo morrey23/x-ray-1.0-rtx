@@ -115,6 +115,8 @@ public:
 
 	void						OnFrame				(shared_str id,float period, float duration);
 	void						Render				();
+	// Where it is in the sky. False if there is none now.
+	bool						GetLightning		(Fvector& center) const	{ center = lightning_center; return state == stWorking; }
 
 	shared_str 					AppendDef			(CEnvironment& environment, CInifile* pIni, CInifile* thunderbolts, LPCSTR sect);
 };

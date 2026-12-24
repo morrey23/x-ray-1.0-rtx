@@ -69,6 +69,7 @@ struct particle_point
 	float	distance	: TEXCOORD1;	// along the view
 	float	clear		: TEXCOORD2;	// 0 is all fog
 	float4	color		: COLOR0;
+	float3	from_eye	: TEXCOORD3;
 	float4	position	: SV_Position;
 };
 

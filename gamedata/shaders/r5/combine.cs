@@ -45,7 +45,7 @@ void main(uint3 id : SV_DispatchThreadID)
 			* (1 - sun_shadow[id.xy]) * get_sunshine(p);
 
 	// what shines in the surface
-	const float4 seen		= mirror_in[id.xy];
+	const float4 seen		= mirror_in[id.xy].a >= 4 ? 0 : mirror_in[id.xy];	// that is of a glass before it
 	const float wet			= max(seen.a - 2, 0);
 	const float puddle		= wet > 0 ? 0 : saturate(seen.a - 1);	// above 1 it is a puddle, not the surface itself
 	const float is_mirror	= wet > 0 ? get_film(wet, colour.a) : puddle > 0 ? 0 : seen.a;

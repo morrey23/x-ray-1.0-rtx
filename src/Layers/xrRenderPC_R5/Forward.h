@@ -48,7 +48,7 @@ public:
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
-	enum					{ PASS_OVER, PASS_ADD, PASS_ALPHA_ADD, PASS_DISTORT, PASS_WATER, PASS_WATER_DISTORT, PASS_WAVES, PASSES };
+	enum					{ PASS_OVER, PASS_ADD, PASS_ALPHA_ADD, PASS_DISTORT, PASS_WATER, PASS_WATER_DISTORT, PASS_WAVES, PASS_GLASS_WAVES, PASSES };
 	enum					{ INPUTS = 5, VIEWS = INPUTS * 2 * CHW12::FRAMES, MAX_PICTURES = 512 };	// descriptors: of the frame, twice in each, and the textures
 
 	struct SParams;

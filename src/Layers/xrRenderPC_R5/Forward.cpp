@@ -97,6 +97,7 @@ bool CForward::CreatePasses()
 		{ "water",		NULL,		image,		over },
 		{ "water",		"DISTORT",	distortion,	over },
 		{ "water",		"WAVES",	image,		alone },
+		{ "particle",	"WAVES",	image,		alone },
 	};
 	for (u32 i = 0; i < PASSES; ++i)
 		if (!HW12.CreatePass(passes[i].name, passes[i].variant, passes[i].blend, passes[i].format, m_root, m_passes[i]))
@@ -572,12 +573,18 @@ void CForward::RenderWaves(ID3D12Resource* waves, ID3D12Resource* depth)
 	HW12.pList->ResourceBarrier	(2, before);
 	HW12.SetTarget		(waves);
 	HW12.ClearTarget	();
-	if (!m_waters.empty() && BeginDraw(depth, NULL, NULL, NULL))
+	if ((!m_waters.empty() || !m_meshes.empty()) && BeginDraw(depth, NULL, NULL, NULL)) {
 		for (u32 i = 0; i < m_waters.size(); ++i) {
 			vis_data&	vis			= m_waters[i].visual->vis;
 			if (RImplementation.ViewBase.testSphere_dirty(vis.sphere.P, vis.sphere.R))
 				Draw	(m_waters[i], PASS_WAVES);
 		}
+		for (xr_map<const dxRender_Visual*, SBatch>::const_iterator mesh = m_meshes.begin(); mesh != m_meshes.end(); ++mesh) {
+			const vis_data&	vis			= mesh->first->vis;
+			if ((mesh->second.mode & GLASS) && mesh->second.count && RImplementation.ViewBase.testSphere_dirty(Fvector(vis.sphere.P), vis.sphere.R))
+				Draw	(mesh->second, PASS_GLASS_WAVES);
+		}
+	}
 	HW12.pList->ResourceBarrier	(2, after);
 	HW12.EndTime		();
 }

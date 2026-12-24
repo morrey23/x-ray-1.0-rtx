@@ -1,6 +1,6 @@
 // DX12: what is seen in a surface that shines. One ray from every such pixel to where the eye looks after the reflection.
-// The share in alpha: up to 1 of a surface that shines or of water; from 1 to 2 of a puddle, 2 is all puddle; above 2 how wet a surface is that
-// the rain falls on.
+// The share in alpha: up to 1 of a surface that shines or of water; from 1 to 2 of a puddle, 2 is all puddle; from 2 to 3 how wet a surface is
+// that the rain falls on; 4 of glass, what lies behind it has nothing of that.
 #include "r5\found.h"
 #include "r5\tone.h"
 
@@ -8,6 +8,16 @@ static const float	SHINES_FROM	= 0.12;	// gloss: below the surface is dull and k
 static const float	SHINES_ALL	= 0.25;	// above all that is seen in it comes from the rays
 static const float	BRIGHTEST	= 6;
 static const uint	TRACED		= 1;		// in layer: r5_mirror_rays. Without the rays the water shows the sky, and nothing else shines
+
+// If a roof keeps the rain off this place. Leaves do not, nor does who stands there; and as it never falls quite straight, the edge is not a line.
+bool is_sheltered(float3 place)
+{
+	const float2 slant	= float2(get_hills(place.xz * 2 + place.y), get_hills(place.zx * 2 + 17)) - 0.5;
+	RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_CULL_NON_OPAQUE> query;
+	query.TraceRayInline(scene, RAY_FLAG_NONE, LEVEL, get_ray(place, normalize(float3(slant.x * 0.2, 1, slant.y * 0.2)), 60));
+	query.Proceed();
+	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
+}
 
 // How much of a puddle stands there: on even ground, in its hollows, and under the open sky.
 float get_puddle(shining s)
@@ -32,18 +42,17 @@ float get_puddle(shining s)
 	const float slope	= length(float2(heights[1] - heights[0], heights[3] - heights[2])) / (2 * REACH);
 	hollow				+= clamp((heights[0] + heights[1] + heights[2] + heights[3]) * 0.5, -DEEPEST, DEEPEST);
 	const float puddle	= smoothstep(level, level + 0.08, hollow) * saturate((0.25 - slope) * 10);
-	return puddle > 0 && !is_sheltered(s.position + float3(0, 0.05, 0), 0) ? puddle : 0;
+	return puddle > 0 && !is_sheltered(s.position + float3(0, 0.05, 0)) ? puddle : 0;
 }
 
 // How wet a surface is that no puddle stands on: walls less than what lies open to the sky.
 float get_wet(shining s)
 {
-	if (wetness <= 0 || s.gloss < 0 || s.is_water)
+	if (wetness <= 0 || s.gloss < 0 || s.is_water || s.is_glass)
 		return 0;
-	const float2 slant	= float2(get_hills(s.position.xz * 2 + s.position.y), get_hills(s.position.zx * 2 + 17)) - 0.5;
-	if (is_sheltered(get_origin(s.position, s.flat) + s.flat * 0.03, slant * 0.2))
+	if (is_sheltered(get_origin(s.position, s.flat) + s.flat * 0.03))
 		return 0;
-	return wetness * lerp(0.6, 1, saturate(s.flat.y)) * (0.75 + 0.5 * slant.x);
+	return wetness * lerp(0.6, 1, saturate(s.flat.y)) * (0.5 + 0.5 * get_hills(s.position.xz * 2 + s.position.y));
 }
 
 // Rings from the drops: in every cell one after another, each at a new place.
@@ -86,12 +95,26 @@ float3 get_flames(float3 origin, float3 way, float reach)
 	return light;
 }
 
+// The bolt of a lightning, from its middle in the clouds down to the ground, and the glow around it: neither the scene nor the picture of the sky
+// holds it. The sun of that moment is its light.
+float3 get_lightning(float3 way)
+{
+	const float2 side	= normalize(way.xz + 0.00001);
+	const float2 there	= normalize(to_lightning.xz + 0.00001);
+	if (!is_lightning || way.y <= 0 || dot(side, there) <= 0)
+		return 0;
+	const float aside	= side.x * there.y - side.y * there.x;
+	const float bent	= (get_hills(float2(way.y * 20, there.x * 90)) - 0.5) * 0.09 + (get_hills(float2(way.y * 90, there.y * 90)) - 0.5) * 0.025;
+	const float bolt	= way.y < to_lightning.y ? exp(-pow((aside - bent) * 220, 2)) * 5 : 0;
+	return sun_color * (bolt + pow(saturate(dot(way, to_lightning)), 40) * 0.5);
+}
+
 // The sky comes into the picture as it is, but what is seen in a mirror is still pressed under white there, by get_pressed: this
 // takes it back beforehand, or the sky would be darker and greyer in the water than above it.
 float3 get_mirrored_view(float3 way)
 {
 	const float eyes	= max(exposure[uint2(0, 0)], 0.001);
-	const float3 wanted	= min(get_view(way) * eyes, 1.5);
+	const float3 wanted	= min((get_view(way) + get_lightning(way)) * eyes, 1.5);
 	return get_unpressed(wanted) / eyes;
 }
 
@@ -112,11 +135,11 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (s.is_polished)
 	{
 		// the dirt on it is where the gloss is low; under the glaze lie the bumps of the texture, the glaze itself is nearly even
-		share		= saturate(0.4 + s.gloss * 6);
+		share		= saturate(0.6 + s.gloss * 5);
 		s.gloss		= 0.5;
 		s.normal	= normalize(lerp(s.flat, s.normal, 0.3));
 	}
-	const float puddle	= s.is_water ? 0 : get_puddle(s);
+	const float puddle	= s.is_water || s.is_glass ? 0 : get_puddle(s);
 	if (puddle > 0)
 	{
 		// the wind drives small ripples over it, in still air it is a mirror
@@ -135,6 +158,12 @@ void main(uint3 id : SV_DispatchThreadID)
 		s.normal	= normalize(lerp(s.flat, s.normal, 0.5));
 		s.gloss		= max(s.gloss, 0.4);
 		share		= 2 + wet;
+	}
+	if (s.is_glass)
+	{
+		// old panes are never quite even
+		s.normal	= normalize(s.flat + (float3(get_hills(s.position.xy * 3 + s.position.z), get_hills(s.position.yz * 3), get_hills(s.position.zx * 3)) - 0.5) * 0.02);
+		share		= 4;
 	}
 	if (share <= 0 || !((layer & TRACED) || s.is_water))
 		return;

@@ -10,6 +10,7 @@
 #include "../xrRender/ParticleGroup.h"
 #include "../xrRender/dxEnvironmentRender.h"
 #include "../../xrEngine/rain.h"
+#include "../../xrEngine/thunderbolt.h"
 #include "../../xrEngine/wind.h"
 
 
@@ -91,6 +92,8 @@ struct CRayTracer::SBounce
 	float				cloud_cover;
 	float				unused;
 	Fvector				horizon;
+	float				is_lightning;
+	Fvector				to_lightning;
 	float				unused2;
 	SLamp				lamps	[MAX_LAMPS];
 	Fvector4			models	[MAX_MODELS];
@@ -1902,6 +1905,8 @@ bool CRayTracer::FillBounce()
 	bounce.rain			= _min(env.rain_density * 3.f, 1.f);
 	bounce.wind.set		(environment.eff_Wind->GetDirection().x, environment.eff_Wind->GetDirection().z, environment.wind_strength_factor, 0.f);
 	bounce.wetness		= environment.eff_Rain->GetWetness();
+	bounce.is_lightning	= environment.eff_Thunderbolt->GetLightning(bounce.to_lightning) ? 1.f : 0.f;
+	bounce.to_lightning.sub	(Device.vCameraPosition).normalize_safe();
 	bounce.haze			= 1.5f * ps_r5_air_haze / _max(env.fog_far, 10.f);	// where the fog of the weather is near, the air is thick
 	bounce.gloss_factor	= ps_r2_gloss_factor;
 	for (u32 i = 0; i < MAX_MODELS && i < m_rigid_albedos.size() + m_bent_albedos.size(); ++i) {
