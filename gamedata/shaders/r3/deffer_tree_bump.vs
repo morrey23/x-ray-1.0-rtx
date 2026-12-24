@@ -16,12 +16,12 @@ v2p_bumped 	main 	(v_tree I)
 	float3 	pos		= mul			(m_xform, I.P);
 
 	//
-	float 	base 	= m_xform._24	;		// take base height from matrix
+	float 	base 	= consts.z		;		// where the tree comes out of the ground
 	float 	dp		= calc_cyclic  	(wave.w+dot(pos,(float3)wave));
-	float 	H 		= pos.y - base	;		// height of vertex (scaled, rotated, etc.)
+	float 	H 		= max( pos.y - base, 0 );	// height of vertex (scaled, rotated, etc.)
 	float 	frac 	= I.tc.z*consts.x;		// fractional (or rigidity)
 	float 	inten 	= H * dp;				// intensity
-	float2 	result	= calc_xz_wave	(wind.xz*inten, frac);
+	float2 	result	= calc_xz_wave	(wind.xz*inten, frac) + wind.yw*H;	// the leaves tremble, all of the tree leans
 #ifdef		USE_TREEWAVE
 			result	= 0;
 #endif

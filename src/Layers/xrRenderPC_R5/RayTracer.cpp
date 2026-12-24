@@ -4,6 +4,8 @@
 #include "../xrRender/FProgressive.h"
 #include "../xrRender/FTreeVisual.h"
 #include "../xrRender/SkeletonX.h"
+#include "../../xrEngine/rain.h"
+#include "../../xrEngine/wind.h"
 
 #include <DirectXTex.h>
 
@@ -83,6 +85,7 @@ struct CRayTracer::SBounce
 	u32					sky_large[2];
 	float				time;
 	float				rain;
+	Fvector4			wind;
 	SLamp				lamps	[MAX_LAMPS];
 	Fvector4			models	[MAX_MODELS];
 };
@@ -127,18 +130,37 @@ static HRESULT Unpack(const DirectX::Image& image, DirectX::ScratchImage& plain)
 			: DirectX::Convert(image, DXGI_FORMAT_R8G8B8A8_UNORM, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, plain);
 }
 
-static D3D12_RAYTRACING_INSTANCE_DESC GetInstance(ID3D12Resource* structure, const Fmatrix& place)
+static void SetPlace(D3D12_RAYTRACING_INSTANCE_DESC& instance, const Fmatrix& place)
 {
-	D3D12_RAYTRACING_INSTANCE_DESC	instance = {};
-	instance.InstanceMask			= 0xff;
-	instance.AccelerationStructure	= structure->GetGPUVirtualAddress();
 	const Fvector*		rows[4]		= { &place.i, &place.j, &place.k, &place.c };
 	for (u32 column = 0; column < 4; ++column) {
 		instance.Transform[0][column]	= rows[column]->x;
 		instance.Transform[1][column]	= rows[column]->y;
 		instance.Transform[2][column]	= rows[column]->z;
 	}
+}
+
+static D3D12_RAYTRACING_INSTANCE_DESC GetInstance(ID3D12Resource* structure, const Fmatrix& place)
+{
+	D3D12_RAYTRACING_INSTANCE_DESC	instance = {};
+	instance.InstanceMask			= 0xff;
+	instance.AccelerationStructure	= structure->GetGPUVirtualAddress();
+	SetPlace			(instance, place);
 	return				instance;
+}
+
+// Where the tree stands when the wind leans it: the higher a point, the farther it goes, as in deffer_tree_flat.vs.
+static Fmatrix GetLeaningPlace(const FTreeVisual& tree)
+{
+	const Fvector2		lean		= tree.GetLean();
+	Fmatrix				place		= tree.xform;
+	Fvector*			rows[4]		= { &place.i, &place.j, &place.k, &place.c };
+	for (u32 i = 0; i < 4; ++i) {
+		const float		height		= i < 3 ? rows[i]->y : rows[i]->y - tree.m_base;
+		rows[i]->x		+= lean.x * height;
+		rows[i]->z		+= lean.y * height;
+	}
+	return				place;
 }
 
 CRayTracer::CRayTracer()
@@ -153,7 +175,6 @@ CRayTracer::CRayTracer()
 	m_history_frame		= u32(-1);
 	m_history_view.identity	();
 	m_history_eye.set	(0.f, 0.f, 0.f);
-	m_wetness			= 0.f;
 }
 
 void CRayTracer::Create()
@@ -674,7 +695,7 @@ bool CRayTracer::BuildScene(SLoading& loading)
 	xr_map<tree_kind, u32>						kinds;
 	xr_vector<D3D12_RAYTRACING_GEOMETRY_DESC>	solid, holes, trees;
 	xr_vector<SSurface>							solid_surfaces, holes_surfaces, trees_surfaces;
-	xr_vector<std::pair<u32, const Fmatrix*> >	places;
+	xr_vector<std::pair<u32, const FTreeVisual*> >	places;
 	D3D12_RAYTRACING_GEOMETRY_DESC				mesh;
 	SSurface									surface;
 	for (u32 i = 0; i < RImplementation.Visuals.size(); ++i) {
@@ -695,7 +716,7 @@ bool CRayTracer::BuildScene(SLoading& loading)
 			}
 			visual->m_bRayTraced	= known->second != u32(-1);
 			if (visual->m_bRayTraced)
-				places.push_back	(std::make_pair(known->second, &tree->xform));
+				places.push_back	(std::make_pair(known->second, tree));
 		} else {
 			visual->m_bRayTraced	= GetMesh(visual, loading, mesh, surface);
 			if (visual->m_bRayTraced && mesh.Flags == D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE) {
@@ -728,7 +749,9 @@ bool CRayTracer::BuildScene(SLoading& loading)
 		if (!BuildMeshes(&trees[i], 1, loading.temporary, m_structures[first_tree + i]))
 			return		false;
 	for (u32 i = 0; i < places.size(); ++i) {
-		m_instances.push_back	(GetInstance(m_structures[first_tree + places[i].first].Get(), *places[i].second));
+		if (places[i].second->m_height > 0.f)
+			m_swaying.push_back	(std::make_pair(m_instances.size(), places[i].second));
+		m_instances.push_back	(GetInstance(m_structures[first_tree + places[i].first].Get(), places[i].second->xform));
 		m_instances.back().InstanceID	= solid.size() + holes.size() + places[i].first;
 	}
 	m_static_instances	= m_instances.size();
@@ -789,6 +812,7 @@ void CRayTracer::Unload()
 	m_scene				= SStructure();
 	m_scene_frame		= u32(-1);
 	m_instances.clear	();
+	m_swaying.clear		();
 	m_static_instances	= 0;
 	m_structures.clear	();
 	m_uvs.Reset			();
@@ -799,7 +823,6 @@ void CRayTracer::Unload()
 	m_colors.clear		();
 	m_waters.clear		();
 	m_water_shader.destroy	();
-	m_wetness			= 0.f;
 	m_albedos.clear		();
 	m_color_indices.clear	();
 	m_sky_indices.clear	();
@@ -1030,6 +1053,8 @@ bool CRayTracer::BuildModels()
 		m_instances.back().InstanceID	= MODEL + m_rigid_albedos.size();
 	}
 
+	for (u32 i = 0; i < m_swaying.size(); ++i)
+		SetPlace		(m_instances[m_swaying[i].first], GetLeaningPlace(*m_swaying[i].second));
 	if (!HW12.FillUpload(&m_instances.front(), m_instances.size() * sizeof(m_instances.front()), HW12.GetTemporary(), frame.instances))
 		return			false;
 	inputs.Type			= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
@@ -1505,10 +1530,8 @@ bool CRayTracer::FillBounce()
 	bounce.sky_view.set	(env.sky_color).mul(0.66f);		// sky2.vs and sky2.ps
 	bounce.time			= Device.fTimeGlobal;
 	bounce.rain			= _min(env.rain_density * 3.f, 1.f);
-	// puddles come in half a minute and go in some minutes
-	m_wetness			+= (env.rain_density > 0.05f ? 1.f / 30.f : -1.f / 240.f) * Device.fTimeDelta;
-	clamp				(m_wetness, 0.f, 1.f);
-	bounce.wetness		= m_wetness;
+	bounce.wind.set		(environment.eff_Wind->GetDirection().x, environment.eff_Wind->GetDirection().z, environment.wind_strength_factor, 0.f);
+	bounce.wetness		= environment.eff_Rain->GetWetness();
 	for (u32 i = 0; i < MAX_MODELS && i < m_rigid_albedos.size() + m_bent_albedos.size(); ++i) {
 		const Fvector&	albedo		= i < m_rigid_albedos.size() ? m_rigid_albedos[i] : m_bent_albedos[i - m_rigid_albedos.size()];
 		bounce.models[i].set	(albedo.x, albedo.y, albedo.z, 1.f);

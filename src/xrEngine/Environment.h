@@ -10,9 +10,8 @@ class ENGINE_API 	CEnvironment;
 class ENGINE_API	CEnvironment;
 class ENGINE_API	CLensFlare;
 class ENGINE_API	CEffect_Rain;
+class ENGINE_API	CEffect_Wind;
 class ENGINE_API	CEffect_Thunderbolt;
-
-class ENGINE_API	CPerlinNoise1D;
 
 struct SThunderboltDesc;
 struct SThunderboltCollection;
@@ -53,7 +52,6 @@ public:
 		ref_sound		sound;		
 		shared_str		particles;
 		Fvector			offset;
-		float			wind_gust_factor;
 		float			wind_blast_in_time;
 		float			wind_blast_out_time;
 		float			wind_blast_strength;
@@ -231,15 +229,12 @@ public:
 	static bool sort_env_etl_pred	(const CEnvDescriptor* x, const CEnvDescriptor* y)
 	{	return x->exec_time_loaded < y->exec_time_loaded;	}
 protected:
-	CPerlinNoise1D*			PerlinNoise1D;
-
 	float					fGameTime;
 public:
 	FactoryPtr<IEnvironmentRender>	m_pRender;
 	BOOL					bNeed_re_create_env;
 
-	float					wind_strength_factor;	
-	float					wind_gust_factor;
+	float					wind_strength_factor;	// eff_Wind sets it in every frame, what comes after it may raise it
 
 	// wind blast params
 	float					wind_blast_strength;
@@ -267,6 +262,7 @@ public:
 	EnvAmbVec				Ambients;
 
 	CEffect_Rain*			eff_Rain;
+	CEffect_Wind*			eff_Wind;
 	CLensFlare*				eff_LensFlare;
 	CEffect_Thunderbolt*	eff_Thunderbolt;
 
@@ -294,6 +290,7 @@ public:
 
 	void					RenderSky			();
 	void					RenderClouds		();
+	void					RenderWind			();		// what flies in it, among the surfaces of the scene
 	void					RenderFlares		();
 	void					RenderLast			();
 

@@ -1,4 +1,6 @@
 #include "common.h"
+#include "shared\waterconfig.h"
+#include "shared\watermove.h"
 
 struct   vf
 {
@@ -47,8 +49,7 @@ float4 main( vf I ) : SV_Target
 	float3	n1	= s_nmap.Sample( smp_base, I.tnorm1);
 	float3	Navg	= n0 + n1 - 1;
 
-	float3	Nw	= mul (float3x3(I.M1, I.M2, I.M3), Navg);
-			Nw	= normalize (Nw);
+	float3	Nw	= calc_waves( Navg, float3x3(I.M1, I.M2, I.M3), I.v2point.xz + eye_position.xz );
 	float3	v2point	= normalize (I.v2point);
 	float3	vreflect= reflect(v2point, Nw);
 			vreflect.y= vreflect.y*2-1;     // fake remapping

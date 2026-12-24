@@ -332,7 +332,6 @@ void CGamePersistent::WeathersUpdate()
 			if ((FALSE == bIndoor) && (0 == ambient_particles) && Device.dwTimeGlobal>ambient_effect_next_time) {
 				CEnvAmbient::SEffect* eff = env_amb->get_rnd_effect();
 				if (eff) {
-					Environment().wind_gust_factor = eff->wind_gust_factor;
 					ambient_effect_next_time = Device.dwTimeGlobal + env_amb->get_rnd_effect_time();
 					ambient_effect_stop_time = Device.dwTimeGlobal + eff->life_time;
 					ambient_effect_wind_start = Device.fTimeGlobal;
@@ -378,15 +377,13 @@ void CGamePersistent::WeathersUpdate()
 			Environment().wind_blast_current.slerp(Environment().wind_blast_start_time, Environment().wind_blast_stop_time, t);
 
 			Environment().wind_blast_direction.set(Environment().wind_blast_current.x, Environment().wind_blast_current.y, Environment().wind_blast_current.z);
-			Environment().wind_strength_factor = Environment().wind_blast_strength_start_value + t*(Environment().wind_blast_strength_stop_value - Environment().wind_blast_strength_start_value);
+			// a blast comes on top of the wind of the weather
+			Environment().wind_strength_factor = _max(Environment().wind_strength_factor, Environment().wind_blast_strength_start_value + t*(Environment().wind_blast_strength_stop_value - Environment().wind_blast_strength_start_value));
 		}
 
 		// stop if time exceed or indoor
 		if (bIndoor || Device.dwTimeGlobal >= ambient_effect_stop_time) {
 			if (ambient_particles)					ambient_particles->Stop();
-
-			Environment().wind_gust_factor = 0.f;
-
 		}
 
 		if (Device.fTimeGlobal >= ambient_effect_wind_end && ambient_effect_wind_on)
@@ -410,11 +407,7 @@ void CGamePersistent::WeathersUpdate()
 			{
 				t = 0.f;
 			}
-			Environment().wind_strength_factor = Environment().wind_blast_strength_start_value + t*(Environment().wind_blast_strength_stop_value - Environment().wind_blast_strength_start_value);
-		}
-		if (Device.fTimeGlobal>ambient_effect_wind_out_time && ambient_effect_wind_out_time != 0.f)
-		{
-			Environment().wind_strength_factor = 0.0;
+			Environment().wind_strength_factor = _max(Environment().wind_strength_factor, Environment().wind_blast_strength_start_value + t*(Environment().wind_blast_strength_stop_value - Environment().wind_blast_strength_start_value));
 		}
 
 		// if particles not playing - destroy

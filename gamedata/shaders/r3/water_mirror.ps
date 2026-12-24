@@ -1,4 +1,6 @@
 #include "common.h"
+#include "shared\waterconfig.h"
+#include "shared\watermove.h"
 
 struct   vf		// of water.vs with NEED_SOFT_WATER
 {
@@ -24,6 +26,6 @@ float4 main( vf I ) : SV_Target
 	// as water.ps does
 	float3	n0	= s_nmap.Sample( smp_base, I.tnorm0);
 	float3	n1	= s_nmap.Sample( smp_base, I.tnorm1);
-	float3	Nw	= mul (float3x3(I.M1, I.M2, I.M3), n0 + n1 - 1);
-	return	float4( normalize (Nw), length (I.v2point) );
+	float3	Nw	= calc_waves( n0 + n1 - 1, float3x3(I.M1, I.M2, I.M3), I.v2point.xz + eye_position.xz );
+	return	float4( Nw, length (I.v2point) );
 }

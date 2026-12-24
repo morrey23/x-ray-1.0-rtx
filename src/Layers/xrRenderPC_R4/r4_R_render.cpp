@@ -317,8 +317,9 @@ void CRender::Render		()
 		r_dsgraph_render_graph					(0);
 		r_dsgraph_render_lods					(true,true);
 		if(Details)	Details->Render				();
+		g_pGamePersistent->Environment().RenderWind	();
 		Target->phase_scene_end					();
-	} 
+	}
 	else 
 	{
 		PIX_EVENT(DEFER_PART0_SPLIT);
@@ -402,6 +403,7 @@ void CRender::Render		()
 		r_dsgraph_render_hud					();
 		r_dsgraph_render_lods					(true,true);
 		if(Details)	Details->Render				();
+		g_pGamePersistent->Environment().RenderWind	();
 		Target->phase_scene_end					();
 	}
 

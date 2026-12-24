@@ -2,6 +2,7 @@
 #pragma once
 
 #include "Rain.h"
+#include "wind.h"
 #include "igame_persistent.h"
 #include "environment.h"
 
@@ -19,7 +20,7 @@ static const float	sink_offset			= -(max_distance-source_offset);
 static const float	drop_length			= 5.f;
 static const float	drop_width			= 0.30f;
 static const float	drop_angle			= 3.0f;
-static const float	drop_max_angle		= deg2rad(10.f);
+static const float	drop_max_angle		= deg2rad(28.f);
 static const float	drop_max_wind_vel	= 20.0f;
 static const float	drop_speed_min		= 40.f;
 static const float	drop_speed_max		= 80.f;
@@ -35,6 +36,8 @@ const float particles_time		= .3f;
 CEffect_Rain::CEffect_Rain()
 {
 	state							= stIdle;
+	m_wetness						= 0.f;
+	m_dry_time						= 1000.f;	// there was no rain before the game
 	
 	snd_Ambient.create				("ambient\\rain",st_Effect,sg_Undefined);
 
@@ -68,11 +71,11 @@ void	CEffect_Rain::Born		(Item& dest, float radius)
 {
 	Fvector		axis;	
     axis.set			(0,-1,0);
-	float gust			= g_pGamePersistent->Environment().wind_strength_factor/10.f;
-	float k				= g_pGamePersistent->Environment().CurrentEnv->wind_velocity*gust/drop_max_wind_vel;
+	const CEffect_Wind& wind	= *g_pGamePersistent->Environment().eff_Wind;
+	float k				= wind.GetSpeed(Device.vCameraPosition)/drop_max_wind_vel;
 	clamp				(k,0.f,1.f);
 	float	pitch		= drop_max_angle*k-PI_DIV_2;
-    axis.setHP			(g_pGamePersistent->Environment().CurrentEnv->wind_direction,pitch);
+    axis.setHP			(wind.GetDirection().getH(),pitch);
     
 	Fvector&	view	= Device.vCameraPosition;
 	float		angle	= ::Random.randF	(0,PI_MUL_2);
@@ -117,6 +120,9 @@ void	CEffect_Rain::OnFrame	()
 	if (!g_pGameLevel)			return;
 	// Parse states
 	float	factor				= g_pGamePersistent->Environment().CurrentEnv->rain_density;
+	m_wetness					+= (factor > .05f ? 1.f / 30.f : -1.f / 240.f) * Device.fTimeDelta;
+	clamp						(m_wetness, 0.f, 1.f);
+	m_dry_time					= m_wetness > 0.f ? 0.f : m_dry_time + Device.fTimeDelta;
 	float	hemi_factor			= 1.f;
 	CObject* E 					= g_pGameLevel->CurrentViewEntity();
 	if (E&&E->renderable_ROS())

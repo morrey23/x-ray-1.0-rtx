@@ -13,6 +13,7 @@
 #include "../xrRenderDX10/dx10BufferUtils.h"
 
 #include "../xrRender/FHierrarhyVisual.h"
+#include "../xrRender/FTreeVisual.h"
 
 #pragma warning(push)
 #pragma warning(disable:4995)
@@ -79,6 +80,7 @@ void CRender::level_Load(IReader* fs)
 		chunk						= fs->open_chunk(fsL_VISUALS);
 		LoadVisuals					(chunk);
 		chunk->close				();
+		FTreeVisual::CalcHeights	(Visuals);
 #ifdef USE_DXR
 		Rays.Load					();
 #endif

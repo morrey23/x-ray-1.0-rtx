@@ -1,6 +1,9 @@
 #include "stdafx.h"
 #include "mcpTool.h"
 #include "igame_level.h"
+#include "igame_persistent.h"
+#include "environment.h"
+#include "wind.h"
 #include "render.h"
 #include "XR_IOConsole.h"
 #include "../3rd party/cJSON/cJSON.h"
@@ -166,6 +169,13 @@ public:
 			Device.dwWidth, Device.dwHeight, Device.b_is_Active ? "yes" : "no", Device.Paused() ? "yes" : "no",
 			Memory.mem_usage() / (1024 * 1024));
 		AddText			(content, text);
+		if (g_pGameLevel) {
+			const CEnvironment&		environment	= g_pGamePersistent->Environment();
+			const CEffect_Wind&		wind		= *environment.eff_Wind;
+			sprintf_s	(text, "weather: %s, wind: %.1f m/s, at the camera %.1f, to %.2f %.2f, %u things fly", environment.CurrentWeatherName.c_str(),
+				environment.wind_strength_factor * 20.f, wind.GetSpeed(Device.vCameraPosition), wind.GetDirection().x, wind.GetDirection().z, wind.GetItemCount());
+			AddText		(content, text);
+		}
 		return			true;
 	}
 };

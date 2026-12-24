@@ -206,6 +206,7 @@
     <ClInclude Include="..\..\Include\xrRender\ObjectSpaceRender.h" />
     <ClInclude Include="..\..\Include\xrRender\ParticleCustom.h" />
     <ClInclude Include="..\..\Include\xrRender\RainRender.h" />
+    <ClInclude Include="..\..\Include\xrRender\WindRender.h" />
     <ClInclude Include="..\..\Include\xrRender\RenderDetailModel.h" />
     <ClInclude Include="..\..\Include\xrRender\RenderDeviceRender.h" />
     <ClInclude Include="..\..\Include\xrRender\RenderFactory.h" />
@@ -266,6 +267,7 @@
     <ClInclude Include="..\xrRender\dxObjectSpaceRender.h" />
     <ClInclude Include="..\xrRender\dxParticleCustom.h" />
     <ClInclude Include="..\xrRender\dxRainRender.h" />
+    <ClInclude Include="..\xrRender\dxWindRender.h" />
     <ClInclude Include="..\xrRender\dxRenderDeviceRender.h" />
     <ClInclude Include="..\xrRender\dxRenderFactory.h" />
     <ClInclude Include="..\xrRender\dxStatGraphRender.h" />
@@ -437,6 +439,7 @@
     <ClCompile Include="..\xrRender\dxObjectSpaceRender.cpp" />
     <ClCompile Include="..\xrRender\dxParticleCustom.cpp" />
     <ClCompile Include="..\xrRender\dxRainRender.cpp" />
+    <ClCompile Include="..\xrRender\dxWindRender.cpp" />
     <ClCompile Include="..\xrRender\dxRenderDeviceRender.cpp" />
     <ClCompile Include="..\xrRender\dxRenderFactory.cpp" />
     <ClCompile Include="..\xrRender\dxStatGraphRender.cpp" />

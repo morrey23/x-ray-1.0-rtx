@@ -79,6 +79,10 @@ private:
 	Particle*						p_allocate		();
 	void							p_free			(Particle* P);
 
+	// How wet the ground is, from 0 to 1, and how long it has been dry
+	float							m_wetness;
+	float							m_dry_time;
+
 	// Some methods
 	void							Born			(Item& dest, float radius);
 	void							Hit				(Fvector& pos);
@@ -90,6 +94,11 @@ public:
 
 	void							Render			();
 	void							OnFrame			();
+
+	// 1 after half a minute of rain, and 0 again some minutes after it: the puddles stand as long.
+	float							GetWetness		() const	{ return m_wetness; }
+	// Grows from 0 to 1 when the last puddle is gone: then the wind can lift dust.
+	float							GetDryness		() const	{ return _min(m_dry_time / 240.f, 1.f); }
 };
 
 #endif //RainH

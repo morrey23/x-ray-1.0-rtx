@@ -19,14 +19,22 @@ protected:
 	_5color						c_bias;
 public:
 	Fmatrix						xform;
+	float						m_base;		// where the tree that this is a part of comes out of the ground
+	float						m_height;	// of all of that tree; 0 if the wind does not move it
 public:
 	virtual void Render			(float LOD		);									// LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
 	virtual void Load			(LPCSTR N, IReader *data, u32 dwFlags);
 	virtual void Copy			(dxRender_Visual *pFrom	);
 	virtual void Release		();
 
+	// How far the wind pushes it aside for every metre above m_base.
+	Fvector2 GetLean			() const;
+
 	FTreeVisual(void);
 	virtual ~FTreeVisual(void);
+
+	// Finds out which parts make one tree, when all of the level is loaded.
+	static void CalcHeights		(const xr_vector<dxRender_Visual*>& visuals);
 };
 
 class FTreeVisual_ST :	public FTreeVisual

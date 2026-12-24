@@ -5,6 +5,7 @@
     #include "render.h"
 #include "xr_efflensflare.h"
 #include "rain.h"
+#include "wind.h"
 #include "thunderbolt.h"
 
 #	include "igame_level.h"
@@ -187,6 +188,12 @@ void CEnvironment::RenderClouds			()
 	*/
 }
 
+void CEnvironment::RenderWind		()
+{
+	if (0==g_pGameLevel)			return	;
+	eff_Wind->Render				();
+}
+
 void CEnvironment::RenderFlares		()
 {
 	if (0==g_pGameLevel)			return	;
@@ -198,6 +205,7 @@ void CEnvironment::RenderLast		()
 {
 	if (0==g_pGameLevel)			return	;
 	// 2
+	eff_Wind->RenderDust			();
 	eff_Rain->Render				();
 	eff_Thunderbolt->Render			();
 }

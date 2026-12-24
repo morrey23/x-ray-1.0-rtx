@@ -3,6 +3,7 @@
 
 #include "../../xrEngine/igame_persistent.h"
 #include "../../xrEngine/environment.h"
+#include "../../xrEngine/wind.h"
 
 #include "../xrRenderDX10/dx10BufferUtils.h"
 
@@ -55,18 +56,14 @@ void CDetailManager::hw_Render()
 	if ( (fDelta<0) || (fDelta>1))	fDelta = 0.03;
 	m_global_time_old = Device.fTimeGlobal;
 
-	m_time_rot_1	+= (PI_MUL_2*fDelta/swing_current.rot1);
-	m_time_rot_2	+= (PI_MUL_2*fDelta/swing_current.rot2);
-	m_time_pos		+= fDelta*swing_current.speed;
-
-	//float		tm_rot1		= (PI_MUL_2*Device.fTimeGlobal/swing_current.rot1);
-	//float		tm_rot2		= (PI_MUL_2*Device.fTimeGlobal/swing_current.rot2);
-	float		tm_rot1		= m_time_rot_1;
-	float		tm_rot2		= m_time_rot_2;
+	// the blades tremble along the wind, the harder it blows, the more and the faster; the gusts bend them in hw_Render_dump
+	const float		strength	= g_pGamePersistent->Environment().wind_strength_factor;
+	const Fvector&	direction	= g_pGamePersistent->Environment().eff_Wind->GetDirection();
+	m_time_pos		+= fDelta*(1.5f + 5.f*strength);
 
 	Fvector4	dir1,dir2;
-	dir1.set				(_sin(tm_rot1),0,_cos(tm_rot1),0).normalize().mul(swing_current.amp1);
-	dir2.set				(_sin(tm_rot2),0,_cos(tm_rot2),0).normalize().mul(swing_current.amp2);
+	dir1.set				(direction.x,0,direction.z,0).mul(swing_current.amp1*(.2f + .8f*strength));
+	dir2.set				(direction.x*.8f - direction.z*.6f,0,direction.z*.8f + direction.x*.6f,0).mul(swing_current.amp2*(.2f + .8f*strength));
 
 	// Setup geometry and DMA
 	RCache.set_Geometry		(hw_Geom);
@@ -167,6 +164,10 @@ void CDetailManager::hw_Render_dump(const Fvector4 &consts, const Fvector4 &wave
 					SlotItemVec*	items		= *_vI;
 					SlotItemVecIt _iI			= items->begin();
 					SlotItemVecIt _iE			= items->end();
+					// all that grows in this slot leans the same way: it is two metres wide, a gust much more
+					Fvector2		lean		= { 0.f, 0.f };
+					if (var_id!=0 && _iI!=_iE)
+						lean					= g_pGamePersistent->Environment().eff_Wind->GetLean((*_iI)->mRotY.c, .5f);
 					for (; _iI!=_iE; _iI++){
 						SlotItem&	Instance	= **_iI;
 						u32			base		= dwBatch*4;
@@ -174,9 +175,9 @@ void CDetailManager::hw_Render_dump(const Fvector4 &consts, const Fvector4 &wave
 						// Build matrix ( 3x4 matrix, last row - color )
 						float		scale		= Instance.scale_calculated;
 						Fmatrix&	M			= Instance.mRotY;
-						c_storage[base+0].set	(M._11*scale,	M._21*scale,	M._31*scale,	M._41	);
+						c_storage[base+0].set	((M._11 + lean.x*M._12)*scale,	(M._21 + lean.x*M._22)*scale,	(M._31 + lean.x*M._32)*scale,	M._41	);
 						c_storage[base+1].set	(M._12*scale,	M._22*scale,	M._32*scale,	M._42	);
-						c_storage[base+2].set	(M._13*scale,	M._23*scale,	M._33*scale,	M._43	);
+						c_storage[base+2].set	((M._13 + lean.y*M._12)*scale,	(M._23 + lean.y*M._22)*scale,	(M._33 + lean.y*M._32)*scale,	M._43	);
 						//RCache.set_ca(&*constArray, base+0, M._11*scale,	M._21*scale,	M._31*scale,	M._41	);
 						//RCache.set_ca(&*constArray, base+1, M._12*scale,	M._22*scale,	M._32*scale,	M._42	);
 						//RCache.set_ca(&*constArray, base+2, M._13*scale,	M._23*scale,	M._33*scale,	M._43	);

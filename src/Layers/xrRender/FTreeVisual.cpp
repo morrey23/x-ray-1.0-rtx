@@ -5,6 +5,7 @@
 #include "../../xrEngine/igame_level.h"
 #include "../../xrEngine/environment.h"
 #include "../../xrEngine/fmesh.h"
+#include "../../xrEngine/wind.h"
 
 #include "ftreevisual.h"
 
@@ -19,6 +20,8 @@ shared_str					c_c_sun		;
 
 FTreeVisual::FTreeVisual	(void)
 {
+	m_base				= 0.f;
+	m_height			= 0.f;
 }
 
 FTreeVisual::~FTreeVisual	(void)
@@ -90,27 +93,63 @@ struct	FTreeVisual_setup
 	u32			dwFrame;
 	float		scale;
 	Fvector4	wave;
-	Fvector4	wind;
+	Fvector4	wind;		// of the leaves alone in x and z
+	float		time;		// of the leaves: a strong wind hurries them
 
-	FTreeVisual_setup() 
+	FTreeVisual_setup()
 	{
 		dwFrame	= 0;
+		time	= 0.f;
 	}
 
 	void		calculate	()
 	{
 		dwFrame					= Device.dwFrame;
 
-		// Calc wind-vector3, scale
-		float	tm_rot			= PI_MUL_2*Device.fTimeGlobal/ps_r__Tree_w_rot;
-		wind.set				(_sin(tm_rot),0,_cos(tm_rot),0);	wind.normalize	();	wind.mul(ps_r__Tree_w_amp);	// dir1*amplitude
+		const float	strength	= g_pGamePersistent->Environment().wind_strength_factor;
+		const Fvector&	direction	= g_pGamePersistent->Environment().eff_Wind->GetDirection();
+		wind.set				(direction.x,0,direction.z,0).mul(ps_r__Tree_w_amp*(.4f + 4.f*strength));
 		scale					= 1.f/float(FTreeVisual_quant);
 
 		// setup constants
-		wave.set				(ps_r__Tree_Wave.x,	ps_r__Tree_Wave.y,	ps_r__Tree_Wave.z,	Device.fTimeGlobal*ps_r__Tree_w_speed);			// wave
+		time					+= Device.fTimeDelta*ps_r__Tree_w_speed*(1.f + 5.f*strength);
+		wave.set				(ps_r__Tree_Wave.x,	ps_r__Tree_Wave.y,	ps_r__Tree_Wave.z,	time);			// wave
 		wave.div				(PI_MUL_2);
 	}
 };
+
+Fvector2 FTreeVisual::GetLean	() const
+{
+	if (m_height<=0.f)	return Fvector2().set(0.f,0.f);
+	return g_pGamePersistent->Environment().eff_Wind->GetLean	(Fvector().set(xform.c.x,m_base,xform.c.z),m_height);
+}
+
+// A tree comes as several visuals, one for each of its textures, and all of them have the same matrix. What the wind does not
+// move, a car or a stone, has a shader of its own.
+void FTreeVisual::CalcHeights	(const xr_vector<dxRender_Visual*>& visuals)
+{
+	typedef std::pair<float,std::pair<float,float> >	place;
+	xr_map<place,Fvector2>			trees;		// the lowest and the highest point
+	for (u32 pass=0; pass<2; pass++)
+		for (u32 i=0; i<visuals.size(); i++)
+		{
+			FTreeVisual*			tree	= dynamic_cast<FTreeVisual*>(visuals[i]);
+			const ShaderElement*	drawn	= tree && tree->shader ? tree->shader->E[SE_R2_NORMAL_HQ]._get() : NULL;
+			if (!drawn || drawn->passes.empty() || strstr(*drawn->passes[0]->vs->cName,"tree_s"))	continue;
+			const place				where	= std::make_pair(tree->xform.c.x,std::make_pair(tree->xform.c.y,tree->xform.c.z));
+			const Fbox&				box		= tree->vis.box;
+			if (pass==0)
+			{
+				Fvector2&			heights	= trees.insert(std::make_pair(where,Fvector2().set(box.min.y,box.max.y))).first->second;
+				heights.set			(_min(heights.x,box.min.y),_max(heights.y,box.max.y));
+			}
+			else
+			{
+				tree->m_base		= trees[where].x;
+				tree->m_height		= trees[where].y-tree->m_base;
+			}
+		}
+}
 
 void FTreeVisual::Render	(float LOD)
 {
@@ -122,9 +161,13 @@ void FTreeVisual::Render	(float LOD)
 							RCache.tree.set_m_xform_v	(xform_v);									// matrix
 	float	s				= ps_r__Tree_SBC;
 	RCache.tree.set_m_xform	(xform);														// matrix
-	RCache.tree.set_consts	(tvs.scale,tvs.scale,0,0);									// consts/scale
+	RCache.tree.set_consts	(tvs.scale,tvs.scale,m_base,0);								// consts/scale
 	RCache.tree.set_wave	(tvs.wave);													// wave
-	RCache.tree.set_wind	(tvs.wind);													// wind
+	const Fvector2	lean	= GetLean();
+	Fvector4		wind	= tvs.wind;
+	wind.y					= lean.x;
+	wind.w					= lean.y;
+	RCache.tree.set_wind	(wind);														// wind
 	s *= 1.3333f;
 	RCache.tree.set_c_scale	(s*c_scale.rgb.x,	s*c_scale.rgb.y,	s*c_scale.rgb.z,	s*c_scale.hemi);	// scale
 	RCache.tree.set_c_bias	(s*c_bias.rgb.x,	s*c_bias.rgb.y,		s*c_bias.rgb.z,		s*c_bias.hemi);		// bias
@@ -152,6 +195,8 @@ void	FTreeVisual::Copy	(dxRender_Visual *pSrc)
 	PCOPY(dwPrimitives);
 
 	PCOPY(xform);
+	PCOPY(m_base);
+	PCOPY(m_height);
 	PCOPY(c_scale);
 	PCOPY(c_bias);
 }

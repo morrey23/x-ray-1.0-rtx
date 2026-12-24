@@ -36,6 +36,7 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	uint2		sky_large;		// the same two of skies in full size
 	float		time;
 	float		rain;			// falls now
+	float4		wind;			// where it blows to along x and z, how hard from 0 to 1
 	lamp		lamps[MAX_LAMPS];
 	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
 };

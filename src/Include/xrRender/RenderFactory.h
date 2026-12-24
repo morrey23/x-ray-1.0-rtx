@@ -15,6 +15,7 @@ class IEnvDescriptorMixerRender;
 class IFlareRender;
 class ILensFlareRender;
 class IRainRender;
+class IWindRender;
 class IThunderboltRender;
 class IEnvironmentRender;
 class IStatsRender;
@@ -60,6 +61,7 @@ public:
 	RENDER_FACTORY_INTERFACE(EnvDescriptorMixerRender)
 	RENDER_FACTORY_INTERFACE(EnvDescriptorRender)
 	RENDER_FACTORY_INTERFACE(RainRender)
+	RENDER_FACTORY_INTERFACE(WindRender)
 	RENDER_FACTORY_INTERFACE(LensFlareRender)
 	RENDER_FACTORY_INTERFACE(ThunderboltRender)
 	RENDER_FACTORY_INTERFACE(ThunderboltDescRender)

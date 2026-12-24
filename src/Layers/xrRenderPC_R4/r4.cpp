@@ -5,6 +5,7 @@
 #include "../../xrEngine/CustomHUD.h"
 #include "../../xrEngine/igame_persistent.h"
 #include "../../xrEngine/environment.h"
+#include "../../xrEngine/wind.h"
 #include "../xrRender/SkeletonCustom.h"
 #include "../xrRender/LightTrack.h"
 #include "../xrRender/dxRenderDeviceRender.h"
@@ -91,6 +92,16 @@ static class cl_water_intensity : public R_constant_setup
 		RCache.set_c	(C, fValue, fValue, fValue, 0);
 	}
 }	binder_water_intensity;
+
+static class cl_water_wind : public R_constant_setup
+{
+	virtual void setup	(R_constant* C)
+	{
+		CEnvironment&	E = g_pGamePersistent->Environment();
+		const Fvector&	direction = E.eff_Wind->GetDirection();
+		RCache.set_c	(C, direction.x, direction.z, E.wind_strength_factor, Device.fTimeGlobal);
+	}
+}	binder_water_wind;
 
 static class cl_sun_shafts_intensity : public R_constant_setup		
 {	
@@ -376,6 +387,7 @@ void					CRender::create					()
 	// constants
 	dxRenderDeviceRender::Instance().Resources->RegisterConstantSetup	("parallax",	&binder_parallax);
 	dxRenderDeviceRender::Instance().Resources->RegisterConstantSetup	("water_intensity",	&binder_water_intensity);
+	dxRenderDeviceRender::Instance().Resources->RegisterConstantSetup	("water_wind",	&binder_water_wind);
 	dxRenderDeviceRender::Instance().Resources->RegisterConstantSetup	("sun_shafts_intensity",	&binder_sun_shafts_intensity);
 	dxRenderDeviceRender::Instance().Resources->RegisterConstantSetup	("m_AlphaRef",	&binder_alpha_ref);
 	dxRenderDeviceRender::Instance().Resources->RegisterConstantSetup	("pos_decompression_params",	&binder_pos_decompress_params);

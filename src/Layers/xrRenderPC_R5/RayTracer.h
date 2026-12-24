@@ -4,6 +4,7 @@
 
 class ISpatial;
 class Fvisual;
+class FTreeVisual;
 class CSkeletonX;
 class light;
 
@@ -165,6 +166,7 @@ private:
 	resources							m_structures;			// the solid level, the level with holes, every kind of tree
 	xr_vector<D3D12_RAYTRACING_INSTANCE_DESC>	m_instances;	// where they stand, and after them the models of the frame
 	u32									m_static_instances;
+	xr_vector<std::pair<u32, const FTreeVisual*> >	m_swaying;	// the instances that lean in the wind
 	SStructure							m_scene;				// built of the instances
 	ComPtr<ID3D12Resource>				m_uvs;
 	ComPtr<ID3D12Resource>				m_surfaces;
@@ -177,7 +179,6 @@ private:
 	resources							m_skies;
 	xr_vector<dxRender_Visual*>			m_waters;
 	ref_shader							m_water_shader;
-	float								m_wetness;				// of the ground, from 0 to 1
 
 	// the models
 	xr_map<ID3DVertexBuffer*, SModel>	m_models;

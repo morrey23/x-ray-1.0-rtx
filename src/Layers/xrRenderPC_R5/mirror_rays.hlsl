@@ -81,7 +81,9 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float puddle	= s.is_water ? 0 : get_puddle(s);
 	if (puddle > 0)
 	{
-		const float2 slope	= get_rings(s.position.xz) * 0.25 + (float2(get_hills(s.position.xz * 3 + time), get_hills(s.position.zx * 3 - time)) - 0.5) * 0.02;
+		// the wind drives small ripples over it, in still air it is a mirror
+		const float2 driven	= s.position.xz * 7 - wind.xy * time * 5;
+		const float2 slope	= get_rings(s.position.xz) * 0.25 + (float2(get_hills(driven), get_hills(driven.yx + 17)) - 0.5) * (0.005 + 0.12 * wind.z);
 		s.normal	= normalize(float3(slope.x, 1, slope.y));
 		s.flat		= float3(0, 1, 0);
 		s.gloss		= 1;

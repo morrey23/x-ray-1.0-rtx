@@ -7,6 +7,7 @@
 	#include "dxThunderboltRender.h"
 	#include "dxThunderboltDescRender.h"
 	#include "dxRainRender.h"
+	#include "dxWindRender.h"
 	#include "dxLensFlareRender.h"
 	#include "dxEnvironmentRender.h"
 
@@ -49,6 +50,7 @@ dxRenderFactory RenderFactoryImpl;
     RENDER_FACTORY_IMPLEMENT(ThunderboltRender)
     RENDER_FACTORY_IMPLEMENT(ThunderboltDescRender)
     RENDER_FACTORY_IMPLEMENT(RainRender)
+    RENDER_FACTORY_IMPLEMENT(WindRender)
     RENDER_FACTORY_IMPLEMENT(LensFlareRender)
     RENDER_FACTORY_IMPLEMENT(EnvironmentRender)
     RENDER_FACTORY_IMPLEMENT(EnvDescriptorMixerRender)

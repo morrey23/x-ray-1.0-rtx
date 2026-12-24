@@ -2,6 +2,9 @@
 #pragma hdrstop
 
 #include "ParticleEffect.h"
+#include "../../xrEngine/igame_persistent.h"
+#include "../../xrEngine/environment.h"
+#include "../../xrEngine/wind.h"
 
 #include <xmmintrin.h>
 
@@ -280,6 +283,10 @@ void CParticleEffect::Render(float )
 			FVF::LIT* pv_start	= (FVF::LIT*)RCache.Vertex.Lock(p_cnt*4*4,geom->vb_stride,dwOffset);
 			FVF::LIT* pv		= pv_start;
 
+			// the flames and the smoke of a campfire go with the wind, the higher, the farther
+			const bool			bDrifts	= !GetHudMode() && strstr(*m_Def->m_Name,"campfire");
+			const Fvector&		origin	= m_RT_Flags.is(flRT_XFORM)?m_XFORM.c:m_InitialPosition;
+
 			for(u32 i = 0; i < p_cnt; i++){
 				PAPI::Particle &m = particles[i];
 
@@ -343,6 +350,9 @@ void CParticleEffect::Render(float )
 						FillSprite	(pv,Device.vCameraTop,Device.vCameraRight,m.pos,lt,rb,r_x,r_y,m.color,m.rot.x);
 					}
 				}
+				if (bDrifts)
+					for (int k=-4; k<0; k++)
+						pv[k].p.add	(g_pGamePersistent->Environment().eff_Wind->GetDrift(origin,pv[k].p.y-origin.y));
 			}
 			dwCount 			= u32(pv-pv_start);
 			RCache.Vertex.Unlock(dwCount,geom->vb_stride);

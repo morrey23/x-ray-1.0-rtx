@@ -6,6 +6,7 @@
 #include "xr_ioc_cmd.h"
 #include "cameramanager.h"
 #include "environment.h"
+#include "wind.h"
 #include "xr_input.h"
 #include "CustomHUD.h"
 
@@ -680,6 +681,7 @@ void CCC_Register()
 
 	CMD3(CCC_Mask,		"rs_v_sync",			&psDeviceFlags,		rsVSync				);
 	CMD3(CCC_Mask,		"rs_always_active",		&psDeviceFlags,		rsAlwaysActive			);
+	CMD4(CCC_Float,		"wind_speed",			&ps_wind_speed,			-1.f,	20.f			);
 //	CMD3(CCC_Mask,		"rs_disable_objects_as_crows",&psDeviceFlags,	rsDisableObjectsAsCrows	);
 	CMD3(CCC_Mask,		"rs_fullscreen",		&psDeviceFlags,		rsFullscreen			);
 	CMD3(CCC_Mask,		"rs_refresh_60hz",		&psDeviceFlags,		rsRefresh60hz			);

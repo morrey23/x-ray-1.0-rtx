@@ -6,9 +6,9 @@
 #include "Environment.h"
 #include "xr_efflensflare.h"
 #include "rain.h"
+#include "wind.h"
 #include "thunderbolt.h"
 #include "xrHemisphere.h"
-#include "perlin.h"
 
 #include "xr_input.h"
 
@@ -28,7 +28,6 @@
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 ENGINE_API	float			psVisDistance	= 1.f;
-static const float			MAX_NOISE_FREQ	= 0.03f;
 
 //#define WEATHER_LOGGING
 
@@ -50,7 +49,8 @@ CEnvironment::CEnvironment	() :
     CurrentWeather			= 0;
     CurrentWeatherName		= 0;
 	eff_Rain				= 0;
-    eff_LensFlare 			= 0;
+	eff_Wind				= 0;
+    eff_LensFlare			= 0;
     eff_Thunderbolt			= 0;
 	OnDeviceCreate			();
 
@@ -60,7 +60,6 @@ CEnvironment::CEnvironment	() :
     fTimeFactor				= 12.f;
 
 	wind_strength_factor	= 0.f;
-	wind_gust_factor		= 0.f;
 
 	wind_blast_strength	= 0.f;
 	wind_blast_direction.set(1.f,0.f,0.f);
@@ -75,11 +74,6 @@ CEnvironment::CEnvironment	() :
 	const u16* indices;
 	CloudsIndices.resize	(xrHemisphereIndices(2,indices));
 	CopyMemory				(&CloudsIndices.front(),indices,CloudsIndices.size()*sizeof(u16));
-
-	// perlin noise
-	PerlinNoise1D			= xr_new<CPerlinNoise1D>(Random.randI(0,0xFFFF));
-	PerlinNoise1D->SetOctaves(2);
-	PerlinNoise1D->SetAmplitude(0.66666f);
 
 //	tsky0					= Device.Resources->_CreateTexture("$user$sky0");
 //	tsky1					= Device.Resources->_CreateTexture("$user$sky1");
@@ -179,7 +173,6 @@ CEnvironment::CEnvironment	() :
 
 CEnvironment::~CEnvironment	()
 {
-	xr_delete				(PerlinNoise1D);
 	OnDeviceDestroy			();
 
 	VERIFY					(m_ambients_config);
@@ -466,8 +459,7 @@ void CEnvironment::OnFrame()
 	VERIFY2						(CurrentEnv->sun_dir.y<0,"Invalid sun direction settings in lerp");
 #endif // #ifndef MASTER_GOLD
 
-	PerlinNoise1D->SetFrequency		(wind_gust_factor*MAX_NOISE_FREQ);
-	wind_strength_factor			= clampr(PerlinNoise1D->GetContinious(Device.fTimeGlobal)+0.5f,0.f,1.f); 
+	eff_Wind->OnFrame					();
 
     shared_str l_id						=	(current_weight<0.5f)?Current[0]->lens_flare_id:Current[1]->lens_flare_id;
 	eff_LensFlare->OnFrame				(l_id);

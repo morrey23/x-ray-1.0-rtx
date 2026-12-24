@@ -7,6 +7,7 @@
 #include "xr_efflensflare.h"
 #include "thunderbolt.h"
 #include "rain.h"
+#include "wind.h"
 
 #include "IGame_Level.h"
 #include "../xrGame/object_broker.h"
@@ -119,7 +120,6 @@ CEnvAmbient::SEffect* CEnvAmbient::create_effect	(CInifile& config, LPCSTR id)
 	result->particles			= config.r_string	(id,"particles");		
 	VERIFY						(result->particles.size());
 	result->offset				= config.r_fvector3	(id,"offset");
-	result->wind_gust_factor	= config.r_float(id,"wind_gust_factor");
 	
 	if (config.line_exist(id,"sound"))
 		result->sound.create	(config.r_string(id,"sound"),st_Effect,sg_SourceType);
@@ -717,6 +717,7 @@ void CEnvironment::load		()
 	m_pRender->OnLoad();
 	//tonemap					= Device.Resources->_CreateTexture("$user$tonemap");	//. hack
 	if (!eff_Rain)    		eff_Rain 		= xr_new<CEffect_Rain>();
+	if (!eff_Wind)    		eff_Wind 		= xr_new<CEffect_Wind>();
 	if (!eff_LensFlare)		eff_LensFlare 	= xr_new<CLensFlare>();
 	if (!eff_Thunderbolt)	eff_Thunderbolt	= xr_new<CEffect_Thunderbolt>();
 	
@@ -750,6 +751,7 @@ void CEnvironment::unload	()
 	Ambients.clear		();
 	// misc
 	xr_delete			(eff_Rain);
+	xr_delete			(eff_Wind);
 	xr_delete			(eff_LensFlare);
 	xr_delete			(eff_Thunderbolt);
 	CurrentWeather		= 0;

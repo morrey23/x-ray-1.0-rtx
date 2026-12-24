@@ -1,0 +1,371 @@
+#include "stdafx.h"
+#pragma hdrstop
+
+#include "Wind.h"
+#include "Rain.h"
+#include "igame_persistent.h"
+#include "environment.h"
+#include "igame_level.h"
+#include "xr_area.h"
+#include "xr_object.h"
+#include "GameMtlLib.h"
+#include "render.h"
+
+ENGINE_API float			ps_wind_speed		= -1.f;
+
+static const float			max_speed			= 20.f;		// metres a second at wind_strength_factor 1
+static const float			far_radius			= 14.f;		// where things are born around the camera, in a strong wind farther up the wind
+static const float			lost_radius			= 26.f;
+static const u32			max_born			= 8;		// of a kind in a frame
+
+struct CEffect_Wind::SKind
+{
+	float					from;		// speed of the wind that lifts the first of them
+	float					storm;		// and how many there are in a storm
+	float					size[2];
+	float					fall;		// metres a second in still air
+	float					carry;		// share of the wind's speed that it takes in the air
+	float					slide;		// and on the ground
+	float					rest;		// how high its middle is when it lies, for a size of 1
+	bool					on_roofs;	// comes only from there
+};
+
+const CEffect_Wind::SKind	CEffect_Wind::kinds	[KINDS] =
+{
+	//	from	storm	size				fall	carry	slide	rest	on_roofs
+	{	3.f,	1000.f,	{ .035f, .07f },	1.2f,	.65f,	.12f,	.15f,	false	},	// leaf
+	{	7.f,	14.f,	{ .11f, .16f },		1.4f,	.60f,	.20f,	.08f,	false	},	// paper
+	{	6.f,	80.f,	{ .08f, .15f },		1.8f,	.55f,	.15f,	.12f,	false	},	// straw
+	{	11.f,	6.f,	{ .14f, .26f },		9.f,	.35f,	.22f,	.05f,	true	},	// plate
+	{	9.f,	6.f,	{ .22f, .38f },		5.f,	.50f,	.45f,	.85f,	false	},	// twig
+};
+
+static float GetHash(int x, int y)
+{
+	u32						n		= u32(x) * 374761393u + u32(y) * 668265263u;
+	n						= (n ^ (n >> 13)) * 1274126177u;
+	return					float((n ^ (n >> 16)) & 0xffff) / 65535.f;
+}
+
+// Smooth, from 0 to 1, the next hill is about two steps away.
+static float GetHills(float x, float y)
+{
+	const float				cell_x	= floorf(x), cell_y = floorf(y);
+	float					u		= x - cell_x, v = y - cell_y;
+	u						*= u * (3.f - 2.f * u);
+	v						*= v * (3.f - 2.f * v);
+	const int				i		= int(cell_x), k = int(cell_y);
+	const float				low		= GetHash(i, k) * (1.f - u) + GetHash(i + 1, k) * u;
+	const float				high	= GetHash(i, k + 1) * (1.f - u) + GetHash(i + 1, k + 1) * u;
+	return					low * (1.f - v) + high * v;
+}
+
+static bool RayPick(const Fvector& from, const Fvector& way, float range, float& distance)
+{
+	collide::rq_result		result;
+	if (!g_pGameLevel->ObjectSpace.RayPick(from, way, range, collide::rqtStatic, result, NULL))
+		return				false;
+	distance				= result.range;
+	return					true;
+}
+
+CEffect_Wind::CEffect_Wind()
+{
+	snd_Ambient.create		("ambient\\rnd_outdoor\\rnd_wind_tree", st_Effect, sg_Undefined);
+	m_direction.set			(0.f, 0.f, 1.f);
+	m_travelled.set			(0.f, 0.f);
+	m_begin					= ::Random.randF(0.f, 1000.f);
+}
+
+CEffect_Wind::~CEffect_Wind()
+{
+	snd_Ambient.destroy		();
+}
+
+//////////////////////////////////////////////////////////////////////////
+// How hard it blows
+
+float CEffect_Wind::GetSpeed(const Fvector& place) const
+{
+	const float				x		= place.x - m_travelled.x, z = place.z - m_travelled.y;
+	const float				gust	= GetHills(x / 30.f, z / 30.f) * .65f + GetHills(x / 11.f + 31.f, z / 11.f) * .35f;
+	return					g_pGamePersistent->Environment().wind_strength_factor * max_speed * (.45f + 1.1f * gust * gust);
+}
+
+Fvector2 CEffect_Wind::GetLean(const Fvector& place, float height) const
+{
+	const float				speed	= GetSpeed(place) / max_speed;
+	const float				push	= speed * (.35f + .65f * speed) * .95f / (1.f + height * .9f);	// tall ones are stiffer
+	// swings the slower, the taller it is; what is low only follows the gusts
+	const float				phase	= Device.fTimeGlobal * 7.f / _sqrt(_max(height, .3f)) + place.x * .9f + place.z * .7f;
+	const float				swing	= .4f * _min(1.f, height / 3.f);
+	const float				along	= push * (1.f + swing * _sin(phase));
+	const float				across	= push * swing * .5f * _sin(phase * .77f + 1.3f);
+	return					Fvector2().set(m_direction.x * along - m_direction.z * across, m_direction.z * along + m_direction.x * across);
+}
+
+Fvector CEffect_Wind::GetDrift(const Fvector& from, float height) const
+{
+	if (height <= 0.f)
+		return				Fvector().set(0.f, 0.f, 0.f);
+	const float				speed	= GetSpeed(from) / max_speed;
+	const float				time	= Device.fTimeGlobal;
+	// a flame licks to all sides, and in a wind it is torn faster
+	const float				licks	= (.06f + .22f * speed) * _min(height, 2.f);
+	const float				along	= speed * 1.8f * height * height / (height + .8f) + licks * _sin(time * (5.f + 9.f * speed) - height * 3.f + from.x);
+	const float				across	= licks * _sin(time * (3.7f + 6.f * speed) - height * 2.3f + from.z);
+	return					Fvector().set(m_direction.x * along - m_direction.z * across, 0.f, m_direction.z * along + m_direction.x * across);
+}
+
+// The weather says how hard it may blow at most. Up to there it rises and falls in the course of minutes.
+void CEffect_Wind::UpdateStrength()
+{
+	CEnvironment&			environment	= g_pGamePersistent->Environment();
+	const float				now			= Device.fTimeGlobal + m_begin;
+	const float				mood		= GetHills(now / 110.f, 3.7f) * .7f + GetHills(now / 35.f, 11.2f) * .3f;
+	const float				share		= clampr((mood - .2f) / .6f, 0.f, 1.f);
+	const float				speed		= ps_wind_speed < 0.f ? environment.CurrentEnv->wind_velocity * (.2f + .8f * share * share * (3.f - 2.f * share)) : ps_wind_speed;
+	environment.wind_strength_factor	= clampr(speed / max_speed, 0.f, 1.f);
+
+	const float				wanders		= (GetHills(now / 60.f, 23.f) - .5f) * deg2rad(50.f);
+	m_direction.setHP		(environment.CurrentEnv->wind_direction + wanders, 0.f);
+	m_travelled.mad			(m_travelled, Fvector2().set(m_direction.x, m_direction.z), (1.5f + speed * .9f) * Device.fTimeDelta);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// What flies
+
+// On whatever is the highest there, so also on a roof, or for leaves in the air over the ground.
+bool CEffect_Wind::Born(Item& item, EKind kind) const
+{
+	const SKind&			behaves		= kinds[kind];
+	const Fvector&			eye			= Device.vCameraPosition;
+	const float				angle		= ::Random.randF(0.f, PI_MUL_2);
+	const float				away		= _sqrt(::Random.randF()) * far_radius;
+	const Fvector			down		= { 0.f, -1.f, 0.f };
+	const float				up_wind		= 1.f + 9.f * g_pGamePersistent->Environment().wind_strength_factor;
+	Fvector					from		= { eye.x + away * _cos(angle) - m_direction.x * up_wind, eye.y + 20.f, eye.z + away * _sin(angle) - m_direction.z * up_wind };
+	float					distance, under;
+	if (!RayPick(from, down, 45.f, distance))
+		return				false;
+	from.y					-= distance;
+	const bool				is_roof		= RayPick(Fvector().set(from.x, from.y - .5f, from.z), down, 12.f, under) && under > 1.5f;
+	if (behaves.on_roofs && !is_roof)
+		return				false;
+
+	item.kind				= kind;
+	item.size				= ::Random.randF(behaves.size[0], behaves.size[1]);
+	item.floor				= from.y;
+	item.climb				= 0.f;
+	item.P.set				(from.x, from.y + behaves.rest * item.size, from.z);
+	item.lies				= true;
+	if (kind == kLeaf && !is_roof && ::Random.randI(3)) {
+		item.P.y			+= ::Random.randF(.5f, 6.f);
+		item.lies			= false;
+	}
+	item.speed.set			(0.f, 0.f, 0.f);
+	const float				heading		= ::Random.randF(0.f, PI_MUL_2);
+	item.axis.set			(_cos(heading), 0.f, _sin(heading));
+	item.angle				= item.lies ? 0.f : ::Random.randF(0.f, PI_MUL_2);
+	item.turn				= ::Random.randF(0.f, PI_MUL_2);
+	item.age				= 0.f;
+	item.life				= ::Random.randF(9.f, 24.f);
+	item.look_in			= ::Random.randF(0.f, .2f);
+	item.picture			= ::Random.randI(4);
+	return					true;
+}
+
+// Is there a wall in its way, and how does the ground go on to where it will be at the next look.
+void CEffect_Wind::Look(Item& item) const
+{
+	item.look_in			= .12f * ::Random.randF(.8f, 1.2f);
+	const Fvector			down		= { 0.f, -1.f, 0.f };
+	const float				above		= 1.2f;		// it may have come under a slope a little
+	float					distance;
+	Fvector					way			= { item.speed.x, 0.f, item.speed.z };
+	const float				speed		= way.magnitude();
+	if (speed > .3f) {
+		way.div				(speed);
+		if (RayPick(Fvector().set(item.P.x, item.P.y + .15f, item.P.z), way, speed * item.look_in + item.size + .1f, distance)) {
+			item.speed.x	*= -.1f;
+			item.speed.z	*= -.1f;
+		}
+	}
+	const Fvector			from		= { item.P.x + item.speed.x * item.look_in, item.P.y + above, item.P.z + item.speed.z * item.look_in };
+	const float				floor		= RayPick(from, down, 30.f + above, distance) ? from.y - distance : item.P.y - 30.f;
+	item.climb				= (floor - item.floor) / item.look_in;
+	if (floor < item.floor - .4f) {			// over the edge of a roof
+		item.floor			= floor;
+		item.climb			= 0.f;
+	}
+}
+
+void CEffect_Wind::Move(Item& item, float dt) const
+{
+	const SKind&			behaves		= kinds[item.kind];
+	const float				wind		= GetSpeed(item.P);
+	item.age				+= dt;
+	item.look_in			-= dt;
+	if (item.look_in < 0.f)
+		Look				(item);
+	item.floor				+= item.climb * dt;
+
+	const float				lying		= item.floor + behaves.rest * item.size;
+	if (item.lies && item.P.y > lying + .25f)
+		item.lies			= false;
+
+	const float				share		= item.lies ? (wind > behaves.from ? behaves.slide : 0.f) : behaves.carry;
+	const float				follows		= _min(1.f, dt * (item.lies ? 5.f : item.kind == kPlate ? .7f : 2.5f));
+	item.speed.x			+= (m_direction.x * wind * share - item.speed.x) * follows;
+	item.speed.z			+= (m_direction.z * wind * share - item.speed.z) * follows;
+	if (item.lies) {
+		item.speed.y		= 0.f;
+		item.P.y			= lying;
+		// a gust picks it up; a plate only slides, a twig jumps as it rolls
+		if (item.kind != kPlate && wind > behaves.from && ::Random.randF() < dt * (wind - behaves.from) * .35f) {
+			item.lies		= false;
+			item.speed.y	= ::Random.randF(.08f, .22f) * wind;
+		}
+	} else {
+		const float			rises		= wind * .4f * (GetHills(item.P.x * .3f + Device.fTimeGlobal * .7f, item.P.z * .3f) * 2.f - 1.f);
+		if (behaves.fall > 4.f)
+			item.speed.y	-= 9.8f * dt;
+		else
+			item.speed.y	+= (rises - behaves.fall - item.speed.y) * _min(1.f, dt * 4.f);
+	}
+	item.P.mad				(item.speed, dt);
+	if (!item.lies && item.P.y <= lying) {
+		item.P.y			= lying;
+		const bool			jumps		= item.kind == kTwig && item.speed.y < -1.2f;
+		item.speed.y		*= -.35f;
+		item.lies			= !jumps;
+	}
+
+	if (item.kind == kTwig) {						// a ball of twigs rolls
+		item.axis.set		(m_direction.z, 0.f, -m_direction.x);
+		item.angle			+= _sqrt(_sqr(item.speed.x) + _sqr(item.speed.z)) / item.size * dt;
+	} else if (!item.lies) {
+		item.angle			+= (3.f + wind * .6f) * dt * (item.picture & 1 ? 1.f : -1.f);
+		item.turn			+= 1.7f * dt;
+	} else {										// lies down flat and trembles
+		const float			flat		= floorf(item.angle / PI + .5f) * PI;
+		item.angle			+= (flat - item.angle) * _min(1.f, dt * 6.f);
+		if (wind > behaves.from * .7f)
+			item.angle		+= _sin(Device.fTimeGlobal * 23.f + item.turn * 7.f) * dt * 2.5f;
+	}
+}
+
+void CEffect_Wind::UpdateItems()
+{
+	const float				dt			= _min(Device.fTimeDelta, .1f);
+	const float				speed		= g_pGamePersistent->Environment().wind_strength_factor * max_speed;
+	u32						counts	[KINDS]	= {};
+	for (u32 i = 0; i < items.size(); ) {
+		Move				(items[i], dt);
+		if (items[i].age > items[i].life || items[i].P.distance_to(Device.vCameraPosition) > lost_radius) {
+			items[i]		= items.back();
+			items.pop_back	();
+			continue;
+		}
+		++counts[items[i].kind];
+		++i;
+	}
+	for (u32 kind = 0; kind < KINDS; ++kind) {
+		const float			share		= clampr((speed - kinds[kind].from) / (max_speed * .85f - kinds[kind].from), 0.f, 1.f);
+		const float			wanted		= kinds[kind].storm * share * _sqrt(share);
+		Item				item;
+		for (u32 i = 0; i < max_born && float(counts[kind] + i) < wanted; ++i)
+			if (Born(item, EKind(kind)))
+				items.push_back	(item);
+	}
+}
+
+// Puffs of dust over bare ground, where a gust sweeps it. None as long as the ground is wet.
+void CEffect_Wind::UpdateDust()
+{
+	const float				from		= 6.f;		// speed of the wind that begins to lift it
+	const float				most		= 90.f;
+	const float				dt			= _min(Device.fTimeDelta, .1f);
+	for (u32 i = 0; i < dust.size(); ) {
+		Dust&				puff		= dust[i];
+		puff.age			+= dt;
+		puff.P.mad			(m_direction, GetSpeed(puff.P) * .55f * dt);
+		puff.P.y			+= .35f * dt;
+		if (puff.age < puff.life)
+			++i;
+		else {
+			puff			= dust.back();
+			dust.pop_back	();
+		}
+	}
+
+	const CEnvironment&		environment	= g_pGamePersistent->Environment();
+	const float				speed		= environment.wind_strength_factor * max_speed;
+	const float				wanted		= most * environment.eff_Rain->GetDryness() * clampr((speed - from) / (max_speed * .85f - from), 0.f, 1.f);
+	for (u32 i = 0; i < 3 && float(dust.size()) < wanted; ++i) {
+		const float			angle		= ::Random.randF(0.f, PI_MUL_2);
+		const float			away		= _sqrt(::Random.randF()) * 26.f;
+		const Fvector&		eye			= Device.vCameraPosition;
+		Fvector				place		= { eye.x + away * _cos(angle) - m_direction.x * 10.f, eye.y + 15.f, eye.z + away * _sin(angle) - m_direction.z * 10.f };
+		collide::rq_result	result;
+		if (!g_pGameLevel->ObjectSpace.RayPick(place, Fvector().set(0.f, -1.f, 0.f), 40.f, collide::rqtStatic, result, NULL))
+			continue;
+		place.y				-= result.range;
+		LPCSTR				ground		= *GMLib.GetMaterialByIdx(g_pGameLevel->ObjectSpace.GetStaticTris()[result.element].material)->m_Name;
+		const bool			is_bare		= strstr(ground, "earth") || strstr(ground, "dirt") || strstr(ground, "sand") || strstr(ground, "gravel") || strstr(ground, "asphalt");
+		if (!is_bare || GetSpeed(place) < from)
+			continue;
+		Dust				puff;
+		puff.size			= ::Random.randF(1.f, 2.6f);
+		puff.P.set			(place.x, place.y + puff.size * .3f, place.z);
+		puff.age			= 0.f;
+		puff.life			= ::Random.randF(1.6f, 3.4f);
+		puff.turn			= ::Random.randF(0.f, PI_MUL_2);
+		dust.push_back		(puff);
+	}
+}
+
+//////////////////////////////////////////////////////////////////////////
+
+void CEffect_Wind::UpdateSound()
+{
+	const float				speed		= GetSpeed(Device.vCameraPosition) / max_speed;
+	if (speed < .1f) {
+		if (snd_Ambient._feedback())
+			snd_Ambient.stop_deffered	();
+		return;
+	}
+	if (!snd_Ambient._feedback()) {
+		snd_Ambient.play	(0, sm_Looped);
+		snd_Ambient.set_range	(20.f, 40.f);
+	}
+	if (snd_Ambient._feedback()) {
+		// quieter under a roof, as the rain
+		CObject*			viewer		= g_pGameLevel->CurrentViewEntity();
+		const float			open		= viewer && viewer->renderable_ROS() ? 1.f - 2.f * (.3f - _min(viewer->renderable_ROS()->get_luminocity_hemi(), .3f)) : 1.f;
+		snd_Ambient.set_position	(Fvector().mad(Device.vCameraPosition, m_direction, -8.f).add(Fvector().set(0.f, 8.f, 0.f)));
+		snd_Ambient.set_volume		(clampr((speed - .1f) * 1.3f, 0.f, 1.f) * open);
+		snd_Ambient.set_frequency	(.85f + .3f * _min(speed, 1.f));
+	}
+}
+
+void CEffect_Wind::OnFrame()
+{
+	if (!g_pGameLevel)		return;
+	UpdateStrength			();
+	UpdateItems				();
+	UpdateDust				();
+	UpdateSound				();
+}
+
+void CEffect_Wind::Render()
+{
+	if (!g_pGameLevel || items.empty())	return;
+	m_pRender->Render		(*this);
+}
+
+void CEffect_Wind::RenderDust()
+{
+	if (!g_pGameLevel || dust.empty())	return;
+	m_pRender->RenderDust	(*this);
+}
