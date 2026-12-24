@@ -3,6 +3,7 @@
 #include "r5\found.h"
 
 static const uint	STEPS	= 4;
+static const float	LAMPS	= 0.45;	// they shine where the eye is used to the dark, and would drown all in their fog
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
@@ -27,7 +28,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		if (any(sun_color > 0) && !is_hidden(at, to_sun, FAR))
 			light	+= sun_color * get_phase(dot(way, to_sun)) * left;
 
-		light	+= get_lamps(at, 0, way) * left;
+		light	+= get_lamps(at, 0, way) * left * LAMPS;
 	}
 	air_out[id.xy]	= float4(light * 0.25 * haze * far / STEPS, far);
 }
