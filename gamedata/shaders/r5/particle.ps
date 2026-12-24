@@ -27,6 +27,8 @@ float4 main(particle_point p, bool is_front : SV_IsFrontFace) : SV_Target
 #endif
 	if (is_covered(p.position) || (mode & (is_front ? NO_FRONT : NO_BACK)))
 		discard;
+	if (mode & PLAIN)	// portal.vs
+		return float4(lerp(fog_color, p.color.rgb, p.clear) * exposure[uint2(0, 0)], p.clear);
 #ifdef DISTORT
 	return float4(texel.rgb, texel.a * dot(p.color.rgb, 0.33));
 #else

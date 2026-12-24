@@ -222,7 +222,12 @@ void dxUIRender::StartPrimitive(u32 iMaxVerts, ePrimitiveType primType, ePointTy
 	switch(m_PointType)
 	{
 	case pttLIT:
+#ifdef USE_DXR
+		m_world_corners.resize(_max(m_iMaxVerts, 1u));
+		LIT_start_pv	= &m_world_corners.front();
+#else
 		LIT_start_pv	= (FVF::LIT*)RCache.Vertex.Lock	(m_iMaxVerts,hGeom_LIT.stride(),vOffset);
+#endif
 		LIT_pv			= LIT_start_pv;
 		break;
 	case pttTL:
@@ -240,15 +245,29 @@ void dxUIRender::StartPrimitive(u32 iMaxVerts, ePrimitiveType primType, ePointTy
 void dxUIRender::FlushPrimitive()
 {
 #ifdef USE_DXR
+	const CInterface::EKind	kind	= PrimitiveType==ptTriStrip ? CInterface::STRIP : PrimitiveType==ptLineStrip ? CInterface::LINE_STRIP : PrimitiveType==ptLineList ? CInterface::LINES : CInterface::TRIANGLES;
+	bool				is_taken	= true;
 	if (m_PointType == pttTL)
 	{
-		const CInterface::EKind	kind	= PrimitiveType==ptTriStrip ? CInterface::STRIP : PrimitiveType==ptLineStrip ? CInterface::LINE_STRIP : PrimitiveType==ptLineList ? CInterface::LINES : CInterface::TRIANGLES;
 		VERIFY			(u32(TL_pv-TL_start_pv)<=m_iMaxVerts);
 		RImplementation.Interface.Add	(m_shader, TL_start_pv, u32(TL_pv-TL_start_pv), kind);
+	}
+	else
+	{
+		// the screen of a thing in the hands lies on its surface, the rest over the picture
+		const Fmatrix&	transform	= RCache.get_xform_world();
+		const u32		count		= u32(LIT_pv-LIT_start_pv);
+		VERIFY			(count<=m_iMaxVerts);
+		is_taken		= (PrimitiveType==ptTriList && RImplementation.Deferred.AddScreen(m_shader, transform, LIT_start_pv, count))
+			|| RImplementation.Interface.Add(m_shader, transform, LIT_start_pv, count, kind);
+	}
+	if (is_taken)
+	{
 		PrimitiveType	= ptNone;
 		m_PointType		= pttNone;
 		return;
 	}
+	CopyMemory			(RCache.Vertex.Lock(m_iMaxVerts,hGeom_LIT.stride(),vOffset), LIT_start_pv, (LIT_pv-LIT_start_pv)*sizeof(FVF::LIT));
 	RCache.set_Shader	(m_shader);
 #endif
 	u32 primCount					= 0;

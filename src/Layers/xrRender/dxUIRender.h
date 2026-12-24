@@ -60,6 +60,7 @@ private:
 #ifdef USE_DXR
 	Shader*				m_shader;	// FlushPrimitive hands it over
 	xr_vector<FVF::TL>	m_corners;
+	xr_vector<FVF::LIT>	m_world_corners;
 #endif
 };
 

@@ -7,7 +7,7 @@ static Fvector4 GetColor(u32 color, float w)
 	return				Fvector4().set(color_get_R(color) / 255.f, color_get_G(color) / 255.f, color_get_B(color) / 255.f, w);
 }
 
-// The end of the frame, by CPostProcess: from rt_Generic_0 to the screen. rt_Generic_1 is the mask of the distortion by now.
+// The end of the frame, by CPostProcess, to the screen. If DX11 has drawn something of the distortion, rt_Generic_1 is its mask by now.
 void CRenderTarget::phase_post(BOOL bDistort)
 {
 	CPostProcess::SParams	params	= {};

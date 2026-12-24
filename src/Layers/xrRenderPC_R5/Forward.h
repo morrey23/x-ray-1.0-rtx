@@ -16,7 +16,7 @@ public:
 	// When it comes in the frame. Only those of ORDER_STRICT are sorted by the distance.
 	enum EOrder				{ ORDER_SUN, ORDER_FIRST, ORDER_STRICT, ORDER_LAST, ORDERS };
 	// How it is drawn, as in forward.h.
-	enum					{ LIT = 1, IN_HANDS = 2, NO_BACK = 4, NO_FRONT = 8, HARD = 16, TRIANGLES = 32, FADES = 64, FOGGED = 128, GLASS = 256, FARTHEST = 512 };
+	enum					{ LIT = 1, IN_HANDS = 2, NO_BACK = 4, NO_FRONT = 8, HARD = 16, TRIANGLES = 32, FADES = 64, FOGGED = 128, GLASS = 256, FARTHEST = 512, NEAREST = 1024, PLAIN = 2048 };
 
 							CForward			();
 
@@ -37,7 +37,7 @@ public:
 	bool					AddMesh				(dxRender_Visual* visual, float distance);
 	bool					AddModel			(dxRender_Visual* visual, const Fmatrix& transform, float distance, bool in_hands);
 	bool					AddParticles		(PS::CParticleEffect& effect, float distance);
-	// What the game builds anew in every frame. Four corners make a sprite, in the order that the particles have.
+	// What the game builds anew in every frame. Four corners make a sprite, in the order that the particles have, or with TRIANGLES in mode three of them a triangle.
 	void					AddSprites			(const ref_shader& shader, const FVF::LIT* corners, u32 count, EOrder order, u32 mode);
 	void					AddTriangles		(const ref_shader& shader, const FVF::LIT* vertices, const u16* indices, u32 count, EOrder order, u32 mode);
 	bool					HasDistortion		() const;

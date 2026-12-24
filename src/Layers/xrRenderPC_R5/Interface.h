@@ -22,6 +22,8 @@ public:
 
 	// Into the target of RCache, over all that was added before. What HW12 cannot draw goes to DX11 from here.
 	void					Add					(Shader* shader, const FVF::TL* corners, u32 count, EKind kind);
+	// Something of the world that the game draws over the finished picture, tracers: what stands before it hides it. False if it is nothing for HW12.
+	bool					Add					(Shader* shader, const Fmatrix& transform, const FVF::LIT* corners, u32 count, EKind kind);
 	// The menu, that was added into the windows of CRenderTarget: the second one bends the first.
 	void					AddMenu				();
 	// Of all that is added from now on, as RCache.set_Scissor; NULL lets all of it through.
@@ -37,8 +39,8 @@ private:
 	enum ETarget			{ SCREEN, MENU, BEND, TARGETS };	// MENU and BEND in the place of rt_Window_0 and rt_Window_1
 	enum					{ PASS_SET, PASS_OVER, PASS_ADD, PASS_ALPHA_ADD, PASS_MUL, PASS_MUL_2X, PASS_LINES, PASS_MENU, PASSES };
 	// How it is drawn, as in interface.h.
-	enum					{ LETTERS = 1, INVERTED = 2, FADED = 4, PLAIN = 8, FILM = 16, CLAMPED = 32, BENT = 64, DOUBLED = 128, FOURFOLD = 256 };
-	enum					{ WINDOWS = 2, FILMS = 16, FILM_VIEWS = CHW12::FRAMES + 1, FIRST_PICTURE = WINDOWS + FILMS * FILM_VIEWS, MAX_PICTURES = 1024 };	// descriptors, in this order
+	enum					{ LETTERS = 1, INVERTED = 2, FADED = 4, PLAIN = 8, FILM = 16, CLAMPED = 32, BENT = 64, DOUBLED = 128, FOURFOLD = 256, IN_WORLD = 512 };
+	enum					{ WINDOWS = 2, FILMS = 16, FILM_VIEWS = CHW12::FRAMES + 1, FIRST_DEPTH = WINDOWS + FILMS * FILM_VIEWS, FIRST_PICTURE = FIRST_DEPTH + CHW12::FRAMES, MAX_PICTURES = 1024 };	// descriptors, in this order
 
 	struct SDraw;
 	struct SBatch
@@ -65,8 +67,10 @@ private:
 	bool					FindLook			(const Shader* shader, bool is_lines, SBatch& batch);	// false if HW12 cannot draw it
 	u32						GetFilm				(CTexture& texture);		// the picture to show now, u32(-1) if there is none yet
 	bool					CreateWindows		();
+	void					AddCorners			(const FVF::TL* corners, u32 count, EKind kind);
+	void					AddBatch			(SBatch& batch, u32 first);						// with the corners from there on
 	void					DrawRest			(Shader* shader, u32 first, bool is_lines);		// by DX11, and takes the corners back from there on
-	void					Draw				(const SBatch& batch);
+	void					Draw				(const SBatch& batch, ID3D12Resource* depth);
 
 	ComPtr<ID3D12RootSignature>			m_root;
 	ComPtr<ID3D12PipelineState>			m_passes		[PASSES];

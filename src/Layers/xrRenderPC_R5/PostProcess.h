@@ -65,9 +65,17 @@ public:
 	Fmatrix					GetUnproject		() const;
 	Fmatrix					GetJittered			(const Fmatrix& project) const;
 
+	// The picture of the scene, and the same divided by HDR for the glow: the rays put it together there, common between the passes. As soon as DX11
+	// has to draw into it, it goes to rt_Generic_0 and rt_Generic_1 and stays there for this frame.
+	ID3D12Resource*			GetImage			() const	{ return m_image.Get(); }
+	ID3D12Resource*			GetBright			() const	{ return m_bright.Get(); }
+	void					TakeImage			()			{ m_image_frame = Device.dwFrame; }
+	bool					HasImage			() const	{ return m_image_frame == Device.dwFrame; }
+	void					LeaveImage			();
+
 	// Takes what is bright in the frame before its texture becomes the mask of the distortion.
 	void					CopyBright			(ID3D11Texture2D* bright);
-	// The picture goes straight to the screen. Without a mask nothing is distorted.
+	// The picture goes straight to the screen. The mask of the distortion is there only if DX11 has drawn something into it, HW12 adds its own.
 	void					Render				(SParams& params, ID3D11Texture2D* image, ID3D11Texture2D* distortion, ID3D11Texture2D* position);
 
 	ID3D12Resource*			GetExposure			() const	{ return m_exposure.Get(); }	// common between the passes, as all that is shared
@@ -105,6 +113,7 @@ private:
 
 	// shared with DX11
 	ComPtr<ID3D12Resource>				m_image;
+	u32									m_image_frame;		// Device.dwFrame of the last one that DX11 has not got
 	ComPtr<ID3D12Resource>				m_bright;
 	ComPtr<ID3D12Resource>				m_distortion;
 	ComPtr<ID3D12Resource>				m_position;		// that of CDeferred, or if DX11 has drawn some of it, the shared one

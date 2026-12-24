@@ -1,5 +1,5 @@
 // DX12: a mark, for the colour of what it lies on. What is there is doubled and multiplied by it, or covered: the pass knows. As stub_default_ma.ps
-// does it; LEVEL: as simple.ps. BLOOD: its textures are red and black on white or on grey, made to be multiplied, but it covers and is wet: wallmark_blood.ps.
+// does it; LEVEL: as simple.ps. SCREEN: the picture on a thing in the hands, as hud3d.ps. BLOOD: its textures are red and black on white or on grey, made to be multiplied, but it covers and is wet: wallmark_blood.ps.
 #include "r5\marks.h"
 
 #ifdef BLOOD
@@ -28,6 +28,8 @@ float4 main(mark_point p) : SV_Target0
 {
 #	ifdef LEVEL
 	return textures[base].Sample(linear_clamp, p.place);
+#	elif defined(SCREEN)
+	return get_texel(base, p.place);
 #	else
 	const float4 picture	= get_texel(base, p.place);
 	return float4(lerp(picture.rgb, p.color.rgb, p.color.a), picture.a * p.color.a);

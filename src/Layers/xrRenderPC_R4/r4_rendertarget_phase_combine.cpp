@@ -316,11 +316,7 @@ void	CRenderTarget::phase_combine	()
 	BOOL	bDistort	= RImplementation.o.distortion_enabled;				// This can be modified
 	{
 		if ((0==RImplementation.mapDistort.size()) && !_menu_pp)		
-#ifdef USE_DXR
-			bDistort= RImplementation.Forward.HasDistortion();
-#else
 			bDistort= FALSE;
-#endif
 		if (bDistort)		
 		{
 			PIX_EVENT(render_distort_objects);
@@ -355,12 +351,10 @@ void	CRenderTarget::phase_combine	()
    */
 
 #ifdef USE_DXR
-	// the flares lie under the effects of the game, so they go into the picture first
-	u_setrt						( rt_Generic_0,0,0,HW.pBaseZB );
 	RCache.set_CullMode			( CULL_NONE );
 	RCache.set_Stencil			( FALSE );
 	RCache.set_ColorWriteEnable	( );
-	g_pGamePersistent->Environment().RenderFlares	();
+	g_pGamePersistent->Environment().RenderFlares	();		// they go to Forward, under the effects of the game
 	phase_post					( bDistort );
 #else
 	// PP enabled ?

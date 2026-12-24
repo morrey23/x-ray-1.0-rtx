@@ -26,6 +26,8 @@ static const uint	FADES		= 64;	// a beam of light: from the side it is not there
 static const uint	FOGGED		= 128;
 static const uint	GLASS		= 256;	// where it is clear the sky is seen in it
 static const uint	FARTHEST	= 512;	// behind everything, as the sun
+static const uint	NEAREST		= 1024;	// before everything: the lens of the eye shows it
+static const uint	PLAIN		= 2048;	// it has no texture: a doorway that is so far away that the room behind it is not drawn
 static const uint	SOFT		= 1;	// of water: the ground is seen through it
 
 cbuffer frame : register(b1)	// CForward::SParams; the names that watermove.h asks for are those of the game

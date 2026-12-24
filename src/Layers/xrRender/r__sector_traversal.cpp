@@ -93,8 +93,13 @@ void CPortalTraverser::fade_render	()
 	for		(u32 _it = 0; _it<f_portals.size(); _it++)	_pcount	+= f_portals[_it].first->getPoly().size()-2;
 
 	// fill buffers
+#ifdef USE_DXR
+	xr_vector<FVF::LIT>	corners		(_pcount*3);
+	FVF::LIT*	_v					= &corners.front();
+#else
 	u32			_offset				= 0;
 	FVF::L*		_v					= (FVF::L*)RCache.Vertex.Lock(_pcount*3,f_geom.stride(),_offset);
+#endif
 	float		ssaRange			= r_ssaLOD_A - r_ssaLOD_B;
 	Fvector		_ambient_f			= g_pGamePersistent->Environment().CurrentEnv->ambient;
 	u32			_ambient			= color_rgba_f	(_ambient_f.x,_ambient_f.y,_ambient_f.z,0);
@@ -111,11 +116,20 @@ void CPortalTraverser::fade_render	()
 		// fill polys
 		u32			_polys					= _P->getPoly().size()-2;
 		for			(u32 _pit=0; _pit<_polys; _pit++)	{
+#ifdef USE_DXR
+			_v->set	(_P->getPoly()[0],		_clr,0,0);	_v++;
+			_v->set (_P->getPoly()[_pit+1],_clr,0,0);	_v++;
+			_v->set (_P->getPoly()[_pit+2],_clr,0,0);	_v++;
+#else
 			_v->set	(_P->getPoly()[0],		_clr);	_v++;
 			_v->set (_P->getPoly()[_pit+1],_clr);	_v++;
 			_v->set (_P->getPoly()[_pit+2],_clr);	_v++;
+#endif
 		}
 	}
+#ifdef USE_DXR
+	RImplementation.Forward.AddSprites	(f_shader,&corners.front(),_pcount*3,CForward::ORDER_FIRST,CForward::HARD|CForward::TRIANGLES);
+#else
 	RCache.Vertex.Unlock			(_pcount*3,f_geom.stride());
 
 	// render
@@ -125,6 +139,7 @@ void CPortalTraverser::fade_render	()
 	RCache.set_CullMode				(CULL_NONE);
 	RCache.Render					(D3DPT_TRIANGLELIST,_offset,_pcount);
 	RCache.set_CullMode				(CULL_CCW);
+#endif
 
 	// cleanup
 	f_portals.clear					();

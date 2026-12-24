@@ -273,7 +273,9 @@ bool CForward::FindLook(const ref_shader& shader, SBatch& batch)
 		else if (from == D3D_BLEND_SRC_ALPHA && to == D3D_BLEND_ONE)
 			batch.pass	= PASS_ALPHA_ADD;
 		batch.base		= CTextureFile::GetName(pass, "s_base");
-		if (batch.pass == PASSES || !blend.BlendEnable || !batch.base.size())
+		if (pass.ps && !xr_strcmp(pass.ps->cName, "portal"))
+			batch.mode	= PLAIN;
+		if (batch.pass == PASSES || !blend.BlendEnable || (!batch.base.size() && !(batch.mode & PLAIN)))
 			return		false;
 		if (drawn->flags.bStrictB2F)
 			batch.order	= ORDER_STRICT;
@@ -384,7 +386,7 @@ void CForward::AddSprites(const ref_shader& shader, const FVF::LIT* corners, u32
 	batch.first			= m_corners.size();
 	batch.count			= count;
 	batch.order			= order;
-	batch.mode			= mode;
+	batch.mode			|= mode;
 	m_corners.insert	(m_corners.end(), corners, corners + count);
 	m_batches.push_back	(batch);
 }
@@ -397,7 +399,7 @@ void CForward::AddTriangles(const ref_shader& shader, const FVF::LIT* vertices, 
 	batch.first			= m_corners.size();
 	batch.count			= count;
 	batch.order			= order;
-	batch.mode			= mode | TRIANGLES;
+	batch.mode			|= mode | TRIANGLES;
 	for (u32 i = 0; i < count; ++i)
 		m_corners.push_back	(vertices[indices[i]]);
 	m_batches.push_back	(batch);
@@ -496,7 +498,8 @@ void CForward::Draw(const SWater& water, u32 pass)
 void CForward::Draw(const SBatch& batch, u32 pass)
 {
 	const bool			is_lit		= RImplementation.Rays.IsSmokeEnabled();
-	const SDraw			draw		= { batch.first, m_pictures.Get(pass == PASS_DISTORT ? batch.bend : batch.base), 0, 0, 0, is_lit ? batch.mode : batch.mode & ~LIT };
+	const u32			picture		= batch.mode & PLAIN ? 0 : m_pictures.Get(pass == PASS_DISTORT ? batch.bend : batch.base);
+	const SDraw			draw		= { batch.first, picture, 0, 0, 0, is_lit ? batch.mode : batch.mode & ~LIT };
 	ID3D12Resource*		corners		= batch.is_level ? m_level_buffer.Get() : m_corners_buffer[HW12.GetFrame()].Get();
 	if (draw.base == u32(-1))
 		return;

@@ -24,6 +24,7 @@ static void GetWeights(float radius, float sum, Fvector4& near_steps, Fvector4& 
 
 CPostProcess::CPostProcess()
 {
+	m_image_frame		= u32(-1);
 	m_history_frame		= u32(-1);
 	m_history_view.identity	();
 	m_history_eye.set	(0.f, 0.f, 0.f);
@@ -204,9 +205,24 @@ Fmatrix CPostProcess::GetUnproject() const
 	return				result;
 }
 
+void CPostProcess::LeaveImage()
+{
+	HW.pContext->CopyResource	(RImplementation.Target->rt_Generic_0->pSurface, m_image11.Get());
+	HW.pContext->CopyResource	(RImplementation.Target->rt_Generic_1->pSurface, m_bright11.Get());
+	m_image_frame		= u32(-1);
+}
+
+// CBackend::ApplyRTandZB
+void LeaveImage(const ID3DRenderTargetView* target)
+{
+	if (RImplementation.Post.HasImage() && target == RImplementation.Target->rt_Generic_0->pRT)
+		RImplementation.Post.LeaveImage	();
+}
+
 void CPostProcess::CopyBright(ID3D11Texture2D* bright)
 {
-	HW.pContext->CopyResource	(m_bright11.Get(), bright);
+	if (!HasImage())
+		HW.pContext->CopyResource	(m_bright11.Get(), bright);
 }
 
 void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture2D* distortion, ID3D11Texture2D* position)
@@ -214,7 +230,8 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 	PIX_EVENT			(POST_PROCESS);
 	params.size.set		(float(HW.m_SceneWidth), float(HW.m_SceneHeight));
 	params.window.set	(float(Device.dwWidth), float(Device.dwHeight));
-	params.has_distortion	= distortion ? 1.f : 0.f;
+	const bool			has_distortion	= distortion || (RImplementation.o.distortion_enabled && RImplementation.Forward.HasDistortion());
+	params.has_distortion	= has_distortion ? 1.f : 0.f;
 	GetWeights			(ps_r2_ls_bloom_kernel_g, ps_r2_ls_bloom_kernel_scale, params.weights[0], params.weights[1]);
 	GetWeights			(ps_r2_ls_bloom_kernel_g * params.size.y / params.size.x, ps_r2_ls_bloom_kernel_scale, params.weights[2], params.weights[3]);
 
@@ -245,7 +262,8 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 	m_history_eye		= Device.vCameraPosition;
 	m_history_frame		= Device.dwFrame;
 
-	HW.pContext->CopyResource		(m_image11.Get(), image);
+	if (!HasImage())
+		HW.pContext->CopyResource	(m_image11.Get(), image);
 	if (m_position == m_position_shared)
 		HW.pContext->CopyResource	(m_position11.Get(), position);
 	if (distortion)
@@ -258,7 +276,16 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 		HW12.EndPass	();
 		return;
 	}
-	RImplementation.Forward.Render	(m_image.Get(), distortion ? m_distortion.Get() : NULL, m_position.Get(), depth);
+	if (has_distortion && !distortion) {
+		const float		even	[4]	= { 127 / 255.f, 127 / 255.f, 0.f, 127 / 255.f };	// as CRenderTarget::phase_combine clears it
+		const D3D12_RESOURCE_BARRIER	begin	= CHW12::GetTransition(m_distortion.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_RENDER_TARGET);
+		const D3D12_RESOURCE_BARRIER	end		= CHW12::GetTransition(m_distortion.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COMMON);
+		HW12.pList->ResourceBarrier	(1, &begin);
+		HW12.SetTarget	(m_distortion.Get());
+		HW12.ClearTarget	(0, even);
+		HW12.pList->ResourceBarrier	(1, &end);
+	}
+	RImplementation.Forward.Render	(m_image.Get(), has_distortion ? m_distortion.Get() : NULL, m_position.Get(), depth);
 
 	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON;
 	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
