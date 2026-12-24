@@ -42,7 +42,7 @@ float3 get_sky(float3 way)
 	if (way.y <= 0)
 		return ground + ambient;
 	const float3 color	= sky_color * lerp(get_sky_colour(sky.x, sky.z, way), get_sky_colour(sky.y, sky.w, way), sky_weight);
-	return color * color + ambient;	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
+	return color * color * 1.4 + ambient;	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
 }
 
 // The sky as it stands behind the level: sky2.ps.
@@ -109,6 +109,12 @@ float get_phase(float cosine)
 	return lerp(1, (1 - g * g) / pow(max(1 + g * g - 2 * g * cosine, 0.01), 1.5), 0.65);
 }
 
+// A bulb hangs in the dust of a cellar and shows it; the beam of a headlight goes through the open air.
+float get_dust(lamp l)
+{
+	return clamp(40 / l.core, 1, 12);
+}
+
 // What the lamps bring to a place on a surface or, without a normal, in the air, where the eye looks that way. One of them is asked
 // whether something stands before it, the brighter it is here, the more often, and stands for all.
 float3 get_lamps(float3 position, float3 normal, float3 look)
@@ -127,7 +133,7 @@ float3 get_lamps(float3 position, float3 normal, float3 look)
 		const float3 side	= path / sqrt(max(squared, 0.0001));
 		if (dot(-side, l.axis) < l.cone)
 			continue;
-		const float3 light	= l.color * get_falloff(l, squared) * (is_air ? get_phase(dot(look, side)) : saturate(dot(normal, side)));
+		const float3 light	= l.color * get_falloff(l, squared) * (is_air ? get_phase(dot(look, side)) * get_dust(l) : saturate(dot(normal, side)));
 		const float weight	= dot(light, 0.3333);
 		sum	+= weight;
 		if (get_random().x * sum < weight)

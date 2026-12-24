@@ -3,7 +3,6 @@
 #include "r5\found.h"
 
 static const uint	STEPS	= 6;
-static const float	LAMPS	= 12;	// in the dark around a lamp the haze is seen better than among the trees
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
@@ -28,7 +27,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		if (any(sun_color > 0) && !is_hidden(at, to_sun, FAR))
 			light	+= sun_color * get_phase(dot(way, to_sun)) * left;
 
-		light	+= get_lamps(at, 0, way) * LAMPS * left;
+		light	+= get_lamps(at, 0, way) * left;
 	}
 	air_out[id.xy]	= float4(light * 0.25 * haze * far / STEPS, far);
 }

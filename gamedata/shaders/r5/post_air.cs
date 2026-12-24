@@ -14,7 +14,8 @@ float3 to_screen(float3 x)
 	return x * (1 + x / WHITE) / (1 + x);
 }
 
-// Out of the four nearest pixels of the small picture, those that look as far as this one.
+// Out of the nearest pixels of the small picture, those that look as far as this one: a leaf and the sky behind it are not in the
+// same air.
 float3 get_air(int2 pixel)
 {
 	float2 small;
@@ -22,16 +23,17 @@ float3 get_air(int2 pixel)
 	const float3 p		= get_world(pixel, depth[pixel]);
 	const float far		= min(length(p - eye), AIR_RANGE);
 	const float2 at		= (pixel + 0.5) / size * small - 0.5;
-	const int2 first	= int2(floor(at));
-	const float2 f		= at - first;
+	const int2 middle	= int2(round(at));
 	float4 sum	= 0;
-	for (uint i = 0; i < 4; ++i)
-	{
-		const int2 corner	= int2(i & 1, i >> 1);
-		const float4 near	= air[clamp(first + corner, 0, int2(small) - 1)];
-		const float2 part	= lerp(1 - f, f, corner);
-		sum	+= float4(near.rgb, 1) * (part.x * part.y + 0.001) * (0.001 + saturate(1.1 - abs(near.a - far) / (0.1 * far + 0.1)));
-	}
+	for (int y = -1; y <= 1; ++y)
+		for (int x = -1; x <= 1; ++x)
+		{
+			const int2 other	= middle + int2(x, y);
+			const float2 away	= other - at;
+			const float4 near	= air[clamp(other, 0, int2(small) - 1)];
+			const float unlike	= abs(near.a - far) / (0.1 * far + 0.1);
+			sum	+= float4(near.rgb, 1) * exp(-1.5 * dot(away, away)) / (0.05 + unlike * unlike);
+		}
 	return sum.rgb / sum.w;
 }
 
