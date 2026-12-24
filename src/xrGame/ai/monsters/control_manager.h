@@ -55,6 +55,7 @@ public:
 					// capturing/releasing
 					void	capture						(CControl_Com*, ControlCom::EControlType); // who, type
 					void	release						(CControl_Com*, ControlCom::EControlType); // who, type
+					CControl_Com	*get_capturer		(ControlCom::EControlType);
 
 					void	capture_pure				(CControl_Com*);
 					void	release_pure				(CControl_Com*);

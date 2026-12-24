@@ -369,6 +369,17 @@ void CControlManagerCustom::jump(const Fvector &position)
 }
 
 
+void CControlManagerCustom::script_capture(ControlCom::EControlType type)
+{
+	if (!m_man->check_start_conditions(type)) return;
+	m_man->capture		(this, type);
+}
+
+void CControlManagerCustom::script_release(ControlCom::EControlType type)
+{
+	if (m_man->get_capturer(type) == this) m_man->release	(this, type);
+}
+
 void CControlManagerCustom::script_jump(const Fvector &position, float factor)
 {
 	if (!m_man->check_start_conditions(ControlCom::eControlJump)) return;

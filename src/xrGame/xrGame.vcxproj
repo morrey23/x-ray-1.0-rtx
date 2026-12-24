@@ -536,6 +536,7 @@
     <ClInclude Include="ai\Monsters\ai_monster_motion_stats.h" />
     <ClInclude Include="ai\Monsters\ai_monster_shared_data.h" />
     <ClInclude Include="ai\Monsters\ai_monster_squad.h" />
+    <ClInclude Include="steering_behaviour.h" />
     <ClInclude Include="ai\Monsters\ai_monster_squad_manager.h" />
     <ClInclude Include="ai\Monsters\ai_monster_squad_manager_inline.h" />
     <ClInclude Include="ai\Monsters\ai_monster_utils.h" />
@@ -699,6 +700,32 @@
     <ClInclude Include="ai\Monsters\Snork\snork_jump.h" />
     <ClInclude Include="ai\Monsters\Snork\snork_state_manager.h" />
     <ClInclude Include="ai\Monsters\state.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_run.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_run_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_custom.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_custom_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_drag.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_drag_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_eat.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_eat_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_hear_danger_sound.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_hear_danger_sound_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_home_point_attack.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_home_point_attack_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_run.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_run_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_idle.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_idle_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_squad_move_to_radius.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_squad_move_to_radius_inline.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_camp.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_camp_inline.h" />
@@ -1964,6 +1991,7 @@
     <ClInclude Include="xrServer_Space.h" />
     <ClInclude Include="xr_level_controller.h" />
     <ClInclude Include="xr_time.h" />
+    <ClInclude Include="ZoneCampfire.h" />
     <ClInclude Include="ZoneVisual.h" />
     <ClInclude Include="zone_effector.h" />
     <ClInclude Include="ZudaArtifact.h" />
@@ -2174,6 +2202,7 @@
     </ClCompile>
     <ClCompile Include="ai\Monsters\ai_monster_motion_stats.cpp" />
     <ClCompile Include="ai\Monsters\ai_monster_squad.cpp" />
+    <ClCompile Include="steering_behaviour.cpp" />
     <ClCompile Include="ai\Monsters\ai_monster_squad_attack.cpp" />
     <ClCompile Include="ai\Monsters\ai_monster_squad_manager.cpp" />
     <ClCompile Include="ai\Monsters\ai_monster_squad_rest.cpp" />
@@ -6910,6 +6939,7 @@
     <ClCompile Include="xrServer_sls_clear.cpp" />
     <ClCompile Include="xr_level_controller.cpp" />
     <ClCompile Include="xr_time.cpp" />
+    <ClCompile Include="ZoneCampfire.cpp" />
     <ClCompile Include="ZoneVisual.cpp" />
     <ClCompile Include="zone_effector.cpp" />
     <ClCompile Include="ZudaArtifact.cpp" />

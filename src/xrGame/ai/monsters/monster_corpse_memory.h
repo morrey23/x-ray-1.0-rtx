@@ -25,9 +25,11 @@ public:
 	void				remove_links			(CObject *O);
 
 	void				add_corpse				(const CEntityAlive *corpse);
+	bool				is_valid_corpse			(const CEntityAlive *corpse);
 
 private:
 	void				remove_non_actual		();
+	bool				is_locked_corpse		(const CEntityAlive *corpse) const;
 
 	CORPSE_MAP_IT		find_best_corpse		();
 

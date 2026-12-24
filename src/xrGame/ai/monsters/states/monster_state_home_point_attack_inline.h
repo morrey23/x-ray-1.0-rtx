@@ -19,7 +19,8 @@
 //////////////////////////////////////////////////////////////////////////
 
 TEMPLATE_SPECIALIZATION
-CStateMonsterAttackMoveToHomePointAbstract::CStateMonsterAttackMoveToHomePoint(_Object *obj) : inherited(obj) 
+CStateMonsterAttackMoveToHomePointAbstract::CStateMonsterAttackMoveToHomePoint(_Object *obj, bool ignore_enemies_while_hide) :
+	inherited(obj), m_ignore_enemies_while_hide(ignore_enemies_while_hide)
 {
 	add_state	(eStateAttack_HomePoint_Hide,			xr_new<CStateMonsterMoveToPointEx<_Object> >	(obj));
 	add_state	(eStateAttack_HomePoint_LookOpenPlace,	xr_new<CStateMonsterLookToPoint<_Object> >		(obj));
@@ -70,14 +71,22 @@ void CStateMonsterAttackMoveToHomePointAbstract::critical_finalize()
 TEMPLATE_SPECIALIZATION
 bool CStateMonsterAttackMoveToHomePointAbstract::check_start_conditions()
 {
+	if (m_ignore_enemies_while_hide)
+		return (!object->Home->at_home() || !object->Home->at_home(object->EnemyMan.get_enemy()->Position()));
+
 	return (!object->Home->at_home() && !object->Home->at_home(object->EnemyMan.get_enemy_position()));
 }
 
 TEMPLATE_SPECIALIZATION
 bool CStateMonsterAttackMoveToHomePointAbstract::check_completion()
 {
-	if (object->HitMemory.get_last_hit_time() > time_state_started) return true;
-	if (object->EnemyMan.see_enemy_now() && object->Home->at_home(object->EnemyMan.get_enemy()->Position())) return true;
+	if (m_ignore_enemies_while_hide) {
+		if (object->EnemyMan.see_enemy_now() && object->Home->at_min_home(object->EnemyMan.get_enemy()->Position())) return true;
+		if ((object->ai_location().level_vertex_id() == m_target_node) && !object->control().path_builder().is_moving_on_path()) return true;
+	} else {
+		if (object->HitMemory.get_last_hit_time() > time_state_started) return true;
+		if (object->EnemyMan.see_enemy_now() && object->Home->at_home(object->EnemyMan.get_enemy()->Position())) return true;
+	}
 	if (m_skip_camp && (prev_substate != u32(-1)) && (prev_substate != eStateAttack_HomePoint_Hide) ) return true;
 
 	return false;
@@ -114,6 +123,13 @@ void CStateMonsterAttackMoveToHomePointAbstract::setup_substates()
 
 	if (current_substate == eStateAttack_HomePoint_Hide) {
 		SStateDataMoveToPointEx data;
+
+		if (m_ignore_enemies_while_hide) {
+			Fvector enemy2home	= object->Home->get_home_point();
+			enemy2home.sub		(object->EnemyMan.get_enemy()->Position());
+			enemy2home.normalize_safe();
+			m_target_node		= object->Home->get_place_in_max_home_to_direction(enemy2home);
+		}
 
 		data.vertex				= m_target_node;
 		data.point				= ai().level_graph().vertex_position(data.vertex);

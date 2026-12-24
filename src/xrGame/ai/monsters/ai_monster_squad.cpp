@@ -1,8 +1,9 @@
 #include "stdafx.h"
 #include "ai_monster_squad.h"
 #include "../../entity.h"
+#include "../../entity_alive.h"
 
-CMonsterSquad::CMonsterSquad() : leader(0) 
+CMonsterSquad::CMonsterSquad() : leader(0), m_home_danger_mode_time(8000), m_home_danger_end_tick(0)
 {
 	m_locked_covers.reserve	(20);
 	m_locked_corpses.reserve(10);
@@ -66,6 +67,15 @@ bool CMonsterSquad::SquadActive()
 	return true;
 }
 
+
+u8 CMonsterSquad::squad_alife_count()
+{
+	u8 alive_num = 0;
+	for (MEMBER_GOAL_MAP_IT it = m_goals.begin(); it != m_goals.end(); it++) 
+		if (it->first->g_Alive()) alive_num++;
+
+	return alive_num;
+}
 
 void CMonsterSquad::UpdateGoal(CEntity *pE, const SMemberGoal &goal)
 {
@@ -174,6 +184,11 @@ void CMonsterSquad::unlock_cover(u32 node)
 		m_locked_covers.erase(it);
 }
 
+u8 CMonsterSquad::get_index(CEntity *m_object)
+{
+	return m_object->cast_entity_alive()->m_squad_index;
+}
+
 u8 CMonsterSquad::get_count(const CEntity *object, float radius)
 {
 	u8 count = 0;
@@ -216,3 +231,53 @@ void CMonsterSquad::unlock_corpse(const CEntityAlive *corpse)
 		m_locked_corpses.erase(it);
 }
 //////////////////////////////////////////////////////////////////////////
+
+//////////////////////////////////////////////////////////////////////////
+// squad_grouping_behaviour
+//////////////////////////////////////////////////////////////////////////
+
+squad_grouping_behaviour::squad_grouping_behaviour(CEntity *self, Fvector cohesion_factor, Fvector separate_factor, float max_separate_range) :
+	steering_behaviour::grouping::params	(cohesion_factor, separate_factor, max_separate_range),
+	squad									(0),
+	self									(self)
+{
+	VERIFY(self);
+}
+
+void squad_grouping_behaviour::set_squad(CMonsterSquad *squad)
+{
+	this->squad = squad;
+}
+
+void squad_grouping_behaviour::skip_self(Fvector &v)
+{
+	if ((it_cur != squad->get_commands()->end()) && (it_cur->first == self))	++it_cur;
+	if (it_cur != squad->get_commands()->end())									v = it_cur->first->Position();
+}
+
+void squad_grouping_behaviour::first_nearest(Fvector &v)
+{
+	if (!squad) return;
+
+	it_cur = squad->get_commands()->begin();
+	skip_self(v);
+}
+
+bool squad_grouping_behaviour::nomore_nearest()
+{
+	return !squad || (it_cur == squad->get_commands()->end());
+}
+
+void squad_grouping_behaviour::next_nearest(Fvector &v)
+{
+	if (!squad) return;
+
+	++it_cur;
+	skip_self(v);
+}
+
+bool squad_grouping_behaviour::update()
+{
+	pos = self->Position();
+	return true;
+}

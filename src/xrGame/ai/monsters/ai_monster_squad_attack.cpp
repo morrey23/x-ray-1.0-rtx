@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "ai_monster_squad.h"
 #include "../../entity.h"
+#include "../../entity_alive.h"
+#include "basemonster/base_monster.h"
 
 void CMonsterSquad::ProcessAttack()
 {
@@ -33,10 +35,10 @@ void CMonsterSquad::ProcessAttack()
 
 
 struct sort_predicate {
-	CEntity *enemy;
+	const CEntity *enemy;
 
 			
-			sort_predicate	(CEntity *pEnemy) : enemy(pEnemy) {}
+			sort_predicate	(const CEntity *pEnemy) : enemy(pEnemy) {}
 
 	bool	operator()		(CEntity *pE1, CEntity *pE2) const
 	{
@@ -44,6 +46,31 @@ struct sort_predicate {
 			pE2->Position().distance_to(enemy->Position()));
 	};
 };
+
+void CMonsterSquad::set_squad_index(const CEntity *m_enemy)
+{
+	ENTITY_VEC members;
+	for (MEMBER_GOAL_MAP_IT it_goal = m_goals.begin(); it_goal != m_goals.end(); it_goal++)
+		if (it_goal->first->g_Alive()) members.push_back(it_goal->first);
+
+	get_index_in_squad(members, m_enemy);
+}
+
+void CMonsterSquad::get_index_in_squad(ENTITY_VEC &members, const CEntity *m_enemy)
+{
+	std::sort(members.begin(), members.end(), sort_predicate(m_enemy));
+
+	u8 m_index = 0;
+	while (!members.empty()) {
+		CEntity *pEntity = members.back();
+		members.pop_back();
+
+		pEntity->cast_entity_alive()->m_squad_index = ++m_index;
+
+		CBaseMonster *monster = smart_cast<CBaseMonster*>(pEntity);
+		if (monster) monster->SetEnemy(smart_cast<const CEntityAlive*>(m_enemy));
+	}
+}
 
 void CMonsterSquad::Attack_AssignTargetDir(ENTITY_VEC &members, CEntity *enemy)
 {

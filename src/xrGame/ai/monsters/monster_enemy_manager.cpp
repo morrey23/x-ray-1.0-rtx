@@ -20,6 +20,7 @@ CMonsterEnemyManager::CMonsterEnemyManager()
 	enemy_vertex_enemy_last_seen	= u32(-1);
 	m_time_updated					= 0;
 	m_time_start_see_enemy			= 0;
+	m_script_enemy					= 0;
 }
 
 CMonsterEnemyManager::~CMonsterEnemyManager()
@@ -34,12 +35,20 @@ void CMonsterEnemyManager::init_external(CBaseMonster *M)
 
 void CMonsterEnemyManager::update()
 {
+	if (m_script_enemy && (m_script_enemy->getDestroy() || !m_script_enemy->g_Alive()))
+		script_enemy				();
+
 	if (forced) {
 		// проверить валидность force-объекта
 		if (!enemy || enemy->getDestroy() || !enemy->g_Alive()) {
 			enemy = 0;
 			return;
 		}
+	} else if (m_script_enemy) {
+		enemy						= m_script_enemy;
+		position					= enemy->Position();
+		vertex						= enemy->ai_location().level_vertex_id();
+		time_last_seen				= Device.dwTimeGlobal;
 	} else {
 		enemy = monster->EnemyMemory.get_enemy();
 		
@@ -173,6 +182,8 @@ void CMonsterEnemyManager::reinit()
 
 	m_time_updated				= 0;
 	m_time_start_see_enemy		= 0;
+
+	script_enemy				();
 }
 
 
@@ -249,3 +260,12 @@ u32 CMonsterEnemyManager::see_enemy_duration()
 	return ((m_time_start_see_enemy == 0) ? 0 : (time() - m_time_start_see_enemy));
 }
 
+void CMonsterEnemyManager::script_enemy()
+{
+	m_script_enemy		= 0;
+}
+
+void CMonsterEnemyManager::script_enemy(const CEntityAlive &enemy)
+{
+	m_script_enemy		= &enemy;
+}

@@ -270,7 +270,7 @@ protected:
 
 	void					StartIdleLight				();
 	void					StopIdleLight				();
-	void					UpdateIdleLight				();
+	virtual void			UpdateIdleLight				(float power=1.f);
 
 
 	//подсветка выброса
@@ -306,8 +306,8 @@ protected:
 
 
 	//для визуализации зоны
-				void		PlayIdleParticles			();
-				void		StopIdleParticles			();
+	virtual		void		PlayIdleParticles			(bool bIdleLight=true);
+	virtual		void		StopIdleParticles			(bool bIdleLight=true);
 				void		PlayAccumParticles			();
 				void		PlayAwakingParticles		();
 				void		PlayBlowoutParticles		();

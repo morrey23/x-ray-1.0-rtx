@@ -1,4 +1,7 @@
 #pragma once 
+
+#include "../../steering_behaviour.h"
+
 class CEntity;
 class CEntityAlive;
 //////////////////////////////////////////////////////////////////////////
@@ -44,7 +47,7 @@ enum ESquadCommandType {
 struct SSquadCommand {
 	ESquadCommandType	type;	// тип команды
 
-	CEntity		*entity;
+	const CEntity	*entity;
 	Fvector		position;
 	u32			node;
 	Fvector		direction;
@@ -55,10 +58,13 @@ struct SSquadCommand {
 /////////////////////////////////////////////////////////////////////////////////////////
 // MonsterSquad Class
 class CMonsterSquad {
+public:
+	DEFINE_MAP		(CEntity*, SSquadCommand,	MEMBER_COMMAND_MAP, MEMBER_COMMAND_MAP_IT);
+
+private:
 	CEntity				*leader;
 
 	DEFINE_MAP		(CEntity*, SMemberGoal,		MEMBER_GOAL_MAP,	MEMBER_GOAL_MAP_IT);
-	DEFINE_MAP		(CEntity*, SSquadCommand,	MEMBER_COMMAND_MAP, MEMBER_COMMAND_MAP_IT);
 
 	// карта целей членов группы (обновляется со стороны объекта)
 	MEMBER_GOAL_MAP		m_goals;
@@ -83,6 +89,7 @@ public:
 	void		RemoveMember		(CEntity *pE);
 
 	bool		SquadActive			();
+	u8			squad_alife_count	();
 
 	// -----------------------------------------------------------------
 
@@ -109,6 +116,16 @@ public:
 	
 	// return count of monsters in radius for object
 	u8			get_count				(const CEntity *object, float radius);
+
+	// the members are counted from the nearest to the enemy, all of them get him as their enemy
+	void		set_squad_index			(const CEntity *m_enemy);
+	u8			get_index				(CEntity *m_object);
+
+	MEMBER_COMMAND_MAP	*get_commands	() {return &m_commands;}
+
+	// the squad stays aggressive for a while after it has been hit or has met an enemy at home
+	bool		home_in_danger			() const {return Device.dwTimeGlobal < m_home_danger_end_tick;}
+	void		set_home_in_danger		() {m_home_danger_end_tick = Device.dwTimeGlobal + m_home_danger_mode_time;}
 
 
 	///////////////////////////////////////////////////////////////////////////////////////
@@ -139,6 +156,7 @@ public:
 	// ------------
 
 	void			Attack_AssignTargetDir			(ENTITY_VEC &members, CEntity *enemy);
+	void			get_index_in_squad				(ENTITY_VEC &members, const CEntity *m_enemy);
 
 	////////////////////////////////////////////////////////////////////////////////////////
 
@@ -171,5 +189,27 @@ public:
 	void			unlock_corpse			(const CEntityAlive*);
 	////////////////////////////////////////////////////////////////////////////////////////
 
+private:
+	u32				m_home_danger_mode_time;
+	u32				m_home_danger_end_tick;
+};
 
+// keeps the members of a squad apart
+class squad_grouping_behaviour : public steering_behaviour::grouping::params {
+public:
+					squad_grouping_behaviour	(CEntity *self, Fvector cohesion_factor, Fvector separate_factor, float max_separate_range);
+
+	virtual void	first_nearest				(Fvector &v);
+	virtual bool	nomore_nearest				();
+	virtual void	next_nearest				(Fvector &v);
+	virtual bool	update						();
+
+	void			set_squad					(CMonsterSquad *squad);
+
+private:
+	void			skip_self					(Fvector &v);
+
+	CMonsterSquad							*squad;
+	CMonsterSquad::MEMBER_COMMAND_MAP_IT	it_cur;
+	CEntity									*self;
 };
