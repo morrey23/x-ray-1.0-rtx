@@ -6,6 +6,7 @@
 #include "../xrRender/FBasicVisual.h"
 #include "../xrRender/dxRenderDeviceRender.h"
 #include "../xrRender/FTreeVisual.h"
+#include "../xrRender/FLOD.h"
 #include "../../xrEngine/fmesh.h"
 
 // frame in deferred.h, as far from each other as a view of the constants wants it
@@ -75,6 +76,8 @@ void CDeferred::Create()
 		&& HW12.CreatePass("deferred", "MODEL", formats, 4, m_root, m_passes[PASS_MODEL])
 		&& HW12.CreatePass("deferred", "MODEL_HOLES", formats, 4, m_root, m_passes[PASS_MODEL_HOLES])
 		&& HW12.CreatePass("deferred", "GRASS", formats, 4, m_root, m_passes[PASS_GRASS], D3D12_CULL_MODE_NONE)
+		&& HW12.CreatePass("deferred", "LOD", formats, 4, m_root, m_passes[PASS_LOD], D3D12_CULL_MODE_NONE)
+		&& HW12.CreatePass("deferred", "SPRITES", formats, 4, m_root, m_passes[PASS_SPRITES], D3D12_CULL_MODE_NONE)
 		&& SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
 	CHECK_OR_EXIT		(created, "DirectX 12 could not prepare the surfaces of the level, see the log.");
 }
@@ -216,11 +219,12 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	look.pass			= PASSES;
 	if (!element || element->passes.size() != 1 || element->flags.iPriority / 2 || element->flags.bStrictB2F || element->flags.bEmissive || element->flags.bWmark || element->flags.bDistort)
 		return			false;
-	// deffer_base[_lmh][_aref]_flat|_bump|_steep[_d|_db][-hq], as uber_deffer puts it together; of the ground deffer_impl_flat[_d]
+	// deffer_base[_lmh][_aref]_flat|_bump|_steep[_d|_db][-hq], as uber_deffer puts it together; of the ground deffer_impl_flat[_d]; two that stand alone
 	const SPass&		pass		= *element->passes[0];
 	const LPCSTR		name		= pass.ps ? *pass.ps->cName : NULL;
 	const bool			is_ground	= name && !strncmp(name, "deffer_impl_flat", 16);
-	if (!name || (strncmp(name, "deffer_base_", 12) && !is_ground) || strstr(name, "_steep") || strstr(name, "_atoc") || strchr(name, '('))
+	const bool			is_lod		= name && !strcmp(name, "lod"), is_sprite = name && !strcmp(name, "deffer_wind");
+	if (!name || (strncmp(name, "deffer_base_", 12) && !is_ground && !is_lod && !is_sprite) || strstr(name, "_steep") || strstr(name, "_atoc") || strchr(name, '('))
 		return			false;
 	const LPCSTR		corners		= *pass.vs->cName;
 	const bool			is_model	= !strncmp(corners, "deffer_model_", 13);
@@ -240,7 +244,7 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 
 	const shared_str	base		= CTextureFile::GetName(pass, "s_base");
 	draw.base			= LoadTexture(base);
-	draw.bump			= draw.mode & BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_bump")) : 0;
+	draw.bump			= draw.mode & BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_bump")) : is_lod ? LoadTexture(CTextureFile::GetName(pass, "s_hemi")) : 0;
 	draw.bump_rest		= draw.mode & BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_bumpX")) : 0;
 	draw.detail			= draw.mode & DETAIL ? LoadTexture(CTextureFile::GetName(pass, is_ground ? "s_mask" : "s_detail")) : 0;
 	draw.detail_bump	= draw.mode & DETAIL_BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_detailBump")) : 0;
@@ -257,12 +261,18 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	if (draw.base == u32(-1) || draw.bump == u32(-1) || draw.bump_rest == u32(-1) || draw.detail == u32(-1) || draw.detail_bump == u32(-1) || draw.detail_bump_rest == u32(-1) || draw.light_map == u32(-1))
 		return			false;
 	const CTextureDescrMngr&	about	= dxRenderDeviceRender::Instance().Resources->m_textures_description;
-	draw.material		= (about.GetMaterial(base) + .5f) / 4.f;		// CRender::apply_lmaterial
+	draw.material		= is_lod ? 0.f : (about.GetMaterial(base) + .5f) / 4.f;		// lod.ps, CRender::apply_lmaterial
 	draw.detail_scale	= draw.mode & DETAIL ? about.GetDetailScale(base) : 1.f;
 	const bool			is_tree		= !strncmp(corners, "deffer_tree_", 12), is_grass = !strncmp(corners, "deffer_detail_", 14), has_holes = !!strstr(name, "_aref");
 	if (is_tree && strncmp(corners, "deffer_tree_s_", 14))
 		draw.mode		|= SWAYS;
-	look.pass			= is_ground ? PASS_GROUND : is_grass ? PASS_GRASS : is_model ? (has_holes ? PASS_MODEL_HOLES : PASS_MODEL) : is_tree ? (has_holes ? PASS_TREE_HOLES : PASS_TREE) : has_holes ? PASS_HOLES : PASS_SOLID;
+	if (is_lod || is_sprite)
+		draw.stride		= is_lod ? sizeof(FLOD::_hw) : sizeof(FVF::LIT);
+	if (is_model) {
+		draw.stride		= sizeof(SModelTriangles::SCorner);
+		draw.place_offset	= offsetof(SModelTriangles::SCorner, place);
+	}
+	look.pass			= is_lod ? PASS_LOD : is_sprite ? PASS_SPRITES : is_ground ? PASS_GROUND : is_grass ? PASS_GRASS : is_model ? (has_holes ? PASS_MODEL_HOLES : PASS_MODEL) : is_tree ? (has_holes ? PASS_TREE_HOLES : PASS_TREE) : has_holes ? PASS_HOLES : PASS_SOLID;
 	return				true;
 }
 
@@ -375,7 +385,9 @@ void CDeferred::Unload()
 	m_meshes.clear		();
 	m_grass.clear		();
 	m_models.clear		();
-	m_model_looks.clear	();
+	m_elements.clear	();
+	m_quads.clear		();
+	m_quad_corners.clear	();
 	m_bodies.clear		();
 	m_now				= SFrame();
 	m_before			= SFrame();
@@ -419,6 +431,19 @@ void CDeferred::SetDetail(const FSlideWindowItem* details, SBatch& batch)
 //////////////////////////////////////////////////////////////////////////
 // The models
 
+const CDeferred::SLook& CDeferred::GetLook(ShaderElement* element)
+{
+	SElement&			known		= m_elements[element];
+	if (!known.held) {
+		known.held		= element;
+		HW12.BeginPass	();
+		if (!FindLook(element, known.look))
+			known.look.pass	= PASSES;
+		HW12.EndPass	();
+	}
+	return				known.look;
+}
+
 bool CDeferred::LoadModel(const SModelTriangles& triangles, SModel& model)
 {
 	xr_vector<SModelTriangles::SCorner>	corners;
@@ -433,18 +458,8 @@ bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
 	if (!ps_r2_ls_flags_ext.test(R2FLAGEXT_DEFERRED) || !triangles.Find(visual))
 		return			false;
 
-	SModelLook&			about		= m_model_looks[element];
-	if (!about.element) {
-		about.element	= element;
-		HW12.BeginPass	();
-		if (!FindLook(element, about.look) || (about.look.pass != PASS_MODEL && about.look.pass != PASS_MODEL_HOLES))
-			about.look.pass	= PASSES;
-		HW12.EndPass	();
-		about.look.draw.first	= 0;
-		about.look.draw.stride	= sizeof(SModelTriangles::SCorner);
-		about.look.draw.place_offset	= offsetof(SModelTriangles::SCorner, place);
-	}
-	if (about.look.pass == PASSES)
+	const SLook&		look		= GetLook(element);
+	if (look.pass != PASS_MODEL && look.pass != PASS_MODEL_HOLES)
 		return			false;
 	SModel&				model		= m_models[triangles.key];
 	if (!model.key) {
@@ -457,7 +472,7 @@ bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
 	if (!model.indices)
 		return			false;
 
-	SBatch				batch		= { &about.look, model.vertices.Get(), model.indices.Get(), area, triangles.first, triangles.count, NULL, m_bodies.size(), in_hands };
+	SBatch				batch		= { &look, model.vertices.Get(), model.indices.Get(), area, triangles.first, triangles.count, NULL, m_bodies.size(), in_hands };
 	SetDetail			(triangles.details, batch);
 	m_batches.push_back	(batch);
 
@@ -478,6 +493,45 @@ bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
 	}
 	m_now.places[visual]	= body.first_bone;
 	m_bodies.push_back	(body);
+	return				true;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// What is built anew in every frame
+
+void CDeferred::AddQuads(const SLook& look, const void* corners, u32 count)
+{
+	const u32			first		= m_quad_corners.size(), size = count * 4 * look.draw.stride;
+	m_quad_corners.insert	(m_quad_corners.end(), (const u8*)corners, (const u8*)corners + size);
+	if (!m_quads.empty() && m_quads.back().look == &look)
+		m_quads.back().count	+= count;
+	else {
+		const SQuads	quads		= { &look, first, count };
+		m_quads.push_back	(quads);
+	}
+}
+
+bool CDeferred::AddLod(const FLOD& lod, float ssa)
+{
+	if (!ps_r2_ls_flags_ext.test(R2FLAGEXT_DEFERRED) || !lod.shader)
+		return			false;
+	const SLook&		look		= GetLook(lod.shader->E[SE_R1_LMODELS]._get());
+	if (look.pass != PASS_LOD)
+		return			false;
+	FLOD::_hw			corners	[4];
+	lod.GetCorners		(ssa, corners);
+	AddQuads			(look, corners, 1);
+	return				true;
+}
+
+bool CDeferred::AddSprites(const ref_shader& shader, const FVF::LIT* corners, u32 count)
+{
+	if (!ps_r2_ls_flags_ext.test(R2FLAGEXT_DEFERRED) || !shader)
+		return			false;
+	const SLook&		look		= GetLook(shader->E[0]._get());
+	if (look.pass != PASS_SPRITES)
+		return			false;
+	AddQuads			(look, corners, count / 4);
 	return				true;
 }
 
@@ -583,6 +637,7 @@ bool CDeferred::Draw()
 	}
 	SetView				(constants.Get(), false);
 	DrawGrass			();
+	DrawQuads			();
 	HW12.pList->ResourceBarrier	(4, after);
 	HW12.EndTime		();
 	m_motion_frame		= Device.dwFrame;
@@ -645,6 +700,23 @@ void CDeferred::DrawGrass()
 	}
 }
 
+// The list and the bindings of Draw are open.
+void CDeferred::DrawQuads()
+{
+	ComPtr<ID3D12Resource>&	upload	= m_quads_upload[HW12.GetFrame()];
+	if (m_quads.empty() || !HW12.FillUpload(&m_quad_corners.front(), m_quad_corners.size(), HW12.GetTemporary(), upload))
+		return;
+	HW12.pList->SetGraphicsRootShaderResourceView	(2, upload->GetGPUVirtualAddress());
+	for (u32 i = 0; i < m_quads.size(); ++i) {
+		const SQuads&	quads		= m_quads[i];
+		SDraw			draw		= quads.look->draw;
+		draw.first		= quads.first;
+		HW12.pList->SetPipelineState	(m_passes[quads.look->pass].Get());
+		HW12.pList->SetGraphicsRoot32BitConstants	(0, sizeof(draw) / 4, &draw, 0);
+		HW12.pList->DrawInstanced	(6, quads.count, 0, 0);
+	}
+}
+
 void CDeferred::Fill()
 {
 	u32					offset;
@@ -676,6 +748,8 @@ void CDeferred::Render()
 	}
 	m_batches.clear		();
 	m_bodies.clear		();
+	m_quads.clear		();
+	m_quad_corners.clear	();
 	std::swap			(m_now, m_before);
 	m_now.bones.clear	();
 	m_now.places.clear	();

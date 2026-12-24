@@ -4,10 +4,6 @@
 #include "../../xrEngine/igame_persistent.h"
 #include "../../xrEngine/environment.h"
 
-extern float	r_ssaLOD_A;
-extern float	r_ssaLOD_B;
-
-ICF		bool	pred_dot		(const std::pair<float,u32>& _1, const std::pair<float,u32>& _2)	{ return _1.first < _2.first; }
 void R_dsgraph_structure::r_dsgraph_render_lods	(bool _setup_zb, bool _clear)
 {
 	if (_setup_zb)	mapLOD.getLR	(lstLODs)	;	// front-to-back
@@ -18,8 +14,6 @@ void R_dsgraph_structure::r_dsgraph_render_lods	(bool _setup_zb, bool _clear)
 	u32				shid			= _setup_zb?SE_R1_LMODELS:SE_R1_NORMAL_LQ;
 	FLOD*			firstV			= (FLOD*)lstLODs[0].pVisual;
 	ref_selement	cur_S			= firstV->shader->E[shid];
-	float			ssaRange		= r_ssaLOD_A - r_ssaLOD_B;
-	if (ssaRange<EPS_S)	ssaRange	= EPS_S;
 
 	const u32	uiVertexPerImposter	= 4;
 	const u32	uiImpostersFit		= RCache.Vertex.GetSize()
@@ -47,53 +41,9 @@ void R_dsgraph_structure::r_dsgraph_render_lods	(bool _setup_zb, bool _clear)
 				cur_count			= 1;
 			}
 
-			// calculate alpha
-			float	ssaDiff					= P.ssa - r_ssaLOD_B;
-			float	scale					= ssaDiff/ssaRange	;
-			int		iA						= iFloor	((1-scale)*255.f);	
-			u32		uA						= u32		(clampr(iA,0,255));
-
-			// calculate direction and shift
-			FLOD*							lodV		=	(FLOD*)P.pVisual;
-			Fvector							Ldir,shift	;
-			Ldir.sub						(lodV->vis.sphere.P,Device.vCameraPosition).normalize();
-			shift.mul						(Ldir,-.5f * lodV->vis.sphere.R);
-
-			// gen geometry
-			FLOD::_face*					facets		= lodV->facets;
-			svector<std::pair<float,u32>,8>	selector	;
-			for (u32 s=0; s<8; s++)			selector.push_back	(mk_pair(Ldir.dotproduct(facets[s].N),s));
-			std::sort						(selector.begin(),selector.end(),pred_dot);
-
-			float							dot_best	= selector	[selector.size()-1].first	;
-			float							dot_next	= selector	[selector.size()-2].first	;
-			float							dot_next_2	= selector	[selector.size()-3].first	;
-			u32								id_best		= selector	[selector.size()-1].second	;
-			u32								id_next		= selector	[selector.size()-2].second	;
-
-			// Now we have two "best" planes, calculate factor, and approx normal
-			float	fA = dot_best, fB = dot_next, fC = dot_next_2;
-			float	alpha	=	0.5f + 0.5f*(1-(fB-fC)/(fA-fC))	;
-			int		iF		=	iFloor		(alpha*255.5f)		;
-			u32		uF 		=	u32			(clampr	(iF,0,255))	;
-
-			// Fill VB
-			FLOD::_face&	FA				= facets[id_best]	;
-			FLOD::_face&	FB				= facets[id_next]	;
-			static int		vid [4]			= {3,0,2,1}			;
-			for (u32 vit=0; vit<4; vit++)	{
-				int			id	= vid[vit]			;
-				V->p0.add	(FB.v[id].v,shift)		;
-				V->p1.add	(FA.v[id].v,shift)		;
-				V->n0		= FB.N					;
-				V->n1		= FA.N					;
-				V->sun_af	= color_rgba			(FB.v[id].c_sun,FA.v[id].c_sun,uA,uF);
-				V->t0		= FB.v[id].t			;
-				V->t1		= FA.v[id].t			;
-				V->rgbh0	= FB.v[id].c_rgb_hemi	;
-				V->rgbh1	= FA.v[id].c_rgb_hemi	;
-				V++			;
-			}
+			FLOD::_hw		corners	[4]		;
+			((FLOD*)P.pVisual)->GetCorners	(P.ssa,corners);
+			for (u32 vit=0; vit<4; vit++)	*V++ = corners[vit];
 		}
 		lstLODgroups.push_back		(cur_count);
 		RCache.Vertex.Unlock		( iBatchSize*uiVertexPerImposter, firstV->geom->vb_stride );

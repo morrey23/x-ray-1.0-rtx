@@ -37,4 +37,7 @@ public:
 	virtual void Render			(float LOD		);									// LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
 	virtual void Load			(LPCSTR N, IReader *data, u32 dwFlags);
 	virtual void Copy			(dxRender_Visual *pFrom	);
+
+	// As it is seen from the camera: two of the pictures, one goes over into the other. ssa: how large it is, the smaller the more of it there is.
+	void		GetCorners		(float ssa, _hw (&corners)[4]) const;
 };

@@ -2,6 +2,7 @@
 // GRASS: of a tuft, as deffer_detail_*_flat.vs. MODEL, MODEL_HOLES: of who lives there, bent by the bones, as deffer_model_*.vs with skin.h.
 #include "r5\deferred.h"
 
+// LOD: of a picture that stands for a far tree, as lod.vs. SPRITES: of what flies in the wind, as deffer_wind.vs.
 ByteAddressBuffer	corners		: register(t0);
 
 struct tuft						// CDetailManager::STuft
@@ -47,12 +48,48 @@ float calc_cyclic(float x)		// common_functions.h
 	return moment * moment * 4 - 1;
 }
 
+// Of a surface without bumps: deferred.ps gets it back from there.
+void set_normal(float3 n, inout surface_point o)
+{
+	o.right			= float3(0, 0, n.x);
+	o.up			= float3(0, 0, n.y);
+	o.ahead			= float3(0, 0, n.z);
+}
+
 [RootSignature(ROOT)]
 surface_point main(uint number : SV_VertexID, uint copy : SV_InstanceID)
 {
+#if defined(LOD) || defined(SPRITES)
+	static const uint	QUAD[6]	= { 0, 1, 2, 3, 2, 1 };		// CBackend::QuadIB
+	const uint at		= first + (copy * 4 + QUAD[number]) * stride;
+#else
 	const uint at		= first + number * stride;
+#endif
 	float3 p			= asfloat(corners.Load3(at));
-#ifdef GRASS
+#if defined(LOD)		// FLOD::_hw: two places, two normals, the light, two of the texture, and two colours with how much sky there is
+	const float4 light	= unpack_color(corners.Load(at + 48));
+	const float share	= light.w;		// of the second picture
+	p	= lerp(p, asfloat(corners.Load3(at + 12)), share);
+	const float above	= lerp(unpack_color(corners.Load(at + 68)).w, unpack_color(corners.Load(at + 72)).w, share) * 3.1;	// L_SCALE
+	surface_point o;
+	o.place			= asfloat(corners.Load2(at + 52));
+	o.light_place	= asfloat(corners.Load2(at + 60));
+	o.to_eye		= float4(mul(m_view, float4(p, 1)).xyz, above);
+	o.right			= float3(light.z, share, 0);
+	o.up			= 0;
+	o.ahead			= 0;
+	o.position		= mul(m_view_project, float4(p, 1));
+	return o;
+#elif defined(SPRITES)	// FVF::LIT
+	const float4 packed	= unpack_color(corners.Load(at + 12));
+	surface_point o;
+	o.place			= asfloat(corners.Load2(at + 16));
+	o.light_place	= 0;
+	o.to_eye		= float4(mul(m_view, float4(p, 1)).xyz, packed.w);
+	o.position		= mul(m_view_project, float4(p, 1));
+	set_normal		(mul((float3x3)m_view, normalize(packed.xyz * 2 - 1)), o);
+	return o;
+#elif defined(GRASS)
 	const tuft t		= tufts[first_tuft + copy];
 	const float3 blade	= asfloat(corners.Load3(at + place_offset));		// the texture, and how high it is on it
 	p	= float3(dot(t.to_world[0], float4(p, 1)), dot(t.to_world[1], float4(p, 1)), dot(t.to_world[2], float4(p, 1)));
@@ -64,10 +101,8 @@ surface_point main(uint number : SV_VertexID, uint copy : SV_InstanceID)
 	o.place			= blade.xy;
 	o.light_place	= 0;
 	o.to_eye		= float4(mul(m_view, float4(p, 1)).xyz, t.light.w);
-	o.right			= float3(0, 0, n.x);
-	o.up			= float3(0, 0, n.y);
-	o.ahead			= float3(0, 0, n.z);
 	o.position		= mul(m_view_project, float4(p, 1));
+	set_normal		(n, o);
 	return o;
 #else
 	const uint3 colors	= corners.Load3(at + 12);

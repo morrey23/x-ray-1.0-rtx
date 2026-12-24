@@ -329,6 +329,10 @@ void CRender::Render		()
 		// level, DO NOT SPLIT
 		Target->phase_scene_begin				();
 #ifdef USE_DXR
+		{
+			SCENE_JITTER;
+			g_pGamePersistent->Environment().RenderWind	();		// it goes to Deferred
+		}
 		Deferred.Render							();
 #endif
 		SCENE_JITTER;
@@ -336,7 +340,9 @@ void CRender::Render		()
 		r_dsgraph_render_graph					(0);
 		r_dsgraph_render_lods					(true,true);
 		if(Details)	Details->Render				();
+#ifndef USE_DXR
 		g_pGamePersistent->Environment().RenderWind	();
+#endif
 		Target->phase_scene_end					();
 	}
 	else 
@@ -345,6 +351,10 @@ void CRender::Render		()
 		// level, SPLIT
 		Target->phase_scene_begin				();
 #ifdef USE_DXR
+		{
+			SCENE_JITTER;
+			g_pGamePersistent->Environment().RenderWind	();		// it goes to Deferred
+		}
 		Deferred.Render							();
 #endif
 		SCENE_JITTER;
@@ -430,7 +440,9 @@ void CRender::Render		()
 		r_dsgraph_render_hud					();
 		r_dsgraph_render_lods					(true,true);
 		if(Details)	Details->Render				();
+#ifndef USE_DXR
 		g_pGamePersistent->Environment().RenderWind	();
+#endif
 		Target->phase_scene_end					();
 	}
 

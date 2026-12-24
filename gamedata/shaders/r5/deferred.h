@@ -56,7 +56,7 @@ cbuffer frame : register(b1)	// CDeferred::SParams
 #if defined(TREE_HOLES)
 #	define TREE
 #endif
-#if defined(HOLES) || defined(MODEL_HOLES) || defined(TREE_HOLES) || defined(GRASS)
+#if defined(HOLES) || defined(MODEL_HOLES) || defined(TREE_HOLES) || defined(GRASS) || defined(SPRITES)
 #	define HAS_HOLES
 #endif
 
@@ -95,7 +95,7 @@ struct surface_point
 	float2	place		: TEXCOORD0;
 	float2	light_place	: TEXCOORD1;
 	float4	to_eye		: TEXCOORD2;	// where it is as the eye sees it; in w how much of the sky there is
-	float3	right		: TEXCOORD3;	// lines of the matrix from the bumps to the view
+	float3	right		: TEXCOORD3;	// lines of the matrix from the bumps to the view; of a LOD how much of it there is, and of its second picture
 	float3	up			: TEXCOORD4;
 	float3	ahead		: TEXCOORD5;
 #ifdef MODEL

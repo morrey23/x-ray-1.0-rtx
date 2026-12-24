@@ -47,13 +47,12 @@ static void AddQuad(FVF::LIT*& vertex, const Fvector& middle, const Fvector& rig
 
 void dxWindRender::Render(CEffect_Wind &owner)
 {
+	xr_vector<FVF::LIT>		corners;
 	RCache.set_CullMode		(CULL_NONE);
 	RCache.set_xform_world	(Fidentity);
 	for (u32 kind = 0; kind < CEffect_Wind::KINDS; ++kind) {
-		u32					offset;
-		const u32			most	= owner.items.size() * (kind == CEffect_Wind::kTwig ? 12 : 4);
-		FVF::LIT*			vertex	= (FVF::LIT*)RCache.Vertex.Lock(most, hGeom->vb_stride, offset);
-		FVF::LIT* const		start	= vertex;
+		corners.resize		(owner.items.size() * (kind == CEffect_Wind::kTwig ? 12 : 4) + 1);
+		FVF::LIT*			vertex	= &corners.front();
 		for (u32 i = 0; i < owner.items.size(); ++i) {
 			const CEffect_Wind::Item&	item	= owner.items[i];
 			if (item.kind != kind || !::Render->ViewBase.testSphere_dirty(Fvector(item.P), item.size * 1.5f))
@@ -74,10 +73,16 @@ void dxWindRender::Render(CEffect_Wind &owner)
 				AddQuad		(vertex, item.P, ahead, up, 0, 1);
 			}
 		}
-		const u32			count	= u32(vertex - start);
-		RCache.Vertex.Unlock	(count, hGeom->vb_stride);
+		const u32			count	= u32(vertex - &corners.front());
 		if (!count)
 			continue;
+#ifdef USE_DXR
+		if (RImplementation.Deferred.AddSprites(SH_Kinds[kind], &corners.front(), count))
+			continue;
+#endif
+		u32					offset;
+		CopyMemory			(RCache.Vertex.Lock(count, hGeom->vb_stride, offset), &corners.front(), count * sizeof(FVF::LIT));
+		RCache.Vertex.Unlock	(count, hGeom->vb_stride);
 		RCache.set_Shader	(SH_Kinds[kind]);
 		RCache.set_Geometry	(hGeom);
 		RImplementation.apply_lmaterial	();

@@ -5,11 +5,12 @@
 
 class dxRender_Visual;
 class FTreeVisual;
+class FLOD;
 struct FSlideWindowItem;
 struct SModelTriangles;
 
 // What the light falls on, drawn by HW12 before it: CForward draws what comes after. Up to now that is the level itself with its
-// trees and its grass, who lives there, and what the player holds; the rest DX11 draws on top, so it is handed the depth as well.
+// trees and its grass, what flies in the wind, who lives there, and what the player holds; the rest DX11 draws on top, so it is handed the depth as well.
 class CDeferred
 {
 public:
@@ -30,6 +31,10 @@ public:
 	bool					AddMesh				(const dxRender_Visual* visual, float area, bool is_near);
 	// For CRender::val_pObject.
 	bool					AddModel			(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element, bool in_hands);
+	// A tree that is so far away that a picture of it will do: ssa as FLOD::GetCorners wants it.
+	bool					AddLod				(const FLOD& lod, float ssa);
+	// What the game builds anew in every frame, as CForward::AddSprites. The colour carries the normal, and in alpha how much of the sky is seen.
+	bool					AddSprites			(const ref_shader& shader, const FVF::LIT* corners, u32 count);
 	// Into the buffers of DX11 that are set.
 	void					Render				();
 	// Where what moves by itself was in the last frame: motion in deferred.ps. A thing for compute shaders to read between the passes.
@@ -39,7 +44,7 @@ public:
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
-	enum					{ PASS_SOLID, PASS_GROUND, PASS_MODEL, PASS_TREE, PASS_HOLES, PASS_MODEL_HOLES, PASS_TREE_HOLES, PASS_GRASS, PASSES };
+	enum					{ PASS_SOLID, PASS_GROUND, PASS_MODEL, PASS_TREE, PASS_HOLES, PASS_MODEL_HOLES, PASS_TREE_HOLES, PASS_GRASS, PASS_LOD, PASS_SPRITES, PASSES };
 	enum					{ MAX_PICTURES = 2048 };
 
 	struct SParams;
@@ -95,9 +100,9 @@ private:
 		ComPtr<ID3D12Resource>	vertices;
 		ComPtr<ID3D12Resource>	indices;		// NULL if it could not be loaded
 	};
-	struct SModelLook
+	struct SElement
 	{
-		ref_selement			element;		// held, as above
+		ref_selement			held;			// as above
 		SLook					look;
 	};
 	// Where a model stands, body in deferred.h.
@@ -128,6 +133,13 @@ private:
 		u32						body;			// of m_bodies, for a model
 		bool					in_hands;
 	};
+	// Four corners each, all of them lie in m_quad_corners.
+	struct SQuads
+	{
+		const SLook*			look;
+		u32						first;			// byte
+		u32						count;
+	};
 
 	bool					CreateTargets		();
 	u32						LoadTexture			(const shared_str& name);		// u32(-1) if there is none
@@ -137,11 +149,14 @@ private:
 	bool					LoadModel			(const SModelTriangles& triangles, SModel& model);
 	bool					CreateIndices		(const void* data, u32 size, ComPtr<ID3D12Resource>& buffer);
 	bool					FindLook			(const ShaderElement* element, SLook& look);
+	const SLook&			GetLook				(ShaderElement* element);		// loaded when it is seen for the first time
+	void					AddQuads			(const SLook& look, const void* corners, u32 count);
 	// The detail that is enough for so large an area: calcLOD, and FProgressive::Render or CSkeletonX_PM::Render.
 	static void				SetDetail			(const FSlideWindowItem* details, SBatch& batch);
 	bool					Draw				();
 	void					SetView				(ID3D12Resource* params, bool in_hands);
 	void					DrawGrass			();
+	void					DrawQuads			();
 	void					Fill				();
 
 	ComPtr<ID3D12RootSignature>			m_root;
@@ -174,7 +189,7 @@ private:
 	u64									m_loading;		// bytes that wait for the GPU to take them over
 	xr_map<const dxRender_Visual*, SMesh>	m_meshes;
 	xr_map<ID3DVertexBuffer*, SModel>	m_models;
-	xr_map<const ShaderElement*, SModelLook>	m_model_looks;
+	xr_map<const ShaderElement*, SElement>	m_elements;
 	xr_vector<SBatch>					m_batches;		// of this frame
 	xr_vector<SBody>					m_bodies;		// of this frame
 	SFrame								m_now;
@@ -183,4 +198,7 @@ private:
 	xr_vector<SGrass>					m_grass;
 	xr_vector<CDetailManager::STuft>	m_tufts;		// of this frame
 	ComPtr<ID3D12Resource>				m_tufts_upload	[CHW12::FRAMES];
+	xr_vector<SQuads>					m_quads;		// of this frame
+	xr_vector<u8>						m_quad_corners;
+	ComPtr<ID3D12Resource>				m_quads_upload	[CHW12::FRAMES];
 };

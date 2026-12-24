@@ -471,9 +471,14 @@ void CRender::add_leafs_Static(dxRender_Visual *pVisual)
 			if (ssa<r_ssaLOD_A)
 			{
 				if (ssa<r_ssaDISCARD)	return;
-				mapLOD_Node*	N	=	mapLOD.insertInAnyWay(D);
-				N->val.ssa			=	ssa;
-				N->val.pVisual		=	pVisual;
+#ifdef USE_DXR
+				if (phase!=PHASE_NORMAL || !pmask[0] || !Deferred.AddLod(*pV,ssa))
+#endif
+				{
+					mapLOD_Node*	N	=	mapLOD.insertInAnyWay(D);
+					N->val.ssa			=	ssa;
+					N->val.pVisual		=	pVisual;
+				}
 			}
 			if (ssa>r_ssaLOD_B || phase==PHASE_SMAP)
 			{
@@ -668,9 +673,14 @@ void CRender::add_Static(dxRender_Visual *pVisual, u32 planes)
 			if (ssa<r_ssaLOD_A)	
 			{
 				if (ssa<r_ssaDISCARD)	return;
-				mapLOD_Node*	N		= mapLOD.insertInAnyWay(D);
-				N->val.ssa				= ssa;
-				N->val.pVisual			= pVisual;
+#ifdef USE_DXR
+				if (phase!=PHASE_NORMAL || !pmask[0] || !Deferred.AddLod(*pV,ssa))
+#endif
+				{
+					mapLOD_Node*	N		= mapLOD.insertInAnyWay(D);
+					N->val.ssa				= ssa;
+					N->val.pVisual			= pVisual;
+				}
 			}
 			if (ssa>r_ssaLOD_B || phase==PHASE_SMAP)
 			{

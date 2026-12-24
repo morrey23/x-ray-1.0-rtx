@@ -1,8 +1,12 @@
-// DX12: the surface of a wall or of the ground, for the light that comes later: deffer_base_*.ps with sload.h. HOLES, MODEL_HOLES, TREE_HOLES, GRASS: with holes, as a fence, a net or a blade. GROUND: mixed
+// DX12: the surface of a wall or of the ground, for the light that comes later: deffer_base_*.ps with sload.h. HOLES, MODEL_HOLES, TREE_HOLES, GRASS, SPRITES: with holes, as a fence, a net or a blade. LOD: of a picture of a far tree, as lod.ps does it. GROUND: mixed
 // of four, as deffer_impl_flat.ps does it.
 #include "r5\deferred.h"
 
+#ifdef SPRITES
+static const float	HOLE			= 0.3;			// they are small: far away their picture is blurred and would not reach the usual limit
+#else
 static const float	HOLE			= 200.0 / 255;	// def_aref in common_defines.h, and so on
+#endif
 static const float	DULL			= 2.0 / 255;	// def_gloss
 static const float	VIRTUAL_HEIGHT	= 0.05;			// def_virtualh
 static const uint	USABLE_BIT_13	= 0x02000000;	// common_defines.h: which bits of a float a target of half precision keeps
@@ -72,6 +76,22 @@ float2 find_relief(float2 place, float3 back, float distance, out float open)
 	return at;
 }
 
+#ifdef LOD
+surface main(surface_point p)
+{
+	const float share	= p.right.y;
+	const float4 color	= lerp(get_texel(base, p.place), get_texel(base, p.light_place), share);
+	clip(color.a * p.right.x - 96.0 / 255);
+	const float4 light	= lerp(textures[bump].Sample(smooth_wrap, p.place), textures[bump].Sample(smooth_wrap, p.light_place), share);
+	const float3 normal	= normalize(light.xyz * 2 - 1);
+	surface o;
+	o.position	= float4(pack_normal(normal), p.to_eye.z + normal.z * VIRTUAL_HEIGHT / 2, pack(light.w * p.to_eye.w, material));
+	o.color		= float4(color.rgb, DULL);
+	o.depth		= p.position.z;
+	o.motion	= 0;
+	return o;
+}
+#else
 surface main(surface_point p)
 {
 	float2 place	= p.place;
@@ -152,3 +172,4 @@ surface main(surface_point p)
 #endif
 	return o;
 }
+#endif

@@ -72,6 +72,50 @@ void FLOD::Copy			(dxRender_Visual *pFrom	)
 	lod_factor			= F->lod_factor	;
 	CopyMemory		(facets,F->facets,sizeof(facets));
 }
+extern float	r_ssaLOD_A;
+extern float	r_ssaLOD_B;
+
+static bool		pred_dot		(const std::pair<float,u32>& _1, const std::pair<float,u32>& _2)	{ return _1.first < _2.first; }
+void FLOD::GetCorners	(float ssa, _hw (&corners)[4]) const
+{
+	// calculate alpha
+	const float	ssaRange				= _max(r_ssaLOD_A - r_ssaLOD_B, EPS_S);
+	const float	scale					= (ssa - r_ssaLOD_B)/ssaRange	;
+	const u32	uA						= u32(clampr(iFloor((1-scale)*255.f),0,255));
+
+	// calculate direction and shift
+	Fvector							Ldir,shift	;
+	Ldir.sub						(vis.sphere.P,Device.vCameraPosition).normalize();
+	shift.mul						(Ldir,-.5f * vis.sphere.R);
+
+	// gen geometry
+	svector<std::pair<float,u32>,8>	selector	;
+	for (u32 s=0; s<8; s++)			selector.push_back	(mk_pair(Ldir.dotproduct(facets[s].N),s));
+	std::sort						(selector.begin(),selector.end(),pred_dot);
+
+	// Now we have two "best" planes, calculate factor, and approx normal
+	const float	fA = selector[7].first, fB = selector[6].first, fC = selector[5].first;
+	const float	alpha	=	0.5f + 0.5f*(1-(fB-fC)/(fA-fC))	;
+	const u32	uF 		=	u32(clampr(iFloor(alpha*255.5f),0,255))	;
+
+	const _face&	FA				= facets[selector[7].second]	;
+	const _face&	FB				= facets[selector[6].second]	;
+	static const int	vid [4]		= {3,0,2,1}			;
+	for (u32 vit=0; vit<4; vit++)	{
+		const int	id	= vid[vit]			;
+		_hw&		V	= corners[vit]		;
+		V.p0.add	(FB.v[id].v,shift)		;
+		V.p1.add	(FA.v[id].v,shift)		;
+		V.n0		= FB.N					;
+		V.n1		= FA.N					;
+		V.sun_af	= color_rgba			(FB.v[id].c_sun,FA.v[id].c_sun,uA,uF);
+		V.t0		= FB.v[id].t			;
+		V.t1		= FA.v[id].t			;
+		V.rgbh0		= FB.v[id].c_rgb_hemi	;
+		V.rgbh1		= FA.v[id].c_rgb_hemi	;
+	}
+}
+
 void FLOD::Render		(float LOD)
 {
 	/*
