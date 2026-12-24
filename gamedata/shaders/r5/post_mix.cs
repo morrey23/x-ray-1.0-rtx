@@ -67,14 +67,16 @@ float3 compress(float3 c)
 float3 get_contrast(float3 c)
 {
 	static const float MIDDLE	= 0.3;
-	static const float DARK		= 0.06;		// below it all gets darker alike: a night does not turn black
-	return c * pow((dot(c, 0.3333) + DARK) / (MIDDLE + DARK), contrast - 1);
+	static const float DARK		= 0.15;		// below it all gets darker alike: a night does not turn black
+	static const float ABOVE	= 0.35;		// share of it over the middle: what is bright already must not burn out
+	const float away	= (dot(c, 0.3333) + DARK) / (MIDDLE + DARK);
+	return c * pow(away, (contrast - 1) * (away > 1 ? ABOVE : 1));
 }
 
 // A lamp, a window, the sky in a door: their light spreads around them, as in a lens and in the eye. What is only light does not.
 float3 get_spread(float3 around)
 {
-	static const float BRIGHT	= 0.8;
+	static const float BRIGHT	= 1;
 	return max(around * HDR * 2 - BRIGHT, 0) * glow_share;		// post_bright.cs has halved it
 }
 

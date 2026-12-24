@@ -25,7 +25,7 @@ static void GetWeights(float radius, float sum, Fvector4& near_steps, Fvector4& 
 }
 
 float					ps_r5_contrast			= 1.4f;
-float					ps_r5_glow				= .3f;
+float					ps_r5_glow				= .15f;
 
 CPostProcess::CPostProcess()
 {
