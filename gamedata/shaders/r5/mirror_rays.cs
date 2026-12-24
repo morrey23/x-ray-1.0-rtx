@@ -105,7 +105,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (find(get_origin(s.position, s.flat), way, 0, first))
 	{
 		const float distance	= length(first.position - s.position);
-		light	= (get_light(first, 1, 1) + get_around(first, 4)) * first.albedo;
+		light	= sqrt(get_light(first) + get_around(first, 4)) * first.albedo;
 		// as combine_1.ps: into the fog, and with it into the sky
 		const float far	= saturate((distance - fog_near) / (fog_far - fog_near));
 		light	= lerp(lerp(light, fog, far), get_view(way), far * far);

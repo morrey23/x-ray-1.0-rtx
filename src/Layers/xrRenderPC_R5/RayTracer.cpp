@@ -16,7 +16,7 @@
 
 float					ps_r5_sun_size		= 0.27f;	// the real sun
 float					ps_r5_light_size	= 0.04f;	// a bulb
-float					ps_r5_bounce_lumscale	= 3.f;
+float					ps_r5_bounce_lumscale	= 2.f;
 float					ps_r5_air_haze		= 1.f;
 
 // params in rays.h

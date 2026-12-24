@@ -13,7 +13,7 @@ float4 get_lamp_light(lamp l, float3 path, float squared, float3 normal, float3 
 	const float3 side	= path / sqrt(max(squared, 0.0001));
 	const float3 beam	= get_beam(l, side, squared);
 	const float2 answer	= get_answer(material, dot(normal, side), dot(normal, normalize(side - look)));
-	return float4(beam * answer.x, get_gloss(beam) * answer.y);
+	return get_bright(float4(beam * answer.x, get_gloss(beam) * answer.y));
 }
 
 float get_weight(float4 light, float gloss)

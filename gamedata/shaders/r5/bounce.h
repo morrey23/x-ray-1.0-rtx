@@ -28,7 +28,7 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float3		sky_color;
 	uint		is_fresh;		// there is no last frame
 	float3		ground;			// what a ray sees that misses all and goes down
-	float		lumscale;		// of the sun and the lamps when a surface throws their light back; from then on the walls only take from it
+	float		lumscale;		// of what a surface throws back: get_share
 	uint4		sky;			// which two of skies, and how many quarters each is turned
 	float3		fog;			// what is far away turns into
 	float		fog_near;
@@ -47,7 +47,7 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
 };
 
-Texture2D<float4>		bounce_a			: register(t7);		// light that comes to a surface; how many frames it was gathered
+Texture2D<float4>		bounce_a			: register(t7);		// light that comes to a surface, as brightness; how many frames it was gathered
 Texture2D<float4>		bounce_b			: register(t8);
 Texture2D<float4>		history				: register(t9);		// the same of the last frame
 Texture2D<float>		history_distance	: register(t10);	// from the eye
@@ -63,7 +63,7 @@ Texture2D<float4>		albedo				: register(t19);	// of every pixel, and its gloss
 Texture2D<float4>		position_in			: register(t20);	// in w the baked light of the sky and the material
 Texture2D<float4>		light_in			: register(t21);	// what shines by itself, and what DX11 lights if the rays do not; in w what of it shines
 Texture2D<float>		exposure			: register(t22);	// of the eye, CPostProcess
-Texture2D<float4>		lamp_sum			: register(t23);	// the light of all lamps as if nothing stood in the way; in w what of it shines
+Texture2D<float4>		lamp_sum			: register(t23);	// the brightness of all lamps as if nothing stood in the way; in w what of it shines
 Texture2D<float4>		lamp_share			: register(t24);	// how much of it is there
 Texture2D<float4>		lamp_history		: register(t25);	// the same of the last frames; how many they were
 Texture2D<float4>		lamp_history_now	: register(t26);
@@ -86,6 +86,18 @@ RWTexture2D<float4>		lamp_share_out		: register(u17);
 RWTexture2D<float4>		lamp_history_out	: register(u18);
 TextureCube<float4>		skies[]				: register(t0, space2);
 Texture2D<float4>		colors[]			: register(t0, space3);
+
+// The numbers of the game are those of the picture, and the eye sees about their square as brightness. Light is added up, and goes from
+// wall to wall, as brightness: added up as it stands in the picture it would leave a room with a window black by day.
+float4 get_bright(float4 picture)
+{
+	return picture * picture;
+}
+
+float3 get_bright(float3 picture)
+{
+	return picture * picture;
+}
 
 // How strong a light shines in a surface: u_diffuse2s.
 float get_gloss(float3 light)

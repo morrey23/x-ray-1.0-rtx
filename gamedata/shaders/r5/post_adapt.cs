@@ -20,10 +20,11 @@ void main(uint3 id : SV_DispatchThreadID)
 [numthreads(1, 1, 1)]
 void main()
 {
+	// to most of what it sees: a window in a dark room counts by its size, not by how bright it is
 	float sum = 0;
 	for (uint i = 0; i < 64; ++i)
-		sum	+= luminance[uint2(i % 8, i / 8)];
-	const float wanted	= middle_gray / (sum / 64 * adapts + low_luminance);
+		sum	+= log(luminance[uint2(i % 8, i / 8)] + 0.002);
+	const float wanted	= middle_gray / (exp(sum / 64) * adapts + low_luminance);
 	exposure[uint2(0, 0)]	= clamp(lerp(exposure[uint2(0, 0)], wanted, adaptation), 1.0 / 128, 20);
 }
 #endif

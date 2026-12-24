@@ -18,11 +18,15 @@ void CRenderTarget::phase_post(BOOL bDistort)
 	params.focus.set	(dof.x, dof.y, dof.z, ps_r2_dof_sky);
 	params.focus_kernel	= RImplementation.o.advancedpp && ps_r2_ls_flags.test(R2FLAG_DOF) ? ps_r2_dof_kernel_size : 0.f;
 
-	const float			amount	= ps_r2_ls_flags.test(R2FLAG_TONEMAP) ? ps_r2_tonemap_amount : 0.f;
+	// The rays bring as little light into a room as there really is: the eye gets used to the dark further than with R4. A day stays as
+	// bright as it was.
+	const float			usual	= ps_r2_ls_flags.test(R2FLAG_TONEMAP) ? ps_r2_tonemap_amount : 0.f;
+	const float			amount	= usual > 0.f ? 1.f - (1.f - usual) / 3.f : 0.f;
+	const float			day		= .4f;
 	f_luminance_adapt	= .9f*f_luminance_adapt + .1f*Device.fTimeDelta*ps_r2_tonemap_adaptation;
 	clamp				(f_luminance_adapt, 0.f, 1.f);	// the frame after a loading takes seconds
 	params.adaptation	= f_luminance_adapt;
-	params.middle_gray	= 1.f + (ps_r2_tonemap_middlegray - 1.f)*amount;
+	params.middle_gray	= (1.f + (ps_r2_tonemap_middlegray - 1.f)*usual) * (1.f - amount*(1.f - day)) / (1.f - usual*(1.f - day));
 	params.adapts		= amount;
 	params.low_luminance	= 1.f + (ps_r2_tonemap_low_lum - 1.f)*amount;
 

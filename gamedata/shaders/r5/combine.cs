@@ -29,12 +29,12 @@ void main(uint3 id : SV_DispatchThreadID)
 	float hemi, material;
 	unpack(position_in[id.xy].w, hemi, material);
 
-	float4 lit				= light_in[id.xy];
+	float4 lit				= get_bright(light_in[id.xy]);
 	if (layer & LAMPS)
 		lit	+= lamp_sum[id.xy] * float4(lamp_share[id.xy].rgb, dot(lamp_share[id.xy].rgb, 0.3333));
 	if (layer & SUN)
-		lit	+= float4(sun_color, get_gloss(sun_color)) * (1 - sun_shadow[id.xy])
-			* get_answer(material, dot(normal, to_sun), dot(normal, normalize(to_sun - look))).xxxy;
+		lit	+= get_bright(float4(sun_color, get_gloss(sun_color)) * get_answer(material, dot(normal, to_sun), dot(normal, normalize(to_sun - look))).xxxy)
+			* (1 - sun_shadow[id.xy]);
 
 	// what shines in the surface
 	const float4 seen		= mirror_in[id.xy];
@@ -51,10 +51,10 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (found.a > 0)
 	{
 		// the gloss of a surface is made of the light that comes there, not of a sky that may be behind the wall
-		shine	*= lerp(saturate(dot(found.rgb, 1) / max(dot(sky_light, 1), 0.001)), 1, is_mirror);
-		around	= found.rgb;
+		shine	*= lerp(saturate(dot(sqrt(found.rgb), 1) / max(dot(sky_light, 1), 0.001)), 1, is_mirror);
+		around	= sqrt(found.rgb);
 	}
-	float3 color	= colour.rgb * (lit.rgb + around) + colour.a * lit.a + shine * colour.a;
+	float3 color	= colour.rgb * sqrt(lit.rgb + get_bright(around)) + colour.a * (sqrt(lit.a) + shine);
 
 	if (puddle > 0)
 	{

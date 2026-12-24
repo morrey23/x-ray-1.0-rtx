@@ -40,9 +40,9 @@ float3 get_sky_colour(uint index, uint quarters, float3 way)
 float3 get_sky(float3 way)
 {
 	if (way.y <= 0)
-		return ground + ambient;
+		return get_bright(ground + ambient);
 	const float3 color	= sky_color * lerp(get_sky_colour(sky.x, sky.z, way), get_sky_colour(sky.y, sky.w, way), sky_weight);
-	return color * color * 1.4 + ambient;	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
+	return get_bright(color * color * 1.4 + ambient);	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
 }
 
 // The sky as it stands behind the level: sky2.ps.
@@ -115,7 +115,7 @@ float get_dust(lamp l)
 	return clamp(40 / l.core, 1, 12);
 }
 
-// What the lamps bring to a place on a surface or, without a normal, in the air, where the eye looks that way. One of them is asked
+// What the lamps bring to a place on a surface, as brightness, or, without a normal, in the air, where the eye looks that way. One of them is asked
 // whether something stands before it, the brighter it is here, the more often, and stands for all.
 float3 get_lamps(float3 position, float3 normal, float3 look)
 {
@@ -131,7 +131,8 @@ float3 get_lamps(float3 position, float3 normal, float3 look)
 		if (squared >= lamps[i].range * lamps[i].range)
 			continue;
 		const float3 side	= path / sqrt(max(squared, 0.0001));
-		const float3 light	= get_beam(lamps[i], side, squared) * (is_air ? get_phase(dot(look, side)) * get_dust(lamps[i]) : saturate(dot(normal, side)));
+		const float3 beam	= get_beam(lamps[i], side, squared);
+		const float3 light	= is_air ? beam * get_phase(dot(look, side)) * get_dust(lamps[i]) : get_bright(beam * saturate(dot(normal, side)));
 		const float weight	= dot(light, 0.3333);
 		sum	+= weight;
 		if (weight <= 0)
@@ -150,13 +151,13 @@ float3 get_lamps(float3 position, float3 normal, float3 look)
 	return sum > 0 && (distance < 0.1 || !is_hidden(position, to / distance, distance - 0.1)) ? chosen * sum : 0;
 }
 
-// What the sun and the lamps bring there, each as strong as is said.
-float3 get_light(place at, float strong_sun, float strong_lamps)
+// What the sun and the lamps bring there.
+float3 get_light(place at)
 {
-	float3 light	= get_lamps(at.position, at.normal, 0) * strong_lamps;
+	float3 light	= get_lamps(at.position, at.normal, 0);
 	const float sun	= dot(at.normal, to_sun);
 	if (sun > 0 && any(sun_color > 0) && !is_hidden(at.position, to_sun, 1000))
-		light	+= sun_color * sun * strong_sun;
+		light	+= get_bright(sun_color * sun);
 	return light;
 }
 
@@ -175,11 +176,10 @@ bool recall(float3 position, out float3 light)
 	return before.a > 3 && abs(history_distance[pixel] - expected) < 0.05 + expected * 0.02;
 }
 
-// What is thrown back from there. The sun is made stronger for that than the eye sees it, lumscale; the lamps less, their light
-// goes from wall to wall and does not leave the room.
-float3 get_thrown(place at)
+// How much of the light a surface throws back: the textures of the game are darker than the things in them.
+float3 get_share(place at)
 {
-	return get_light(at, lumscale, 1 + (lumscale - 1) * 0.25) * at.albedo;
+	return min(get_bright(at.albedo) * lumscale, 0.9);
 }
 
 // The light that comes there from around: known from the last frame, or one more ray brings it, from the sky or from the next surface.
@@ -190,5 +190,5 @@ float3 get_around(place at, float level)
 		return around;
 	const float3 way	= get_way(at.normal);
 	place next;
-	return find(at.position, way, level, next) ? get_thrown(next) : get_sky(way);
+	return find(at.position, way, level, next) ? get_light(next) * get_share(next) : get_sky(way);
 }
