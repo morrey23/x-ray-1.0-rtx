@@ -1,5 +1,5 @@
 // What the passes of CRayTracer share: the bindings, the way back from the depth to the world, and the ray itself.
-#define ROOT "RootConstants(num32BitConstants=34, b0), SRV(t0), SRV(t4), SRV(t5), " \
+#define ROOT "RootConstants(num32BitConstants=36, b0), SRV(t0), SRV(t4), SRV(t5), " \
 	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=4)), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"CBV(b1), SRV(t6), " \
@@ -21,6 +21,8 @@ cbuffer params : register(b0)	// SRays in RayTracer.cpp
 	uint		layer;			// of lights_out, for a lamp
 	uint2		corner;			// the part of the frame to work on: its first pixel
 	uint2		extent;			// and its size
+	uint		ray_count;		// from a pixel, up to RAYS
+	uint		moment;			// grows with every frame if the frames are gathered: each one sends the rays to other places
 };
 
 RaytracingAccelerationStructure	scene		: register(t0);
@@ -49,7 +51,7 @@ StructuredBuffer<uint>			normals		: register(t6);	// two signed shorts, the octa
 Texture2D<float>				alphas[]	: register(t0, space1);
 SamplerState					linear_wrap	: register(s0);
 
-static const uint	RAYS	= 8;	// from a pixel, at most
+static const uint	RAYS	= 8;	// from a pixel, at most; so many places there are on a source
 static const float	MAX_RADIUS	= 24;	// of the filter, pixels
 
 float2 get_size()
@@ -117,14 +119,17 @@ bool is_edge(Texture2D<float2> input, int2 pixel, out float width)
 	return edge && found > 0;
 }
 
-// Place number n of RAYS on a disc of radius 1 across the way. A spiral covers it evenly, and any half in a row does too.
-float3 get_place(uint n, float turn, float3 way)
+// Ray number n of this pixel goes to this place on a disc of radius 1 across the way. The places lie on a spiral that covers it
+// evenly, and any half of them in a row does too; when the frames have been through all of them, the spiral turns.
+float3 get_place(uint n, uint2 pixel, float3 way)
 {
 	const float3 side	= normalize(cross(way, abs(way.y) < 0.9 ? float3(0, 1, 0) : float3(1, 0, 0)));
 	const float3 up		= cross(side, way);
-	const uint i		= n * 5 % RAYS;
+	const uint passed	= moment * ray_count + n;
+	const uint i		= (uint(get_noise(pixel.yx + 17) * RAYS) + passed) * 5 % RAYS;
+	const float turn	= get_noise(pixel) + passed / RAYS * 0.61803399;
 	float2 on_disc;
-	sincos(i * 2.3999632 + turn, on_disc.y, on_disc.x);
+	sincos(i * 2.3999632 + frac(turn) * 6.2831853, on_disc.y, on_disc.x);
 	return (side * on_disc.x + up * on_disc.y) * sqrt((i + 0.5) / RAYS);
 }
 

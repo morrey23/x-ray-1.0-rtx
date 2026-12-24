@@ -18,7 +18,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (source_size <= 0 || depth[pixel] >= 1 || !is_edge(between_a, pixel, width))
 		return;
 	float hidden = known.x, penumbra = known.y, traced = 1;
-	const uint rays		= RAYS;
+	const uint rays		= ray_count;
 #else
 	between_a_out[pixel]	= 0;
 	if (depth[pixel] >= 1)	// sky
@@ -44,14 +44,12 @@ void main(uint3 id : SV_DispatchThreadID)
 		return;
 	}
 	const float3 origin	= get_origin(p, normal);
-	const float turn	= get_noise(pixel) * 6.2831853;
-	const uint start	= uint(get_noise(pixel.yx + 17) * RAYS);
 	for (uint n = uint(traced); n < rays; ++n)
 	{
 		// when half of the rays agree, the rest are not needed
 		if (n == RAYS / 2 && (hidden == 0 || hidden == n))
 			break;
-		const float3 to	= source + get_place(start + n, turn, way) * source_size - origin;
+		const float3 to	= source + get_place(n, pixel, way) * source_size - origin;
 		const float far	= length(to);
 		const float hit	= far > HOUSING ? trace(origin, to / far, far - HOUSING) : 0;
 		++traced;

@@ -32,6 +32,8 @@ struct CRayTracer::SRays
 	u32					layer;
 	u32					corner	[2];
 	u32					extent	[2];
+	u32					ray_count;
+	u32					moment;
 };
 
 // bounce in bounce.h
@@ -1221,6 +1223,10 @@ void CRayTracer::FillRays(SRays& rays) const
 	rays.cone			= -2.f;
 	rays.extent[0]		= m_width;
 	rays.extent[1]		= m_height;
+	// what the frames are gathered from needs few rays in each of them
+	const bool			smooth		= RImplementation.Post.IsSmoothEnabled();
+	rays.ray_count		= smooth ? 2 : 8;
+	rays.moment			= smooth ? Device.dwFrame % 1024 : 0;
 }
 
 // The first rays, the others, then the filter twice; each step writes what the next one reads.
