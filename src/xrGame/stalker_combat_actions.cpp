@@ -36,6 +36,11 @@
 #include "detail_path_manager.h"
 #include "weaponmagazined.h"
 #include "stalker_animation_manager.h"
+#include "hit_memory_manager.h"
+#include "memory_space.h"
+#include "PHMovementControl.h"
+#include "CharacterPhysicsSupport.h"
+#include "../Include/xrRender/KinematicsAnimated.h"
 
 #define DISABLE_COVER_BEFORE_DETOUR
 
@@ -1348,4 +1353,267 @@ void CStalkerCombatActionThrowGrenade::execute()
 	float									distance = enemy->Position().distance_to(object().Position());
 	select_queue_params(distance, min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 	object().CObjectHandler::set_goal(eObjectActionFire1, &grenade->object(), min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionSmartCover
+//////////////////////////////////////////////////////////////////////////
+
+static const u32	s_wait_enemy_in_smart_cover_time	= 30000;
+static const u32	s_hide_after_hit_time				= 16000;
+static const u32	s_enter_time						= 2500;
+static const float	s_enter_speed						= 1.5f;
+
+CStalkerCombatActionSmartCover::CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name) :
+	inherited							(object,action_name),
+	m_state								(eStateEnter),
+	m_state_start_time					(0),
+	m_state_end_time					(0)
+{
+}
+
+void CStalkerCombatActionSmartCover::initialize		()
+{
+	inherited::initialize				();
+
+	m_loophole							= smart_cover::loophole();
+	object().movement().set_desired_direction	(0);
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().movement().set_nearest_accessible_position	();
+	object().brain().affect_cover		(true);
+}
+
+void CStalkerCombatActionSmartCover::finalize		()
+{
+	inherited::finalize					();
+
+	unbind_global_selector				();
+	if (object().g_Alive())
+		object().movement().set_nearest_accessible_position	();
+}
+
+void CStalkerCombatActionSmartCover::execute		()
+{
+	inherited::execute					();
+
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	const CCoverPoint					*cover = object().current_best_cover();
+	if (!enemy || !cover)
+		return;
+
+	CMemoryInfo							mem_object = object().memory().memory(enemy);
+	if (!mem_object.m_object)
+		return;
+
+	const smart_cover::loophole			*loophole = object().best_loophole(*cover,mem_object.m_object_params.m_position);
+	if (!loophole)
+		return;
+
+	if ((loophole->m_description != m_loophole.m_description) || !loophole->m_position.similar(m_loophole.m_position)) {
+		m_loophole						= *loophole;
+		object().movement().set_body_state	(m_loophole.m_description->m_crouch ? eBodyStateCrouch : eBodyStateStand);
+		set_state						(eStateEnter);
+	}
+
+	if (m_state == eStateEnter)
+		enter							();
+
+	setup_sight							();
+
+	CWeapon								*weapon = smart_cast<CWeapon*>(object().best_weapon());
+	if ((m_state == eStateFire) && object().can_kill_enemy())
+		fire							();
+	else if ((m_state == eStateIdle) && weapon && (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize()/3))
+		object().CObjectHandler::set_goal	(eObjectActionReload1,object().best_weapon());
+	else
+		aim_ready						();
+
+	u32									last_time_seen = object().memory().visual().visible_object_time_last_seen(enemy);
+	if (last_time_seen == u32(-1))
+		last_time_seen					= start_level_time();
+	if ((m_state != eStateIdle) || (Device.dwTimeGlobal < last_time_seen + s_wait_enemy_in_smart_cover_time))
+		return;
+
+	// nobody comes, it is time to go and look for him
+	m_storage->set_property				(eWorldPropertyLookedOut,		true);
+	m_storage->set_property				(eWorldPropertyPositionHolded,	true);
+	m_storage->set_property				(eWorldPropertyInCover,			false);
+}
+
+void CStalkerCombatActionSmartCover::enter			()
+{
+	Fvector								position = object().Position();
+	Fvector								step = Fvector().sub(m_loophole.m_position,position);
+	float const							distance = step.magnitude();
+	float const							max_distance = s_enter_speed*object().m_fTimeUpdateDelta;
+	if (distance > max_distance)
+		step.mul						(max_distance/distance);
+	object().character_physics_support()->movement()->SetPosition	(position.add(step));
+
+	MonsterSpace::SBoneRotation const	&body = object().movement().body_orientation();
+	float								yaw, pitch;
+	Fvector(m_loophole.m_direction).invert().getHP	(yaw,pitch);
+	bool const							entered = (distance < .1f) && (angle_difference(body.current.yaw,-yaw) < PI_DIV_8/2.f);
+	if (entered || (Device.dwTimeGlobal > m_state_start_time + s_enter_time))
+		set_state						(eStateIdle);
+}
+
+void CStalkerCombatActionSmartCover::setup_sight	()
+{
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	if (!enemy || ((m_state != eStateIdle2Fire) && (m_state != eStateFire))) {
+		object().sight().setup			(CSightAction(SightManager::eSightTypeDirection,Fvector(m_loophole.m_direction).invert(),true));
+		return;
+	}
+
+	if (object().memory().visual().visible_now(enemy))
+		object().sight().setup			(CSightAction(enemy,true,true));
+	else
+		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,object().memory().memory(enemy).m_object_params.m_position,true));
+}
+
+bool CStalkerCombatActionSmartCover::hit_after		(u32 time) const
+{
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	const MemorySpace::CHitObject		*hit = enemy ? object().memory().hit().hit(enemy) : 0;
+	return								(hit && (hit->m_level_time > time));
+}
+
+void CStalkerCombatActionSmartCover::set_state		(EState state)
+{
+	m_state								= state;
+	m_state_start_time					= Device.dwTimeGlobal;
+	m_state_end_time					= Device.dwTimeGlobal;
+
+	if (state == eStateEnter) {
+		unbind_global_selector			();
+		return;
+	}
+
+	bind_global_selector				();
+
+	switch (state) {
+		case eStateIdle : {
+			m_state_end_time			+= ::Random.randI(1500,4000);
+			break;
+		}
+		case eStateFire : {
+			m_state_end_time			+= ::Random.randI(2500,6000);
+			break;
+		}
+	}
+
+	assign_bone_callbacks				();
+	setup_sight							();
+}
+
+// the spine and the shoulders turn the barrel to the enemy while the legs and the back stay at the wall
+void CStalkerCombatActionSmartCover::assign_bone_callbacks	()
+{
+	CStalkerAnimationManager			&animation = object().animation();
+	smart_cover::description const		&description = *m_loophole.m_description;
+
+	object().sight().enable				(m_state != eStateFire2Idle);
+	animation.remove_bone_callbacks		();
+	switch (m_state) {
+		case eStateIdle2Fire : {
+			animation.assign_bone_blend_callbacks	(true);
+			object().sight().bone_aiming	(description.motion_name("attack_in"),CSightManager::animation_frame_end,CSightManager::aiming_weapon);
+			break;
+		}
+		case eStateFire : {
+			animation.assign_bone_callbacks	();
+			object().sight().bone_aiming	(description.motion_name("attack_idle"),CSightManager::animation_frame_start,CSightManager::aiming_weapon);
+			break;
+		}
+		case eStateFire2Idle : {
+			animation.assign_bone_blend_callbacks	(false);
+			break;
+		}
+		default : {
+			animation.assign_bone_callbacks	();
+			object().sight().bone_aiming	();
+			// the head has been following the enemy, the bones must not turn after it
+			object().movement().m_head.current	= object().movement().m_body.current;
+		}
+	}
+}
+
+void CStalkerCombatActionSmartCover::bind_global_selector	()
+{
+	CStalkerAnimationManager			&animation = object().animation();
+	animation.global_selector			(CStalkerAnimationManager::AnimationSelector(this,&CStalkerCombatActionSmartCover::select_animation));
+	animation.global_callback			(CStalkerAnimationManager::AnimationCallback(this,&CStalkerCombatActionSmartCover::on_animation_end));
+}
+
+void CStalkerCombatActionSmartCover::unbind_global_selector	()
+{
+	CStalkerAnimationManager			&animation = object().animation();
+	if (!animation.global_selector())
+		return;
+
+	animation.global_selector			(CStalkerAnimationManager::AnimationSelector());
+	animation.global_callback			(CStalkerAnimationManager::AnimationCallback());
+
+	object().sight().bone_aiming		();
+	object().sight().enable				(true);
+	animation.remove_bone_callbacks		();
+	if (!object().g_Alive())
+		return;
+
+	animation.assign_bone_callbacks		();
+	object().movement().m_head.current	= object().movement().m_body.current;
+}
+
+MotionID CStalkerCombatActionSmartCover::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+	update_state						();
+
+	LPCSTR								action = "idle";
+	switch (m_state) {
+		case eStateLookout		: action = "look";			break;
+		case eStateIdle2Fire	: action = "attack_in";		break;
+		case eStateFire2Idle	: action = "attack_out";	break;
+		case eStateFire : {
+			CWeapon						*weapon = smart_cast<CWeapon*>(object().best_weapon());
+			action						= (weapon && (weapon->GetState() == CWeapon::eFire)) ? "attack_shoot" : "attack_idle";
+			break;
+		}
+	}
+	return								(m_loophole.m_description->motion(*smart_cast<IKinematicsAnimated*>(object().Visual()),action));
+}
+
+void CStalkerCombatActionSmartCover::on_animation_end	()
+{
+	switch (m_state) {
+		case eStateLookout :
+		case eStateFire2Idle	: set_state(eStateIdle);	break;
+		case eStateIdle2Fire	: set_state(eStateFire);	break;
+	}
+}
+
+void CStalkerCombatActionSmartCover::update_state	()
+{
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	CWeapon								*weapon = smart_cast<CWeapon*>(object().best_weapon());
+	bool const							time_is_out = Device.dwTimeGlobal > m_state_end_time;
+
+	if (m_state == eStateFire) {
+		if (!enemy || time_is_out || hit_after(m_state_start_time) || !weapon || !weapon->GetAmmoElapsed())
+			set_state					(eStateFire2Idle);
+		return;
+	}
+
+	if ((m_state != eStateIdle) || !enemy || !time_is_out)
+		return;
+
+	if (!weapon || (weapon->GetState() == CWeapon::eReload) || (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize()/3))
+		return;
+
+	if ((Device.dwTimeGlobal > s_hide_after_hit_time) && hit_after(Device.dwTimeGlobal - s_hide_after_hit_time))
+		return;
+
+	set_state							(::Random.randI(4) ? eStateIdle2Fire : eStateLookout);
 }

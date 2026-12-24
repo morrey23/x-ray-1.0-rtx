@@ -9,6 +9,8 @@
 #include "level.h"
 #include "script_debugger.h"
 #include "ai_debug.h"
+
+extern BOOL death_anim_debug;
 #include "alife_simulator.h"
 #include "game_cl_base.h"
 #include "game_cl_single.h"
@@ -1463,9 +1465,12 @@ void CCC_RegisterCommands()
 	
 
 
+	CMD3(CCC_Mask,				"ai_use_smart_covers",	&psAI_Flags,	aiUseSmartCovers);
 #ifndef MASTER_GOLD
 	CMD3(CCC_Mask,				"ai_ignore_actor",		&psAI_Flags,	aiIgnoreActor);
 #endif // MASTER_GOLD
+
+	CMD4(CCC_Integer,			"death_anim_debug",		&death_anim_debug, FALSE, TRUE);
 
 	// Physics
 	CMD1(CCC_PHFps,				"ph_frequency"																					);

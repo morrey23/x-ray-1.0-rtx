@@ -106,7 +106,8 @@ void CSightManager::Exec_Look		(float time_delta)
 	SBoneRotation&		body = object().movement().m_body;
 	SBoneRotation&		head = object().movement().m_head;
 
-	if (object().animation_movement_controlled())
+	// while the bones aim, the body stays as the pose has put it
+	if (object().animation_movement_controlled() || (m_aiming_type != aiming_none))
 		body.target		= body.current;
 
 	// normalizing torso angles

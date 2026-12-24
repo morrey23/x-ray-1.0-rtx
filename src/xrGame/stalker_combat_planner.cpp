@@ -196,6 +196,7 @@ void CStalkerCombatPlanner::add_evaluators		()
 	add_evaluator			(eWorldPropertyKilledWounded	,xr_new<CStalkerPropertyEvaluatorMember>			(&object().brain().CStalkerPlanner::m_storage,eWorldPropertyKilledWounded,true,true,"killed critically wounded"));
 
 	add_evaluator           (eWorldPropertyShouldThrowGrenade, new CStalkerPropertyEvaluatorShouldThrowGrenade  (m_object, "should throw grenade"));
+	add_evaluator			(eWorldPropertyInSmartCover		,xr_new<CStalkerPropertyEvaluatorInSmartCover>		(m_object,"in smart cover"));
 
 }
 
@@ -233,6 +234,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyPlayerOnThePath,	false);
 	add_condition           (action, eWorldPropertyShouldThrowGrenade, false);
 
+	add_condition			(action,eWorldPropertyInSmartCover,		false);
 	add_effect				(action,eWorldPropertyReadyToKill,		true);
 
 	add_effect				(action,eWorldPropertyInCover,			false);
@@ -251,6 +253,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyReadyToDetour,	false);
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
 	add_condition			(action,eWorldPropertyPlayerOnThePath,	false);
+	add_condition			(action,eWorldPropertyInSmartCover,		false);
 	add_effect				(action,eWorldPropertyReadyToDetour,	true);
 	add_operator			(eWorldOperatorGetReadyToDetour,		action);
 
@@ -263,6 +266,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyInCover,			true);
 	add_condition			(action,eWorldPropertyPanic,			false);
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
+	add_condition			(action,eWorldPropertyInSmartCover,		false);
 	add_effect				(action,eWorldPropertyPureEnemy,		false);
 
 	add_effect				(action,eWorldPropertyLookedOut,		false);
@@ -281,6 +285,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyInCover,			false);
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
 	add_condition			(action,eWorldPropertyPlayerOnThePath,	false);
+	add_condition			(action,eWorldPropertyInSmartCover,		false);
 	add_effect				(action,eWorldPropertyInCover,			true);
 	
 	add_effect				(action,eWorldPropertyLookedOut,		false);
@@ -300,6 +305,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
 	add_condition			(action,eWorldPropertyPlayerOnThePath,	false);
 	add_condition           (action,eWorldPropertyShouldThrowGrenade, false);
+	add_condition			(action,eWorldPropertyInSmartCover,		false);
 	add_effect				(action,eWorldPropertyLookedOut,		true);
 	add_operator			(eWorldOperatorLookOut,					action);
 
@@ -315,6 +321,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
 	add_condition			(action,eWorldPropertyPlayerOnThePath,	false);
 	add_condition           (action,eWorldPropertyShouldThrowGrenade, false);
+	add_condition			(action,eWorldPropertyInSmartCover,		false);
 	add_effect				(action,eWorldPropertyInCover,			false);
 	add_effect				(action,eWorldPropertyPositionHolded,	true);
 	add_operator			(eWorldOperatorHoldPosition,			action);
@@ -334,6 +341,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
 	add_condition			(action,eWorldPropertyPlayerOnThePath,	false);
 	add_condition           (action,eWorldPropertyShouldThrowGrenade, false);
+	add_condition			(action,eWorldPropertyInSmartCover,		false);
 	add_effect				(action,eWorldPropertyEnemyDetoured,	true);
 	add_operator			(eWorldOperatorDetourEnemy,				action);
 
@@ -351,6 +359,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
 	add_condition			(action,eWorldPropertyPlayerOnThePath,	false);
 	add_condition           (action,eWorldPropertyShouldThrowGrenade, false);
+	add_condition			(action,eWorldPropertyInSmartCover,		false);
 	add_effect				(action,eWorldPropertyPureEnemy,		false);
 	add_operator			(eWorldOperatorSearchEnemy,				action);
 	action->set_inertia_time(120000);
@@ -368,6 +377,7 @@ void CStalkerCombatPlanner::add_actions			()
 //	add_condition			(action,eWorldPropertyLookedOut,		true);
 //	add_condition			(action,eWorldPropertyPositionHolded,	true);
 //	add_effect				(action,eWorldPropertyEnemyDetoured,	true);
+	add_condition			(action,eWorldPropertyInSmartCover,		false);
 	add_condition			(action,eWorldPropertyPanic,			false);
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
 	add_effect				(action,eWorldPropertyPureEnemy,		false);
@@ -386,6 +396,7 @@ void CStalkerCombatPlanner::add_actions			()
 //	add_condition			(action,eWorldPropertyLookedOut,		true);
 //	add_condition			(action,eWorldPropertyPositionHolded,	true);
 //	add_effect				(action,eWorldPropertyEnemyDetoured,	true);
+	add_condition			(action,eWorldPropertyInSmartCover,		false);
 	add_condition			(action,eWorldPropertyPanic,			false);
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
 	add_effect				(action,eWorldPropertyPureEnemy,		false);
@@ -426,6 +437,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyPanic,			false);
 	add_condition			(action,eWorldPropertyPlayerOnThePath,	true);
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
+	add_condition			(action,eWorldPropertyInSmartCover,		false);
 	add_effect				(action,eWorldPropertyEnemy,			false);
 
 	add_effect				(action,eWorldPropertyInCover,			false);
@@ -461,6 +473,20 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition(action, eWorldPropertyShouldThrowGrenade, true);
 	add_effect(action, eWorldPropertyShouldThrowGrenade, false);
 	add_operator(eWorldOperatorThrowGrenade, action);
+
+	action					= xr_new<CStalkerCombatActionSmartCover>	(m_object,"in_smart_cover");
+	add_condition			(action,eWorldPropertyCriticallyWounded,false);
+	add_condition			(action,eWorldPropertyDangerGrenade,	false);
+	add_condition			(action,eWorldPropertyUseSuddenness,	false);
+	add_condition			(action,eWorldPropertyPureEnemy,		true);
+	add_condition			(action,eWorldPropertyItemToKill,		true);
+	add_condition			(action,eWorldPropertyItemCanKill,		true);
+	add_condition			(action,eWorldPropertyPanic,			false);
+	add_condition			(action,eWorldPropertyEnemyWounded,		false);
+	add_condition			(action,eWorldPropertyShouldThrowGrenade, false);
+	add_condition			(action,eWorldPropertyInSmartCover,		true);
+	add_effect				(action,eWorldPropertyInSmartCover,		false);
+	add_operator			(eWorldOperatorInSmartCover,			action);
 
 }
 

@@ -491,6 +491,28 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate	()
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorInSmartCover
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorInSmartCover::CStalkerPropertyEvaluatorInSmartCover	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorInSmartCover::evaluate	()
+{
+	if (!m_storage->property(eWorldPropertyInCover) || !object().current_best_cover())
+		return					(false);
+
+	const CEntityAlive			*enemy = object().memory().enemy().selected();
+	if (!enemy)
+		return					(false);
+
+	CMemoryInfo					mem_object = object().memory().memory(enemy);
+	return						(mem_object.m_object && object().best_loophole(*object().current_best_cover(),mem_object.m_object_params.m_position));
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorTooFarToKillEnemy
 //////////////////////////////////////////////////////////////////////////
 

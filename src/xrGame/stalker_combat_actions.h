@@ -10,6 +10,7 @@
 
 #include "stalker_combat_action_base.h"
 #include "random32.h"
+#include "smart_cover.h"
 
 class CCoverPoint;
 
@@ -295,6 +296,51 @@ public:
 	virtual void		initialize();
 	virtual void		execute();
 	virtual void		finalize();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionSmartCover
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionSmartCover : public CStalkerActionCombatBase {
+protected:
+	typedef CStalkerActionCombatBase inherited;
+
+private:
+	enum EState {
+		eStateEnter,			// comes to the wall and turns his back to it
+		eStateIdle,
+		eStateLookout,
+		eStateIdle2Fire,
+		eStateFire,
+		eStateFire2Idle,
+	};
+
+private:
+	smart_cover::loophole	m_loophole;
+	EState				m_state;
+	u32					m_state_start_time;
+	u32					m_state_end_time;	// of idle and fire, the others last as long as their animations
+
+public:
+						CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+private:
+			void		set_state						(EState state);
+			void		enter							();
+			void		setup_sight						();
+			bool		hit_after						(u32 time) const;
+
+private:
+			void		bind_global_selector			();
+			void		unbind_global_selector			();
+			MotionID	select_animation				(bool &animation_movement_controller);
+			void		on_animation_end				();		// the animations of idle and fire are looped, they have no end
+			void		update_state					();
+			void		assign_bone_callbacks			();
 };
 
 #include "stalker_combat_actions_inline.h"

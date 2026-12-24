@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "pch_script.h"
 #include "ai_stalker.h"
 #include "../../cover_point.h"
 #include "../../cover_evaluators.h"
@@ -14,6 +15,12 @@
 #include "../../cover_manager.h"
 #include "../../stalker_movement_restriction.h"
 #include "../../level_graph.h"
+#include "../../stalker_movement_manager.h"
+#include "../../memory_manager.h"
+#include "../../enemy_manager.h"
+#include "../../weapon.h"
+#include "../../ai_debug.h"
+#include "../../../Include/xrRender/KinematicsAnimated.h"
 
 extern const float MIN_SUITABLE_ENEMY_DISTANCE = 3.f;
 
@@ -49,6 +56,9 @@ const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cov
 #ifdef _DEBUG
 //	Msg									("* [%6d][%s] search for new cover performed",Device.dwTimeGlobal,*cName());
 #endif
+	if (const CCoverPoint *smart_cover = find_best_smart_cover(position_to_cover_from))
+		return							(smart_cover);
+
 #ifdef _DEBUG
 	++g_near_cover_search_count;
 #endif
@@ -63,6 +73,87 @@ const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cov
 	m_ce_best->setup					(position_to_cover_from,10.f,170.f,10.f);
 	point								= ai().cover_manager().best_cover(Position(),30.f,*m_ce_best,CStalkerMovementRestrictor(this,true));
 	return								(point);
+}
+
+bool CAI_Stalker::can_use_smart_covers				() const
+{
+	if (!psAI_Flags.test(aiUseSmartCovers))
+		return							(false);
+
+	const CEntityAlive					*enemy = memory().enemy().selected();
+	if (!enemy || !enemy->human_being())
+		return							(false);
+
+	// the poses are made for automatic rifles
+	CWeapon								*weapon = smart_cast<CWeapon*>(best_weapon());
+	return								(weapon && (weapon->animation_slot() == 2));
+}
+
+const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_to_cover_from)
+{
+	static const float					radius = 20.f, min_enemy_distance = 8.f, max_cover_value = .7f;
+	static const int					max_count = 16;	// the search costs rays
+
+	if (!can_use_smart_covers())
+		return							(0);
+
+	xr_vector<CCoverPoint*>				covers;
+	ai().cover_manager().covers().nearest	(Position(),radius,covers);
+	std::sort							(covers.begin(),covers.end(),[this](const CCoverPoint *left, const CCoverPoint *right) {
+		return							(left->position().distance_to_sqr(Position()) < right->position().distance_to_sqr(Position()));
+	});
+
+	CStalkerMovementRestrictor			restrictor(this,true);
+	int									count = 0;
+	for (const CCoverPoint *cover : covers) {
+		if (_abs(cover->position().y - Position().y) > 3.f)
+			continue;
+
+		if (cover->position().distance_to_sqr(position_to_cover_from) < _sqr(min_enemy_distance))
+			continue;
+
+		float							yaw, pitch;
+		Fvector().sub					(position_to_cover_from,cover->position()).getHP(yaw,pitch);
+		if (ai().level_graph().cover_in_direction(yaw,cover->level_vertex_id()) > max_cover_value)
+			continue;
+
+		if (!movement().restrictions().accessible(cover->position()) || !restrictor(cover))
+			continue;
+
+		if (best_loophole(*cover,position_to_cover_from)) {
+			restrictor.finalize			(cover);
+			return						(cover);
+		}
+
+		if (++count == max_count)
+			break;
+	}
+
+	return								(0);
+}
+
+const smart_cover::loophole *CAI_Stalker::best_loophole	(const CCoverPoint &cover, const Fvector &position_to_cover_from)
+{
+	if (!can_use_smart_covers())
+		return							(0);
+
+	bool								actual = m_best_loophole_cover == &cover;
+	if (actual && m_best_loophole.m_description)
+		actual							= m_best_loophole.in_fov(position_to_cover_from);
+	else
+		actual							= actual && (m_best_loophole_enemy_position.distance_to_sqr(position_to_cover_from) < _sqr(2.f));
+
+	if (!actual) {
+		m_best_loophole					= smart_cover::best_loophole(cover.position(),position_to_cover_from,this);
+		m_best_loophole_cover			= &cover;
+		m_best_loophole_enemy_position	= position_to_cover_from;
+
+		// there are visuals whose animations know nothing about covers
+		if (m_best_loophole.m_description && !m_best_loophole.m_description->motion(*smart_cast<IKinematicsAnimated*>(Visual()),"attack_in"))
+			m_best_loophole				= smart_cover::loophole();
+	}
+
+	return								(m_best_loophole.m_description ? &m_best_loophole : 0);
 }
 
 float CAI_Stalker::best_cover_value					(const Fvector &position_to_cover_from)

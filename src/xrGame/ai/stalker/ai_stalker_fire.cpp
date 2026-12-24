@@ -138,7 +138,7 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 		return;
 	}
 
-	if (!animation().script_animations().empty() ) {
+	if (!animation().script_animations().empty() || animation().global_selector()) {
 		P = weapon->get_LastFP();
 
 		if (sniper_fire_mode())

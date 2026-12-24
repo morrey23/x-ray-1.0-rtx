@@ -13,6 +13,7 @@
 #include "../../AI_PhraseDialogManager.h"
 #include "../../step_manager.h"
 #include "../../script_export_space.h"
+#include "../../smart_cover.h"
 
 #ifdef DEBUG
 template <typename _object_type>
@@ -637,11 +638,16 @@ private:
 	bool								m_best_cover_actual;
 	bool								m_best_cover_can_try_advance;
 	const CCoverPoint					*m_best_cover_advance_cover;
+	smart_cover::loophole				m_best_loophole;
+	const CCoverPoint					*m_best_loophole_cover;		// the cover and the enemy it was looked for
+	Fvector								m_best_loophole_enemy_position;
 
 public:
 	const CCoverPoint			*find_best_cover(const Fvector &position_to_cover_from);
 
 private:
+	bool						can_use_smart_covers() const;
+	const CCoverPoint			*find_best_smart_cover(const Fvector &position_to_cover_from);
 	float						best_cover_value(const Fvector &position_to_cover_from);
 	void						compute_enemy_distances(float &minimum_enemy_distance, float &maximum_enemy_distance);
 	void						update_best_cover_actuality(const Fvector &position_to_cover_from);
@@ -651,6 +657,7 @@ public:
 	void						best_cover_invalidate();
 	void						best_cover_can_try_advance();
 	const CCoverPoint			*best_cover(const Fvector &position_to_cover_from);
+	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
 	IC		CCoverPoint const* const&	current_best_cover() const;
 
 public:
