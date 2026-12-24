@@ -6,6 +6,7 @@
 #include "wind.h"
 #include "render.h"
 #include "XR_IOConsole.h"
+#include "Xr_input.h"
 #include "../3rd party/cJSON/cJSON.h"
 
 // The engine speaks windows-1251, JSON is UTF-8.
@@ -150,6 +151,33 @@ public:
 	}
 };
 MCP_TOOL_REGISTER		(CMcpToolLog);
+
+class CMcpToolKey : public CMcpTool
+{
+public:
+	virtual LPCSTR		GetName			() const	{ return "key"; }
+	virtual LPCSTR		GetDescription	() const	{ return "Presses a key as the player would and lets it go: whoever listens now gets it, the game, a dialog or the menu."; }
+
+	virtual void		DescribeInput	(cJSON* properties) const
+	{
+		AddArgument		(properties, "code", "integer", "Its DirectInput code: 1 is Esc, 28 Enter, 38 L, 23 I, 57 the space bar, 2 to 11 the digits; 337 to 341 the buttons of the mouse");
+	}
+
+	virtual bool		Call			(const cJSON* params, cJSON* content) const
+	{
+		const cJSON*	code		= cJSON_GetObjectItem(params, "code");
+		if (!cJSON_IsNumber(code) || !pInput || !pInput->CurrentIR()) {
+			AddText		(content, "code is required, and somebody to listen");
+			return		false;
+		}
+		pInput->CurrentIR()->IR_OnKeyboardPress		(code->valueint);
+		if (pInput->CurrentIR())		// the press may have closed what listened
+			pInput->CurrentIR()->IR_OnKeyboardRelease	(code->valueint);
+		AddText			(content, "done");
+		return			true;
+	}
+};
+MCP_TOOL_REGISTER		(CMcpToolKey);
 
 class CMcpToolStatistic : public CMcpTool
 {

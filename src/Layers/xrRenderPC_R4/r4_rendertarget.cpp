@@ -404,7 +404,11 @@ CRenderTarget::CRenderTarget		()
 		}
 
 		// generic(LDR) RTs
+#ifdef USE_DXR
+		rt_Generic_0.create		(r2_RT_generic0,w,h,D3DFMT_A16B16G16R16F, 1	);		// what is brighter than white is not cut off: CPostProcess
+#else
 		rt_Generic_0.create		(r2_RT_generic0,w,h,D3DFMT_A8R8G8B8, 1		);
+#endif
 		rt_Generic_1.create		(r2_RT_generic1,w,h,D3DFMT_A8R8G8B8, 1		);
 		if( RImplementation.o.dx10_msaa )
 		{

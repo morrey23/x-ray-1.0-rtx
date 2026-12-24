@@ -2,6 +2,7 @@
 #include "r5\post.h"
 
 static const float	WHITE	= 1.7 * 1.7;	// fWhiteIntensitySQR of tonemap() in common_functions.h
+static const float	BRIGHTEST	= 8;		// a single pixel with more would shine on in the frames that follow
 
 float3 from_screen(float3 y)
 {
@@ -43,7 +44,7 @@ void main(uint3 id : SV_DispatchThreadID)
 {
 	if (any(id.xy >= uint2(size)))
 		return;
-	float3 color	= drawn[id.xy].rgb;
+	float3 color	= min(drawn[id.xy].rgb, BRIGHTEST);
 	if (has_air)
 		color	= to_screen(from_screen(color) + get_air(id.xy) * exposure[uint2(0, 0)]);
 	rough_out[id.xy]	= float4(color, 1);

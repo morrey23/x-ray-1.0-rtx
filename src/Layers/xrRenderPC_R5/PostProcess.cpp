@@ -63,8 +63,8 @@ bool CPostProcess::CreatePasses()
 bool CPostProcess::CreateTargets()
 {
 	const u32			width		= Device.dwWidth, height = Device.dwHeight;
-	const DXGI_FORMAT	color		= DXGI_FORMAT_R8G8B8A8_UNORM;		// of rt_Generic_0 and 1, and of the screen
-	if (!HW12.CreateShared(color, width, height, 1, m_image11, m_image) ||
+	const DXGI_FORMAT	color		= DXGI_FORMAT_R8G8B8A8_UNORM;		// of rt_Generic_1 and of the screen
+	if (!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, 1, m_image11, m_image) ||
 		!HW12.CreateShared(color, width, height, 1, m_bright11, m_bright) ||
 		!HW12.CreateShared(color, width, height, 1, m_distortion11, m_distortion) ||
 		!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, 1, m_position11, m_position) ||	// of rt_Position

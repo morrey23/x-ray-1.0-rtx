@@ -27,7 +27,7 @@ float3 get_sharp(float2 place)
 	const float3 high	= max(c, max(max(a, b), max(d, e)));
 	const float3 room	= sqrt(saturate(min(low, 1 - high) / max(high, 0.001)));
 	const float w	= -min(room.r, min(room.g, room.b)) * lerp(0.125, 0.2, sharpness);
-	return saturate((c + (a + b + d + e) * w) / (1 + 4 * w));
+	return max((c + (a + b + d + e) * w) / (1 + 4 * w), 0);
 }
 
 float3 get_focused(float2 place)
@@ -54,6 +54,13 @@ float3 get_focused(float2 place)
 	return sum / count;
 }
 
+// What is brighter than white comes slowly up to it: a wall right before the torch, the sun, a flame keep their drawing.
+float3 compress(float3 c)
+{
+	static const float KNEE	= 0.65;
+	return select(c < KNEE, c, 1 - (1 - KNEE) * exp(-(c - KNEE) / (1 - KNEE)));
+}
+
 float3 get_picture(float2 place)
 {
 	float hazy	= 0;
@@ -67,7 +74,7 @@ float3 get_picture(float2 place)
 			place	= other;
 	}
 	const float4 light	= glow.SampleLevel(linear_clamp, place, 0);
-	return saturate(lerp(get_focused(place), light.rgb * HDR, hazy) + light.rgb * light.a);
+	return compress(lerp(get_focused(place), light.rgb * HDR, hazy) + light.rgb * light.a);
 }
 
 [RootSignature(ROOT)]
