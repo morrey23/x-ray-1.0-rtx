@@ -99,7 +99,7 @@ struct CRayTracer::SBounce
 	Fvector2			flood_corner;
 	Fvector2			unused3;
 	SLamp				lamps	[MAX_LAMPS];
-	Fvector4			models	[MAX_MODELS];
+	SModelSurface		models	[MAX_MODELS];
 	SSmoke				puffs	[MAX_PUFFS];
 };
 
@@ -118,7 +118,13 @@ static D3D12_RAYTRACING_GEOMETRY_DESC GetTriangles(D3D12_GPU_VIRTUAL_ADDRESS ver
 	return				mesh;
 }
 
-// Onto an octahedron and flat, two signed shorts: bounce_rays.cs unfolds it.
+// Two signed shorts: get_shorts in rays.h.
+static u32 PackShorts(float x, float y)
+{
+	return				u32(u16(s16(iFloor(x)))) | u32(u16(s16(iFloor(y)))) << 16;
+}
+
+// Onto an octahedron and flat, two signed shorts: get_normal in rays.h unfolds it.
 static u32 PackNormal(const Fvector& normal)
 {
 	const float			sum		= _abs(normal.x) + _abs(normal.y) + _abs(normal.z);
@@ -130,7 +136,7 @@ static u32 PackNormal(const Fvector& normal)
 		y				= (1.f - _abs(x)) * (y < 0.f ? -1.f : 1.f);
 		x				= folded;
 	}
-	return				u32(u16(s16(iFloor(x * 32767.f + 0.5f)))) | u32(u16(s16(iFloor(y * 32767.f + 0.5f)))) << 16;
+	return				PackShorts(x * 32767.f + 0.5f, y * 32767.f + 0.5f);
 }
 
 // To four bytes for a pixel, whatever it was.
@@ -147,6 +153,9 @@ static void SetPlace(D3D12_RAYTRACING_INSTANCE_DESC& instance, const Fmatrix& pl
 static const u32		GRASS		= 0x80;		// InstanceMask of the grass, as in rays.h: only some of the rays see it
 static const u32		MODELS		= 0x40;		// and of what moves: it keeps no rain off
 static const float		FLOOD_STEP	= 0.15f;	// metres, of the map of the water, as in bounce.h
+static const float		FACE_QUANT	= 2048.f;	// of the places on the texture of a model, as in rays.h
+static const u32		NO_FACES	= u32(-1);	// as in bounce.h
+static const u32		NOT_BENT	= u32(-1);
 
 static D3D12_RAYTRACING_INSTANCE_DESC GetInstance(ID3D12Resource* structure, const Fmatrix& place)
 {
@@ -175,6 +184,8 @@ CRayTracer::CRayTracer()
 	m_static_instances	= 0;
 	m_first_grass		= 0;
 	m_bent_count		= 0;
+	m_face_count		= 0;
+	m_most_models		= 0;
 	m_collecting		= false;
 	m_width				= 0;
 	m_height			= 0;
@@ -691,7 +702,7 @@ bool CRayTracer::GetMesh(const CDetail& grass, SLoading& loading, D3D12_RAYTRACI
 	surface.first_normal	= loading.normals.size();
 	for (u32 i = 0; i < grass.number_indices; ++i) {
 		const CDetail::fvfVertexIn&	corner	= grass.vertices[grass.indices[i]];
-		loading.uvs.push_back	(u32(u16(s16(iFloor(corner.u * quant)))) | u32(u16(s16(iFloor(corner.v * quant)))) << 16);
+		loading.uvs.push_back	(PackShorts(corner.u * quant, corner.v * quant));
 	}
 	for (u32 i = 0; i + 2 < grass.number_indices; i += 3) {
 		Fvector			normal;
@@ -820,11 +831,12 @@ bool CRayTracer::BuildScene(SLoading& loading)
 	loading.normals.push_back	(0);
 	if (!HW12.CreateCopy(&loading.uvs.front(), loading.uvs.size() * sizeof(u32), loading.temporary, m_uvs) ||
 		!HW12.CreateCopy(&loading.normals.front(), loading.normals.size() * sizeof(u32), loading.temporary, m_normals) ||
-		!HW12.CreateCopy(&surfaces.front(), surfaces.size() * sizeof(SSurface), loading.temporary, m_surfaces))
+		!HW12.CreateCopy(&surfaces.front(), surfaces.size() * sizeof(SSurface), loading.temporary, m_surfaces) ||
+		!HW12.CreateBuffer(MAX_FACES * sizeof(SFace), D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COMMON, m_faces))
 		return			false;
 	for (u32 i = 0; i < m_structures.size(); ++i)
 		loading.memory	+= u32(m_structures[i]->GetDesc().Width);
-	loading.memory		+= u32(m_uvs->GetDesc().Width + m_normals->GetDesc().Width + m_surfaces->GetDesc().Width);
+	loading.memory		+= u32(m_uvs->GetDesc().Width + m_normals->GetDesc().Width + m_surfaces->GetDesc().Width + m_faces->GetDesc().Width);
 	Msg					("* rays: %d solid meshes, %d with holes, %d trees of %d kinds, %d textures with holes, %d colours", solid.size(), holes.size(), places.size(), trees.size(), loading.textures.size(), m_colors.size());
 	return				true;
 }
@@ -858,9 +870,15 @@ void CRayTracer::Unload()
 	if (m_root)
 		HW12.WaitIdle	();
 	ReleaseModels		();
+	if (m_face_count)
+		Msg				("* rays: %d meshes of models came near, %d triangles of %d; in one frame %d meshes at most, of %d", m_models.size(), m_face_count, MAX_FACES, m_most_models, MAX_MODELS);
 	m_models.clear		();
 	m_bent_structure	= SStructure();
 	m_bent_vertices.Reset	();
+	m_faces.Reset		();
+	m_face_count		= 0;
+	m_new_faces.clear	();
+	m_most_models		= 0;
 
 	m_scene				= SStructure();
 	m_scene_frame		= u32(-1);
@@ -917,6 +935,26 @@ bool CRayTracer::LoadModel(const SModelTriangles& triangles, SModel& model)
 	}
 	model.vertex_count	= vertices.size();
 	model.index_count	= count;
+
+	model.first_face	= NO_FACES;
+	if (m_face_count + count / 3 > MAX_FACES) {
+		Msg				("! rays: no room for the %d triangles of a model, it gets one colour", count / 3);
+		return			true;
+	}
+	model.first_face	= m_face_count;
+	m_face_count		+= count / 3;
+	for (const u16* index = triangles.indices + triangles.first, *end = index + count; index != end; index += 3) {
+		SFace			face		= {};
+		for (u32 i = 0; i < 3; ++i) {
+			const Fvector2&	place	= corners[index[i]].place;
+			face.uv[i]	= PackShorts(place.x * FACE_QUANT, place.y * FACE_QUANT);
+			face.corners[i]	= index[i];
+		}
+		Fvector			normal;
+		normal.mknormal_non_normalized	(corners[index[0]].P, corners[index[1]].P, corners[index[2]].P);
+		face.normal		= PackNormal(normal);
+		m_new_faces.push_back	(face);
+	}
 	return				true;
 }
 
@@ -955,14 +993,16 @@ void CRayTracer::AddModel(dxRender_Visual* visual, const Fmatrix& transform)
 		if (_abs(place.i.dotproduct(Fvector().crossproduct(place.j, place.k))) < EPS)
 			return;		// a hidden bone is shrunk to a point
 		m_instances.push_back	(GetInstance(model.structure.Get(), place));
-		m_instances.back().InstanceID	= MODEL + m_rigid_albedos.size();
+		m_instances.back().InstanceID	= MODEL + m_rigid_surfaces.size();
 		m_instances.back().InstanceMask	= MODELS;
-		m_rigid_albedos.push_back	(m_albedos[GetColor(visual, HW12.GetTemporary())]);
+		const SModelSurface	surface	= { GetColor(visual, HW12.GetTemporary()), model.first_face, NOT_BENT, 0 };
+		m_rigid_surfaces.push_back	(surface);
 	} else {
 		const SBentModel	bent	= { &model, m_bones.size() , m_bent_count };
 		triangles.GetBones	(transform, m_bones);
 		m_bent.push_back	(bent);
-		m_bent_albedos.push_back	(m_albedos[GetColor(visual, HW12.GetTemporary())]);
+		const SModelSurface	surface	= { GetColor(visual, HW12.GetTemporary()), model.first_face, m_bent_count, 0 };
+		m_bent_surfaces.push_back	(surface);
 		m_bent_count		+= model.vertex_count;
 	}
 	visual->m_bRayTraced	= true;
@@ -976,8 +1016,8 @@ void CRayTracer::ReleaseModels()
 	m_taken.clear		();
 	m_instances.resize	(m_static_instances);
 	m_bent.clear		();
-	m_rigid_albedos.clear	();
-	m_bent_albedos.clear	();
+	m_rigid_surfaces.clear	();
+	m_bent_surfaces.clear	();
 	m_bones.clear		();
 	m_bent_count		= 0;
 
@@ -1149,6 +1189,19 @@ bool CRayTracer::BuildModels()
 
 	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS	inputs = {};
 	inputs.DescsLayout	= D3D12_ELEMENTS_LAYOUT_ARRAY;
+	m_most_models		= _max(m_most_models, u32(m_rigid_surfaces.size() + m_bent_surfaces.size()));
+	if (!m_new_faces.empty()) {
+		// behind those that the last frames may still be reading
+		const u64		size		= m_new_faces.size() * sizeof(SFace);
+		ComPtr<ID3D12Resource>	upload;
+		if (!HW12.CreateUpload(&m_new_faces.front(), size, upload))
+			return		false;
+		HW12.pList->CopyBufferRegion	(m_faces.Get(), (m_face_count - m_new_faces.size()) * sizeof(SFace), upload.Get(), 0, size);
+		const D3D12_RESOURCE_BARRIER	readable	= CHW12::GetTransition(m_faces.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+		HW12.pList->ResourceBarrier	(1, &readable);
+		HW12.GetTemporary().push_back	(upload);
+		m_new_faces.clear	();
+	}
 	if (!m_bent.empty()) {
 		if (!HW12.FillUpload(&m_bones.front(), m_bones.size() * sizeof(Fvector4), HW12.GetTemporary(), frame.bones) ||
 			!HW12.ReserveBuffer(m_bent_count * sizeof(Fvector), D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON, HW12.GetTemporary(), m_bent_vertices))
@@ -1178,7 +1231,7 @@ bool CRayTracer::BuildModels()
 		if (!BuildStructure(inputs, HW12.GetTemporary(), m_bent_structure))
 			return		false;
 		m_instances.push_back	(GetInstance(m_bent_structure.resource.Get(), Fidentity));
-		m_instances.back().InstanceID	= MODEL + m_rigid_albedos.size();
+		m_instances.back().InstanceID	= MODEL + m_rigid_surfaces.size();
 		m_instances.back().InstanceMask	= MODELS;
 	}
 
@@ -1317,6 +1370,8 @@ bool CRayTracer::BeginPass(const Fvector* sun_direction)
 	HW12.pList->SetComputeRootShaderResourceView	(2, m_uvs->GetGPUVirtualAddress());
 	HW12.pList->SetComputeRootShaderResourceView	(3, m_surfaces->GetGPUVirtualAddress());
 	HW12.pList->SetComputeRootShaderResourceView	(7, m_normals->GetGPUVirtualAddress());
+	HW12.pList->SetComputeRootShaderResourceView	(11, m_faces->GetGPUVirtualAddress());
+	HW12.pList->SetComputeRootShaderResourceView	(12, (m_bent_vertices ? m_bent_vertices : m_faces)->GetGPUVirtualAddress());	// nobody reads it as long as nothing bends
 	D3D12_GPU_DESCRIPTOR_HANDLE	views	= m_descriptors->GetGPUDescriptorHandleForHeapStart();
 	HW12.pList->SetComputeRootDescriptorTable		(4, views);
 	views.ptr			+= FIRST_TEXTURE * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -1935,10 +1990,8 @@ bool CRayTracer::DoFillBounce()
 	bounce.to_lightning.sub	(Device.vCameraPosition).normalize_safe();
 	bounce.haze			= 1.5f * ps_r5_air_haze / _max(env.fog_far, 10.f);	// where the fog of the weather is near, the air is thick
 	bounce.gloss_factor	= ps_r2_gloss_factor;
-	for (u32 i = 0; i < MAX_MODELS && i < m_rigid_albedos.size() + m_bent_albedos.size(); ++i) {
-		const Fvector&	albedo		= i < m_rigid_albedos.size() ? m_rigid_albedos[i] : m_bent_albedos[i - m_rigid_albedos.size()];
-		bounce.models[i].set	(albedo.x, albedo.y, albedo.z, 1.f);
-	}
+	for (u32 i = 0; i < MAX_MODELS && i < m_rigid_surfaces.size() + m_bent_surfaces.size(); ++i)
+		bounce.models[i]	= i < m_rigid_surfaces.size() ? m_rigid_surfaces[i] : m_bent_surfaces[i - m_rigid_surfaces.size()];
 	GetLamps			(bounce);
 	GetPuffs			(bounce);
 

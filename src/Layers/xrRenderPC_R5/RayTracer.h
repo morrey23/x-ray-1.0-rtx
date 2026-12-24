@@ -104,7 +104,8 @@ private:
 	enum					{ VIEWS = 6, BOUNCE_READ = 29, BOUNCE_WRITTEN = 23, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
-	enum					{ MAX_LAMPS = 128, MAX_MODELS = 256, MAX_PUFFS = 64 };	// that the bounce and the mirrors know of
+	enum					{ MAX_LAMPS = 128, MAX_MODELS = 512, MAX_PUFFS = 64 };	// that the bounce and the mirrors know of
+	enum					{ MAX_FACES = 1 << 19 };	// triangles of all the models of a level
 	enum					{ FLOOD_SIZE = 512 };	// of the map of the water, as in bounce.h
 	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.h: they have no line among the surfaces
 	enum					{ AIR = 4 };			// pixels of the frame along a side of one of the air
@@ -123,6 +124,21 @@ private:
 		u32						texture;
 		float					uv_scale;
 		u32						color;
+	};
+	// A triangle of a model, as face in rays.h.
+	struct SFace
+	{
+		u32						uv		[3];
+		u32						normal;			// in the model, for one that never bends
+		u16						corners	[4];	// three vertices of its mesh, the fourth is not used
+	};
+	// What a mesh of a model is made of, as model_surface in bounce.h.
+	struct SModelSurface
+	{
+		u32						color;
+		u32						first_face;
+		u32						first_vertex;	// of the bent ones, NOT_BENT if it never bends
+		u32						unused;
 	};
 	// The transparency of a texture, very small.
 	struct SOpacity
@@ -161,6 +177,7 @@ private:
 		ComPtr<ID3D12Resource>	structure;		// only if it hangs on a single bone and never bends
 		u32						vertex_count;
 		u32						index_count;	// 0 if the rays cannot take it
+		u32						first_face;		// among m_faces, NO_FACES if there was no room
 	};
 	struct SRays;								// params of the shaders
 	struct SBounce;
@@ -267,12 +284,16 @@ private:
 	ComPtr<ID3D12PipelineState>			m_skinning;
 	ComPtr<ID3D12Resource>				m_bent_vertices;
 	SStructure							m_bent_structure;		// all the bent models at once, where they stand
+	ComPtr<ID3D12Resource>				m_faces;				// of every model that was ever near, they do not change with its pose
+	u32									m_face_count;
+	xr_vector<SFace>					m_new_faces;			// the last ones of them, BuildModels brings them there
+	u32									m_most_models;			// meshes in one frame, for the log
 	// of this frame
 	xr_vector<ISpatial*>				m_objects;
 	xr_vector<dxRender_Visual*>			m_taken;
 	xr_vector<SBentModel>				m_bent;
-	xr_vector<Fvector>					m_rigid_albedos;		// in the order of their instances
-	xr_vector<Fvector>					m_bent_albedos;
+	xr_vector<SModelSurface>			m_rigid_surfaces;		// in the order of their instances
+	xr_vector<SModelSurface>			m_bent_surfaces;
 	xr_vector<Fvector4>					m_bones;
 	u32									m_bent_count;			// vertices
 	bool								m_collecting;
