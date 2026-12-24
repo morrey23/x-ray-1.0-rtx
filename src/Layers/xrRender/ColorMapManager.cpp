@@ -6,8 +6,10 @@
 
 ColorMapManager::ColorMapManager()
 {
+#ifndef USE_DXR
 	m_CMap[0]	= dxRenderDeviceRender::Instance().Resources->_CreateTexture("$user$cmap0");
 	m_CMap[1]	= dxRenderDeviceRender::Instance().Resources->_CreateTexture("$user$cmap1");
+#endif
 }
 
 void ColorMapManager::SetTextures(const shared_str &tex0, const shared_str &tex1)
@@ -23,6 +25,7 @@ void ColorMapManager::UpdateTexture(const shared_str &strTexName, int iTex)
 
 	m_strCMap[iTex] = strTexName;
 
+#ifndef USE_DXR		// the end of the frame on DX12 has no colour maps yet
 	if (strTexName.size())
 	{
 		map_TexIt I = m_TexCache.find(strTexName);
@@ -48,6 +51,5 @@ void ColorMapManager::UpdateTexture(const shared_str &strTexName, int iTex)
 	{
 		m_CMap[iTex]->surface_set(0);
 	}
-
-	
+#endif
 }

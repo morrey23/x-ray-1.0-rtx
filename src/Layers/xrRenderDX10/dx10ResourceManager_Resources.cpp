@@ -69,7 +69,9 @@ SState*		CResourceManager::_CreateState		(SimulatorStates& state_code)
 	// Create New
 	v_states.push_back				(xr_new<SState>());
 	v_states.back()->dwFlags		|= xr_resource_flagged::RF_REGISTERED;
+#ifndef USE_DXR
 	v_states.back()->state			= ID3DState::Create(state_code);
+#endif
 	v_states.back()->state_code		= state_code;
 	return v_states.back();
 }
@@ -196,6 +198,7 @@ void	CResourceManager::_DeleteVS			(const SVS* vs)
 	if (I!=m_vs.end())	
 	{
 		m_vs.erase(I);
+#ifndef USE_DXR
 		xr_vector<SDeclaration*>::iterator iDecl;
 		for (iDecl = v_declarations.begin(); iDecl!=v_declarations.end(); ++iDecl)
 		{
@@ -208,6 +211,7 @@ void	CResourceManager::_DeleteVS			(const SVS* vs)
 				(*iDecl)->vs_to_layout.erase(iLayout);
 			}
 		}
+#endif
 		return;
 	}
 	Msg	("! ERROR: Failed to find compiled vertex-shader '%s'",*vs->cName);

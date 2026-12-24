@@ -27,6 +27,15 @@ CRT::~CRT			()
 
 void CRT::create	(LPCSTR Name, u32 w, u32 h,	D3DFORMAT f, u32 SampleCount, bool useUAV )
 {
+#ifdef USE_DXR
+	// DX12 has targets of its own, but the shaders of the game still name these
+	R_ASSERT	(Name && Name[0] && w && h);
+	_order		= CPU::GetCLK()	;
+	dwWidth		= w;
+	dwHeight	= h;
+	fmt			= f;
+	pTexture	= DEV->_CreateTexture	(Name);
+#else
 	if (pSurface)	return;
 
 	R_ASSERT	(HW.pDevice && Name && Name[0] && w && h);
@@ -176,10 +185,14 @@ void CRT::create	(LPCSTR Name, u32 w, u32 h,	D3DFORMAT f, u32 SampleCount, bool 
 
 	pTexture	= DEV->_CreateTexture	(Name);
 	pTexture->surface_set(pSurface);
+#endif
 }
 
 void CRT::destroy		()
 {
+#ifdef USE_DXR
+	pTexture		= NULL;
+#else
 	if (pTexture._get())	{
 		pTexture->surface_set	(0);
 		pTexture				= NULL;
@@ -190,6 +203,7 @@ void CRT::destroy		()
 	HW.stats_manager.decrement_stats_rtarget( pSurface );
 	_RELEASE	(pSurface	);
 	_RELEASE	(pUAView);
+#endif
 }
 void CRT::reset_begin	()
 {

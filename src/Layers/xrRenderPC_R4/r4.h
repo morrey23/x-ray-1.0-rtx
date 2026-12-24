@@ -284,7 +284,12 @@ public:
 	virtual	void					level_Load					(IReader*);
 	virtual void					level_Unload				();
 
+#ifdef USE_DXR
+	u32								texture_find				(LPCSTR	fname, string_path& path);		// how much memory it takes
+	void							texture_size				(LPCSTR	path, u32& width, u32& height);
+#else
 			ID3DBaseTexture*		texture_load				(LPCSTR	fname, u32& msize, bool bStaging = false);
+#endif
 	virtual HRESULT					shader_compile			(
 		LPCSTR							name,
 		DWORD const*					pSrcData,

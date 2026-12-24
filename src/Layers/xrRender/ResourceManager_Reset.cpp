@@ -79,11 +79,13 @@ void	CResourceManager::reset_end				()
 //	DX10 cut 		for (u32 _it=0; _it<rt.size(); _it++)	rt[_it]->reset_end	();
 	}
 
+#ifndef USE_DXR
 	// create state-blocks
 	{
 		for (u32 _it=0; _it<v_states.size(); _it++)
 			v_states[_it]->state = ID3DState::Create(v_states[_it]->state_code);
 	}
+#endif
 
 	// create everything, renderer may use
 	::Render->reset_end		();

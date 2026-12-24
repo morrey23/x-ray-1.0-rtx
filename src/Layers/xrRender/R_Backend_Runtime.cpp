@@ -121,7 +121,7 @@ void	CBackend::set_ClipPlanes	(u32 _enable, Fplane*	_planes /*=NULL */, u32 coun
 	return;
 }
 
-#ifndef DEDICATED_SREVER
+#if !defined(DEDICATED_SREVER) && !defined(USE_DXR)
 void	CBackend::set_ClipPlanes	(u32 _enable, Fmatrix*	_xform  /*=NULL */, u32 fmask/* =0xff */)
 {
 	if (0==HW.Caps.geometry.dwClipPlanes)	return;

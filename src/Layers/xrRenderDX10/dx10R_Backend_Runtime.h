@@ -480,13 +480,17 @@ IC void CBackend::ApplyVertexLayout()
 
 ICF void CBackend::set_VS(ref_vs& _vs)
 {
+#ifndef USE_DXR
 	m_pInputSignature = _vs->signature->signature;
+#endif
 	set_VS(_vs->vs,_vs->cName.c_str());
 }
 
 ICF void CBackend::set_VS(SVS* _vs)
 {
+#ifndef USE_DXR
 	m_pInputSignature = _vs->signature->signature;
+#endif
 	set_VS(_vs->vs,_vs->cName.c_str());
 }
 
@@ -513,6 +517,7 @@ IC bool CBackend::CBuffersNeedUpdate( ref_cbuffer buf1[MaxCBuffers], ref_cbuffer
 
 IC void CBackend::set_Constants			(R_constant_table* C)
 {
+#ifndef USE_DXR
 	// caching
 	if (ctable==C)	return;
 	ctable			= C;
@@ -725,6 +730,7 @@ IC void CBackend::set_Constants			(R_constant_table* C)
 		if (Cs && Cs->handler)
 			Cs->handler->setup(Cs);
 	}
+#endif
 }
 
 #ifdef USE_DXR

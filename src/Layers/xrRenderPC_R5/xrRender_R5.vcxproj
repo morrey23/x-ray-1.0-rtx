@@ -362,8 +362,6 @@
     <ClInclude Include="..\xrRenderPC_R4\blender_light_reflected.h" />
     <ClInclude Include="..\xrRenderPC_R4\blender_light_spot.h" />
     <ClInclude Include="..\xrRenderPC_R4\blender_ssao.h" />
-    <ClInclude Include="..\xrRenderPC_R4\ComputeShader.h" />
-    <ClInclude Include="..\xrRenderPC_R4\CSCompiler.h" />
     <ClInclude Include="..\xrRenderPC_R4\dx11HDAOCSBlender.h" />
     <ClInclude Include="..\xrRenderPC_R4\dx11MinMaxSMBlender.h" />
     <ClInclude Include="..\xrRenderPC_R4\light_gi.h" />
@@ -379,6 +377,7 @@
     <ClInclude Include="..\xrRenderPC_R4\stdafx.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="dx12SH_Texture.cpp" />
     <ClCompile Include="Deferred.cpp" />
     <ClCompile Include="Forward.cpp" />
     <ClCompile Include="Interface.cpp" />
@@ -403,7 +402,6 @@
     <ClCompile Include="..\xrRenderDX10\dx10r_constants.cpp" />
     <ClCompile Include="..\xrRenderDX10\dx10r_constants_cache.cpp" />
     <ClCompile Include="..\xrRenderDX10\dx10SH_RT.cpp" />
-    <ClCompile Include="..\xrRenderDX10\dx10SH_Texture.cpp" />
     <ClCompile Include="..\xrRenderDX10\dx10StateUtils.cpp" />
     <ClCompile Include="..\xrRenderDX10\dx10Texture.cpp" />
     <ClCompile Include="..\xrRenderDX10\dx10TextureUtils.cpp" />
@@ -542,8 +540,6 @@
     <ClCompile Include="..\xrRenderPC_R4\blender_light_reflected.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\blender_light_spot.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\blender_ssao.cpp" />
-    <ClCompile Include="..\xrRenderPC_R4\ComputeShader.cpp" />
-    <ClCompile Include="..\xrRenderPC_R4\CSCompiler.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\dx11HDAOCSBlender.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\dx11MinMaxSMBlender.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\light_GI.cpp" />
