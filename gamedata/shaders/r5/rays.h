@@ -6,6 +6,7 @@
 	"DescriptorTable(SRV(t7, numDescriptors=28, flags=DATA_VOLATILE), UAV(u4, numDescriptors=23)), " \
 	"DescriptorTable(SRV(t0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"DescriptorTable(SRV(t0, space=3, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
+	"SRV(t0, space=4), SRV(t1, space=4), " \
 	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT)"
 
 cbuffer params : register(b0)	// SRays in RayTracer.cpp
@@ -43,13 +44,21 @@ struct surface
 	float	uv_scale;
 	uint	color;			// the texture itself, among colors
 };
-static const uint	MODEL	= 0x800000;	// InstanceID of a model: nothing is known of its surface
+static const uint	MODEL	= 0x800000;	// InstanceID of the first model: models in bounce.h tell what they are made of
 static const uint	GRASS	= 0x80;		// InstanceMask of the grass
 static const uint	REST	= 0x7f;		// and of all the others
 static const uint	LEVEL	= 0x3f;		// of what stands still
+struct face		// a triangle of a model: CRayTracer::SFace
+{
+	uint	uv[3];
+	uint	normal;		// in the model, for one that never bends
+	uint2	corners;	// three of 16 bits, vertices of its mesh
+};
 StructuredBuffer<uint>			uvs			: register(t4);	// two signed shorts
 StructuredBuffer<surface>		surfaces	: register(t5);
 StructuredBuffer<uint>			normals		: register(t6);	// two signed shorts, the octahedron
+StructuredBuffer<face>			faces		: register(t0, space4);
+StructuredBuffer<float3>		bent		: register(t1, space4);	// vertices of the models in the world: skinning.cs
 Texture2D<float>				alphas[]	: register(t0, space1);
 SamplerState					linear_wrap	: register(s0);
 
@@ -148,10 +157,30 @@ float3 get_place(uint n, uint2 pixel, float3 way)
 	return (side * on_disc.x + up * on_disc.y) * sqrt((i + 0.5) / RAYS);
 }
 
+float2 get_shorts(uint packed)
+{
+	const int both	= int(packed);
+	return float2(both << 16 >> 16, both >> 16);
+}
+
+// Unfolds what PackNormal of RayTracer.cpp has made; its length is not 1.
+float3 get_normal(uint packed)
+{
+	const float2 flat	= get_shorts(packed) / 32767;
+	float3 normal		= float3(flat, 1 - abs(flat.x) - abs(flat.y));
+	if (normal.z < 0)
+		normal.xy		= (1 - abs(normal.yx)) * float2(normal.x < 0 ? -1 : 1, normal.y < 0 ? -1 : 1);
+	return normal;
+}
+
+float2 get_uv(face f, float2 place)
+{
+	return (get_shorts(f.uv[0]) * (1 - place.x - place.y) + get_shorts(f.uv[1]) * place.x + get_shorts(f.uv[2]) * place.y) / 2048;	// FACE_QUANT of RayTracer.cpp
+}
+
 float2 get_uv(uint index, float scale)
 {
-	const int packed	= int(uvs[index]);
-	return float2(packed << 16 >> 16, packed >> 16) * scale;
+	return get_shorts(uvs[index]) * scale;
 }
 
 float2 get_uv(surface s, uint triangle_index, float2 place)

@@ -20,10 +20,19 @@ struct puff	// CRayTracer::SPuff
 	float	thickness;	// through the middle: exp(-thickness) of the light comes out on the other side
 	float3	unused;
 };
+struct model_surface	// CRayTracer::SModelSurface
+{
+	uint	color;			// among colors
+	uint	first_face;		// among faces
+	uint	first_vertex;	// among bent, NOT_BENT if it never bends
+	uint	unused;
+};
+static const uint	NO_FACES	= 0xffffffff;	// there was no room for them
+static const uint	NOT_BENT	= 0xffffffff;
 static const uint	MAX_LAMPS	= 128;
 static const uint	MAX_PUFFS	= 64;
 static const uint	NO_PATTERN	= 0xffffffff;
-static const uint	MAX_MODELS	= 256;
+static const uint	MAX_MODELS	= 512;
 
 cbuffer bounce : register(b1)	// CRayTracer::SBounce
 {
@@ -67,7 +76,7 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float2		flood_corner;	// of the map of the water, along x and z
 	float2		unused3;
 	lamp		lamps[MAX_LAMPS];
-	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
+	model_surface	models[MAX_MODELS];	// the InstanceID after MODEL and the index of the geometry together say which
 	puff		puffs[MAX_PUFFS];
 };
 

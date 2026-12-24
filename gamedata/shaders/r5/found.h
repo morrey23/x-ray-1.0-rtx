@@ -125,20 +125,36 @@ bool find(float3 origin, float3 way, float level, out place found)
 	found.albedo	= 0;
 	if (query.CommittedStatus() != COMMITTED_TRIANGLE_HIT)
 		return false;
+	float3 normal	= 0;
 	if (query.CommittedInstanceID() >= MODEL)
-		found.albedo	= models[min(query.CommittedInstanceID() - MODEL + query.CommittedGeometryIndex(), MAX_MODELS - 1)].rgb;
+	{
+		const uint index	= query.CommittedInstanceID() - MODEL + query.CommittedGeometryIndex();
+		model_surface m		= { 0, NO_FACES, NOT_BENT, 0 };		// grey, if there are too many of them
+		if (index < MAX_MODELS)
+			m	= models[index];
+		if (m.first_face == NO_FACES)	// its smallest level is all of it on the average
+			found.albedo	= colors[NonUniformResourceIndex(m.color)].SampleLevel(linear_wrap, 0.5, 16).rgb;
+		else
+		{
+			const face f	= faces[m.first_face + query.CommittedPrimitiveIndex()];
+			found.albedo	= colors[NonUniformResourceIndex(m.color)].SampleLevel(linear_wrap, get_uv(f, query.CommittedTriangleBarycentrics()), level).rgb;
+			if (m.first_vertex == NOT_BENT)
+				normal	= mul((float3x3)query.CommittedObjectToWorld3x4(), get_normal(f.normal));
+			else
+			{
+				const float3 corner	= bent[m.first_vertex + (f.corners.x & 0xffff)];
+				normal	= cross(bent[m.first_vertex + (f.corners.x >> 16)] - corner, bent[m.first_vertex + (f.corners.y & 0xffff)] - corner);
+			}
+		}
+	}
 	else
 	{
 		const surface s		= surfaces[query.CommittedInstanceID() + query.CommittedGeometryIndex()];
-		const int packed	= int(normals[s.first_normal + query.CommittedPrimitiveIndex()]);
-		const float2 flat	= float2(packed << 16 >> 16, packed >> 16) / 32767.0;
-		float3 normal		= float3(flat, 1 - abs(flat.x) - abs(flat.y));
-		if (normal.z < 0)
-			normal.xy		= (1 - abs(normal.yx)) * float2(normal.x < 0 ? -1 : 1, normal.y < 0 ? -1 : 1);
-		normal				= normalize(mul((float3x3)query.CommittedObjectToWorld3x4(), normal));
-		found.normal		= dot(normal, way) > 0 ? -normal : normal;
+		normal				= mul((float3x3)query.CommittedObjectToWorld3x4(), get_normal(normals[s.first_normal + query.CommittedPrimitiveIndex()]));
 		found.albedo		= colors[NonUniformResourceIndex(s.color)].SampleLevel(linear_wrap, get_uv(s, query.CommittedPrimitiveIndex(), query.CommittedTriangleBarycentrics()), level).rgb;
 	}
+	if (any(normal))
+		found.normal	= normalize(dot(normal, way) > 0 ? -normal : normal);
 	found.position	+= found.normal * 0.01;
 	return true;
 }
