@@ -54,13 +54,33 @@ float3 get_turned(float3 way, float angle)
 	return float3(way.x * turn.x - way.z * turn.y, way.y, way.x * turn.y + way.z * turn.x);
 }
 
-// The sky as it stands behind the level: sky2.ps, and the clouds over it: clouds.vs, clouds.ps.
-float3 get_background(float3 way)
+float3 get_drawn_sky(float3 way)
 {
 	const float3 turned	= get_turned(way, sky_turn);
 	const float3 color	= sky_view * lerp(get_sky_colour(sky_large.x, sky.z, turned), get_sky_colour(sky_large.y, sky.w, turned), sky_weight);
-	if (way.y <= 0 || clouds_color.a <= 0)
+	return color;
+}
+
+// What the air scatters around the sun. It goes on below the horizon, over the land in the haze. At night there is none: the moon has a picture.
+float3 get_glow(float3 way, float open)
+{
+	const float bright	= max(sun_color.r, max(sun_color.g, sun_color.b));
+	const float along	= saturate(dot(normalize(float3(way.x, max(way.y, 0), way.z)), to_sun));
+	return sun_color / max(bright, 0.001) * saturate(bright * 2 - 0.4) * (pow(along, 900) * 0.9 + pow(along, 60) * 0.25) * lerp(0.4, 1, open);
+}
+
+// The sky as it stands behind the level: sky2.ps, in it the sun, and the clouds over it: clouds.vs, clouds.ps.
+float3 get_background(float3 way)
+{
+	float3 color		= get_drawn_sky(way);
+	const float open	= smoothstep(0.15, 0.45, dot(color, 0.3333));	// a painted cloud hides the sun
+	const float3 glow	= get_glow(way, open);
+	color	+= glow;
+	if (way.y <= 0)
 		return color;
+	if (any(glow > 0))
+		color	+= sun_color / max(sun_color.r, max(sun_color.g, sun_color.b)) * smoothstep(cos(0.021), cos(0.018), dot(way, to_sun)) * open * 3;
+
 	// they lie on a flat dome that the wind drives them over in two layers
 	const float3 dome	= normalize(get_turned(way, clouds_turn) * float3(0.1, 2.5, 0.1));
 	const float4 cover	= colors[NonUniformResourceIndex(clouds.x)].SampleLevel(linear_wrap, dome.xz * 0.7 + float2(-0.7071, 0.7071) * time * 0.01, 0)
@@ -68,10 +88,20 @@ float3 get_background(float3 way)
 	return lerp(color, clouds_color.rgb * cover.rgb, saturate(clouds_color.a * pow(dome.y, 25) * cover.a));
 }
 
+// What is far away turns into this. The weather says how bright, and the colour comes from the sky over the horizon there: against the
+// sun the haze burns, on the other side it is cold.
+float3 get_fog(float3 way)
+{
+	const float3 over	= float3(way.x, max(way.y, 0) + 0.2 * max(abs(way.x), abs(way.z)), way.z);
+	const float3 seen	= lerp(get_sky_colour(sky.x, sky.z, over), get_sky_colour(sky.y, sky.w, over), sky_weight);
+	const float3 tint	= seen * seen / max(dot(horizon, 0.3333), 0.001);
+	return lerp(fog, dot(fog, 0.3333) * min(tint, 3), 0.8) + get_glow(way, 0);
+}
+
 // What of it is seen in a mirror: below the horizon there is always something, though it may be too far for the rays.
 float3 get_view(float3 way)
 {
-	return way.y <= 0 ? fog : get_background(way);
+	return way.y <= 0 ? get_fog(way) : get_background(way);
 }
 
 struct place

@@ -92,6 +92,8 @@ struct CRayTracer::SBounce
 	Fvector2			clouds_way;
 	float				cloud_cover;
 	float				unused;
+	Fvector				horizon;
+	float				unused2;
 	SLamp				lamps	[MAX_LAMPS];
 	Fvector4			models	[MAX_MODELS];
 	SSmoke				puffs	[MAX_PUFFS];
@@ -591,6 +593,22 @@ u32 CRayTracer::GetSky(const shared_str& name)
 	D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_descriptors->GetCPUDescriptorHandleForHeapStart();
 	descriptor.ptr		+= (FIRST_SKY + index) * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	HW12.pDevice->CreateShaderResourceView	(texture.Get(), &view, descriptor);
+	// the box stands on the horizon with the lowest row of its four sides
+	Fvector				horizon	= { 0.f, 0.f, 0.f };
+	u32					count	= 0;
+	static const u32	sides	[4]	= { 0, 1, 4, 5 };
+	for (u32 i = 0; i < 4; ++i) {
+		DirectX::ScratchImage	plain;
+		if (faces[0].width > 128 || FAILED(Unpack(faces[sides[i]], plain)))
+			continue;							// only the small ones give light
+		const DirectX::Image&	pixels	= *plain.GetImage(0, 0, 0);
+		for (size_t y = pixels.height * 3 / 4; y < pixels.height; ++y)
+			for (size_t x = 0; x < pixels.width; ++x, ++count) {
+				const u8*	pixel	= pixels.pixels + y * pixels.rowPitch + x * 4;
+				horizon.add	(Fvector().set(_sqr(pixel[0] / 255.f), _sqr(pixel[1] / 255.f), _sqr(pixel[2] / 255.f)));
+			}
+	}
+	m_horizons.push_back	(horizon.div(_max(float(count), 1.f)));
 	m_skies.push_back	(texture);
 	m_sky_indices[name]	= index;
 	return				index;
@@ -891,6 +909,7 @@ void CRayTracer::Unload()
 	m_opacities.clear	();
 	m_color_indices.clear	();
 	m_sky_indices.clear	();
+	m_horizons.clear	();
 	m_history_frame		= u32(-1);
 	m_vertices.clear	();
 	m_indices.clear		();
@@ -1734,22 +1753,23 @@ void CRayTracer::RenderMirror()
 	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 	const D3D12_RESOURCE_STATES	write	= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 	ID3D12Resource*		history		= m_mirror_history[Device.dwFrame % 2].Get();
-	const D3D12_RESOURCE_BARRIER	before	= CHW12::GetTransition(m_seen.Get(), read, write);
+	ID3D12Resource*		exposure	= RImplementation.Post.GetExposure();
+	const D3D12_RESOURCE_BARRIER	before[2]	= { CHW12::GetTransition(m_seen.Get(), read, write), CHW12::GetTransition(exposure, idle, read) };
 	const D3D12_RESOURCE_BARRIER	between[3]	= { CHW12::GetTransition(m_seen.Get(), write, read), CHW12::GetTransition(history, read, write), CHW12::GetTransition(m_mirror.Get(), idle, write) };
-	const D3D12_RESOURCE_BARRIER	after[2]	= { CHW12::GetTransition(history, write, read), CHW12::GetTransition(m_mirror.Get(), write, idle) };
+	const D3D12_RESOURCE_BARRIER	after[3]	= { CHW12::GetTransition(history, write, read), CHW12::GetTransition(m_mirror.Get(), write, idle), CHW12::GetTransition(exposure, read, idle) };
 	SRays				rays;
 	FillRays			(rays);
 	rays.extent[0]		= m_width / 2;		// of the history of the bounce, the mirrors look into it
 	rays.extent[1]		= m_height / 2;
 	HW12.BeginTime		(CHW12::TIME_MIRROR);
 	HW12.pList->SetComputeRoot32BitConstants	(0, sizeof(rays) / 4, &rays, 0);
-	HW12.pList->ResourceBarrier	(1, &before);
+	HW12.pList->ResourceBarrier	(2, before);
 	HW12.pList->SetPipelineState	(m_passes[PASS_MIRROR].Get());
 	HW12.pList->Dispatch	((m_width + 7) / 8, (m_height + 7) / 8, 1);
 	HW12.pList->ResourceBarrier	(3, between);
 	HW12.pList->SetPipelineState	(m_passes[PASS_MIRROR_GATHER].Get());
 	HW12.pList->Dispatch	((m_width + 7) / 8, (m_height + 7) / 8, 1);
-	HW12.pList->ResourceBarrier	(2, after);
+	HW12.pList->ResourceBarrier	(3, after);
 	HW12.EndTime				();
 	EndPass				();
 }
@@ -1926,6 +1946,8 @@ bool CRayTracer::FillBounce()
 	}
 	bounce.sky_turn		= rest[0] + (rest[1] - rest[0]) * env.weight;
 	bounce.clouds_turn	= env.sky_rotation;
+	if (!m_horizons.empty())
+		bounce.horizon.lerp	(m_horizons[bounce.sky[0]], m_horizons[bounce.sky[1]], env.weight);
 	bounce.clouds_color	= env.clouds_color;
 	bounce.clouds_way	= environment.eff_Wind->GetTravelled();
 	bounce.cloud_shade	= ps_r5_cloud_shade;

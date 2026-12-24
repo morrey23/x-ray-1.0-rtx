@@ -248,6 +248,7 @@ private:
 	xr_map<shared_str, u32>				m_color_indices;
 	xr_map<shared_str, u32>				m_sky_indices;
 	resources							m_skies;
+	xr_vector<Fvector>					m_horizons;				// what they look like on the average just over it
 	xr_vector<dxRender_Visual*>			m_waters;
 	ref_shader							m_water_shader;
 

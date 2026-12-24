@@ -72,6 +72,16 @@ float3 get_flames(float3 origin, float3 way, float reach)
 	return light;
 }
 
+// The sky comes into the picture as it is, but what is seen in a mirror is still pressed under white there, as combine.cs does it: this
+// takes it back beforehand, or the sky would be darker and greyer in the water than above it.
+float3 get_mirrored_view(float3 way)
+{
+	static const float WHITE	= 1.7 * 1.7;
+	const float eyes	= max(exposure[uint2(0, 0)], 0.001);
+	const float3 wanted	= min(get_view(way) * eyes, 1.5);
+	return (sqrt((1 - wanted) * (1 - wanted) + 4 * wanted / WHITE) - (1 - wanted)) * WHITE * 0.5 / eyes;
+}
+
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID)
@@ -118,10 +128,10 @@ void main(uint3 id : SV_DispatchThreadID)
 		light	= sqrt(get_light(first) + get_around(first, 4)) * first.albedo;
 		// as combine_1.ps: into the fog, and with it into the sky
 		const float far	= saturate((distance - fog_near) / (fog_far - fog_near));
-		light	= lerp(lerp(light, fog, far), get_view(way), far * far);
+		light	= lerp(lerp(light, get_fog(way), far), get_mirrored_view(way), far * far);
 	}
 	else
-		light	= get_view(way);
+		light	= get_mirrored_view(way);
 	if (share > 1 || s.is_water)	// on what is only smooth they shine already, from lamp_rays
 		light	+= get_flames(origin, way, distance);
 	mirror_out[id.xy]	= float4(min(light, BRIGHTEST), share);

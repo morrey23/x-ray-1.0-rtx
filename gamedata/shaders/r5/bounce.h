@@ -59,6 +59,8 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float2		clouds_way;		// how far the wind has taken them, along x and z
 	float		cloud_cover;	// share of the sky that they hide
 	float		unused;
+	float3		horizon;		// what the sky looks like there, on the average of all sides
+	float		unused2;
 	lamp		lamps[MAX_LAMPS];
 	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
 	puff		puffs[MAX_PUFFS];

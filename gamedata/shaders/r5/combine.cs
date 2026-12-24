@@ -72,7 +72,7 @@ void main(uint3 id : SV_DispatchThreadID)
 
 	// into the fog, and with it into the sky
 	const float far		= saturate((distance - fog_near) / (fog_far - fog_near));
-	color				= lerp(color, fog, far) * exposure[uint2(0, 0)];
+	color				= lerp(color, get_fog(look), far) * exposure[uint2(0, 0)];
 	frame_out[id.xy]	= float4(lerp(color * (1 + color / WHITE) / (1 + color), behind, far * far), far * far);
 	bright_out[id.xy]	= float4(lerp(color / HDR, behind / HDR, far * far), far * far);
 }
