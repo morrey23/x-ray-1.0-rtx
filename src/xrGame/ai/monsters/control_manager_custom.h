@@ -73,6 +73,8 @@ public:
 	void		load_jump_data			(LPCSTR s1, LPCSTR s2, LPCSTR s3, LPCSTR s4, u32 vel_mask_prepare, u32 vel_mask_ground, u32 flags);
 	
 	void		script_jump				(const Fvector &position, float factor);
+	void		script_capture			(ControlCom::EControlType type);
+	void		script_release			(ControlCom::EControlType type);
 
 	//-------------------------------------------------------------------------------
 	// Rotation Jump

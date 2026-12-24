@@ -2,6 +2,7 @@
 // comes together what lies between the pixels: edges without stairs, leaves and grass that do not flicker.
 #include "r5\post.h"
 
+static const float	HUD			= 0.02;		// the weapon in the hands lies before this depth, CRender::rmNear
 static const float	MAX_FRAMES	= 16;		// that a pixel remembers
 static const float	HUD_FRAMES	= 3;		// the hands never stand still, if nobody tells how they move
 static const float	REVEALED	= 0.7;		// a place that nothing is known of has had few rays by now, its neighbours help: all of it is narrow
@@ -15,6 +16,28 @@ float3 to_ycocg(float3 c)
 float3 from_ycocg(float3 c)
 {
 	return float3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
+}
+
+// What moves by itself has told where it was: the way on the screen, and how far from the eye. Something else may have been drawn over it.
+bool find_motion(int2 pixel, float distance, out float3 found)
+{
+	const float4 told	= has_motion ? motion[pixel] : 0;
+	found	= told.xyz;
+	return told.w > 0 && (distance < HUD || abs(length(get_world(pixel, distance) - eye) - told.w) < told.w * 0.02 + 0.02);
+}
+
+// How far what is seen in this pixel has come since the last frame, in parts of the screen.
+float2 get_way(int2 pixel, float distance)
+{
+	float3 found;
+	if (find_motion(pixel, distance, found))
+		return found.xy;
+	if (distance < HUD)
+		return 0;
+	const float4 before	= mul(m_previous, float4(get_world(pixel, distance), 1));
+	if (before.w <= 0)
+		return 2;
+	return (pixel + 0.5 - jitter) / size - float2(before.x / before.w * 0.5 + 0.5, 0.5 - before.y / before.w * 0.5);
 }
 
 // Something has come here since the last frame, or gone from here: nothing around was as far from the eye as this is now. A twig

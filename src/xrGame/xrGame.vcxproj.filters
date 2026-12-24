@@ -3327,6 +3327,84 @@
     <ClInclude Include="ai\Monsters\States\state_test_state_inline.h">
       <Filter>AI\AMonsters\common\monster states\General\Test</Filter>
     </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_run.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_run_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_custom.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_custom_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_drag.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_drag_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_eat.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_eat_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_hear_danger_sound.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_hear_danger_sound_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_home_point_attack.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_home_point_attack_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_run.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_run_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_idle.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_idle_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_squad_move_to_radius.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_squad_move_to_radius_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
     <ClInclude Include="ai\Monsters\States\monster_state_attack.h">
       <Filter>AI\AMonsters\common\monster states\Attack</Filter>
     </ClInclude>
@@ -3494,6 +3572,9 @@
     </ClInclude>
     <ClInclude Include="ai\Monsters\state_manager.h">
       <Filter>AI\AMonsters\common\components\State</Filter>
+    </ClInclude>
+    <ClInclude Include="steering_behaviour.h">
+      <Filter>AI\AMonsters\common\components\Squad</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\ai_monster_squad.h">
       <Filter>AI\AMonsters\common\components\Squad</Filter>
@@ -7168,6 +7249,9 @@
     </ClCompile>
     <ClCompile Include="ai\Monsters\monster_sound_memory.cpp">
       <Filter>AI\AMonsters\common\components\Memory</Filter>
+    </ClCompile>
+    <ClCompile Include="steering_behaviour.cpp">
+      <Filter>AI\AMonsters\common\components\Squad</Filter>
     </ClCompile>
     <ClCompile Include="ai\Monsters\ai_monster_squad.cpp">
       <Filter>AI\AMonsters\common\components\Squad</Filter>

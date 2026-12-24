@@ -326,6 +326,11 @@ void CBaseMonster::SetScriptControl(const bool bScriptControl, shared_str caScri
 	CScriptEntity::SetScriptControl(bScriptControl, caScriptName);
 }
 
+void CBaseMonster::SetEnemy(const CEntityAlive *sent)
+{
+	EnemyMan.script_enemy(*sent);
+}
+
 int	CBaseMonster::get_enemy_strength()
 {
 	if (EnemyMan.get_enemy()) {

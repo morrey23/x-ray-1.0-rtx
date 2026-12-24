@@ -15,7 +15,7 @@
 #endif
 
 static const uint	WIDE	= 4;	// the first of the last two
-static const float	DARK	= 0.04;
+static const float	DARK	= 0.01;
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]

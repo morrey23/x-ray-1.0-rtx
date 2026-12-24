@@ -9,9 +9,10 @@ protected:
 
 	u32					m_target_node;
 	bool				m_skip_camp;
+	bool				m_ignore_enemies_while_hide;	// and runs to the far side of the home
 
 public:
-						CStateMonsterAttackMoveToHomePoint(_Object *obj);
+						CStateMonsterAttackMoveToHomePoint(_Object *obj, bool ignore_enemies_while_hide = false);
 	virtual	void		initialize				();
 	virtual void 		finalize				();
 	virtual void 		critical_finalize		();

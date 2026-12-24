@@ -30,6 +30,8 @@ class CMonsterEnemyManager {
 
 	u32					m_time_updated;
 	u32					m_time_start_see_enemy;
+
+	const CEntityAlive	*m_script_enemy;
 	
 public:
 						CMonsterEnemyManager		(); 
@@ -68,5 +70,10 @@ public:
 	u32					get_enemy_vertex_enemy_last_seen	() {return enemy_vertex_enemy_last_seen;}
 
 	u32					see_enemy_duration			();
+
+	// the enemy that the squad has pointed at, he is the enemy even when the monster has not seen him
+	const CEntityAlive *get_script_enemy			() {return m_script_enemy;}
+	void				script_enemy				();
+	void				script_enemy				(const CEntityAlive &enemy);
 };
 

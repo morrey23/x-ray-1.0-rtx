@@ -4,6 +4,10 @@
 #include "../monster_velocity_space.h"
 #include "../control_animation_base.h"
 #include "../control_movement_base.h"
+#include "../monster_home.h"
+#include "../../../date_time.h"
+#include "../../../level.h"
+#include "../../../../Include/xrRender/KinematicsAnimated.h"
 
 #ifdef _DEBUG
 #	include <dinput.h>
@@ -27,7 +31,15 @@ CAI_Dog::~CAI_Dog()
 void CAI_Dog::Load(LPCSTR section)
 {
 	inherited::Load	(section);
-	
+
+	m_anim_factor			= READ_IF_EXISTS(pSettings, r_u32, section, "anim_factor", 50);
+	m_corpse_use_timeout	= 1000*READ_IF_EXISTS(pSettings, r_u32, section, "corpse_use_timeout", 5);
+	m_min_sleep_time		= 1000*READ_IF_EXISTS(pSettings, r_u32, section, "min_sleep_time", 5);
+	m_min_life_time			= 1000*READ_IF_EXISTS(pSettings, r_u32, section, "min_life_time", 10);
+	m_drive_out_time		= 1000*READ_IF_EXISTS(pSettings, r_u32, section, "drive_out_time", 10);
+	min_move_dist			= READ_IF_EXISTS(pSettings, r_u32, section, "min_move_dist", 5);
+	max_move_dist			= READ_IF_EXISTS(pSettings, r_u32, section, "max_move_dist", 7);
+
 	anim().AddReplacedAnim(&m_bDamaged,			eAnimRun,		eAnimRunDamaged);
 	anim().AddReplacedAnim(&m_bDamaged,			eAnimWalkFwd,	eAnimWalkDamaged);
 	anim().AddReplacedAnim(&m_bRunTurnLeft,		eAnimRun,		eAnimRunTurnLeft);
@@ -48,6 +60,8 @@ void CAI_Dog::Load(LPCSTR section)
 	SVelocityParam &velocity_run_dmg	= move().get_velocity(MonsterMovement::eVelocityParameterRunDamaged);
 	SVelocityParam &velocity_steal		= move().get_velocity(MonsterMovement::eVelocityParameterSteal);
 	SVelocityParam &velocity_drag		= move().get_velocity(MonsterMovement::eVelocityParameterDrag);
+	SVelocityParam &velocity_walk_smell	= move().get_velocity(MonsterMovement::eVelocityParameterWalkSmelling);
+	SVelocityParam &velocity_walk_growl	= move().get_velocity(MonsterMovement::eVelocityParameterWalkGrowl);
 
 	// define animation set
 	anim().AddAnim(eAnimStandIdle,		"stand_idle_",			-1, &velocity_none,		PS_STAND);
@@ -83,6 +97,10 @@ void CAI_Dog::Load(LPCSTR section)
 	anim().AddAnim(eAnimJumpLeft,		"stand_jump_left_",		-1, &velocity_none,		PS_STAND);
 	anim().AddAnim(eAnimJumpRight,		"stand_jump_right_",	-1, &velocity_none,		PS_STAND);
 
+	// the dogs of Clear Sky have stand_walk_smelling_ and stand_growl_walk_ for these
+	anim().AddAnim(eAnimHomeWalkSmelling,	"stand_walk_fwd_",	-1, &velocity_walk_smell,	PS_STAND);
+	anim().AddAnim(eAnimHomeWalkGrowl,		"stand_steal_",		-1, &velocity_walk_growl,	PS_STAND);
+
 	// define transitions
 	// order : 1. [anim -> anim]	2. [anim->state]	3. [state -> anim]		4. [state -> state]
 	anim().AddTransition(PS_SIT,		PS_LIE,		eAnimSitLieDown,		false);
@@ -106,6 +124,8 @@ void CAI_Dog::Load(LPCSTR section)
 	anim().LinkAction(ACT_ATTACK,		eAnimAttack);
 	anim().LinkAction(ACT_STEAL,		eAnimSteal);	
 	anim().LinkAction(ACT_LOOK_AROUND,	eAnimStandIdle);
+	anim().LinkAction(ACT_HOME_WALK_SMELLING,	eAnimHomeWalkSmelling);
+	anim().LinkAction(ACT_HOME_WALK_GROWL,		eAnimHomeWalkGrowl);
 	
 #ifdef DEBUG	
 	anim().accel_chain_test		();
@@ -117,6 +137,17 @@ void CAI_Dog::reinit()
 {
 	inherited::reinit();
 
+	b_state_check		= false;
+	b_state_end			= false;
+	b_end_state_eat		= false;
+	b_state_anim		= false;
+	b_anim_end			= false;
+	current_anim		= u32(-1);
+	saved_state			= u32(-1);
+	m_start_smelling	= u32(-1);
+	m_smelling_count	= Random.randI(3);
+	Home->set_move_dists	(min_move_dist, max_move_dist);
+
 	if(CCustomMonster::use_simplified_visual())	return;
 
 	com_man().add_rotation_jump_data("1","2","3","4", PI_DIV_2);
@@ -124,6 +155,95 @@ void CAI_Dog::reinit()
 	com_man().add_melee_jump_data("5","jump_right_0");
 }
 
+
+void CAI_Dog::UpdateCL()
+{
+	inherited::UpdateCL();
+
+	// the next state begins at once, not at the next schedule update
+	if (b_anim_end) {
+		b_anim_end = false;
+		StateMan->update();
+	}
+}
+
+u32 CAI_Dog::get_attack_rebuild_time()
+{
+	return 100 + u32(25.f*EnemyMan.get_enemy()->Position().distance_to(Position()));
+}
+
+bool CAI_Dog::is_night()
+{
+	u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
+	split_time(Level().GetGameTime(), year, month, day, hours, mins, secs, milisecs);
+	return (hours <= 6) || (hours >= 21);
+}
+
+u32 CAI_Dog::random_anim()
+{
+	if (m_anim_factor > u32(Random.randI(100))) return is_night() ? 5 : 4;
+	return Random.randI(4);
+}
+
+void CAI_Dog::set_current_animation(u32 curr_anim)
+{
+	b_state_check	= true;
+	b_state_end		= false;
+	current_anim	= curr_anim;
+}
+
+void CAI_Dog::start_animation()
+{
+	// a jump or a sequence is playing
+	CControl_Com *capturer = control().get_capturer(ControlCom::eControlAnimation);
+	if (capturer && capturer->ced()) return;
+
+	b_state_anim	= true;
+	com_man().script_capture(ControlCom::eControlAnimation);
+	smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(get_current_animation(), TRUE, animation_end, this);
+	b_state_end		= true;
+}
+
+void CAI_Dog::animation_end(CBlend* B)
+{
+	CAI_Dog *dog = (CAI_Dog*)B->CallbackParam;
+	dog->anim_end_reinit();
+	dog->b_state_end = false;
+}
+
+void CAI_Dog::anim_end_reinit()
+{
+	b_state_anim	= false;
+	b_anim_end		= true;
+	com_man().script_release(ControlCom::eControlAnimation);
+}
+
+LPCSTR CAI_Dog::get_current_animation()
+{
+	// the dogs of Shadow of Chernobyl do not know everything that the dogs of Clear Sky do : what they have instead
+	static LPCSTR const animations[][2] = {
+		{ "stand_idle_1",						"stand_idle_0" },
+		{ "stand_idle_smelling_up_0",			"stand_check_corpse_0" },
+		{ "stand_idle_smelling_down_0",			"stand_check_corpse_0" },
+		{ "stand_idle_smelling_look_around_0",	"stand_check_corpse_0" },
+		{ "stand_idle_dig_ground_0",			"stand_check_corpse_0" },
+		{ "stand_idle_howl_0",					"stand_idle_1" },
+		{ "stand_growl_idle_0",					"stand_threaten_0" },
+		{ "stand_idle_shake_0",					"stand_idle_0" },
+		{ "stand_sit_down_0",					"stand_idle_0" },
+		{ "sit_idle_0",							"stand_idle_0" },
+		{ "sit_idle_1",							"sit_idle_0" },
+		{ "sit_idle_2",							"sit_idle_0" },
+		{ "sit_stand_up_0",						"stand_idle_0" },
+		{ "sit_lie_down_0",						"stand_idle_0" },
+		{ "lie_to_sit_0",						"stand_idle_0" },
+		{ "stand_eat_0",						"stand_idle_0" },
+		{ "stand_threaten_0",					"stand_idle_0" },
+	};
+
+	LPCSTR const *animation = animations[current_anim < sizeof(animations)/sizeof(animations[0]) ? current_anim : 0];
+	return smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(animation[0]).valid() ? animation[0] : animation[1];
+}
 
 void CAI_Dog::CheckSpecParams(u32 spec_params)
 {

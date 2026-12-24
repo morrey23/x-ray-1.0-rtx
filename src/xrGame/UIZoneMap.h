@@ -17,7 +17,6 @@ private:
 
 	CUIStatic					m_background;
 	CUIStatic*					m_clock_wnd;
-	CUITextWnd*					m_dist_text;	// how far the target of the active task is; NULL if the layout has none
 	CUIStatic					m_center;
 	CUIStatic					m_compass;
 	CUIWindow					m_clipFrame;
@@ -46,6 +45,5 @@ public:
 private:
 	void						SetHeading(float angle);
 	void						UpdateRadar(Fvector pos);
-	void						UpdateDistance(CActor& actor);
 
 };

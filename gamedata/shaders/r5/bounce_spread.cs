@@ -31,10 +31,9 @@ float get_open(float3 p, float3 flat, float3 bumps)
 	float open = 0;
 	for (uint i = 0; i < NEAR_RAYS; ++i)
 	{
-		float3 way	= get_way(bumps);
-		const float inside	= dot(way, flat);
-		if (inside < 0.02)	// a bump must not send it into the surface
-			way	= normalize(way + flat * (0.02 - inside));
+		const float3 way	= get_way(bumps);
+		if (dot(way, flat) < 0.02)		// into the surface itself
+			continue;
 		const float away	= trace(origin, way, REACH);
 		open	+= away > 0 ? away / REACH * 0.8 : 1;	// what is close is not black
 	}
@@ -80,8 +79,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	{
 		seed	= uint3(id.xy, frame);
 		const float4 surface	= surface_in[id.xy];
-		float3 bumps	= normalize(surface.xyz);
-		bumps	-= normal * min(dot(bumps, normal) * 2, 0);		// the back of a leaf: it has the normal of its front
+		const float3 bumps	= normalize(surface.xyz);
 		sheen	= get_sheen(ways, bumps, normalize(p - eye), surface.w % 2);
 		sum		*= get_relief(ways, normal, bumps) * (depth[id.xy] < HUD ? 1 : get_open(p, normal, bumps));
 	}

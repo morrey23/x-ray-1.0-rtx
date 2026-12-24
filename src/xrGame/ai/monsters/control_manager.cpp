@@ -242,6 +242,12 @@ void CControl_Manager::capture(CControl_Com *com, ControlCom::EControlType type)
 	com->cing()->on_start_control	(type);
 }
 
+CControl_Com *CControl_Manager::get_capturer(ControlCom::EControlType type)
+{
+	CControl_Com *target = m_control_elems[type];
+	return (target && target->ced()) ? target->ced()->capturer() : 0;
+}
+
 void CControl_Manager::release(CControl_Com *com, ControlCom::EControlType type)  // who, type
 {
 	CControl_Com *target = m_control_elems[type];

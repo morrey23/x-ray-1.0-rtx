@@ -1,14 +1,13 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#include "Film.h"
 #include "../xrRender/ResourceManager.h"
 #include "../xrRender/dxRenderDeviceRender.h"
 #include "../../xrEngine/tntQAVI.h"
 #include "../../xrEngine/xrTheora_Surface.h"
 
 // CTexture of R5, instead of dx10SH_Texture.cpp: the name of a picture and what the game asks about it. The picture itself is loaded by CTextureFile
-// for whoever draws it, and if something plays there, CFilm has it.
+// for whoever draws it.
 
 void resptrcode_texture::create(LPCSTR _name)
 {
@@ -19,7 +18,6 @@ CTexture::CTexture()
 {
 	pAVI				= NULL;
 	pTheora				= NULL;
-	pFilm				= NULL;
 	m_play_time			= u32(-1);
 	m_material			= 1.0f;
 	ZeroMemory			(&flags, sizeof(flags));
@@ -61,12 +59,10 @@ void CTexture::Load()
 			xr_delete	(pTheora);
 			FATAL		("Can't open video stream");
 		}
-		m_play_time		= u32(-1);
 		pTheora->Play	(TRUE, Device.dwTimeContinual);
 		desc.Width		= pTheora->Width(false);
 		desc.Height		= pTheora->Height(false);
 		flags.MemoryUsage	= pTheora->Width(true) * pTheora->Height(true) * 4;
-		pFilm			= xr_new<CFilm>(this);
 	} else if (FS.exist(fn, "$game_textures$", *cName, ".avi")) {
 		pAVI			= xr_new<CAviPlayerCustom>();
 		if (!pAVI->Load(fn)) {
@@ -76,24 +72,19 @@ void CTexture::Load()
 		desc.Width		= pAVI->m_dwWidth;
 		desc.Height		= pAVI->m_dwHeight;
 		flags.MemoryUsage	= pAVI->m_dwWidth * pAVI->m_dwHeight * 4;
-		pFilm			= xr_new<CFilm>(this);
 	} else if (FS.exist(fn, "$game_textures$", *cName, ".seq")) {
-		// how many in a second, with "cycled" before it if they go there and back; then their names
+		// how many in a second, with "cycled" before it if they go there and back; then their names: CPictures plays them
 		string256		line;
 		u32				memory		= 0;
 		IReader*		reader		= FS.r_open(fn);
 		reader->r_string	(line, sizeof(line));
-		flags.seqCycles	= !stricmp(line, "cycled");
-		if (flags.seqCycles)
+		if (!stricmp(line, "cycled"))
 			reader->r_string	(line, sizeof(line));
-		seqMSPF			= 1000 / _max(atoi(line), 1);
-		pFilm			= xr_new<CFilm>(this);
 		while (!reader->eof()) {
 			reader->r_string	(line, sizeof(line));
 			_Trim		(line);
 			if (!line[0])
 				continue;
-			pFilm->AddPicture	(line);
 			memory		+= RImplementation.texture_find(line, fn);
 			if (!m_file.size())
 				m_file	= fn;
@@ -112,7 +103,6 @@ void CTexture::Unload()
 	flags.MemoryUsage	= 0;
 	m_file				= NULL;
 	ZeroMemory			(&desc, sizeof(desc));
-	xr_delete			(pFilm);
 	xr_delete			(pAVI);
 	xr_delete			(pTheora);
 }
