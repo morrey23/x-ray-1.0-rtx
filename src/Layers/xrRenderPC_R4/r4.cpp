@@ -409,6 +409,7 @@ void					CRender::create					()
 	Post.Create					();
 	Deferred.Create				();
 	Forward.Create				();
+	Interface.Create			();
 #endif
 	Target						= xr_new<CRenderTarget>		();	// Main target
 
@@ -450,6 +451,7 @@ void					CRender::destroy				()
 	xr_delete					(Models);
 	xr_delete					(Target);
 #ifdef USE_DXR
+	Interface.Destroy			();
 	Forward.Destroy				();
 	Deferred.Destroy			();
 	Post.Destroy				();

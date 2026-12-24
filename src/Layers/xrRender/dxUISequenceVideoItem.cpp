@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "dxUISequenceVideoItem.h"
+#include "dxUIRender.h"
 
 dxUISequenceVideoItem::dxUISequenceVideoItem()
 {
@@ -13,5 +14,5 @@ void dxUISequenceVideoItem::Copy(IUISequenceVideoItem&_in)
 
 void dxUISequenceVideoItem::CaptureTexture()
 {
-	m_texture = RCache.get_ActiveTexture(0);
+	m_texture = UIRenderImpl.GetActiveTexture();
 }

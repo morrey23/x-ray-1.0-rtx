@@ -39,6 +39,8 @@ public:
 	virtual void	CacheSetXformWorld	(const Fmatrix& M);
 	virtual void	CacheSetCullMode	(CullMode);
 
+	CTexture*		GetActiveTexture	();		// of the shader that was set last
+
 private:
 	ref_geom		hGeom_TL;
 	ref_geom		hGeom_LIT;
@@ -55,6 +57,10 @@ private:
 
 	FVF::LIT*		LIT_start_pv;
 	FVF::LIT*		LIT_pv;
+#ifdef USE_DXR
+	Shader*				m_shader;	// FlushPrimitive hands it over
+	xr_vector<FVF::TL>	m_corners;
+#endif
 };
 
 extern dxUIRender	UIRenderImpl;

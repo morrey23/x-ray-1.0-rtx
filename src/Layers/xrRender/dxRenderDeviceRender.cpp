@@ -207,6 +207,9 @@ void dxRenderDeviceRender::End()
 
 	if (HW.Caps.SceneMode)	overdrawEnd();
 
+#ifdef USE_DXR
+	RImplementation.Interface.Render	();
+#endif
 	RCache.OnFrameEnd	();
 	Memory.dbg_check		();
 

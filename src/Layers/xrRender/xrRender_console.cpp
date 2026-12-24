@@ -155,7 +155,7 @@ Flags32		ps_r2_ls_flags				= { R2FLAG_SUN
 
 Flags32		ps_r2_ls_flags_ext			= {
 		/*R2FLAGEXT_SSAO_OPT_DATA |*/ R2FLAGEXT_SSAO_HALF_DATA
-		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_SUN_RAYS|R2FLAGEXT_LIGHT_RAYS|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS|R2FLAGEXT_AA|R2FLAGEXT_AIR_RAYS|R2FLAGEXT_SMOKE_RAYS|R2FLAGEXT_DEFERRED
+		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_SUN_RAYS|R2FLAGEXT_LIGHT_RAYS|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS|R2FLAGEXT_AA|R2FLAGEXT_AIR_RAYS|R2FLAGEXT_SMOKE_RAYS|R2FLAGEXT_DEFERRED|R2FLAGEXT_INTERFACE
 	};
 
 float		ps_r2_df_parallax_h			= 0.02f;
@@ -867,6 +867,7 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r5_air_rays",					&ps_r2_ls_flags_ext,		R2FLAGEXT_AIR_RAYS);
 	CMD3(CCC_Mask,		"r5_smoke_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_SMOKE_RAYS);
 	CMD3(CCC_Mask,		"r5_deferred",					&ps_r2_ls_flags_ext,		R2FLAGEXT_DEFERRED);
+	CMD3(CCC_Mask,		"r5_interface",					&ps_r2_ls_flags_ext,		R2FLAGEXT_INTERFACE);
 	CMD4(CCC_Float,		"r5_air_haze",					&ps_r5_air_haze,			0.f,	5.f);
 	CMD4(CCC_Float,		"r5_cloud_shade",				&ps_r5_cloud_shade,			0.f,	1.f);
 	CMD4(CCC_Float,		"r5_relief",					&ps_r5_relief,				0.f,	0.1f);

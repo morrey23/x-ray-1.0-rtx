@@ -24,10 +24,18 @@ extern ENGINE_API Fvector2		g_current_font_scale;
 void dxFontRender::OnRender(CGameFont &owner)
 {
 	VERIFY				(g_bRendering);
+#ifdef USE_DXR
+	if (!pShader)		return;
+#else
 	if (pShader)		RCache.set_Shader	(pShader);
+#endif
 
 	if (!(owner.uFlags&CGameFont::fsValid)){
+#ifdef USE_DXR
+		CTexture* T		= CInterface::GetTexture(&*pShader);
+#else
 		CTexture* T		= RCache.get_ActiveTexture(0);
+#endif
 		owner.vTS.set			((int)T->get_Width(),(int)T->get_Height());
 		owner.fTCHeight		= owner.fHeight/float(owner.vTS.y);
 		owner.uFlags			|= CGameFont::fsValid;
@@ -49,9 +57,14 @@ void dxFontRender::OnRender(CGameFont &owner)
 			else		break;
 		}
 
+#ifdef USE_DXR
+		xr_vector<FVF::TL>	letters	(_max(length*4,1));
+		FVF::TL* v		= &letters.front();
+#else
 		// lock AGP memory
 		u32	vOffset;
 		FVF::TL* v		= (FVF::TL*)RCache.Vertex.Lock	(length*4,pGeom.stride(),vOffset);
+#endif
 		FVF::TL* start	= v;
 
 		// fill vertices
@@ -136,10 +149,14 @@ void dxFontRender::OnRender(CGameFont &owner)
 
 		// Unlock and draw
 		u32 vCount = (u32)(v-start);
+#ifdef USE_DXR
+		RImplementation.Interface.Add	(&*pShader,start,vCount,CInterface::SPRITES);
+#else
 		RCache.Vertex.Unlock		(vCount,pGeom.stride());
 		if (vCount){
 			RCache.set_Geometry		(pGeom);
 			RCache.Render			(D3DPT_TRIANGLELIST,vOffset,0,vCount,0,vCount/2);
 		}
+#endif
 	}
 }

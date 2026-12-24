@@ -103,59 +103,12 @@ bool CForward::CreatePasses()
 			return		false;
 	const D3D12_DESCRIPTOR_HEAP_DESC	heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, VIEWS + MAX_PICTURES, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
 	CHECK_DX12			(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
+	m_pictures.Create	(m_descriptors.Get(), VIEWS, MAX_PICTURES);
 	return				true;
 }
 
 //////////////////////////////////////////////////////////////////////////
 // What stays
-
-const CForward::STexture& CForward::LoadTexture(const shared_str& name)
-{
-	const xr_map<shared_str, STexture>::const_iterator	known	= m_textures.find(name);
-	if (known != m_textures.end())
-		return			known->second;
-
-	STexture			texture		= { m_pictures.size(), 0, 1 };
-	xr_vector<shared_str>	pictures;
-	string_path			path;
-	if (FS.exist(path, "$game_textures$", *name, ".seq")) {
-		// as CTexture::Load: how many in a second, then their names
-		string256		line;
-		IReader*		reader		= FS.r_open(path);
-		reader->r_string	(line, sizeof(line));
-		texture.milliseconds	= 1000 / _max(atoi(line), 1);
-		while (!reader->eof()) {
-			reader->r_string	(line, sizeof(line));
-			_Trim		(line);
-			if (line[0])
-				pictures.push_back	(line);
-		}
-		FS.r_close		(reader);
-	} else
-		pictures.push_back	(name);
-
-	const u32			step		= HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-	for (u32 i = 0; i < pictures.size(); ++i) {
-		CTextureFile	file;
-		ComPtr<ID3D12Resource>	picture;
-		if (m_pictures.size() == MAX_PICTURES || !file.Open(pictures[i], D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION) || !HW12.CreateTexture(file.levels, file.count, 1, HW12.GetTemporary(), picture)) {
-			Msg			("! DX12: the texture %s cannot be read", *pictures[i]);
-			continue;
-		}
-		D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_descriptors->GetCPUDescriptorHandleForHeapStart();
-		descriptor.ptr	+= (VIEWS + m_pictures.size()) * step;
-		HW12.pDevice->CreateShaderResourceView	(picture.Get(), NULL, descriptor);
-		m_pictures.push_back	(picture);
-		++texture.count;
-	}
-	return				m_textures.insert(std::make_pair(name, texture)).first->second;
-}
-
-u32 CForward::GetPicture(const shared_str& name)
-{
-	const STexture&		texture		= LoadTexture(name);
-	return				texture.count ? texture.first + Device.dwTimeContinual / texture.milliseconds % texture.count : u32(-1);
-}
 
 void CForward::Load()
 {
@@ -167,16 +120,11 @@ void CForward::Load()
 		if ((*i)->m_TextureName.size()) {
 			_GetItem	(*(*i)->m_TextureName, 0, name);	// some name a second one, for the distortion that is not used
 			fix_texture_name	(name);
-			LoadTexture	(name);
+			m_pictures.Load	(name);
 		}
 	HW12.EndPass		();
 
-	u64					size		= 0;
-	for (u32 i = 0; i < m_pictures.size(); ++i) {
-		const D3D12_RESOURCE_DESC	desc	= m_pictures[i]->GetDesc();
-		size			+= HW12.pDevice->GetResourceAllocationInfo(0, 1, &desc).SizeInBytes;
-	}
-	Msg					("* DX12: %d textures of the particles, %d MB, in %d ms", m_pictures.size(), u32(size >> 20), timer.GetElapsed_ms());
+	Msg					("* DX12: %d textures of the particles, %d MB, in %d ms", m_pictures.GetCount(), u32(m_pictures.GetSize() >> 20), timer.GetElapsed_ms());
 }
 
 void CForward::LoadWater(dxRender_Visual* visual, const u8* vertices, const u16* corners, u32 count)
@@ -265,7 +213,7 @@ void CForward::LoadMesh(dxRender_Visual* visual, const D3DVERTEXELEMENT9* format
 		m_level_corners.push_back	(corner);
 	}
 	if (mesh.count)
-		LoadTexture		(mesh.base);
+		m_pictures.Load	(mesh.base);
 	m_meshes[visual]	= mesh;
 }
 
@@ -536,7 +484,7 @@ bool CForward::BeginDraw(ID3D12Resource* depth, ID3D12Resource* position, ID3D12
 void CForward::Draw(const SWater& water, u32 pass)
 {
 	const SDraw			draw		= {
-		water.first, GetPicture(water.base), GetPicture("water\\water_normal"), GetPicture("water\\water_dudv"), GetPicture("water\\water_foam"), u32(water.is_soft ? SOFT : 0)
+		water.first, m_pictures.Get(water.base), m_pictures.Get("water\\water_normal"), m_pictures.Get("water\\water_dudv"), m_pictures.Get("water\\water_foam"), u32(water.is_soft ? SOFT : 0)
 	};
 	if (draw.base == u32(-1) || draw.ripples == u32(-1) || draw.bend == u32(-1) || draw.foam == u32(-1))
 		return;
@@ -548,7 +496,7 @@ void CForward::Draw(const SWater& water, u32 pass)
 void CForward::Draw(const SBatch& batch, u32 pass)
 {
 	const bool			is_lit		= RImplementation.Rays.IsSmokeEnabled();
-	const SDraw			draw		= { batch.first, GetPicture(pass == PASS_DISTORT ? batch.bend : batch.base), 0, 0, 0, is_lit ? batch.mode : batch.mode & ~LIT };
+	const SDraw			draw		= { batch.first, m_pictures.Get(pass == PASS_DISTORT ? batch.bend : batch.base), 0, 0, 0, is_lit ? batch.mode : batch.mode & ~LIT };
 	ID3D12Resource*		corners		= batch.is_level ? m_level_buffer.Get() : m_corners_buffer[HW12.GetFrame()].Get();
 	if (draw.base == u32(-1))
 		return;

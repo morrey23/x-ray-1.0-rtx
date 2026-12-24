@@ -21,7 +21,7 @@ bool CTextureFile::Open(const shared_str& name, u32 max_size)
 	string_path			path, file_name;
 	strcpy_s			(file_name, *name);
 	fix_texture_name	(file_name);
-	if (!FS.exist(path, "$game_textures$", file_name, ".dds") && !FS.exist(path, "$level$", file_name, ".dds"))
+	if (!FS.exist(path, "$game_textures$", file_name, ".dds") && !FS.exist(path, "$level$", file_name, ".dds") && !FS.exist(path, "$game_saves$", file_name, ".dds"))
 		return			false;
 	m_reader			= FS.r_open(path);
 	const u8*			data		= (const u8*)m_reader->pointer();
@@ -64,13 +64,19 @@ bool CTextureFile::Open(const shared_str& name, u32 max_size)
 	return				true;
 }
 
-shared_str CTextureFile::GetName(const SPass& pass, LPCSTR constant)
+CTexture* CTextureFile::GetTexture(const SPass& pass, LPCSTR constant)
 {
 	const ref_constant	place		= pass.constants ? pass.constants->get(constant) : ref_constant();
 	for (u32 i = 0; place && pass.T && i < pass.T->size(); ++i)
 		if ((*pass.T)[i].first == place->samp.index && (*pass.T)[i].second)
-			return		(*pass.T)[i].second->cName;
-	return				shared_str();
+			return		(*pass.T)[i].second._get();
+	return				NULL;
+}
+
+shared_str CTextureFile::GetName(const SPass& pass, LPCSTR constant)
+{
+	const CTexture*		texture		= GetTexture(pass, constant);
+	return				texture ? texture->cName : shared_str();
 }
 
 HRESULT CTextureFile::Unpack(const DirectX::Image& image, DirectX::ScratchImage& plain)

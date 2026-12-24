@@ -22,7 +22,11 @@ void dxUIRender::SetShader(IUIShader &shader)
 	dxUIShader *pShader = (dxUIShader*) &shader;
 	VERIFY(&pShader);
 	VERIFY(pShader->hShader);
+#ifdef USE_DXR
+	m_shader = &*pShader->hShader;
+#else
 	RCache.set_Shader(pShader->hShader);
+#endif
 }
 
 void dxUIRender::SetAlphaRef(int aref)
@@ -141,11 +145,23 @@ void dxUIRender::SetScissor(Irect* rect)
 {
 	RCache.set_Scissor(rect);
 	StateManager.OverrideScissoring( rect?true:false, TRUE );
+#ifdef USE_DXR
+	RImplementation.Interface.SetScissor(rect);
+#endif
+}
+
+CTexture* dxUIRender::GetActiveTexture()
+{
+#ifdef USE_DXR
+	return CInterface::GetTexture(m_shader);
+#else
+	return RCache.get_ActiveTexture(0);
+#endif
 }
 
 void dxUIRender::GetActiveTextureResolution(Fvector2 &res)
 {
-	CTexture* T		= RCache.get_ActiveTexture(0);
+	CTexture* T		= GetActiveTexture();
 	res.set			(float(T->get_Width()),float(T->get_Height()));
 }
 
@@ -210,7 +226,12 @@ void dxUIRender::StartPrimitive(u32 iMaxVerts, ePrimitiveType primType, ePointTy
 		LIT_pv			= LIT_start_pv;
 		break;
 	case pttTL:
+#ifdef USE_DXR
+		m_corners.resize(_max(m_iMaxVerts, 1u));
+		TL_start_pv		= &m_corners.front();
+#else
 		TL_start_pv		= (FVF::TL*)RCache.Vertex.Lock	(m_iMaxVerts,hGeom_TL.stride(),vOffset);
+#endif
 		TL_pv			= TL_start_pv;
 		break;
 	}
@@ -218,6 +239,18 @@ void dxUIRender::StartPrimitive(u32 iMaxVerts, ePrimitiveType primType, ePointTy
 
 void dxUIRender::FlushPrimitive()
 {
+#ifdef USE_DXR
+	if (m_PointType == pttTL)
+	{
+		const CInterface::EKind	kind	= PrimitiveType==ptTriStrip ? CInterface::STRIP : PrimitiveType==ptLineStrip ? CInterface::LINE_STRIP : PrimitiveType==ptLineList ? CInterface::LINES : CInterface::TRIANGLES;
+		VERIFY			(u32(TL_pv-TL_start_pv)<=m_iMaxVerts);
+		RImplementation.Interface.Add	(m_shader, TL_start_pv, u32(TL_pv-TL_start_pv), kind);
+		PrimitiveType	= ptNone;
+		m_PointType		= pttNone;
+		return;
+	}
+	RCache.set_Shader	(m_shader);
+#endif
 	u32 primCount					= 0;
 	_D3DPRIMITIVETYPE d3dPrimType	= D3DPT_FORCE_DWORD;
 	std::ptrdiff_t p_cnt			= 0;

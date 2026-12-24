@@ -176,6 +176,13 @@ void CRender::render_menu	()
 
 	// Actual Display
 	Target->u_setrt					( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pWindowZB);
+#ifdef USE_DXR
+	if (Interface.IsEnabled())
+	{
+		Interface.AddMenu			();
+		return;
+	}
+#endif
 	RCache.set_Shader				( Target->s_menu	);
 	RCache.set_Geometry				( Target->g_menu	);
 

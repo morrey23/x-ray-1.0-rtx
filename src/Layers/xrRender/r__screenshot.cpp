@@ -15,6 +15,9 @@
 
 void CRender::ScreenshotImpl	(ScreenshotMode mode, LPCSTR name, CMemoryWriter* memory_writer)
 {
+#ifdef USE_DXR
+	Interface.Render	();		// it has to be in the picture as well
+#endif
 	ID3DResource		*pSrcTexture;
 	HW.pBaseRT->GetResource(&pSrcTexture);
 

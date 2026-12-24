@@ -20,17 +20,25 @@ void dxConsoleRender::OnRender(bool bGame)
 	D3DRECT R = { 0,0,Device.dwWidth,Device.dwHeight};
 	if		(bGame) R.y2 /= 2;
 
+#ifdef USE_DXR
+	FVF::TL		corners[4], *verts = corners;
+#else
 	u32	vOffset = 0;
 	//	TODO: DX10: Implement console background clearing for DX10
 	FVF::TL*	verts = (FVF::TL*)RCache.Vertex.Lock(4, m_Geom->vb_stride, vOffset);
+#endif
 	verts->set						( R.x1,	R.y2, D3DCOLOR_XRGB(32,32,32), 0, 0 );	verts++;
 	verts->set						( R.x1,	R.y1, D3DCOLOR_XRGB(32,32,32), 0, 0 );	verts++;
 	verts->set						( R.x2,	R.y2, D3DCOLOR_XRGB(32,32,32), 0, 0 );	verts++;
 	verts->set						( R.x2,	R.y1, D3DCOLOR_XRGB(32,32,32), 0, 0 );	verts++;
+#ifdef USE_DXR
+	RImplementation.Interface.Add	(&*m_Shader, corners, 4, CInterface::SPRITES);
+#else
 	RCache.Vertex.Unlock(4,m_Geom->vb_stride);
 
 	RCache.set_Element			(m_Shader->E[0]);
 	RCache.set_Geometry			(m_Geom);
 
 	RCache.Render				(D3DPT_TRIANGLELIST, vOffset, 0, 4, 0, 2);
+#endif
 }

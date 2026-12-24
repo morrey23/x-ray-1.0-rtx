@@ -169,11 +169,14 @@ void dxApplicationRender::load_draw_internal(CApplication &owner)
 	back_tex_coords.rb.x /= tsz.x;
 	back_tex_coords.rb.y /= tsz.y;
 
-	u32	Offset;
 	u32	C = 0xffffffff;
-	FVF::TL* pv = NULL;
-	u32 v_cnt = 40;
-	pv = (FVF::TL*)RCache.Vertex.Lock(2 * (v_cnt + 1), ll_hGeom2.stride(), Offset);
+	const u32 v_cnt = 40;
+#ifdef USE_DXR
+	FVF::TL corners[2 * (v_cnt + 1)], *pv = corners;
+#else
+	u32	Offset;
+	FVF::TL* pv = (FVF::TL*)RCache.Vertex.Lock(2 * (v_cnt + 1), ll_hGeom2.stride(), Offset);
+#endif
 	FVF::TL* _pv = pv;
 	float pos_delta = back_coords.width() / v_cnt;
 	float tc_delta = back_tex_coords.width() / v_cnt;
@@ -186,11 +189,15 @@ void dxApplicationRender::load_draw_internal(CApplication &owner)
 		pv->set(back_coords.lt.x + pos_delta*idx + offs, back_coords.lt.y + offs, 0 + EPS_S, 1, clr, back_tex_coords.lt.x + tc_delta*idx, back_tex_coords.lt.y);	pv++;
 	}
 	VERIFY(u32(pv - _pv) == 2 * (v_cnt + 1));
+#ifdef USE_DXR
+	RImplementation.Interface.Add(&*sh_progress, corners, 2 * (v_cnt + 1), CInterface::STRIP);
+#else
 	RCache.Vertex.Unlock(2 * (v_cnt + 1), ll_hGeom2.stride());
 
 	RCache.set_Shader(sh_progress);
 	RCache.set_Geometry(ll_hGeom2);
 	RCache.Render(D3DPT_TRIANGLESTRIP, Offset, 2 * v_cnt);
+#endif
 
 	// Draw title
 	VERIFY(owner.pFontSystem);
@@ -230,25 +237,32 @@ void dxApplicationRender::load_draw_internal(CApplication &owner)
 
 void dxApplicationRender::draw_face(ref_shader& sh, Frect& coords, Frect& tex_coords, const Fvector2& tsz)
 {
-	u32	Offset;
 	u32	C						= 0xffffffff;
-	FVF::TL* pv					= NULL;
 
 	tex_coords.lt.x				/= tsz.x; 
 	tex_coords.lt.y				/= tsz.y; 
 	tex_coords.rb.x				/= tsz.x; 
 	tex_coords.rb.y				/= tsz.y;
 
-	pv							= (FVF::TL*) RCache.Vertex.Lock(4,ll_hGeom.stride(),Offset);
+#ifdef USE_DXR
+	FVF::TL corners[4], *pv		= corners;
+#else
+	u32	Offset;
+	FVF::TL* pv					= (FVF::TL*) RCache.Vertex.Lock(4,ll_hGeom.stride(),Offset);
+#endif
 	pv->set						(coords.lt.x,	coords.rb.y,	C, tex_coords.lt.x,	tex_coords.rb.y);	pv++;
 	pv->set						(coords.lt.x,	coords.lt.y,	C, tex_coords.lt.x,	tex_coords.lt.y);	pv++;
 	pv->set						(coords.rb.x,	coords.rb.y,	C, tex_coords.rb.x,	tex_coords.rb.y);	pv++;
 	pv->set						(coords.rb.x,	coords.lt.y,	C, tex_coords.rb.x,	tex_coords.lt.y);	pv++;
+#ifdef USE_DXR
+	RImplementation.Interface.Add	(&*sh, corners, 4, CInterface::SPRITES);
+#else
 	RCache.Vertex.Unlock		(4,ll_hGeom.stride());
 
 	RCache.set_Shader			(sh);
 	RCache.set_Geometry			(ll_hGeom);
 	RCache.Render				(D3DPT_TRIANGLELIST,Offset,0,4,0,2);
+#endif
 }
 
 u32 calc_progress_color(u32 idx, u32 total, int stage, int max_stage)

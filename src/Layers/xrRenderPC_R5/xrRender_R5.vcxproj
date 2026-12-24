@@ -194,6 +194,8 @@
   <ItemGroup>
     <ClInclude Include="Deferred.h" />
     <ClInclude Include="Forward.h" />
+    <ClInclude Include="Interface.h" />
+    <ClInclude Include="Pictures.h" />
     <ClInclude Include="LevelTriangles.h" />
     <ClInclude Include="ModelTriangles.h" />
     <ClInclude Include="HW12.h" />
@@ -379,6 +381,8 @@
   <ItemGroup>
     <ClCompile Include="Deferred.cpp" />
     <ClCompile Include="Forward.cpp" />
+    <ClCompile Include="Interface.cpp" />
+    <ClCompile Include="Pictures.cpp" />
     <ClCompile Include="LevelTriangles.cpp" />
     <ClCompile Include="ModelTriangles.cpp" />
     <ClCompile Include="HW12.cpp" />

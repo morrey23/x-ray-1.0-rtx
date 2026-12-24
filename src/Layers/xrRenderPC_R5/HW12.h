@@ -61,7 +61,8 @@ public:
 	bool					CreatePass			(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass);
 	// One that draws triangles into a picture of this format, by name.vs and name.ps. The first of them fetches the corners itself, and
 	// there is no depth buffer: the second one has to compare. With the format of one, what is nearer in it hides them, and it stays as it is.
-	bool					CreatePass			(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, DXGI_FORMAT depth = DXGI_FORMAT_UNKNOWN, D3D12_CULL_MODE cull = D3D12_CULL_MODE_NONE);
+	bool					CreatePass			(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, DXGI_FORMAT depth = DXGI_FORMAT_UNKNOWN, D3D12_CULL_MODE cull = D3D12_CULL_MODE_NONE,
+												D3D12_PRIMITIVE_TOPOLOGY_TYPE topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE);
 	// The same into some pictures at once, with a depth buffer: only what is nearest stays, and of the triangles those that face the eye.
 	bool					CreatePass			(LPCSTR name, LPCSTR variant, const DXGI_FORMAT* formats, u32 count, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, D3D12_CULL_MODE cull = D3D12_CULL_MODE_BACK);
 	// The triangles go there from now on, all over it. It has to be in the state of a target.

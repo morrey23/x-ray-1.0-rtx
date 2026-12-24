@@ -1,6 +1,7 @@
 #pragma once
 
 #include "HW12.h"
+#include "Pictures.h"
 #include "../xrRender/FVF.h"
 #include "../xrRender/SkeletonXVertRender.h"
 
@@ -54,13 +55,6 @@ private:
 
 	struct SParams;
 	struct SDraw;
-	// One picture, or many that follow each other as in a film.
-	struct STexture
-	{
-		u32						first;
-		u32						count;
-		u32						milliseconds;	// that each of them is shown
-	};
 	struct SWater
 	{
 		dxRender_Visual*		visual;
@@ -86,8 +80,6 @@ private:
 	};
 
 	bool					CreatePasses		();
-	const STexture&			LoadTexture			(const shared_str& name);
-	u32						GetPicture			(const shared_str& name);	// the one to show now, u32(-1) if there is none
 	static bool				FindLook			(const ref_shader& shader, SBatch& batch);	// what DX11 would do with it; false if HW12 cannot
 	void					LoadWater			(dxRender_Visual* visual, const u8* vertices, const u16* corners, u32 count);
 	bool					BeginDraw			(ID3D12Resource* depth, ID3D12Resource* position, ID3D12Resource* mirror, ID3D12Resource* smoke);
@@ -101,8 +93,7 @@ private:
 	ComPtr<ID3D12Resource>				m_params		[CHW12::FRAMES];
 	u32									m_params_frame;	// Device.dwFrame that they were filled for
 
-	xr_map<shared_str, STexture>		m_textures;
-	xr_vector<ComPtr<ID3D12Resource> >	m_pictures;
+	CPictures							m_pictures;
 
 	xr_map<const dxRender_Visual*, u32>	m_water_indices;
 	xr_vector<SWater>					m_waters;

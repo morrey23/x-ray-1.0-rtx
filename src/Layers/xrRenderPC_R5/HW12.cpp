@@ -265,7 +265,7 @@ bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>&
 	return				true;
 }
 
-// Fills in what is the same for all that draw triangles.
+// Fills in what is the same for all that draw.
 bool CHW12::DoCreatePass(LPCSTR name, LPCSTR variant, D3D12_GRAPHICS_PIPELINE_STATE_DESC& pipeline, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
 {
 	ComPtr<ID3DBlob>	corners, pixels;
@@ -282,7 +282,6 @@ bool CHW12::DoCreatePass(LPCSTR name, LPCSTR variant, D3D12_GRAPHICS_PIPELINE_ST
 	pipeline.SampleMask		= UINT_MAX;
 	pipeline.RasterizerState.FillMode	= D3D12_FILL_MODE_SOLID;
 	pipeline.RasterizerState.DepthClipEnable	= TRUE;
-	pipeline.PrimitiveTopologyType	= D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 	pipeline.SampleDesc.Count	= 1;
 	CHECK_DX12			(pDevice->CreateGraphicsPipelineState(&pipeline, IID_PPV_ARGS(pass.ReleaseAndGetAddressOf())));
 	return				true;
@@ -297,9 +296,10 @@ D3D12_RENDER_TARGET_BLEND_DESC CHW12::GetBlend(D3D12_BLEND from, D3D12_BLEND to)
 	return				blend;
 }
 
-bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, DXGI_FORMAT depth, D3D12_CULL_MODE cull)
+bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, DXGI_FORMAT depth, D3D12_CULL_MODE cull, D3D12_PRIMITIVE_TOPOLOGY_TYPE topology)
 {
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC	pipeline = {};
+	pipeline.PrimitiveTopologyType	= topology;
 	pipeline.BlendState.RenderTarget[0]	= blend;
 	pipeline.RasterizerState.CullMode	= cull;
 	pipeline.NumRenderTargets	= 1;
@@ -314,6 +314,7 @@ bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const DXGI_FORMAT* formats, 
 {
 	VERIFY				(count <= MAX_TARGETS);
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC	pipeline = {};
+	pipeline.PrimitiveTopologyType	= D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 	pipeline.RasterizerState.CullMode	= cull;
 	pipeline.NumRenderTargets	= count;
 	for (u32 i = 0; i < count; ++i)

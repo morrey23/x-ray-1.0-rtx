@@ -710,8 +710,16 @@ IC void CBackend::set_Constants			(R_constant_table* C)
 	}
 }
 
+#ifdef USE_DXR
+void RenderInterface();		// what HW12 has yet to draw into the screen: Interface.cpp
+#endif
+
 ICF void CBackend::ApplyRTandZB()
 {
+#ifdef USE_DXR
+	if (pRT[0] == HW.pBaseRT)
+		RenderInterface();	// it lies under this
+#endif
 	if (m_bChangedRTorZB)
 	{
 		m_bChangedRTorZB = false;
