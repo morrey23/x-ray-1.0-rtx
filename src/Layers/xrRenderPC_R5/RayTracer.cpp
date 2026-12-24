@@ -1013,9 +1013,9 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
 	centre.div			(sum);
 	centre.y			+= 0.25f;		// what creeps over the ground must not light it from below
 	const lamps&		around		= GetLampsAround();
-	for (u32 i = 0; i < around.size(); ++i)
-		if (around[i].second->position.distance_to(centre) < 1.5f && !IsFill(*around[i].second))
-			return;							// a fire of the game that has its lamp already
+	bool				lit			= false;		// a fire of the game that has its lamp already: only the water shows it then
+	for (u32 i = 0; !lit && i < around.size(); ++i)
+		lit				= around[i].second->position.distance_to(centre) < 1.5f && !IsFill(*around[i].second);
 
 	SGlow				glow;
 	glow.name			= effects.empty() ? shared_str() : ((PS::CParticleEffect*)effects.front())->Name();
@@ -1024,7 +1024,7 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
 	const float			grey		= (light.x + light.y + light.z) / 3.f;
 	glow.color.set		(_max(0.f, grey + (light.x - grey) * 2.2f), _max(0.f, grey + (light.y - grey) * 2.2f), _max(0.f, grey + (light.z - grey) * 2.2f));
 	glow.color.mul		(_min(1.5f, 0.9f * _sqrt(bright)) / _max(glow.color.x, _max(glow.color.y, glow.color.z)));
-	glow.core			= clampr(1.2f + 1.2f * _sqrt(bright), 1.f, 6.f);
+	glow.core			= lit ? 0.f : clampr(1.2f + 1.2f * _sqrt(bright), 1.f, 6.f);
 	glow.radius			= clampr(0.3f * _sqrt(area), 0.05f, 0.6f);
 	m_glows.push_back	(glow);
 }

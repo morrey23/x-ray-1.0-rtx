@@ -74,7 +74,7 @@ public:
 		shared_str				name;
 		Fvector					position;
 		Fvector					color;
-		float					core;		// as light::core
+		float					core;		// as light::core, 0 if a lamp of the game shines for it
 		float					radius;		// of what glows
 	};
 	const xr_vector<SGlow>&	GetGlows			() const	{ return m_glows; }

@@ -64,6 +64,27 @@ float2 get_rings(float2 place)
 	return slope * rain;
 }
 
+// The lamps and the fires that the ray passes on its way: they shine, but the scene does not hold them.
+float3 get_flames(float3 origin, float3 way, float reach)
+{
+	float3 light = 0;
+	for (uint i = 0; i < lamp_count; ++i)
+	{
+		const lamp l		= lamps[i];
+		const float3 path	= l.position - origin;
+		const float along	= dot(path, way);
+		if (along <= 0 || along >= reach || dot(-normalize(path), l.axis) < l.cone)
+			continue;
+		const float radius	= max(l.pattern == NO_PATTERN ? l.right.x : 0, 0.12);
+		float3 away			= (path - way * along) / radius;
+		if (radius > 0.12)	// flames stand higher than they are wide
+			away.y	*= 0.5;
+		const float3 tint	= l.color / max(max(l.color.r, l.color.g), max(l.color.b, 0.001));
+		light	+= tint * tint * smoothstep(1, 0.2, length(away)) * clamp(0.5 / radius, 1, BRIGHTEST);
+	}
+	return light;
+}
+
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID)
@@ -102,9 +123,11 @@ void main(uint3 id : SV_DispatchThreadID)
 
 	float3 light;
 	place first;
-	if (find(get_origin(s.position, s.flat), way, 0, first))
+	const float3 origin	= get_origin(s.position, s.flat);
+	float distance		= FAR;
+	if (find(origin, way, 0, first))
 	{
-		const float distance	= length(first.position - s.position);
+		distance	= length(first.position - s.position);
 		light	= sqrt(get_light(first) + get_around(first, 4)) * first.albedo;
 		// as combine_1.ps: into the fog, and with it into the sky
 		const float far	= saturate((distance - fog_near) / (fog_far - fog_near));
@@ -112,5 +135,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	}
 	else
 		light	= get_view(way);
+	if (share > 1 || s.is_water)	// on what is only smooth they shine already, from lamp_rays
+		light	+= get_flames(origin, way, distance);
 	mirror_out[id.xy]	= float4(min(light, BRIGHTEST), share);
 }
