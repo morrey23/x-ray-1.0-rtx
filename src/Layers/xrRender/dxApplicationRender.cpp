@@ -44,7 +44,7 @@ void dxApplicationRender::load_draw_internal(CApplication &owner)
 	//	TODO: DX10: remove this???
 	RImplementation.rmNormal();
 	RCache.set_RT(HW.pBaseRT);
-	RCache.set_ZB(HW.pBaseZB);
+	RCache.set_ZB(HW.pWindowZB);
 
 	FLOAT ColorRGBA[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	HW.pContext->ClearRenderTargetView(RCache.get_RT(), ColorRGBA);

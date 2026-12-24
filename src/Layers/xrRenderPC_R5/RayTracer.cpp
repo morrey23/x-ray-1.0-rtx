@@ -21,6 +21,7 @@ float					ps_r5_light_size	= 0.04f;	// a bulb
 float					ps_r5_bounce_lumscale	= 2.f;
 float					ps_r5_air_haze		= 1.f;
 float					ps_r5_cloud_shade	= 0.85f;
+int						ps_r5_scene_height	= 720;
 
 // params in rays.h
 struct CRayTracer::SRays
@@ -217,6 +218,13 @@ void CRayTracer::Destroy()
 	*this				= CRayTracer();		// nothing may outlive HW12, whatever is added to this class
 }
 
+// CreateTargets makes them anew before the next rays, also if only what lies with CPostProcess is another one now.
+void CRayTracer::Reset()
+{
+	m_width				= 0;
+	m_height			= 0;
+}
+
 bool CRayTracer::CreatePasses()
 {
 	D3D12_DESCRIPTOR_HEAP_DESC	heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, DESCRIPTORS, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
@@ -258,11 +266,11 @@ bool CRayTracer::CreatePasses()
 // Of the size of the frame: the textures that both devices see, and the two the passes hand on to each other.
 bool CRayTracer::CreateTargets()
 {
-	if (m_width == Device.dwWidth && m_height == Device.dwHeight)
+	if (m_width == HW.m_SceneWidth && m_height == HW.m_SceneHeight)
 		return			true;
 	HW12.WaitIdle		();
 
-	const u32			width		= Device.dwWidth, height = Device.dwHeight;
+	const u32			width		= HW.m_SceneWidth, height = HW.m_SceneHeight;
 	const DXGI_FORMAT	full		= DXGI_FORMAT_R16G16B16A16_FLOAT, plain = DXGI_FORMAT_R8G8B8A8_UNORM;
 	const u32			smoke_width	= 64 * 8, smoke_height = 36 * 4;		// smoke.h
 	ComPtr<ID3D11Texture2D>	depth, mirror, surface, water, smoke;
@@ -302,7 +310,7 @@ bool CRayTracer::CreateTargets()
 		{ &m_lamp_share,			DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },	{ &m_shadow,				DXGI_FORMAT_R8_UNORM, 1 },
 	};
 	for (u32 i = 0; i < 20; ++i)
-		if (!HW12.CreateTarget(inner[i].format, Device.dwWidth / inner[i].part, Device.dwHeight / inner[i].part, *inner[i].texture))
+		if (!HW12.CreateTarget(inner[i].format, HW.m_SceneWidth / inner[i].part, HW.m_SceneHeight / inner[i].part, *inner[i].texture))
 			return		false;
 	for (u32 i = 0; i < 2; ++i)
 		if (!HW12.CreateTarget(full, smoke_width, smoke_height, m_smoke_history[i]))
@@ -334,8 +342,8 @@ bool CRayTracer::CreateTargets()
 			HW12.pDevice->CreateUnorderedAccessView	(bounce_written[i], NULL, NULL, descriptor);
 	}
 
-	m_width				= Device.dwWidth;
-	m_height			= Device.dwHeight;
+	m_width				= HW.m_SceneWidth;
+	m_height			= HW.m_SceneHeight;
 	return				true;
 }
 

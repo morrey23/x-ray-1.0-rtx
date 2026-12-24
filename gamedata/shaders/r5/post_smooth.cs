@@ -52,9 +52,9 @@ bool is_new(int2 pixel, float2 place)
 }
 
 // Catmull-Rom out of five samples: a picture that is taken from between the pixels again and again must not get blurred.
-float4 get_history(float2 place)
+float4 get_between(Texture2D<float4> from, float2 place, float2 pixels)
 {
-	const float2 at		= place * size;
+	const float2 at		= place * pixels;
 	const float2 centre	= floor(at - 0.5) + 0.5;
 	const float2 f		= at - centre;
 	const float2 w0		= f * (-0.5 + f * (1 - 0.5 * f));
@@ -62,28 +62,29 @@ float4 get_history(float2 place)
 	const float2 w2		= f * (0.5 + f * (2 - 1.5 * f));
 	const float2 w3		= f * f * (-0.5 + 0.5 * f);
 	const float2 w12	= w1 + w2;
-	const float2 p0		= (centre - 1) / size;
-	const float2 p12	= (centre + w2 / w12) / size;
-	const float2 p3		= (centre + 2) / size;
-	float4 sum	= float4(history.SampleLevel(linear_clamp, float2(p12.x, p12.y), 0).rgb, 1) * w12.x * w12.y;
-	sum	+= float4(history.SampleLevel(linear_clamp, float2(p12.x, p0.y), 0).rgb, 1) * w12.x * w0.y;
-	sum	+= float4(history.SampleLevel(linear_clamp, float2(p0.x, p12.y), 0).rgb, 1) * w0.x * w12.y;
-	sum	+= float4(history.SampleLevel(linear_clamp, float2(p3.x, p12.y), 0).rgb, 1) * w3.x * w12.y;
-	sum	+= float4(history.SampleLevel(linear_clamp, float2(p12.x, p3.y), 0).rgb, 1) * w12.x * w3.y;
-	return float4(max(sum.rgb / sum.w, 0), history.SampleLevel(linear_clamp, place, 0).a);
+	const float2 p0		= (centre - 1) / pixels;
+	const float2 p12	= (centre + w2 / w12) / pixels;
+	const float2 p3		= (centre + 2) / pixels;
+	float4 sum	= float4(from.SampleLevel(linear_clamp, float2(p12.x, p12.y), 0).rgb, 1) * w12.x * w12.y;
+	sum	+= float4(from.SampleLevel(linear_clamp, float2(p12.x, p0.y), 0).rgb, 1) * w12.x * w0.y;
+	sum	+= float4(from.SampleLevel(linear_clamp, float2(p0.x, p12.y), 0).rgb, 1) * w0.x * w12.y;
+	sum	+= float4(from.SampleLevel(linear_clamp, float2(p3.x, p12.y), 0).rgb, 1) * w3.x * w12.y;
+	sum	+= float4(from.SampleLevel(linear_clamp, float2(p12.x, p3.y), 0).rgb, 1) * w12.x * w3.y;
+	return float4(max(sum.rgb / sum.w, 0), from.SampleLevel(linear_clamp, place, 0).a);
 }
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID)
 {
-	if (any(id.xy >= uint2(size)))
+	if (any(id.xy >= uint2(window)))
 		return;
-	const int2 pixel	= int2(id.xy);
-	history_distance_out[pixel]	= length(get_world(pixel, depth[pixel]) - eye);
+	// where the middle of this pixel lies among those of the scene, and which of them was really taken next to it
+	const float2 at		= (id.xy + 0.5) / window * size;
+	const int2 pixel	= clamp(int2(at + jitter), 0, int2(size) - 1);
 	if (!is_smooth)
 	{
-		history_out[pixel]	= float4(rough[pixel].rgb, 1);
+		history_out[id.xy]	= float4(get_between(rough, at / size, size).rgb, 1);
 		return;
 	}
 
@@ -101,7 +102,7 @@ void main(uint3 id : SV_DispatchThreadID)
 			const float3 c		= to_ycocg(rough[other].rgb);
 			const float distance	= depth[other];
 			const bool in_hands	= distance < HUD;	// CRender::rmNear does not shift them
-			const float2 off	= float2(x, y) - (in_hands ? float2(0, 0) : jitter);	// from the middle of this pixel to where that one was really taken
+			const float2 off	= (other + 0.5 - (in_hands ? float2(0, 0) : jitter) - at) * window / size;	// from here to where that one was taken, in pixels of the window
 			hands	+= in_hands;
 			const float w		= exp(-2.29 * dot(off, off));
 			now		+= c * w;
@@ -114,23 +115,24 @@ void main(uint3 id : SV_DispatchThreadID)
 				front	= other;
 			}
 		}
-	now		= hands == 9 ? to_ycocg(rough[pixel].rgb) : now / weights;	// only the edge of the hands needs its neighbours
+	now		= hands == 9 ? to_ycocg(get_between(rough, at / size, size).rgb) : now / max(weights, 0.0001);	// only the edge of the hands needs its neighbours
+	const float brings	= hands == 9 ? 1 : saturate(weights);	// in a bigger window there is not in every frame something new for every pixel
 	mean	/= 9;
 
 	const float2 way	= get_way(front, nearest);
-	const float2 place	= (pixel + 0.5) / size - way;
+	const float2 place	= at / size - way;
 	float frames	= 1;
 	if (!is_fresh && all(place > 0) && all(place < 1) && !is_new(pixel, place))
 	{
-		const float4 before	= get_history(place);
+		const float4 before	= get_between(history, place, window);
 		// what the neighbours do not know of is gone from here by now
 		const float3 spread	= sqrt(max(squares / 9 - mean * mean, 0)) * 1.25 + 0.002;
 		const float3 old	= to_ycocg(before.rgb);
 		const float3 off	= abs(old - mean) / spread;
 		const float outside	= max(max(off.x, off.y), max(off.z, 1));
 		const float3 kept	= mean + (old - mean) / outside;
-		frames	= min(before.a + 1, nearest < HUD ? HUD_FRAMES : MAX_FRAMES);
-		now		= lerp(kept, now, 1 / frames);
+		frames	= min(before.a + brings, nearest < HUD ? HUD_FRAMES : MAX_FRAMES);
+		now		= lerp(kept, now, brings / frames);
 	}
-	history_out[pixel]	= float4(max(from_ycocg(now), 0), frames);
+	history_out[id.xy]	= float4(max(from_ycocg(now), 0), frames);
 }

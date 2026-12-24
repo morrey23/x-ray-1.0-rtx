@@ -177,8 +177,8 @@ void	CRenderTarget::u_compute_texgen_jitter	(Fmatrix&		m_Texgen_J)
 	m_Texgen_J.mul	(m_TexelAdjust,RCache.xforms.m_wvp);
 
 	// rescale - tile it
-	float	scale_X			= float(Device.dwWidth)	/ float(TEX_jitter);
-	float	scale_Y			= float(Device.dwHeight)/ float(TEX_jitter);
+	float	scale_X			= float(HW.m_SceneWidth) / float(TEX_jitter);
+	float	scale_Y			= float(HW.m_SceneHeight)/ float(TEX_jitter);
 	//float	offset			= (.5f / float(TEX_jitter));
 	m_TexelAdjust.scale			(scale_X,	scale_Y,1.f	);
 	//m_TexelAdjust.translate_over(offset,	offset,	0	);
@@ -363,7 +363,7 @@ CRenderTarget::CRenderTarget		()
 	}
 	//	NORMAL
 	{
-		u32		w=Device.dwWidth, h=Device.dwHeight;
+		u32		w=HW.m_SceneWidth, h=HW.m_SceneHeight;
 		rt_Position.create			(r2_RT_P,		w,h,D3DFMT_A16B16G16R16F, SampleCount );
 
 		if( RImplementation.o.dx10_msaa )
@@ -637,13 +637,13 @@ CRenderTarget::CRenderTarget		()
 		u32		h = 0;
 		if (RImplementation.o.ssao_half_data)
 		{
-			w = Device.dwWidth / 2;
-			h = Device.dwHeight / 2;
+			w = HW.m_SceneWidth / 2;
+			h = HW.m_SceneHeight / 2;
 		}
 		else
 		{
-			w = Device.dwWidth;
-			h = Device.dwHeight;
+			w = HW.m_SceneWidth;
+			h = HW.m_SceneHeight;
 		}
 
 		D3DFORMAT	fmt = HW.Caps.id_vendor==0x10DE?D3DFMT_R32F:D3DFMT_R16F;
@@ -672,7 +672,7 @@ CRenderTarget::CRenderTarget		()
 	// HDAO
 	if( RImplementation.o.ssao_hdao && RImplementation.o.ssao_ultra)
 	{
-		u32		w = Device.dwWidth, h = Device.dwHeight;
+		u32		w = HW.m_SceneWidth, h = HW.m_SceneHeight;
 		rt_ssao_temp.create			(r2_RT_ssao_temp,  w, h, D3DFMT_R16F, 1, true);
 		s_hdao_cs.create			(b_hdao_cs, "r2\\ssao");
 		if( RImplementation.o.dx10_msaa )
@@ -972,7 +972,13 @@ CRenderTarget::CRenderTarget		()
 #endif
 
 	// Menu
+#ifdef USE_DXR
+	rt_Window_0.create					(r5_RT_window0,Device.dwWidth,Device.dwHeight,D3DFMT_A8R8G8B8,1);
+	rt_Window_1.create					(r5_RT_window1,Device.dwWidth,Device.dwHeight,D3DFMT_A8R8G8B8,1);
+	s_menu.create						("distort_window");
+#else
 	s_menu.create						("distort");
+#endif
 	g_menu.create						(FVF::F_TL,RCache.Vertex.Buffer(),RCache.QuadIB);
 
 	// 

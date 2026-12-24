@@ -50,4 +50,5 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (has_air)
 		color	= to_screen(from_screen(color) + get_air(from) * exposure[uint2(0, 0)]);
 	rough_out[id.xy]	= float4(color, 1);
+	history_distance_out[id.xy]	= length(get_world(id.xy, depth[id.xy]) - eye);
 }

@@ -863,8 +863,17 @@ void CHW::UpdateViews()
 	//R_CHK	(pDevice->GetDepthStencilSurface	(&pBaseZB));
 	ID3DTexture2D* pDepthStencil = NULL;
 	D3D_TEXTURE2D_DESC descDepth;
-	descDepth.Width = sd.BufferDesc.Width;
-	descDepth.Height = sd.BufferDesc.Height;
+	m_SceneWidth = sd.BufferDesc.Width;
+	m_SceneHeight = sd.BufferDesc.Height;
+#ifdef USE_DXR
+	if (m_SceneHeight > u32(ps_r5_scene_height))		// CPostProcess makes the window full again
+	{
+		m_SceneWidth = (m_SceneWidth * ps_r5_scene_height / m_SceneHeight + 1) / 2 * 2;
+		m_SceneHeight = ps_r5_scene_height / 2 * 2;
+	}
+#endif
+	descDepth.Width = m_SceneWidth;
+	descDepth.Height = m_SceneHeight;
 	descDepth.MipLevels = 1;
 	descDepth.ArraySize = 1;
 	descDepth.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
@@ -897,5 +906,6 @@ void CHW::UpdateViews()
 	R_CHK(R);
 
 	pDepthStencil->Release();
+	pWindowZB = m_SceneHeight == sd.BufferDesc.Height ? pBaseZB : NULL;
 }
 #endif

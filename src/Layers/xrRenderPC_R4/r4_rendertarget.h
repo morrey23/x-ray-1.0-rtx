@@ -197,6 +197,10 @@ public:
 	ref_shader				s_postprocess;
    ref_shader           s_postprocess_msaa;
 	ref_geom					g_postprocess;
+#ifdef USE_DXR
+	ref_rt						rt_Window_0;	// the menu, and what bends it: the scene may have less pixels
+	ref_rt						rt_Window_1;
+#endif
 	ref_shader				s_menu;
 	ref_geom					g_menu;
 private:

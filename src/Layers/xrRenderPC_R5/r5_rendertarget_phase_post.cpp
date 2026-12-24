@@ -50,5 +50,5 @@ void CRenderTarget::phase_post(BOOL bDistort)
 	HW.pBaseRT->GetResource	(&screen);
 	RImplementation.Post.Render	(params, rt_Generic_0->pSurface, bDistort ? rt_Generic_1->pSurface : NULL, rt_Position->pSurface, (ID3D11Texture2D*)screen);
 	_RELEASE			(screen);
-	u_setrt				(Device.dwWidth, Device.dwHeight, HW.pBaseRT, NULL, NULL, HW.pBaseZB);
+	u_setrt				(Device.dwWidth, Device.dwHeight, HW.pBaseRT, NULL, NULL, HW.pWindowZB);
 }

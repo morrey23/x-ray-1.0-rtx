@@ -13,7 +13,7 @@ static const float	FAR			= 0.99999;	// the sky is behind this depth, CRender::rm
 
 cbuffer params : register(b0)	// CPostProcess::SParams
 {
-	float2	size;				// of the frame
+	float2	size;				// of the scene
 	float	threshold;			// of what glows
 	float	has_distortion;
 	float4	weights[4];			// of the blur along x and along y: 1 to 4 steps away, 5 to 7 and the middle
@@ -41,9 +41,11 @@ cbuffer params : register(b0)	// CPostProcess::SParams
 	float	unused;
 	float3	eye_previous;
 	uint	has_air;
+	float2	window;				// the finished picture has that many pixels, as many as the scene or more
+	float2	unused2;
 };
 
-Texture2D<float4>	image			: register(t0);	// smooth, if it shall be
+Texture2D<float4>	image			: register(t0);	// smooth, if it shall be, and as big as the window
 Texture2D<float4>	bright			: register(t1);	// the same frame, divided by HDR
 Texture2D<float4>	distortion		: register(t2);
 Texture2D<float4>	position		: register(t3);	// the distance along the view is in z, 0 is the sky

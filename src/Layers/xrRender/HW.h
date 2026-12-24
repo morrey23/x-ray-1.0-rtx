@@ -53,6 +53,9 @@ public:
 	IDXGISwapChain*         m_pSwapChain;
 	ID3D11RenderTargetView*	pBaseRT;	//	combine with DX9 pBaseRT via typedef
 	ID3D11DepthStencilView*	pBaseZB;
+	ID3D11DepthStencilView*	pWindowZB;		//	the same for what is drawn right into the window, NULL if the scene is smaller than that
+	u32						m_SceneWidth;	//	of the scene and of pBaseZB: the window, or with R5 less, r5_scene_height
+	u32						m_SceneHeight;
 #ifdef USE_DXR
 	ID3D11ShaderResourceView*	pBaseZBSRView;	//	the rays start from the depth
 #endif

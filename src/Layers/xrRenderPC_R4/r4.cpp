@@ -77,13 +77,13 @@ static class cl_pos_decompress_params		: public R_constant_setup		{	virtual void
 	jitter	=	RImplementation.Post.GetJitter();
 #endif
 
-	RCache.set_c	( C, HorzTan * (1.0f + 2.0f * jitter.x/(float)Device.dwWidth), VertTan * (1.0f + 2.0f * jitter.y/(float)Device.dwHeight), ( 2.0f * HorzTan )/(float)Device.dwWidth, ( 2.0f * VertTan ) /(float)Device.dwHeight );
+	RCache.set_c	( C, HorzTan * (1.0f + 2.0f * jitter.x/(float)HW.m_SceneWidth), VertTan * (1.0f + 2.0f * jitter.y/(float)HW.m_SceneHeight), ( 2.0f * HorzTan )/(float)HW.m_SceneWidth, ( 2.0f * VertTan ) /(float)HW.m_SceneHeight );
 
 }}	binder_pos_decompress_params;
 
 static class cl_pos_decompress_params2		: public R_constant_setup		{	virtual void setup	(R_constant* C)
 {
-	RCache.set_c	(C,(float)Device.dwWidth, (float)Device.dwHeight, 1.0f/(float)Device.dwWidth, 1.0f/(float)Device.dwHeight );
+	RCache.set_c	(C,(float)HW.m_SceneWidth, (float)HW.m_SceneHeight, 1.0f/(float)HW.m_SceneWidth, 1.0f/(float)HW.m_SceneHeight );
 
 }}	binder_pos_decompress_params2;
 
@@ -501,6 +501,10 @@ void CRender::reset_end()
 	HWOCC.occq_create			(occq_size);
 
 	Target						=	xr_new<CRenderTarget>	();
+#ifdef USE_DXR
+	Post.Reset					();
+	Rays.Reset					();
+#endif
 
 	xrRender_apply_tf			();
 

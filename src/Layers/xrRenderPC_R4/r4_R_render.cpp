@@ -152,22 +152,30 @@ void CRender::render_menu	()
 	RCache.set_Stencil				(FALSE);
 	RCache.set_ColorWriteEnable		();
 
+#ifdef USE_DXR
+	const ref_rt&	picture			= Target->rt_Window_0;
+	const ref_rt&	distortion		= Target->rt_Window_1;
+#else
+	const ref_rt&	picture			= Target->rt_Generic_0;
+	const ref_rt&	distortion		= Target->rt_Generic_1;
+#endif
+
 	// Main Render
 	{
-		Target->u_setrt(Target->rt_Generic_0,0,0,HW.pBaseZB);		// LDR RT
+		Target->u_setrt(picture,0,0,HW.pWindowZB);		// LDR RT
 		g_pGamePersistent->OnRenderPPUI_main()	;	// PP-UI
 	}
 
 	// Distort
 	{
 		FLOAT ColorRGBA[4] = {127.0f/255.0f, 127.0f/255.0f, 0.0f, 127.0f/255.0f};
-		Target->u_setrt(Target->rt_Generic_1,0,0,HW.pBaseZB);		// Now RT is a distortion mask
-		HW.pContext->ClearRenderTargetView(Target->rt_Generic_1->pRT, ColorRGBA);		
+		Target->u_setrt(distortion,0,0,HW.pWindowZB);		// Now RT is a distortion mask
+		HW.pContext->ClearRenderTargetView(distortion->pRT, ColorRGBA);		
 		g_pGamePersistent->OnRenderPPUI_PP	()	;	// PP-UI
 	}
 
 	// Actual Display
-	Target->u_setrt					( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pBaseZB);
+	Target->u_setrt					( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pWindowZB);
 	RCache.set_Shader				( Target->s_menu	);
 	RCache.set_Geometry				( Target->g_menu	);
 
@@ -203,6 +211,7 @@ void CRender::Render		()
 	float	mip_bias			= ps_r2_tf_Mipbias;
 #ifdef USE_DXR
 	if (Post.IsSmoothEnabled())	mip_bias	-= .5f;		// between the pixels there is room for more
+	mip_bias	+= log2f(float(HW.m_SceneHeight) / float(Device.dwHeight));
 #endif
 	SSManager.SetMipLODBias	(mip_bias);
 
@@ -218,7 +227,7 @@ void CRender::Render		()
 	if( !(g_pGameLevel && g_hud)
 		|| bMenu)	
 	{
-		Target->u_setrt				( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pBaseZB);
+		Target->u_setrt				( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pWindowZB);
 		return;
 	}
 

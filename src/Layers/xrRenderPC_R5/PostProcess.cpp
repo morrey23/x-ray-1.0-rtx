@@ -46,6 +46,15 @@ void CPostProcess::Destroy()
 	*this				= CPostProcess();
 }
 
+void CPostProcess::Reset()
+{
+	HW12.WaitIdle		();
+	CHECK_OR_EXIT		(CreateTargets(), "DirectX 12 could not prepare the end of the frame for this resolution, see the log.");
+	m_depth.Reset		();
+	CreateViews			();
+	m_history_frame		= u32(-1);
+}
+
 bool CPostProcess::CreatePasses()
 {
 	const struct {
@@ -62,17 +71,17 @@ bool CPostProcess::CreatePasses()
 
 bool CPostProcess::CreateTargets()
 {
-	const u32			width		= Device.dwWidth, height = Device.dwHeight;
+	const u32			width		= HW.m_SceneWidth, height = HW.m_SceneHeight;
 	const DXGI_FORMAT	color		= DXGI_FORMAT_R8G8B8A8_UNORM;		// of rt_Generic_1 and of the screen
 	if (!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, 1, m_image11, m_image) ||
 		!HW12.CreateShared(color, width, height, 1, m_bright11, m_bright) ||
 		!HW12.CreateShared(color, width, height, 1, m_distortion11, m_distortion) ||
 		!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, 1, m_position11, m_position) ||	// of rt_Position
 		!HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, 1, 1, 1, m_exposure11, m_exposure) ||
-		!HW12.CreateShared(color, width, height, 1, m_finished11, m_finished) ||
+		!HW12.CreateShared(color, Device.dwWidth, Device.dwHeight, 1, m_finished11, m_finished) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_rough) ||
-		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_history[0]) ||
-		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_history[1]) ||
+		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, Device.dwWidth, Device.dwHeight, m_history[0]) ||
+		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, Device.dwWidth, Device.dwHeight, m_history[1]) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R32_FLOAT, width, height, m_history_distance[0]) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R32_FLOAT, width, height, m_history_distance[1]) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, BLOOM_size_X, BLOOM_size_Y, m_glow) ||
@@ -171,7 +180,7 @@ Fmatrix CPostProcess::GetJittered(const Fmatrix& project) const
 {
 	const Fvector2		jitter	= GetJitter();
 	Fmatrix				shift, result;
-	shift.translate		(2.f * jitter.x / Device.dwWidth, -2.f * jitter.y / Device.dwHeight, 0.f);
+	shift.translate		(2.f * jitter.x / HW.m_SceneWidth, -2.f * jitter.y / HW.m_SceneHeight, 0.f);
 	result.mul			(shift, project);
 	return				result;
 }
@@ -192,7 +201,8 @@ void CPostProcess::CopyBright(ID3D11Texture2D* bright)
 void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture2D* distortion, ID3D11Texture2D* position, ID3D11Texture2D* screen)
 {
 	PIX_EVENT			(POST_PROCESS);
-	params.size.set		(float(Device.dwWidth), float(Device.dwHeight));
+	params.size.set		(float(HW.m_SceneWidth), float(HW.m_SceneHeight));
+	params.window.set	(float(Device.dwWidth), float(Device.dwHeight));
 	params.has_distortion	= distortion ? 1.f : 0.f;
 	GetWeights			(ps_r2_ls_bloom_kernel_g, ps_r2_ls_bloom_kernel_scale, params.weights[0], params.weights[1]);
 	GetWeights			(ps_r2_ls_bloom_kernel_g * params.size.y / params.size.x, ps_r2_ls_bloom_kernel_scale, params.weights[2], params.weights[3]);
@@ -256,9 +266,9 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 		u32						count;
 		D3D12_RESOURCE_BARRIER	barriers[3];
 	}					steps[PASSES]	= {
-		{ PASS_AIR,			Device.dwWidth, Device.dwHeight,	1, { CHW12::GetTransition(m_rough.Get(), read, write) } },
-		{ PASS_SMOOTH,		Device.dwWidth, Device.dwHeight,	3, { CHW12::GetTransition(m_rough.Get(), write, read), CHW12::GetTransition(smoothed, read, write), CHW12::GetTransition(distance, read, write) } },
-		{ PASS_BRIGHT,		BLOOM_size_X, BLOOM_size_Y,	3, { CHW12::GetTransition(glow, read, write), CHW12::GetTransition(smoothed, write, read), CHW12::GetTransition(distance, write, read) } },
+		{ PASS_AIR,			HW.m_SceneWidth, HW.m_SceneHeight,	2, { CHW12::GetTransition(m_rough.Get(), read, write), CHW12::GetTransition(distance, read, write) } },
+		{ PASS_SMOOTH,		Device.dwWidth, Device.dwHeight,	3, { CHW12::GetTransition(m_rough.Get(), write, read), CHW12::GetTransition(smoothed, read, write), CHW12::GetTransition(distance, write, read) } },
+		{ PASS_BRIGHT,		BLOOM_size_X, BLOOM_size_Y,	2, { CHW12::GetTransition(glow, read, write), CHW12::GetTransition(smoothed, write, read) } },
 		{ PASS_ADAPT,		8, 8,						2, { CHW12::GetTransition(glow, write, read), CHW12::GetTransition(m_luminance.Get(), read, write) } },
 		{ PASS_ADAPT_LAST,	1, 1,						1, { CHW12::GetTransition(m_luminance.Get(), write, read) } },
 		{ PASS_BLUR,		BLOOM_size_X, BLOOM_size_Y,	1, { CHW12::GetTransition(between, read, write) } },

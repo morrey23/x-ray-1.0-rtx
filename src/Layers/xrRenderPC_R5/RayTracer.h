@@ -18,6 +18,7 @@ public:
 
 	void					Create				();
 	void					Destroy				();
+	void					Reset				();
 
 	// The level's geometry: the loader hands over the buffers of level.geom, then Load builds the scene of them.
 	void					AddVertices			(const void* data, u32 size);

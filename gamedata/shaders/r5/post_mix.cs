@@ -21,10 +21,10 @@ float3 get_sharp(float2 place)
 	const float gathered	= saturate((found.a - 1) / 8);	// out of many frames: only that took something away
 	if (sharpness * gathered <= 0)
 		return c;
-	const float3 a	= image.SampleLevel(linear_clamp, place - float2(1, 0) / size, 0).rgb;
-	const float3 b	= image.SampleLevel(linear_clamp, place + float2(1, 0) / size, 0).rgb;
-	const float3 d	= image.SampleLevel(linear_clamp, place - float2(0, 1) / size, 0).rgb;
-	const float3 e	= image.SampleLevel(linear_clamp, place + float2(0, 1) / size, 0).rgb;
+	const float3 a	= image.SampleLevel(linear_clamp, place - float2(1, 0) / window, 0).rgb;
+	const float3 b	= image.SampleLevel(linear_clamp, place + float2(1, 0) / window, 0).rgb;
+	const float3 d	= image.SampleLevel(linear_clamp, place - float2(0, 1) / window, 0).rgb;
+	const float3 e	= image.SampleLevel(linear_clamp, place + float2(0, 1) / window, 0).rgb;
 	const float3 low	= min(c, min(min(a, b), min(d, e)));
 	const float3 high	= max(c, max(max(a, b), max(d, e)));
 	const float3 room	= sqrt(saturate(min(low, 1 - high) / max(high, 0.001)));
@@ -36,7 +36,7 @@ float3 get_focused(float2 place)
 {
 	const float3 sharp	= get_sharp(place);
 	const float2 scale	= 0.5 / float2(1024, 768) * focus_kernel * get_blur(position.SampleLevel(point_clamp, place, 0).z);
-	if (all(scale * size < 0.5))	// every sample would fall into the same pixel
+	if (all(scale * window < 0.5))	// every sample would fall into the same pixel
 		return sharp;
 
 	static const float2 disk[12]	= {
@@ -83,9 +83,9 @@ float3 get_picture(float2 place)
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID)
 {
-	if (any(id.xy >= uint2(size)))
+	if (any(id.xy >= uint2(window)))
 		return;
-	const float2 part	= id.xy / size;		// of the frame
+	const float2 part	= id.xy / window;		// of the frame
 	float3 picture		= get_picture(first_place.xy + part * first_place.zw);
 	if (is_double > 0)
 		picture	= (picture + get_picture(second_place.xy + part * second_place.zw)) * 0.5;

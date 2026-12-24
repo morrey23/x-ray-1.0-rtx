@@ -2,8 +2,8 @@
 
 #include "HW12.h"
 
-// The end of the frame on HW12: it is made smooth out of the last ones, then come the glow of what is bright, the exposure, and
-// the finished picture for the screen.
+// The end of the frame on HW12: out of the last ones it is made smooth and as big as the window, then come the glow of what is
+// bright, the exposure, and the finished picture for the screen.
 class CPostProcess
 {
 public:
@@ -38,12 +38,16 @@ public:
 		float					unused;
 		Fvector					eye_previous;
 		u32						has_air;
+		Fvector2				window;
+		Fvector2				unused2;
 	};
 
 							CPostProcess		();
 
 	void					Create				();
 	void					Destroy				();
+	// The window has another size, or the scene.
+	void					Reset				();
 
 	// In every frame the scene is drawn shifted by another part of a pixel, and the frames together show what lies between the
 	// pixels. Whatever is drawn while a CJitter lives is shifted, by the viewport: no matrix of the game knows of it.
