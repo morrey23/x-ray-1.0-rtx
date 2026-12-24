@@ -159,6 +159,12 @@ bool CPostProcess::IsSmoothEnabled() const
 }
 
 // Halton's points: any few of them one after another lie evenly over the pixel. Never as far as half of it, there the next one begins.
+float CPostProcess::GetMipBias() const
+{
+	// between the pixels there is room for more
+	return				ps_r2_tf_Mipbias - (IsSmoothEnabled() ? .5f : 0.f) + log2f(float(HW.m_SceneHeight) / float(Device.dwHeight));
+}
+
 Fvector2 CPostProcess::GetJitter() const
 {
 	Fvector2			jitter	= { 0.f, 0.f };
@@ -241,6 +247,7 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 		HW12.EndPass	();
 		return;
 	}
+	RImplementation.Forward.Render	(m_image.Get(), distortion ? m_distortion.Get() : NULL, m_position.Get(), depth);
 
 	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON;
 	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;

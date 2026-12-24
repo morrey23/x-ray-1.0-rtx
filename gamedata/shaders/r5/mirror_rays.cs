@@ -1,10 +1,12 @@
 // DX12: what is seen in a surface that shines. One ray from every such pixel to where the eye looks after the reflection.
 // The share in alpha: up to 1 of a surface that shines or of water; from 1 to 2 of a puddle, 2 is all puddle.
 #include "r5\found.h"
+#include "r5\tone.h"
 
 static const float	SHINES_FROM	= 0.12;	// gloss: below the surface is dull and keeps the reflection of the sky from its shader
 static const float	SHINES_ALL	= 0.25;	// above all that is seen in it comes from the rays
 static const float	BRIGHTEST	= 6;
+static const uint	TRACED		= 1;		// in layer: r5_mirror_rays. Without the rays the water shows the sky, and nothing else shines
 
 // How much of a puddle stands there: on even ground, in its hollows, and under the open sky.
 float get_puddle(shining s)
@@ -72,14 +74,13 @@ float3 get_flames(float3 origin, float3 way, float reach)
 	return light;
 }
 
-// The sky comes into the picture as it is, but what is seen in a mirror is still pressed under white there, as combine.cs does it: this
+// The sky comes into the picture as it is, but what is seen in a mirror is still pressed under white there, by get_pressed: this
 // takes it back beforehand, or the sky would be darker and greyer in the water than above it.
 float3 get_mirrored_view(float3 way)
 {
-	static const float WHITE	= 1.7 * 1.7;
 	const float eyes	= max(exposure[uint2(0, 0)], 0.001);
 	const float3 wanted	= min(get_view(way) * eyes, 1.5);
-	return (sqrt((1 - wanted) * (1 - wanted) + 4 * wanted / WHITE) - (1 - wanted)) * WHITE * 0.5 / eyes;
+	return get_unpressed(wanted) / eyes;
 }
 
 [RootSignature(ROOT)]
@@ -107,7 +108,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		s.gloss		= 1;
 		share		= 1 + puddle;
 	}
-	if (share <= 0)
+	if (share <= 0 || !((layer & TRACED) || s.is_water))
 		return;
 
 	const float3 look	= normalize(s.position - eye);
@@ -122,7 +123,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	place first;
 	const float3 origin	= get_origin(s.position, s.flat);
 	float distance		= FAR;
-	if (find(origin, way, 0, first))
+	if ((layer & TRACED) && find(origin, way, 0, first))
 	{
 		distance	= length(first.position - s.position);
 		light	= sqrt(get_light(first) + get_around(first, 4)) * first.albedo;
@@ -132,7 +133,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	}
 	else
 		light	= get_mirrored_view(way);
-	if (share > 1 || s.is_water)	// on what is only smooth they shine already, from lamp_rays
+	if ((layer & TRACED) && (share > 1 || s.is_water))	// on what is only smooth they shine already, from lamp_rays
 		light	+= get_flames(origin, way, distance);
 	mirror_out[id.xy]	= float4(min(light, BRIGHTEST), share);
 }

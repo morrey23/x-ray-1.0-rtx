@@ -192,9 +192,11 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Forward.h" />
     <ClInclude Include="HW12.h" />
     <ClInclude Include="PostProcess.h" />
     <ClInclude Include="RayTracer.h" />
+    <ClInclude Include="TextureFile.h" />
     <ClInclude Include="..\..\Include\xrRender\ApplicationRender.h" />
     <ClInclude Include="..\..\Include\xrRender\ConsoleRender.h" />
     <ClInclude Include="..\..\Include\xrRender\DebugRender.h" />
@@ -372,10 +374,12 @@
     <ClInclude Include="..\xrRenderPC_R4\stdafx.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Forward.cpp" />
     <ClCompile Include="HW12.cpp" />
     <ClCompile Include="PostProcess.cpp" />
     <ClCompile Include="r5_rendertarget_phase_post.cpp" />
     <ClCompile Include="RayTracer.cpp" />
+    <ClCompile Include="TextureFile.cpp" />
     <ClCompile Include="..\..\xrEngine\ai_script_lua_debug.cpp" />
     <ClCompile Include="..\..\xrEngine\ai_script_lua_extension.cpp" />
     <ClCompile Include="..\xrRenderDX10\Blender_Recorder_R3.cpp" />

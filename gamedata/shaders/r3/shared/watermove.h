@@ -1,7 +1,9 @@
 #ifndef _WATERMOVE_H
 #define _WATERMOVE_H
 
+#ifndef ROOT		// the shaders of R5 have it in a buffer of their own, forward.h
 uniform float4	water_wind;		// where it blows to along x and z, how hard from 0 to 1, seconds
+#endif
 
 float4	watermove	(float4 P)	{
 	float3 	wave1	= float3(0.11f,0.13f,0.07f)*W_POSITION_SHIFT_SPEED	;

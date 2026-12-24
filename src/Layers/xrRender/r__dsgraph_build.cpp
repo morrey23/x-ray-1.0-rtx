@@ -52,6 +52,11 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 	float SSA				=	CalcSSA		(distSQ,Center,pVisual);
 	if (SSA<=r_ssaDISCARD)		return;
 
+#ifdef USE_DXR
+	if (pVisual->Type==MT_PARTICLE_EFFECT && RI.phase==CRender::PHASE_NORMAL && pmask[1] && RI.Forward.AddParticles(*(PS::CParticleEffect*)pVisual,distSQ))
+		return;
+#endif
+
 	// Distortive geometry should be marked and R2 special-cases it
 	// a) Allow to optimize RT order
 	// b) Should be rendered to special distort buffer in another pass
@@ -208,6 +213,11 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 	float distSQ;
 	float SSA					=	CalcSSA		(distSQ,pVisual->vis.sphere.P,pVisual);
 	if (SSA<=r_ssaDISCARD)		return;
+
+#ifdef USE_DXR
+	if (RI.phase==CRender::PHASE_NORMAL && pmask[1] && RI.Forward.AddWater(pVisual,distSQ))
+		return;
+#endif
 
 	// Distortive geometry should be marked and R2 special-cases it
 	// a) Allow to optimize RT order

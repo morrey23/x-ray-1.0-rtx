@@ -119,6 +119,10 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float brings	= hands == 9 ? 1 : saturate(weights);	// in a bigger window there is not in every frame something new for every pixel
 	mean	/= 9;
 
+	// what the scene shows here in this frame alone: rather soft than in steps
+	const bool is_bigger	= any(window > size) && !hands;
+	const float3 alone	= is_bigger ? to_ycocg(get_between(rough, (at + jitter) / size, size).rgb) : now;
+
 	const float2 way	= get_way(front, nearest);
 	const float2 place	= at / size - way;
 	float frames	= 1;
@@ -133,6 +137,15 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float3 kept	= mean + (old - mean) / outside;
 		frames	= min(before.a + brings, nearest < HUD ? HUD_FRAMES : MAX_FRAMES);
 		now		= lerp(kept, now, brings / frames);
+		// a man who moves: the old picture does not fit any more, and new points of the scene fall only into some of the pixels
+		if (is_bigger)
+		{
+			const float doubt	= smoothstep(1.5, 3, outside);
+			now		= lerp(now, alone, doubt * 0.6);
+			frames	= lerp(frames, 1, doubt);
+		}
 	}
+	else
+		now		= alone;
 	history_out[id.xy]	= float4(max(from_ycocg(now), 0), frames);
 }

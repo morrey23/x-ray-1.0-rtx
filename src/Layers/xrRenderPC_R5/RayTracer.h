@@ -35,15 +35,17 @@ public:
 	// The light that comes from the sky and from what the sun and the lamps light, for Combine.
 	void					RenderBounce		();
 
-	// What is seen in the surfaces that shine, for Combine and, in $user$ray_mirror, for the water that DX11 draws.
+	// What is seen in the surfaces that shine, for Combine and for CForward: the water.
 	void					RenderMirror		();
 
 	// The light that hangs in the air. It stays on HW12: a small picture for even frames and one for odd ones, if there is any in this one.
 	void					RenderAir			();
 	bool					HasAir				() const;
 	ID3D12Resource*			GetAir				(u32 frame) const	{ return m_air_history[frame % 2].Get(); }
+	ID3D12Resource*			GetMirror			() const	{ return m_mirror.Get(); }
+	ID3D12Resource*			GetSmoke			() const	{ return m_smoke.Get(); }
 
-	// How much light comes to the smoke and to all that flies there, in $user$ray_smoke for the particles that DX11 draws.
+	// How much light comes to the smoke and to all that flies there, for CForward.
 	void					RenderSmoke			();
 
 	// The light and the colours of the surfaces come together, with the fog and the sky, in rt_Generic_0 and 1.
@@ -127,6 +129,7 @@ private:
 		xr_vector<u8>			pixels;		// none if it is all solid
 	};
 	struct SLoading;							// what is needed only while the scene is being built
+	struct STriangles;							// where a visual has them in the level's geometry
 
 	// What the GPU may still be reading while the CPU prepares the next frame.
 	struct SFrame
@@ -171,6 +174,7 @@ private:
 	bool					CreatePasses		();
 	bool					CreateTargets		();
 	bool					AddBuffer			(xr_vector<SBuffer>& buffers, const void* data, u32 size);
+	bool					FindTriangles		(const dxRender_Visual* visual, STriangles& triangles) const;
 	bool					GetMesh				(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
 	bool					GetMesh				(const CDetail& grass, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
 	u32						GetColor			(const dxRender_Visual* visual, resources& temporary);
@@ -194,7 +198,6 @@ private:
 	void					EndPass				();
 	void					FillRays			(SRays& rays) const;
 	void					Trace				(const SRays& rays, u32 pass, u32 last_filter);	// pass and the one after it
-	void					DrawWater			();
 	void					CopySurfaces		();
 
 	SFrame								m_frames		[CHW12::FRAMES];
@@ -250,8 +253,6 @@ private:
 	xr_map<shared_str, u32>				m_sky_indices;
 	resources							m_skies;
 	xr_vector<Fvector>					m_horizons;				// what they look like on the average just over it
-	xr_vector<dxRender_Visual*>			m_waters;
-	ref_shader							m_water_shader;
 
 	// the models
 	xr_map<ID3DVertexBuffer*, SModel>	m_models;
@@ -282,9 +283,6 @@ private:
 	ComPtr<ID3D12Resource>				m_bright;				// rt_Generic_1
 	ComPtr<ID3D11UnorderedAccessView>	m_depth11;
 	ComPtr<ID3D11UnorderedAccessView>	m_surface11;
-	ComPtr<ID3D11RenderTargetView>		m_water11;
-	ComPtr<ID3D11RenderTargetView>		m_mirror11;
-	ComPtr<ID3D11RenderTargetView>		m_smoke11;
 	ComPtr<ID3D11Texture2D>				m_albedo11;
 	ComPtr<ID3D11Texture2D>				m_position11;
 	ComPtr<ID3D11Texture2D>				m_light11;
@@ -292,8 +290,6 @@ private:
 	ComPtr<ID3D11Texture2D>				m_bright11;
 	ComPtr<ID3D11ComputeShader>			m_copy_surfaces;
 	ComPtr<ID3D11Buffer>				m_copy_params;
-	ref_texture							m_mirror_texture;
-	ref_texture							m_smoke_texture;
 	u32									m_width;
 	u32									m_height;
 	u32									m_scene_frame;		// Device.dwFrame that the scene was built for

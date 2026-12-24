@@ -1,0 +1,74 @@
+#include "stdafx.h"
+#include "TextureFile.h"
+
+void fix_texture_name(LPSTR fn);
+
+CTextureFile::CTextureFile()
+{
+	count				= 0;
+	m_reader			= NULL;
+}
+
+CTextureFile::~CTextureFile()
+{
+	if (m_reader)
+		FS.r_close		(m_reader);
+}
+
+bool CTextureFile::Open(const shared_str& name, u32 max_size)
+{
+	VERIFY				(!m_reader);
+	string_path			path, file_name;
+	strcpy_s			(file_name, *name);
+	fix_texture_name	(file_name);
+	if (!FS.exist(path, "$game_textures$", file_name, ".dds") && !FS.exist(path, "$level$", file_name, ".dds"))
+		return			false;
+	m_reader			= FS.r_open(path);
+	const u8*			data		= (const u8*)m_reader->pointer();
+	const size_t		size		= m_reader->length();
+	DirectX::TexMetadata	about;
+	if (FAILED(DirectX::GetMetadataFromDDSMemory(data, size, DirectX::DDS_FLAGS_NONE, about)) || about.arraySize != 1 || about.mipLevels > 16)
+		return			false;
+
+	if (DirectX::IsCompressed(about.format)) {
+		// as it lies in the file, from the smallest level at its end to the first one that is small enough
+		size_t			end			= size;
+		for (int i = int(about.mipLevels) - 1; i >= 0; --i) {
+			DirectX::Image	level	= {};
+			level.width		= _max(size_t(1), about.width >> i);
+			level.height	= _max(size_t(1), about.height >> i);
+			level.format	= about.format;
+			if (FAILED(DirectX::ComputePitch(level.format, level.width, level.height, level.rowPitch, level.slicePitch)) || level.slicePitch > end)
+				return		false;
+			end				-= level.slicePitch;
+			level.pixels	= const_cast<u8*>(data + end);
+			const bool	whole	= level.width % 4 == 0 && level.height % 4 == 0;	// the first level must be, the GPU wants it so
+			if (count && (!whole || level.width > max_size || level.height > max_size))
+				break;
+			if (!whole)
+				continue;
+			for (u32 k = count++; k; --k)
+				levels[k]	= levels[k - 1];
+			levels[0]		= level;
+		}
+		return			count > 0;
+	}
+
+	if (FAILED(DirectX::LoadFromDDSMemory(data, size, DirectX::DDS_FLAGS_NONE, NULL, m_plain)))
+		return			false;
+	for (size_t i = 0; i < about.mipLevels; ++i) {
+		const DirectX::Image&	level	= *m_plain.GetImage(i, 0, 0);
+		if (i + 1 == about.mipLevels || (level.width <= max_size && level.height <= max_size))
+			levels[count++]	= level;
+	}
+	return				true;
+}
+
+HRESULT CTextureFile::Unpack(const DirectX::Image& image, DirectX::ScratchImage& plain)
+{
+	return				DirectX::IsCompressed(image.format)
+		? DirectX::Decompress(image, DXGI_FORMAT_R8G8B8A8_UNORM, plain)
+		: image.format == DXGI_FORMAT_R8G8B8A8_UNORM
+			? plain.InitializeFromImage(image)
+			: DirectX::Convert(image, DXGI_FORMAT_R8G8B8A8_UNORM, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, plain);
+}

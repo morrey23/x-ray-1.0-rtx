@@ -86,6 +86,7 @@ void CRender::level_Load(IReader* fs)
 		g_pGamePersistent->LoadTitle("st_loading_details");
 		Details->Load				();
 #ifdef USE_DXR
+		Forward.Load				();
 		Rays.Load					();
 #endif
 	}
@@ -124,6 +125,7 @@ void CRender::level_Unload()
 	HOM.Unload				();
 #ifdef USE_DXR
 	Rays.Unload				();
+	Forward.Unload			();
 #endif
 
 	//*** Details

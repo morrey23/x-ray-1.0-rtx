@@ -1,0 +1,37 @@
+// DX12: smoke, dust, fire, sparks. DISTORT: hot air and anomalies, they only bend what is behind them.
+#include "r5\forward.h"
+#include "r5\smoke.h"
+#include "r5\tone.h"
+
+float get_contrast(float x)		// Contrast(x, 2) of common_functions.h
+{
+	const float side	= saturate(2 * (x > 0.5 ? 1 - x : x));
+	const float y		= 0.5 * side * side;
+	return x > 0.5 ? 1 - y : y;
+}
+
+float4 main(particle_point p, bool is_front : SV_IsFrontFace) : SV_Target
+{
+#ifdef DISTORT
+	const float4 texel	= textures[base].Sample(linear_clamp, p.place);		// a sharper one would bend more
+#else
+	const float4 texel	= get_texel(base, smooth_clamp, p.place);
+#endif
+	if (is_covered(p.position) || (mode & (is_front ? NO_FRONT : NO_BACK)))
+		discard;
+#ifdef DISTORT
+	return float4(texel.rgb, texel.a * dot(p.color.rgb, 0.33));
+#else
+	float4 color	= p.color * texel;
+	if (mode & LIT)
+	{
+		const float4 light	= get_smoke(smoke, linear_clamp, p.position.xy / size, p.position.w);
+		color.rgb	= lerp(color.rgb, get_pressed(color.rgb * light.rgb), light.a);
+	}
+	// it fades where it touches something. What reaches before a thing in the hands stays
+	const float room	= get_room(p.position, p.distance) - 0.1;
+	color	*= room < -0.2 ? 1 : get_contrast(saturate(room * 1.3));
+	clip(color.a - 0.01 / 255);
+	return color;
+#endif
+}

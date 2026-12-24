@@ -270,9 +270,9 @@ IC void FillSprite	(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, const
 }
 
 extern ENGINE_API float		psHUD_FOV;
-void CParticleEffect::Render(float )
+u32 CParticleEffect::FillSprites(FVF::LIT* pv)
 {
-	u32			dwOffset,dwCount;
+	FVF::LIT* pv_start	= pv;
 	// Get a pointer to the particles in gp memory
     PAPI::Particle* particles;
     u32 			p_cnt;
@@ -280,9 +280,6 @@ void CParticleEffect::Render(float )
 
 	if(p_cnt>0){
 		if (m_Def&&m_Def->m_Flags.is(CPEDef::dfSprite)){
-			FVF::LIT* pv_start	= (FVF::LIT*)RCache.Vertex.Lock(p_cnt*4*4,geom->vb_stride,dwOffset);
-			FVF::LIT* pv		= pv_start;
-
 			// the flames and the smoke of a campfire go with the wind, the higher, the farther
 			const bool			bDrifts	= !GetHudMode() && strstr(*m_Def->m_Name,"campfire");
 			const Fvector&		origin	= m_RT_Flags.is(flRT_XFORM)?m_XFORM.c:m_InitialPosition;
@@ -354,7 +351,20 @@ void CParticleEffect::Render(float )
 					for (int k=-4; k<0; k++)
 						pv[k].p.add	(g_pGamePersistent->Environment().eff_Wind->GetDrift(origin,pv[k].p.y-origin.y));
 			}
-			dwCount 			= u32(pv-pv_start);
+		}
+	}
+	return	u32(pv-pv_start);
+}
+
+void CParticleEffect::Render(float )
+{
+	u32			dwOffset,dwCount;
+	const u32	p_cnt	= ParticlesCount();
+
+	if(p_cnt>0){
+		if (m_Def&&m_Def->m_Flags.is(CPEDef::dfSprite)){
+			FVF::LIT* pv		= (FVF::LIT*)RCache.Vertex.Lock(p_cnt*4*4,geom->vb_stride,dwOffset);
+			dwCount 			= FillSprites(pv);
 			RCache.Vertex.Unlock(dwCount,geom->vb_stride);
 			if (dwCount)    
 			{

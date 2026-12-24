@@ -21,8 +21,6 @@ function normal                (shader, t_base, t_second, t_detail)
 	shader:dx10texture	("s_nmap",		tex_nmap)
 	shader:dx10texture	("s_env0",		tex_env0)
 	shader:dx10texture	("s_env1",		tex_env1)
-	shader:dx10texture	("s_ray_mirror",	"$user$ray_mirror")
-	shader:dx10texture	("s_tonemap",	"$user$tonemap")
 
 	shader:dx10sampler	("smp_base")
 	shader:dx10sampler	("smp_rtlinear")

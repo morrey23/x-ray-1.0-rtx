@@ -1,19 +1,8 @@
 // DX12: lays the light in the air over the frame, before anything else is done to it.
 #include "r5\post.h"
+#include "r5\tone.h"
 
-static const float	WHITE	= 1.7 * 1.7;	// fWhiteIntensitySQR of tonemap() in common_functions.h
 static const float	BRIGHTEST	= 8;		// a single pixel with more would shine on in the frames that follow
-
-float3 from_screen(float3 y)
-{
-	const float3 a	= 1 - y;
-	return WHITE * 0.5 * (sqrt(a * a + 4 * y / WHITE) - a);
-}
-
-float3 to_screen(float3 x)
-{
-	return x * (1 + x / WHITE) / (1 + x);
-}
 
 // Out of the nearest pixels of the small picture, those that look as far as this one: a leaf and the sky behind it are not in the
 // same air.
@@ -48,7 +37,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	const uint2 from	= is_smooth ? min(id.xy, uint2(size) - 2) : id.xy;
 	float3 color	= min(drawn[from].rgb, BRIGHTEST);
 	if (has_air)
-		color	= to_screen(from_screen(color) + get_air(from) * exposure[uint2(0, 0)]);
+		color	= get_pressed(get_unpressed(color) + get_air(from) * exposure[uint2(0, 0)]);
 	rough_out[id.xy]	= float4(color, 1);
 	history_distance_out[id.xy]	= length(get_world(id.xy, depth[id.xy]) - eye);
 }

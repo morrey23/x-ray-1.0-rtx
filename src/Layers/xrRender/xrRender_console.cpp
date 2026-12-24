@@ -315,8 +315,8 @@ class CCC_RaysTime : public IConsole_Command
 public:
 	CCC_RaysTime(LPCSTR N) : IConsole_Command(N)  { bEmptyArgsHandled = TRUE; };
 	virtual void Execute(LPCSTR args) {
-		const float scene = HW12.GetTime(CHW12::TIME_SCENE), sun = HW12.GetTime(CHW12::TIME_SUN), lights = HW12.GetTime(CHW12::TIME_LIGHTS), bounce = HW12.GetTime(CHW12::TIME_BOUNCE), mirror = HW12.GetTime(CHW12::TIME_MIRROR), air = HW12.GetTime(CHW12::TIME_AIR), smoke = HW12.GetTime(CHW12::TIME_SMOKE), combine = HW12.GetTime(CHW12::TIME_COMBINE), post = HW12.GetTime(CHW12::TIME_POST);
-		Msg("- rays: %.2f ms of the GPU per frame: scene %.2f, sun %.2f, lamps %.2f, bounce %.2f, mirror %.2f, air %.2f, smoke %.2f; sum %.2f, end of the frame %.2f", scene + sun + lights + bounce + mirror + air + smoke, scene, sun, lights, bounce, mirror, air, smoke, combine, post);
+		const float scene = HW12.GetTime(CHW12::TIME_SCENE), sun = HW12.GetTime(CHW12::TIME_SUN), lights = HW12.GetTime(CHW12::TIME_LIGHTS), bounce = HW12.GetTime(CHW12::TIME_BOUNCE), mirror = HW12.GetTime(CHW12::TIME_MIRROR), air = HW12.GetTime(CHW12::TIME_AIR), smoke = HW12.GetTime(CHW12::TIME_SMOKE), combine = HW12.GetTime(CHW12::TIME_COMBINE), forward = HW12.GetTime(CHW12::TIME_FORWARD), post = HW12.GetTime(CHW12::TIME_POST);
+		Msg("- rays: %.2f ms of the GPU per frame: scene %.2f, sun %.2f, lamps %.2f, bounce %.2f, mirror %.2f, air %.2f, smoke %.2f; sum %.2f, water and particles %.2f, end of the frame %.2f", scene + sun + lights + bounce + mirror + air + smoke, scene, sun, lights, bounce, mirror, air, smoke, combine, forward, post);
 	}
 };
 

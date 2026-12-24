@@ -26,7 +26,6 @@ TextureCube	s_env0;
 TextureCube	s_env1;
 
 Texture2D	s_leaves;
-Texture2D<float4>	s_ray_mirror;	// what the rays of R5 see in the water, alpha is 0 if there are none
 
 #if defined(USE_SOFT_WATER) && defined(NEED_SOFT_WATER)
 float3	water_intensity;
@@ -60,14 +59,6 @@ float4 main( vf I ) : SV_Target
 	float3	env1	= s_env1.Sample( smp_rtlinear, vreflect);
 	float3	env	= lerp (env0,env1,L_ambient.w);
 			env	*= env*2;
-
-	// with the rays the reflection comes at the end, over what is seen through the water
-	float4	ray	= s_ray_mirror.Load( int3( I.hpos.xy, 0 ) );
-			env	*= 1 - ray.a;
-	float4	ray_low4, ray_high4;
-			tonemap	( ray_low4, ray_high4, ray.rgb, s_tonemap.Load( int3(0,0,0) ).x );
-	float3	ray_low	= ray_low4.rgb;
-	float	ray_share	= ray.a*calc_fresnel( v2point, Nw );
 
 	float	fresnel	= saturate (dot(vreflect,v2point));
 	float	power	= pow(fresnel,9);
@@ -111,12 +102,6 @@ float4 main( vf I ) : SV_Target
 
 	alpha 		= max (fog, alpha);
 
-	//	Reflection; at the very shore the water is too thin to be seen
-	ray_share	*= saturate( waterDepth*8 );
-	float	covered	= alpha + ray_share*(1 - alpha);
-	final		= (final*alpha*(1 - ray_share) + ray_low*ray_share)/max( covered, 0.001h );
-	alpha		= covered;
-
 	//	Leaves
 	half4	leaves	= s_leaves.Sample( smp_base, I.tbase);
 			leaves.rgb *= water_intensity.r;
@@ -138,7 +123,6 @@ float4 main( vf I ) : SV_Target
 #else	//	NEED_SOFT_WATER
 
 //	return  float4   (final, 1 )                ;
-	final		= lerp( final, ray_low, ray_share*(1 - base.a) );
 	//	Fogging
 	final 		= lerp(fog_color, final, I.fog);
 	return  float4   (final, I.fog*I.fog )      ;

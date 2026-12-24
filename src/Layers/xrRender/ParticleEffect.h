@@ -50,6 +50,7 @@ namespace PS
 
 		u32					RenderTO			();
 		virtual void		Render				(float LOD);
+		u32					FillSprites			(FVF::LIT* pv);		// four corners for each of ParticlesCount, how many were filled
 		virtual void		Copy				(dxRender_Visual* pFrom);
 
 		virtual void 		OnDeviceCreate		();

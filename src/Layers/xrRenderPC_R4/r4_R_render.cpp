@@ -208,12 +208,11 @@ void CRender::Render		()
 
 	rmNormal();
 
-	float	mip_bias			= ps_r2_tf_Mipbias;
 #ifdef USE_DXR
-	if (Post.IsSmoothEnabled())	mip_bias	-= .5f;		// between the pixels there is room for more
-	mip_bias	+= log2f(float(HW.m_SceneHeight) / float(Device.dwHeight));
+	SSManager.SetMipLODBias	(Post.GetMipBias());
+#else
+	SSManager.SetMipLODBias	(ps_r2_tf_Mipbias);
 #endif
-	SSManager.SetMipLODBias	(mip_bias);
 
 	bool	_menu_pp		= g_pGamePersistent?g_pGamePersistent->OnRenderPPUI_query():false;
 	if (_menu_pp)			{

@@ -26,7 +26,7 @@ public:
 	typedef xr_vector<ComPtr<ID3D12Resource> >	resources;
 
 	enum					{ FRAMES = 3 };		// that the GPU may be busy with
-	enum ETime				{ TIME_SCENE, TIME_SUN, TIME_LIGHTS, TIME_BOUNCE, TIME_MIRROR, TIME_AIR, TIME_SMOKE, TIME_COMBINE, TIME_POST, TIMES };
+	enum ETime				{ TIME_SCENE, TIME_SUN, TIME_LIGHTS, TIME_BOUNCE, TIME_MIRROR, TIME_AIR, TIME_SMOKE, TIME_COMBINE, TIME_FORWARD, TIME_POST, TIMES };
 
 							CHW12				();
 
@@ -47,6 +47,12 @@ public:
 	// A pass by the compute shader name.cs of gamedata\shaders\r5; if it comes in variants, the word tells which. The root signature
 	// is taken from it unless there is one already.
 	bool					CreatePass			(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass);
+	// One that draws triangles into a picture of this format, by name.vs and name.ps. The first of them fetches the corners itself, and
+	// there is no depth buffer: the second one has to compare.
+	bool					CreatePass			(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass);
+	// The triangles go there from now on, all over it. It has to be in the state of a target.
+	void					SetTarget			(ID3D12Resource* target);
+	void					ClearTarget			();		// the last one, to 0
 
 	// Which of FRAMES this one is, and what has to live until the GPU is done with it.
 	u32						GetFrame			() const	{ return m_frame % FRAMES; }
@@ -58,7 +64,7 @@ public:
 	bool					CreateCopy			(const void* data, u64 size, resources& temporary, ComPtr<ID3D12Resource>& buffer);
 	// The images are the levels of one texture, or with layers, its layers. They may lie in a file, nothing of them is kept.
 	bool					CreateTexture		(const DirectX::Image* images, u32 count, u32 layers, resources& temporary, ComPtr<ID3D12Resource>& texture);
-	// One that only DX12 sees, for its shaders to write.
+	// One that only DX12 sees, for its shaders to write and for triangles.
 	bool					CreateTarget		(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D12Resource>& texture);
 	// One that both devices see. Between the passes DX12 has to leave it in the common state.
 	bool					CreateShared		(DXGI_FORMAT format, u32 width, u32 height, u32 layers, ComPtr<ID3D11Texture2D>& texture11, ComPtr<ID3D12Resource>& texture);
@@ -78,7 +84,7 @@ public:
 	ComPtr<ID3D12GraphicsCommandList4>	pList;
 
 private:
-	enum					{ MAX_SPANS = 9 };	// of time measured in a frame
+	enum					{ MAX_SPANS = 11 };	// of time measured in a frame
 
 	struct SFrame
 	{
@@ -89,6 +95,7 @@ private:
 		u32						span_count;
 	};
 
+	bool					LoadShader			(LPCSTR name, LPCSTR extension, LPCSTR variant, ComPtr<ID3DBlob>& code);
 	void					ReadTime			();
 
 	ComPtr<ID3D12CommandQueue>			m_queue;
@@ -100,6 +107,7 @@ private:
 	ComPtr<ID3D11Fence>					m_fence11;
 	u64									m_fence_value;
 	ComPtr<ID3D11DeviceContext4>		m_context11;
+	ComPtr<ID3D12DescriptorHeap>		m_target;		// what SetTarget needs for a moment
 	ComPtr<ID3D12QueryHeap>				m_times;
 	ComPtr<ID3D12Resource>				m_times_read;
 	float								m_time			[TIMES];

@@ -54,6 +54,9 @@ bool CHW12::CreateDevice()
 
 	pDevice				= device;
 
+	const D3D12_DESCRIPTOR_HEAP_DESC	target = { D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1 };
+	CHECK_DX12			(pDevice->CreateDescriptorHeap(&target, IID_PPV_ARGS(&m_target)));
+
 	// two moments for every span, the start and the end
 	D3D12_QUERY_HEAP_DESC	times = { D3D12_QUERY_HEAP_TYPE_TIMESTAMP, FRAMES * MAX_SPANS * 2 };
 	CHECK_DX12			(pDevice->CreateQueryHeap(&times, IID_PPV_ARGS(&m_times)));
@@ -69,6 +72,7 @@ void CHW12::DestroyDevice()
 	if (pDevice)
 		WaitIdle		();
 	m_compiler.Reset	();
+	m_target.Reset		();
 	m_times_read.Reset	();
 	m_times.Reset		();
 	m_context11.Reset	();
@@ -160,24 +164,32 @@ HRESULT CHW12::CompileShader(ID3DBlob* text, LPCSTR entry, LPCSTR target, ID3DBl
 	return				result;
 }
 
-bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
+bool CHW12::LoadShader(LPCSTR name, LPCSTR extension, LPCSTR variant, ComPtr<ID3DBlob>& code)
 {
 	string_path			path, file_name;
-	sprintf_s			(path, "r5\\%s.cs", name);
+	sprintf_s			(path, "r5\\%s.%s", name, extension);
 	IReader*			text		= FS.r_open("$game_shaders$", path);
 	if (!text) {
 		Msg				("! DX12: no shader %s", path);
 		return			false;
 	}
-	sprintf_s			(path, SHADERS_CACHE "%s.cs\\%s", name, variant ? variant : "main");
+	sprintf_s			(path, SHADERS_CACHE "%s.%s\\%s", name, extension, variant ? variant : "main");
 	FS.update_path		(file_name, "$app_data_root$", path);
 
+	string16			target;
+	sprintf_s			(target, "%s_6_5", extension);
 	const D3D_SHADER_MACRO	defines[]	= { { variant, "1" }, { NULL, NULL } };
-	ComPtr<ID3DBlob>	code;
-	const HRESULT		loaded		= RImplementation.shader_load(file_name, (LPCSTR)text->pointer(), text->length(), defines, "main", "cs_6_5", 0, &code);
+	const HRESULT		loaded		= RImplementation.shader_load(file_name, (LPCSTR)text->pointer(), text->length(), defines, "main", target, 0, &code);
 	FS.r_close			(text);
 	CHECK_DX12			(loaded);
+	return				true;
+}
 
+bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
+{
+	ComPtr<ID3DBlob>	code;
+	if (!LoadShader(name, "cs", variant, code))
+		return			false;
 	if (!root)
 		CHECK_DX12		(pDevice->CreateRootSignature(0, code->GetBufferPointer(), code->GetBufferSize(), IID_PPV_ARGS(&root)));
 	D3D12_COMPUTE_PIPELINE_STATE_DESC	pipeline = {};
@@ -186,6 +198,52 @@ bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>&
 	pipeline.CS.BytecodeLength	= code->GetBufferSize();
 	CHECK_DX12			(pDevice->CreateComputePipelineState(&pipeline, IID_PPV_ARGS(pass.ReleaseAndGetAddressOf())));
 	return				true;
+}
+
+bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
+{
+	ComPtr<ID3DBlob>	corners, pixels;
+	if (!LoadShader(name, "vs", variant, corners) || !LoadShader(name, "ps", variant, pixels))
+		return			false;
+
+	if (!root)
+		CHECK_DX12		(pDevice->CreateRootSignature(0, corners->GetBufferPointer(), corners->GetBufferSize(), IID_PPV_ARGS(&root)));
+	D3D12_GRAPHICS_PIPELINE_STATE_DESC	pipeline = {};
+	pipeline.pRootSignature	= root.Get();
+	pipeline.VS.pShaderBytecode	= corners->GetBufferPointer();
+	pipeline.VS.BytecodeLength	= corners->GetBufferSize();
+	pipeline.PS.pShaderBytecode	= pixels->GetBufferPointer();
+	pipeline.PS.BytecodeLength	= pixels->GetBufferSize();
+	pipeline.BlendState.RenderTarget[0]	= blend;
+	pipeline.SampleMask		= UINT_MAX;
+	pipeline.RasterizerState.FillMode	= D3D12_FILL_MODE_SOLID;
+	pipeline.RasterizerState.CullMode	= D3D12_CULL_MODE_NONE;
+	pipeline.RasterizerState.DepthClipEnable	= TRUE;
+	pipeline.PrimitiveTopologyType	= D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+	pipeline.NumRenderTargets	= 1;
+	pipeline.RTVFormats[0]	= format;
+	pipeline.SampleDesc.Count	= 1;
+	CHECK_DX12			(pDevice->CreateGraphicsPipelineState(&pipeline, IID_PPV_ARGS(pass.ReleaseAndGetAddressOf())));
+	return				true;
+}
+
+// The list takes the descriptor over when it is told of it, so one is enough for all.
+void CHW12::SetTarget(ID3D12Resource* target)
+{
+	const D3D12_RESOURCE_DESC	desc	= target->GetDesc();
+	const D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_target->GetCPUDescriptorHandleForHeapStart();
+	const D3D12_VIEWPORT	viewport	= { 0.f, 0.f, float(desc.Width), float(desc.Height), 0.f, 1.f };
+	const D3D12_RECT	all				= { 0, 0, LONG(desc.Width), LONG(desc.Height) };
+	pDevice->CreateRenderTargetView	(target, NULL, descriptor);
+	pList->OMSetRenderTargets	(1, &descriptor, FALSE, NULL);
+	pList->RSSetViewports	(1, &viewport);
+	pList->RSSetScissorRects	(1, &all);
+}
+
+void CHW12::ClearTarget()
+{
+	const float			none[4]		= { 0.f, 0.f, 0.f, 0.f };
+	pList->ClearRenderTargetView	(m_target->GetCPUDescriptorHandleForHeapStart(), none, 0, NULL);
 }
 
 bool CHW12::CreateBuffer(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, ComPtr<ID3D12Resource>& buffer)
@@ -291,7 +349,7 @@ bool CHW12::CreateTexture(const DirectX::Image* images, u32 count, u32 layers, r
 		to.SubresourceIndex	= i;
 		pList->CopyTextureRegion	(&to, 0, 0, 0, &from, NULL);
 	}
-	const D3D12_RESOURCE_BARRIER	readable	= GetTransition(texture.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+	const D3D12_RESOURCE_BARRIER	readable	= GetTransition(texture.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 	pList->ResourceBarrier	(1, &readable);
 	temporary.push_back	(upload);
 	return				true;
@@ -309,8 +367,9 @@ bool CHW12::CreateTarget(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D1
 	desc.MipLevels		= 1;
 	desc.Format			= format;
 	desc.SampleDesc.Count	= 1;
-	desc.Flags			= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-	CHECK_DX12			(pDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, NULL, IID_PPV_ARGS(texture.ReleaseAndGetAddressOf())));
+	desc.Flags			= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS | D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+	const D3D12_CLEAR_VALUE	clear	= { format };		// as ClearTarget does it
+	CHECK_DX12			(pDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, &clear, IID_PPV_ARGS(texture.ReleaseAndGetAddressOf())));
 	return				true;
 }
 
