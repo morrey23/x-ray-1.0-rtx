@@ -171,7 +171,7 @@ void dxRainRender::Render(CEffect_Rain &owner)
 	u32 vCount					= (u32)(verts-start);
 #ifdef USE_DXR
 	// the colour of the rain is the same by day and by night, the light comes from around
-	RImplementation.Forward.AddSprites	(SH_Rain,start,vCount,CForward::ORDER_DROPS,CForward::LIT|CForward::HARD);
+	RImplementation.Forward.AddSprites	(SH_Rain,start,vCount,CForward::ORDER_LAST,CForward::LIT|CForward::HARD);
 #else
 	RCache.Vertex.Unlock		(vCount,hGeom_Rain->vb_stride);
 
@@ -214,7 +214,7 @@ void dxRainRender::Render(CEffect_Rain &owner)
 			DM_Drop->transfer	(mXform,&vertices[v],u_rain_color,&indices[i],v);
 		}
 		if (!indices.empty())
-			RImplementation.Forward.AddTriangles	(DM_Drop->shader,(const FVF::LIT*)&vertices.front(),&indices.front(),indices.size(),CForward::ORDER_DROPS,CForward::LIT|CForward::HARD);
+			RImplementation.Forward.AddTriangles	(DM_Drop->shader,(const FVF::LIT*)&vertices.front(),&indices.front(),indices.size(),CForward::ORDER_LAST,CForward::LIT|CForward::HARD);
 	}
 #else
 	{

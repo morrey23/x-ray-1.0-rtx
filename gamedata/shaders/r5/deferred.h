@@ -41,7 +41,7 @@ cbuffer frame : register(b1)	// CDeferred::SParams
 	float		mip_bias;
 	float		height;			// that the bumps have in the texture: r2_parallax_h
 	float		relief;			// how deep it is, in widths of the texture: r5_relief
-	float		moment;			// number of the frame, below 0 if the frames are not gathered
+	float		unused1;
 	float4		wave;			// of the trembling leaves: how it goes through the world, and when it is
 	float2		wind;			// how far they go
 	float2		jitter;			// how far the scene is shifted, in pixels

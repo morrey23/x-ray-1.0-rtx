@@ -16,23 +16,6 @@ static const uint	USABLE_BIT_14	= 0x04000000;
 static const uint	USABLE_BIT_15	= 0x80000000;
 static const uint	MUST_BE_SET		= 0x40000000;
 
-#ifdef HAS_HOLES
-// Above which alpha there is something. The bars of a far grate are as thin as a pixel, and as the scene is shifted, a whole
-// piece of it would be all bars in one frame and all holes in the next. So from afar every pixel draws lots, as often as
-// the bars cover it, and the frames gathered give the mean of that.
-float get_edge(float2 place, float2 pixel)
-{
-	if (moment < 0)
-		return HOLE;
-	float2 texels;
-	textures[base].GetDimensions(texels.x, texels.y);
-	const float2 along	= ddx(place) * texels, down = ddy(place) * texels;
-	const float afar	= saturate(0.25 * log2(max(dot(along, along), dot(down, down))));	// 1 from four texels in a pixel on
-	const float lot		= frac(52.9829189 * frac(dot(pixel + 5.588238 * moment, float2(0.06711056, 0.00583715))));
-	return lerp(HOLE, clamp(lot, 0.02, 0.98), afar);
-}
-#endif
-
 struct surface
 {
 	float4	position	: SV_Target0;	// $user$position
@@ -159,7 +142,7 @@ surface main(surface_point p)
 	float4 color	= get_texel(base, place);
 	color.rgb		*= open;
 #ifdef HAS_HOLES
-	clip(color.a - get_edge(p.place, p.position.xy));
+	clip(color.a - HOLE);
 #endif
 	float3 bumps	= float3(0, 0, 1);
 	float gloss		= DULL;
@@ -205,7 +188,7 @@ surface main(surface_point p)
 		else if (mode & BUMP)
 			gloss	*= fine.w * 2;
 	}
-	if (material > POLISHED)
+	if (material > POLISHED && (mode & BUMP))
 	{
 		// the grain lies under the glaze, that is nearly even; only the seams between the tiles have none
 		const float glaze	= (mode & RELIEF) ? smoothstep(0.3, 0.6, get_height(place, textures[NonUniformResourceIndex(bump_rest)].CalculateLevelOfDetail(smooth_wrap, place) + mip_bias)) : 0.8;

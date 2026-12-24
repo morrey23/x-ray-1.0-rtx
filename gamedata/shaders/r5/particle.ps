@@ -1,5 +1,5 @@
-// DX12: smoke, dust, fire, glass, fences. DISTORT: hot air and anomalies, they only bend what is behind them. DROPS: the rain, into a picture of its
-// own that post_mix.cs lays over the smooth one. WAVES: of glass only where it is, for the rays, as water.ps does it; the distance is below zero.
+// DX12: smoke, dust, fire, glass, fences, the rain. DISTORT: hot air and anomalies, they only bend what is behind them. WAVES: of glass only
+// where it is, for the rays, as water.ps does it; the distance is below zero.
 #include "r5\forward.h"
 #include "r5\smoke.h"
 #include "r5\tone.h"
@@ -31,21 +31,8 @@ float4 main(particle_point p, bool is_front : SV_IsFrontFace) : SV_Target
 		return float4(lerp(fog_color, p.color.rgb, p.clear) * exposure[uint2(0, 0)], p.clear);
 #ifdef DISTORT
 	return float4(texel.rgb, texel.a * dot(p.color.rgb, 0.33));
-#elif defined(DROPS)
-	// A drop is a small lens: nearly all sides are seen in it at once, most of all the sky. So it is bright before the land and lost before the sky,
-	// whatever colour the weather has for it, and the texture: that of the splashes is grey. What a lamp or a lightning throws on it, it scatters.
-	static const float	SCATTERS	= 0.3;	// share of the light in the air
-	static const float	DENSE		= 3;	// the streaks of the texture are thin, the splashes only at their edge
-	static const float	NEAR		= 2.5;	// metres: nearer a streak would be as wide as a finger
-	const float covers	= (1 - exp(-DENSE * texel.a * p.color.a)) * saturate(p.distance / NEAR);
-	if (covers <= 0)
-		discard;
-	float3 shown		= horizon * exposure[uint2(0, 0)];
-	if (mode & LIT)
-		shown	= max(shown, get_pressed(get_smoke(smoke, linear_clamp, p.position.xy / size, p.position.w).rgb * SCATTERS));
-	return float4(shown, 1) * covers;
 #else
-	float4 color	= p.color * ((mode & COLORLESS) ? texel.aaaa : texel);
+	float4 color	= p.color * texel;
 	const float4 seen	= mirror[uint2(p.position.xy)];
 	const bool is_seen	= (mode & GLASS) && seen.a >= 4;	// mirror_rays.cs
 	if ((mode & GLASS) && !is_seen)
