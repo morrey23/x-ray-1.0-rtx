@@ -22,11 +22,6 @@ struct surface
 	float4	motion		: SV_Target3;	// of what moves by itself: the way on the screen since the last frame, how far from the eye it was and is; all 0 for the rest
 };
 
-float4 get_texel(uint number, float2 place)
-{
-	return textures[NonUniformResourceIndex(number)].SampleBias(smooth_wrap, place, mip_bias);
-}
-
 float2 pack_normal(float3 normal)	// gbuf_pack_normal in common_functions.h
 {
 	return float2(normal.z, 0.5 * (normal.x + 1) * (normal.y < 0 ? -1 : 1));

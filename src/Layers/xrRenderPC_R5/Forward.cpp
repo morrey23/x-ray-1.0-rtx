@@ -66,20 +66,20 @@ void CForward::Destroy()
 	*this				= CForward();
 }
 
-static D3D12_RENDER_TARGET_BLEND_DESC GetBlend(D3D12_BLEND from, D3D12_BLEND to)
+// How a pass of DX11 mixes with what is there. DX12 has the same numbers for it.
+D3D11_RENDER_TARGET_BLEND_DESC CForward::GetBlend(const SPass& pass)
 {
-	const D3D12_RENDER_TARGET_BLEND_DESC	blend	= {
-		TRUE, FALSE, from, to, D3D12_BLEND_OP_ADD, D3D12_BLEND_ONE, D3D12_BLEND_ZERO, D3D12_BLEND_OP_ADD, D3D12_LOGIC_OP_NOOP,
-		D3D12_COLOR_WRITE_ENABLE_RED | D3D12_COLOR_WRITE_ENABLE_GREEN | D3D12_COLOR_WRITE_ENABLE_BLUE
-	};
-	return				blend;
+	D3D_BLEND_DESC		blend;
+	dx10StateUtils::ResetDescription	(blend);
+	pass.state->state_code.UpdateDesc	(blend);
+	return				blend.RenderTarget[0];
 }
 
 bool CForward::CreatePasses()
 {
 	const DXGI_FORMAT	image		= DXGI_FORMAT_R16G16B16A16_FLOAT;
 	const DXGI_FORMAT	distortion	= DXGI_FORMAT_R8G8B8A8_UNORM;
-	const D3D12_RENDER_TARGET_BLEND_DESC	over	= GetBlend(D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_INV_SRC_ALPHA);
+	const D3D12_RENDER_TARGET_BLEND_DESC	over	= CHW12::GetBlend(D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_INV_SRC_ALPHA);
 	D3D12_RENDER_TARGET_BLEND_DESC			alone	= over;
 	alone.BlendEnable	= FALSE;
 	alone.RenderTargetWriteMask	= D3D12_COLOR_WRITE_ENABLE_ALL;
@@ -90,8 +90,8 @@ bool CForward::CreatePasses()
 		D3D12_RENDER_TARGET_BLEND_DESC	blend;
 	}					passes[PASSES]	= {
 		{ "particle",	NULL,		image,		over },
-		{ "particle",	NULL,		image,		GetBlend(D3D12_BLEND_ONE, D3D12_BLEND_ONE) },
-		{ "particle",	NULL,		image,		GetBlend(D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_ONE) },
+		{ "particle",	NULL,		image,		CHW12::GetBlend(D3D12_BLEND_ONE, D3D12_BLEND_ONE) },
+		{ "particle",	NULL,		image,		CHW12::GetBlend(D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_ONE) },
 		{ "particle",	"DISTORT",	distortion,	over },
 		{ "water",		NULL,		image,		over },
 		{ "water",		"DISTORT",	distortion,	over },
@@ -316,10 +316,8 @@ bool CForward::FindLook(const ref_shader& shader, SBatch& batch)
 	batch.distance		= 0.f;
 	if (drawn && !drawn->passes.empty()) {
 		const SPass&	pass		= *drawn->passes[0];
-		D3D_BLEND_DESC	blend;
-		dx10StateUtils::ResetDescription	(blend);
-		pass.state->state_code.UpdateDesc	(blend);
-		const D3D_BLEND	from		= blend.RenderTarget[0].SrcBlend, to = blend.RenderTarget[0].DestBlend;
+		const D3D11_RENDER_TARGET_BLEND_DESC	blend	= GetBlend(pass);
+		const D3D_BLEND	from		= blend.SrcBlend, to = blend.DestBlend;
 		if (from == D3D_BLEND_SRC_ALPHA && to == D3D_BLEND_INV_SRC_ALPHA)
 			batch.pass	= PASS_OVER;
 		else if (from == D3D_BLEND_ONE && to == D3D_BLEND_ONE)
@@ -327,7 +325,7 @@ bool CForward::FindLook(const ref_shader& shader, SBatch& batch)
 		else if (from == D3D_BLEND_SRC_ALPHA && to == D3D_BLEND_ONE)
 			batch.pass	= PASS_ALPHA_ADD;
 		batch.base		= CTextureFile::GetName(pass, "s_base");
-		if (batch.pass == PASSES || !blend.RenderTarget[0].BlendEnable || !batch.base.size())
+		if (batch.pass == PASSES || !blend.BlendEnable || !batch.base.size())
 			return		false;
 		if (drawn->flags.bStrictB2F)
 			batch.order	= ORDER_STRICT;

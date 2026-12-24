@@ -10,7 +10,7 @@ struct FSlideWindowItem;
 struct SModelTriangles;
 
 // What the light falls on, drawn by HW12 before it: CForward draws what comes after. Up to now that is the level itself with its
-// trees and its grass, what flies in the wind, who lives there, and what the player holds; the rest DX11 draws on top, so it is handed the depth as well.
+// trees and its grass, what flies in the wind, who lives there, what the player holds, and the marks on all of that; the rest DX11 draws on top, so it is handed the depth as well.
 class CDeferred
 {
 public:
@@ -26,6 +26,7 @@ public:
 	// The meshes of RImplementation.Visuals with all their textures.
 	void					Load				();
 	void					Unload				();
+	bool					IsEnabled			() const;		// or all of it is left to DX11
 
 	// For this frame. False if it is nothing for HW12. The area is that on the screen, as CalcSSA has it.
 	bool					AddMesh				(const dxRender_Visual* visual, float area, bool is_near);
@@ -35,6 +36,8 @@ public:
 	bool					AddLod				(const FLOD& lod, float ssa);
 	// What the game builds anew in every frame, as CForward::AddSprites. The colour carries the normal, and in alpha how much of the sky is seen.
 	bool					AddSprites			(const ref_shader& shader, const FVF::LIT* corners, u32 count);
+	// Holes of bullets and blood, triangles with their age in the colour. Those on a body are seen from both sides.
+	bool					AddMarks			(const ref_shader& shader, const FVF::LIT* corners, u32 count, bool on_body);
 	// Into the buffers of DX11 that are set.
 	void					Render				();
 	// Where what moves by itself was in the last frame: motion in deferred.ps. A thing for compute shaders to read between the passes.
@@ -44,7 +47,9 @@ public:
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
-	enum					{ PASS_SOLID, PASS_GROUND, PASS_MODEL, PASS_TREE, PASS_HOLES, PASS_MODEL_HOLES, PASS_TREE_HOLES, PASS_GRASS, PASS_LOD, PASS_SPRITES, PASSES };
+	enum					{ PASS_SOLID, PASS_GROUND, PASS_MODEL, PASS_TREE, PASS_HOLES, PASS_MODEL_HOLES, PASS_TREE_HOLES, PASS_GRASS, PASS_LOD, PASS_SPRITES,
+							  PASS_LEVEL_MARK, PASS_LEVEL_MARK_OVER, PASS_MARK, PASS_BLOOD, PASS_BODY_MARK, PASS_BODY_BLOOD, PASSES };
+	enum					{ VIEW_WORLD, VIEW_HANDS, VIEW_MARKS, VIEWS };
 	enum					{ MAX_PICTURES = 2048 };
 
 	struct SParams;
@@ -113,6 +118,13 @@ private:
 		Fvector					sky_back;		// and from the others
 		u32						first_bone_before;	// of the last frame; the same ones if it was not seen there
 	};
+	struct SMarks
+	{
+		const SLook*			look;
+		u32						pass;
+		u32						first;			// byte of m_mark_corners
+		u32						count;
+	};
 	// What the next frame has to know of this one.
 	struct SFrame
 	{
@@ -154,9 +166,10 @@ private:
 	// The detail that is enough for so large an area: calcLOD, and FProgressive::Render or CSkeletonX_PM::Render.
 	static void				SetDetail			(const FSlideWindowItem* details, SBatch& batch);
 	bool					Draw				();
-	void					SetView				(ID3D12Resource* params, bool in_hands);
+	void					SetView				(ID3D12Resource* params, u32 view);
 	void					DrawGrass			();
 	void					DrawQuads			();
+	void					DrawMarks			(ID3D12Resource* params);
 	void					Fill				();
 
 	ComPtr<ID3D12RootSignature>			m_root;
@@ -201,4 +214,8 @@ private:
 	xr_vector<SQuads>					m_quads;		// of this frame
 	xr_vector<u8>						m_quad_corners;
 	ComPtr<ID3D12Resource>				m_quads_upload	[CHW12::FRAMES];
+	xr_vector<SBatch>					m_level_marks;	// of this frame
+	xr_vector<SMarks>					m_marks;		// of this frame
+	xr_vector<FVF::LIT>					m_mark_corners;
+	ComPtr<ID3D12Resource>				m_marks_upload	[CHW12::FRAMES];
 };

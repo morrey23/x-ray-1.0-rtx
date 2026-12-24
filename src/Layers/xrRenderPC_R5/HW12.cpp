@@ -226,13 +226,25 @@ bool CHW12::DoCreatePass(LPCSTR name, LPCSTR variant, D3D12_GRAPHICS_PIPELINE_ST
 	return				true;
 }
 
-bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
+D3D12_RENDER_TARGET_BLEND_DESC CHW12::GetBlend(D3D12_BLEND from, D3D12_BLEND to)
+{
+	const D3D12_RENDER_TARGET_BLEND_DESC	blend	= {
+		TRUE, FALSE, from, to, D3D12_BLEND_OP_ADD, D3D12_BLEND_ONE, D3D12_BLEND_ZERO, D3D12_BLEND_OP_ADD, D3D12_LOGIC_OP_NOOP,
+		D3D12_COLOR_WRITE_ENABLE_RED | D3D12_COLOR_WRITE_ENABLE_GREEN | D3D12_COLOR_WRITE_ENABLE_BLUE
+	};
+	return				blend;
+}
+
+bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, DXGI_FORMAT depth, D3D12_CULL_MODE cull)
 {
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC	pipeline = {};
 	pipeline.BlendState.RenderTarget[0]	= blend;
-	pipeline.RasterizerState.CullMode	= D3D12_CULL_MODE_NONE;
+	pipeline.RasterizerState.CullMode	= cull;
 	pipeline.NumRenderTargets	= 1;
 	pipeline.RTVFormats[0]	= format;
+	pipeline.DSVFormat		= depth;
+	pipeline.DepthStencilState.DepthEnable	= depth != DXGI_FORMAT_UNKNOWN;
+	pipeline.DepthStencilState.DepthFunc	= D3D12_COMPARISON_FUNC_LESS_EQUAL;
 	return				DoCreatePass(name, variant, pipeline, root, pass);
 }
 
@@ -269,13 +281,16 @@ void CHW12::SetTarget(ID3D12Resource* const* targets, u32 count, ID3D12Resource*
 	D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= first;
 	for (u32 i = 0; i < count; ++i, descriptor.ptr += pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV))
 		pDevice->CreateRenderTargetView	(targets[i], NULL, descriptor);
-	if (depth) {
+	if (depth)
 		pDevice->CreateDepthStencilView	(depth, NULL, nearest);
-		pList->ClearDepthStencilView	(nearest, D3D12_CLEAR_FLAG_DEPTH, 1.f, 0, 0, NULL);
-	}
 	pList->OMSetRenderTargets	(count, &first, TRUE, depth ? &nearest : NULL);
 	pList->RSSetViewports	(1, &viewport);
 	pList->RSSetScissorRects	(1, &all);
+}
+
+void CHW12::ClearDepth()
+{
+	pList->ClearDepthStencilView	(m_target_depth->GetCPUDescriptorHandleForHeapStart(), D3D12_CLEAR_FLAG_DEPTH, 1.f, 0, 0, NULL);
 }
 
 void CHW12::ClearTarget()

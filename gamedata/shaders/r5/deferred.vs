@@ -3,8 +3,6 @@
 #include "r5\deferred.h"
 
 // LOD: of a picture that stands for a far tree, as lod.vs. SPRITES: of what flies in the wind, as deffer_wind.vs.
-ByteAddressBuffer	corners		: register(t0);
-
 struct tuft						// CDetailManager::STuft
 {
 	float4	to_world[3];
@@ -30,17 +28,6 @@ float3x4 get_place(uint2 packed, uint first)
 #else
 StructuredBuffer<tuft>	tufts	: register(t1);
 #endif
-
-float4 unpack_color(uint color)		// D3DCOLOR
-{
-	return float4((color >> 16) & 255, (color >> 8) & 255, color & 255, color >> 24) / 255.0;
-}
-
-float2 load_place(uint at)			// two signed shorts
-{
-	const uint both	= corners.Load(at);
-	return float2(int(both << 16) >> 16, int(both) >> 16);
-}
 
 float calc_cyclic(float x)		// common_functions.h
 {
@@ -132,7 +119,7 @@ surface_point main(uint number : SV_VertexID, uint copy : SV_InstanceID)
 	const float sky_here	= normal.w * hemi.x + hemi.y;
 	const float3x3 turned	= mul((float3x3)m_view, float3x3(to_world[0].xyz, to_world[1].xyz, to_world[2].xyz));
 #else
-	o.place			= (load_place(at + place_offset) + float2(tangent.w, binormal.w)) * (32.0 / 32768.0);
+	o.place			= load_level_place(at, tangent.w, binormal.w);
 	const float sky_here	= normal.w;
 	const float3x3 turned	= (float3x3)m_view;
 #endif

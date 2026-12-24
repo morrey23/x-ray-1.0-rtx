@@ -317,19 +317,24 @@ void CWallmarksEngine::AddSkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
 }
 
 extern float r_ssaDISCARD;
-ICF void BeginStream(ref_geom hGeom, u32& w_offset, FVF::LIT*& w_verts, FVF::LIT*& w_start)
+ICF void BeginStream(FVF::LIT*& w_verts, FVF::LIT*& w_start)
 {
-	w_offset				= 0;
-	w_verts					= (FVF::LIT*)RCache.Vertex.Lock	(MAX_TRIS*3,hGeom->vb_stride,w_offset);
-	w_start					= w_verts;
+	static FVF::LIT			stream[MAX_TRIS*3];
+	w_verts					= w_start = stream;
 }
 
-ICF void FlushStream(ref_geom hGeom, ref_shader shader, u32& w_offset, FVF::LIT*& w_verts, FVF::LIT*& w_start, BOOL bSuppressCull)
+ICF void FlushStream(ref_geom hGeom, ref_shader shader, FVF::LIT*& w_verts, FVF::LIT*& w_start, BOOL bSuppressCull)
 {
 	u32 w_count					= u32(w_verts-w_start);
-	RCache.Vertex.Unlock		(w_count,hGeom->vb_stride);
+#ifdef USE_DXR
+	if (w_count && RImplementation.Deferred.AddMarks(shader,w_start,w_count,!!bSuppressCull))
+		return;
+#endif
 	if (w_count)			
 	{
+		u32						w_offset;
+		CopyMemory				(RCache.Vertex.Lock(w_count,hGeom->vb_stride,w_offset),w_start,w_count*sizeof(FVF::LIT));
+		RCache.Vertex.Unlock	(w_count,hGeom->vb_stride);
 		RCache.set_Shader		(shader);
 		RCache.set_Geometry		(hGeom);
 		if (bSuppressCull)		RCache.set_CullMode (CULL_NONE);
@@ -364,9 +369,8 @@ void CWallmarksEngine::Render()
 	lock.Enter		();			// Physics may add wallmarks in parallel with rendering
 
 	for (WMSlotVecIt slot_it=marks.begin(); slot_it!=marks.end(); slot_it++){
-		u32			w_offset;
 		FVF::LIT	*w_verts, *w_start;
-		BeginStream	(hGeom,w_offset,w_verts,w_start);
+		BeginStream	(w_verts,w_start);
 		wm_slot* slot			= *slot_it;	
 		// static wallmarks
 		for (StaticWMVecIt w_it=slot->static_items.begin(); w_it!=slot->static_items.end(); ){
@@ -378,8 +382,8 @@ void CWallmarksEngine::Render()
 				if (ssa>=ssaCLIP)	{
 					u32 w_count		= u32(w_verts-w_start);
 					if ((w_count+W->verts.size())>=(MAX_TRIS*3)){
-						FlushStream	(hGeom,slot->shader,w_offset,w_verts,w_start,FALSE);
-						BeginStream	(hGeom,w_offset,w_verts,w_start);
+						FlushStream	(hGeom,slot->shader,w_verts,w_start,FALSE);
+						BeginStream	(w_verts,w_start);
 					}
 					static_wm_render	(W,w_verts);
 				}
@@ -396,8 +400,8 @@ void CWallmarksEngine::Render()
 			}
 		}
 		// Flush stream
-		FlushStream				(hGeom,slot->shader,w_offset,w_verts,w_start,FALSE);	//. remove line if !(suppress cull needed)
-		BeginStream				(hGeom,w_offset,w_verts,w_start);
+		FlushStream				(hGeom,slot->shader,w_verts,w_start,FALSE);	//. remove line if !(suppress cull needed)
+		BeginStream				(w_verts,w_start);
 
 		// dynamic wallmarks
 		for (xr_vector<intrusive_ptr<CSkeletonWallmark> >::iterator w_it=slot->skeleton_items.begin(); w_it!=slot->skeleton_items.end(); w_it++){
@@ -421,8 +425,8 @@ void CWallmarksEngine::Render()
 				Device.Statistic->RenderDUMP_WMD_Count++;
 				u32 w_count		= u32(w_verts-w_start);
 				if ((w_count+W->VCount())>=(MAX_TRIS*3)){
-					FlushStream	(hGeom,slot->shader,w_offset,w_verts,w_start,TRUE);
-					BeginStream	(hGeom,w_offset,w_verts,w_start);
+					FlushStream	(hGeom,slot->shader,w_verts,w_start,TRUE);
+					BeginStream	(w_verts,w_start);
 				}
 
 				FVF::LIT	*w_save = w_verts;
@@ -440,7 +444,7 @@ void CWallmarksEngine::Render()
 		}
 		slot->skeleton_items.clear();
 		// Flush stream
-		FlushStream				(hGeom,slot->shader,w_offset,w_verts,w_start,TRUE);
+		FlushStream				(hGeom,slot->shader,w_verts,w_start,TRUE);
 	}
 
 	lock.Leave();				// Physics may add wallmarks in parallel with rendering

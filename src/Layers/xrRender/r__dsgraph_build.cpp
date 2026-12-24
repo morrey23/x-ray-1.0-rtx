@@ -270,6 +270,13 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 		N->val.se				= &*pVisual->shader->E[4];		// 4=L_special
 	}
 	if (sh->flags.bWmark	&& pmask_wmark)	{
+#ifdef USE_DXR
+		if (RI.phase==CRender::PHASE_NORMAL && RI.Deferred.IsEnabled())
+		{
+			RI.Deferred.AddMesh	(pVisual,SSA,true);		// or nobody draws it: Load has told so
+			return;
+		}
+#endif
 		mapSorted_Node* N		= mapWmark.insertInAnyWay		(distSQ);
 		N->val.ssa				= SSA;
 		N->val.pObject			= NULL;

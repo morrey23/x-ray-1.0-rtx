@@ -333,6 +333,11 @@ void CRender::Render		()
 			SCENE_JITTER;
 			g_pGamePersistent->Environment().RenderWind	();		// it goes to Deferred
 		}
+		if (Wallmarks && Deferred.IsEnabled())
+		{
+			g_r									= 0;
+			Wallmarks->Render					();				// and so do they
+		}
 		Deferred.Render							();
 #endif
 		SCENE_JITTER;
@@ -354,6 +359,11 @@ void CRender::Render		()
 		{
 			SCENE_JITTER;
 			g_pGamePersistent->Environment().RenderWind	();		// it goes to Deferred
+		}
+		if (Wallmarks && Deferred.IsEnabled())
+		{
+			g_r									= 0;
+			Wallmarks->Render					();				// and so do they
 		}
 		Deferred.Render							();
 #endif
@@ -454,7 +464,11 @@ void CRender::Render		()
 	}
 
 	// Wall marks
+#ifdef USE_DXR
+	if(Wallmarks && !Deferred.IsEnabled())
+#else
 	if(Wallmarks)	
+#endif
 	{
 		PIX_EVENT(DEFER_WALLMARKS);
 		Target->phase_wallmarks					();

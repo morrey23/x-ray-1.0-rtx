@@ -48,15 +48,16 @@ public:
 	// is taken from it unless there is one already.
 	bool					CreatePass			(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass);
 	// One that draws triangles into a picture of this format, by name.vs and name.ps. The first of them fetches the corners itself, and
-	// there is no depth buffer: the second one has to compare.
-	bool					CreatePass			(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass);
+	// there is no depth buffer: the second one has to compare. With the format of one, what is nearer in it hides them, and it stays as it is.
+	bool					CreatePass			(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, DXGI_FORMAT depth = DXGI_FORMAT_UNKNOWN, D3D12_CULL_MODE cull = D3D12_CULL_MODE_NONE);
 	// The same into some pictures at once, with a depth buffer: only what is nearest stays, and of the triangles those that face the eye.
 	bool					CreatePass			(LPCSTR name, LPCSTR variant, const DXGI_FORMAT* formats, u32 count, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, D3D12_CULL_MODE cull = D3D12_CULL_MODE_BACK);
 	// The triangles go there from now on, all over it. It has to be in the state of a target.
 	void					SetTarget			(ID3D12Resource* target);
-	void					SetTarget			(ID3D12Resource* const* targets, u32 count, ID3D12Resource* depth);	// the depth starts anew
+	void					SetTarget			(ID3D12Resource* const* targets, u32 count, ID3D12Resource* depth);
 	void					ClearTarget			();		// the last one, to 0
 	void					ClearTarget			(u32 number, const float (&color)[4]);		// one of the last ones
+	void					ClearDepth			();
 
 	// Which of FRAMES this one is, and what has to live until the GPU is done with it.
 	u32						GetFrame			() const	{ return m_frame % FRAMES; }
@@ -82,6 +83,7 @@ public:
 	void					EndTime				();
 	float					GetTime				(ETime of) const	{ return m_time[of]; }
 
+	static D3D12_RENDER_TARGET_BLEND_DESC	GetBlend	(D3D12_BLEND from, D3D12_BLEND to);		// of the colour, alpha stays
 	static D3D12_RESOURCE_BARRIER	GetTransition	(ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after);
 
 	ComPtr<ID3D12Device5>				pDevice;		// empty if there is none

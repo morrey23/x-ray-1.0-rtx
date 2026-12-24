@@ -48,6 +48,10 @@ cbuffer frame : register(b1)	// CDeferred::SParams
 	float2		unused3;
 	float4x4	m_before;		// from the world to the screen of the last frame, without its shift
 	float3		eye_before;
+	float		unused4;
+	float3		eye;
+	float		unused5;
+	float3		eye_ahead;		// where it looks
 };
 
 #if defined(MODEL_HOLES)
@@ -89,6 +93,30 @@ cbuffer tree : register(b2)		// CDeferred::STree
 Texture2D<float4>	textures[]	: register(t0, space1);
 SamplerState	smooth_wrap		: register(s0);
 SamplerState	linear_clamp	: register(s1);
+
+float4 get_texel(uint number, float2 place)
+{
+	return textures[NonUniformResourceIndex(number)].SampleBias(smooth_wrap, place, mip_bias);
+}
+
+ByteAddressBuffer	corners		: register(t0);
+
+float4 unpack_color(uint color)		// D3DCOLOR
+{
+	return float4((color >> 16) & 255, (color >> 8) & 255, color & 255, color >> 24) / 255.0;
+}
+
+float2 load_place(uint at)			// two signed shorts
+{
+	const uint both	= corners.Load(at);
+	return float2(int(both << 16) >> 16, int(both) >> 16);
+}
+
+// Of a corner of the level; what does not fit into the shorts lies beside the tangent and the binormal: unpack_tc_base in common.h.
+float2 load_level_place(uint at, float tangent, float binormal)
+{
+	return (load_place(at + place_offset) + float2(tangent, binormal)) * (32.0 / 32768.0);
+}
 
 struct surface_point
 {

@@ -26,6 +26,7 @@ public:
 	void					Load				();
 	// If it comes after the light, this is what draws it.
 	static bool				IsLate				(const dxRender_Visual& visual);
+	static D3D11_RENDER_TARGET_BLEND_DESC	GetBlend	(const SPass& pass);
 	// A mesh of the level that is late: corners tells the vertices of its triangles.
 	void					LoadMesh			(dxRender_Visual* visual, const D3DVERTEXELEMENT9* format, u32 stride, const u8* vertices, const u16* corners, u32 count);
 	bool					HasMeshes			() const	{ return !m_meshes.empty(); }
