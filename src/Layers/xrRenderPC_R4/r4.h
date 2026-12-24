@@ -1,35 +1,33 @@
 #pragma once
 
 #include "../xrRender/r__dsgraph_structure.h"
-#include "../xrRender/r__occlusion.h"
 
 #include "../xrRender/PSLibrary.h"
 
 #include "r2_types.h"
-#include "r4_rendertarget.h"
 
 #include "../xrRender/hom.h"
 #include "../xrRender/detailmanager.h"
 #include "../xrRender/modelpool.h"
 #include "../xrRender/wallmarksengine.h"
 
-#include "smap_allocator.h"
 #include "../xrRender/light_db.h"
-#include "light_render_direct.h"
 #include "../xrRender/LightTrack.h"
-#include "../xrRender/r_sun_cascades.h"
 #ifdef USE_DXR
+#include "../xrRenderPC_R5/r5_rendertarget.h"
 #include "../xrRenderPC_R5/RayTracer.h"
 #include "../xrRenderPC_R5/PostProcess.h"
 #include "../xrRenderPC_R5/Forward.h"
 #include "../xrRenderPC_R5/Interface.h"
 #include "../xrRenderPC_R5/Deferred.h"
 #define SHADERS_CACHE				"shaders_cache\\r5\\"
-// all that is drawn up to the end of the block belongs to the scene
-#define SCENE_JITTER				CPostProcess::CJitter	scene_jitter
 #else
+#include "r4_rendertarget.h"
+#include "smap_allocator.h"
+#include "light_render_direct.h"
+#include "../xrRender/r__occlusion.h"
+#include "../xrRender/r_sun_cascades.h"
 #define SHADERS_CACHE				"shaders_cache\\r4\\"
-#define SCENE_JITTER
 #endif
 
 #include "../../xrEngine/irenderable.h"
@@ -139,15 +137,15 @@ public:
 	xrXRC														Sectors_xrc;
 	CDB::MODEL*													rmPortals;
 	CHOM														HOM;
-	R_occlusion													HWOCC;
 #ifdef USE_DXR
 	CRayTracer													Rays;
 	CPostProcess												Post;
 	CDeferred													Deferred;
 	CForward													Forward;
 	CInterface													Interface;
+#else
+	R_occlusion													HWOCC;
 #endif
-	Fvector2													m_jitter;			// of the viewport, in pixels: CPostProcess::CJitter, always 0 without DX12
 
 	// Global vertex-buffer container
 	xr_vector<FSlideWindowItem>									SWIs;
@@ -168,6 +166,7 @@ public:
 	CRenderTarget*												Target;			// Render-target
 
 	CLight_DB													Lights;
+#ifndef USE_DXR
 	CLight_Compute_XFORM_and_VIS								LR;
 	xr_vector<light*>											Lights_LastFrame;
 	SMAP_Allocator												LP_smap_pool;
@@ -175,18 +174,21 @@ public:
 	light_Package												LP_pending;
 
 	xr_vector<Fbox3,render_alloc<Fbox3> >						main_coarse_structure;
+#endif
 
 	shared_str													c_sbase			;
 	shared_str													c_lmaterial		;
 	float														o_hemi			;
 	float														o_hemi_cube[CROS_impl::NUM_FACES]	;
 	float														o_sun			;
+#ifndef USE_DXR
 	ID3DQuery*													q_sync_point[CHWCaps::MAX_GPUS];
 	u32															q_sync_count	;
 
 	bool														m_bMakeAsyncSS;
-	bool														m_bFirstFrameAfterReset;	// Determines weather the frame is the first after resetting device.
 	xr_vector<sun::cascade>										m_sun_cascades;
+#endif
+	bool														m_bFirstFrameAfterReset;	// Determines weather the frame is the first after resetting device.
 
 private:
 	// Loading / Unloading
@@ -206,15 +208,17 @@ public:
 	IRender_Sector*					rimp_detectSector			(Fvector& P, Fvector& D);
 	void							render_main					(Fmatrix& mCombined, bool _fportals);
 	void							render_forward				();
+	void							render_menu					();
+#ifndef USE_DXR
 	void							render_smap_direct			(Fmatrix& mCombined);
 	void							render_indirect				(light*			L	);
 	void							render_lights				(light_Package& LP	);
-	void							render_menu					();
 	void							render_rain					();
 
 	void							render_sun_cascade			(u32 cascade_ind);
 	void							init_cacades				();
 	void							render_sun_cascades			();
+#endif
 
 public:
 	ShaderElement*					rimp_select_sh_static		(dxRender_Visual	*pVisual, float cdist_sq);
@@ -231,10 +235,12 @@ public:
 	IRender_Sector*					detectSector				(const Fvector& P, Fvector& D);
 	int								translateSector				(IRender_Sector* pSector);
 
+#ifndef USE_DXR
 	// HW-occlusion culling
 	IC u32							occq_begin					(u32&	ID		)	{ return HWOCC.occq_begin	(ID);	}
 	IC void							occq_end					(u32&	ID		)	{ HWOCC.occq_end	(ID);			}
 	IC R_occlusion::occq_result		occq_get					(u32&	ID		)	{ return HWOCC.occq_get		(ID);	}
+#endif
 
 	ICF void						apply_object				(IRenderable*	O)
 	{
@@ -376,7 +382,6 @@ public:
 	virtual void					rmNear						();
 	virtual void					rmFar						();
 	virtual void					rmNormal					();
-	void							set_Viewport				(float min_z, float max_z, const Fvector2& shift);
 
 	// Constructor/destructor/loader
 	CRender							();

@@ -49,7 +49,6 @@ void	CBlender_combine::Compile(CBlender_Compile& C)
 		C.r_dx10Sampler		("smp_rtlinear");
 		C.r_End				();
 		break;
-#ifndef USE_DXR		// CPostProcess finishes the picture
 	case 1:	// aa-edge-detection + AA :)
 		C.r_Pass			("stub_notransform_aa_AA","combine_2_AA",		FALSE,	FALSE,	FALSE);
 		//C.r_Sampler_rtf		("s_position",		r2_RT_P);
@@ -124,7 +123,6 @@ void	CBlender_combine::Compile(CBlender_Compile& C)
 		C.r_dx10Sampler		("smp_rtlinear");
 		C.r_End				();
 		break;
-#endif
 	case 5:	// post-processing
 		break;
 	}

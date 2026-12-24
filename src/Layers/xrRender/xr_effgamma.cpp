@@ -5,6 +5,7 @@
 
 void CGammaControl::Update() 
 {
+#ifndef USE_DXR		// its full screen is only a window: the screen would not listen
 	if (HW.pDevice) 
 	{
 		DXGI_GAMMA_CONTROL_CAPABILITIES GC;
@@ -22,6 +23,7 @@ void CGammaControl::Update()
 		}
 		_RELEASE(pOutput);
 	}
+#endif
 }
 
 void CGammaControl::GenLUT( const DXGI_GAMMA_CONTROL_CAPABILITIES &GC, DXGI_GAMMA_CONTROL &G)

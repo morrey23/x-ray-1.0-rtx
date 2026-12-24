@@ -57,11 +57,6 @@ void CRender::init_cacades				( )
 
 void CRender::render_sun_cascades ( )
 {
-#ifdef USE_DXR
-	if ( Rays.RenderSun ( ((light*)Lights.sun_adapted._get())->direction ) )
-		return;
-#endif
-
 	bool b_need_to_render_sunshafts = RImplementation.Target->need_to_render_sunshafts();
 	bool last_cascade_chain_mode = m_sun_cascades.back().reset_chain;
 	if ( b_need_to_render_sunshafts )

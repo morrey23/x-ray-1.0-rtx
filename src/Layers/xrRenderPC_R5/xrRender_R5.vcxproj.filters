@@ -201,16 +201,10 @@
     <ClInclude Include="..\xrRender\PSLibrary.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\xrRender\QueryHelper.h">
-      <Filter>Core</Filter>
-    </ClInclude>
     <ClInclude Include="..\xrRenderPC_R4\r2_types.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\xrRenderPC_R4\r4.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\r4_R_sun_support.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\xrRender\r__dsgraph_structure.h">
@@ -219,13 +213,7 @@
     <ClInclude Include="..\xrRender\r__dsgraph_types.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\xrRender\r__occlusion.h">
-      <Filter>Core</Filter>
-    </ClInclude>
     <ClInclude Include="..\xrRender\r__pixel_calculator.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRender\r_sun_cascades.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\xrRender\DetailManager.h">
@@ -249,31 +237,16 @@
     <ClInclude Include="..\xrRender\Light_DB.h">
       <Filter>Lights</Filter>
     </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\light_gi.h">
-      <Filter>Lights</Filter>
-    </ClInclude>
     <ClInclude Include="..\xrRender\Light_Package.h">
       <Filter>Lights</Filter>
     </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\Light_Render_Direct.h">
-      <Filter>Lights</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\light_smapvis.h">
-      <Filter>Lights</Filter>
-    </ClInclude>
     <ClInclude Include="..\xrRender\LightTrack.h">
-      <Filter>Lights</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\SMAP_Allocator.h">
       <Filter>Lights</Filter>
     </ClInclude>
     <ClInclude Include="..\xrRender\WallmarksEngine.h">
       <Filter>Wallmarks</Filter>
     </ClInclude>
     <ClInclude Include="..\xrRender\Blender_BmmD.h">
-      <Filter>Shading templates</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\blender_combine.h">
       <Filter>Shading templates</Filter>
     </ClInclude>
     <ClInclude Include="..\xrRenderPC_R4\blender_deffer_aref.h">
@@ -291,34 +264,7 @@
     <ClInclude Include="..\xrRender\Blender_Editor_Wire.h">
       <Filter>Shading templates</Filter>
     </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\blender_light_direct.h">
-      <Filter>Shading templates</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\blender_light_mask.h">
-      <Filter>Shading templates</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\blender_light_occq.h">
-      <Filter>Shading templates</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\blender_light_point.h">
-      <Filter>Shading templates</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\blender_light_reflected.h">
-      <Filter>Shading templates</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\blender_light_spot.h">
-      <Filter>Shading templates</Filter>
-    </ClInclude>
     <ClInclude Include="..\xrRender\Blender_Particle.h">
-      <Filter>Shading templates</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\blender_ssao.h">
-      <Filter>Shading templates</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\dx11HDAOCSBlender.h">
-      <Filter>Shading templates</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\dx11MinMaxSMBlender.h">
       <Filter>Shading templates</Filter>
     </ClInclude>
     <ClInclude Include="..\xrRender\uber_deffer.h">
@@ -378,15 +324,6 @@
     <ClInclude Include="..\xrRender\occRasterizer.h">
       <Filter>Visibility\HOM Occlusion</Filter>
     </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\r4_rendertarget.h">
-      <Filter>Core_Target</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\r4_rendertarget_wallmarks.h">
-      <Filter>Core_Target</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRender\ColorMapManager.h">
-      <Filter>Core_Target\ColorMap</Filter>
-    </ClInclude>
     <ClInclude Include="..\xrRender\HW.h">
       <Filter>Refactored\HW</Filter>
     </ClInclude>
@@ -419,12 +356,6 @@
     </ClInclude>
     <ClInclude Include="..\xrRender\R_DStreams.h">
       <Filter>Refactored\Backend</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\ComputeShader.h">
-      <Filter>Refactored\Execution &amp; 3D\Shaders\Resources</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRenderPC_R4\CSCompiler.h">
-      <Filter>Refactored\Execution &amp; 3D\Shaders\Resources</Filter>
     </ClInclude>
     <ClInclude Include="..\xrRenderDX10\dx10ConstantBuffer.h">
       <Filter>Refactored\Execution &amp; 3D\Shaders\Resources</Filter>
@@ -709,10 +640,12 @@
   <ItemGroup>
     <ClCompile Include="HW12.cpp" />
     <ClCompile Include="PostProcess.cpp" />
-    <ClCompile Include="r5_rendertarget_phase_post.cpp" />
+    <ClCompile Include="r5_rendertarget.cpp" />
+    <ClCompile Include="r5_R_render.cpp" />
     <ClCompile Include="RayTracer.cpp" />
     <ClInclude Include="HW12.h" />
     <ClInclude Include="PostProcess.h" />
+    <ClInclude Include="r5_rendertarget.h" />
     <ClInclude Include="RayTracer.h" />
     <ClCompile Include="..\xrRenderPC_R4\stdafx.cpp">
       <Filter>Kernel</Filter>
@@ -735,12 +668,6 @@
     <ClCompile Include="..\xrRenderPC_R4\r2_R_calculate.cpp">
       <Filter>Core</Filter>
     </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r2_R_lights.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r2_R_sun.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
     <ClCompile Include="..\xrRenderPC_R4\r2_sector_detect.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -753,25 +680,10 @@
     <ClCompile Include="..\xrRenderPC_R4\r4_loader.cpp">
       <Filter>Core</Filter>
     </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_R_rain.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_R_render.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_R_sun_support.cpp">
+    <ClCompile Include="..\xrRenderPC_R4\r4_R_render_main.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRender\r__dsgraph_build.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRender\r__dsgraph_render.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRender\r__dsgraph_render_lods.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRender\r__occlusion.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRender\r__pixel_calculator.cpp">
@@ -822,22 +734,7 @@
     <ClCompile Include="..\xrRender\Light_DB.cpp">
       <Filter>Lights</Filter>
     </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\light_GI.cpp">
-      <Filter>Lights</Filter>
-    </ClCompile>
     <ClCompile Include="..\xrRender\Light_Package.cpp">
-      <Filter>Lights</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\Light_Render_Direct.cpp">
-      <Filter>Lights</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\Light_Render_Direct_ComputeXFS.cpp">
-      <Filter>Lights</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\light_smapvis.cpp">
-      <Filter>Lights</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\light_vis.cpp">
       <Filter>Lights</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRender\LightTrack.cpp">
@@ -847,9 +744,6 @@
       <Filter>Wallmarks</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRender\Blender_BmmD.cpp">
-      <Filter>Shading templates</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\blender_combine.cpp">
       <Filter>Shading templates</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRenderPC_R4\blender_deffer_aref.cpp">
@@ -867,34 +761,7 @@
     <ClCompile Include="..\xrRender\Blender_Editor_Wire.cpp">
       <Filter>Shading templates</Filter>
     </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\blender_light_direct.cpp">
-      <Filter>Shading templates</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\blender_light_mask.cpp">
-      <Filter>Shading templates</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\blender_light_occq.cpp">
-      <Filter>Shading templates</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\blender_light_point.cpp">
-      <Filter>Shading templates</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\blender_light_reflected.cpp">
-      <Filter>Shading templates</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\blender_light_spot.cpp">
-      <Filter>Shading templates</Filter>
-    </ClCompile>
     <ClCompile Include="..\xrRender\Blender_Particle.cpp">
-      <Filter>Shading templates</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\blender_ssao.cpp">
-      <Filter>Shading templates</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\dx11HDAOCSBlender.cpp">
-      <Filter>Shading templates</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\dx11MinMaxSMBlender.cpp">
       <Filter>Shading templates</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRender\uber_deffer.cpp">
@@ -960,78 +827,6 @@
     <ClCompile Include="..\xrRender\occRasterizer_core.cpp">
       <Filter>Visibility\HOM Occlusion</Filter>
     </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_accum_direct.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_accum_omnipart_geom.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_accum_point.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_accum_point_geom.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_accum_reflected.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_accum_spot.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_accum_spot_geom.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_create_minmaxSM.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_draw_rain.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_draw_volume.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_enable_scissor.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_mark_msaa_edges.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_accumulator.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_combine.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_hdao.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_occq.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_PP.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_rain.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_scene.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_smap_D.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_smap_S.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_ssao.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRender\ColorMapManager.cpp">
-      <Filter>Core_Target\ColorMap</Filter>
-    </ClCompile>
     <ClCompile Include="..\xrRenderDX10\dx10HW.cpp">
       <Filter>Refactored\HW</Filter>
     </ClCompile>
@@ -1061,12 +856,6 @@
     </ClCompile>
     <ClCompile Include="..\xrRender\R_DStreams.cpp">
       <Filter>Refactored\Backend</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\ComputeShader.cpp">
-      <Filter>Refactored\Execution &amp; 3D\Shaders\Resources</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRenderPC_R4\CSCompiler.cpp">
-      <Filter>Refactored\Execution &amp; 3D\Shaders\Resources</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRenderDX10\dx10ConstantBuffer.cpp">
       <Filter>Refactored\Execution &amp; 3D\Shaders\Resources</Filter>

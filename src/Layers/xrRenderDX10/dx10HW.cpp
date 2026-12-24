@@ -272,8 +272,6 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 
 #ifdef USE_DXR
 	CHECK_OR_EXIT	(HW12.CreateDevice() && HW12.CreateSwapChain(sd), "The renderer R5 needs DirectX 12 with ray tracing (DXR 1.1). Please start the game with R4.");
-	m_pSwapChain	= HW12.GetSwapChain();
-	m_pSwapChain->AddRef();
 #endif
 
 	_SHOW_REF	("* CREATE: DeviceREF:",HW.pDevice);
@@ -298,8 +296,8 @@ void CHW::DestroyDevice()
 	SSManager.ClearStateArray();
 
 #ifdef USE_DXR
-	_RELEASE				(pBaseZBSRView);
-#endif
+	HW12.DestroyDevice		();
+#else
 	_SHOW_REF				("refCount:pBaseZB",pBaseZB);
 	_RELEASE				(pBaseZB);
 
@@ -307,13 +305,9 @@ void CHW::DestroyDevice()
 	_RELEASE				(pBaseRT);
 
 	//	Must switch to windowed mode to release swap chain
-#ifndef USE_DXR
 	if (!m_ChainDesc.Windowed) m_pSwapChain->SetFullscreenState( FALSE, NULL);
-#endif
 	_SHOW_REF				("refCount:m_pSwapChain",m_pSwapChain);
 	_RELEASE				(m_pSwapChain);
-#ifdef USE_DXR
-	HW12.DestroyDevice		();
 #endif
 
 	_RELEASE				(pContext);
@@ -354,9 +348,10 @@ void CHW::Reset (HWND hwnd)
 	else
 		desc.RefreshRate = selectRefresh( desc.Width, desc.Height, desc.Format);
 
-#ifndef USE_DXR
+#ifdef USE_DXR
+	HW12.ResizeSwapChain(desc.Width, desc.Height);
+#else
 	CHK_DX(m_pSwapChain->ResizeTarget(&desc));
-#endif
 
 
 #ifdef DEBUG
@@ -368,9 +363,6 @@ void CHW::Reset (HWND hwnd)
 	_RELEASE(pBaseZB);
 	_RELEASE(pBaseRT);
 
-#ifdef USE_DXR
-	HW12.ResizeSwapChain(desc.Width, desc.Height);
-#else
 	CHK_DX(m_pSwapChain->ResizeBuffers(
 		cd.BufferCount,
 		desc.Width,
@@ -571,26 +563,24 @@ DXGI_RATIONAL CHW::selectRefresh(u32 dwWidth, u32 dwHeight, DXGI_FORMAT fmt)
 
 void CHW::OnAppActivate()
 {
-#ifdef USE_DXR
-	return;		// its full screen is only a window
-#endif
+#ifndef USE_DXR		// its full screen is only a window
 	if ( m_pSwapChain && !m_ChainDesc.Windowed )
 	{
 		ShowWindow( m_ChainDesc.OutputWindow, SW_RESTORE );
 		m_pSwapChain->SetFullscreenState( TRUE, NULL );
 	}
+#endif
 }
 
 void CHW::OnAppDeactivate()
 {
-#ifdef USE_DXR
-	return;
-#endif
+#ifndef USE_DXR
 	if ( m_pSwapChain && !m_ChainDesc.Windowed )
 	{
 		m_pSwapChain->SetFullscreenState( FALSE, NULL );
 		ShowWindow( m_ChainDesc.OutputWindow, SW_MINIMIZE );
 	}
+#endif
 }
 
 
@@ -882,6 +872,20 @@ void fill_vid_mode_list(CHW* _hw)
 	*/
 }
 
+#ifdef USE_DXR
+void CHW::UpdateViews()
+{
+	const DXGI_MODE_DESC	&desc = m_ChainDesc.BufferDesc;
+	CHECK_OR_EXIT( HW12.CreateScreen( desc.Width, desc.Height ), "DirectX 12 could not prepare the screen, see the log." );
+	m_SceneWidth = desc.Width;
+	m_SceneHeight = desc.Height;
+	if (m_SceneHeight > u32(ps_r5_scene_height))		// CPostProcess makes the window full again
+	{
+		m_SceneWidth = (m_SceneWidth * ps_r5_scene_height / m_SceneHeight + 1) / 2 * 2;
+		m_SceneHeight = ps_r5_scene_height / 2 * 2;
+	}
+}
+#else
 void CHW::UpdateViews()
 {
 	DXGI_SWAP_CHAIN_DESC &sd = m_ChainDesc;
@@ -890,15 +894,8 @@ void CHW::UpdateViews()
 	// Create a render target view
 	//R_CHK	(pDevice->GetRenderTarget			(0,&pBaseRT));
 	ID3DTexture2D *pBuffer;
-#ifdef USE_DXR
-	CHECK_OR_EXIT( HW12.CreateScreen( sd.BufferDesc.Width, sd.BufferDesc.Height ), "DirectX 12 could not prepare the screen, see the log." );
-	pBuffer = HW12.GetScreen11();
-	pBuffer->AddRef();
-	R = S_OK;
-#else
 	R = m_pSwapChain->GetBuffer( 0, __uuidof( ID3DTexture2D ), (LPVOID*)&pBuffer );
 	R_CHK(R);
-#endif
 
 	R = pDevice->CreateRenderTargetView( pBuffer, NULL, &pBaseRT);
 	pBuffer->Release();
@@ -909,17 +906,8 @@ void CHW::UpdateViews()
 	//R_CHK	(pDevice->GetDepthStencilSurface	(&pBaseZB));
 	ID3DTexture2D* pDepthStencil = NULL;
 	D3D_TEXTURE2D_DESC descDepth;
-	m_SceneWidth = sd.BufferDesc.Width;
-	m_SceneHeight = sd.BufferDesc.Height;
-#ifdef USE_DXR
-	if (m_SceneHeight > u32(ps_r5_scene_height))		// CPostProcess makes the window full again
-	{
-		m_SceneWidth = (m_SceneWidth * ps_r5_scene_height / m_SceneHeight + 1) / 2 * 2;
-		m_SceneHeight = ps_r5_scene_height / 2 * 2;
-	}
-#endif
-	descDepth.Width = m_SceneWidth;
-	descDepth.Height = m_SceneHeight;
+	descDepth.Width = sd.BufferDesc.Width;
+	descDepth.Height = sd.BufferDesc.Height;
 	descDepth.MipLevels = 1;
 	descDepth.ArraySize = 1;
 	descDepth.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
@@ -929,29 +917,16 @@ void CHW::UpdateViews()
 	descDepth.BindFlags = D3D_BIND_DEPTH_STENCIL;
 	descDepth.CPUAccessFlags = 0;
 	descDepth.MiscFlags = 0;
-#ifdef USE_DXR
-	descDepth.Format = DXGI_FORMAT_R24G8_TYPELESS;
-	descDepth.BindFlags |= D3D_BIND_SHADER_RESOURCE;
-#endif
 	R = pDevice->CreateTexture2D( &descDepth,       // Texture desc
 		NULL,                  // Initial data
 		&pDepthStencil ); // [out] Texture
 	R_CHK(R);
 
 	//	Create Depth/stencil view
-#ifdef USE_DXR
-	CD3D11_DEPTH_STENCIL_VIEW_DESC	descZB( D3D11_DSV_DIMENSION_TEXTURE2D, DXGI_FORMAT_D24_UNORM_S8_UINT );
-	R = pDevice->CreateDepthStencilView( pDepthStencil, &descZB, &pBaseZB );
-	R_CHK(R);
-	CD3D11_SHADER_RESOURCE_VIEW_DESC	descSR( D3D11_SRV_DIMENSION_TEXTURE2D, DXGI_FORMAT_R24_UNORM_X8_TYPELESS, 0, 1 );
-	_RELEASE(pBaseZBSRView);
-	R = pDevice->CreateShaderResourceView( pDepthStencil, &descSR, &pBaseZBSRView );
-#else
 	R = pDevice->CreateDepthStencilView( pDepthStencil, NULL, &pBaseZB );
-#endif
 	R_CHK(R);
 
 	pDepthStencil->Release();
-	pWindowZB = m_SceneHeight == sd.BufferDesc.Height ? pBaseZB : NULL;
 }
+#endif
 #endif

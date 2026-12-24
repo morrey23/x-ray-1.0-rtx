@@ -1,14 +1,66 @@
 #include "stdafx.h"
-#include "../xrRenderPC_R4/r4_rendertarget.h"
 #include "../../xrEngine/igame_persistent.h"
+
+CRenderTarget::CRenderTarget()
+{
+	f_luminance_adapt	= 0.5f;
+
+	im_noise_time		= 0.f;
+	im_noise_shift_w	= 0;
+	im_noise_shift_h	= 0;
+
+	param_blur			= 0.f;
+	param_gray			= 0.f;
+	param_noise			= 0.f;
+	param_duality_h		= 0.f;
+	param_duality_v		= 0.f;
+	param_noise_fps		= 25.f;
+	param_noise_scale	= 1.f;
+	param_color_base	= color_rgba(127, 127, 127, 0);
+	param_color_gray	= color_rgba(85, 85, 85, 0);
+	param_color_add.set	(0.f, 0.f, 0.f);
+}
+
+void CRenderTarget::u_calc_tc_noise(u32 W, u32 H, Fvector2& p0, Fvector2& p1)
+{
+	const u32			tw			= iCeil(float(W)*param_noise_scale + EPS_S);
+	const u32			th			= iCeil(float(H)*param_noise_scale + EPS_S);
+	VERIFY2				(tw && th, "Noise scale can't be zero in any way");
+
+	// calculate shift from FPSes
+	im_noise_time		-= Device.fTimeDelta;
+	if (im_noise_time < 0) {
+		im_noise_shift_w	= ::Random.randI(tw ? tw : 1);
+		im_noise_shift_h	= ::Random.randI(th ? th : 1);
+		while (im_noise_time < 0)
+			im_noise_time	+= 1/param_noise_fps;
+	}
+
+	p0.set				((float(im_noise_shift_w) + .5f)/tw, (float(im_noise_shift_h) + .5f)/th);
+	p1.set				(p0.x + float(Device.dwWidth/tw) + 1, p0.y + float(Device.dwHeight/th) + 1);
+}
+
+void CRenderTarget::u_calc_tc_duality_ss(Fvector2& r0, Fvector2& r1, Fvector2& l0, Fvector2& l1)
+{
+	// Calculate ordinary TCs from blur
+	const Fvector2		half		= { .5f/Device.dwWidth, .5f/Device.dwHeight };
+	const Fvector2		p0			= { half.x*(1.f + param_blur), half.y*(1.f + param_blur) };
+	const Fvector2		p1			= { p0.x + 1.f, p0.y + 1.f };
+
+	// Calculate Duality TC
+	const float			shift_u		= param_duality_h*.5f;
+	const float			shift_v		= param_duality_v*.5f;
+
+	r0.set				(p0.x, p0.y);						r1.set(p1.x - shift_u, p1.y - shift_v);
+	l0.set				(p0.x + shift_u, p0.y + shift_v);	l1.set(p1.x, p1.y);
+}
 
 static Fvector4 GetColor(u32 color, float w)
 {
 	return				Fvector4().set(color_get_R(color) / 255.f, color_get_G(color) / 255.f, color_get_B(color) / 255.f, w);
 }
 
-// The end of the frame, by CPostProcess, to the screen. If DX11 has drawn something of the distortion, rt_Generic_1 is its mask by now.
-void CRenderTarget::phase_post(BOOL bDistort)
+void CRenderTarget::phase_post()
 {
 	CPostProcess::SParams	params	= {};
 	params.threshold	= ps_r2_ls_bloom_threshold;
@@ -46,7 +98,5 @@ void CRenderTarget::phase_post(BOOL bDistort)
 	params.gray			= GetColor(param_color_gray, 1.f - clampr(param_gray, 0.f, 1.f));
 	params.brightness.set	(param_color_add.x, param_color_add.y, param_color_add.z, 0.f);
 
-	RImplementation.Post.Render	(params, rt_Generic_0->pSurface, bDistort ? rt_Generic_1->pSurface : NULL, rt_Position->pSurface);
-	u_setrt				(Device.dwWidth, Device.dwHeight, HW.pBaseRT, NULL, NULL, HW.pWindowZB);
-	RImplementation.rmNormal	();		// the screen may be larger than the scene
+	RImplementation.Post.Render	(params);
 }

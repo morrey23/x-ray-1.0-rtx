@@ -326,12 +326,11 @@ ICF void BeginStream(FVF::LIT*& w_verts, FVF::LIT*& w_start)
 ICF void FlushStream(ref_geom hGeom, ref_shader shader, FVF::LIT*& w_verts, FVF::LIT*& w_start, BOOL bSuppressCull)
 {
 	u32 w_count					= u32(w_verts-w_start);
-#ifdef USE_DXR
-	if (w_count && RImplementation.Deferred.AddMarks(shader,w_start,w_count,!!bSuppressCull))
-		return;
-#endif
 	if (w_count)			
 	{
+#ifdef USE_DXR
+		RImplementation.Deferred.AddMarks	(shader,w_start,w_count,!!bSuppressCull);
+#else
 		u32						w_offset;
 		CopyMemory				(RCache.Vertex.Lock(w_count,hGeom->vb_stride,w_offset),w_start,w_count*sizeof(FVF::LIT));
 		RCache.Vertex.Unlock	(w_count,hGeom->vb_stride);
@@ -340,6 +339,7 @@ ICF void FlushStream(ref_geom hGeom, ref_shader shader, FVF::LIT*& w_verts, FVF:
 		if (bSuppressCull)		RCache.set_CullMode (CULL_NONE);
 		RCache.Render			(D3DPT_TRIANGLELIST,w_offset,w_count/3);
 		if (bSuppressCull)		RCache.set_CullMode	(CULL_CCW);
+#endif
 		Device.Statistic->RenderDUMP_WMT_Count += w_count/3;
 	}
 }
@@ -450,7 +450,9 @@ void CWallmarksEngine::Render()
 	lock.Leave();				// Physics may add wallmarks in parallel with rendering
 
 	// Level-wmarks
+#ifndef USE_DXR		// CDeferred has those of the level
 	RImplementation.r_dsgraph_render_wmarks	();
+#endif
 	Device.Statistic->RenderDUMP_WM.End		();
 
 	// Projection

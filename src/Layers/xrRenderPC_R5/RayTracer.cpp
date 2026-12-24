@@ -197,7 +197,6 @@ CRayTracer::CRayTracer()
 	m_has_smoke			= false;
 	m_sun_frame			= u32(-1);
 	m_lit_frame			= u32(-1);
-	m_is_direct			= false;
 	m_flash_time		= -1.f;
 	m_flood_corner.set	(flt_max, flt_max);
 	m_flood_made		= m_flood_corner;
@@ -208,22 +207,19 @@ CRayTracer::CRayTracer()
 
 void CRayTracer::Create()
 {
-	if (!CreatePasses())
-		Destroy			();
+	CHECK_OR_EXIT		(CreatePasses() && CreateTargets(), "DirectX 12 could not prepare the rays, see the log.");
 }
 
 void CRayTracer::Destroy()
 {
 	Unload				();
-
 	*this				= CRayTracer();		// nothing may outlive HW12, whatever is added to this class
 }
 
-// CreateTargets makes them anew before the next rays, also if only what lies with CPostProcess is another one now.
 void CRayTracer::Reset()
 {
-	m_width				= 0;
-	m_height			= 0;
+	HW12.WaitIdle		();
+	CHECK_OR_EXIT		(CreateTargets(), "DirectX 12 could not prepare the rays for this resolution, see the log.");
 }
 
 bool CRayTracer::CreatePasses()
@@ -250,71 +246,23 @@ bool CRayTracer::CreatePasses()
 			return		false;
 	if (!HW12.CreatePass("skinning", NULL, m_skinning_root, m_skinning))
 		return			false;
-
-	// this one is for DX11
-	string_path			file_name;
-	FS.update_path		(file_name, "$app_data_root$", SHADERS_CACHE "copy_surface.cs\\main");
-	IReader*			text		= FS.r_open("$game_shaders$", "r5\\copy_surface.cs");
-	CHECK_DX12			(text ? S_OK : E_FAIL);
-	ComPtr<ID3DBlob>	code;
-	const HRESULT		loaded		= RImplementation.shader_load(file_name, (LPCSTR)text->pointer(), text->length(), NULL, "main", "cs_5_0", 0, &code);
-	FS.r_close			(text);
-	CHECK_DX12			(loaded);
-	CHECK_DX12			(HW.pDevice->CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), NULL, &m_copy_surfaces));
-	const CD3D11_BUFFER_DESC	params	(sizeof(Fvector4) * 3, D3D11_BIND_CONSTANT_BUFFER);
-	CHECK_DX12			(HW.pDevice->CreateBuffer(&params, NULL, &m_copy_params));
 	return				true;
 }
 
-// Where the surfaces of this frame lie.
-bool CRayTracer::CreateSurfaces()
-{
-	const CDeferred&	deferred	= RImplementation.Deferred;
-	const u32			width		= HW.m_SceneWidth, height = HW.m_SceneHeight;
-	const DXGI_FORMAT	full		= DXGI_FORMAT_R16G16B16A16_FLOAT, plain = DXGI_FORMAT_R8G8B8A8_UNORM;
-	m_is_direct			= deferred.IsComplete();
-	Msg					("* rays: the surfaces come %s", m_is_direct ? "straight from DX12" : "through DX11");
-	if (!m_is_direct && !m_shared[0]) {
-		ComPtr<ID3D11Texture2D>	depth;
-		if (!HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, width, height, 1, depth, m_shared[0]) ||
-			!HW12.CreateShared(plain, width, height, 1, m_albedo11, m_shared[1]) ||		// as rt_Color, and so on
-			!HW12.CreateShared(full, width, height, 1, m_position11, m_shared[2]) ||
-			!HW12.CreateShared(full, width, height, 1, m_light11, m_shared[3]))
-			return		false;
-		CHECK_DX12		(HW.pDevice->CreateUnorderedAccessView(depth.Get(), NULL, m_depth11.ReleaseAndGetAddressOf()));
-	}
-	m_depth				= m_is_direct ? deferred.GetDepth() : m_shared[0].Get();
-	m_albedo			= m_is_direct ? deferred.GetColor() : m_shared[1].Get();
-	m_position			= m_is_direct ? deferred.GetPosition() : m_shared[2].Get();
-	m_light				= m_is_direct ? deferred.GetShine() : m_shared[3].Get();
-	m_motion			= deferred.GetMotion();
-	return				true;
-}
-
-// Of the size of the frame: the textures that both devices see, and the two the passes hand on to each other.
+// Of the size of the scene. What it shares with CDeferred and CPostProcess has to be there already.
 bool CRayTracer::CreateTargets()
 {
-	if (m_width == HW.m_SceneWidth && m_height == HW.m_SceneHeight) {
-		if (m_is_direct == RImplementation.Deferred.IsComplete() && m_motion.Get() == RImplementation.Deferred.GetMotion())
-			return		true;
-		HW12.WaitIdle	();
-		if (!CreateSurfaces())
-			return		false;
-		CreateViews		();
-		return			true;
-	}
-	HW12.WaitIdle		();
-	for (u32 i = 0; i < 4; ++i)
-		m_shared[i].Reset	();
-
 	const u32			width		= HW.m_SceneWidth, height = HW.m_SceneHeight;
 	const DXGI_FORMAT	full		= DXGI_FORMAT_R16G16B16A16_FLOAT;
 	const u32			smoke_width	= 64 * 8, smoke_height = 36 * 4;		// smoke.h
-	ComPtr<ID3D11Texture2D>	surface;
-	if (!CreateSurfaces() ||
-		!HW12.CreateShared(full, width, height, 1, surface, m_surface))
+	const CDeferred&	deferred	= RImplementation.Deferred;
+	m_depth				= deferred.GetDepth();
+	m_albedo			= deferred.GetColor();
+	m_position			= deferred.GetPosition();
+	m_light				= deferred.GetShine();
+	m_motion			= deferred.GetMotion();
+	if (!HW12.CreateShared(full, width, height, m_surface))
 		return			false;
-	CHECK_DX12			(HW.pDevice->CreateUnorderedAccessView(surface.Get(), NULL, m_surface11.ReleaseAndGetAddressOf()));
 
 	struct {
 		ComPtr<ID3D12Resource>*	texture;
@@ -336,7 +284,7 @@ bool CRayTracer::CreateTargets()
 		{ &m_ways_history[0],		DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },	{ &m_ways_history[1],		DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },
 	};
 	for (u32 i = 0; i < 26; ++i)
-		if (!HW12.CreateTarget(inner[i].format, HW.m_SceneWidth / inner[i].part, HW.m_SceneHeight / inner[i].part, *inner[i].texture))
+		if (!HW12.CreateTarget(inner[i].format, width / inner[i].part, height / inner[i].part, *inner[i].texture))
 			return		false;
 	if (!HW12.CreateTarget(full, smoke_width, smoke_height, m_smoke) ||
 		!HW12.CreateTarget(full, smoke_width, smoke_height, m_smoke_history[0]) ||
@@ -346,10 +294,9 @@ bool CRayTracer::CreateTargets()
 		return			false;
 	m_flood_made.set	(flt_max, flt_max);
 	m_history_frame		= u32(-1);
+	m_width				= width;
+	m_height			= height;
 	CreateViews			();
-
-	m_width				= HW.m_SceneWidth;
-	m_height			= HW.m_SceneHeight;
 	return				true;
 }
 
@@ -361,11 +308,6 @@ void CRayTracer::CreateViews()
 	shine.ViewDimension	= D3D12_SRV_DIMENSION_TEXTURE2D;
 	shine.Shader4ComponentMapping	= D3D12_ENCODE_SHADER_4_COMPONENT_MAPPING(0, 0, 0, D3D12_SHADER_COMPONENT_MAPPING_FORCE_VALUE_0);
 	shine.Texture2D.MipLevels	= 1;
-	D3D12_SHADER_RESOURCE_VIEW_DESC	nothing	= {};		// a texture that is not there has to tell what it would be
-	nothing.Format		= DXGI_FORMAT_R16G16B16A16_FLOAT;
-	nothing.ViewDimension	= D3D12_SRV_DIMENSION_TEXTURE2D;
-	nothing.Shader4ComponentMapping	= D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-	nothing.Texture2D.MipLevels	= 1;
 	D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_descriptors->GetCPUDescriptorHandleForHeapStart();
 	const u32			step		= HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	ID3D12Resource*		read[3]		= { m_depth.Get(), m_between[0].Get(), m_between[1].Get() };
@@ -387,7 +329,7 @@ void CRayTracer::CreateViews()
 												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[now].Get(), m_smoke_history[now].Get(), m_smoke.Get(),
 												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[now].Get(), m_ground.Get(), m_flood.Get(), m_surface.Get() };
 		for (u32 i = 0; i < BOUNCE_READ; ++i, descriptor.ptr += step)
-			HW12.pDevice->CreateShaderResourceView	(bounce_read[i], !bounce_read[i] ? &nothing : m_is_direct && bounce_read[i] == m_light.Get() ? &shine : NULL, descriptor);
+			HW12.pDevice->CreateShaderResourceView	(bounce_read[i], bounce_read[i] == m_light.Get() ? &shine : NULL, descriptor);
 		for (u32 i = 0; i < BOUNCE_WRITTEN; ++i, descriptor.ptr += step)
 			HW12.pDevice->CreateUnorderedAccessView	(bounce_written[i], NULL, NULL, descriptor);
 	}
@@ -414,12 +356,12 @@ static void AddBuffer(xr_vector<xr_vector<u8> >& buffers, const void* data, u32 
 
 void CRayTracer::AddVertices(const void* data, u32 size)
 {
-	if (m_root)		AddBuffer(m_vertices, data, size);
+	AddBuffer			(m_vertices, data, size);
 }
 
 void CRayTracer::AddIndices(const void* data, u32 size)
 {
-	if (m_root)		AddBuffer(m_indices, data, size);
+	AddBuffer			(m_indices, data, size);
 }
 
 // Where the texture stands among the textures of the scene, u32(-1) if it cannot be read. Only its transparency is taken.
@@ -843,8 +785,6 @@ bool CRayTracer::BuildScene(SLoading& loading)
 
 void CRayTracer::Load()
 {
-	if (!m_root)
-		return;
 	CTimer				timer;
 	timer.Start			();
 
@@ -858,7 +798,7 @@ void CRayTracer::Load()
 	if (built)
 		Msg				("* rays: %d triangles, %d MB, built in %d ms", loading.triangles, loading.memory >> 20, timer.GetElapsed_ms());
 	else {
-		Msg				("! rays: no scene for this level, the sun keeps its shadow map");
+		Msg				("! rays: no scene for this level, it stays without light");
 		Unload			();
 	}
 	m_vertices.clear	();
@@ -1141,7 +1081,7 @@ void CRayTracer::CollectModels(const Fvector* sun_direction)
 	const float			distance		= 150.f;	// from the camera, as far as the last shadow map goes
 	const float			shadow_length	= 100.f;
 	const CFrustum&		view			= RImplementation.ViewBase;
-	const lamps			lights			= IsLampsEnabled() ? GetLampsAround() : lamps();
+	const lamps			lights			= GetLampsAround();
 
 	m_collecting		= true;
 	RImplementation.set_Object	(NULL);
@@ -1251,16 +1191,6 @@ bool CRayTracer::BuildModels()
 //////////////////////////////////////////////////////////////////////////
 // The frame
 
-bool CRayTracer::IsSunEnabled() const
-{
-	return				m_static_instances && ps_r2_ls_flags_ext.test(R2FLAGEXT_SUN_RAYS);
-}
-
-bool CRayTracer::IsLampsEnabled() const
-{
-	return				m_static_instances && ps_r2_ls_flags_ext.test(R2FLAGEXT_LIGHT_RAYS);
-}
-
 bool CRayTracer::IsBounceEnabled() const
 {
 	return				m_static_instances && ps_r2_ls_flags_ext.test(R2FLAGEXT_BOUNCE_RAYS);
@@ -1286,78 +1216,24 @@ bool CRayTracer::HasAir() const
 	return				m_air_frame == Device.dwFrame;
 }
 
-// The waves of the water that is in view, for the mirrors: it is not among the surfaces, the renderer draws it later over them.
-void CRayTracer::CopySurfaces()
-{
-	// the depth buffer cannot be read while it is bound
-	RCache.set_RT		(NULL, 0);
-	RCache.set_RT		(NULL, 1);
-	RCache.set_RT		(NULL, 2);
-	RCache.set_ZB		(NULL);
-	HW.pContext->OMSetRenderTargets	(0, NULL, NULL);
-
-	ComPtr<ID3D11ComputeShader>	shader;
-	ID3D11ShaderResourceView*	textures[3]	= { NULL, NULL, NULL };
-	ComPtr<ID3D11Buffer>		constants;
-	HW.pContext->CSGetShader			(&shader, NULL, NULL);
-	HW.pContext->CSGetShaderResources	(0, 3, textures);
-	HW.pContext->CSGetConstantBuffers	(0, 1, &constants);
-
-	Fmatrix				world;
-	world.invert		(Device.mView);
-	const Fvector4		rows[3]		= {
-		Fvector4().set(world._11, world._21, world._31, 0.f), Fvector4().set(world._12, world._22, world._32, 0.f), Fvector4().set(world._13, world._23, world._33, 0.f)
-	};
-	CRenderTarget&		target		= *RImplementation.Target;
-	ID3D11ShaderResourceView*	from[3]		= { HW.pBaseZBSRView, target.rt_Position->pTexture->get_SRView(), target.rt_Color->pTexture->get_SRView() };
-	ID3D11UnorderedAccessView*	to[2]		= { m_depth11.Get(), m_surface11.Get() };
-	HW.pContext->UpdateSubresource		(m_copy_params.Get(), 0, NULL, rows, 0, 0);
-	HW.pContext->CSSetShader			(m_copy_surfaces.Get(), NULL, 0);
-	HW.pContext->CSSetConstantBuffers	(0, 1, m_copy_params.GetAddressOf());
-	HW.pContext->CSSetShaderResources	(0, 3, from);
-	HW.pContext->CSSetUnorderedAccessViews	(0, 2, to, NULL);
-	HW.pContext->Dispatch				((m_width + 7) / 8, (m_height + 7) / 8, 1);
-
-	// the renderer remembers what it has bound, give it back
-	to[0]				= to[1]	= NULL;
-	HW.pContext->CSSetUnorderedAccessViews	(0, 2, to, NULL);
-	HW.pContext->CSSetShaderResources	(0, 3, textures);
-	HW.pContext->CSSetConstantBuffers	(0, 1, constants.GetAddressOf());
-	HW.pContext->CSSetShader			(shader.Get(), NULL, 0);
-	for (u32 i = 0; i < 3; ++i)
-		_RELEASE		(textures[i]);
-}
-
-ID3D12Resource* CRayTracer::GetDepth()
-{
-	if (!m_root || !CreateTargets())
-		return			NULL;
-	if (!m_is_direct && m_scene_frame != Device.dwFrame)	// no rays in this frame
-		CopySurfaces	();
-	return				m_depth.Get();
-}
-
-// Opens the list for a pass and binds what all of them read. The first pass in a frame also builds the scene and brings the depth.
+// Opens the list for a pass and binds what all of them read. The first pass in a frame also builds the scene.
 bool CRayTracer::BeginPass(const Fvector* sun_direction)
 {
+	if (!m_static_instances)
+		return			false;
 	HW12.BeginPass		();
 	if (m_scene_frame != Device.dwFrame) {
-
 		HW12.BeginTime	(CHW12::TIME_SCENE);
 		CollectModels	(sun_direction);
 		const bool		built		= BuildModels();
 		HW12.EndTime	();
 		if (!built) {
-			Msg			("! rays: no scene for this frame, the shadow maps are back");
+			Msg			("! rays: no scene for this frame, the level stays without light");
 			HW12.EndPass	();
 			Unload		();
 			return		false;
 		}
 
-		if (!m_is_direct) {
-			CopySurfaces	();
-			HW12.WaitContext	();
-		}
 		RImplementation.Forward.RenderWaves	(m_water.Get(), m_depth.Get());
 		m_scene_frame	= Device.dwFrame;
 	}
@@ -1435,16 +1311,14 @@ void CRayTracer::Trace(const SRays& rays, u32 pass, u32 last_filter)
 	}
 }
 
-bool CRayTracer::RenderSun(const Fvector& direction)
+void CRayTracer::RenderSun(const Fvector& direction)
 {
-	if (!m_root || !CreateTargets() || !IsSunEnabled())
-		return			false;
 	PIX_EVENT			(RAYS_SUN);
 	if (!BeginPass(&direction))
-		return			false;
+		return;
 	if (!FillBounce()) {
 		EndPass			();
-		return			false;
+		return;
 	}
 
 	SRays				rays;
@@ -1462,20 +1336,13 @@ bool CRayTracer::RenderSun(const Fvector& direction)
 	HW12.EndTime				();
 	EndPass				();
 	m_sun_frame			= Device.dwFrame;
-	return				true;
 }
 
 void CRayTracer::RenderLamps()
 {
-	if (!m_root || !CreateTargets() || !IsLampsEnabled())
-		return;
 	PIX_EVENT			(RAYS_LAMPS);
 	if (!BeginPass(NULL))
 		return;
-	if (!m_is_direct) {
-		HW.pContext->CopyResource	(m_position11.Get(), RImplementation.Target->rt_Position->pSurface);
-		HW12.WaitContext	();
-	}
 	if (!FillBounce()) {
 		EndPass			();
 		return;
@@ -1648,7 +1515,7 @@ void CRayTracer::GetPuffs(SBounce& bounce)
 
 void CRayTracer::RenderBounce()
 {
-	if (!m_root || !CreateTargets() || !IsBounceEnabled())
+	if (!IsBounceEnabled())
 		return;
 	PIX_EVENT			(RAYS_BOUNCE);
 	if (!BeginPass(NULL))
@@ -1735,8 +1602,6 @@ void CRayTracer::Flood()
 
 void CRayTracer::RenderMirror()
 {
-	if (!m_root || !CreateTargets())
-		return;
 	PIX_EVENT			(RAYS_MIRROR);
 	if (!BeginPass(NULL))
 		return;
@@ -1773,30 +1638,14 @@ void CRayTracer::RenderMirror()
 	EndPass				();
 }
 
-bool CRayTracer::Combine()
+void CRayTracer::Combine()
 {
-	if (!m_root || !CreateTargets() || m_scene_frame != Device.dwFrame)
-		return			false;
 	PIX_EVENT			(RAYS_COMBINE);
-	const CRenderTarget&	target		= *RImplementation.Target;
-	RCache.set_RT		(NULL, 0);
-	RCache.set_RT		(NULL, 1);
-	RCache.set_ZB		(NULL);
-	HW.pContext->OMSetRenderTargets	(0, NULL, NULL);
-	if (!m_is_direct) {
-		HW.pContext->CopyResource	(m_albedo11.Get(), target.rt_Color->pSurface);
-		if (m_lit_frame != Device.dwFrame)
-			HW.pContext->CopyResource	(m_position11.Get(), target.rt_Position->pSurface);
-		HW.pContext->CopyResource	(m_light11.Get(), target.rt_Accumulator->pSurface);
-	}
-
 	if (!BeginPass(NULL))
-		return			false;
-	if (!m_is_direct)
-		HW12.WaitContext	();
+		return;
 	if (!FillBounce()) {
 		EndPass			();
-		return			false;
+		return;
 	}
 	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON;
 	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
@@ -1823,14 +1672,11 @@ bool CRayTracer::Combine()
 	HW12.pList->ResourceBarrier	(6, after);
 	HW12.EndTime				();
 	EndPass				();
-
-	RImplementation.Post.TakeImage	();
-	return				true;
 }
 
 void CRayTracer::RenderAir()
 {
-	if (!m_root || !CreateTargets() || !IsAirEnabled())
+	if (!IsAirEnabled())
 		return;
 	PIX_EVENT			(RAYS_AIR);
 	if (!BeginPass(NULL))
@@ -1866,7 +1712,7 @@ void CRayTracer::RenderAir()
 
 void CRayTracer::RenderSmoke()
 {
-	if (!m_root || !CreateTargets() || !IsSmokeEnabled() || !(m_has_smoke || RImplementation.Forward.HasMeshes()))
+	if (!IsSmokeEnabled() || !(m_has_smoke || RImplementation.Forward.HasMeshes()))
 		return;
 	PIX_EVENT			(RAYS_SMOKE);
 	if (!BeginPass(NULL))
@@ -1909,7 +1755,7 @@ bool CRayTracer::FillBounce()
 	const bool			is_first	= m_bounce_frame != Device.dwFrame;
 	if (!DoFillBounce())
 		return			false;
-	if (!is_first || !m_is_direct)
+	if (!is_first)
 		return			true;
 	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON, read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 	const D3D12_RESOURCE_BARRIER	before[3]	= { CHW12::GetTransition(m_albedo.Get(), idle, read), CHW12::GetTransition(m_position.Get(), idle, read), CHW12::GetTransition(m_surface.Get(), read, write) };

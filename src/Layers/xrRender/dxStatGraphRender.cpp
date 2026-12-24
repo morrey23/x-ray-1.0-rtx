@@ -18,6 +18,12 @@ void dxStatGraphRender::OnDeviceDestroy()
 	hGeomTri.destroy();
 }
 
+#ifdef USE_DXR
+// It sets no shader: nothing of it has come to the screen since DirectX 9.
+void dxStatGraphRender::OnRender(CStatGraph &owner)
+{
+}
+#else
 void dxStatGraphRender::OnRender(CStatGraph &owner)
 {
 	RCache.OnFrameEnd();
@@ -293,3 +299,4 @@ void dxStatGraphRender::RenderMarkers(CStatGraph &owner, FVF::TL0uv** ppv, CStat
 		(*ppv)->set		(X1,Y1,CurMarker.m_dwColor); (*ppv)++;
 	}
 }
+#endif

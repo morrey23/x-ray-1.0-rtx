@@ -59,16 +59,15 @@ struct CDeferred::SBlade
 	float				height;		// from 0 at the ground to 1
 };
 
+static const float		NONE[4]		= { 0.f, 0.f, 0.f, 0.f };
+static const float		FAR_AWAY[4]	= { 1.f, 1.f, 1.f, 1.f };	// the depth where there is nothing
+
 enum					{ BUMP = 1, DETAIL = 2, DETAIL_BUMP = 4, LIGHT_MAP = 8, PARALLAX = 16, SWAYS = 32, RELIEF = 64 };	// mode of SDraw
 
 CDeferred::CDeferred()
 {
-	m_width				= 0;
-	m_height			= 0;
 	m_loading			= 0;
 	m_motion_frame		= u32(-1);
-	m_has_rest			= false;
-	m_complete_frame	= u32(-1);
 }
 
 void CDeferred::Create()
@@ -100,59 +99,33 @@ void CDeferred::Create()
 		&& HW12.CreatePass("marks", "SCREEN", over, formats[1], m_root, m_passes[PASS_SCREEN], DXGI_FORMAT_D32_FLOAT)
 		&& HW12.CreatePass("deferred", "SHINE", alone, DXGI_FORMAT_R16_FLOAT, m_root, m_passes[PASS_SHINE], DXGI_FORMAT_D32_FLOAT, D3D12_CULL_MODE_BACK)
 		&& HW12.CreatePass("deferred", "MODEL_SHINE", alone, DXGI_FORMAT_R16_FLOAT, m_root, m_passes[PASS_MODEL_SHINE], DXGI_FORMAT_D32_FLOAT, D3D12_CULL_MODE_BACK)
-		&& SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
+		&& SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)))
+		&& CreateTargets();
 	CHECK_OR_EXIT		(created, "DirectX 12 could not prepare the surfaces of the level, see the log.");
 }
 
 void CDeferred::Destroy()
 {
-	Reset				();
-	m_fill.destroy		();
-	m_fill_depth.destroy	();
-	m_quad.destroy		();
+	if (m_root)
+		HW12.WaitIdle	();
 	*this				= CDeferred();
 }
 
 void CDeferred::Reset()
 {
-	if (!m_width)
-		return;
 	HW12.WaitIdle		();
-	m_position_texture->surface_set	(NULL);
-	m_color_texture->surface_set	(NULL);
-	m_depth_texture->surface_set	(NULL);
-	m_width				= 0;
-	m_height			= 0;
+	CHECK_OR_EXIT		(CreateTargets(), "DirectX 12 could not prepare the surfaces for this resolution, see the log.");
 }
 
 bool CDeferred::CreateTargets()
 {
-	if (m_width == HW.m_SceneWidth && m_height == HW.m_SceneHeight)
-		return			true;
-	Reset				();
 	const u32			width		= HW.m_SceneWidth, height = HW.m_SceneHeight;
-	ComPtr<ID3D11Texture2D>	shine;		// DX11 does not need it
-	if (!HW12.CreateShared(DXGI_FORMAT_R16_FLOAT, width, height, 1, shine, m_shine) ||
-		!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, 1, m_position11, m_position) ||
-		!HW12.CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, 1, m_color11, m_color) ||
-		!HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, width, height, 1, m_depth11, m_depth) ||
-		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_motion) ||
-		!HW12.CreateTarget(DXGI_FORMAT_D32_FLOAT, width, height, m_depth_buffer))
-		return			false;
-	m_position_texture.create	("$user$deferred_position");
-	m_color_texture.create	("$user$deferred_color");
-	m_depth_texture.create	("$user$deferred_depth");
-	m_position_texture->surface_set	(m_position11.Get());
-	m_color_texture->surface_set	(m_color11.Get());
-	m_depth_texture->surface_set	(m_depth11.Get());
-	if (!m_fill) {
-		m_fill.create	("deferred_fill");
-		m_fill_depth.create	("deferred_fill_depth");
-		m_quad.create	(FVF::F_TL, RCache.Vertex.Buffer(), RCache.QuadIB);
-	}
-	m_width				= width;
-	m_height			= height;
-	return				true;
+	return				HW12.CreateShared(DXGI_FORMAT_R16_FLOAT, width, height, m_shine)
+		&& HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_position)
+		&& HW12.CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, m_color)
+		&& HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, width, height, m_depth, FAR_AWAY)
+		&& HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_motion)
+		&& HW12.CreateTarget(DXGI_FORMAT_D32_FLOAT, width, height, m_depth_buffer);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -342,12 +315,8 @@ void CDeferred::LoadMesh(const dxRender_Visual* visual)
 			places[e->UsageIndex]	= e;
 	}
 	SMesh				mesh;
-	if (found != 4 || !places[0] || !FindLook(visual->shader->E[SE_R2_NORMAL_HQ]._get(), mesh.looks[0]) || !FindLook(visual->shader->E[SE_R2_NORMAL_LQ]._get(), mesh.looks[1])) {
-		const ShaderElement*	near_by	= visual->shader->E[SE_R2_NORMAL_HQ]._get();
-		if (near_by && near_by->flags.bWmark)
-			Msg			("! DX12: a mark of the level is not drawn, its shader is unknown");
+	if (found != 4 || !places[0] || !FindLook(visual->shader->E[SE_R2_NORMAL_HQ]._get(), mesh.looks[0]) || !FindLook(visual->shader->E[SE_R2_NORMAL_LQ]._get(), mesh.looks[1]))
 		return;
-	}
 	for (u32 i = 0; i < 2; ++i) {
 		SDraw&			draw		= mesh.looks[i].draw;
 		const u32		pass		= mesh.looks[i].pass;
@@ -381,6 +350,7 @@ void CDeferred::LoadGrass()
 		SGrass&			grass		= m_grass[i];
 		if (!FindLook(kind.shader->E[SE_R2_NORMAL_HQ]._get(), grass.look) || grass.look.pass != PASS_GRASS || grass.look.draw.mode) {
 			grass.look.pass	= PASSES;
+			LeaveOut	(kind.shader->E[SE_R2_NORMAL_HQ]._get());
 			continue;
 		}
 		grass.look.draw.first	= blades.size() * sizeof(SBlade);
@@ -459,24 +429,30 @@ void CDeferred::Unload()
 extern float			r_ssaGLOD_start, r_ssaGLOD_end;
 float					ps_r5_relief			= 0.03f;
 
-bool CDeferred::IsEnabled() const
+void CDeferred::LeaveOut(const ShaderElement* element)
 {
-	return				!!ps_r2_ls_flags_ext.test(R2FLAGEXT_DEFERRED);
+	if (!element || element->passes.empty() || !element->passes[0]->vs || !element->passes[0]->ps)
+		return;
+	const SPass&		pass		= *element->passes[0];
+	if (std::find(m_left_out.begin(), m_left_out.end(), pass.ps->cName) != m_left_out.end())
+		return;
+	const D3D11_RENDER_TARGET_BLEND_DESC	blend	= CForward::GetBlend(pass);
+	Msg					("! DX12: nobody knows how to draw with %s and %s, blending %d and %d: it is left out", *pass.vs->cName, *pass.ps->cName, blend.SrcBlend, blend.DestBlend);
+	m_left_out.push_back	(pass.ps->cName);
 }
 
-bool CDeferred::AddMesh(const dxRender_Visual* visual, float area, bool is_near)
+void CDeferred::AddMesh(const dxRender_Visual* visual, float area, bool is_near)
 {
-	if (!IsEnabled())
-		return			false;
 	const xr_map<const dxRender_Visual*, SMesh>::const_iterator	found	= m_meshes.find(visual);
-	if (found == m_meshes.end())
-		return			false;
+	if (found == m_meshes.end()) {
+		LeaveOut		(visual->shader->E[is_near ? SE_R2_NORMAL_HQ : SE_R2_NORMAL_LQ]._get());
+		return;
+	}
 	const SMesh&		mesh		= found->second;
 	SBatch				batch		= { &mesh.looks[is_near ? 0 : 1], m_vertices[mesh.vb].Get(), m_indices[mesh.ib].Get(), area, mesh.first, mesh.count, mesh.tree, 0, false, mesh.shine };
 	SetDetail			(mesh.details, batch);
 	const bool			is_mark		= batch.look->pass == PASS_LEVEL_MARK || batch.look->pass == PASS_LEVEL_MARK_OVER;
 	(is_mark ? m_level_marks : m_batches).push_back	(batch);
-	return				true;
 }
 
 void CDeferred::SetDetail(const FSlideWindowItem* details, SBatch& batch)
@@ -513,15 +489,14 @@ bool CDeferred::LoadModel(const SModelTriangles& triangles, SModel& model)
 		&& CreateIndices(triangles.indices, triangles.index_count * sizeof(u16), model.indices);
 }
 
-bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element, bool in_hands)
+void CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element, bool in_hands)
 {
 	SModelTriangles		triangles;
-	if (!IsEnabled() || !triangles.Find(visual))
-		return			false;
-
 	const SLook&		look		= GetLook(element);
-	if (look.pass != PASS_MODEL && look.pass != PASS_MODEL_HOLES)
-		return			false;
+	if ((look.pass != PASS_MODEL && look.pass != PASS_MODEL_HOLES) || !triangles.Find(visual)) {
+		LeaveOut		(element);
+		return;
+	}
 	xr_map<u32, SModel>::iterator	known	= m_models.find(triangles.key);
 	if (known == m_models.end()) {
 		known			= m_models.insert(std::make_pair(triangles.key, SModel())).first;
@@ -532,7 +507,7 @@ bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
 	}
 	const SModel&		model		= known->second;
 	if (!model.indices)
-		return			false;
+		return;
 
 	SBatch				batch		= { &look, model.vertices.Get(), model.indices.Get(), area, triangles.first, triangles.count, NULL, m_bodies.size(), in_hands, GetShine(visual, element) };
 	SetDetail			(triangles.details, batch);
@@ -555,7 +530,6 @@ bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
 	}
 	m_now.places[visual]	= body.first_bone;
 	m_bodies.push_back	(body);
-	return				true;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -573,47 +547,50 @@ void CDeferred::AddQuads(const SLook& look, const void* corners, u32 count)
 	}
 }
 
-bool CDeferred::AddLod(const FLOD& lod, float ssa)
+void CDeferred::AddLod(const FLOD& lod, float ssa)
 {
-	if (!IsEnabled() || !lod.shader)
-		return			false;
-	const SLook&		look		= GetLook(lod.shader->E[SE_R1_LMODELS]._get());
-	if (look.pass != PASS_LOD)
-		return			false;
+	if (!lod.shader)
+		return;
+	ShaderElement*		element		= lod.shader->E[SE_R1_LMODELS]._get();
+	const SLook&		look		= GetLook(element);
+	if (look.pass != PASS_LOD) {
+		LeaveOut		(element);
+		return;
+	}
 	FLOD::_hw			corners	[4];
 	lod.GetCorners		(ssa, corners);
 	AddQuads			(look, corners, 1);
-	return				true;
 }
 
-bool CDeferred::AddSprites(const ref_shader& shader, const FVF::LIT* corners, u32 count)
+void CDeferred::AddSprites(const ref_shader& shader, const FVF::LIT* corners, u32 count)
 {
-	if (!IsEnabled() || !shader)
-		return			false;
+	if (!shader)
+		return;
 	const SLook&		look		= GetLook(shader->E[0]._get());
-	if (look.pass != PASS_SPRITES)
-		return			false;
-	AddQuads			(look, corners, count / 4);
-	return				true;
+	if (look.pass == PASS_SPRITES)
+		AddQuads		(look, corners, count / 4);
+	else
+		LeaveOut		(shader->E[0]._get());
 }
 
-bool CDeferred::AddMarks(const ref_shader& shader, const FVF::LIT* corners, u32 count, bool on_body)
+void CDeferred::AddMarks(const ref_shader& shader, const FVF::LIT* corners, u32 count, bool on_body)
 {
-	if (!IsEnabled() || !shader)
-		return			false;
+	if (!shader)
+		return;
 	const SLook&		look		= GetLook(shader->E[0]._get());
-	if (look.pass != PASS_MARK && look.pass != PASS_BLOOD)
-		return			false;
+	if (look.pass != PASS_MARK && look.pass != PASS_BLOOD) {
+		LeaveOut		(shader->E[0]._get());
+		return;
+	}
 	const u32			pass		= !on_body ? look.pass : look.pass == PASS_MARK ? PASS_BODY_MARK : PASS_BODY_BLOOD;
 	const SMarks		marks		= { &look, pass, m_mark_corners.size() * sizeof(FVF::LIT), count };
 	m_marks.push_back	(marks);
 	m_mark_corners.insert	(m_mark_corners.end(), corners, corners + count);
-	return				true;
 }
 
 bool CDeferred::AddScreen(Shader* shader, const Fmatrix& transform, const FVF::LIT* corners, u32 count)
 {
-	if (!IsEnabled() || !shader)
+	if (!shader)
 		return			false;
 	const SLook&		look		= GetLook(shader->E[0]._get());
 	if (look.pass != PASS_SCREEN)
@@ -627,11 +604,6 @@ bool CDeferred::AddScreen(Shader* shader, const Fmatrix& transform, const FVF::L
 	return				true;
 }
 
-bool CDeferred::IsComplete() const
-{
-	return				m_complete_frame == Device.dwFrame;
-}
-
 bool CDeferred::HasMotion() const
 {
 	return				m_motion_frame == Device.dwFrame;
@@ -640,15 +612,15 @@ bool CDeferred::HasMotion() const
 //////////////////////////////////////////////////////////////////////////
 // The picture
 
-// The hands have a projection of their own and lie before all the rest: CRender::rmNear.
+// The hands have a projection of their own and lie before all the rest, as with CRender::rmNear of R4.
 void CDeferred::SetView(ID3D12Resource* params, u32 view)
 {
-	const D3D12_VIEWPORT	area	= { 0.f, 0.f, float(m_width), float(m_height), 0.f, view == VIEW_HANDS ? 0.02f : 1.f };
+	const D3D12_VIEWPORT	area	= { 0.f, 0.f, float(HW.m_SceneWidth), float(HW.m_SceneHeight), 0.f, view == VIEW_HANDS ? 0.02f : 1.f };
 	HW12.pList->RSSetViewports	(1, &area);
 	HW12.pList->SetGraphicsRootConstantBufferView	(1, params->GetGPUVirtualAddress() + view * sizeof(SParams));
 }
 
-bool CDeferred::Draw()
+void CDeferred::Draw()
 {
 	ComPtr<ID3D12Resource>&	constants	= m_params[HW12.GetFrame()];
 	SParams				params	[VIEWS];	// SetView
@@ -659,7 +631,7 @@ bool CDeferred::Draw()
 	params[0].relief	= ps_r5_relief;
 	FTreeVisual::GetWave	(params[0].wave, params[0].wind);
 	params[0].jitter	= RImplementation.Post.GetJitter();
-	params[0].size.set	(float(m_width), float(m_height));
+	params[0].size.set	(float(HW.m_SceneWidth), float(HW.m_SceneHeight));
 	params[0].before	= m_before.view_project[0];
 	params[0].eye_before	= m_before.eye;
 	m_now.view_project[0]	= Device.mFullTransform;
@@ -680,7 +652,7 @@ bool CDeferred::Draw()
 	ComPtr<ID3D12Resource>&	bones	= m_bones_upload[HW12.GetFrame()];
 	if (!HW12.FillUpload(params, sizeof(params), HW12.GetTemporary(), constants) ||
 		(!m_now.bones.empty() && !HW12.FillUpload(&m_now.bones.front(), m_now.bones.size() * sizeof(m_now.bones[0]), HW12.GetTemporary(), bones)))
-		return			false;
+		return;
 
 	const D3D12_RESOURCE_STATES	target	= D3D12_RESOURCE_STATE_RENDER_TARGET;
 	ID3D12Resource*		targets	[4]	= { m_position.Get(), m_color.Get(), m_depth.Get(), m_motion.Get() };
@@ -690,16 +662,15 @@ bool CDeferred::Draw()
 		before[i]		= CHW12::GetTransition(targets[i], idle, target);
 		after[i]		= CHW12::GetTransition(targets[i], target, idle);
 	}
-	const float			none	[4]	= { 0.f, 0.f, 0.f, 0.f }, far_away[4] = { 1.f, 1.f, 1.f, 1.f };
 	ID3D12DescriptorHeap*	heap	= m_descriptors.Get();
 	HW12.BeginTime		(CHW12::TIME_DEFERRED);
 	HW12.pList->ResourceBarrier	(4, before);
 	HW12.SetTarget		(targets, 4, m_depth_buffer.Get());
 	HW12.ClearDepth		();
-	HW12.ClearTarget	(0, none);
-	HW12.ClearTarget	(1, none);
-	HW12.ClearTarget	(2, far_away);
-	HW12.ClearTarget	(3, none);
+	HW12.ClearTarget	(0, NONE);
+	HW12.ClearTarget	(1, NONE);
+	HW12.ClearTarget	(2, FAR_AWAY);
+	HW12.ClearTarget	(3, NONE);
 	HW12.pList->SetDescriptorHeaps	(1, &heap);
 	HW12.pList->SetGraphicsRootSignature	(m_root.Get());
 	HW12.pList->SetGraphicsRootDescriptorTable	(3, m_descriptors->GetGPUDescriptorHandleForHeapStart());
@@ -750,10 +721,9 @@ bool CDeferred::Draw()
 	HW12.pList->ResourceBarrier	(4, after);
 	HW12.EndTime		();
 	m_motion_frame		= Device.dwFrame;
-	return				true;
 }
 
-// The list and the bindings of Draw are open. What is not taken here CDetailManager::Render still finds.
+// The list and the bindings of Draw are open.
 void CDeferred::DrawGrass()
 {
 	struct SPart
@@ -773,7 +743,7 @@ void CDeferred::DrawGrass()
 		for (u32 i = 0; i < m_grass.size(); ++i) {
 			SPart		part		= { i, wave, m_tufts.size(), 0 };
 			if (m_grass[i].look.pass == PASSES) {
-				m_has_rest	|= !details.m_visibles[wave][i].empty();
+				details.m_visibles[wave][i].clear_not_free	();
 				continue;
 			}
 			details.hw_GetTufts	(wave, i, m_tufts);
@@ -781,6 +751,7 @@ void CDeferred::DrawGrass()
 			if (part.count)
 				parts.push_back	(part);
 		}
+	details.m_frame_rendered	= Device.dwFrame;		// else CDetailManager::MT_CALC would not look for those of the next one
 	ComPtr<ID3D12Resource>&	upload	= m_tufts_upload[HW12.GetFrame()];
 	if (parts.empty() || !HW12.FillUpload(&m_tufts.front(), m_tufts.size() * sizeof(m_tufts[0]), HW12.GetTemporary(), upload))
 		return;
@@ -866,13 +837,12 @@ void CDeferred::DrawMarks(ID3D12Resource* params)
 // What shines is drawn once more, only how much.
 void CDeferred::DrawShine(ID3D12Resource* params)
 {
-	const float			none	[4]	= { 0.f, 0.f, 0.f, 0.f };
 	ID3D12Resource*		shine		= m_shine.Get();
 	const D3D12_RESOURCE_BARRIER	before	= CHW12::GetTransition(shine, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_RENDER_TARGET);
 	const D3D12_RESOURCE_BARRIER	after	= CHW12::GetTransition(shine, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COMMON);
 	HW12.pList->ResourceBarrier	(1, &before);
 	HW12.SetTarget		(&shine, 1, m_depth_buffer.Get());
-	HW12.ClearTarget	(0, none);
+	HW12.ClearTarget	();
 	if (!m_now.bones.empty())
 		HW12.pList->SetGraphicsRootShaderResourceView	(5, m_bones_upload[HW12.GetFrame()]->GetGPUVirtualAddress());
 	for (u32 i = 0; i < m_batches.size(); ++i) {
@@ -895,36 +865,12 @@ void CDeferred::DrawShine(ID3D12Resource* params)
 	HW12.pList->ResourceBarrier	(1, &after);
 }
 
-// With nothing left for DX11 it only needs the depth, for what it draws after the light.
-void CDeferred::Fill()
-{
-	u32					offset;
-	const float			width		= float(m_width), height = float(m_height);
-	FVF::TL*			corner		= (FVF::TL*)RCache.Vertex.Lock(4, m_quad->vb_stride, offset);
-	(corner++)->set		(0.f, height, 0.f, 1.f, u32(-1), 0.f, 1.f);
-	(corner++)->set		(0.f, 0.f, 0.f, 1.f, u32(-1), 0.f, 0.f);
-	(corner++)->set		(width, height, 0.f, 1.f, u32(-1), 1.f, 1.f);
-	(corner++)->set		(width, 0.f, 0.f, 1.f, u32(-1), 1.f, 0.f);
-	RCache.Vertex.Unlock	(4, m_quad->vb_stride);
-	RCache.set_Element	((IsComplete() ? m_fill_depth : m_fill)->E[0]);
-	RCache.set_Geometry	(m_quad);
-	RCache.set_CullMode	(CULL_NONE);
-	RCache.Render		(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
-	RCache.set_CullMode	(CULL_CCW);
-}
-
 void CDeferred::Render()
 {
-	if (m_batches.empty())
-		return;
 	PIX_EVENT			(DEFERRED_DX12);
-	bool				drawn		= false;
-	if (CreateTargets()) {
-		HW12.WaitContext	();		// it may still read what was drawn for the last frame
-		HW12.BeginPass	();
-		drawn			= Draw();
-		HW12.EndPass	();
-	}
+	HW12.BeginPass		();
+	Draw				();
+	HW12.EndPass		();
 	m_batches.clear		();
 	m_bodies.clear		();
 	m_quads.clear		();
@@ -935,9 +881,4 @@ void CDeferred::Render()
 	std::swap			(m_now, m_before);
 	m_now.bones.clear	();
 	m_now.places.clear	();
-	if (drawn && !m_has_rest && RImplementation.Rays.IsSunEnabled() && RImplementation.Rays.IsLampsEnabled())
-		m_complete_frame	= Device.dwFrame;
-	m_has_rest			= false;
-	if (drawn)
-		Fill			();
 }

@@ -15,15 +15,17 @@
 
 void CRender::ScreenshotImpl	(ScreenshotMode mode, LPCSTR name, CMemoryWriter* memory_writer)
 {
+	DirectX::ScratchImage	image;
 #ifdef USE_DXR
 	Interface.Render	();		// it has to be in the picture as well
-#endif
+	if (!HW12.CaptureTexture(HW12.GetScreen(), image))
+		return;
+#else
 	ID3DResource		*pSrcTexture;
 	HW.pBaseRT->GetResource(&pSrcTexture);
 
 	VERIFY(pSrcTexture);
 
-	DirectX::ScratchImage	image;
 	const HRESULT	captured	= DirectX::CaptureTexture(HW.pDevice, HW.pContext, pSrcTexture, image);
 	_RELEASE(pSrcTexture);
 	if (FAILED(captured))
@@ -31,6 +33,7 @@ void CRender::ScreenshotImpl	(ScreenshotMode mode, LPCSTR name, CMemoryWriter* m
 		Msg("! Failed to make a screenshot: 0x%08x", captured);
 		return;
 	}
+#endif
 
 	// Save
 	switch (mode)
@@ -149,6 +152,7 @@ void CRender::Screenshot(ScreenshotMode mode, CMemoryWriter& memory_writer)
 	ScreenshotImpl(mode, NULL, &memory_writer);
 }
 
+#ifndef USE_DXR		// its textures have no names
 // Any texture of the renderer by its name, for example $user$accum: what is in it goes to the log, the picture to $screenshots$.
 // Of a texture with layers one is taken, the first or the given: $user$ray_lights:2.
 void ScreenshotTarget(LPCSTR args)
@@ -257,16 +261,25 @@ void ScreenshotTarget(LPCSTR args)
 		}
 	}
 }
+#endif
 
 void CRender::ScreenshotAsyncBegin()
 {
+#ifndef USE_DXR		// HW12 still has the last picture at the end of it
 	VERIFY(!m_bMakeAsyncSS);
 	m_bMakeAsyncSS = true;
+#endif
 }
 
 
 void CRender::ScreenshotAsyncEnd(CMemoryWriter &memory_writer)
 {
+#ifdef USE_DXR
+	DirectX::ScratchImage	image;
+	if (!HW12.CaptureTexture(HW12.GetScreen(), image))
+		return;
+	u8*				pData = image.GetPixels();
+#else
 	VERIFY(!m_bMakeAsyncSS);
 
 	//	Don't own. No need to release.
@@ -275,10 +288,12 @@ void CRender::ScreenshotAsyncEnd(CMemoryWriter &memory_writer)
 	D3D_MAPPED_TEXTURE2D	MappedData;
 
 	HW.pContext->Map(pTex, 0, D3D_MAP_READ, 0, &MappedData);
+	void*			pData = MappedData.pData;
+#endif
 
 	{
 
-		u32* pPixel		= (u32*)MappedData.pData;
+		u32* pPixel		= (u32*)pData;
 		u32* pEnd		= pPixel+(Device.dwWidth*Device.dwHeight);
 
 		//	Kill alpha and swap r and b.
@@ -294,14 +309,18 @@ void CRender::ScreenshotAsyncEnd(CMemoryWriter &memory_writer)
 
 		memory_writer.w( &Device.dwWidth, sizeof(Device.dwWidth) );
 		memory_writer.w( &Device.dwHeight, sizeof(Device.dwHeight) );
-		memory_writer.w( MappedData.pData, (Device.dwWidth*Device.dwHeight)*4 );
+		memory_writer.w( pData, (Device.dwWidth*Device.dwHeight)*4 );
 	}
 
+#ifndef USE_DXR
 	HW.pContext->Unmap(pTex, 0);
+#endif
 }
 
 
+#ifndef USE_DXR
 void DoAsyncScreenshot()
 {
 	RImplementation.Target->DoAsyncScreenshot();
 }
+#endif

@@ -72,18 +72,14 @@ static class cl_pos_decompress_params		: public R_constant_setup		{	virtual void
 {
 	float VertTan =  -1.0f * tanf( deg2rad(Device.fFOV/2.0f ) );
 	float HorzTan =  - VertTan / Device.fASPECT;
-	Fvector2 jitter = {0.f,0.f};
-#ifdef USE_DXR
-	jitter	=	RImplementation.Post.GetJitter();
-#endif
 
-	RCache.set_c	( C, HorzTan * (1.0f + 2.0f * jitter.x/(float)HW.m_SceneWidth), VertTan * (1.0f + 2.0f * jitter.y/(float)HW.m_SceneHeight), ( 2.0f * HorzTan )/(float)HW.m_SceneWidth, ( 2.0f * VertTan ) /(float)HW.m_SceneHeight );
+	RCache.set_c	( C, HorzTan, VertTan, ( 2.0f * HorzTan )/(float)Device.dwWidth, ( 2.0f * VertTan ) /(float)Device.dwHeight );
 
 }}	binder_pos_decompress_params;
 
 static class cl_pos_decompress_params2		: public R_constant_setup		{	virtual void setup	(R_constant* C)
 {
-	RCache.set_c	(C,(float)HW.m_SceneWidth, (float)HW.m_SceneHeight, 1.0f/(float)HW.m_SceneWidth, 1.0f/(float)HW.m_SceneHeight );
+	RCache.set_c	(C,(float)Device.dwWidth, (float)Device.dwHeight, 1.0f/(float)Device.dwWidth, 1.0f/(float)Device.dwHeight );
 
 }}	binder_pos_decompress_params2;
 
@@ -401,24 +397,24 @@ void					CRender::create					()
 	c_lmaterial					= "L_material";
 	c_sbase						= "s_base";
 
-	m_bMakeAsyncSS				= false;
-
-	m_jitter.set				(0.f,0.f);
 #ifdef USE_DXR
-	Rays.Create					();
 	Post.Create					();
 	Deferred.Create				();
+	Rays.Create					();
 	Forward.Create				();
 	Interface.Create			();
+#else
+	m_bMakeAsyncSS				= false;
 #endif
 	Target						= xr_new<CRenderTarget>		();	// Main target
 
 	Models						= xr_new<CModelPool>		();
 	PSLibrary.OnCreate			();
+	marker						= 0;
+#ifndef USE_DXR
 	HWOCC.occq_create			(occq_size);
 
 	rmNormal					();
-	marker						= 0;
 	D3D_QUERY_DESC			qdesc;
 	qdesc.MiscFlags				= 0;
 	qdesc.Query					= D3D_QUERY_EVENT;
@@ -433,6 +429,7 @@ void					CRender::create					()
 	for (u32 i=0; i<HW.Caps.iGPUNum; ++i)
 		R_CHK(HW.pDevice->CreateQuery(&qdesc,&q_sync_point[i]));
 	HW.pContext->End(q_sync_point[0]);
+#endif
 
 	xrRender_apply_tf			();
 	::PortalTraverser.initialize();
@@ -440,22 +437,24 @@ void					CRender::create					()
 
 void					CRender::destroy				()
 {
-	m_bMakeAsyncSS				= false;
 	::PortalTraverser.destroy	();
+#ifndef USE_DXR
+	m_bMakeAsyncSS				= false;
 	//_RELEASE					(q_sync_point[1]);
 	//_RELEASE					(q_sync_point[0]);
 	for (u32 i=0; i<HW.Caps.iGPUNum; ++i)
 		_RELEASE				(q_sync_point[i]);
 	
 	HWOCC.occq_destroy			();
+#endif
 	xr_delete					(Models);
 	xr_delete					(Target);
 #ifdef USE_DXR
 	Interface.Destroy			();
 	Forward.Destroy				();
+	Rays.Destroy				();
 	Deferred.Destroy			();
 	Post.Destroy				();
-	Rays.Destroy				();
 #endif
 	PSLibrary.OnDestroy			();
 	Device.seqFrame.Remove		(this);
@@ -464,6 +463,7 @@ void					CRender::destroy				()
 
 void CRender::reset_begin()
 {
+#ifndef USE_DXR
 	// Update incremental shadowmap-visibility solver
 	// BUG-ID: 10646
 	{
@@ -486,10 +486,16 @@ void CRender::reset_begin()
 	//_RELEASE					(q_sync_point[0]);
 	for (u32 i=0; i<HW.Caps.iGPUNum; ++i)
 		_RELEASE				(q_sync_point[i]);
+#endif
 }
 
 void CRender::reset_end()
 {
+#ifdef USE_DXR
+	Post.Reset					();
+	Deferred.Reset				();
+	Rays.Reset					();
+#else
 	D3D_QUERY_DESC			qdesc;
 	qdesc.MiscFlags				= 0;
 	qdesc.Query					= D3D_QUERY_EVENT;
@@ -505,10 +511,6 @@ void CRender::reset_end()
 	HWOCC.occq_create			(occq_size);
 
 	Target						=	xr_new<CRenderTarget>	();
-#ifdef USE_DXR
-	Post.Reset					();
-	Rays.Reset					();
-	Deferred.Reset				();
 #endif
 
 	xrRender_apply_tf			();
@@ -611,7 +613,11 @@ IRender_Target*			CRender::getTarget				()					{ return Target;										}
 IRender_Light*			CRender::light_create			()					{ return Lights.Create();								}
 IRender_Glow*			CRender::glow_create			()					{ return xr_new<CGlow>();								}
 
+#ifdef USE_DXR		// what it gets is drawn all at once
+void					CRender::flush					()					{ }
+#else
 void					CRender::flush					()					{ r_dsgraph_render_graph	(0);						}
+#endif
 
 BOOL					CRender::occ_visible			(vis_data& P)		{ return HOM.visible(P);								}
 BOOL					CRender::occ_visible			(sPoly& P)			{ return HOM.visible(P);								}
@@ -666,29 +672,36 @@ void					CRender::set_Object				(IRenderable*	O )
 { 
 	val_pObject				= O;
 }
-void					CRender::set_Viewport		(float min_z, float max_z, const Fvector2& shift)
-{
-	IRender_Target* T	=	getTarget	();
-	D3D_VIEWPORT VP		=	{shift.x,shift.y,(float)T->get_width(),(float)T->get_height(),min_z,max_z };
-	HW.pContext->RSSetViewports(1, &VP);
-}
+#ifdef USE_DXR		// every pass sets its own viewport
+void					CRender::rmNear				()					{ }
+void					CRender::rmFar				()					{ }
+void					CRender::rmNormal			()					{ }
+#else
 void					CRender::rmNear				()
 {
-	// what is in the hands moves along with the eye: over many shifted frames it would only get blurred, unless somebody tells how it moves
-#ifdef USE_DXR
-	set_Viewport		(0,0.02f,Deferred.HasMotion() ? m_jitter : Fvector2().set(0.f,0.f));
-#else
-	set_Viewport		(0,0.02f,Fvector2().set(0.f,0.f));
-#endif
+	IRender_Target* T	=	getTarget	();
+	D3D_VIEWPORT VP		=	{0,0,(float)T->get_width(),(float)T->get_height(),0,0.02f };
+
+	HW.pContext->RSSetViewports(1, &VP);
+	//CHK_DX				(HW.pDevice->SetViewport(&VP));
 }
 void					CRender::rmFar				()
 {
-	set_Viewport		(0.99999f,1.f,m_jitter);
+	IRender_Target* T	=	getTarget	();
+	D3D_VIEWPORT VP		=	{0,0,(float)T->get_width(),(float)T->get_height(),0.99999f,1.f };
+
+	HW.pContext->RSSetViewports(1, &VP);
+	//CHK_DX				(HW.pDevice->SetViewport(&VP));
 }
 void					CRender::rmNormal			()
 {
-	set_Viewport		(0,1.f,m_jitter);
+	IRender_Target* T	=	getTarget	();
+	D3D_VIEWPORT VP		= {0,0,(float)T->get_width(),(float)T->get_height(),0,1.f };
+
+	HW.pContext->RSSetViewports(1, &VP);
+	//CHK_DX				(HW.pDevice->SetViewport(&VP));
 }
+#endif
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -696,7 +709,9 @@ void					CRender::rmNormal			()
 CRender::CRender()
 :m_bFirstFrameAfterReset(false)
 {
+#ifndef USE_DXR
 	init_cacades();
+#endif
 }
 
 CRender::~CRender()

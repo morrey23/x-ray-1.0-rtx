@@ -26,7 +26,7 @@ void	CRenderTarget::phase_scene_prepare	()
 	{
 		//	TODO: DX10: Check if we need to set RT here.
       if( !RImplementation.o.dx10_msaa )
-   		u_setrt	( HW.m_SceneWidth,HW.m_SceneHeight,rt_Position->pRT,NULL,NULL,HW.pBaseZB );
+   		u_setrt	( Device.dwWidth,Device.dwHeight,rt_Position->pRT,NULL,NULL,HW.pBaseZB );
       else
          u_setrt	( Device.dwWidth,Device.dwHeight,rt_Position->pRT,NULL,NULL,rt_MSAADepth->pZRT );
       
@@ -50,7 +50,7 @@ void	CRenderTarget::phase_scene_prepare	()
 		//	TODO: DX10: Check if we need to set RT here.
       if( !RImplementation.o.dx10_msaa )
       {
-         u_setrt	( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pWindowZB );
+         u_setrt	( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pBaseZB );
          //CHK_DX	( HW.pDevice->Clear	( 0L, NULL, D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL, 0x0, 1.0f, 0L) );
          HW.pContext->ClearDepthStencilView(HW.pBaseZB, D3D_CLEAR_DEPTH|D3D_CLEAR_STENCIL, 1.0f, 0);
       }

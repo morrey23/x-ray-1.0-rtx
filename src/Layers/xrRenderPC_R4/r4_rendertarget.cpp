@@ -177,8 +177,8 @@ void	CRenderTarget::u_compute_texgen_jitter	(Fmatrix&		m_Texgen_J)
 	m_Texgen_J.mul	(m_TexelAdjust,RCache.xforms.m_wvp);
 
 	// rescale - tile it
-	float	scale_X			= float(HW.m_SceneWidth) / float(TEX_jitter);
-	float	scale_Y			= float(HW.m_SceneHeight)/ float(TEX_jitter);
+	float	scale_X			= float(Device.dwWidth)	/ float(TEX_jitter);
+	float	scale_Y			= float(Device.dwHeight)/ float(TEX_jitter);
 	//float	offset			= (.5f / float(TEX_jitter));
 	m_TexelAdjust.scale			(scale_X,	scale_Y,1.f	);
 	//m_TexelAdjust.translate_over(offset,	offset,	0	);
@@ -310,7 +310,6 @@ CRenderTarget::CRenderTarget		()
 	b_accum_point			= xr_new<CBlender_accum_point>			();
 	b_accum_spot			= xr_new<CBlender_accum_spot>			();
 	b_accum_reflected		= xr_new<CBlender_accum_reflected>		();
-#ifndef USE_DXR		// CPostProcess does what these are for
 	b_bloom					= xr_new<CBlender_bloom_build>			();
 	if( RImplementation.o.dx10_msaa )
 	{
@@ -318,7 +317,6 @@ CRenderTarget::CRenderTarget		()
 		b_postprocess_msaa	= xr_new<CBlender_postprocess_msaa>	();
 	}
 	b_luminance				= xr_new<CBlender_luminance>		();
-#endif
 	b_combine				= xr_new<CBlender_combine>			();
 	b_ssao					= xr_new<CBlender_SSAO_noMSAA>		();
 
@@ -363,7 +361,7 @@ CRenderTarget::CRenderTarget		()
 	}
 	//	NORMAL
 	{
-		u32		w=HW.m_SceneWidth, h=HW.m_SceneHeight;
+		u32		w=Device.dwWidth, h=Device.dwHeight;
 		rt_Position.create			(r2_RT_P,		w,h,D3DFMT_A16B16G16R16F, SampleCount );
 
 		if( RImplementation.o.dx10_msaa )
@@ -404,11 +402,7 @@ CRenderTarget::CRenderTarget		()
 		}
 
 		// generic(LDR) RTs
-#ifdef USE_DXR
-		rt_Generic_0.create		(r2_RT_generic0,w,h,D3DFMT_A16B16G16R16F, 1	);		// what is brighter than white is not cut off: CPostProcess
-#else
 		rt_Generic_0.create		(r2_RT_generic0,w,h,D3DFMT_A8R8G8B8, 1		);
-#endif
 		rt_Generic_1.create		(r2_RT_generic1,w,h,D3DFMT_A8R8G8B8, 1		);
 		if( RImplementation.o.dx10_msaa )
 		{
@@ -584,8 +578,6 @@ CRenderTarget::CRenderTarget		()
 		}
 	}	
 
-	f_luminance_adapt				= 0.5f;
-#ifndef USE_DXR
 	// BLOOM
 	{
 		D3DFORMAT	fmt				= D3DFMT_A8R8G8B8;			//;		// D3DFMT_X8R8G8B8
@@ -612,6 +604,7 @@ CRenderTarget::CRenderTarget		()
 		rt_LUM_64.create			(r2_RT_luminance_t64,	64, 64,	D3DFMT_A16B16G16R16F	);
 		rt_LUM_8.create				(r2_RT_luminance_t8,	8,	8,	D3DFMT_A16B16G16R16F	);
 		s_luminance.create			(b_luminance,				"r2\\luminance");
+		f_luminance_adapt			= 0.5f;
 
 		t_LUM_src.create			(r2_RT_luminance_src);
 		t_LUM_dest.create			(r2_RT_luminance_cur);
@@ -628,7 +621,6 @@ CRenderTarget::CRenderTarget		()
 		}
 		u_setrt						( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pBaseZB);
 	}
-#endif
 
 	// HBAO
 	if (RImplementation.o.ssao_opt_data)
@@ -637,13 +629,13 @@ CRenderTarget::CRenderTarget		()
 		u32		h = 0;
 		if (RImplementation.o.ssao_half_data)
 		{
-			w = HW.m_SceneWidth / 2;
-			h = HW.m_SceneHeight / 2;
+			w = Device.dwWidth / 2;
+			h = Device.dwHeight / 2;
 		}
 		else
 		{
-			w = HW.m_SceneWidth;
-			h = HW.m_SceneHeight;
+			w = Device.dwWidth;
+			h = Device.dwHeight;
 		}
 
 		D3DFORMAT	fmt = HW.Caps.id_vendor==0x10DE?D3DFMT_R32F:D3DFMT_R16F;
@@ -672,7 +664,7 @@ CRenderTarget::CRenderTarget		()
 	// HDAO
 	if( RImplementation.o.ssao_hdao && RImplementation.o.ssao_ultra)
 	{
-		u32		w = HW.m_SceneWidth, h = HW.m_SceneHeight;
+		u32		w = Device.dwWidth, h = Device.dwHeight;
 		rt_ssao_temp.create			(r2_RT_ssao_temp,  w, h, D3DFMT_R16F, 1, true);
 		s_hdao_cs.create			(b_hdao_cs, "r2\\ssao");
 		if( RImplementation.o.dx10_msaa )
@@ -965,20 +957,12 @@ CRenderTarget::CRenderTarget		()
 		}
 	}
 
-#ifndef USE_DXR
 	// PP
 	s_postprocess.create				("postprocess");
 	g_postprocess.create				(D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_SPECULAR|D3DFVF_TEX3,RCache.Vertex.Buffer(),RCache.QuadIB);
-#endif
 
 	// Menu
-#ifdef USE_DXR
-	rt_Window_0.create					(r5_RT_window0,Device.dwWidth,Device.dwHeight,D3DFMT_A8R8G8B8,1);
-	rt_Window_1.create					(r5_RT_window1,Device.dwWidth,Device.dwHeight,D3DFMT_A8R8G8B8,1);
-	s_menu.create						("distort_window");
-#else
 	s_menu.create						("distort");
-#endif
 	g_menu.create						(FVF::F_TL,RCache.Vertex.Buffer(),RCache.QuadIB);
 
 	// 
@@ -998,10 +982,8 @@ CRenderTarget::~CRenderTarget	()
 #endif // DEBUG
 	_RELEASE					(t_material_surf);
 
-#ifndef USE_DXR
 	t_LUM_src->surface_set		(NULL);
 	t_LUM_dest->surface_set		(NULL);
-#endif
 
 #ifdef DEBUG
 	ID3DBaseTexture*	pSurf = 0;
@@ -1047,10 +1029,8 @@ CRenderTarget::~CRenderTarget	()
 
 	// Blenders
 	xr_delete					(b_combine				);
-#ifndef USE_DXR
 	xr_delete					(b_luminance			);
 	xr_delete					(b_bloom				);
-#endif
 	xr_delete					(b_accum_reflected		);
 	xr_delete					(b_accum_spot			);
 	xr_delete					(b_accum_point			);
@@ -1122,24 +1102,10 @@ void CRenderTarget::increment_light_marker()
 		reset_light_marker(true);
 }
 
-bool CRenderTarget::need_to_render_volumetric_lights()
-{
-#ifdef USE_DXR
-	// the rays light the air themselves
-	if (RImplementation.Rays.IsAirEnabled())
-		return false;
-#endif
-	return RImplementation.o.advancedpp && ps_r2_ls_flags.is(R2FLAG_VOLUMETRIC_LIGHTS);
-}
-
 bool CRenderTarget::need_to_render_sunshafts()
 {
 	if ( ! (RImplementation.o.advancedpp && ps_r_sun_shafts) )
 		return false;
-#ifdef USE_DXR
-	if (RImplementation.Rays.IsAirEnabled())
-		return false;
-#endif
 
 	{
 		CEnvDescriptor&	E = *g_pGamePersistent->Environment().CurrentEnv;

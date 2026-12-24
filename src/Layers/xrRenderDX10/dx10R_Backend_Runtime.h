@@ -733,19 +733,8 @@ IC void CBackend::set_Constants			(R_constant_table* C)
 #endif
 }
 
-#ifdef USE_DXR
-void RenderInterface();		// what HW12 has yet to draw into the screen: Interface.cpp
-void LeaveImage(const ID3DRenderTargetView* target);	// the picture of the scene, if DX11 is going to draw into it: PostProcess.cpp
-#endif
-
 ICF void CBackend::ApplyRTandZB()
 {
-#ifdef USE_DXR
-	if (pRT[0] == HW.pBaseRT)
-		RenderInterface();	// it lies under this
-	else
-		LeaveImage(pRT[0]);
-#endif
 	if (m_bChangedRTorZB)
 	{
 		m_bChangedRTorZB = false;

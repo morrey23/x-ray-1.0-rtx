@@ -41,13 +41,17 @@ u32 calc_progress_color(u32, u32, int, int);
 
 void dxApplicationRender::load_draw_internal(CApplication &owner)
 {
+#ifdef USE_DXR
+	HW12.ClearScreen();
+#else
 	//	TODO: DX10: remove this???
 	RImplementation.rmNormal();
 	RCache.set_RT(HW.pBaseRT);
-	RCache.set_ZB(HW.pWindowZB);
+	RCache.set_ZB(HW.pBaseZB);
 
 	FLOAT ColorRGBA[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	HW.pContext->ClearRenderTargetView(RCache.get_RT(), ColorRGBA);
+#endif
 
 	if (!sh_progress)
 	{

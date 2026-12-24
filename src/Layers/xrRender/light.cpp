@@ -28,35 +28,40 @@ light::light		(void)	: ISpatial(g_SpatialSpace)
 
 	frame_render	= 0;
 
+#ifdef USE_DXR
+	pattern			= "lights\\lights_spot01";
+	time_start		= 0.f;
+#else
 	ZeroMemory		(omnipart,sizeof(omnipart));
 	s_spot			= NULL;
 	s_point			= NULL;
+#endif
 	vis.frame2test	= 0;	// xffffffff;
 	vis.query_id	= 0;
 	vis.query_order	= 0;
 	vis.visible		= true;
 	vis.pending		= false;
-#ifdef USE_DXR
-	pattern			= "lights\\lights_spot01";
-	time_start		= 0.f;
-#endif
 }
 
 light::~light	()
 {
+#ifndef USE_DXR
 	for (int f=0; f<6; f++)	xr_delete(omnipart[f]);
+#endif
 	set_active		(false);
 
+#ifndef USE_DXR
 	// remove from Lights_LastFrame
 	for (u32 it=0; it<RImplementation.Lights_LastFrame.size(); it++)
 		if (this==RImplementation.Lights_LastFrame[it])	RImplementation.Lights_LastFrame[it]=0;
+#endif
 }
 
 void light::set_texture		(LPCSTR name)
 {
 #ifdef USE_DXR
-	pattern					= name && name[0] ? name : "lights\\lights_spot01";		// as s_accum_spot
-#endif
+	pattern					= name && name[0] ? name : "lights\\lights_spot01";		// as s_accum_spot of R4
+#else
 	if ((0==name) || (0==name[0]))
 	{
 		// default shaders
@@ -87,6 +92,7 @@ void light::set_texture		(LPCSTR name)
 			s_volumetric_msaa[i].create	(RImplementation.Target->b_accum_volumetric_msaa[i],strconcat(sizeof(temp),temp,"r2\\accum_volumetric_",name),name);
 		}
 	}
+#endif
 }
 
 
@@ -205,8 +211,10 @@ void	light::spatial_move			()
 	// update spatial DB
 	ISpatial::spatial_move			();
 
+#ifndef USE_DXR
 	if (flags.bActive) gi_generate	();
 	svis.invalidate					();
+#endif
 }
 
 vis_data&	light::get_homdata		()
@@ -291,6 +299,7 @@ void	light::xform_calc			()
 	}
 }
 
+#ifndef USE_DXR
 //								+X,				-X,				+Y,				-Y,			+Z,				-Z
 static	Fvector cmNorm[6]	= {{0.f,1.f,0.f}, {0.f,1.f,0.f}, {0.f,0.f,-1.f},{0.f,0.f,1.f}, {0.f,1.f,0.f}, {0.f,1.f,0.f}};
 static	Fvector cmDir[6]	= {{1.f,0.f,0.f}, {-1.f,0.f,0.f},{0.f,1.f,0.f}, {0.f,-1.f,0.f},{0.f,0.f,1.f}, {0.f,0.f,-1.f}};
@@ -355,6 +364,7 @@ void	light::Export		(light_Package& package)
 		}
 	}
 }
+#endif
 
 void	light::set_attenuation_params	(float a0, float a1, float a2, float fo)
 {

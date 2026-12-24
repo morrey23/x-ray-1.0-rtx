@@ -8,8 +8,8 @@ class FTreeVisual;
 class CDetail;
 class light;
 
-// The light of the frame by ray tracing: the level, the models and the grass are its scene, HW12 does the work. What DX11 has drawn of
-// the frame goes there through shared textures, and comes back lit.
+// The light of the frame by ray tracing: the level, the models and the grass are its scene, HW12 does the work. It falls on what CDeferred
+// has drawn, and the picture goes to CPostProcess.
 class CRayTracer
 {
 public:
@@ -17,7 +17,7 @@ public:
 
 	void					Create				();
 	void					Destroy				();
-	void					Reset				();
+	void					Reset				();		// the scene has another size
 
 	// The level's geometry: the loader hands over the buffers of level.geom, then Load builds the scene of them.
 	void					AddVertices			(const void* data, u32 size);
@@ -25,10 +25,10 @@ public:
 	void					Load				();
 	void					Unload				();
 
-	// The shadow of the sun, for Combine. False if the renderer has to light the frame by the sun itself, with its shadow maps.
-	bool					RenderSun			(const Fvector& direction);
+	// The shadow of the sun, for Combine.
+	void					RenderSun			(const Fvector& direction);
 
-	// The light of all the lamps around at once, for Combine. The renderer has nothing to do for them then.
+	// The light of all the lamps around at once, for Combine.
 	void					RenderLamps			();
 
 	// The light that comes from the sky and from what the sun and the lamps light, for Combine.
@@ -47,12 +47,8 @@ public:
 	// How much light comes to the smoke and to all that flies there, for CForward.
 	void					RenderSmoke			();
 
-	// The light and the colours of the surfaces come together, with the fog and the sky, in rt_Generic_0 and 1.
-	// False if it could not be done: then RenderSky and combine_1 of R4 have to do it.
-	bool					Combine				();
-
-	// The depth of the frame for the other parts of HW12, NULL if there is none.
-	ID3D12Resource*			GetDepth			();
+	// The light and the colours of the surfaces come together, with the fog and the sky, in the picture of CPostProcess.
+	void					Combine				();
 
 	// The models of the frame. Before the first rays the objects around are asked to draw themselves, and while it is
 	// collecting, the renderer hands over what they draw instead of sorting it. ReleaseModels ends their frame.
@@ -60,9 +56,6 @@ public:
 	void					AddModel			(dxRender_Visual* visual, const Fmatrix& transform);
 	void					ReleaseModels		();
 
-	// What the rays do, the renderer leaves alone.
-	bool					IsSunEnabled		() const;
-	bool					IsLampsEnabled		() const;
 	bool					IsBounceEnabled		() const;
 	bool					IsMirrorEnabled		() const;
 	bool					IsAirEnabled		() const;
@@ -212,11 +205,10 @@ private:
 	void					EndPass				();
 	void					FillRays			(SRays& rays) const;
 	void					Trace				(const SRays& rays, u32 pass, u32 last_filter);	// pass and the one after it
-	void					CopySurfaces		();
 
 	SFrame								m_frames		[CHW12::FRAMES];
 	ComPtr<ID3D12DescriptorHeap>		m_descriptors;
-	ComPtr<ID3D12RootSignature>			m_root;				// empty if there is nothing to trace with
+	ComPtr<ID3D12RootSignature>			m_root;
 	ComPtr<ID3D12PipelineState>			m_passes		[PASSES];
 	ComPtr<ID3D12Resource>				m_between		[2];	// what the passes hand on to each other
 	ComPtr<ID3D12Resource>				m_shadow;			// of the sun
@@ -291,17 +283,14 @@ private:
 	u32									m_bent_count;			// vertices
 	bool								m_collecting;
 
-	// the surfaces of the frame: from CDeferred, or if DX11 has drawn some of them, in textures that both see
-	bool								m_is_direct;
+	// the surfaces of the frame, of CDeferred
 	ComPtr<ID3D12Resource>				m_depth;
 	ComPtr<ID3D12Resource>				m_albedo;
 	ComPtr<ID3D12Resource>				m_position;
-	ComPtr<ID3D12Resource>				m_light;				// what shines by itself, or rt_Accumulator
-	ComPtr<ID3D12Resource>				m_motion;				// of CDeferred, NULL as long as it has drawn nothing
-	ComPtr<ID3D12Resource>				m_shared		[4];	// the four of DX11, NULL as long as nobody needs them
+	ComPtr<ID3D12Resource>				m_light;				// what shines by itself
+	ComPtr<ID3D12Resource>				m_motion;
 
-	// shared with DX11
-	ComPtr<ID3D12Resource>				m_surface;				// normals and gloss
+	ComPtr<ID3D12Resource>				m_surface;				// normals and gloss, made of them
 	ComPtr<ID3D12Resource>				m_water;
 	ComPtr<ID3D12Resource>				m_ground;			// flood.cs: the land around the eye,
 	ComPtr<ID3D12Resource>				m_flood;			// and the rain that stands on it
@@ -309,13 +298,6 @@ private:
 	Fvector2							m_flood_made;		// the corner that they are made for, another one asks for Flood()
 	ComPtr<ID3D12Resource>				m_mirror;
 	ComPtr<ID3D12Resource>				m_smoke;
-	ComPtr<ID3D11UnorderedAccessView>	m_depth11;
-	ComPtr<ID3D11UnorderedAccessView>	m_surface11;
-	ComPtr<ID3D11Texture2D>				m_albedo11;
-	ComPtr<ID3D11Texture2D>				m_position11;
-	ComPtr<ID3D11Texture2D>				m_light11;
-	ComPtr<ID3D11ComputeShader>			m_copy_surfaces;
-	ComPtr<ID3D11Buffer>				m_copy_params;
 	u32									m_width;
 	u32									m_height;
 	u32									m_scene_frame;		// Device.dwFrame that the scene was built for

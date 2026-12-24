@@ -424,13 +424,6 @@ void R_dsgraph_structure::r_dsgraph_render_graph	(u32	_priority, bool _clear)
 
 //////////////////////////////////////////////////////////////////////////
 // HUD render
-Fmatrix R_dsgraph_structure::get_hud_project	()
-{
-	extern ENGINE_API float		psHUD_FOV;
-	Fmatrix						project;
-	project.build_projection	(deg2rad(psHUD_FOV*Device.fFOV), Device.fASPECT, VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv->far_plane);
-	return						project;
-}
 
 void R_dsgraph_structure::r_dsgraph_render_hud	()
 {

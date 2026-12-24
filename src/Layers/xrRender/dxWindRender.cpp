@@ -77,9 +77,8 @@ void dxWindRender::Render(CEffect_Wind &owner)
 		if (!count)
 			continue;
 #ifdef USE_DXR
-		if (RImplementation.Deferred.AddSprites(SH_Kinds[kind], &corners.front(), count))
-			continue;
-#endif
+		RImplementation.Deferred.AddSprites	(SH_Kinds[kind], &corners.front(), count);
+#else
 		u32					offset;
 		CopyMemory			(RCache.Vertex.Lock(count, hGeom->vb_stride, offset), &corners.front(), count * sizeof(FVF::LIT));
 		RCache.Vertex.Unlock	(count, hGeom->vb_stride);
@@ -87,6 +86,7 @@ void dxWindRender::Render(CEffect_Wind &owner)
 		RCache.set_Geometry	(hGeom);
 		RImplementation.apply_lmaterial	();
 		RCache.Render		(D3DPT_TRIANGLELIST, offset, 0, count, 0, count / 2);
+#endif
 	}
 	RCache.set_CullMode		(CULL_CCW);
 }
