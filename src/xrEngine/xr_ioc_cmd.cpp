@@ -622,6 +622,7 @@ extern int			psNET_ClientPending;
 extern int			psNET_ServerUpdate;
 extern int			psNET_ServerPending;
 extern int			psNET_DedicatedSleep;
+extern ENGINE_API int	ps_fps_limit;
 extern char			psNET_Name[32];
 extern Flags32		psEnvFlags;
 //extern float		r__dtex_range;
@@ -680,6 +681,7 @@ void CCC_Register()
 
 
 	CMD3(CCC_Mask,		"rs_v_sync",			&psDeviceFlags,		rsVSync				);
+	CMD4(CCC_Integer,	"rs_fps_limit",			&ps_fps_limit,		0,		300					);
 	CMD3(CCC_Mask,		"rs_always_active",		&psDeviceFlags,		rsAlwaysActive			);
 	CMD4(CCC_Float,		"wind_speed",			&ps_wind_speed,			-1.f,	20.f			);
 //	CMD3(CCC_Mask,		"rs_disable_objects_as_crows",&psDeviceFlags,	rsDisableObjectsAsCrows	);
@@ -765,8 +767,6 @@ void CCC_Register()
 	extern int g_svTextConsoleUpdateRate;
 	CMD4(CCC_Integer, "sv_console_update_rate", &g_svTextConsoleUpdateRate, 1, 100);
 
-	extern int g_svDedicateServerUpdateReate;
-	CMD4(CCC_Integer, "sv_dedicated_server_update_rate", &g_svDedicateServerUpdateReate, 1, 1000);
 
 	CMD1(CCC_HideConsole,		"hide");
 

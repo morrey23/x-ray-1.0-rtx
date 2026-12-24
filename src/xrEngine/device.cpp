@@ -204,7 +204,7 @@ void CRenderDevice::PreCache	(u32 amount)
 }
 
 
-int g_svDedicateServerUpdateReate = 100;
+ENGINE_API int	ps_fps_limit		= 0;	// frames a second, 0 is as many as there can be
 
 ENGINE_API xr_list<LOADING_EVENT>			g_loading_events;
 
@@ -215,9 +215,7 @@ void CRenderDevice::on_idle		()
 		return;
 	}
 
-#ifdef DEDICATED_SERVER
-	u32 FrameStartTime = TimerGlobal.GetElapsed_ms();
-#endif
+	const u32	frame_start			= TimerGlobal.GetElapsed_ms();
 	if (psDeviceFlags.test(rsStatistic))	g_bEnableStatGather	= TRUE;
 	else									g_bEnableStatGather	= FALSE;
 	if(g_loading_events.size())
@@ -296,35 +294,10 @@ void CRenderDevice::on_idle		()
 		seqFrameMT.Process					(rp_Frame);
 	}
 
-#ifdef DEDICATED_SERVER
-	u32 FrameEndTime = TimerGlobal.GetElapsed_ms();
-	u32 FrameTime = (FrameEndTime - FrameStartTime);
-	/*
-	string1024 FPS_str = "";
-	string64 tmp;
-	strcat(FPS_str, "FPS Real - ");
-	if (dwTimeDelta != 0)
-		strcat(FPS_str, ltoa(1000/dwTimeDelta, tmp, 10));
-	else
-		strcat(FPS_str, "~~~");
-
-	strcat(FPS_str, ", FPS Proj - ");
-	if (FrameTime != 0)
-		strcat(FPS_str, ltoa(1000/FrameTime, tmp, 10));
-	else
-		strcat(FPS_str, "~~~");
-	
-*/
-	u32 DSUpdateDelta = 1000/g_svDedicateServerUpdateReate;
-	if (FrameTime < DSUpdateDelta)
-	{
-		Sleep(DSUpdateDelta - FrameTime);
-//		Msg("sleep for %d", DSUpdateDelta - FrameTime);
-//		strcat(FPS_str, ", sleeped for ");
-//		strcat(FPS_str, ltoa(DSUpdateDelta - FrameTime, tmp, 10));
-	}
-//	Msg(FPS_str);
-#endif // #ifdef DEDICATED_SERVER
+	// what is ready too early waits, and the GPU rests meanwhile
+	const u32	frame_time			= TimerGlobal.GetElapsed_ms() - frame_start;
+	if (ps_fps_limit && frame_time < u32(1000 / ps_fps_limit))
+		Sleep						(1000 / ps_fps_limit - frame_time);
 
 	if (!b_is_Active)
 		Sleep		(1);
