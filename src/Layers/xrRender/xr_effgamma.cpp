@@ -5,11 +5,18 @@
 
 void CGammaControl::Update() 
 {
-#ifndef USE_DXR		// its full screen is only a window: the screen would not listen
+	DXGI_GAMMA_CONTROL_CAPABILITIES GC;
+	DXGI_GAMMA_CONTROL				G;
+#ifdef USE_DXR		// its full screen is only a window: the screen would not listen
+	if (HW12.pDevice) 
+	{
+		HW12.GetGammaControlCapabilities(GC);
+		GenLUT( GC, G );
+		HW12.SetGammaControl(G);
+	}
+#else
 	if (HW.pDevice) 
 	{
-		DXGI_GAMMA_CONTROL_CAPABILITIES GC;
-		DXGI_GAMMA_CONTROL				G;
 		IDXGIOutput *pOutput;
 
 		// a laptop shows the picture by its other GPU, there is no way from here to the screen

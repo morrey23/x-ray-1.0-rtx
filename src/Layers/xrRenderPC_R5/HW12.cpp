@@ -68,6 +68,10 @@ void CHW12::DestroyDevice()
 		WaitIdle		();
 	m_swap_chain.Reset	();
 	m_screen.Reset		();
+	m_screen_view.Reset	();
+	m_screen_root.Reset	();
+	m_screen_pass.Reset	();
+	m_gamma.Reset		();
 	m_compiler.Reset	();
 	m_target.Reset		();
 	m_target_depth.Reset	();
@@ -106,7 +110,10 @@ bool CHW12::CreateSwapChain(const DXGI_SWAP_CHAIN_DESC& description)
 	CHECK_DX12			(created.As(&m_swap_chain));
 	// the console of the game changes the size of the window, not the keys of the system
 	factory->MakeWindowAssociation	(description.OutputWindow, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
-	return				true;
+
+	const D3D12_DESCRIPTOR_HEAP_DESC	view	= { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
+	CHECK_DX12			(pDevice->CreateDescriptorHeap(&view, IID_PPV_ARGS(&m_screen_view)));
+	return				CreatePass("screen", NULL, GetBlend(D3D12_BLEND_ONE, D3D12_BLEND_ZERO), chain.Format, m_screen_root, m_screen_pass);
 }
 
 bool CHW12::ResizeSwapChain(u32 width, u32 height)
@@ -119,7 +126,10 @@ bool CHW12::ResizeSwapChain(u32 width, u32 height)
 bool CHW12::CreateScreen(u32 width, u32 height)
 {
 	WaitIdle			();
-	return				CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, m_screen);
+	if (!CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, m_screen))
+		return			false;
+	pDevice->CreateShaderResourceView	(m_screen.Get(), NULL, m_screen_view->GetCPUDescriptorHandleForHeapStart());
+	return				true;
 }
 
 void CHW12::ClearScreen()
@@ -130,20 +140,44 @@ void CHW12::ClearScreen()
 	EndPass				();
 }
 
+void CHW12::GetGammaControlCapabilities(DXGI_GAMMA_CONTROL_CAPABILITIES& capabilities) const
+{
+	capabilities.ScaleAndOffsetSupported	= FALSE;
+	capabilities.MinConvertedValue	= 0.f;
+	capabilities.MaxConvertedValue	= 1.f;
+	capabilities.NumGammaControlPoints	= GAMMA_POINTS;
+	for (u32 i = 0; i < GAMMA_POINTS; ++i)
+		capabilities.ControlPointPositions[i]	= i / float(GAMMA_POINTS - 1);
+}
+
+bool CHW12::SetGammaControl(const DXGI_GAMMA_CONTROL& control)
+{
+	if (m_gamma)
+		GetTemporary().push_back	(m_gamma);
+	return				CreateUpload(control.GammaCurve, GAMMA_POINTS * sizeof(DXGI_RGB), m_gamma);
+}
+
 void CHW12::Present()
 {
 	ComPtr<ID3D12Resource>	buffer;
-	if (FAILED(m_swap_chain->GetBuffer(m_swap_chain->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&buffer))))
+	if (!m_gamma || FAILED(m_swap_chain->GetBuffer(m_swap_chain->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&buffer))))
 		return;
 	const D3D12_RESOURCE_BARRIER	before[2]	= {
-		GetTransition(buffer.Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_DEST), GetTransition(m_screen.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE)
+		GetTransition(buffer.Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET), GetTransition(m_screen.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE)
 	};
 	const D3D12_RESOURCE_BARRIER	after[2]	= {
-		GetTransition(buffer.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PRESENT), GetTransition(m_screen.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON)
+		GetTransition(buffer.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT), GetTransition(m_screen.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON)
 	};
 	BeginPass			();
 	pList->ResourceBarrier	(2, before);
-	pList->CopyResource	(buffer.Get(), m_screen.Get());
+	SetTarget			(buffer.Get());
+	pList->SetDescriptorHeaps	(1, m_screen_view.GetAddressOf());
+	pList->SetPipelineState		(m_screen_pass.Get());
+	pList->SetGraphicsRootSignature	(m_screen_root.Get());
+	pList->SetGraphicsRootShaderResourceView	(0, m_gamma->GetGPUVirtualAddress());
+	pList->SetGraphicsRootDescriptorTable	(1, m_screen_view->GetGPUDescriptorHandleForHeapStart());
+	pList->IASetPrimitiveTopology	(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	pList->DrawInstanced	(3, 1, 0, 0);
 	pList->ResourceBarrier	(2, after);
 	EndPass				();
 	const HRESULT		shown		= m_swap_chain->Present(psDeviceFlags.test(rsVSync) ? 1 : 0, 0);

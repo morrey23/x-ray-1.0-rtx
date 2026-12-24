@@ -41,6 +41,9 @@ public:
 	bool					CreateScreen		(u32 width, u32 height);
 	ID3D12Resource*			GetScreen			() const	{ return m_screen.Get(); }		// common between the passes
 	void					ClearScreen			();
+	// As those of IDXGIOutput, that does not listen to a window: Present lays the curve over the picture.
+	void					GetGammaControlCapabilities	(DXGI_GAMMA_CONTROL_CAPABILITIES& capabilities) const;
+	bool					SetGammaControl		(const DXGI_GAMMA_CONTROL& control);
 	void					Present				();
 
 	// Opens pList; the first pass in a frame waits until the GPU is done with the oldest one.
@@ -103,6 +106,7 @@ public:
 
 private:
 	enum					{ MAX_SPANS = 12, MAX_TARGETS = 4 };	// of time measured in a frame; of pictures drawn into at once
+	enum					{ GAMMA_POINTS = 256 };		// as many values as a colour of m_screen has
 
 	struct SFrame
 	{
@@ -122,6 +126,10 @@ private:
 	ComPtr<ID3D12CommandQueue>			m_queue;
 	ComPtr<IDXGISwapChain3>				m_swap_chain;
 	ComPtr<ID3D12Resource>				m_screen;
+	ComPtr<ID3D12DescriptorHeap>		m_screen_view;	// what Present needs to draw it into the window
+	ComPtr<ID3D12RootSignature>			m_screen_root;
+	ComPtr<ID3D12PipelineState>			m_screen_pass;
+	ComPtr<ID3D12Resource>				m_gamma;
 	ComPtr<IDxcCompiler3>				m_compiler;		// only if something had to be compiled
 	SFrame								m_frames		[FRAMES];
 	u32									m_frame;
