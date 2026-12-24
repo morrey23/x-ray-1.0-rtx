@@ -408,6 +408,7 @@ void					CRender::create					()
 	CHECK_OR_EXIT				(HW12.CreateDevice(), "The renderer R5 needs DirectX 12 with ray tracing (DXR 1.1). Please start the game with R4.");
 	Rays.Create					();
 	Post.Create					();
+	Deferred.Create				();
 	Forward.Create				();
 #endif
 	Target						= xr_new<CRenderTarget>		();	// Main target
@@ -451,6 +452,7 @@ void					CRender::destroy				()
 	xr_delete					(Target);
 #ifdef USE_DXR
 	Forward.Destroy				();
+	Deferred.Destroy			();
 	Post.Destroy				();
 	Rays.Destroy				();
 	HW12.DestroyDevice			();
@@ -506,6 +508,7 @@ void CRender::reset_end()
 #ifdef USE_DXR
 	Post.Reset					();
 	Rays.Reset					();
+	Deferred.Reset				();
 #endif
 
 	xrRender_apply_tf			();

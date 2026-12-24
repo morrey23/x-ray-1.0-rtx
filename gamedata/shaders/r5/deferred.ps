@@ -1,0 +1,89 @@
+// DX12: the surface of a wall or of the ground, for the light that comes later: deffer_base_*.ps with sload.h. HOLES: of a fence or a net.
+#include "r5\deferred.h"
+
+static const float	HOLE			= 200.0 / 255;	// def_aref in common_defines.h, and so on
+static const float	DULL			= 2.0 / 255;	// def_gloss
+static const float	VIRTUAL_HEIGHT	= 0.05;			// def_virtualh
+static const uint	USABLE_BIT_13	= 0x02000000;	// common_defines.h: which bits of a float a target of half precision keeps
+static const uint	USABLE_BIT_14	= 0x04000000;
+static const uint	USABLE_BIT_15	= 0x80000000;
+static const uint	MUST_BE_SET		= 0x40000000;
+
+struct surface
+{
+	float4	position	: SV_Target0;	// $user$position
+	float4	color		: SV_Target1;	// $user$albedo
+	float	depth		: SV_Target2;
+};
+
+float4 get_texel(uint number, float2 place)
+{
+	return textures[NonUniformResourceIndex(number)].SampleBias(smooth_wrap, place, mip_bias);
+}
+
+float2 pack_normal(float3 normal)	// gbuf_pack_normal in common_functions.h
+{
+	return float2(normal.z, 0.5 * (normal.x + 1) * (normal.y < 0 ? -1 : 1));
+}
+
+float pack(float hemi, float material)	// gbuf_pack_hemi_mtl
+{
+	const uint number	= uint(material / 1.333333333 * 31);
+	uint packed			= MUST_BE_SET + (uint(saturate(hemi) * 255.9) << 13) + ((number & 31) << 21);
+	if (!(packed & USABLE_BIT_13))
+		packed	|= USABLE_BIT_14;
+	if (number & 16)
+		packed	|= USABLE_BIT_15;
+	return asfloat(packed);
+}
+
+surface main(surface_point p)
+{
+	float2 place	= p.place;
+	if (mode & PARALLAX)
+	{
+		const float3 back	= -(p.right * p.to_eye.x + p.up * p.to_eye.y + p.ahead * p.to_eye.z);	// to the eye, as the bumps lie
+		place	+= (get_texel(bump_rest, place).w - 0.5) * height * normalize(back).xy;
+	}
+	float4 color	= get_texel(base, place);
+#ifdef HOLES
+	clip(color.a - HOLE);
+#endif
+	float3 bumps	= float3(0, 0, 1);
+	float gloss		= DULL;
+	if (mode & BUMP)
+	{
+		const float4 packed	= get_texel(bump, place);
+		bumps	= packed.wzy + get_texel(bump_rest, place).xyz - 1;
+		gloss	= packed.x * packed.x;
+	}
+	if (mode & DETAIL)
+	{
+		const float2 often	= p.place * detail_scale;
+		const float4 fine	= get_texel(detail, often);
+		color.rgb	*= fine.rgb * 2;
+		if (mode & DETAIL_BUMP)
+		{
+			const float4 packed	= get_texel(detail_bump, often);
+			bumps	+= packed.wzy + get_texel(detail_bump_rest, often).xyz - 1;
+			gloss	*= packed.x * 2;
+		}
+		else if (mode & BUMP)
+			gloss	*= fine.w * 2;
+	}
+	if (mode & BUMP)
+		bumps.z	*= 0.5;		// as sload() does it
+	const float3 normal	= normalize(float3(dot(p.right, bumps), dot(p.up, bumps), dot(p.ahead, bumps)));
+
+	float hemi		= p.to_eye.w;
+	if (mode & LIGHT_MAP)
+	{
+		const float4 light	= textures[NonUniformResourceIndex(light_map)].Sample(linear_clamp, p.light_place);
+		hemi	= (dot(light.rgb, 1 / 3.0) + light.a / 1.5) / 2;
+	}
+	surface o;
+	o.position	= float4(pack_normal(normal), p.to_eye.z + ((mode & BUMP) ? 0 : normal.z * VIRTUAL_HEIGHT / 2), pack(hemi, material));
+	o.color		= float4(color.rgb, gloss);
+	o.depth		= p.position.z;
+	return o;
+}

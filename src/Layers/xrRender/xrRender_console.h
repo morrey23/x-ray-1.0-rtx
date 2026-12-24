@@ -206,6 +206,7 @@ enum
 	R2FLAGEXT_AA					= (1<<14),
 	R2FLAGEXT_AIR_RAYS				= (1<<15),
 	R2FLAGEXT_SMOKE_RAYS			= (1<<16),
+	R2FLAGEXT_DEFERRED				= (1<<17),
 };
 
 extern void						xrRender_initconsole	();

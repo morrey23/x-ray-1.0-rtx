@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "RayTracer.h"
 #include "TextureFile.h"
+#include "LevelTriangles.h"
 #include "../xrRender/FVisual.h"
 #include "../xrRender/FProgressive.h"
 #include "../xrRender/FTreeVisual.h"
@@ -556,57 +557,10 @@ u32 CRayTracer::GetSky(const shared_str& name)
 }
 
 // The triangles the shadow map would draw for the visual, in full detail. False if it casts no shadow or the rays cannot take it.
-struct CRayTracer::STriangles
-{
-	u32					vb;			// of RImplementation.nVB and nIB
-	u32					ib;
-	u32					first_vertex;
-	u32					vertex_count;
-	u32					first;		// index
-	u32					count;
-	const D3DVERTEXELEMENT9*	format;
-	u32					stride;
-};
-
-bool CRayTracer::FindTriangles(const dxRender_Visual* visual, STriangles& triangles) const
-{
-	const FTreeVisual*	tree		= dynamic_cast<const FTreeVisual*>(visual);
-	const Fvisual*		usual		= dynamic_cast<const Fvisual*>(visual);
-	const IRender_Mesh*	source		= tree;
-	if (usual)
-		source			= usual;
-	if (!source)
-		return			false;
-
-	const xr_vector<ID3DVertexBuffer*>&	vbs	= RImplementation.nVB;
-	const xr_vector<ID3DIndexBuffer*>&	ibs	= RImplementation.nIB;
-	triangles.vb		= u32(std::find(vbs.begin(), vbs.end(), source->p_rm_Vertices) - vbs.begin());
-	triangles.ib		= u32(std::find(ibs.begin(), ibs.end(), source->p_rm_Indices) - ibs.begin());
-	if (triangles.vb >= m_vertices.size() || triangles.ib >= m_indices.size())
-		return			false;
-
-	triangles.first_vertex	= source->vBase;
-	triangles.vertex_count	= source->vCount;
-	triangles.first		= source->iBase;
-	triangles.count		= source->iCount;
-	const FSlideWindowItem*	details	= NULL;
-	if (const FProgressive* progressive = dynamic_cast<const FProgressive*>(visual))
-		details			= &progressive->nSWI;
-	else if (const FTreeVisual_PM* progressive = dynamic_cast<const FTreeVisual_PM*>(visual))
-		details			= progressive->pSWI;
-	if (details) {
-		triangles.first	+= details->sw[0].offset;
-		triangles.count	= details->sw[0].num_tris * 3;
-	}
-	triangles.format	= RImplementation.getVB_Format(triangles.vb);
-	triangles.stride	= (u32)FVF::ComputeVertexSize(triangles.format, 0);
-	return				true;
-}
-
 bool CRayTracer::GetMesh(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface)
 {
-	STriangles			t;
-	if (!visual->shader || !visual->shader->E[SE_R2_SHADOW] || visual->shader->E[SE_R2_SHADOW]->passes.empty() || !FindTriangles(visual, t))
+	SLevelTriangles		t;
+	if (!visual->shader || !visual->shader->E[SE_R2_SHADOW] || visual->shader->E[SE_R2_SHADOW]->passes.empty() || !t.Find(visual) || t.vb >= m_vertices.size() || t.ib >= m_indices.size())
 		return			false;
 
 	const D3DVERTEXELEMENT9*	uv		= NULL;
@@ -742,8 +696,8 @@ bool CRayTracer::BuildScene(SLoading& loading)
 	SSurface									surface;
 	for (u32 i = 0; i < RImplementation.Visuals.size(); ++i) {
 		dxRender_Visual*	visual	= RImplementation.Visuals[i];
-		STriangles	late;
-		if (CForward::IsLate(*visual) && FindTriangles(visual, late))
+		SLevelTriangles	late;
+		if (CForward::IsLate(*visual) && late.Find(visual))
 			RImplementation.Forward.LoadMesh	(visual, late.format, late.stride, &m_vertices[late.vb].copy.front() + late.first_vertex * late.stride, (const u16*)&m_indices[late.ib].copy.front() + late.first, late.count);
 		if (const FTreeVisual* tree = dynamic_cast<const FTreeVisual*>(visual)) {
 			const tree_kind	kind	(std::make_pair(tree->p_rm_Vertices, tree->vBase), std::make_pair(tree->shader._get(), tree->iBase));

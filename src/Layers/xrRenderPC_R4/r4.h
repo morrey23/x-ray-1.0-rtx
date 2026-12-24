@@ -22,6 +22,7 @@
 #include "../xrRenderPC_R5/RayTracer.h"
 #include "../xrRenderPC_R5/PostProcess.h"
 #include "../xrRenderPC_R5/Forward.h"
+#include "../xrRenderPC_R5/Deferred.h"
 #define SHADERS_CACHE				"shaders_cache\\r5\\"
 // all that is drawn up to the end of the block belongs to the scene
 #define SCENE_JITTER				CPostProcess::CJitter	scene_jitter
@@ -141,6 +142,7 @@ public:
 #ifdef USE_DXR
 	CRayTracer													Rays;
 	CPostProcess												Post;
+	CDeferred													Deferred;
 	CForward													Forward;
 #endif
 	Fvector2													m_jitter;			// of the viewport, in pixels: CPostProcess::CJitter, always 0 without DX12

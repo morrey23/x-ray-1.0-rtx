@@ -1,0 +1,21 @@
+#pragma once
+
+class dxRender_Visual;
+struct FSlideWindowItem;
+
+// Where a visual of the level has its triangles in the big buffers of level.geom.
+struct SLevelTriangles
+{
+	// False if it has none of its own there.
+	bool					Find				(const dxRender_Visual* visual);
+
+	u32						vb;				// of RImplementation.nVB and nIB
+	u32						ib;
+	u32						first_vertex;
+	u32						vertex_count;
+	u32						first;			// index, of the finest level of detail
+	u32						count;
+	const FSlideWindowItem*	details;		// all of them, NULL if there is only one
+	const D3DVERTEXELEMENT9*	format;
+	u32						stride;
+};

@@ -276,6 +276,14 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 
 	counter_S					++;
 
+#ifdef USE_DXR
+	if (RI.phase==CRender::PHASE_NORMAL && RI.Deferred.AddMesh(pVisual,SSA,sh==pVisual->shader->E[SE_R2_NORMAL_HQ]._get()))
+	{
+		if (val_recorder)		val_recorder->push_back	(pVisual->vis.box	);
+		return;
+	}
+#endif
+
 	for ( u32 iPass = 0; iPass<sh->passes.size(); ++iPass)
 	{
 		//SPass&						pass	= *sh->passes.front	();

@@ -54,8 +54,10 @@ bool CHW12::CreateDevice()
 
 	pDevice				= device;
 
-	const D3D12_DESCRIPTOR_HEAP_DESC	target = { D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1 };
+	const D3D12_DESCRIPTOR_HEAP_DESC	target = { D3D12_DESCRIPTOR_HEAP_TYPE_RTV, MAX_TARGETS };
 	CHECK_DX12			(pDevice->CreateDescriptorHeap(&target, IID_PPV_ARGS(&m_target)));
+	const D3D12_DESCRIPTOR_HEAP_DESC	nearest	= { D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1 };
+	CHECK_DX12			(pDevice->CreateDescriptorHeap(&nearest, IID_PPV_ARGS(&m_target_depth)));
 
 	// two moments for every span, the start and the end
 	D3D12_QUERY_HEAP_DESC	times = { D3D12_QUERY_HEAP_TYPE_TIMESTAMP, FRAMES * MAX_SPANS * 2 };
@@ -73,6 +75,7 @@ void CHW12::DestroyDevice()
 		WaitIdle		();
 	m_compiler.Reset	();
 	m_target.Reset		();
+	m_target_depth.Reset	();
 	m_times_read.Reset	();
 	m_times.Reset		();
 	m_context11.Reset	();
@@ -200,7 +203,8 @@ bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>&
 	return				true;
 }
 
-bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
+// Fills in what is the same for all that draw triangles.
+bool CHW12::DoCreatePass(LPCSTR name, LPCSTR variant, D3D12_GRAPHICS_PIPELINE_STATE_DESC& pipeline, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
 {
 	ComPtr<ID3DBlob>	corners, pixels;
 	if (!LoadShader(name, "vs", variant, corners) || !LoadShader(name, "ps", variant, pixels))
@@ -208,34 +212,68 @@ bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BL
 
 	if (!root)
 		CHECK_DX12		(pDevice->CreateRootSignature(0, corners->GetBufferPointer(), corners->GetBufferSize(), IID_PPV_ARGS(&root)));
-	D3D12_GRAPHICS_PIPELINE_STATE_DESC	pipeline = {};
 	pipeline.pRootSignature	= root.Get();
 	pipeline.VS.pShaderBytecode	= corners->GetBufferPointer();
 	pipeline.VS.BytecodeLength	= corners->GetBufferSize();
 	pipeline.PS.pShaderBytecode	= pixels->GetBufferPointer();
 	pipeline.PS.BytecodeLength	= pixels->GetBufferSize();
-	pipeline.BlendState.RenderTarget[0]	= blend;
 	pipeline.SampleMask		= UINT_MAX;
 	pipeline.RasterizerState.FillMode	= D3D12_FILL_MODE_SOLID;
-	pipeline.RasterizerState.CullMode	= D3D12_CULL_MODE_NONE;
 	pipeline.RasterizerState.DepthClipEnable	= TRUE;
 	pipeline.PrimitiveTopologyType	= D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-	pipeline.NumRenderTargets	= 1;
-	pipeline.RTVFormats[0]	= format;
 	pipeline.SampleDesc.Count	= 1;
 	CHECK_DX12			(pDevice->CreateGraphicsPipelineState(&pipeline, IID_PPV_ARGS(pass.ReleaseAndGetAddressOf())));
 	return				true;
 }
 
+bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
+{
+	D3D12_GRAPHICS_PIPELINE_STATE_DESC	pipeline = {};
+	pipeline.BlendState.RenderTarget[0]	= blend;
+	pipeline.RasterizerState.CullMode	= D3D12_CULL_MODE_NONE;
+	pipeline.NumRenderTargets	= 1;
+	pipeline.RTVFormats[0]	= format;
+	return				DoCreatePass(name, variant, pipeline, root, pass);
+}
+
+bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const DXGI_FORMAT* formats, u32 count, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
+{
+	VERIFY				(count <= MAX_TARGETS);
+	D3D12_GRAPHICS_PIPELINE_STATE_DESC	pipeline = {};
+	pipeline.RasterizerState.CullMode	= D3D12_CULL_MODE_BACK;
+	pipeline.NumRenderTargets	= count;
+	for (u32 i = 0; i < count; ++i)
+		pipeline.RTVFormats[i]	= formats[i];
+	pipeline.BlendState.IndependentBlendEnable	= FALSE;
+	pipeline.BlendState.RenderTarget[0].RenderTargetWriteMask	= D3D12_COLOR_WRITE_ENABLE_ALL;
+	pipeline.DSVFormat		= DXGI_FORMAT_D32_FLOAT;
+	pipeline.DepthStencilState.DepthEnable	= TRUE;
+	pipeline.DepthStencilState.DepthWriteMask	= D3D12_DEPTH_WRITE_MASK_ALL;
+	pipeline.DepthStencilState.DepthFunc	= D3D12_COMPARISON_FUNC_LESS_EQUAL;
+	return				DoCreatePass(name, variant, pipeline, root, pass);
+}
+
 // The list takes the descriptor over when it is told of it, so one is enough for all.
 void CHW12::SetTarget(ID3D12Resource* target)
 {
-	const D3D12_RESOURCE_DESC	desc	= target->GetDesc();
-	const D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_target->GetCPUDescriptorHandleForHeapStart();
+	SetTarget			(&target, 1, NULL);
+}
+
+void CHW12::SetTarget(ID3D12Resource* const* targets, u32 count, ID3D12Resource* depth)
+{
+	VERIFY				(count && count <= MAX_TARGETS);
+	const D3D12_RESOURCE_DESC	desc	= targets[0]->GetDesc();
+	const D3D12_CPU_DESCRIPTOR_HANDLE	first	= m_target->GetCPUDescriptorHandleForHeapStart(), nearest = m_target_depth->GetCPUDescriptorHandleForHeapStart();
 	const D3D12_VIEWPORT	viewport	= { 0.f, 0.f, float(desc.Width), float(desc.Height), 0.f, 1.f };
 	const D3D12_RECT	all				= { 0, 0, LONG(desc.Width), LONG(desc.Height) };
-	pDevice->CreateRenderTargetView	(target, NULL, descriptor);
-	pList->OMSetRenderTargets	(1, &descriptor, FALSE, NULL);
+	D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= first;
+	for (u32 i = 0; i < count; ++i, descriptor.ptr += pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV))
+		pDevice->CreateRenderTargetView	(targets[i], NULL, descriptor);
+	if (depth) {
+		pDevice->CreateDepthStencilView	(depth, NULL, nearest);
+		pList->ClearDepthStencilView	(nearest, D3D12_CLEAR_FLAG_DEPTH, 1.f, 0, 0, NULL);
+	}
+	pList->OMSetRenderTargets	(count, &first, TRUE, depth ? &nearest : NULL);
 	pList->RSSetViewports	(1, &viewport);
 	pList->RSSetScissorRects	(1, &all);
 }
@@ -243,7 +281,14 @@ void CHW12::SetTarget(ID3D12Resource* target)
 void CHW12::ClearTarget()
 {
 	const float			none[4]		= { 0.f, 0.f, 0.f, 0.f };
-	pList->ClearRenderTargetView	(m_target->GetCPUDescriptorHandleForHeapStart(), none, 0, NULL);
+	ClearTarget			(0, none);
+}
+
+void CHW12::ClearTarget(u32 number, const float (&color)[4])
+{
+	D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_target->GetCPUDescriptorHandleForHeapStart();
+	descriptor.ptr		+= number * pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+	pList->ClearRenderTargetView	(descriptor, color, 0, NULL);
 }
 
 bool CHW12::CreateBuffer(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, ComPtr<ID3D12Resource>& buffer)
@@ -368,8 +413,14 @@ bool CHW12::CreateTarget(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D1
 	desc.Format			= format;
 	desc.SampleDesc.Count	= 1;
 	desc.Flags			= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS | D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
-	const D3D12_CLEAR_VALUE	clear	= { format };		// as ClearTarget does it
-	CHECK_DX12			(pDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, &clear, IID_PPV_ARGS(texture.ReleaseAndGetAddressOf())));
+	D3D12_CLEAR_VALUE	clear		= { format };		// as ClearTarget does it
+	D3D12_RESOURCE_STATES	state	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+	if (format == DXGI_FORMAT_D32_FLOAT) {
+		desc.Flags		= D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+		clear.DepthStencil.Depth	= 1.f;
+		state			= D3D12_RESOURCE_STATE_DEPTH_WRITE;
+	}
+	CHECK_DX12			(pDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, state, &clear, IID_PPV_ARGS(texture.ReleaseAndGetAddressOf())));
 	return				true;
 }
 

@@ -192,7 +192,9 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Deferred.h" />
     <ClInclude Include="Forward.h" />
+    <ClInclude Include="LevelTriangles.h" />
     <ClInclude Include="HW12.h" />
     <ClInclude Include="PostProcess.h" />
     <ClInclude Include="RayTracer.h" />
@@ -374,7 +376,9 @@
     <ClInclude Include="..\xrRenderPC_R4\stdafx.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Deferred.cpp" />
     <ClCompile Include="Forward.cpp" />
+    <ClCompile Include="LevelTriangles.cpp" />
     <ClCompile Include="HW12.cpp" />
     <ClCompile Include="PostProcess.cpp" />
     <ClCompile Include="r5_rendertarget_phase_post.cpp" />

@@ -328,6 +328,9 @@ void CRender::Render		()
 		PIX_EVENT(DEFER_PART0_NO_SPLIT);
 		// level, DO NOT SPLIT
 		Target->phase_scene_begin				();
+#ifdef USE_DXR
+		Deferred.Render							();
+#endif
 		SCENE_JITTER;
 		r_dsgraph_render_hud					();
 		r_dsgraph_render_graph					(0);
@@ -341,6 +344,9 @@ void CRender::Render		()
 		PIX_EVENT(DEFER_PART0_SPLIT);
 		// level, SPLIT
 		Target->phase_scene_begin				();
+#ifdef USE_DXR
+		Deferred.Render							();
+#endif
 		SCENE_JITTER;
 		r_dsgraph_render_graph					(0);
 		Target->disable_aniso					();

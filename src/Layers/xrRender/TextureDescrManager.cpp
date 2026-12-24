@@ -259,6 +259,12 @@ float CTextureDescrMngr::GetMaterial(const shared_str& tex_name) const
 	return 1.0f;
 }
 
+float CTextureDescrMngr::GetDetailScale(const shared_str& tex_name) const
+{
+	map_CS::const_iterator I = m_detail_scalers.find	(tex_name);
+	return I!=m_detail_scalers.end() && I->second ? I->second->scale : 1.0f;
+}
+
 void CTextureDescrMngr::GetTextureUsage	(const shared_str& tex_name, BOOL& bDiffuse, BOOL& bBump) const
 {
 	map_TD::const_iterator I = m_texture_details.find	(tex_name);

@@ -131,7 +131,6 @@ private:
 		xr_vector<u8>			pixels;		// none if it is all solid
 	};
 	struct SLoading;							// what is needed only while the scene is being built
-	struct STriangles;							// where a visual has them in the level's geometry
 
 	// What the GPU may still be reading while the CPU prepares the next frame.
 	struct SFrame
@@ -176,7 +175,6 @@ private:
 	bool					CreatePasses		();
 	bool					CreateTargets		();
 	bool					AddBuffer			(xr_vector<SBuffer>& buffers, const void* data, u32 size);
-	bool					FindTriangles		(const dxRender_Visual* visual, STriangles& triangles) const;
 	bool					GetMesh				(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
 	bool					GetMesh				(const CDetail& grass, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
 	u32						GetColor			(const dxRender_Visual* visual, resources& temporary);

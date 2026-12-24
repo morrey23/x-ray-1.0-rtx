@@ -1,0 +1,352 @@
+#include "stdafx.h"
+#include "Deferred.h"
+#include "LevelTriangles.h"
+#include "TextureFile.h"
+#include "../xrRender/FBasicVisual.h"
+#include "../xrRender/dxRenderDeviceRender.h"
+#include "../../xrEngine/fmesh.h"
+
+// frame in deferred.h
+struct CDeferred::SParams
+{
+	Fmatrix				view_project;
+	Fmatrix				view;
+	float				mip_bias;
+	float				height;
+};
+
+enum					{ BUMP = 1, DETAIL = 2, DETAIL_BUMP = 4, LIGHT_MAP = 8, PARALLAX = 16 };	// mode of SDraw
+
+CDeferred::CDeferred()
+{
+	m_width				= 0;
+	m_height			= 0;
+	m_loading			= 0;
+}
+
+void CDeferred::Create()
+{
+	const DXGI_FORMAT	formats	[3]	= { DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R32_FLOAT };	// rt_Position, rt_Color, the depth
+	const D3D12_DESCRIPTOR_HEAP_DESC	heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, MAX_PICTURES, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
+	const bool			created		= HW12.CreatePass("deferred", NULL, formats, 3, m_root, m_passes[PASS_SOLID])
+		&& HW12.CreatePass("deferred", "HOLES", formats, 3, m_root, m_passes[PASS_HOLES])
+		&& SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
+	CHECK_OR_EXIT		(created, "DirectX 12 could not prepare the surfaces of the level, see the log.");
+}
+
+void CDeferred::Destroy()
+{
+	Reset				();
+	m_fill.destroy		();
+	m_quad.destroy		();
+	*this				= CDeferred();
+}
+
+void CDeferred::Reset()
+{
+	if (!m_width)
+		return;
+	HW12.WaitIdle		();
+	m_position_texture->surface_set	(NULL);
+	m_color_texture->surface_set	(NULL);
+	m_depth_texture->surface_set	(NULL);
+	m_width				= 0;
+	m_height			= 0;
+}
+
+bool CDeferred::CreateTargets()
+{
+	if (m_width == HW.m_SceneWidth && m_height == HW.m_SceneHeight)
+		return			true;
+	Reset				();
+	const u32			width		= HW.m_SceneWidth, height = HW.m_SceneHeight;
+	if (!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, 1, m_position11, m_position) ||
+		!HW12.CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, 1, m_color11, m_color) ||
+		!HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, width, height, 1, m_depth11, m_depth) ||
+		!HW12.CreateTarget(DXGI_FORMAT_D32_FLOAT, width, height, m_depth_buffer))
+		return			false;
+	m_position_texture.create	("$user$deferred_position");
+	m_color_texture.create	("$user$deferred_color");
+	m_depth_texture.create	("$user$deferred_depth");
+	m_position_texture->surface_set	(m_position11.Get());
+	m_color_texture->surface_set	(m_color11.Get());
+	m_depth_texture->surface_set	(m_depth11.Get());
+	if (!m_fill) {
+		m_fill.create	("deferred_fill");
+		m_quad.create	(FVF::F_TL, RCache.Vertex.Buffer(), RCache.QuadIB);
+	}
+	m_width				= width;
+	m_height			= height;
+	return				true;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// The level
+
+void CDeferred::AddVertices(const void* data, u32 size)
+{
+	ComPtr<ID3D12Resource>	buffer;
+	HW12.BeginPass		();
+	HW12.CreateCopy		(data, size, HW12.GetTemporary(), buffer);
+	HW12.EndPass		();
+	m_vertices.push_back	(buffer);
+}
+
+void CDeferred::AddIndices(const void* data, u32 size)
+{
+	ComPtr<ID3D12Resource>	buffer;
+	HW12.BeginPass		();
+	if (HW12.CreateCopy(data, size, HW12.GetTemporary(), buffer)) {
+		const D3D12_RESOURCE_BARRIER	readable	= CHW12::GetTransition(buffer.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_INDEX_BUFFER);
+		HW12.pList->ResourceBarrier	(1, &readable);
+	}
+	HW12.EndPass		();
+	m_indices.push_back	(buffer);
+}
+
+u32 CDeferred::LoadTexture(const shared_str& name)
+{
+	const xr_map<shared_str, u32>::const_iterator	known	= m_textures.find(name);
+	if (known != m_textures.end())
+		return			known->second;
+
+	u32					index		= u32(-1);
+	CTextureFile		file;
+	ComPtr<ID3D12Resource>	picture;
+	if (name.size() && m_pictures.size() < MAX_PICTURES && file.Open(name, D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION) && HW12.CreateTexture(file.levels, file.count, 1, HW12.GetTemporary(), picture)) {
+		D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_descriptors->GetCPUDescriptorHandleForHeapStart();
+		descriptor.ptr	+= m_pictures.size() * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+		HW12.pDevice->CreateShaderResourceView	(picture.Get(), NULL, descriptor);
+		index			= m_pictures.size();
+		m_pictures.push_back	(picture);
+		for (u32 i = 0; i < file.count; ++i)
+			m_loading	+= file.levels[i].slicePitch;
+		if (m_loading > (128 << 20)) {
+			// or the copies of all of them would lie in the memory at once
+			HW12.EndPass	();
+			HW12.WaitIdle	();
+			HW12.GetTemporary().clear	();
+			HW12.BeginPass	();
+			m_loading	= 0;
+		}
+	}
+	m_textures[name]	= index;
+	return				index;
+}
+
+bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
+{
+	look.pass			= PASSES;
+	if (!element || element->passes.size() != 1 || element->flags.iPriority / 2 || element->flags.bStrictB2F || element->flags.bEmissive || element->flags.bWmark || element->flags.bDistort)
+		return			false;
+	// deffer_base[_lmh][_aref]_flat|_bump|_steep[_d|_db][-hq], as uber_deffer puts it together
+	const SPass&		pass		= *element->passes[0];
+	const LPCSTR		name		= pass.ps ? *pass.ps->cName : NULL;
+	if (!name || strncmp(name, "deffer_base_", 12) || strstr(name, "_steep") || strstr(name, "_atoc") || strchr(name, '('))
+		return			false;
+	const LPCSTR		detail		= strstr(name, "_d");
+	const bool			has_detail	= detail && (detail[2] == 0 || detail[2] == '-' || detail[2] == 'b');
+	SDraw&				draw		= look.draw;
+	draw.mode			= (strstr(name, "_bump") ? BUMP : 0) | (has_detail ? DETAIL : 0) | (has_detail && detail[2] == 'b' ? DETAIL_BUMP : 0) | (strstr(name, "_lmh") ? LIGHT_MAP : 0);
+	if (draw.mode & BUMP && strstr(name, "-hq"))
+		draw.mode		|= PARALLAX;
+
+	const shared_str	base		= CTextureFile::GetName(pass, "s_base");
+	draw.base			= LoadTexture(base);
+	draw.bump			= draw.mode & BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_bump")) : 0;
+	draw.bump_rest		= draw.mode & BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_bumpX")) : 0;
+	draw.detail			= draw.mode & DETAIL ? LoadTexture(CTextureFile::GetName(pass, "s_detail")) : 0;
+	draw.detail_bump	= draw.mode & DETAIL_BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_detailBump")) : 0;
+	draw.detail_bump_rest	= draw.mode & DETAIL_BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_detailBumpX")) : 0;
+	draw.light_map		= draw.mode & LIGHT_MAP ? LoadTexture(CTextureFile::GetName(pass, "s_hemi")) : 0;
+	if (draw.base == u32(-1) || draw.bump == u32(-1) || draw.bump_rest == u32(-1) || draw.detail == u32(-1) || draw.detail_bump == u32(-1) || draw.detail_bump_rest == u32(-1) || draw.light_map == u32(-1))
+		return			false;
+	const CTextureDescrMngr&	about	= dxRenderDeviceRender::Instance().Resources->m_textures_description;
+	draw.material		= (about.GetMaterial(base) + .5f) / 4.f;		// CRender::apply_lmaterial
+	draw.detail_scale	= draw.mode & DETAIL ? about.GetDetailScale(base) : 1.f;
+	look.pass			= strstr(name, "_aref") ? PASS_HOLES : PASS_SOLID;
+	return				true;
+}
+
+void CDeferred::LoadMesh(const dxRender_Visual* visual)
+{
+	SLevelTriangles		triangles;
+	if ((visual->Type != MT_NORMAL && visual->Type != MT_PROGRESSIVE) || !visual->shader || !triangles.Find(visual) || triangles.vb >= m_vertices.size() || triangles.ib >= m_indices.size() || !m_vertices[triangles.vb] || !m_indices[triangles.ib])
+		return;
+
+	// float3 P; D3DCOLOR N, T, B: only what lies as deferred.vs reads it
+	const D3DVERTEXELEMENT9*	places[2]	= { NULL, NULL };
+	u32					found		= 0;
+	for (const D3DVERTEXELEMENT9* e = triangles.format; e->Stream != 0xff; ++e) {
+		found			+= (e->Usage == D3DDECLUSAGE_POSITION && e->Type == D3DDECLTYPE_FLOAT3 && e->Offset == 0)
+			|| (e->Usage == D3DDECLUSAGE_NORMAL && e->Type == D3DDECLTYPE_D3DCOLOR && e->Offset == 12)
+			|| (e->Usage == D3DDECLUSAGE_TANGENT && e->Type == D3DDECLTYPE_D3DCOLOR && e->Offset == 16)
+			|| (e->Usage == D3DDECLUSAGE_BINORMAL && e->Type == D3DDECLTYPE_D3DCOLOR && e->Offset == 20);
+		if (e->Usage == D3DDECLUSAGE_TEXCOORD && e->UsageIndex < 2 && e->Type == D3DDECLTYPE_SHORT2)
+			places[e->UsageIndex]	= e;
+	}
+	SMesh				mesh;
+	if (found != 4 || !places[0] || !FindLook(visual->shader->E[SE_R2_NORMAL_HQ]._get(), mesh.looks[0]) || !FindLook(visual->shader->E[SE_R2_NORMAL_LQ]._get(), mesh.looks[1]))
+		return;
+	for (u32 i = 0; i < 2; ++i) {
+		SDraw&			draw		= mesh.looks[i].draw;
+		if (draw.mode & LIGHT_MAP && !places[1])
+			return;
+		draw.first		= triangles.first_vertex * triangles.stride;
+		draw.stride		= triangles.stride;
+		draw.place_offset	= places[0]->Offset;
+		draw.light_offset	= draw.mode & LIGHT_MAP ? places[1]->Offset : 0;
+	}
+	mesh.vb				= triangles.vb;
+	mesh.ib				= triangles.ib;
+	mesh.first			= triangles.first;
+	mesh.count			= triangles.count;
+	mesh.details		= triangles.details;
+	m_meshes[visual]	= mesh;
+}
+
+void CDeferred::Load()
+{
+	CTimer				timer;
+	timer.Start			();
+	HW12.BeginPass		();
+	for (u32 i = 0; i < RImplementation.Visuals.size(); ++i)
+		LoadMesh		(RImplementation.Visuals[i]);
+	HW12.EndPass		();
+	HW12.WaitIdle		();
+	m_loading			= 0;
+
+	u64					size		= 0;
+	for (u32 i = 0; i < m_pictures.size(); ++i) {
+		const D3D12_RESOURCE_DESC	desc	= m_pictures[i]->GetDesc();
+		size			+= HW12.pDevice->GetResourceAllocationInfo(0, 1, &desc).SizeInBytes;
+	}
+	Msg					("* DX12: %d meshes of the level out of %d, %d textures, %d MB, in %d ms", m_meshes.size(), RImplementation.Visuals.size(), m_pictures.size(), u32(size >> 20), timer.GetElapsed_ms());
+}
+
+void CDeferred::Unload()
+{
+	if (m_root)
+		HW12.WaitIdle	();
+	m_batches.clear		();
+	m_meshes.clear		();
+	m_textures.clear	();
+	m_pictures.clear	();
+	m_vertices.clear	();
+	m_indices.clear		();
+}
+
+//////////////////////////////////////////////////////////////////////////
+// The frame
+
+extern float			r_ssaGLOD_start, r_ssaGLOD_end;
+
+bool CDeferred::AddMesh(const dxRender_Visual* visual, float area, bool is_near)
+{
+	if (!ps_r2_ls_flags_ext.test(R2FLAGEXT_DEFERRED))
+		return			false;
+	const xr_map<const dxRender_Visual*, SMesh>::const_iterator	found	= m_meshes.find(visual);
+	if (found == m_meshes.end())
+		return			false;
+	const SMesh&		mesh		= found->second;
+	SBatch				batch		= { &mesh, &mesh.looks[is_near ? 0 : 1], area, mesh.first, mesh.count };
+	if (mesh.details) {
+		// calcLOD and FProgressive::Render
+		const float		fine		= _sqrt(clampr((area - r_ssaGLOD_end) / (r_ssaGLOD_start - r_ssaGLOD_end), 0.f, 1.f));
+		const FSlideWindow&	window	= mesh.details->sw[iFloor((1.f - fine) * float(mesh.details->count - 1) + 0.5f)];
+		batch.first		= mesh.first - mesh.details->sw[0].offset + window.offset;
+		batch.count		= window.num_tris * 3;
+	}
+	m_batches.push_back	(batch);
+	return				true;
+}
+
+bool CDeferred::Draw()
+{
+	ComPtr<ID3D12Resource>&	constants	= m_params[HW12.GetFrame()];
+	SParams				params;
+	params.view_project	= RImplementation.Post.GetJittered(Device.mFullTransform);
+	params.view			= Device.mView;
+	params.mip_bias		= RImplementation.Post.GetMipBias();
+	params.height		= ps_r2_df_parallax_h;
+	if (!HW12.FillUpload(&params, sizeof(params), HW12.GetTemporary(), constants))
+		return			false;
+
+	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON, target = D3D12_RESOURCE_STATE_RENDER_TARGET;
+	ID3D12Resource*		targets	[3]	= { m_position.Get(), m_color.Get(), m_depth.Get() };
+	D3D12_RESOURCE_BARRIER	before[3], after[3];
+	for (u32 i = 0; i < 3; ++i) {
+		before[i]		= CHW12::GetTransition(targets[i], idle, target);
+		after[i]		= CHW12::GetTransition(targets[i], target, idle);
+	}
+	const float			none	[4]	= { 0.f, 0.f, 0.f, 0.f }, far_away[4] = { 1.f, 1.f, 1.f, 1.f };
+	ID3D12DescriptorHeap*	heap	= m_descriptors.Get();
+	HW12.BeginTime		(CHW12::TIME_DEFERRED);
+	HW12.pList->ResourceBarrier	(3, before);
+	HW12.SetTarget		(targets, 3, m_depth_buffer.Get());
+	HW12.ClearTarget	(0, none);
+	HW12.ClearTarget	(1, none);
+	HW12.ClearTarget	(2, far_away);
+	HW12.pList->SetDescriptorHeaps	(1, &heap);
+	HW12.pList->SetGraphicsRootSignature	(m_root.Get());
+	HW12.pList->SetGraphicsRootConstantBufferView	(1, constants->GetGPUVirtualAddress());
+	HW12.pList->SetGraphicsRootDescriptorTable	(3, m_descriptors->GetGPUDescriptorHandleForHeapStart());
+	HW12.pList->IASetPrimitiveTopology	(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+	// what is large on the screen hides the rest; what has holes hides little and comes last
+	std::sort			(m_batches.begin(), m_batches.end(), [](const SBatch& a, const SBatch& b) {
+		return			a.look->pass != b.look->pass ? a.look->pass < b.look->pass : a.area > b.area;
+	});
+	u32					pass		= PASSES, vb = u32(-1), ib = u32(-1);
+	for (u32 i = 0; i < m_batches.size(); ++i) {
+		const SBatch&	batch		= m_batches[i];
+		if (pass != batch.look->pass)
+			HW12.pList->SetPipelineState	(m_passes[pass = batch.look->pass].Get());
+		if (vb != batch.mesh->vb)
+			HW12.pList->SetGraphicsRootShaderResourceView	(2, m_vertices[vb = batch.mesh->vb]->GetGPUVirtualAddress());
+		if (ib != batch.mesh->ib) {
+			ID3D12Resource*	indices	= m_indices[ib = batch.mesh->ib].Get();
+			const D3D12_INDEX_BUFFER_VIEW	view	= { indices->GetGPUVirtualAddress(), UINT(indices->GetDesc().Width), DXGI_FORMAT_R16_UINT };
+			HW12.pList->IASetIndexBuffer	(&view);
+		}
+		HW12.pList->SetGraphicsRoot32BitConstants	(0, sizeof(SDraw) / 4, &batch.look->draw, 0);
+		HW12.pList->DrawIndexedInstanced	(batch.count, 1, batch.first, 0, 0);
+	}
+	HW12.pList->ResourceBarrier	(3, after);
+	HW12.EndTime		();
+	return				true;
+}
+
+void CDeferred::Fill()
+{
+	u32					offset;
+	const float			width		= float(m_width), height = float(m_height);
+	FVF::TL*			corner		= (FVF::TL*)RCache.Vertex.Lock(4, m_quad->vb_stride, offset);
+	(corner++)->set		(0.f, height, 0.f, 1.f, u32(-1), 0.f, 1.f);
+	(corner++)->set		(0.f, 0.f, 0.f, 1.f, u32(-1), 0.f, 0.f);
+	(corner++)->set		(width, height, 0.f, 1.f, u32(-1), 1.f, 1.f);
+	(corner++)->set		(width, 0.f, 0.f, 1.f, u32(-1), 1.f, 0.f);
+	RCache.Vertex.Unlock	(4, m_quad->vb_stride);
+	RCache.set_Element	(m_fill->E[0]);
+	RCache.set_Geometry	(m_quad);
+	RCache.set_CullMode	(CULL_NONE);
+	RCache.Render		(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+	RCache.set_CullMode	(CULL_CCW);
+}
+
+void CDeferred::Render()
+{
+	if (m_batches.empty())
+		return;
+	PIX_EVENT			(DEFERRED_DX12);
+	bool				drawn		= false;
+	if (CreateTargets()) {
+		HW12.WaitContext	();		// it may still read what was drawn for the last frame
+		HW12.BeginPass	();
+		drawn			= Draw();
+		HW12.EndPass	();
+	}
+	m_batches.clear		();
+	if (drawn)
+		Fill			();
+}
