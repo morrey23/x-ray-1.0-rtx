@@ -70,6 +70,7 @@ extern	int		x_m_x;
 extern	int		x_m_z;
 extern	BOOL	net_cl_inputguaranteed	;
 extern	BOOL	net_sv_control_hit		;
+extern	BOOL	b_toggle_weapon_aim		;
 extern	int		g_dwInputUpdateDelta	;
 #ifdef DEBUG
 extern	BOOL	g_ShowAnimationInfo		;
@@ -1342,6 +1343,7 @@ void CCC_RegisterCommands()
 	CMD1(CCC_GameDifficulty,	"g_game_difficulty"		);
 
 	CMD3(CCC_Mask,              "weapon_strafe_inertion", &psActorFlags, AF_STRAFE_INERT);
+	CMD4(CCC_Integer,			"wpn_aim_toggle",		&b_toggle_weapon_aim, 0, 1);
 
 	CMD3(CCC_Mask,				"g_backrun",			&psActorFlags,	AF_RUN_BACKWARD);
 
