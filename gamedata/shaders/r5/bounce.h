@@ -12,7 +12,15 @@ struct lamp	// CRayTracer::SLamp
 	float3	right;		// without a pattern it holds the radius of the lamp in x
 	uint	pattern;	// of its beam, among colors; NO_PATTERN if it is even
 };
+struct puff	// CRayTracer::SPuff
+{
+	float3	position;
+	float	radius;		// it is soft: the thickest in the middle, and there nearly nothing is left of it
+	float	thickness;	// through the middle: exp(-thickness) of the light comes out on the other side
+	float3	unused;
+};
 static const uint	MAX_LAMPS	= 128;
+static const uint	MAX_PUFFS	= 64;
 static const uint	NO_PATTERN	= 0xffffffff;
 static const uint	MAX_MODELS	= 256;
 
@@ -42,9 +50,11 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float4		wind;			// where it blows to along x and z, how hard from 0 to 1
 	float		haze;			// share of the light that the air catches on every metre
 	float		gloss_factor;	// r2_gloss_factor
-	float2		unused;
+	uint		puff_count;
+	float		unused;
 	lamp		lamps[MAX_LAMPS];
 	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
+	puff		puffs[MAX_PUFFS];
 };
 
 Texture2D<float4>		bounce_a			: register(t7);		// light that comes to a surface, as brightness; how many frames it was gathered
@@ -100,6 +110,23 @@ float4 get_bright(float4 picture)
 float3 get_bright(float3 picture)
 {
 	return picture * picture;
+}
+
+// How much light gets through the smoke on this way.
+float get_clear(float3 from, float3 way, float length)
+{
+	float thickness = 0;
+	for (uint i = 0; i < puff_count; ++i)
+	{
+		const float3 path	= puffs[i].position - from;
+		const float along	= dot(path, way);
+		const float squared	= (dot(path, path) - along * along) / (puffs[i].radius * puffs[i].radius);
+		if (squared > 2.5)
+			continue;
+		const float2 ends	= saturate((float2(length, 0) - along) / (2 * puffs[i].radius) + 0.5);	// the way may begin or end in it
+		thickness	+= puffs[i].thickness * exp(-2 * squared) * (ends.x - ends.y);
+	}
+	return exp(-thickness);
 }
 
 // How strong a light shines in a surface: u_diffuse2s.

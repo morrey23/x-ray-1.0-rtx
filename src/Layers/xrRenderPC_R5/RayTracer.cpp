@@ -12,6 +12,8 @@
 
 #include <DirectXTex.h>
 
+void fix_texture_name(LPSTR fn);
+
 
 float					ps_r5_sun_size		= 0.27f;	// the real sun
 float					ps_r5_light_size	= 0.04f;	// a bulb
@@ -50,6 +52,11 @@ struct CRayTracer::SBounce
 		Fvector			right;
 		u32				pattern;
 	};
+	struct SSmoke
+	{
+		SPuff			puff;
+		Fvector			unused;
+	};
 	Fmatrix				previous;
 	Fvector				eye_previous;
 	u32					frame;
@@ -74,9 +81,11 @@ struct CRayTracer::SBounce
 	Fvector4			wind;
 	float				haze;
 	float				gloss_factor;
-	Fvector2			unused;
+	u32					puff_count;
+	float				unused;
 	SLamp				lamps	[MAX_LAMPS];
 	Fvector4			models	[MAX_MODELS];
+	SSmoke				puffs	[MAX_PUFFS];
 };
 
 static D3D12_RAYTRACING_GEOMETRY_DESC GetTriangles(D3D12_GPU_VIRTUAL_ADDRESS vertices, u32 stride, u32 vertex_count, D3D12_GPU_VIRTUAL_ADDRESS indices, u32 index_count)
@@ -421,6 +430,7 @@ u32 CRayTracer::LoadColor(const shared_str& name, resources& temporary)
 		const DirectX::Image	image	= { 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, 4, 4, grey };
 		m_colors.push_back	(ComPtr<ID3D12Resource>());
 		m_albedos.push_back	(Fvector().set(grey[0] / 255.f, grey[1] / 255.f, grey[2] / 255.f));
+		m_opacities.push_back	(SOpacity());
 		if (HW12.CreateTexture(&image, 1, 1, temporary, m_colors.back())) {
 			D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_descriptors->GetCPUDescriptorHandleForHeapStart();
 			descriptor.ptr	+= FIRST_COLOR * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -433,8 +443,10 @@ u32 CRayTracer::LoadColor(const shared_str& name, resources& temporary)
 		return			known->second;
 	m_color_indices[name]	= 0;
 
-	string_path			path;
-	if (m_colors.size() == MAX_COLORS || (!FS.exist(path, "$game_textures$", *name, ".dds") && !FS.exist(path, "$level$", *name, ".dds")))
+	string_path			path, file_name;
+	strcpy_s			(file_name, *name);
+	fix_texture_name	(file_name);		// the particles name theirs with an extension
+	if (m_colors.size() == MAX_COLORS || (!FS.exist(path, "$game_textures$", file_name, ".dds") && !FS.exist(path, "$level$", file_name, ".dds")))
 		return			0;
 	IReader*			reader		= FS.r_open(path);
 	const u8*			data		= (const u8*)reader->pointer();
@@ -475,6 +487,7 @@ u32 CRayTracer::LoadColor(const shared_str& name, resources& temporary)
 			levels[count++]	= *plain.GetImage(0, 0, 0);
 	}
 	Fvector				albedo		= m_albedos.front();
+	SOpacity			opacity		= SOpacity();
 	taken				= taken && count && HW12.CreateTexture(levels, count, 1, temporary, texture);
 	if (taken) {
 		DirectX::ScratchImage	smallest;
@@ -488,6 +501,16 @@ u32 CRayTracer::LoadColor(const shared_str& name, resources& temporary)
 				}
 			albedo.div	(255.f * float(pixels.width * pixels.height));
 		}
+		size_t			level		= 0;
+		while (level + 1 < count && levels[level].width > 64)
+			++level;
+		if (DirectX::HasAlpha(levels[level].format) && SUCCEEDED(Unpack(levels[level], smallest))) {
+			const DirectX::Image&	pixels	= *smallest.GetImage(0, 0, 0);
+			opacity.width	= u32(pixels.width);
+			for (size_t y = 0; y < pixels.height; ++y)
+				for (size_t x = 0; x < pixels.width; ++x)
+					opacity.pixels.push_back	(pixels.pixels[y * pixels.rowPitch + x * 4 + 3]);
+		}
 	}
 	FS.r_close			(reader);
 	if (!taken)
@@ -499,8 +522,24 @@ u32 CRayTracer::LoadColor(const shared_str& name, resources& temporary)
 	HW12.pDevice->CreateShaderResourceView	(texture.Get(), NULL, descriptor);
 	m_colors.push_back	(texture);
 	m_albedos.push_back	(albedo);
+	m_opacities.push_back	(opacity);
 	m_color_indices[name]	= index;
 	return				index;
+}
+
+float CRayTracer::GetOpacity(u32 color, const Fvector2& from, const Fvector2& to) const
+{
+	const SOpacity&		opacity		= m_opacities[color];
+	if (opacity.pixels.empty())
+		return			1.f;
+	const int			width		= opacity.width, height = opacity.pixels.size() / opacity.width;
+	const int			x0			= clampr(iFloor(_min(from.x, to.x) * width), 0, width - 1), x1 = clampr(iCeil(_max(from.x, to.x) * width), x0 + 1, width);
+	const int			y0			= clampr(iFloor(_min(from.y, to.y) * height), 0, height - 1), y1 = clampr(iCeil(_max(from.y, to.y) * height), y0 + 1, height);
+	u32					sum			= 0;
+	for (int y = y0; y < y1; ++y)
+		for (int x = x0; x < x1; ++x)
+			sum			+= opacity.pixels[y * width + x];
+	return				sum / (255.f * (x1 - x0) * (y1 - y0));
 }
 
 // The index of a sky among the skies of the shaders, 0 if it cannot be read.
@@ -838,6 +877,7 @@ void CRayTracer::Unload()
 	m_waters.clear		();
 	m_water_shader.destroy	();
 	m_albedos.clear		();
+	m_opacities.clear	();
 	m_color_indices.clear	();
 	m_sky_indices.clear	();
 	m_history_frame		= u32(-1);
@@ -1006,9 +1046,14 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
 		if (!about || !about->m_ShaderName.size())
 			continue;
 		m_has_smoke		= m_has_smoke || effect->ParticlesCount();
-		if (!strstr(*about->m_ShaderName, "add"))
+		// as in CBlender_Particle: smoke does not shine even where it is added to the picture
+		const bool		is_smoke	= strstr(*about->m_TextureName, "smoke") || strstr(*about->m_TextureName, "puff") || strstr(*about->m_TextureName, "explosion");
+		const bool		covers		= IsSmokeEnabled() && is_smoke && strstr(*about->m_ShaderName, "blend");
+		const bool		shines		= strstr(*about->m_ShaderName, "add") && !strstr(*about->m_TextureName, "smoke");
+		if (!covers && !shines)
 			continue;
-		const Fvector	picture		= m_albedos[LoadColor(about->m_TextureName, HW12.GetTemporary())];
+		const u32		color		= LoadColor(about->m_TextureName, HW12.GetTemporary());
+		const Fvector	picture		= m_albedos[color];
 		PAPI::Particle*	particles	= NULL;
 		u32				count		= 0;
 		PAPI::ParticleManager()->GetParticles	(effect->GetHandleEffect(), particles, count);
@@ -1018,6 +1063,17 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
 			Fvector		place		= Fvector().set(it.pos.x, it.pos.y, it.pos.z);
 			if (effect->m_RT_Flags.is(PS::CParticleEffect::flRT_XFORM))
 				effect->m_XFORM.transform_tiny	(place);
+			if (covers) {
+				Fvector2	from		= { 0.f, 0.f }, to = { 1.f, 1.f };
+				if (about->m_Flags.is(PS::CPEDef::dfFramed))
+					about->m_Frame.CalculateTC	(iFloor(float(it.frame) / 255.f), from, to);
+				// the picture fades out to its corners, on the average only a third of what covers in the middle is left
+				const float	opacity		= _min(.95f, GetOpacity(color, from, to) / .36f) * color_get_A(it.color) / 255.f;
+				const SPuff	puff		= { place, .25f * (_abs(it.size.x) + _abs(it.size.y)), -logf(1.f - opacity) };
+				if (puff.radius > .2f && puff.thickness > .02f)
+					m_puffs.push_back	(puff);
+				continue;
+			}
 			light.add	(Fvector().set(color_get_R(it.color) * picture.x, color_get_G(it.color) * picture.y, color_get_B(it.color) * picture.z).mul(size / 255.f));
 			centre.mad	(place, size);
 			sum			+= size;
@@ -1094,6 +1150,7 @@ void CRayTracer::CollectModels(const Fvector* sun_direction)
 	g_SpatialSpace->q_sphere	(m_objects, 0, STYPE_RENDERABLE, Device.vCameraPosition, distance);
 	m_glows.clear		();
 	m_has_smoke			= false;
+	m_puffs.clear		();
 	for (u32 i = 0; i < m_objects.size(); ++i) {
 		ISpatial&		object		= *m_objects[i];
 		const Fsphere&	sphere		= object.spatial.sphere;
@@ -1556,6 +1613,41 @@ void CRayTracer::GetLamps(SBounce& bounce)
 	}
 }
 
+// What flies close together becomes one puff that casts the same shadow, until there are so few that every pixel can ask all of them.
+void CRayTracer::GetPuffs(SBounce& bounce)
+{
+	xr_vector<SPuff>	puffs		= m_puffs;
+	for (float cell = .5f; puffs.size() > MAX_PUFFS; cell *= 1.5f) {
+		struct SSum		{ Fvector first, offset; float weight, radius, spread; };
+		typedef std::pair<int, std::pair<int, int> >	key;
+		xr_map<key, SSum>	sums;
+		for (u32 i = 0; i < puffs.size(); ++i) {
+			const SPuff&	puff	= puffs[i];
+			SSum&			sum		= sums[key(iFloor(puff.position.x / cell), std::make_pair(iFloor(puff.position.y / cell), iFloor(puff.position.z / cell)))];
+			if (!sum.weight)
+				sum.first	= puff.position;
+			const float		weight	= puff.thickness * _sqr(puff.radius);
+			const Fvector	offset	= Fvector().sub(puff.position, sum.first);
+			sum.offset.mad	(offset, weight);
+			sum.weight		+= weight;
+			sum.radius		+= weight * _sqr(puff.radius);
+			sum.spread		+= weight * offset.square_magnitude();
+		}
+		puffs.clear		();
+		for (xr_map<key, SSum>::iterator it = sums.begin(); it != sums.end(); ++it) {
+			SSum&			sum		= it->second;
+			sum.offset.div	(sum.weight);
+			// their size, and how far they lie from each other along one of the three ways
+			const float		squared	= sum.radius / sum.weight + 4.f / 3.f * _max(0.f, sum.spread / sum.weight - sum.offset.square_magnitude());
+			const SPuff		puff	= { sum.first.add(sum.offset), _sqrt(squared), sum.weight / squared };
+			puffs.push_back	(puff);
+		}
+	}
+	bounce.puff_count	= puffs.size();
+	for (u32 i = 0; i < puffs.size(); ++i)
+		bounce.puffs[i].puff	= puffs[i];
+}
+
 void CRayTracer::RenderBounce()
 {
 	if (!m_root || !CreateTargets() || !IsBounceEnabled())
@@ -1832,6 +1924,7 @@ bool CRayTracer::FillBounce()
 		bounce.models[i].set	(albedo.x, albedo.y, albedo.z, 1.f);
 	}
 	GetLamps			(bounce);
+	GetPuffs			(bounce);
 
 	if (!HW12.FillUpload(&bounce, sizeof(bounce), HW12.GetTemporary(), frame.bounce))
 		return			false;

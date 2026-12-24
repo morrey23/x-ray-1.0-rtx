@@ -26,7 +26,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float3 at		= eye + way * t;
 		const float left	= exp(-haze * t);	// comes through to the eye
 		if (any(sun_color > 0) && !is_hidden(at, to_sun, FAR))
-			light	+= sun_color * get_phase(dot(way, to_sun)) * left;
+			light	+= sun_color * get_phase(dot(way, to_sun)) * left * get_clear(at, to_sun, FAR);
 
 		light	+= get_lamps(at, 0, way) * left * LAMPS;
 	}

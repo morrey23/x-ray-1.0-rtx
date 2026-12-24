@@ -80,7 +80,7 @@ void main(uint3 id : SV_DispatchThreadID)
 			continue;
 		const float3 path	= l.position - p;
 		const float4 light	= get_lamp_light(l, path, dot(path, path), normal, look, material);
-		share	+= min(light.rgb / max(all.rgb, 0.00001) * sum / get_weight(light, surface.w), 4);
+		share	+= min(light.rgb / max(all.rgb, 0.00001) * sum / get_weight(light, surface.w), 4) * get_clear(p, normalize(path), length(path));
 	}
 	lamp_share_out[id.xy]	= float4(share / rays, 1);
 }

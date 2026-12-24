@@ -140,7 +140,7 @@ float3 get_lamps(float3 position, float3 normal, float3 look)
 			random	= (random - share) / (1 - share);
 	}
 	const float distance	= length(to);
-	return sum > 0 && (distance < 0.1 || !is_hidden(position, to / distance, distance - 0.1)) ? chosen * sum : 0;
+	return sum > 0 && (distance < 0.1 || !is_hidden(position, to / distance, distance - 0.1)) ? chosen * sum * get_clear(position, to / max(distance, 0.001), distance) : 0;
 }
 
 // What the sun and the lamps bring there.
@@ -149,7 +149,7 @@ float3 get_light(place at)
 	float3 light	= get_lamps(at.position, at.normal, 0);
 	const float sun	= dot(at.normal, to_sun);
 	if (sun > 0 && any(sun_color > 0) && !is_hidden(at.position, to_sun, 1000))
-		light	+= get_bright(sun_color * sun);
+		light	+= get_bright(sun_color * sun) * get_clear(at.position, to_sun, FAR);
 	return light;
 }
 

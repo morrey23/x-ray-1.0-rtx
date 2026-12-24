@@ -37,7 +37,7 @@ namespace PS
 			m_iFrameCount 	= 16;
 			m_fSpeed		= 24.f;
 		}
-		IC void       		CalculateTC(int frame, Fvector2& lt, Fvector2& rb)
+		IC void       		CalculateTC(int frame, Fvector2& lt, Fvector2& rb) const
 		{
 			lt.x       	 	= (frame%m_iFrameDimX)*m_fTexSize.x;
 			lt.y        	= (frame/m_iFrameDimX)*m_fTexSize.y;

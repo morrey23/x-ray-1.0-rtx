@@ -82,6 +82,13 @@ public:
 		float					radius;		// of what glows
 	};
 	const xr_vector<SGlow>&	GetGlows			() const	{ return m_glows; }
+	// A soft ball of smoke or of dust, that light gets through only in part.
+	struct SPuff
+	{
+		Fvector					position;
+		float					radius;
+		float					thickness;	// as in bounce.h
+	};
 
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
@@ -93,7 +100,7 @@ private:
 	enum					{ VIEWS = 6, BOUNCE_READ = 23, BOUNCE_WRITTEN = 17, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
-	enum					{ MAX_LAMPS = 128, MAX_MODELS = 256 };	// that the bounce and the mirrors know of
+	enum					{ MAX_LAMPS = 128, MAX_MODELS = 256, MAX_PUFFS = 64 };	// that the bounce and the mirrors know of
 	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.h: they have no line among the surfaces
 	enum					{ AIR = 4 };			// pixels of the frame along a side of one of the air
 
@@ -111,6 +118,12 @@ private:
 		u32						texture;
 		float					uv_scale;
 		u32						color;
+	};
+	// The transparency of a texture, very small.
+	struct SOpacity
+	{
+		u32						width;
+		xr_vector<u8>			pixels;		// none if it is all solid
 	};
 	struct SLoading;							// what is needed only while the scene is being built
 
@@ -161,11 +174,13 @@ private:
 	bool					GetMesh				(const CDetail& grass, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
 	u32						GetColor			(const dxRender_Visual* visual, resources& temporary);
 	u32						LoadColor			(const shared_str& name, resources& temporary);
+	float					GetOpacity			(u32 color, const Fvector2& from, const Fvector2& to) const;	// of a part of it, on the average
 	const SModel&			GetModel			(const Fvisual& visual, const CSkeletonX& skeleton);
 	bool					LoadModel			(const Fvisual& visual, const CSkeletonX& skeleton, SModel& model);
 	u32						GetTexture			(const shared_str& name, SLoading& loading);
 	u32						GetSky				(const shared_str& name);
 	void					GetLamps			(SBounce& bounce);
+	void					GetPuffs			(SBounce& bounce);
 	bool					FillBounce			();
 	bool					BuildScene			(SLoading& loading);
 	bool					BuildStructure		(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& inputs, resources& temporary, SStructure& structure);
@@ -207,6 +222,7 @@ private:
 	u32									m_bounce_frame;		// Device.dwFrame that the constants were filled for
 	lamps								m_lamps;
 	xr_vector<SGlow>					m_glows;
+	xr_vector<SPuff>					m_puffs;
 	u32									m_lamps_frame;		// Device.dwFrame that they were found in
 	u32									m_history_frame;	// Device.dwFrame of the last one
 	Fmatrix								m_history_view;		// Device.mFullTransform of that frame
@@ -228,6 +244,7 @@ private:
 	resources							m_textures;				// their transparency only
 	resources							m_colors;				// the textures themselves, small
 	xr_vector<Fvector>					m_albedos;				// and what they are on the average
+	xr_vector<SOpacity>					m_opacities;			// and where they can be looked through
 	xr_map<shared_str, u32>				m_color_indices;
 	xr_map<shared_str, u32>				m_sky_indices;
 	resources							m_skies;
