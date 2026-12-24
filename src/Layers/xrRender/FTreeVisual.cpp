@@ -118,6 +118,25 @@ struct	FTreeVisual_setup
 	}
 };
 
+static FTreeVisual_setup& GetSetup	()
+{
+	static FTreeVisual_setup	tvs;
+	if (tvs.dwFrame!=Device.dwFrame)	tvs.calculate();
+	return tvs;
+}
+
+void FTreeVisual::GetWave	(Fvector4& wave, Fvector2& wind)
+{
+	wave			= GetSetup().wave;
+	wind.set		(GetSetup().wind.x,GetSetup().wind.z);
+}
+
+Fvector2 FTreeVisual::GetHemi	() const
+{
+	const float	s	= ps_r__Tree_SBC*1.3333f;
+	return Fvector2().set	(s*c_scale.hemi,s*c_bias.hemi);
+}
+
 Fvector2 FTreeVisual::GetLean	() const
 {
 	if (m_height<=0.f)	return Fvector2().set(0.f,0.f);
@@ -153,8 +172,7 @@ void FTreeVisual::CalcHeights	(const xr_vector<dxRender_Visual*>& visuals)
 
 void FTreeVisual::Render	(float LOD)
 {
-	static FTreeVisual_setup	tvs;
-	if (tvs.dwFrame!=Device.dwFrame)	tvs.calculate();
+	FTreeVisual_setup&		tvs	= GetSetup();
 	// setup constants
 	Fmatrix					xform_v			;
 							xform_v.mul_43	(RCache.get_xform_view(),xform);
@@ -169,8 +187,9 @@ void FTreeVisual::Render	(float LOD)
 	wind.w					= lean.y;
 	RCache.tree.set_wind	(wind);														// wind
 	s *= 1.3333f;
-	RCache.tree.set_c_scale	(s*c_scale.rgb.x,	s*c_scale.rgb.y,	s*c_scale.rgb.z,	s*c_scale.hemi);	// scale
-	RCache.tree.set_c_bias	(s*c_bias.rgb.x,	s*c_bias.rgb.y,		s*c_bias.rgb.z,		s*c_bias.hemi);		// bias
+	const Fvector2	hemi	= GetHemi();
+	RCache.tree.set_c_scale	(s*c_scale.rgb.x,	s*c_scale.rgb.y,	s*c_scale.rgb.z,	hemi.x);	// scale
+	RCache.tree.set_c_bias	(s*c_bias.rgb.x,	s*c_bias.rgb.y,		s*c_bias.rgb.z,		hemi.y);	// bias
 	RCache.tree.set_c_sun	(s*c_scale.sun,  s*c_bias.sun,0,0);							// sun
 }
 

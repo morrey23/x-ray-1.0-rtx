@@ -3,10 +3,11 @@
 #include "HW12.h"
 
 class dxRender_Visual;
+class FTreeVisual;
 struct FSlideWindowItem;
 
-// What the light falls on, drawn by HW12 before it: CForward draws what comes after. Up to now that is the level itself but for the trees;
-// the rest DX11 draws on top, so it is handed the depth as well.
+// What the light falls on, drawn by HW12 before it: CForward draws what comes after. Up to now that is the level itself with its
+// trees; the rest DX11 draws on top, so it is handed the depth as well.
 class CDeferred
 {
 public:
@@ -31,10 +32,11 @@ public:
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
-	enum					{ PASS_SOLID, PASS_GROUND, PASS_HOLES, PASSES };
+	enum					{ PASS_SOLID, PASS_GROUND, PASS_TREE, PASS_HOLES, PASS_TREE_HOLES, PASSES };
 	enum					{ MAX_PICTURES = 2048 };
 
 	struct SParams;
+	struct STree;
 	// How a mesh is drawn, draw in deferred.h.
 	struct SDraw
 	{
@@ -69,6 +71,7 @@ private:
 		u32						first;			// index
 		u32						count;
 		const FSlideWindowItem*	details;
+		const FTreeVisual*		tree;			// NULL if it is none
 	};
 	struct SBatch
 	{

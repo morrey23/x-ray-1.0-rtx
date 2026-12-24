@@ -4,6 +4,7 @@
 #include "TextureFile.h"
 #include "../xrRender/FBasicVisual.h"
 #include "../xrRender/dxRenderDeviceRender.h"
+#include "../xrRender/FTreeVisual.h"
 #include "../../xrEngine/fmesh.h"
 
 // frame in deferred.h
@@ -13,9 +14,22 @@ struct CDeferred::SParams
 	Fmatrix				view;
 	float				mip_bias;
 	float				height;
+	Fvector2			unused;
+	Fvector4			wave;
+	Fvector2			wind;
 };
 
-enum					{ BUMP = 1, DETAIL = 2, DETAIL_BUMP = 4, LIGHT_MAP = 8, PARALLAX = 16 };	// mode of SDraw
+// tree in deferred.h
+struct CDeferred::STree
+{
+	Fvector4			to_world	[3];
+	Fvector2			hemi;
+	Fvector2			lean;
+	float				ground;
+	Fvector				unused;
+};
+
+enum					{ BUMP = 1, DETAIL = 2, DETAIL_BUMP = 4, LIGHT_MAP = 8, PARALLAX = 16, SWAYS = 32 };	// mode of SDraw
 
 CDeferred::CDeferred()
 {
@@ -31,6 +45,8 @@ void CDeferred::Create()
 	const bool			created		= HW12.CreatePass("deferred", NULL, formats, 3, m_root, m_passes[PASS_SOLID])
 		&& HW12.CreatePass("deferred", "GROUND", formats, 3, m_root, m_passes[PASS_GROUND])
 		&& HW12.CreatePass("deferred", "HOLES", formats, 3, m_root, m_passes[PASS_HOLES])
+		&& HW12.CreatePass("deferred", "TREE", formats, 3, m_root, m_passes[PASS_TREE])
+		&& HW12.CreatePass("deferred", "TREE_HOLES", formats, 3, m_root, m_passes[PASS_TREE_HOLES])
 		&& SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
 	CHECK_OR_EXIT		(created, "DirectX 12 could not prepare the surfaces of the level, see the log.");
 }
@@ -175,14 +191,19 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	const CTextureDescrMngr&	about	= dxRenderDeviceRender::Instance().Resources->m_textures_description;
 	draw.material		= (about.GetMaterial(base) + .5f) / 4.f;		// CRender::apply_lmaterial
 	draw.detail_scale	= draw.mode & DETAIL ? about.GetDetailScale(base) : 1.f;
-	look.pass			= is_ground ? PASS_GROUND : strstr(name, "_aref") ? PASS_HOLES : PASS_SOLID;
+	const LPCSTR		corners		= *pass.vs->cName;
+	const bool			is_tree		= !strncmp(corners, "deffer_tree_", 12), has_holes = !!strstr(name, "_aref");
+	if (is_tree && strncmp(corners, "deffer_tree_s_", 14))
+		draw.mode		|= SWAYS;
+	look.pass			= is_ground ? PASS_GROUND : is_tree ? (has_holes ? PASS_TREE_HOLES : PASS_TREE) : has_holes ? PASS_HOLES : PASS_SOLID;
 	return				true;
 }
 
 void CDeferred::LoadMesh(const dxRender_Visual* visual)
 {
 	SLevelTriangles		triangles;
-	if ((visual->Type != MT_NORMAL && visual->Type != MT_PROGRESSIVE) || !visual->shader || !triangles.Find(visual) || triangles.vb >= m_vertices.size() || triangles.ib >= m_indices.size() || !m_vertices[triangles.vb] || !m_indices[triangles.ib])
+	const FTreeVisual*	tree		= dynamic_cast<const FTreeVisual*>(visual);
+	if ((visual->Type != MT_NORMAL && visual->Type != MT_PROGRESSIVE && !tree) || !visual->shader || !triangles.Find(visual) || triangles.vb >= m_vertices.size() || triangles.ib >= m_indices.size() || !m_vertices[triangles.vb] || !m_indices[triangles.ib])
 		return;
 
 	// float3 P; D3DCOLOR N, T, B: only what lies as deferred.vs reads it
@@ -193,7 +214,7 @@ void CDeferred::LoadMesh(const dxRender_Visual* visual)
 			|| (e->Usage == D3DDECLUSAGE_NORMAL && e->Type == D3DDECLTYPE_D3DCOLOR && e->Offset == 12)
 			|| (e->Usage == D3DDECLUSAGE_TANGENT && e->Type == D3DDECLTYPE_D3DCOLOR && e->Offset == 16)
 			|| (e->Usage == D3DDECLUSAGE_BINORMAL && e->Type == D3DDECLTYPE_D3DCOLOR && e->Offset == 20);
-		if (e->Usage == D3DDECLUSAGE_TEXCOORD && e->UsageIndex < 2 && e->Type == D3DDECLTYPE_SHORT2)
+		if (e->Usage == D3DDECLUSAGE_TEXCOORD && e->UsageIndex < 2 && e->Type == (tree ? D3DDECLTYPE_SHORT4 : D3DDECLTYPE_SHORT2))
 			places[e->UsageIndex]	= e;
 	}
 	SMesh				mesh;
@@ -201,7 +222,7 @@ void CDeferred::LoadMesh(const dxRender_Visual* visual)
 		return;
 	for (u32 i = 0; i < 2; ++i) {
 		SDraw&			draw		= mesh.looks[i].draw;
-		if (draw.mode & LIGHT_MAP && !places[1])
+		if ((draw.mode & LIGHT_MAP && !places[1]) || (tree != NULL) != (mesh.looks[i].pass == PASS_TREE || mesh.looks[i].pass == PASS_TREE_HOLES))
 			return;
 		draw.first		= triangles.first_vertex * triangles.stride;
 		draw.stride		= triangles.stride;
@@ -213,6 +234,7 @@ void CDeferred::LoadMesh(const dxRender_Visual* visual)
 	mesh.first			= triangles.first;
 	mesh.count			= triangles.count;
 	mesh.details		= triangles.details;
+	mesh.tree			= tree;
 	m_meshes[visual]	= mesh;
 }
 
@@ -280,6 +302,7 @@ bool CDeferred::Draw()
 	params.view			= Device.mView;
 	params.mip_bias		= RImplementation.Post.GetMipBias();
 	params.height		= ps_r2_df_parallax_h;
+	FTreeVisual::GetWave	(params.wave, params.wind);
 	if (!HW12.FillUpload(&params, sizeof(params), HW12.GetTemporary(), constants))
 		return			false;
 
@@ -321,6 +344,17 @@ bool CDeferred::Draw()
 			HW12.pList->IASetIndexBuffer	(&view);
 		}
 		HW12.pList->SetGraphicsRoot32BitConstants	(0, sizeof(SDraw) / 4, &batch.look->draw, 0);
+		if (const FTreeVisual* tree = batch.mesh->tree) {
+			const Fmatrix&	m		= tree->xform;
+			STree		constants;
+			constants.to_world[0].set	(m._11, m._21, m._31, m._41);
+			constants.to_world[1].set	(m._12, m._22, m._32, m._42);
+			constants.to_world[2].set	(m._13, m._23, m._33, m._43);
+			constants.hemi	= tree->GetHemi();
+			constants.lean	= tree->GetLean();
+			constants.ground	= tree->m_base;
+			HW12.pList->SetGraphicsRoot32BitConstants	(4, sizeof(constants) / 4, &constants, 0);
+		}
 		HW12.pList->DrawIndexedInstanced	(batch.count, 1, batch.first, 0, 0);
 	}
 	HW12.pList->ResourceBarrier	(3, after);

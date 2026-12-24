@@ -1,6 +1,7 @@
 // What the shaders of CDeferred share: the bindings and what goes from the corners to the pixels.
 #define ROOT "RootConstants(num32BitConstants=24, b0), CBV(b1), SRV(t0, visibility=SHADER_VISIBILITY_VERTEX), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
+	"RootConstants(num32BitConstants=20, b2, visibility=SHADER_VISIBILITY_VERTEX), " \
 	"StaticSampler(s0, filter=FILTER_ANISOTROPIC, maxAnisotropy=16), " \
 	"StaticSampler(s1, filter=FILTER_MIN_MAG_MIP_LINEAR, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP)"
 
@@ -29,6 +30,7 @@ static const uint	DETAIL		= 2;
 static const uint	DETAIL_BUMP	= 4;
 static const uint	LIGHT_MAP	= 8;	// it tells how much of the sky there is, not the corners
 static const uint	PARALLAX	= 16;	// near: what is higher hides what lies behind it
+static const uint	SWAYS		= 32;	// a tree, and not a car or a stone that is kept as one
 
 cbuffer frame : register(b1)	// CDeferred::SParams
 {
@@ -36,6 +38,18 @@ cbuffer frame : register(b1)	// CDeferred::SParams
 	float4x4	m_view;
 	float		mip_bias;
 	float		height;			// that the bumps have in the texture: r2_parallax_h
+	float2		unused1;
+	float4		wave;			// of the trembling leaves: how it goes through the world, and when it is
+	float2		wind;			// how far they go
+};
+
+cbuffer tree : register(b2)		// CDeferred::STree
+{
+	float4	to_world[3];		// rows
+	float2	hemi;				// what the corners say of the sky is multiplied by this, and that is added
+	float2	lean;				// of all of the tree, for every metre above the ground
+	float	ground;
+	float3	unused2;
 };
 
 Texture2D<float4>	textures[]	: register(t0, space1);

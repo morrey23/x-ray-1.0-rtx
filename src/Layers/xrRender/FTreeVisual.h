@@ -29,6 +29,10 @@ public:
 
 	// How far the wind pushes it aside for every metre above m_base.
 	Fvector2 GetLean			() const;
+	// What its corners say of the open sky is multiplied by x, and y is added.
+	Fvector2 GetHemi			() const;
+	// How the leaves of all trees tremble in this frame.
+	static void GetWave			(Fvector4& wave, Fvector2& wind);
 
 	FTreeVisual(void);
 	virtual ~FTreeVisual(void);

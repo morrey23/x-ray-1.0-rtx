@@ -47,7 +47,7 @@ surface main(surface_point p)
 		place	+= (get_texel(bump_rest, place).w - 0.5) * height * normalize(back).xy;
 	}
 	float4 color	= get_texel(base, place);
-#ifdef HOLES
+#if defined(HOLES) || defined(TREE_HOLES)
 	clip(color.a - HOLE);
 #endif
 	float3 bumps	= float3(0, 0, 1);
