@@ -68,7 +68,7 @@ void occRasterizer::clear		()
 {
 	u32 size			= occ_dim*occ_dim;
 	float f				= 1.f;
-	Memory.mem_fill32	(bufFrame,0,size);
+	Memory.mem_fill		(bufFrame,0,sizeof(bufFrame));		// pointers: not 4 bytes each
 	Memory.mem_fill32	(bufDepth,*LPDWORD(&f),size);
 }
 
