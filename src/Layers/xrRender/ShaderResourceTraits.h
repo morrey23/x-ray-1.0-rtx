@@ -14,12 +14,14 @@
 
 		static inline const char* GetShaderExt() {return ".hs";}
 		static inline const char* GetCompilationTarget() {return "hs_5_0";}
+#ifndef USE_DXR
 		static inline DXIface* CreateHWShader(DWORD const* buffer, size_t size)
 		{
 			DXIface* hs = 0;
 			R_CHK(HW.pDevice->CreateHullShader(buffer, size, NULL, &hs));
 			return hs;
 		}
+#endif
 
 		static inline u32 GetShaderDest() {return RC_dest_hull;}
 	};
@@ -32,12 +34,14 @@
 
 		static inline const char* GetShaderExt() {return ".ds";}
 		static inline const char* GetCompilationTarget() {return "ds_5_0";}
+#ifndef USE_DXR
 		static inline DXIface* CreateHWShader(DWORD const* buffer, size_t size)
 		{
 			DXIface* hs = 0;
 			R_CHK(HW.pDevice->CreateDomainShader(buffer, size, NULL, &hs));
 			return hs;
 		}
+#endif
 
 		static inline u32 GetShaderDest() {return RC_dest_domain;}
 	};
@@ -50,12 +54,14 @@
 
 		static inline const char* GetShaderExt() {return ".cs";}
 		static inline const char* GetCompilationTarget() {return "cs_5_0";}
+#ifndef USE_DXR
 		static inline DXIface* CreateHWShader(DWORD const* buffer, size_t size)
 		{
 			DXIface* cs = 0;
 			R_CHK(HW.pDevice->CreateComputeShader(buffer, size, NULL, &cs));
 			return cs;
 		}
+#endif
 
 		static inline u32 GetShaderDest() {return RC_dest_compute;}
 	};

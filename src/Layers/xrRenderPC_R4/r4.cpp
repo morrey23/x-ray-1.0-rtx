@@ -117,7 +117,9 @@ static class cl_alpha_ref	: public R_constant_setup
 {	
 	virtual void setup (R_constant* C) 
 	{ 
+#ifndef USE_DXR
 		StateManager.BindAlphaRef(C);
+#endif
 	}
 } binder_alpha_ref;
 

@@ -272,9 +272,11 @@ class CCC_tf_Aniso		: public CCC_Integer
 {
 public:
 	void	apply	()	{
+#ifndef USE_DXR		// the samplers of HW12 are part of its shaders
 		if (0==HW.pDevice)	return	;
 		int	val = *value;	clamp(val,1,16);
 		SSManager.SetMaxAnisotropy(val);
+#endif
 	}
 	CCC_tf_Aniso(LPCSTR N, int*	v) : CCC_Integer(N, v, 1, 16)		{ };
 	virtual void Execute	(LPCSTR args)

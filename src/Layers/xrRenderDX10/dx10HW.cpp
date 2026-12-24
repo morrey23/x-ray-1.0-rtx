@@ -10,10 +10,10 @@
 #include "../../xrCore/xrAPI.h"
 #ifdef USE_DXR
 #include "../xrRenderPC_R5/HW12.h"
-#endif
-
+#else
 #include "StateManager\dx10SamplerStateCache.h"
 #include "StateManager\dx10StateCache.h"
+#endif
 
 #define ReleaseObject(aObject) if ((aObject) != nullptr) { aObject->Release(); aObject = nullptr; } 
 
@@ -29,7 +29,9 @@ CHW::CHW() :
 //	hD3D(NULL),
 	//pD3D(NULL),
 	m_pAdapter(0),
+#ifndef USE_DXR
 	pDevice(NULL),
+#endif
 	m_move_window(true)
 	//pBaseRT(NULL),
 	//pBaseZB(NULL)
@@ -213,6 +215,10 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 	//	Additional set up
 	sd.BufferUsage = DXGI_USAGE_SHADER_INPUT | DXGI_USAGE_RENDER_TARGET_OUTPUT;
 
+#ifdef USE_DXR		// the only device is that of HW12
+	FeatureLevel = D3D_FEATURE_LEVEL_11_1;	// the shaders of the game are written for it
+	CHECK_OR_EXIT	(HW12.CreateDevice() && HW12.CreateSwapChain(sd), "The renderer R5 needs DirectX 12 with ray tracing (DXR 1.1). Please start the game with R4.");
+#else
 	// This flag adds support for surfaces with a different color channel ordering
 	// than the API default. It is required for compatibility with Direct2D.
 	UINT createDeviceFlags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
@@ -228,9 +234,6 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 		D3D_FEATURE_LEVEL_11_0,
     };
 	
-#ifdef USE_DXR		// the way to the window belongs to HW12
-	R =  D3D11CreateDevice( m_pAdapter, m_DriverType, nullptr, createDeviceFlags, pFeatureLevels, ARRAYSIZE(pFeatureLevels), D3D11_SDK_VERSION, &pDevice, &FeatureLevel, &pContext );
-#else
     R =  D3D11CreateDeviceAndSwapChain(   m_pAdapter,
 		                                  m_DriverType,
 		                                  nullptr,
@@ -243,7 +246,6 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 		                                  &pDevice,
 		                                  &FeatureLevel,
 										  &pContext);
-#endif
 
 	if (FAILED(R))
 	{
@@ -270,11 +272,8 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 		pContext = pContext1;
 	}
 
-#ifdef USE_DXR
-	CHECK_OR_EXIT	(HW12.CreateDevice() && HW12.CreateSwapChain(sd), "The renderer R5 needs DirectX 12 with ray tracing (DXR 1.1). Please start the game with R4.");
-#endif
-
 	_SHOW_REF	("* CREATE: DeviceREF:",HW.pDevice);
+#endif
 
 	//	Create render target and depth-stencil views here
 	UpdateViews();
@@ -288,6 +287,9 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 
 void CHW::DestroyDevice()
 {
+#ifdef USE_DXR
+	HW12.DestroyDevice		();
+#else
 	//	Destroy state managers
 	StateManager.Reset();
 	RSManager.ClearStateArray();
@@ -295,9 +297,6 @@ void CHW::DestroyDevice()
 	BSManager.ClearStateArray();
 	SSManager.ClearStateArray();
 
-#ifdef USE_DXR
-	HW12.DestroyDevice		();
-#else
 	_SHOW_REF				("refCount:pBaseZB",pBaseZB);
 	_RELEASE				(pBaseZB);
 
@@ -308,13 +307,12 @@ void CHW::DestroyDevice()
 	if (!m_ChainDesc.Windowed) m_pSwapChain->SetFullscreenState( FALSE, NULL);
 	_SHOW_REF				("refCount:m_pSwapChain",m_pSwapChain);
 	_RELEASE				(m_pSwapChain);
-#endif
 
 	_RELEASE				(pContext);
 
 	_SHOW_REF				("DeviceREF:",HW.pDevice);
 	_RELEASE				(HW.pDevice);
-
+#endif
 
 	DestroyD3D				();
 

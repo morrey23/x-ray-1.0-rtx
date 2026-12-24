@@ -7,7 +7,11 @@
 #include "sh_constant.h"
 #include "sh_rt.h"
 
+#ifdef USE_DXR
+#include "../xrRenderPC_R5/dx12R_Backend_Runtime.h"
+#else
 #include "../xrRenderDX10/dx10R_Backend_Runtime.h"
+#endif
 #include "../xrRenderDX10/StateManager/dx10State.h"
 
 IC void		R_xforms::set_c_w			(R_constant* C)		{	c_w		= C;	RCache.set_c(C,m_w);	};
