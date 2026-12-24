@@ -257,13 +257,6 @@
       <options_item entry="r3_dynamic_wet_surfaces" group="mm_opt_video"/>
     </check_r3_dynamic_wet_surfaces>
 
-    <cap_r3_volumetric_smoke x="20" y="0" width="143" height="21">
-      <text font="letterica16" r="215" g="195" b="170">ui_mm_r3_volumetric_smoke</text>
-    </cap_r3_volumetric_smoke>
-    <check_r3_volumetric_smoke x="194" y="0" width="30" height="21">
-      <options_item entry="r3_volumetric_smoke" group="mm_opt_video"/>
-    </check_r3_volumetric_smoke>
-
 
     <cap_light_distance x="20" y="0" width="143" height="21">
 			<text font="letterica16" r="215" g="195" b="170">ui_mm_light_distance</text>

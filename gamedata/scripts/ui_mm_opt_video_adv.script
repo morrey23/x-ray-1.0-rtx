@@ -196,12 +196,6 @@ local _st		= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
 	ctl			= xml:InitCheck					("video_adv:check_r3_dynamic_wet_surfaces",_st)
 	handler.m_preconditions[ctl]				= only_3_and_more_mode
 	
--- r3_volumetric_smoke		>r25
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_r3_volumetric_smoke",	_st)
-	ctl			= xml:InitCheck					("video_adv:check_r3_volumetric_smoke",_st)
-	handler.m_preconditions[ctl]				= only_3_and_more_mode
-	
 
 	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
 	xml:InitStatic								("video_adv:cap_r3_msaa_alphatest",	_st)

@@ -403,8 +403,8 @@ void					CRender::create					()
 
 	m_bMakeAsyncSS				= false;
 
-#ifdef USE_DXR
 	m_jitter.set				(0.f,0.f);
+#ifdef USE_DXR
 	CHECK_OR_EXIT				(HW12.CreateDevice(), "The renderer R5 needs DirectX 12 with ray tracing (DXR 1.1). Please start the game with R4.");
 	Rays.Create					();
 	Post.Create					();
@@ -655,27 +655,24 @@ void					CRender::set_Object				(IRenderable*	O )
 { 
 	val_pObject				= O;
 }
-void					CRender::set_Viewport		(float min_z, float max_z)
+void					CRender::set_Viewport		(float min_z, float max_z, const Fvector2& shift)
 {
 	IRender_Target* T	=	getTarget	();
-	D3D_VIEWPORT VP		=	{0,0,(float)T->get_width(),(float)T->get_height(),min_z,max_z };
-#ifdef USE_DXR
-	VP.TopLeftX			=	m_jitter.x;
-	VP.TopLeftY			=	m_jitter.y;
-#endif
+	D3D_VIEWPORT VP		=	{shift.x,shift.y,(float)T->get_width(),(float)T->get_height(),min_z,max_z };
 	HW.pContext->RSSetViewports(1, &VP);
 }
 void					CRender::rmNear				()
 {
-	set_Viewport		(0,0.02f);
+	// what is in the hands moves along with the eye, over many shifted frames it would only get blurred
+	set_Viewport		(0,0.02f,Fvector2().set(0.f,0.f));
 }
 void					CRender::rmFar				()
 {
-	set_Viewport		(0.99999f,1.f);
+	set_Viewport		(0.99999f,1.f,m_jitter);
 }
 void					CRender::rmNormal			()
 {
-	set_Viewport		(0,1.f);
+	set_Viewport		(0,1.f,m_jitter);
 }
 
 //////////////////////////////////////////////////////////////////////

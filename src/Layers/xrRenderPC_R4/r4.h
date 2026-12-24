@@ -140,8 +140,8 @@ public:
 #ifdef USE_DXR
 	CRayTracer													Rays;
 	CPostProcess												Post;
-	Fvector2													m_jitter;			// of the viewport, in pixels: CPostProcess::CJitter
 #endif
+	Fvector2													m_jitter;			// of the viewport, in pixels: CPostProcess::CJitter, always 0 without DX12
 
 	// Global vertex-buffer container
 	xr_vector<FSlideWindowItem>									SWIs;
@@ -361,7 +361,7 @@ public:
 	virtual void					rmNear						();
 	virtual void					rmFar						();
 	virtual void					rmNormal					();
-	void							set_Viewport				(float min_z, float max_z);
+	void							set_Viewport				(float min_z, float max_z, const Fvector2& shift);
 
 	// Constructor/destructor/loader
 	CRender							();

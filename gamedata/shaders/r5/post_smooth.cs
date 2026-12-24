@@ -4,6 +4,7 @@
 
 static const float	HUD			= 0.02;		// the weapon in the hands lies before this depth, CRender::rmNear
 static const float	MAX_FRAMES	= 16;		// that a pixel remembers
+static const float	HUD_FRAMES	= 3;		// the hands never stand still, and nobody tells where they were
 
 // Brightness and two differences of colours: what is near in these is near for the eye.
 float3 to_ycocg(float3 c)
@@ -91,26 +92,29 @@ void main(uint3 id : SV_DispatchThreadID)
 	float3 mean		= 0;
 	float3 squares	= 0;
 	float nearest	= 2;
+	uint hands		= 0;
 	int2 front		= pixel;	// an edge goes along with what is before it
 	for (int y = -1; y <= 1; ++y)
 		for (int x = -1; x <= 1; ++x)
 		{
 			const int2 other	= clamp(pixel + int2(x, y), 0, int2(size) - 1);
 			const float3 c		= to_ycocg(rough[other].rgb);
-			const float2 off	= float2(x, y) - jitter;	// from the middle of this pixel to where that one was really taken
+			const float distance	= depth[other];
+			const bool in_hands	= distance < HUD;	// CRender::rmNear does not shift them
+			const float2 off	= float2(x, y) - (in_hands ? float2(0, 0) : jitter);	// from the middle of this pixel to where that one was really taken
+			hands	+= in_hands;
 			const float w		= exp(-2.29 * dot(off, off));
 			now		+= c * w;
 			weights	+= w;
 			mean	+= c;
 			squares	+= c * c;
-			const float distance	= depth[other];
 			if (distance < nearest)
 			{
 				nearest	= distance;
 				front	= other;
 			}
 		}
-	now		/= weights;
+	now		= hands == 9 ? to_ycocg(rough[pixel].rgb) : now / weights;	// only the edge of the hands needs its neighbours
 	mean	/= 9;
 
 	const float2 way	= get_way(front, nearest);
@@ -125,7 +129,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float3 off	= abs(old - mean) / spread;
 		const float outside	= max(max(off.x, off.y), max(off.z, 1));
 		const float3 kept	= mean + (old - mean) / outside;
-		frames	= min(before.a + 1, MAX_FRAMES);
+		frames	= min(before.a + 1, nearest < HUD ? HUD_FRAMES : MAX_FRAMES);
 		now		= lerp(kept, now, 1 / frames);
 	}
 	history_out[pixel]	= float4(max(from_ycocg(now), 0), frames);

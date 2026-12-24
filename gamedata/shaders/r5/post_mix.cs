@@ -16,8 +16,10 @@ float get_blur(float distance)
 // The more a pixel differs from its neighbours, the more; but only as far as there is room between them and black or white.
 float3 get_sharp(float2 place)
 {
-	const float3 c	= image.SampleLevel(linear_clamp, place, 0).rgb;
-	if (sharpness <= 0)
+	const float4 found	= image.SampleLevel(linear_clamp, place, 0);
+	const float3 c		= found.rgb;
+	const float gathered	= saturate((found.a - 1) / 8);	// out of many frames: only that took something away
+	if (sharpness * gathered <= 0)
 		return c;
 	const float3 a	= image.SampleLevel(linear_clamp, place - float2(1, 0) / size, 0).rgb;
 	const float3 b	= image.SampleLevel(linear_clamp, place + float2(1, 0) / size, 0).rgb;
@@ -26,7 +28,7 @@ float3 get_sharp(float2 place)
 	const float3 low	= min(c, min(min(a, b), min(d, e)));
 	const float3 high	= max(c, max(max(a, b), max(d, e)));
 	const float3 room	= sqrt(saturate(min(low, 1 - high) / max(high, 0.001)));
-	const float w	= -min(room.r, min(room.g, room.b)) * lerp(0.125, 0.2, sharpness);
+	const float w	= -min(room.r, min(room.g, room.b)) * lerp(0.125, 0.2, sharpness) * gathered;
 	return max((c + (a + b + d + e) * w) / (1 + 4 * w), 0);
 }
 

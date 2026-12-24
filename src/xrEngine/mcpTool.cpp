@@ -179,6 +179,33 @@ public:
 };
 MCP_TOOL_REGISTER		(CMcpToolKey);
 
+class CMcpToolMouse : public CMcpTool
+{
+public:
+	virtual LPCSTR		GetName			() const	{ return "mouse"; }
+	virtual LPCSTR		GetDescription	() const	{ return "Moves the mouse as the player would: the view turns, or the cursor of a dialog or the menu goes there. Its buttons are keys."; }
+
+	virtual void		DescribeInput	(cJSON* properties) const
+	{
+		AddArgument		(properties, "x", "integer", "How far to the right");
+		AddArgument		(properties, "y", "integer", "How far down");
+	}
+
+	virtual bool		Call			(const cJSON* params, cJSON* content) const
+	{
+		const cJSON*	x			= cJSON_GetObjectItem(params, "x");
+		const cJSON*	y			= cJSON_GetObjectItem(params, "y");
+		if (!pInput || !pInput->CurrentIR()) {
+			AddText		(content, "nobody listens");
+			return		false;
+		}
+		pInput->CurrentIR()->IR_OnMouseMove			(cJSON_IsNumber(x) ? x->valueint : 0, cJSON_IsNumber(y) ? y->valueint : 0);
+		AddText			(content, "done");
+		return			true;
+	}
+};
+MCP_TOOL_REGISTER		(CMcpToolMouse);
+
 class CMcpToolStatistic : public CMcpTool
 {
 public:
