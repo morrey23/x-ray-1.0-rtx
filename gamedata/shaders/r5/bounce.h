@@ -4,11 +4,11 @@
 struct lamp	// CRayTracer::SLamp
 {
 	float3	position;
-	float	range;
+	float	range;		// here its light ends
 	float3	color;
 	float	cone;	// cosine of the angle around the axis, -1 for all sides
 	float3	axis;
-	float	unused;
+	float	core;		// and this is as far as the game wants it to shine
 };
 static const uint	MAX_LAMPS	= 32;
 static const uint	MAX_MODELS	= 256;
@@ -25,7 +25,7 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float3		sky_color;
 	uint		is_fresh;		// there is no last frame
 	float3		ground;			// what a ray sees that misses all and goes down
-	float		lumscale;		// of what surfaces give back
+	float		lumscale;		// of the sun and the lamps when a surface throws their light back; from then on the walls only take from it
 	uint4		sky;			// which two of skies, and how many quarters each is turned
 	float3		fog;			// what is far away turns into
 	float		fog_near;
@@ -65,6 +65,13 @@ RWTexture2D<float4>		air_out				: register(u12);
 RWTexture2D<float4>		air_history_out		: register(u13);
 TextureCube<float4>		skies[]				: register(t0, space2);
 Texture2D<float4>		colors[]			: register(t0, space3);
+
+// A lamp gets weaker all the way, nearly with the square of the distance, and to nothing at the end. The same stands in accum_base.ps.
+float get_falloff(lamp l, float squared)
+{
+	const float window	= saturate(1 - pow(squared / (l.range * l.range), 2));
+	return 1.3 / (1 + 3.3 * squared / (l.core * l.core)) * window * window;
+}
 
 int2 get_pixel(uint2 id)
 {

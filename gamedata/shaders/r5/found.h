@@ -40,9 +40,9 @@ float3 get_sky_colour(uint index, uint quarters, float3 way)
 float3 get_sky(float3 way)
 {
 	if (way.y <= 0)
-		return ground;
+		return ground + ambient;
 	const float3 color	= sky_color * lerp(get_sky_colour(sky.x, sky.z, way), get_sky_colour(sky.y, sky.w, way), sky_weight);
-	return color * color;	// as hmodel.h does
+	return color * color + ambient;	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
 }
 
 // The sky as it stands behind the level: sky2.ps.
@@ -102,23 +102,51 @@ bool is_hidden(float3 origin, float3 way, float length)
 	return trace(origin, way, length) > 0;
 }
 
-// What the sun and one of the lamps bring there.
+// How much of the light goes on in this direction, 1 would be the same to all sides: haze throws most of it forward.
+float get_phase(float cosine)
+{
+	const float g	= 0.5;
+	return lerp(1, (1 - g * g) / pow(max(1 + g * g - 2 * g * cosine, 0.01), 1.5), 0.65);
+}
+
+// What the lamps bring to a place on a surface or, without a normal, in the air, where the eye looks that way. One of them is asked
+// whether something stands before it, the brighter it is here, the more often, and stands for all.
+float3 get_lamps(float3 position, float3 normal, float3 look)
+{
+	const bool is_air	= !any(normal);
+	float3 chosen	= 0;
+	float3 to		= 0;
+	float sum		= 0;
+	for (uint i = 0; i < lamp_count; ++i)
+	{
+		const lamp l		= lamps[i];
+		const float3 path	= l.position - position;
+		const float squared	= dot(path, path);
+		if (squared >= l.range * l.range)
+			continue;
+		const float3 side	= path / sqrt(max(squared, 0.0001));
+		if (dot(-side, l.axis) < l.cone)
+			continue;
+		const float3 light	= l.color * get_falloff(l, squared) * (is_air ? get_phase(dot(look, side)) : saturate(dot(normal, side)));
+		const float weight	= dot(light, 0.3333);
+		sum	+= weight;
+		if (get_random().x * sum < weight)
+		{
+			chosen	= light / max(weight, 0.00001);
+			to		= path;
+		}
+	}
+	const float distance	= length(to);
+	return sum > 0 && (distance < 0.1 || !is_hidden(position, to / distance, distance - 0.1)) ? chosen * sum : 0;
+}
+
+// What the sun and the lamps bring there.
 float3 get_light(place at)
 {
-	float3 light	= 0;
+	float3 light	= get_lamps(at.position, at.normal, 0);
 	const float sun	= dot(at.normal, to_sun);
 	if (sun > 0 && any(sun_color > 0) && !is_hidden(at.position, to_sun, 1000))
 		light	+= sun_color * sun;
-	if (lamp_count > 0)
-	{
-		const lamp l	= lamps[min(uint(get_random().x * lamp_count), lamp_count - 1)];
-		float3 way		= l.position - at.position;
-		const float distance	= length(way);
-		way				/= distance;
-		const float falling	= dot(at.normal, way) * saturate(1 - distance * distance / (l.range * l.range));
-		if (falling > 0 && dot(-way, l.axis) >= l.cone && !is_hidden(at.position, way, distance - 0.1))
-			light		+= l.color * falling * lamp_count;
-	}
 	return light;
 }
 
@@ -137,3 +165,13 @@ bool recall(float3 position, out float3 light)
 	return before.a > 3 && abs(history_distance[pixel] - expected) < 0.05 + expected * 0.02;
 }
 
+// The light that comes there from around: known from the last frame, or one more ray brings it, from the sky or from the next surface.
+float3 get_around(place at, float level)
+{
+	float3 around;
+	if (recall(at.position, around))
+		return around;
+	const float3 way	= get_way(at.normal);
+	place next;
+	return find(at.position, way, level, next) ? get_light(next) * next.albedo * lumscale : get_sky(way);
+}

@@ -319,6 +319,20 @@ public:
 		Msg("- rays: %.2f ms of the GPU per frame: scene %.2f, sun %.2f, lamps %.2f, bounce %.2f, mirror %.2f, air %.2f; end of the frame %.2f", scene + sun + lights + bounce + mirror + air, scene, sun, lights, bounce, mirror, air, post);
 	}
 };
+
+class CCC_Lamps : public IConsole_Command
+{
+public:
+	CCC_Lamps(LPCSTR N) : IConsole_Command(N)  { bEmptyArgsHandled = TRUE; };
+	virtual void Execute(LPCSTR args) {
+		const CRayTracer::lamps&	lamps	= RImplementation.Rays.GetLampsAround();
+		for (u32 i = 0; i < lamps.size(); ++i) {
+			const light&	L		= *lamps[i].second;
+			Msg("- lamp %.1f m away: %s%s%s%s at %.1f,%.1f,%.1f range %.1f to %.1f cone %.0f color %.2f %.2f %.2f", L.position.distance_to(Device.vCameraPosition), L.flags.type == IRender_Light::POINT ? "point" : "spot",
+				L.flags.bStatic ? " static" : "", L.flags.bShadow ? " shadow" : "", RImplementation.Rays.IsFill(L) ? " fill" : "", VPUSH(L.position), L.core, L.range, rad2deg(L.cone), L.color.r, L.color.g, L.color.b);
+		}
+	}
+};
 #endif
 
 class CCC_Screenshot : public IConsole_Command
@@ -852,6 +866,7 @@ void		xrRender_initconsole	()
 	CMD4(CCC_Float,		"r5_air_haze",					&ps_r5_air_haze,			0.f,	5.f);
 	CMD3(CCC_Mask,		"r5_aa",						&ps_r2_ls_flags_ext,		R2FLAGEXT_AA);
 	CMD1(CCC_RaysTime,	"r5_rays_time");
+	CMD1(CCC_Lamps,		"r5_lamps");
 #endif
 	CMD3(CCC_Mask,		"r2_steep_parallax",			&ps_r2_ls_flags,			R2FLAG_STEEP_PARALLAX);
 	CMD4(CCC_detail_radius, "r__detail_radius",         &ps_r__detail_radius,       49, 250);

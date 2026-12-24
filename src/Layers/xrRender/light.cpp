@@ -17,6 +17,7 @@ light::light		(void)	: ISpatial(g_SpatialSpace)
 	direction.set	(0,-1,0);
 	right.set		(0,0,0);
 	range			= 8.f;
+	core			= range;
 	cone			= deg2rad(60.f);
 	color.set		(1,1,1,1);
 
@@ -121,11 +122,29 @@ void	light::set_position		(const Fvector& P)
 }
 
 void	light::set_range		(float R)			{
-	float	eps					=	_max	(range*0.1f,EPS_L);
-	if (fsimilar(range,R,eps))	return	;
+	float	eps					=	_max	(core*0.1f,EPS_L);
+	if (fsimilar(core,R,eps))	return	;
+	core						= R		;
+#ifdef USE_DXR
+	// the lamps of the game end after a few metres, for the shadow maps; with the rays they fade out as real ones do
+	R							*= 1.f + 1.5f*expf(-R/10.f);
+#endif
 	range						= R		;
 	spatial_move				();
 };
+
+void	light::set_color		(float r, float g, float b)	{
+#ifdef USE_DXR
+	// some lamps of the game have hardly any blue or green at all: thrown from wall to wall, that would dye the whole room
+	if (flags.type!=IRender_Light::DIRECT)	{
+		const float	grey		= (r+g+b)/3.f;
+		r						= grey+(r-grey)*.65f;
+		g						= grey+(g-grey)*.65f;
+		b						= grey+(b-grey)*.65f;
+	}
+#endif
+	color.set					(r,g,b,1);
+}
 
 void	light::set_cone			(float angle)		{
 	if (fsimilar(cone,angle))	return	;
@@ -287,8 +306,8 @@ void	light::Export		(light_Package& package)
 						L->set_position		(position);
 						L->set_rotation		(cmDir[f],	R);
 						L->set_cone			(PI_DIV_2);
-						L->set_range		(range);
-						L->set_color		(color);
+						L->set_range		(core);
+						L->color			= color;
 						L->spatial.sector	= spatial.sector;	//. dangerous?
 						L->s_spot			= s_spot	;
 						L->s_point			= s_point	;

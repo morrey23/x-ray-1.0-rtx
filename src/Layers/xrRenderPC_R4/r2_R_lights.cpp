@@ -32,6 +32,9 @@ void	CRender::render_lights	(light_Package& LP)
 	// The rays bring the shadows of these, they need no shadow map. Only the light in the air is still made from it.
 	xr_vector<light*>	L_rays;
 	{
+		// beside a lamp the game puts a weak one without a shadow, for the light from around: now that comes by itself
+		for (u32 it=0; Rays.IsBounceEnabled() && it<LP.v_point.size(); it++)
+			if (Rays.IsFill(*LP.v_point[it]))	LP.v_point.erase	(LP.v_point.begin()+it--);
 		const bool			volumetric		= Target->need_to_render_volumetric_lights();
 		xr_vector<light*>	source			= LP.v_shadowed;
 		LP.v_shadowed.clear	();

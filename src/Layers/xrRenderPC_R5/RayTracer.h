@@ -60,6 +60,13 @@ public:
 	bool					IsMirrorEnabled		() const;
 	bool					IsAirEnabled		() const;
 
+	// The lamps around the camera, seen or not, the nearest first: what lies behind the back lights the walls as well.
+	static const float		LAMP_DISTANCE;
+	typedef xr_vector<std::pair<float, light*> >	lamps;		// with how far away their light begins
+	const lamps&			GetLampsAround		();
+	// One that only stands for the light which another one beside it throws back from the walls.
+	bool					IsFill				(const light& lamp);
+
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 	typedef CHW12::resources	resources;
@@ -141,7 +148,7 @@ private:
 	bool					LoadModel			(const Fvisual& visual, const CSkeletonX& skeleton, SModel& model);
 	u32						GetTexture			(const shared_str& name, SLoading& loading);
 	u32						GetSky				(const shared_str& name);
-	void					GetLamps			(SBounce& bounce) const;
+	void					GetLamps			(SBounce& bounce);
 	bool					FillBounce			();
 	bool					BuildScene			(SLoading& loading);
 	bool					BuildStructure		(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& inputs, resources& temporary, SStructure& structure);
@@ -169,6 +176,8 @@ private:
 	ComPtr<ID3D12Resource>				m_air_history	[2];
 	u32									m_air_frame;		// Device.dwFrame of the last one
 	u32									m_bounce_frame;		// Device.dwFrame that the constants were filled for
+	lamps								m_lamps;
+	u32									m_lamps_frame;		// Device.dwFrame that they were found in
 	u32									m_history_frame;	// Device.dwFrame of the last one
 	Fmatrix								m_history_view;		// Device.mFullTransform of that frame
 	Fvector								m_history_eye;

@@ -149,7 +149,7 @@ void CRenderTarget::accum_spot	(light* L)
 		RCache.set_CullMode				(CULL_CW);		// back
 
 		// Constants
-		float	att_R				= L->range*.95f;
+		float	att_R				= L->core*.95f;
 		float	att_factor			= 1.f/(att_R*att_R);
 		RCache.set_c				("Ldynamic_pos",	L_pos.x,L_pos.y,L_pos.z,att_factor);
 		RCache.set_c				("Ldynamic_color",	L_clr.x,L_clr.y,L_clr.z,L_spec);
@@ -157,7 +157,7 @@ void CRenderTarget::accum_spot	(light* L)
 		RCache.set_c				("m_texgen_J",		m_Texgen_J	);
 		RCache.set_c				("m_shadow",		m_Shadow	);
 #ifdef USE_DXR
-		RCache.set_c				("ray_light",		L->vis.ray_ID!=u16(-1) ? float(L->vis.ray_ID) : -1.f);
+		RCache.set_c				("ray_light",		L->vis.ray_ID!=u16(-1) ? float(L->vis.ray_ID) : -1.f, 1.f/(L->range*L->range), 0.f, 0.f);
 #endif
 		RCache.set_ca				("m_lmap",		0,	m_Lmap._11, m_Lmap._21, m_Lmap._31, m_Lmap._41	);
 		RCache.set_ca				("m_lmap",		1,	m_Lmap._12, m_Lmap._22, m_Lmap._32, m_Lmap._42	);

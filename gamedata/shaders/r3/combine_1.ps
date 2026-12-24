@@ -176,7 +176,11 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 #ifdef USE_RAYS
 	float4 bounce = s_ray_bounce.Load( int3( I.tc0.xy * pos_decompression_params2.xy, 0 ) );
 	if (bounce.a > 0)
-		hdiffuse = bounce.rgb + L_ambient.rgb;
+	{
+		// the gloss of a surface is made of the light that comes there, not of a sky that may be behind the wall
+		hspecular *= lerp( saturate( dot( bounce.rgb, 1 ) / max( dot( hdiffuse, 1 ), 0.001 ) ), 1, saturate( ray_mirror.a ) );
+		hdiffuse = bounce.rgb;
+	}
 #endif
 //      hmodel		(hdiffuse, hspecular, mtl, 1, D.w, P.xyz, N.xyz);
 //	hdiffuse*=hdiffuse;			//. high contrast hemi

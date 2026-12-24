@@ -15,7 +15,19 @@
 uniform float4              m_lmap        [2]        ;
 #ifdef USE_RAYS
 Texture2DArray<float>		s_ray_lights;	// a layer for every lamp, 1 is shadow
-uniform float				ray_light;		// the layer of this one, below zero if it has only the shadow map
+uniform float4				ray_light;		// the layer of this one, below zero if it has only the shadow map; one through the square of its reach
+
+// As get_falloff in r5\bounce.h: a lamp gets weaker all the way, not to nothing at the range that the game gives it.
+float4 plight_lamp( float m, float3 pnt, float3 normal, float3 light_position, float range_rsq )
+{
+	float3	path	= light_position - pnt;
+	float	rsqr	= dot( path, path );
+	float3	L		= normalize( path );
+	float3	H		= normalize( L - normalize( pnt ) );
+	float	window	= saturate( 1 - pow( rsqr * ray_light.y, 2 ) );
+	float	att		= 1.3 / ( 1 + 3.3 * rsqr * range_rsq ) * window * window;
+	return	att * s_material.Sample( smp_material, float3( dot( L, normal ), dot( H, normal ), m ) ).xxxy;
+}
 #endif
 //float4 main( float4 tc : TEXCOORD0, float4 tcJ : TEXCOORD1 ) : SV_Target
 #ifdef MSAA_OPTIMIZATION
@@ -53,7 +65,11 @@ float4 main( p_volume I ) : SV_Target
 # endif
         // ----- light-model
       	float        		rsqr;
+#ifdef USE_RAYS
+        float4        		light   = plight_lamp( m, _P.xyz, _N.xyz, Ldynamic_pos.xyz, Ldynamic_pos.w );
+#else
         float4        		light   = plight_local( m, _P, _N, Ldynamic_pos, Ldynamic_pos.w, rsqr );
+#endif
 
         // ----- shadow
 		float4          		P4      = float4( _P.x, _P.y, _P.z, 1);
@@ -61,8 +77,8 @@ float4 main( p_volume I ) : SV_Target
         float         		s		= 1.h;
         #ifdef  USE_SHADOW
                 #ifdef         USE_RAYS
-				[branch] if (ray_light >= 0)
-							s		= 1 - s_ray_lights.Load( int4( tcProj * pos_decompression_params2.xy, ray_light, 0 ) );
+				[branch] if (ray_light.x >= 0)
+							s		= 1 - s_ray_lights.Load( int4( tcProj * pos_decompression_params2.xy, ray_light.x, 0 ) );
 				else
                 #endif
                 #ifdef         USE_SJITTER

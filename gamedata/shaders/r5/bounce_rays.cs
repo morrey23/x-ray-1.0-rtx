@@ -25,19 +25,9 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 way	= rough ? normalize(get_way(normal) - normal * 1.001) : get_way(normal);
 	const float3 origin	= rough ? p + way : get_origin(p, normal);
 	float3 light;
-	place first, second;
+	place first;
 	if (find(origin, way, BLURRED, first))
-	{
-		// what comes there from around: known, or at least the sky, if nothing stands before it
-		float3 around;
-		if (!recall(first.position, around))
-		{
-			const float3 further	= get_way(first.normal);
-			around	= find(first.position, further, BLURRED, second) ? 0 : get_sky(further);
-		}
-		light	= get_light(first) + around;
-		light	*= first.albedo * lumscale;
-	}
+		light	= (get_light(first) * lumscale + get_around(first, BLURRED)) * first.albedo;
 	else
 		light	= get_sky(way);
 	bounce_a_out[id.xy]	= float4(min(light, BRIGHTEST), 1);

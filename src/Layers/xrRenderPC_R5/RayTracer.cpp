@@ -47,7 +47,7 @@ struct CRayTracer::SBounce
 		Fvector			color;
 		float			cone;
 		Fvector			axis;
-		float			unused;
+		float			core;
 	};
 	Fmatrix				previous;
 	Fvector				eye_previous;
@@ -159,6 +159,7 @@ CRayTracer::CRayTracer()
 	m_height			= 0;
 	m_scene_frame		= u32(-1);
 	m_bounce_frame		= u32(-1);
+	m_lamps_frame		= u32(-1);
 	m_air_frame			= u32(-1);
 	m_history_frame		= u32(-1);
 	m_history_view.identity	();
@@ -1337,30 +1338,56 @@ void CRayTracer::RenderLights(const xr_vector<light*>& lights)
 }
 
 // The lamps around the camera, the nearest ones if there are too many. Also those out of sight: their light may come round the corner.
-void CRayTracer::GetLamps(SBounce& bounce) const
+const float CRayTracer::LAMP_DISTANCE	= 40.f;
+
+const CRayTracer::lamps& CRayTracer::GetLampsAround()
 {
-	const float			distance	= 40.f;
-	xr_vector<std::pair<float, light*> >	found;
-	const light_Package&	package	= RImplementation.Lights.package;
-	for (u32 i = 0; i < package.v_shadowed.size() + package.v_spot.size(); ++i) {
-		light*			lamp		= i < package.v_shadowed.size() ? package.v_shadowed[i] : package.v_spot[i - package.v_shadowed.size()];
-		const float		away		= lamp->position.distance_to(Device.vCameraPosition) - lamp->range;
-		bool			known		= away > distance || lamp->flags.bHudMode;
-		// one that shines to all sides comes as six
-		for (u32 k = 0; !known && lamp->flags.type == IRender_Light::OMNIPART && k < found.size(); ++k)
-			known		= found[k].second->flags.type == IRender_Light::OMNIPART && found[k].second->position.similar(lamp->position, EPS_S);
-		if (!known)
-			found.push_back	(std::make_pair(away, lamp));
+	if (m_lamps_frame == Device.dwFrame)
+		return			m_lamps;
+	m_lamps_frame		= Device.dwFrame;
+	m_lamps.clear		();
+	xr_vector<ISpatial*>	found;
+	g_SpatialSpace->q_sphere	(found, 0, STYPE_LIGHTSOURCE, Device.vCameraPosition, LAMP_DISTANCE);
+	for (u32 i = 0; i < found.size(); ++i) {
+		light*			lamp		= (light*)found[i]->dcast_Light();
+		if (!lamp || !lamp->flags.bActive || lamp->flags.type == IRender_Light::DIRECT || lamp->flags.bHudMode)
+			continue;
+		if (lamp->flags.bStatic && !ps_r2_ls_flags.test(R2FLAG_R1LIGHTS))		// those of R1, CLight_DB::add_light leaves them out too
+			continue;
+		m_lamps.push_back	(std::make_pair(lamp->position.distance_to(Device.vCameraPosition) - lamp->range, lamp));
 	}
-	std::sort			(found.begin(), found.end());
+	std::sort			(m_lamps.begin(), m_lamps.end());
+	return				m_lamps;
+}
+
+bool CRayTracer::IsFill(const light& lamp)
+{
+	if (lamp.flags.type != IRender_Light::POINT || lamp.flags.bShadow)
+		return			false;
+	const lamps&		around		= GetLampsAround();
+	for (u32 i = 0; i < around.size(); ++i) {
+		const light&	other		= *around[i].second;
+		if ((other.flags.type != IRender_Light::POINT || other.flags.bShadow) && other.core > lamp.core && other.position.distance_to(lamp.position) < 1.5f)
+			return		true;
+	}
+	return				false;
+}
+
+void CRayTracer::GetLamps(SBounce& bounce)
+{
+	lamps				found		= GetLampsAround();
+	for (u32 i = 0; i < found.size(); ++i)
+		if (IsFill(*found[i].second))
+			found.erase	(found.begin() + i--);
 	bounce.lamp_count	= _min(u32(found.size()), u32(MAX_LAMPS));
 	for (u32 i = 0; i < bounce.lamp_count; ++i) {
 		const light&	lamp		= *found[i].second;
-		const bool		part		= lamp.flags.type == IRender_Light::OMNIPART;
+		const bool		round		= lamp.flags.type == IRender_Light::POINT;	// shines to all sides
 		bounce.lamps[i].position	= lamp.position;
 		bounce.lamps[i].range		= lamp.range;
-		bounce.lamps[i].color.set	(lamp.color.r, lamp.color.g, lamp.color.b).mul(clampr((distance - found[i].first) / 10.f, 0.f, 1.f));	// comes up slowly from afar
-		bounce.lamps[i].cone		= part ? -2.f : _cos(lamp.cone * 0.5f);
+		bounce.lamps[i].core		= lamp.core;
+		bounce.lamps[i].color.set	(lamp.color.r, lamp.color.g, lamp.color.b).mul(clampr((LAMP_DISTANCE - found[i].first) / 10.f, 0.f, 1.f));	// comes up slowly from afar
+		bounce.lamps[i].cone		= round ? -2.f : _cos(lamp.cone * 0.5f);
 		bounce.lamps[i].axis.set	(lamp.direction).normalize();
 	}
 }
