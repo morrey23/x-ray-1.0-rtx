@@ -51,11 +51,11 @@ bool CPostProcess::CreatePasses()
 	const struct {
 		LPCSTR			name;
 		LPCSTR			variant;
-	}					passes[PASSES]	= { { "post_smooth" }, { "post_bright" }, { "post_blur" }, { "post_blur", "DOWN" }, { "post_adapt" }, { "post_adapt", "LAST" }, { "post_mix" } };
+	}					passes[PASSES]	= { { "post_air" }, { "post_smooth" }, { "post_bright" }, { "post_blur" }, { "post_blur", "DOWN" }, { "post_adapt" }, { "post_adapt", "LAST" }, { "post_mix" } };
 	for (u32 i = 0; i < PASSES; ++i)
 		if (!HW12.CreatePass(passes[i].name, passes[i].variant, m_root, m_passes[i]))
 			return		false;
-	const D3D12_DESCRIPTOR_HEAP_DESC	heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, VIEWS * SETS, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
+	const D3D12_DESCRIPTOR_HEAP_DESC	heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, VIEWS * 2, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
 	CHECK_DX12			(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
 	return				true;
 }
@@ -70,6 +70,7 @@ bool CPostProcess::CreateTargets()
 		!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, 1, m_position11, m_position) ||	// of rt_Position
 		!HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, 1, 1, 1, m_exposure11, m_exposure) ||
 		!HW12.CreateShared(color, width, height, 1, m_finished11, m_finished) ||
+		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_rough) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_history[0]) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_history[1]) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R32_FLOAT, width, height, m_history_distance[0]) ||
@@ -111,20 +112,19 @@ bool CPostProcess::LoadNoise()
 // In the order of ROOT in post.h. What one frame gathers, the next one looks into.
 void CPostProcess::CreateViews()
 {
-	D3D12_SHADER_RESOURCE_VIEW_DESC	nothing	= {};		// for the depth, before there is one
+	D3D12_SHADER_RESOURCE_VIEW_DESC	nothing	= {};		// for what lies with the rays, before there is a level
 	nothing.Format		= DXGI_FORMAT_R32_FLOAT;
 	nothing.ViewDimension	= D3D12_SRV_DIMENSION_TEXTURE2D;
 	nothing.Shader4ComponentMapping	= D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 	nothing.Texture2D.MipLevels	= 1;
 	const u32			step		= HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_descriptors->GetCPUDescriptorHandleForHeapStart();
-	for (u32 set = 0; set < SETS; ++set) {
-		ID3D12Resource*	now			= m_history[set % 2].Get();
-		ID3D12Resource*	before		= m_history[1 - set % 2].Get();
-		ID3D12Resource*	image		= set == PLAIN ? m_image.Get() : now;
-		ID3D12Resource*	read	[READ]		= { image, m_bright.Get(), m_distortion.Get(), m_position.Get(), m_noise.Get(), m_glow.Get(), m_glow_between.Get(), m_luminance.Get(),
-												m_image.Get(), m_depth.Get(), before, m_history_distance[1 - set % 2].Get() };
-		ID3D12Resource*	written	[WRITTEN]	= { m_glow.Get(), m_glow_between.Get(), m_luminance.Get(), m_exposure.Get(), m_finished.Get(), now, m_history_distance[set % 2].Get() };
+	for (u32 set = 0; set < 2; ++set) {
+		ID3D12Resource*	now			= m_history[set].Get();
+		ID3D12Resource*	before		= m_history[1 - set].Get();
+		ID3D12Resource*	read	[READ]		= { now, m_bright.Get(), m_distortion.Get(), m_position.Get(), m_noise.Get(), m_glow.Get(), m_glow_between.Get(), m_luminance.Get(),
+												m_rough.Get(), m_depth.Get(), before, m_history_distance[1 - set].Get(), RImplementation.Rays.GetAir(set), m_image.Get() };
+		ID3D12Resource*	written	[WRITTEN]	= { m_glow.Get(), m_glow_between.Get(), m_luminance.Get(), m_exposure.Get(), m_finished.Get(), now, m_history_distance[set].Get(), m_rough.Get() };
 		for (u32 i = 0; i < READ; ++i, descriptor.ptr += step)
 			HW12.pDevice->CreateShaderResourceView	(read[i], read[i] ? NULL : &nothing, descriptor);
 		for (u32 i = 0; i < WRITTEN; ++i, descriptor.ptr += step)
@@ -205,17 +205,19 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 		CreateViews		();
 	}
 	const bool			smooth		= IsSmoothEnabled() && depth;
-	const u32			set			= smooth ? Device.dwFrame % 2 : PLAIN;
+	const u32			set			= Device.dwFrame % 2;
 	params.unproject	= GetUnproject();
 	params.previous		= m_history_view;
 	params.eye_previous	= m_history_eye;
 	params.eye			= Device.vCameraPosition;
 	params.is_fresh		= m_history_frame + 1 != Device.dwFrame;
 	params.jitter		= GetJitter();
+	params.is_smooth	= smooth;
+	params.has_air		= RImplementation.Rays.HasAir();
 	params.sharpness	= smooth ? .5f : 0.f;
 	m_history_view		= Device.mFullTransform;
 	m_history_eye		= Device.vCameraPosition;
-	m_history_frame		= smooth ? Device.dwFrame : 0;
+	m_history_frame		= Device.dwFrame;
 
 	HW.pContext->CopyResource		(m_image11.Get(), image);
 	HW.pContext->CopyResource		(m_position11.Get(), position);
@@ -233,8 +235,8 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON;
 	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 	const D3D12_RESOURCE_STATES	write	= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-	ID3D12Resource*		smoothed	= m_history[set % 2].Get();
-	ID3D12Resource*		distance	= m_history_distance[set % 2].Get();
+	ID3D12Resource*		smoothed	= m_history[set].Get();
+	ID3D12Resource*		distance	= m_history_distance[set].Get();
 	ID3D12Resource*		glow		= m_glow.Get();
 	ID3D12Resource*		between		= m_glow_between.Get();
 	const D3D12_RESOURCE_BARRIER	before[7]	= {
@@ -254,8 +256,9 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 		u32						count;
 		D3D12_RESOURCE_BARRIER	barriers[3];
 	}					steps[PASSES]	= {
-		{ PASS_SMOOTH,		Device.dwWidth, Device.dwHeight,	2, { CHW12::GetTransition(smoothed, read, write), CHW12::GetTransition(distance, read, write) } },
-		{ PASS_BRIGHT,		BLOOM_size_X, BLOOM_size_Y,	smooth ? 3u : 1u, { CHW12::GetTransition(glow, read, write), CHW12::GetTransition(smoothed, write, read), CHW12::GetTransition(distance, write, read) } },
+		{ PASS_AIR,			Device.dwWidth, Device.dwHeight,	1, { CHW12::GetTransition(m_rough.Get(), read, write) } },
+		{ PASS_SMOOTH,		Device.dwWidth, Device.dwHeight,	3, { CHW12::GetTransition(m_rough.Get(), write, read), CHW12::GetTransition(smoothed, read, write), CHW12::GetTransition(distance, read, write) } },
+		{ PASS_BRIGHT,		BLOOM_size_X, BLOOM_size_Y,	3, { CHW12::GetTransition(glow, read, write), CHW12::GetTransition(smoothed, write, read), CHW12::GetTransition(distance, write, read) } },
 		{ PASS_ADAPT,		8, 8,						2, { CHW12::GetTransition(glow, write, read), CHW12::GetTransition(m_luminance.Get(), read, write) } },
 		{ PASS_ADAPT_LAST,	1, 1,						1, { CHW12::GetTransition(m_luminance.Get(), write, read) } },
 		{ PASS_BLUR,		BLOOM_size_X, BLOOM_size_Y,	1, { CHW12::GetTransition(between, read, write) } },
@@ -271,7 +274,7 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 	views.ptr			+= set * VIEWS * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	HW12.pList->SetComputeRootDescriptorTable	(1, views);
 	HW12.pList->ResourceBarrier			(depth ? 7 : 6, before);
-	for (u32 i = smooth ? 0 : 1; i < PASSES; ++i) {
+	for (u32 i = 0; i < PASSES; ++i) {
 		HW12.pList->ResourceBarrier		(steps[i].count, steps[i].barriers);
 		HW12.pList->SetPipelineState	(m_passes[steps[i].pass].Get());
 		HW12.pList->Dispatch			((steps[i].width + 7) / 8, (steps[i].height + 7) / 8, 1);

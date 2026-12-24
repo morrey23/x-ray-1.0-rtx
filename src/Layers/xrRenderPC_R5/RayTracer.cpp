@@ -17,6 +17,7 @@
 float					ps_r5_sun_size		= 0.27f;	// the real sun
 float					ps_r5_light_size	= 0.04f;	// a bulb
 float					ps_r5_bounce_lumscale	= 3.f;
+float					ps_r5_air_haze		= 1.f;
 
 // params in rays.h
 struct CRayTracer::SRays
@@ -70,6 +71,8 @@ struct CRayTracer::SBounce
 	float				time;
 	float				rain;
 	Fvector4			wind;
+	float				haze;
+	Fvector				unused;
 	SLamp				lamps	[MAX_LAMPS];
 	Fvector4			models	[MAX_MODELS];
 };
@@ -156,6 +159,7 @@ CRayTracer::CRayTracer()
 	m_height			= 0;
 	m_scene_frame		= u32(-1);
 	m_bounce_frame		= u32(-1);
+	m_air_frame			= u32(-1);
 	m_history_frame		= u32(-1);
 	m_history_view.identity	();
 	m_history_eye.set	(0.f, 0.f, 0.f);
@@ -189,41 +193,7 @@ void CRayTracer::Destroy()
 	m_lights_texture.destroy	();
 	m_bounce_texture.destroy	();
 	m_mirror_texture.destroy	();
-	m_copy_surfaces.Reset	();
-	m_copy_params.Reset	();
-	m_surface11.Reset	();
-	m_surface.Reset		();
-	m_water11.Reset		();
-	m_water.Reset		();
-	m_mirror11.Reset	();
-	m_mirror.Reset		();
-	m_seen.Reset		();
-	m_shadow11.Reset	();
-	m_depth11.Reset		();
-	m_lights.Reset		();
-	m_bounce11.Reset	();
-	m_bounce.Reset		();
-	for (u32 i = 0; i < 2; ++i) {
-		m_gathered[i].Reset	();
-		m_history[i].Reset	();
-		m_history_distance[i].Reset	();
-		m_mirror_history[i].Reset	();
-	}
-	m_shadow.Reset		();
-	m_depth.Reset		();
-	m_between[0].Reset	();
-	m_between[1].Reset	();
-	m_width				= 0;
-	m_height			= 0;
-
-	for (u32 i = 0; i < PASSES; ++i)
-		m_passes[i].Reset	();
-	m_root.Reset		();
-	m_skinning.Reset	();
-	m_skinning_root.Reset	();
-	m_descriptors.Reset	();
-	for (u32 i = 0; i < CHW12::FRAMES; ++i)
-		m_frames[i]		= SFrame();
+	*this				= CRayTracer();		// nothing may outlive HW12, whatever is added to this class
 }
 
 bool CRayTracer::CreatePasses()
@@ -239,6 +209,7 @@ bool CRayTracer::CreatePasses()
 		{ "shadow_filter" },	{ "shadow_filter", "SUN" },		{ "shadow_filter", "LIGHT" },
 		{ "bounce_rays" },		{ "bounce_gather" },			{ "bounce_filter" },	{ "bounce_filter", "BACK" },	{ "bounce_spread" },
 		{ "mirror_rays" },		{ "mirror_gather" },
+		{ "air_rays" },			{ "air_gather" },
 	};
 	for (u32 i = 0; i < PASSES; ++i)
 		if (!HW12.CreatePass(passes[i].name, passes[i].variant, m_root, m_passes[i]))
@@ -290,15 +261,16 @@ bool CRayTracer::CreateTargets()
 		ComPtr<ID3D12Resource>*	texture;
 		DXGI_FORMAT				format;
 		u32						part;		// of the size of the frame
-	}					inner[11]	= {
+	}					inner[14]	= {
 		{ &m_between[0],			DXGI_FORMAT_R16G16_FLOAT, 1 },			{ &m_between[1],			DXGI_FORMAT_R16G16_FLOAT, 1 },
 		{ &m_gathered[0],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },	{ &m_gathered[1],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },
 		{ &m_history[0],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },	{ &m_history[1],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },
 		{ &m_history_distance[0],	DXGI_FORMAT_R32_FLOAT, 2 },				{ &m_history_distance[1],	DXGI_FORMAT_R32_FLOAT, 2 },
 		{ &m_mirror_history[0],		DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },	{ &m_mirror_history[1],		DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },
-		{ &m_seen,					DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },
+		{ &m_seen,					DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },			{ &m_air,					DXGI_FORMAT_R16G16B16A16_FLOAT, AIR },
+		{ &m_air_history[0],		DXGI_FORMAT_R16G16B16A16_FLOAT, AIR },	{ &m_air_history[1],		DXGI_FORMAT_R16G16B16A16_FLOAT, AIR },
 	};
-	for (u32 i = 0; i < 11; ++i)
+	for (u32 i = 0; i < 14; ++i)
 		if (!HW12.CreateTarget(inner[i].format, Device.dwWidth / inner[i].part, Device.dwHeight / inner[i].part, *inner[i].texture))
 			return		false;
 	m_history_frame		= u32(-1);
@@ -315,13 +287,13 @@ bool CRayTracer::CreateTargets()
 
 	// for the bounce twice: what one frame writes as its history is read by the next one
 	for (u32 now = 0; now < 2; ++now) {
-		ID3D12Resource*	bounce_read[8]		= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[1 - now].Get(), m_history_distance[1 - now].Get(),
-												m_surface.Get(), m_seen.Get(), m_mirror_history[1 - now].Get(), m_water.Get() };
-		ID3D12Resource*	bounce_written[8]	= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(),
-												m_seen.Get(), m_mirror_history[now].Get(), m_mirror.Get() };
-		for (u32 i = 0; i < 8; ++i, descriptor.ptr += step)
+		ID3D12Resource*	bounce_read[10]		= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[1 - now].Get(), m_history_distance[1 - now].Get(),
+												m_surface.Get(), m_seen.Get(), m_mirror_history[1 - now].Get(), m_water.Get(), m_air.Get(), m_air_history[1 - now].Get() };
+		ID3D12Resource*	bounce_written[10]	= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(),
+												m_seen.Get(), m_mirror_history[now].Get(), m_mirror.Get(), m_air.Get(), m_air_history[now].Get() };
+		for (u32 i = 0; i < 10; ++i, descriptor.ptr += step)
 			HW12.pDevice->CreateShaderResourceView	(bounce_read[i], NULL, descriptor);
-		for (u32 i = 0; i < 8; ++i, descriptor.ptr += step)
+		for (u32 i = 0; i < 10; ++i, descriptor.ptr += step)
 			HW12.pDevice->CreateUnorderedAccessView	(bounce_written[i], NULL, NULL, descriptor);
 	}
 
@@ -1070,6 +1042,16 @@ bool CRayTracer::IsMirrorEnabled() const
 	return				m_static_instances && ps_r2_ls_flags_ext.test(R2FLAGEXT_MIRROR_RAYS);
 }
 
+bool CRayTracer::IsAirEnabled() const
+{
+	return				m_static_instances && ps_r5_air_haze > 0.f && ps_r2_ls_flags_ext.test(R2FLAGEXT_AIR_RAYS);
+}
+
+bool CRayTracer::HasAir() const
+{
+	return				m_air_frame == Device.dwFrame;
+}
+
 // The waves of the water that is in view, for the mirrors: it is not among the surfaces, the renderer draws it later over them.
 void CRayTracer::DrawWater()
 {
@@ -1482,6 +1464,42 @@ void CRayTracer::RenderMirror()
 	EndPass				();
 }
 
+void CRayTracer::RenderAir()
+{
+	if (!m_root || !CreateTargets() || !IsAirEnabled())
+		return;
+	PIX_EVENT			(RAYS_AIR);
+	if (!BeginPass(NULL))
+		return;
+	if (!FillBounce()) {
+		EndPass			();
+		return;
+	}
+
+	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+	const D3D12_RESOURCE_STATES	write	= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+	ID3D12Resource*		history		= m_air_history[Device.dwFrame % 2].Get();
+	const D3D12_RESOURCE_BARRIER	before	= CHW12::GetTransition(m_air.Get(), read, write);
+	const D3D12_RESOURCE_BARRIER	between[2]	= { CHW12::GetTransition(m_air.Get(), write, read), CHW12::GetTransition(history, read, write) };
+	const D3D12_RESOURCE_BARRIER	after	= CHW12::GetTransition(history, write, read);
+	SRays				rays;
+	FillRays			(rays);
+	rays.extent[0]		= m_width / AIR;
+	rays.extent[1]		= m_height / AIR;
+	HW12.BeginTime		(CHW12::TIME_AIR);
+	HW12.pList->SetComputeRoot32BitConstants	(0, sizeof(rays) / 4, &rays, 0);
+	HW12.pList->ResourceBarrier	(1, &before);
+	HW12.pList->SetPipelineState	(m_passes[PASS_AIR].Get());
+	HW12.pList->Dispatch	((rays.extent[0] + 7) / 8, (rays.extent[1] + 7) / 8, 1);
+	HW12.pList->ResourceBarrier	(2, between);
+	HW12.pList->SetPipelineState	(m_passes[PASS_AIR_GATHER].Get());
+	HW12.pList->Dispatch	((rays.extent[0] + 7) / 8, (rays.extent[1] + 7) / 8, 1);
+	HW12.pList->ResourceBarrier	(1, &after);
+	HW12.EndTime				();
+	EndPass				();
+	m_air_frame			= Device.dwFrame;
+}
+
 // The constants that the bounce and the mirrors share, once in a frame, and binds them with their textures.
 bool CRayTracer::FillBounce()
 {
@@ -1524,6 +1542,7 @@ bool CRayTracer::FillBounce()
 	bounce.rain			= _min(env.rain_density * 3.f, 1.f);
 	bounce.wind.set		(environment.eff_Wind->GetDirection().x, environment.eff_Wind->GetDirection().z, environment.wind_strength_factor, 0.f);
 	bounce.wetness		= environment.eff_Rain->GetWetness();
+	bounce.haze			= ps_r5_air_haze / _max(env.fog_far, 10.f);	// where the fog of the weather is near, the air is thick
 	for (u32 i = 0; i < MAX_MODELS && i < m_rigid_albedos.size() + m_bent_albedos.size(); ++i) {
 		const Fvector&	albedo		= i < m_rigid_albedos.size() ? m_rigid_albedos[i] : m_bent_albedos[i - m_rigid_albedos.size()];
 		bounce.models[i].set	(albedo.x, albedo.y, albedo.z, 1.f);

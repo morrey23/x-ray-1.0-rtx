@@ -37,6 +37,11 @@ public:
 	// What is seen in the surfaces that shine, into $user$ray_mirror. Alpha tells how much of it to take.
 	void					RenderMirror		();
 
+	// The light that hangs in the air. It stays on HW12: a small picture for even frames and one for odd ones, if there is any in this one.
+	void					RenderAir			();
+	bool					HasAir				() const;
+	ID3D12Resource*			GetAir				(u32 frame) const	{ return m_air_history[frame % 2].Get(); }
+
 	// The depth of the frame for the other parts of HW12, NULL if there is none.
 	ID3D12Resource*			GetDepth			();
 
@@ -53,19 +58,21 @@ public:
 	bool					IsAllLightsEnabled	() const;
 	bool					IsBounceEnabled		() const;
 	bool					IsMirrorEnabled		() const;
+	bool					IsAirEnabled		() const;
 
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 	typedef CHW12::resources	resources;
 
 	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_LIGHT, PASS_LIGHT_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_FILTER_LIGHT,
-							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASSES };
+							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASS_AIR, PASS_AIR_GATHER, PASSES };
 	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
-	enum					{ VIEWS = 7, BOUNCE_VIEWS = 16, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
+	enum					{ VIEWS = 7, BOUNCE_VIEWS = 20, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
 	enum					{ MAX_LAMPS = 32, MAX_MODELS = 256 };	// that the bounce and the mirrors know of
 	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.h: they have no line among the surfaces
+	enum					{ AIR = 4 };			// pixels of the frame along a side of one of the air
 	enum					{ MAX_LIGHTS = 16 };	// in a frame, the others keep their shadow maps
 
 	struct SBuffer
@@ -158,6 +165,9 @@ private:
 	ComPtr<ID3D12Resource>				m_history_distance[2];
 	ComPtr<ID3D12Resource>				m_seen;				// in the mirrors in this frame
 	ComPtr<ID3D12Resource>				m_mirror_history[2];
+	ComPtr<ID3D12Resource>				m_air;
+	ComPtr<ID3D12Resource>				m_air_history	[2];
+	u32									m_air_frame;		// Device.dwFrame of the last one
 	u32									m_bounce_frame;		// Device.dwFrame that the constants were filled for
 	u32									m_history_frame;	// Device.dwFrame of the last one
 	Fmatrix								m_history_view;		// Device.mFullTransform of that frame

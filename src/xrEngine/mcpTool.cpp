@@ -175,6 +175,11 @@ public:
 			sprintf_s	(text, "weather: %s, wind: %.1f m/s, at the camera %.1f, to %.2f %.2f, %u things fly", environment.CurrentWeatherName.c_str(),
 				environment.wind_strength_factor * 20.f, wind.GetSpeed(Device.vCameraPosition), wind.GetDirection().x, wind.GetDirection().z, wind.GetItemCount());
 			AddText		(content, text);
+			// the angle is the one that set_actor_direction takes to look there
+			const Fvector			to_sun		= Fvector().invert(environment.CurrentEnv->sun_dir);
+			sprintf_s	(text, "sun: at angle %.2f, %.0f degrees high, color %.2f %.2f %.2f", atan2f(to_sun.x, to_sun.z), rad2deg(asinf(clampr(to_sun.y, -1.f, 1.f))),
+				environment.CurrentEnv->sun_color.x, environment.CurrentEnv->sun_color.y, environment.CurrentEnv->sun_color.z);
+			AddText		(content, text);
 		}
 		return			true;
 	}

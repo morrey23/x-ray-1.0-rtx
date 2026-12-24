@@ -37,6 +37,8 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float		time;
 	float		rain;			// falls now
 	float4		wind;			// where it blows to along x and z, how hard from 0 to 1
+	float		haze;			// share of the light that the air catches on every metre
+	float3		unused;
 	lamp		lamps[MAX_LAMPS];
 	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
 };
@@ -49,6 +51,8 @@ Texture2D<float4>		surface_in			: register(t11);	// of every pixel: its normal w
 Texture2D<float4>		mirror				: register(t12);	// what is seen in it; how much of a mirror it is
 Texture2D<float4>		mirror_history		: register(t13);	// the same of the last frame; distance from the eye
 Texture2D<float4>		water				: register(t14);	// its normal with the waves; distance from the eye, 0 if there is no water
+Texture2D<float4>		air					: register(t15);	// the light in it, one pixel for AIR by AIR of the frame; how far the eye looks through it
+Texture2D<float4>		air_history			: register(t16);	// the same of the last frames
 RWTexture2D<float4>		bounce_a_out		: register(u4);
 RWTexture2D<float4>		bounce_b_out		: register(u5);
 RWTexture2D<float4>		history_out			: register(u6);
@@ -57,12 +61,28 @@ RWTexture2D<float4>		bounce_out			: register(u8);		// of the whole frame, for DX
 RWTexture2D<float4>		mirror_out			: register(u9);
 RWTexture2D<float4>		mirror_history_out	: register(u10);
 RWTexture2D<float4>		mirror_shared_out	: register(u11);	// for DX11
+RWTexture2D<float4>		air_out				: register(u12);
+RWTexture2D<float4>		air_history_out		: register(u13);
 TextureCube<float4>		skies[]				: register(t0, space2);
 Texture2D<float4>		colors[]			: register(t0, space3);
 
 int2 get_pixel(uint2 id)
 {
 	return int2(id) * 2;
+}
+
+// Which of the pixels of the frame looks through the air for all around it: in every frame another one.
+static const uint	AIR			= 4;
+static const float	AIR_RANGE	= 60;	// as in post.h
+int2 get_air_pixel(uint2 id, float2 size)
+{
+	const uint n	= frame * 7 % (AIR * AIR);
+	return min(int2(id * AIR + uint2(n % AIR, n / AIR)), int2(size) - 1);
+}
+
+float get_air_way(float3 p, float distance)
+{
+	return distance >= 0.99999 ? AIR_RANGE : min(length(p - eye), AIR_RANGE);
 }
 
 // Leaves, twigs, grass: the neighbours lie on other surfaces, a normal means nothing here.

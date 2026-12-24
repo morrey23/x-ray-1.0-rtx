@@ -83,6 +83,7 @@ extern ECORE_API Flags32		ps_r2_ls_flags_ext;
 extern float					ps_r5_sun_size;				// radius of the sun in degrees, 0 is a hard shadow
 extern float					ps_r5_light_size;			// radius of a lamp in metres, 0 is a hard shadow
 extern float					ps_r5_bounce_lumscale;		// of the light that surfaces give back
+extern float					ps_r5_air_haze;				// how much of it there is, 1 is what the weather says
 #endif
 extern ECORE_API float			ps_r2_df_parallax_h;		// r2-only
 extern ECORE_API float			ps_r2_df_parallax_range;	// r2-only
@@ -202,6 +203,7 @@ enum
 	R2FLAGEXT_BOUNCE_RAYS			= (1<<12),
 	R2FLAGEXT_MIRROR_RAYS			= (1<<13),
 	R2FLAGEXT_AA					= (1<<14),
+	R2FLAGEXT_AIR_RAYS				= (1<<15),
 };
 
 extern void						xrRender_initconsole	();

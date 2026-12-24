@@ -155,7 +155,7 @@ Flags32		ps_r2_ls_flags				= { R2FLAG_SUN
 
 Flags32		ps_r2_ls_flags_ext			= {
 		/*R2FLAGEXT_SSAO_OPT_DATA |*/ R2FLAGEXT_SSAO_HALF_DATA
-		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_SUN_RAYS|R2FLAGEXT_LIGHT_RAYS|R2FLAGEXT_LIGHT_RAYS_ALL|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS|R2FLAGEXT_AA
+		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_SUN_RAYS|R2FLAGEXT_LIGHT_RAYS|R2FLAGEXT_LIGHT_RAYS_ALL|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS|R2FLAGEXT_AA|R2FLAGEXT_AIR_RAYS
 	};
 
 float		ps_r2_df_parallax_h			= 0.02f;
@@ -315,8 +315,8 @@ class CCC_RaysTime : public IConsole_Command
 public:
 	CCC_RaysTime(LPCSTR N) : IConsole_Command(N)  { bEmptyArgsHandled = TRUE; };
 	virtual void Execute(LPCSTR args) {
-		const float scene = HW12.GetTime(CHW12::TIME_SCENE), sun = HW12.GetTime(CHW12::TIME_SUN), lights = HW12.GetTime(CHW12::TIME_LIGHTS), bounce = HW12.GetTime(CHW12::TIME_BOUNCE), mirror = HW12.GetTime(CHW12::TIME_MIRROR), post = HW12.GetTime(CHW12::TIME_POST);
-		Msg("- rays: %.2f ms of the GPU per frame: scene %.2f, sun %.2f, lamps %.2f, bounce %.2f, mirror %.2f; end of the frame %.2f", scene + sun + lights + bounce + mirror, scene, sun, lights, bounce, mirror, post);
+		const float scene = HW12.GetTime(CHW12::TIME_SCENE), sun = HW12.GetTime(CHW12::TIME_SUN), lights = HW12.GetTime(CHW12::TIME_LIGHTS), bounce = HW12.GetTime(CHW12::TIME_BOUNCE), mirror = HW12.GetTime(CHW12::TIME_MIRROR), air = HW12.GetTime(CHW12::TIME_AIR), post = HW12.GetTime(CHW12::TIME_POST);
+		Msg("- rays: %.2f ms of the GPU per frame: scene %.2f, sun %.2f, lamps %.2f, bounce %.2f, mirror %.2f, air %.2f; end of the frame %.2f", scene + sun + lights + bounce + mirror + air, scene, sun, lights, bounce, mirror, air, post);
 	}
 };
 #endif
@@ -848,6 +848,8 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r5_bounce_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_BOUNCE_RAYS);
 	CMD4(CCC_Float,		"r5_bounce_lumscale",			&ps_r5_bounce_lumscale,		0.f,	5.f);
 	CMD3(CCC_Mask,		"r5_mirror_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_MIRROR_RAYS);
+	CMD3(CCC_Mask,		"r5_air_rays",					&ps_r2_ls_flags_ext,		R2FLAGEXT_AIR_RAYS);
+	CMD4(CCC_Float,		"r5_air_haze",					&ps_r5_air_haze,			0.f,	5.f);
 	CMD3(CCC_Mask,		"r5_aa",						&ps_r2_ls_flags_ext,		R2FLAGEXT_AA);
 	CMD1(CCC_RaysTime,	"r5_rays_time");
 #endif

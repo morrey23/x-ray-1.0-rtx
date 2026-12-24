@@ -3,7 +3,6 @@
 #include "r5\post.h"
 
 static const float	HUD			= 0.02;		// the weapon in the hands lies before this depth, CRender::rmNear
-static const float	FAR			= 0.99999;	// the sky behind this one, CRender::rmFar
 static const float	MAX_FRAMES	= 16;		// that a pixel remembers
 
 // Brightness and two differences of colours: what is near in these is near for the eye.
@@ -15,14 +14,6 @@ float3 to_ycocg(float3 c)
 float3 from_ycocg(float3 c)
 {
 	return float3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
-}
-
-float3 get_world(int2 pixel, float distance)
-{
-	const float2 place	= (pixel + 0.5) / size;
-	const float4 p		= mul(m_unproject, float4(place.x * 2 - 1, 1 - place.y * 2, distance, 1));
-	const float3 world	= p.xyz / p.w;
-	return distance < FAR ? world : eye + (world - eye) * 1000;
 }
 
 // How far what is seen in this pixel has come since the last frame, in parts of the screen.
@@ -88,6 +79,12 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (any(id.xy >= uint2(size)))
 		return;
 	const int2 pixel	= int2(id.xy);
+	history_distance_out[pixel]	= length(get_world(pixel, depth[pixel]) - eye);
+	if (!is_smooth)
+	{
+		history_out[pixel]	= float4(rough[pixel].rgb, 1);
+		return;
+	}
 
 	float3 now		= 0;
 	float weights	= 0;
@@ -132,5 +129,4 @@ void main(uint3 id : SV_DispatchThreadID)
 		now		= lerp(kept, now, 1 / frames);
 	}
 	history_out[pixel]	= float4(max(from_ycocg(now), 0), frames);
-	history_distance_out[pixel]	= length(get_world(pixel, depth[pixel]) - eye);
 }
