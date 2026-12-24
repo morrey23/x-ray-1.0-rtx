@@ -21,6 +21,32 @@ float get_haze(float3 at, float dust)
 	return haze * dust * (0.2 + clouds);
 }
 
+// Under a lamp that hangs there is a cone of light in the air, and beside it nothing: so one sees from the other end of a corridor where it stands.
+// One without a shade fills all the room, there it would only be a fog. The torches and the fires are as they are.
+static const float	CONE		= 0.68;		// cosine of its half
+bool is_hanging(lamp l)
+{
+	return l.pattern == NO_PATTERN && l.right.y > 0;
+}
+
+lamp get_body(lamp l)
+{
+	if (is_hanging(l))
+		l.cone	= CONE;
+	return l;
+}
+
+float get_much(lamp l, float dust)
+{
+	return is_hanging(l) ? 2.4 : l.pattern == NO_PATTERN && dust > 1 ? 0.4 : 1;
+}
+
+// The cone has soft sides, and reaches down to the floor: with a real lamp hardly anything of it would be left there.
+float get_shape(lamp l, float3 side, float distance)
+{
+	return is_hanging(l) ? smoothstep(CONE, lerp(CONE, 1, 0.7), dot(-side, l.axis)) * (1 + distance * 0.5) : 1;
+}
+
 // The part of the way of the eye that lies in the light of a lamp. x of around is where the way comes nearest to the lamp, y the square of
 // how far away it still is there.
 bool is_lit(lamp l, float3 way, float far, out float2 part, out float2 around)
@@ -69,13 +95,13 @@ float3 get_lamps_on_way(float3 way, float far, float dust)
 	for (uint i = 0; i < lamp_count; ++i)
 	{
 		float2 part, around;
-		if (!is_lit(lamps[i], way, far, part, around))
+		if (!is_lit(get_body(lamps[i]), way, far, part, around))
 			continue;
 		// near the lamp it is as bright as with a real one, not as even as the game has it on the surfaces
 		const float bulb	= 0.04 + pow(0.09 * lamps[i].core, 2);
 		const float away	= sqrt(around.y + bulb);
 		const float2 angles	= atan((part - around.x) / away);
-		const float weight	= dot(get_bright(lamps[i].color), 0.3333) * (0.23 * lamps[i].core * lamps[i].core + bulb) * (angles.y - angles.x) / away;
+		const float weight	= get_much(lamps[i], dust) * dot(get_bright(lamps[i].color), 0.3333) * (0.23 * lamps[i].core * lamps[i].core + bulb) * (angles.y - angles.x) / away;
 		if (weight <= 0)
 			continue;
 		sum	+= weight;
@@ -92,7 +118,7 @@ float3 get_lamps_on_way(float3 way, float far, float dust)
 	if (chosen < 0)
 		return 0;
 
-	const lamp l		= lamps[uint(chosen)];
+	const lamp l		= get_body(lamps[uint(chosen)]);
 	const float t		= path.z + path.w * tan(lerp(path.x, path.y, get_random().y));
 	const float3 at		= eye + way * t;
 	const float3 to		= l.position - at;
@@ -100,10 +126,10 @@ float3 get_lamps_on_way(float3 way, float far, float dust)
 	const float distance	= sqrt(max(squared, 0.0001));
 	const float3 side	= to / distance;
 	const float window	= saturate(1 - pow(squared / (l.range * l.range), 2));
-	const float3 light	= get_bright(get_beam(l, side) * window * window) / max(dot(get_bright(l.color), 0.3333), 0.0001);
+	const float3 light	= get_bright(get_beam(l, side) * window * window) * get_shape(l, side, distance) / max(dot(get_bright(l.color), 0.3333), 0.0001);
 	if (!any(light > 0) || (distance > 0.1 && is_hidden(at, side, distance - 0.1)))
 		return 0;
-	return light * sum * smoothstep(0, CLEAR, t) * min(get_phase(dot(way, side)), BLINDING) * get_haze(at, dust) * exp(-haze * dust * t) * get_clear(at, side, distance);
+	return light * sum * smoothstep(0, CLEAR, t) * min(get_phase(dot(way, side)), BLINDING) * get_haze(at, dust) * exp(-haze * t) * get_clear(at, side, distance);	// the dust shines, but does not take the light away: it hangs only where it is lit
 }
 
 [RootSignature(ROOT)]
@@ -130,7 +156,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float t		= far * (i + start) / sun_steps;
 		const float3 at		= eye + way * t;
 		if (!is_hidden(at, to_sun, FAR))
-			light	+= get_bright(sun_color) * get_phase(dot(way, to_sun)) * get_haze(at, dust) * exp(-haze * dust * t) * get_sunshine(at);	// what is left of it comes to the eye
+			light	+= get_bright(sun_color) * get_phase(dot(way, to_sun)) * get_haze(at, dust) * exp(-haze * t) * get_sunshine(at);	// what is left of it comes to the eye
 	}
 	light	*= far / sun_steps * (dust > 1 ? 1 : OUTSIDE);
 	const uint lamp_steps	= LAMP_STEPS * times;
