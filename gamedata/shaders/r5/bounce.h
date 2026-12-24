@@ -55,6 +55,9 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float4		clouds_color;	// how much there is of them in w
 	uint2		clouds;			// which two of colors
 	float		clouds_turn;
+	float		cloud_shade;	// how much of the sun a cloud takes away
+	float2		clouds_way;		// how far the wind has taken them, along x and z
+	float		cloud_cover;	// share of the sky that they hide
 	float		unused;
 	lamp		lamps[MAX_LAMPS];
 	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
@@ -131,6 +134,34 @@ float get_clear(float3 from, float3 way, float length)
 		thickness	+= puffs[i].thickness * exp(-2 * squared) * (ends.x - ends.y);
 	}
 	return exp(-thickness);
+}
+
+float get_hash(float2 cell)
+{
+	return frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+}
+
+float get_hills(float2 place)	// smooth, from 0 to 1
+{
+	const float2 cell	= floor(place);
+	float2 part			= place - cell;
+	part				= part * part * (3 - 2 * part);
+	return lerp(lerp(get_hash(cell), get_hash(cell + float2(1, 0)), part.x), lerp(get_hash(cell + float2(0, 1)), get_hash(cell + float2(1, 1)), part.x), part.y);
+}
+
+// How much of the sun comes to this place through the smoke and between the clouds. Their shadows go over the land with the wind.
+float get_sunshine(float3 p)
+{
+	static const float HEIGHT	= 250;
+	float hidden = 0;
+	if (cloud_shade > 0)
+	{
+		const float2 place	= p.xz + to_sun.xz / max(to_sun.y, 0.2) * (HEIGHT - p.y) - clouds_way;
+		const float thick	= get_hills(place / 75) * 0.6 + get_hills(place.yx / 31 + 17) * 0.28 + get_hills(place / 13 + 5) * 0.12;
+		const float edge	= lerp(0.8, 0.2, cloud_cover);
+		hidden	= smoothstep(edge - 0.05, edge + 0.05, thick) * cloud_shade;
+	}
+	return get_clear(p, to_sun, 1000) * (1 - hidden);
 }
 
 // How strong a light shines in a surface: u_diffuse2s.

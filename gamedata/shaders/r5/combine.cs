@@ -42,7 +42,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		lit	+= lamp_sum[id.xy] * float4(lamp_share[id.xy].rgb, dot(lamp_share[id.xy].rgb, 0.3333));
 	if (layer & SUN)
 		lit	+= get_bright(float4(sun_color, get_gloss(sun_color)) * get_answer(material, dot(normal, to_sun), dot(normal, normalize(to_sun - look))).xxxy)
-			* (1 - sun_shadow[id.xy]) * get_clear(p, to_sun, FAR);
+			* (1 - sun_shadow[id.xy]) * get_sunshine(p);
 
 	// what shines in the surface
 	const float4 seen		= mirror_in[id.xy];

@@ -867,6 +867,7 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r5_air_rays",					&ps_r2_ls_flags_ext,		R2FLAGEXT_AIR_RAYS);
 	CMD3(CCC_Mask,		"r5_smoke_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_SMOKE_RAYS);
 	CMD4(CCC_Float,		"r5_air_haze",					&ps_r5_air_haze,			0.f,	5.f);
+	CMD4(CCC_Float,		"r5_cloud_shade",				&ps_r5_cloud_shade,			0.f,	1.f);
 	CMD3(CCC_Mask,		"r5_aa",						&ps_r2_ls_flags_ext,		R2FLAGEXT_AA);
 	CMD1(CCC_RaysTime,	"r5_rays_time");
 	CMD1(CCC_Lamps,		"r5_lamps");

@@ -28,7 +28,7 @@ float3 get_light_around(float3 at)
 {
 	float3 light	= get_lamps(at, 0, 0) * ASLANT;
 	if (any(sun_color > 0) && !is_hidden(at, to_sun, FAR))
-		light	+= get_bright(sun_color) * ASLANT * get_clear(at, to_sun, FAR);
+		light	+= get_bright(sun_color) * ASLANT * get_sunshine(at);
 
 	const float2 random	= get_random();
 	const float z		= random.x * 2 - 1;

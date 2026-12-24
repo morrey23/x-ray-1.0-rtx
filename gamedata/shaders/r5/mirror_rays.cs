@@ -6,19 +6,6 @@ static const float	SHINES_FROM	= 0.12;	// gloss: below the surface is dull and k
 static const float	SHINES_ALL	= 0.25;	// above all that is seen in it comes from the rays
 static const float	BRIGHTEST	= 6;
 
-float get_hash(float2 cell)
-{
-	return frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
-}
-
-float get_hills(float2 place)	// smooth, from 0 to 1
-{
-	const float2 cell	= floor(place);
-	float2 part			= place - cell;
-	part				= part * part * (3 - 2 * part);
-	return lerp(lerp(get_hash(cell), get_hash(cell + float2(1, 0)), part.x), lerp(get_hash(cell + float2(0, 1)), get_hash(cell + float2(1, 1)), part.x), part.y);
-}
-
 // How much of a puddle stands there: on even ground, in its hollows, and under the open sky.
 float get_puddle(shining s)
 {

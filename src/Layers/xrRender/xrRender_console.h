@@ -84,6 +84,7 @@ extern float					ps_r5_sun_size;				// radius of the sun in degrees, 0 is a hard
 extern float					ps_r5_light_size;			// radius of a lamp in metres, 0 is a hard shadow
 extern float					ps_r5_bounce_lumscale;		// of the light that surfaces give back
 extern float					ps_r5_air_haze;				// how much of it there is, 1 is what the weather says
+extern float					ps_r5_cloud_shade;			// how much of the sun a cloud takes away, 0: they cast no shadow
 #endif
 extern ECORE_API float			ps_r2_df_parallax_h;		// r2-only
 extern ECORE_API float			ps_r2_df_parallax_range;	// r2-only

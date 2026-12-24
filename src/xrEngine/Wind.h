@@ -21,6 +21,8 @@ public:
 	void							RenderDust		();		// over all of them
 
 	const Fvector&					GetDirection	() const	{ return m_direction; }
+	// How far it has come since the start, along x and z.
+	const Fvector2&					GetTravelled	() const	{ return m_travelled; }
 	// Metres a second there and now: the gusts travel over the land with the wind.
 	float							GetSpeed		(const Fvector& place) const;
 	// How far a plant of that height is pushed aside for every metre above the ground, along x and z.

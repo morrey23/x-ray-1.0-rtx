@@ -170,7 +170,7 @@ float3 get_light(place at)
 	float3 light	= get_lamps(at.position, at.normal, 0);
 	const float sun	= dot(at.normal, to_sun);
 	if (sun > 0 && any(sun_color > 0) && !is_hidden(at.position, to_sun, 1000))
-		light	+= get_bright(sun_color * sun) * get_clear(at.position, to_sun, FAR);
+		light	+= get_bright(sun_color * sun) * get_sunshine(at.position);
 	return light;
 }
 

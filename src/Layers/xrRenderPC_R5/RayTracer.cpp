@@ -20,6 +20,7 @@ float					ps_r5_sun_size		= 0.27f;	// the real sun
 float					ps_r5_light_size	= 0.04f;	// a bulb
 float					ps_r5_bounce_lumscale	= 2.f;
 float					ps_r5_air_haze		= 1.f;
+float					ps_r5_cloud_shade	= 0.85f;
 
 // params in rays.h
 struct CRayTracer::SRays
@@ -87,6 +88,9 @@ struct CRayTracer::SBounce
 	Fvector4			clouds_color;
 	u32					clouds	[2];
 	float				clouds_turn;
+	float				cloud_shade;
+	Fvector2			clouds_way;
+	float				cloud_cover;
 	float				unused;
 	SLamp				lamps	[MAX_LAMPS];
 	Fvector4			models	[MAX_MODELS];
@@ -1923,6 +1927,9 @@ bool CRayTracer::FillBounce()
 	bounce.sky_turn		= rest[0] + (rest[1] - rest[0]) * env.weight;
 	bounce.clouds_turn	= env.sky_rotation;
 	bounce.clouds_color	= env.clouds_color;
+	bounce.clouds_way	= environment.eff_Wind->GetTravelled();
+	bounce.cloud_shade	= ps_r5_cloud_shade;
+	bounce.cloud_cover	= _min(0.3f + 0.45f * environment.wind_strength_factor + env.rain_density, 1.f);		// a storm brings more of them
 	bounce.fog.set		(env.fog_color);
 	bounce.fog_near		= env.fog_near;
 	bounce.fog_far		= env.fog_far;
