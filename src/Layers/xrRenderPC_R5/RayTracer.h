@@ -5,11 +5,12 @@
 class ISpatial;
 class Fvisual;
 class FTreeVisual;
+class CDetail;
 class CSkeletonX;
 class light;
 
-// The shadows of the level and of the models in it, by ray tracing: from the sun and from the lamps.
-// The depth of the frame goes to HW12 through a shared texture, the shadows come back the same way.
+// The light of the frame by ray tracing: the level, the models and the grass are its scene, HW12 does the work. What DX11 has drawn of
+// the frame goes there through shared textures, and comes back lit.
 class CRayTracer
 {
 public:
@@ -153,6 +154,7 @@ private:
 	bool					CreateTargets		();
 	bool					AddBuffer			(xr_vector<SBuffer>& buffers, const void* data, u32 size);
 	bool					GetMesh				(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
+	bool					GetMesh				(const CDetail& grass, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
 	u32						GetColor			(const dxRender_Visual* visual, resources& temporary);
 	u32						LoadColor			(const shared_str& name, resources& temporary);
 	const SModel&			GetModel			(const Fvisual& visual, const CSkeletonX& skeleton);
@@ -167,6 +169,7 @@ private:
 	bool					BuildModels			();
 	void					CollectModels		(const Fvector* sun_direction);
 	void					AddGlow				(dxRender_Visual* visual);
+	void					AddGrass			();
 	bool					BeginPass			(const Fvector* sun_direction);
 	void					EndPass				();
 	void					FillRays			(SRays& rays) const;
@@ -209,6 +212,8 @@ private:
 	xr_vector<D3D12_RAYTRACING_INSTANCE_DESC>	m_instances;	// where they stand, and after them the models of the frame
 	u32									m_static_instances;
 	xr_vector<std::pair<u32, const FTreeVisual*> >	m_swaying;	// the instances that lean in the wind
+	resources							m_grass;				// a tuft of every kind of CDetailManager, empty if the rays cannot take it
+	u32									m_first_grass;			// the surface of the first of them
 	SStructure							m_scene;				// built of the instances
 	ComPtr<ID3D12Resource>				m_uvs;
 	ComPtr<ID3D12Resource>				m_surfaces;

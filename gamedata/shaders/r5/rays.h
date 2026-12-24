@@ -44,6 +44,8 @@ struct surface
 	uint	color;			// the texture itself, among colors
 };
 static const uint	MODEL	= 0x800000;	// InstanceID of a model: nothing is known of its surface
+static const uint	GRASS	= 0x80;		// InstanceMask of the grass
+static const uint	REST	= 0x7f;		// and of all the others
 StructuredBuffer<uint>			uvs			: register(t4);	// two signed shorts
 StructuredBuffer<surface>		surfaces	: register(t5);
 StructuredBuffer<uint>			normals		: register(t6);	// two signed shorts, the octahedron
@@ -152,7 +154,7 @@ bool is_hole(uint mesh, uint triangle_index, float2 place)
 }
 
 // The way to what the ray hits first, 0 if nothing is there.
-float trace(float3 origin, float3 direction, float length)
+float trace(float3 origin, float3 direction, float length, uint what = REST)
 {
 	RayDesc ray;
 	ray.Origin		= origin;
@@ -161,7 +163,7 @@ float trace(float3 origin, float3 direction, float length)
 	ray.TMax		= length;
 
 	RayQuery<RAY_FLAG_NONE> query;
-	query.TraceRayInline(scene, RAY_FLAG_NONE, 0xff, ray);
+	query.TraceRayInline(scene, RAY_FLAG_NONE, what, ray);
 	while (query.Proceed())
 		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
 			query.CommitNonOpaqueTriangleHit();

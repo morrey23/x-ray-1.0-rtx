@@ -81,13 +81,13 @@ void CRender::level_Load(IReader* fs)
 		LoadVisuals					(chunk);
 		chunk->close				();
 		FTreeVisual::CalcHeights	(Visuals);
-#ifdef USE_DXR
-		Rays.Load					();
-#endif
 
 		// Details
 		g_pGamePersistent->LoadTitle("st_loading_details");
 		Details->Load				();
+#ifdef USE_DXR
+		Rays.Load					();
+#endif
 	}
 
 	// Sectors

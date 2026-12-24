@@ -3,6 +3,7 @@
 #include "../xrRender/FVisual.h"
 #include "../xrRender/FProgressive.h"
 #include "../xrRender/FTreeVisual.h"
+#include "../xrRender/DetailManager.h"
 #include "../xrRender/SkeletonX.h"
 #include "../xrRender/ParticleEffect.h"
 #include "../xrRender/ParticleGroup.h"
@@ -129,23 +130,24 @@ static void SetPlace(D3D12_RAYTRACING_INSTANCE_DESC& instance, const Fmatrix& pl
 	}
 }
 
+static const u32		GRASS		= 0x80;		// InstanceMask of the grass, as in rays.h: only some of the rays see it
+
 static D3D12_RAYTRACING_INSTANCE_DESC GetInstance(ID3D12Resource* structure, const Fmatrix& place)
 {
 	D3D12_RAYTRACING_INSTANCE_DESC	instance = {};
-	instance.InstanceMask			= 0xff;
+	instance.InstanceMask			= 0xff & ~GRASS;
 	instance.AccelerationStructure	= structure->GetGPUVirtualAddress();
 	SetPlace			(instance, place);
 	return				instance;
 }
 
-// Where the tree stands when the wind leans it: the higher a point, the farther it goes, as in deffer_tree_flat.vs.
-static Fmatrix GetLeaningPlace(const FTreeVisual& tree)
+// Where a tree or a tuft of grass stands when the wind leans it: the higher a point is over the ground, the farther it goes, as in
+// deffer_tree_flat.vs.
+static Fmatrix GetLeaningPlace(Fmatrix place, const Fvector2& lean, float ground)
 {
-	const Fvector2		lean		= tree.GetLean();
-	Fmatrix				place		= tree.xform;
 	Fvector*			rows[4]		= { &place.i, &place.j, &place.k, &place.c };
 	for (u32 i = 0; i < 4; ++i) {
-		const float		height		= i < 3 ? rows[i]->y : rows[i]->y - tree.m_base;
+		const float		height		= i < 3 ? rows[i]->y : rows[i]->y - ground;
 		rows[i]->x		+= lean.x * height;
 		rows[i]->z		+= lean.y * height;
 	}
@@ -155,6 +157,7 @@ static Fmatrix GetLeaningPlace(const FTreeVisual& tree)
 CRayTracer::CRayTracer()
 {
 	m_static_instances	= 0;
+	m_first_grass		= 0;
 	m_bent_count		= 0;
 	m_collecting		= false;
 	m_width				= 0;
@@ -605,6 +608,44 @@ bool CRayTracer::GetMesh(const dxRender_Visual* visual, SLoading& loading, D3D12
 	return				true;
 }
 
+bool CRayTracer::GetMesh(const CDetail& grass, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface)
+{
+	const ShaderElement*	drawn	= grass.shader ? grass.shader->E[SE_R2_NORMAL_HQ]._get() : NULL;
+	if (!drawn || drawn->passes.empty() || !drawn->passes[0]->T || drawn->passes[0]->T->empty() || !grass.number_indices)
+		return			false;
+	const shared_str&	name		= drawn->passes[0]->T->front().second->cName;
+	ZeroMemory			(&surface, sizeof(surface));
+	surface.texture		= GetTexture(name, loading);
+	if (surface.texture == u32(-1))
+		return			false;
+
+	ComPtr<ID3D12Resource>	vertices, indices;
+	if (!HW12.CreateCopy(grass.vertices, grass.number_vertices * sizeof(*grass.vertices), loading.temporary, vertices) ||
+		!HW12.CreateCopy(grass.indices, grass.number_indices * sizeof(u16), loading.temporary, indices))
+		return			false;
+	loading.temporary.push_back	(vertices);		// the structure has its own copy of the triangles
+	loading.temporary.push_back	(indices);
+	mesh				= GetTriangles(vertices->GetGPUVirtualAddress(), sizeof(*grass.vertices), grass.number_vertices, indices->GetGPUVirtualAddress(), grass.number_indices);
+	mesh.Flags			= D3D12_RAYTRACING_GEOMETRY_FLAG_NONE;
+
+	const float			quant		= 16384.f;
+	surface.color		= LoadColor(name, loading.temporary);
+	surface.albedo		= m_albedos[surface.color];
+	surface.first_uv	= loading.uvs.size();
+	surface.uv_scale	= 1.f / quant;
+	surface.first_normal	= loading.normals.size();
+	for (u32 i = 0; i < grass.number_indices; ++i) {
+		const CDetail::fvfVertexIn&	corner	= grass.vertices[grass.indices[i]];
+		loading.uvs.push_back	(u32(u16(s16(iFloor(corner.u * quant)))) | u32(u16(s16(iFloor(corner.v * quant)))) << 16);
+	}
+	for (u32 i = 0; i + 2 < grass.number_indices; i += 3) {
+		Fvector			normal;
+		normal.mknormal_non_normalized	(grass.vertices[grass.indices[i]].P, grass.vertices[grass.indices[i + 1]].P, grass.vertices[grass.indices[i + 2]].P);
+		loading.normals.push_back	(PackNormal(normal));
+	}
+	return				true;
+}
+
 bool CRayTracer::BuildStructure(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& inputs, resources& temporary, SStructure& structure)
 {
 	D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO	info = {};
@@ -712,10 +753,20 @@ bool CRayTracer::BuildScene(SLoading& loading)
 	}
 	m_static_instances	= m_instances.size();
 
+	// a tuft of every kind of grass, AddGrass puts them where they grow
+	const CDetailManager&	details	= *RImplementation.Details;
+	xr_vector<SSurface>	grass_surfaces	(details.objects.size(), SSurface());
+	m_grass.resize		(details.objects.size());
+	m_first_grass		= solid.size() + holes.size() + trees.size();
+	for (u32 i = 0; i < m_grass.size(); ++i)
+		if (GetMesh(*details.objects[i], loading, mesh, grass_surfaces[i]) && !BuildMeshes(&mesh, 1, loading.temporary, m_grass[i]))
+			return		false;
+
 	// never empty, a view of nothing is not allowed
 	xr_vector<SSurface>&	surfaces	= solid_surfaces;
 	surfaces.insert		(surfaces.end(), holes_surfaces.begin(), holes_surfaces.end());
 	surfaces.insert		(surfaces.end(), trees_surfaces.begin(), trees_surfaces.end());
+	surfaces.insert		(surfaces.end(), grass_surfaces.begin(), grass_surfaces.end());
 	surfaces.push_back	(SSurface());
 	loading.uvs.push_back	(0);
 	loading.normals.push_back	(0);
@@ -769,6 +820,7 @@ void CRayTracer::Unload()
 	m_scene_frame		= u32(-1);
 	m_instances.clear	();
 	m_swaying.clear		();
+	m_grass.clear		();
 	m_static_instances	= 0;
 	m_structures.clear	();
 	m_uvs.Reset			();
@@ -984,6 +1036,41 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
 	m_glows.push_back	(glow);
 }
 
+// The grass around the camera, seen or not, as high and as bent as the picture has it. Farther away its shadow is too small to see.
+void CRayTracer::AddGrass()
+{
+	const float			distance	= 25.f;
+	const CDetailManager&	details	= *RImplementation.Details;
+	if (!details.dtFS || !psDeviceFlags.is(rsDetails))
+		return;
+	for (u32 i = 0; i < dm_cache_line * dm_cache_line; ++i) {
+		const CDetailManager::Slot&	slot	= *details.cache[i / dm_cache_line][i % dm_cache_line];
+		if (slot.empty || slot.type != CDetailManager::stReady)
+			continue;
+		const float		away		= Device.vCameraPosition.distance_to(slot.vis.sphere.P);
+		if (away >= distance)
+			continue;
+		// they get smaller up to the end of the grass, UpdateVisibleM, and their shadows earlier
+		const float		size		= (1.f - _sqr(away) / _sqr(dm_fade)) * _min(1.f, (distance - away) / 5.f);
+		Fvector2		lean		= g_pGamePersistent->Environment().eff_Wind->GetLean(slot.vis.sphere.P, .5f);
+		for (u32 part = 0; part < dm_obj_in_slot; ++part) {
+			const CDetailManager::SlotPart&	tufts	= slot.G[part];
+			if (tufts.id >= m_grass.size() || !m_grass[tufts.id])
+				continue;
+			for (u32 k = 0; k < tufts.items.size(); ++k) {
+				const CDetailManager::SlotItem&	tuft	= *tufts.items[k];
+				Fmatrix	place		= tuft.mRotY;
+				place.i.mul			(tuft.scale * size);
+				place.j.mul			(tuft.scale * size);
+				place.k.mul			(tuft.scale * size);
+				m_instances.push_back	(GetInstance(m_grass[tufts.id].Get(), tuft.vis_ID ? GetLeaningPlace(place, lean, place.c.y) : place));
+				m_instances.back().InstanceID	= m_first_grass + tufts.id;
+				m_instances.back().InstanceMask	= GRASS;
+			}
+		}
+	}
+}
+
 // Every object whose shadow may reach the picture: the sun, if there is one, throws it there, or a lamp in the picture shines on it.
 void CRayTracer::CollectModels(const Fvector* sun_direction)
 {
@@ -1067,8 +1154,11 @@ bool CRayTracer::BuildModels()
 		m_instances.back().InstanceID	= MODEL + m_rigid_albedos.size();
 	}
 
-	for (u32 i = 0; i < m_swaying.size(); ++i)
-		SetPlace		(m_instances[m_swaying[i].first], GetLeaningPlace(*m_swaying[i].second));
+	for (u32 i = 0; i < m_swaying.size(); ++i) {
+		const FTreeVisual&	tree	= *m_swaying[i].second;
+		SetPlace		(m_instances[m_swaying[i].first], GetLeaningPlace(tree.xform, tree.GetLean(), tree.m_base));
+	}
+	AddGrass			();
 	if (!HW12.FillUpload(&m_instances.front(), m_instances.size() * sizeof(m_instances.front()), HW12.GetTemporary(), frame.instances))
 		return			false;
 	inputs.Type			= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;

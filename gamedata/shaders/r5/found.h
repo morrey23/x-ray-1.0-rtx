@@ -69,7 +69,7 @@ bool find(float3 origin, float3 way, float level, out place found)
 	ray.TMin		= 0.001;
 	ray.TMax		= FAR;
 	RayQuery<RAY_FLAG_NONE> query;
-	query.TraceRayInline(scene, RAY_FLAG_NONE, 0xff, ray);
+	query.TraceRayInline(scene, RAY_FLAG_NONE, REST, ray);
 	while (query.Proceed())
 		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
 			query.CommitNonOpaqueTriangleHit();
