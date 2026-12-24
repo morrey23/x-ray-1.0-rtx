@@ -90,7 +90,7 @@ void dxWindRender::Render(CEffect_Wind &owner)
 void dxWindRender::RenderDust(CEffect_Wind &owner)
 {
 	const CEnvDescriptor&	env		= *g_pGamePersistent->Environment().CurrentEnv;
-	const Fvector			earth	= { .72f, .60f, .45f };
+	const Fvector			earth	= { .66f, .60f, .51f };
 	Fvector					color;
 	for (u32 i = 0; i < 3; ++i)
 		color[i]			= _min(1.f, (env.sun_color[i] * .85f + env.hemi_color[i] * 1.4f + env.ambient[i]) * earth[i]);
@@ -105,7 +105,7 @@ void dxWindRender::RenderDust(CEffect_Wind &owner)
 			continue;
 		// it comes, spreads and goes; right before the eye it would only blind
 		const float			away	= puff.P.distance_to(Device.vCameraPosition);
-		const float			alpha	= .55f * _sin(PI * puff.age / puff.life) * clampr((away - 1.f) / 4.f, 0.f, 1.f);
+		const float			alpha	= .42f * _sin(PI * puff.age / puff.life) * clampr((away - 1.f) / 4.f, 0.f, 1.f);
 		const u32			lit		= color_rgba_f(color.x, color.y, color.z, alpha);
 		const float			cosine	= _cos(puff.turn) * size, sine = _sin(puff.turn) * size;
 		Fvector				right, up;

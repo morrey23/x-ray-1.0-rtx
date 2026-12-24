@@ -124,7 +124,7 @@ void CEffect_Wind::UpdateStrength()
 	const float				now			= Device.fTimeGlobal + m_begin;
 	const float				mood		= GetHills(now / 110.f, 3.7f) * .7f + GetHills(now / 35.f, 11.2f) * .3f;
 	const float				share		= clampr((mood - .2f) / .6f, 0.f, 1.f);
-	const float				speed		= ps_wind_speed < 0.f ? environment.CurrentEnv->wind_velocity * (.2f + .8f * share * share * (3.f - 2.f * share)) : ps_wind_speed;
+	const float				speed		= ps_wind_speed < 0.f ? environment.CurrentEnv->wind_velocity * (.4f + .6f * share * share * (3.f - 2.f * share)) : ps_wind_speed;
 	environment.wind_strength_factor	= clampr(speed / max_speed, 0.f, 1.f);
 
 	const float				wanders		= (GetHills(now / 60.f, 23.f) - .5f) * deg2rad(50.f);
