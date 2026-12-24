@@ -37,7 +37,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	const uint2 from	= is_smooth ? min(id.xy, uint2(size) - 2) : id.xy;
 	float3 color	= min(drawn[from].rgb, BRIGHTEST);
 	if (has_air)
-		color	= get_pressed(get_unpressed(color) + get_air(from) * exposure[uint2(0, 0)]);
+		color	= get_pressed(sqrt(pow(get_unpressed(color), 2) + get_air(from) * pow(exposure[uint2(0, 0)], 2)));	// it is brightness: added to the numbers of the picture it would be lost in the dark
 	rough_out[id.xy]	= float4(color, 1);
 	history_distance_out[id.xy]	= length(get_world(id.xy, depth[id.xy]) - eye);
 }

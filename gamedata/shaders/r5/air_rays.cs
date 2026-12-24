@@ -1,13 +1,13 @@
 // DX12: the light in the air. On the way from the eye to what it sees a few places are taken, and rays ask there for the sun and for the
 // lamps: where they shine, the haze glows. So every light has a body of its own, and what stands in it cuts it. One pixel for sixteen
-// of the frame, air_gather makes a calm picture of them.
+// of the frame, air_gather makes a calm picture of them. It is brightness, as all light that is added up.
 #include "r5\found.h"
 
 static const uint	SUN_STEPS	= 4;
 static const uint	LAMP_STEPS	= 2;
-static const float	LAMPS		= 0.9;	// the eye is used to the dark where they shine, they would drown all in their fog
-static const float	OUTSIDE		= 0.35;	// of that, under the open sky
-static const float	GLARE		= 0.45;	// no more of it comes into the picture, however near a lamp shines into the eye: a few places on the way could not tell it calmly
+static const float	LAMPS		= 0.55;	// the eye is used to the dark where they shine, they would drown all in their fog
+static const float	OUTSIDE		= 0.3;	// of all this, under the open sky
+static const float	GLARE		= 0.5;	// no more of it comes into the picture, however near a lamp shines into the eye: a few places on the way could not tell it calmly
 static const float	ROOM		= 7;	// under a roof there is dust in the air, and damp under the trees
 
 // The haze hangs in clouds, that go with the wind; in a room they only turn slowly.
@@ -72,7 +72,7 @@ float3 get_lamps_on_way(float3 way, float far, float dust)
 		const float bulb	= 0.04 + pow(0.09 * lamps[i].core, 2);
 		const float away	= sqrt(around.y + bulb);
 		const float2 angles	= atan((part - around.x) / away);
-		const float weight	= dot(lamps[i].color, 0.3333) * (0.23 * lamps[i].core * lamps[i].core + bulb) * (angles.y - angles.x) / away;
+		const float weight	= dot(get_bright(lamps[i].color), 0.3333) * (0.23 * lamps[i].core * lamps[i].core + bulb) * (angles.y - angles.x) / away;
 		if (weight <= 0)
 			continue;
 		sum	+= weight;
@@ -97,7 +97,7 @@ float3 get_lamps_on_way(float3 way, float far, float dust)
 	const float distance	= sqrt(max(squared, 0.0001));
 	const float3 side	= to / distance;
 	const float window	= saturate(1 - pow(squared / (l.range * l.range), 2));
-	const float3 light	= get_beam(l, side) / max(dot(l.color, 0.3333), 0.0001) * window * window;
+	const float3 light	= get_bright(get_beam(l, side) * window * window) / max(dot(get_bright(l.color), 0.3333), 0.0001);
 	if (!any(light > 0) || (distance > 0.1 && is_hidden(at, side, distance - 0.1)))
 		return 0;
 	return light * sum * get_phase(dot(way, side)) * get_haze(at, dust) * exp(-haze * dust * t) * get_clear(at, side, distance);
@@ -125,13 +125,13 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float t		= far * (i + start) / SUN_STEPS;
 		const float3 at		= eye + way * t;
 		if (!is_hidden(at, to_sun, FAR))
-			light	+= sun_color * get_phase(dot(way, to_sun)) * get_haze(at, dust) * exp(-haze * dust * t) * get_sunshine(at);	// what is left of it comes to the eye
+			light	+= get_bright(sun_color) * get_phase(dot(way, to_sun)) * get_haze(at, dust) * exp(-haze * dust * t) * get_sunshine(at);	// what is left of it comes to the eye
 	}
-	light	*= far / SUN_STEPS;
+	light	*= far / SUN_STEPS * (dust > 1 ? 1 : OUTSIDE);
 	for (uint k = 0; k < LAMP_STEPS; ++k)
 	{
 		const float3 lamps_light	= get_lamps_on_way(way, far, dust) * LAMPS * (dust > 1 ? 1 : OUTSIDE);
-		const float seen	= dot(lamps_light, 0.3333) * 0.25 * exposure[uint2(0, 0)];
+		const float seen	= dot(lamps_light, 0.3333) * 0.25 * pow(exposure[uint2(0, 0)], 2);
 		light	+= lamps_light / (1 + seen / GLARE) / LAMP_STEPS;
 	}
 	air_out[id.xy]	= float4(light * 0.25, far);

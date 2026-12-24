@@ -50,7 +50,8 @@ float get_shine(stuff s, float3 normal, float3 look, float3 side, float wide)
 	const float a		= min(sharp + wide * 0.5, 1);
 	const float near	= saturate(dot(normal, middle));
 	const float spot	= near * near * (a * a - 1) + 1;
-	const float edge	= 1 + (1 / max(dot(s.front, 0.3333), 0.001) - 1) * pow(1 - saturate(dot(middle, side)), 5);	// Fresnel
+	const float front	= dot(s.front, 0.3333);
+	const float edge	= 1 + (max(1 - s.rough, front) / front - 1) * pow(1 - saturate(dot(middle, side)), 5);	// Fresnel: aslant all mirrors, what is rough the least
 	return along * min(sharp * sharp / (spot * spot) * 0.5 / lerp(2 * along * seen, along + seen, a) * edge, 60);
 }
 
