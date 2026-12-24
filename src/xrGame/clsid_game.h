@@ -151,6 +151,7 @@
 #define CLSID_Z_NOGRAVITY			MK_CLSID('Z','_','N','O','G','R','A','V')
 #define CLSID_Z_FRYUP  				MK_CLSID('Z','_','F','R','Y','U','P ',' ')
 #define CLSID_Z_DEAD  				MK_CLSID('Z','_','D','E','A','D',' ',' ')
+#define CLSID_Z_CAMPFIRE			MK_CLSID('Z','_','C','F','I','R','E',' ')
 #define CLSID_LEVEL_CHANGER			MK_CLSID('L','V','L','_','C','H','N','G')
 #define CLSID_SCRIPT_ZONE			MK_CLSID('S','C','R','I','P','T','Z','N')
 #define CLSID_Z_TEAM_BASE  			MK_CLSID('Z','_','T','E','A','M','B','S')

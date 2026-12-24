@@ -722,7 +722,7 @@ float CCustomZone::distance_to_center(CObject* O)
 	return P.distance_to(O->Position());
 }
 
-void CCustomZone::PlayIdleParticles()
+void CCustomZone::PlayIdleParticles(bool bIdleLight)
 {
 	m_idle_sound.play_at_pos(0, Position(), true);
 
@@ -732,22 +732,26 @@ void CCustomZone::PlayIdleParticles()
 		{
 			m_pIdleParticles = CParticlesObject::Create(*m_sIdleParticles,FALSE);
 			m_pIdleParticles->UpdateParent(XFORM(),zero_vel);
+			m_pIdleParticles->Play(false);
 		}
-		m_pIdleParticles->UpdateParent(XFORM(),zero_vel);
-		m_pIdleParticles->Play(false);
 	}
 
-	StartIdleLight	();
+	if(bIdleLight)
+		StartIdleLight	();
 }
 
-void CCustomZone::StopIdleParticles()
+void CCustomZone::StopIdleParticles(bool bIdleLight)
 {
 	m_idle_sound.stop();
 
 	if(m_pIdleParticles)
+	{
 		m_pIdleParticles->Stop(FALSE);
+		CParticlesObject::Destroy(m_pIdleParticles);
+	}
 
-	StopIdleLight();
+	if(bIdleLight)
+		StopIdleLight();
 }
 
 
@@ -767,7 +771,7 @@ void  CCustomZone::StopIdleLight	()
 	if(m_pIdleLight)
 		m_pIdleLight->set_active(false);
 }
-void CCustomZone::UpdateIdleLight	()
+void CCustomZone::UpdateIdleLight	(float power)
 {
 	if(!m_pIdleLight || !m_pIdleLight->get_active())
 		return;
@@ -779,9 +783,10 @@ void CCustomZone::UpdateIdleLight	()
 	u32 clr					= m_pIdleLAnim->CalculateBGR(Device.fTimeGlobal,frame); // возвращает в формате BGR
 	Fcolor					fclr;
 	fclr.set				((float)color_get_B(clr)/255.f,(float)color_get_G(clr)/255.f,(float)color_get_R(clr)/255.f,1.f);
+	fclr.mul_rgb			(power);
 	
 	float range = m_fIdleLightRange + m_fIdleLightRangeDelta*::Random.randF(-1.f,1.f);
-	m_pIdleLight->set_range	(range);
+	m_pIdleLight->set_range	(range*power);
 	m_pIdleLight->set_color	(fclr);
 
 	Fvector pos		= Position();

@@ -5451,6 +5451,9 @@
     <ClInclude Include="MosquitoBald.h">
       <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
     </ClInclude>
+    <ClInclude Include="ZoneCampfire.h">
+      <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
+    </ClInclude>
     <ClInclude Include="RadioactiveZone.h">
       <Filter>Core\Client\Objects\zones\RadioactiveZone</Filter>
     </ClInclude>
@@ -8727,6 +8730,9 @@
       <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
     </ClCompile>
     <ClCompile Include="MosquitoBald_script.cpp">
+      <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
+    </ClCompile>
+    <ClCompile Include="ZoneCampfire.cpp">
       <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
     </ClCompile>
     <ClCompile Include="RadioactiveZone.cpp">
