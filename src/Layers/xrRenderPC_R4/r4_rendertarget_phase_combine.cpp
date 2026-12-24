@@ -54,6 +54,7 @@ void	CRenderTarget::phase_combine	()
 	}
 #endif
 
+#ifndef USE_DXR		// the rays know what lies in a corner
     if( RImplementation.o.ssao_hdao && RImplementation.o.ssao_ultra)
     {
         if( ps_r_ssao > 0 )
@@ -71,6 +72,7 @@ void	CRenderTarget::phase_combine	()
         else if (RImplementation.o.ssao_blur_on)
             phase_ssao();
     }
+#endif
 
 	FLOAT ColorRGBA[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 	// low/hi RTs
@@ -135,7 +137,12 @@ void	CRenderTarget::phase_combine	()
 	}
 
 	// Draw full-screen quad textured with our scene image
-	if (!_menu_pp)
+#ifdef USE_DXR
+	const bool	combined	= RImplementation.Rays.Combine();
+#else
+	const bool	combined	= false;
+#endif
+	if (!_menu_pp && !combined)
 	{
 		PIX_EVENT(combine_1);
 		// Compute params

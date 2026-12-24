@@ -53,16 +53,24 @@ Texture2D<float4>		mirror_history		: register(t13);	// the same of the last fram
 Texture2D<float4>		water				: register(t14);	// its normal with the waves; distance from the eye, 0 if there is no water
 Texture2D<float4>		air					: register(t15);	// the light in it, one pixel for AIR by AIR of the frame; how far the eye looks through it
 Texture2D<float4>		air_history			: register(t16);	// the same of the last frames
+Texture2D<float4>		bounce_in			: register(t17);	// bounce_out when it is finished; alpha 0 if there is none
+Texture2D<float4>		mirror_in			: register(t18);	// mirror_finished_out; alpha tells how much of it to take, above 1 it is a puddle
+Texture2D<float4>		albedo				: register(t19);	// of every pixel, and its gloss
+Texture2D<float4>		position_in			: register(t20);	// in w the baked light of the sky and the material
+Texture2D<float4>		light_in			: register(t21);	// what the sun and the lamps bring, by DX11; in w what of it shines
+Texture2D<float>		exposure			: register(t22);	// of the eye, CPostProcess
 RWTexture2D<float4>		bounce_a_out		: register(u4);
 RWTexture2D<float4>		bounce_b_out		: register(u5);
 RWTexture2D<float4>		history_out			: register(u6);
 RWTexture2D<float>		history_distance_out	: register(u7);
-RWTexture2D<float4>		bounce_out			: register(u8);		// of the whole frame, for DX11
+RWTexture2D<float4>		bounce_out			: register(u8);		// of the whole frame
 RWTexture2D<float4>		mirror_out			: register(u9);
 RWTexture2D<float4>		mirror_history_out	: register(u10);
-RWTexture2D<float4>		mirror_shared_out	: register(u11);	// for DX11
+RWTexture2D<float4>		mirror_finished_out	: register(u11);
 RWTexture2D<float4>		air_out				: register(u12);
 RWTexture2D<float4>		air_history_out		: register(u13);
+RWTexture2D<float4>		frame_out			: register(u14);	// the picture, the sky is in it already
+RWTexture2D<float4>		bright_out			: register(u15);	// the same divided by HDR, for the glow
 TextureCube<float4>		skies[]				: register(t0, space2);
 Texture2D<float4>		colors[]			: register(t0, space3);
 

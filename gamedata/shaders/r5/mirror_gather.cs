@@ -48,5 +48,5 @@ void main(uint3 id : SV_DispatchThreadID)
 			result	= sum / count;
 	}
 	mirror_history_out[id.xy]	= float4(result, distance);
-	mirror_shared_out[id.xy]	= float4(result, now.a);
+	mirror_finished_out[id.xy]	= float4(result, now.a);
 }

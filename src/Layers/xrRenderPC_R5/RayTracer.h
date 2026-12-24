@@ -31,16 +31,20 @@ public:
 	// u16(-1), needs its shadow map.
 	void					RenderLights		(const xr_vector<light*>& lights);
 
-	// The light that comes from the sky and from what the sun and the lamps light, into $user$ray_bounce. Alpha 0: there is none.
+	// The light that comes from the sky and from what the sun and the lamps light, for Combine.
 	void					RenderBounce		();
 
-	// What is seen in the surfaces that shine, into $user$ray_mirror. Alpha tells how much of it to take.
+	// What is seen in the surfaces that shine, for Combine and, in $user$ray_mirror, for the water that DX11 draws.
 	void					RenderMirror		();
 
 	// The light that hangs in the air. It stays on HW12: a small picture for even frames and one for odd ones, if there is any in this one.
 	void					RenderAir			();
 	bool					HasAir				() const;
 	ID3D12Resource*			GetAir				(u32 frame) const	{ return m_air_history[frame % 2].Get(); }
+
+	// The light and the colours of the surfaces come together, and the fog, in rt_Generic_0 and 1, where the sky is already.
+	// False if it could not be done: then combine_1 of R4 has to do it.
+	bool					Combine				();
 
 	// The depth of the frame for the other parts of HW12, NULL if there is none.
 	ID3D12Resource*			GetDepth			();
@@ -72,9 +76,9 @@ private:
 	typedef CHW12::resources	resources;
 
 	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_LIGHT, PASS_LIGHT_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_FILTER_LIGHT,
-							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASS_AIR, PASS_AIR_GATHER, PASSES };
+							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASS_AIR, PASS_AIR_GATHER, PASS_COMBINE, PASSES };
 	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
-	enum					{ VIEWS = 7, BOUNCE_VIEWS = 20, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
+	enum					{ VIEWS = 7, BOUNCE_READ = 16, BOUNCE_WRITTEN = 12, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
 	enum					{ MAX_LAMPS = 32, MAX_MODELS = 256 };	// that the bounce and the mirrors know of
@@ -172,6 +176,7 @@ private:
 	ComPtr<ID3D12Resource>				m_history_distance[2];
 	ComPtr<ID3D12Resource>				m_seen;				// in the mirrors in this frame
 	ComPtr<ID3D12Resource>				m_mirror_history[2];
+	ComPtr<ID3D12Resource>				m_bounce;			// what comes out of all that
 	ComPtr<ID3D12Resource>				m_air;
 	ComPtr<ID3D12Resource>				m_air_history	[2];
 	u32									m_air_frame;		// Device.dwFrame of the last one
@@ -224,19 +229,26 @@ private:
 	ComPtr<ID3D12Resource>				m_water;
 	ComPtr<ID3D12Resource>				m_shadow;
 	ComPtr<ID3D12Resource>				m_lights;
-	ComPtr<ID3D12Resource>				m_bounce;
 	ComPtr<ID3D12Resource>				m_mirror;
+	ComPtr<ID3D12Resource>				m_albedo;
+	ComPtr<ID3D12Resource>				m_position;
+	ComPtr<ID3D12Resource>				m_light;				// rt_Accumulator
+	ComPtr<ID3D12Resource>				m_image;				// rt_Generic_0
+	ComPtr<ID3D12Resource>				m_bright;				// rt_Generic_1
 	ComPtr<ID3D11UnorderedAccessView>	m_depth11;
 	ComPtr<ID3D11UnorderedAccessView>	m_surface11;
 	ComPtr<ID3D11RenderTargetView>		m_water11;
 	ComPtr<ID3D11RenderTargetView>		m_shadow11;
-	ComPtr<ID3D11RenderTargetView>		m_bounce11;
 	ComPtr<ID3D11RenderTargetView>		m_mirror11;
+	ComPtr<ID3D11Texture2D>				m_albedo11;
+	ComPtr<ID3D11Texture2D>				m_position11;
+	ComPtr<ID3D11Texture2D>				m_light11;
+	ComPtr<ID3D11Texture2D>				m_image11;
+	ComPtr<ID3D11Texture2D>				m_bright11;
 	ComPtr<ID3D11ComputeShader>			m_copy_surfaces;
 	ComPtr<ID3D11Buffer>				m_copy_params;
 	ref_texture							m_shadow_texture;
 	ref_texture							m_lights_texture;
-	ref_texture							m_bounce_texture;
 	ref_texture							m_mirror_texture;
 	u32									m_width;
 	u32									m_height;

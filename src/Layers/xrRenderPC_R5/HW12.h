@@ -26,7 +26,7 @@ public:
 	typedef xr_vector<ComPtr<ID3D12Resource> >	resources;
 
 	enum					{ FRAMES = 3 };		// that the GPU may be busy with
-	enum ETime				{ TIME_SCENE, TIME_SUN, TIME_LIGHTS, TIME_BOUNCE, TIME_MIRROR, TIME_AIR, TIME_POST, TIMES };
+	enum ETime				{ TIME_SCENE, TIME_SUN, TIME_LIGHTS, TIME_BOUNCE, TIME_MIRROR, TIME_AIR, TIME_COMBINE, TIME_POST, TIMES };
 
 							CHW12				();
 
