@@ -76,7 +76,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float3 around	= get_way(normalize(p - l.position));		// on the side of the lamp that looks here
 		const float3 to		= l.position + around * (l.pattern == NO_PATTERN ? l.right.x : source_size) - p;
 		const float far		= length(to);
-		if (far > HOUSING && trace(origin, to / far, far - HOUSING, REST | GRASS) > 0)
+		if (far > HOUSING && is_hidden(origin, to / far, far - HOUSING, REST | GRASS))
 			continue;
 		const float3 path	= l.position - p;
 		const float4 light	= get_lamp_light(l, path, dot(path, path), normal, look, material);

@@ -63,13 +63,8 @@ struct place
 // False if the ray leaves the level. The colour is as blurred as the level of its texture says.
 bool find(float3 origin, float3 way, float level, out place found)
 {
-	RayDesc ray;
-	ray.Origin		= origin;
-	ray.Direction	= way;
-	ray.TMin		= 0.001;
-	ray.TMax		= FAR;
 	RayQuery<RAY_FLAG_NONE> query;
-	query.TraceRayInline(scene, RAY_FLAG_NONE, REST, ray);
+	query.TraceRayInline(scene, RAY_FLAG_NONE, REST, get_ray(origin, way, FAR));
 	while (query.Proceed())
 		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
 			query.CommitNonOpaqueTriangleHit();
@@ -95,11 +90,6 @@ bool find(float3 origin, float3 way, float level, out place found)
 	}
 	found.position	+= found.normal * 0.01;
 	return true;
-}
-
-bool is_hidden(float3 origin, float3 way, float length)
-{
-	return trace(origin, way, length) > 0;
 }
 
 // How much of the light goes on in this direction, 1 would be the same to all sides: haze throws most of it forward.

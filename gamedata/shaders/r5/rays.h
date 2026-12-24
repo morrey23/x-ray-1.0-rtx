@@ -155,17 +155,32 @@ bool is_hole(uint mesh, uint triangle_index, float2 place)
 	return alphas[NonUniformResourceIndex(s.texture)].SampleLevel(linear_wrap, get_uv(s, triangle_index, place), 0) < 200.0 / 255.0;
 }
 
-// The way to what the ray hits first, 0 if nothing is there.
-float trace(float3 origin, float3 direction, float length, uint what = REST)
+RayDesc get_ray(float3 origin, float3 direction, float length)
 {
 	RayDesc ray;
 	ray.Origin		= origin;
 	ray.Direction	= direction;
 	ray.TMin		= 0.001;
 	ray.TMax		= length;
+	return ray;
+}
 
+// Whether anything at all stands in the way: that is found sooner than what stands there first.
+bool is_hidden(float3 origin, float3 direction, float length, uint what = REST)
+{
+	RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> query;
+	query.TraceRayInline(scene, RAY_FLAG_NONE, what, get_ray(origin, direction, length));
+	while (query.Proceed())
+		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
+			query.CommitNonOpaqueTriangleHit();
+	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
+}
+
+// The way to what the ray hits first, 0 if nothing is there.
+float trace(float3 origin, float3 direction, float length, uint what = REST)
+{
 	RayQuery<RAY_FLAG_NONE> query;
-	query.TraceRayInline(scene, RAY_FLAG_NONE, what, ray);
+	query.TraceRayInline(scene, RAY_FLAG_NONE, what, get_ray(origin, direction, length));
 	while (query.Proceed())
 		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
 			query.CommitNonOpaqueTriangleHit();
