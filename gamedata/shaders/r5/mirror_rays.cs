@@ -90,7 +90,7 @@ float3 get_flames(float3 origin, float3 way, float reach)
 		if (radius > 0.12)	// flames stand higher than they are wide
 			away.y	*= 0.5;
 		const float3 tint	= l.color / max(max(l.color.r, l.color.g), max(l.color.b, 0.001));
-		light	+= tint * tint * smoothstep(1, 0.2, length(away)) * clamp(0.5 / radius, 1, BRIGHTEST);
+		light	+= tint * smoothstep(1, 0.2, length(away)) * clamp(0.5 / radius, 1, BRIGHTEST);
 	}
 	return light;
 }
@@ -146,7 +146,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		share		= 1 + puddle;
 	}
 	const float wet		= puddle > 0 ? 0 : get_wet(s);
-	const float film	= get_film(wet, s.rough);
+	const float film	= get_film(wet, albedo[id.xy].a);
 	if (wet > 0)
 	{
 		// a film of water lies over the grain

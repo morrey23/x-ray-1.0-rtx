@@ -2,7 +2,6 @@
 // no grain. Then one ray asks for one of them, the more it brings, the more often, whether it is hidden: so comes the share of the
 // sum that is really there. lamp_gather and lamp_filter calm it.
 #include "r5\found.h"
-#include "r5\surface.h"
 
 static const float	HOUSING	= 0.1;	// what is nearer to the lamp than this casts no shadow, as with its shadow map: SMAP_near_plane
 static const uint	RAYS_NEW	= 4;	// where nothing is known yet
@@ -35,13 +34,9 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 p			= get_position(id.xy, size);
 	const float3 flat		= get_normal(p, id.xy, size);
 	const float3 look		= normalize(p - eye);
-	const float4 surface	= surface_in[id.xy];
-	const float3 normal		= normalize(surface.xyz);
+	const float3 normal		= normalize(surface_in[id.xy].xyz);
 	float hemi;
-	uint kind;
-	unpack(position_in[id.xy].w, hemi, kind);
-	stuff s					= get_stuff(kind, albedo[id.xy]);
-	s.rough					= surface.w % 2;	// without the mark of what is polished
+	stuff s					= get_stuff(id.xy, hemi);
 	s.rough					= lerp(s.rough, min(s.rough, 0.5), wetness * saturate(hemi * 2));		// the rain falls where the sky shines
 	seed					= uint3(id.xy, frame);
 

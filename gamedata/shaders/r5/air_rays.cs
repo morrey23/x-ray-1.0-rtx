@@ -5,6 +5,7 @@
 
 static const uint	SUN_STEPS	= 4;
 static const uint	LAMP_STEPS	= 2;
+static const uint	MORE		= 4;	// times as many where nothing is known yet: at the edge of a turning eye they would hang there as spots
 static const float	LAMPS		= 0.55;	// the eye is used to the dark where they shine, they would drown all in their fog
 static const float	OUTSIDE		= 0.3;	// of all this, under the open sky
 static const float	GLARE		= 0.5;	// no more of it comes into the picture, however near a lamp shines into the eye: a few places on the way could not tell it calmly
@@ -119,20 +120,23 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float start	= frac(get_noise(id.xy) + frame % 64 * 0.61803399);
 	const float dust	= is_hidden(eye + way * far * start, float3(0, 1, 0), 30) ? ROOM : 1;
 
-	float3 light		= 0;
-	for (uint i = 0; i < SUN_STEPS && any(sun_color > 0); ++i)
+	float3 before, light = 0;
+	const uint times	= recall_air(way, far, before) ? 1 : MORE;
+	const uint sun_steps	= SUN_STEPS * times;
+	for (uint i = 0; i < sun_steps && any(sun_color > 0); ++i)
 	{
-		const float t		= far * (i + start) / SUN_STEPS;
+		const float t		= far * (i + start) / sun_steps;
 		const float3 at		= eye + way * t;
 		if (!is_hidden(at, to_sun, FAR))
 			light	+= get_bright(sun_color) * get_phase(dot(way, to_sun)) * get_haze(at, dust) * exp(-haze * dust * t) * get_sunshine(at);	// what is left of it comes to the eye
 	}
-	light	*= far / SUN_STEPS * (dust > 1 ? 1 : OUTSIDE);
-	for (uint k = 0; k < LAMP_STEPS; ++k)
+	light	*= far / sun_steps * (dust > 1 ? 1 : OUTSIDE);
+	const uint lamp_steps	= LAMP_STEPS * times;
+	for (uint k = 0; k < lamp_steps; ++k)
 	{
 		const float3 lamps_light	= get_lamps_on_way(way, far, dust) * LAMPS * (dust > 1 ? 1 : OUTSIDE);
 		const float seen	= dot(lamps_light, 0.3333) * 0.25 * pow(exposure[uint2(0, 0)], 2);
-		light	+= lamps_light / (1 + seen / GLARE) / LAMP_STEPS;
+		light	+= lamps_light / (1 + seen / GLARE) / lamp_steps;
 	}
 	air_out[id.xy]	= float4(light * 0.25, far);
 }

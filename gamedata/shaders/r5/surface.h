@@ -19,12 +19,14 @@ stuff get_stuff(uint kind, float4 color)
 		: kind <= LEAVES ? float2(0.8, 0.45) : kind <= WEAPON ? float2(0.5, 0.2) : kind <= METAL ? float2(0.7, 0.2) : float2(0.7, 0.05);
 	const float high	= max(color.r, max(color.g, color.b));
 	const float low		= min(color.r, min(color.g, color.b));
+	// the lens of a sight or of binoculars lies on the texture of the whole thing: nothing else there is dark and shines so much
+	const float lens	= kind > LEAVES && kind <= WEAPON ? smoothstep(0.25, 0.4, color.a) * (1 - smoothstep(0.35, 0.6, high)) : 0;
 	// bare metal is grey: what has a colour on it is paint, rust or wood
-	const float bare	= kind > LEAVES && kind <= METAL ? 1 - smoothstep(0.1, 0.4, (high - low) / max(high, 0.02)) : 0;
+	const float bare	= kind > LEAVES && kind <= METAL ? (1 - smoothstep(0.1, 0.4, (high - low) / max(high, 0.02))) * (1 - lens) : 0;
 	stuff s;
-	s.color		= color.rgb * lerp(1, 0.7, bare);
-	s.front		= lerp(kind == POLISHED ? 0.12 : 0.04, min(color.rgb * color.rgb * 2 + 0.06, 0.9), bare);	// a glaze gets more than it has: the lamps are not as bright here as real ones are
-	s.rough		= lerp(rough.x, rough.y, saturate(color.a * 3));
+	s.color		= color.rgb * lerp(1, 0.7, bare) * lerp(1, 0.4, lens);
+	s.front		= lerp(lerp(0.04, 0.12, kind == POLISHED ? 1 : lens), min(color.rgb * color.rgb * 2 + 0.06, 0.9), bare);	// a glaze gets more than it has: the lamps are not as bright here as real ones are
+	s.rough		= lerp(lerp(rough.x, rough.y, saturate(color.a * 3)), 0.05, lens);
 	s.falloff	= kind <= CLOTH ? 0.75 : kind <= STONE ? 0.8 : kind <= LEAVES ? 0.9 : 1;
 	return s;
 }
