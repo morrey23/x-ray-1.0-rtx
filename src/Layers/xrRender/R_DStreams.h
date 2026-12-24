@@ -12,6 +12,9 @@ class  ECORE_API _VertexStream
 {
 private :
 	ID3DVertexBuffer*		pVB;
+#ifdef USE_DXR
+	xr_vector<BYTE>				m_memory;		// instead of a buffer: some still write here what nobody draws
+#endif
 	u32							mSize;			// size in bytes
 	u32							mPosition;		// position in bytes
 	u32							mDiscardID;		// ID of discard - usually for caching
@@ -44,6 +47,9 @@ class  ECORE_API _IndexStream
 {
 private :
 	ID3DIndexBuffer*		pIB;
+#ifdef USE_DXR
+	xr_vector<BYTE>				m_memory;		// as above
+#endif
 	u32							mSize;		// real size (usually mCount, aligned on 512b boundary)
 	u32							mPosition;
 	u32							mDiscardID;
@@ -52,6 +58,9 @@ public:
 private:
 	void						_clear	()
 	{
+#ifdef USE_DXR
+		m_memory.clear_and_free	();
+#endif
 		pIB			= NULL;
 		mSize		= 0;
 		mPosition	= 0;

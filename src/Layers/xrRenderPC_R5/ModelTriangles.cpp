@@ -11,7 +11,7 @@ bool SModelTriangles::Find(const dxRender_Visual* visual)
 	if (!skeleton || !usual || !usual->vCount || skeleton->RenderMode == CSkeletonX::RM_SKINNING_SOFT)
 		return			false;
 
-	key					= usual->p_rm_Vertices;
+	key					= usual->vb;
 	corner_count		= usual->vCount;
 	is_rigid			= skeleton->RenderMode == CSkeletonX::RM_SINGLE;
 	bone_count			= is_rigid ? 1 : skeleton->RMS_bonecount;

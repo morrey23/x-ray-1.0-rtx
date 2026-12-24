@@ -9,7 +9,7 @@ struct SLevelTriangles
 	// False if it has none of its own there.
 	bool					Find				(const dxRender_Visual* visual);
 
-	u32						vb;				// of RImplementation.nVB and nIB
+	u32						vb;				// numbers of the buffers, as level.geom has them
 	u32						ib;
 	u32						first_vertex;
 	u32						vertex_count;

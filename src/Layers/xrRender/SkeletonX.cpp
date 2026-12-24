@@ -168,7 +168,11 @@ void CSkeletonX::_Load	(const char* N, IReader *data, u32& dwVertCount)
 			
 	//u16			hw_bones_cnt		= u16((HW.Caps.geometry.dwRegisters-22)/3);
 	//	Igor: some shaders in r1 need more free constant registers
+#ifdef USE_DXR
+	u16			hw_bones_cnt		= 255;		// HW12 has them in a buffer, their numbers are bytes: SModelTriangles::SCorner
+#else
 	u16			hw_bones_cnt		= u16((HW.Caps.geometry.dwRegisters-22-3)/3);
+#endif
 
 
 	u16			sw_bones_cnt		= 0;

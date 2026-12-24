@@ -262,6 +262,20 @@ IC void CBackend::Compute(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT T
 	HW.pContext->Dispatch(ThreadGroupCountX,ThreadGroupCountY,ThreadGroupCountZ);
 }
 
+#ifdef USE_DXR
+// There is nothing to draw with: no buffers, no layouts. HW12 draws, it takes over what the game shows before that comes here.
+IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC)
+{
+}
+
+IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 startV, u32 PC)
+{
+}
+
+IC void CBackend::set_Geometry(SGeometry* _geom)
+{
+}
+#else
 IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC)
 {
 	//VERIFY(vs);
@@ -347,6 +361,7 @@ IC void CBackend::set_Geometry(SGeometry* _geom)
 	set_Vertices		(_geom->vb, _geom->vb_stride);
 	set_Indices			(_geom->ib);
 }
+#endif
 
 IC void	CBackend::set_Scissor(Irect*	R)
 {
@@ -428,6 +443,7 @@ ICF void CBackend::set_CullMode(u32 _mode)
 	//if (cull_mode		!= _mode)		{ cull_mode = _mode;			CHK_DX(HW.pDevice->SetRenderState	( D3DRS_CULLMODE,			_mode				)); }
 }
 
+#ifndef USE_DXR
 IC void CBackend::ApplyVertexLayout()
 {
 	VERIFY(vs);
@@ -460,6 +476,7 @@ IC void CBackend::ApplyVertexLayout()
 		HW.pContext->IASetInputLayout(m_pInputLayout);
 	}	
 }
+#endif
 
 ICF void CBackend::set_VS(ref_vs& _vs)
 {

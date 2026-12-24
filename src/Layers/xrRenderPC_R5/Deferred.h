@@ -20,9 +20,12 @@ public:
 	void					Destroy				();
 	void					Reset				();		// before the size of the scene changes
 
-	// The geometry of a level as its file has it, in the order of RImplementation.nVB and nIB.
+	// The geometry of a level as its file has it, and in that order.
 	void					AddVertices			(const void* data, u32 size);
 	void					AddIndices			(const void* data, u32 size);
+	// The rays build their scene of it. NULL if it could not be loaded.
+	ID3D12Resource*			GetVertices			(u32 vb) const	{ return m_vertices[vb].Get(); }
+	ID3D12Resource*			GetIndices			(u32 ib) const	{ return m_indices[ib].Get(); }
 	// The meshes of RImplementation.Visuals with all their textures.
 	void					Load				();
 	void					Unload				();
@@ -113,7 +116,6 @@ private:
 	// A mesh of a model, one for all of its copies in the level.
 	struct SModel
 	{
-		ComPtr<ID3DVertexBuffer>	key;		// held, or another mesh could get its address
 		ComPtr<ID3D12Resource>	vertices;
 		ComPtr<ID3D12Resource>	indices;		// NULL if it could not be loaded
 	};
@@ -220,7 +222,7 @@ private:
 	xr_map<shared_str, Fvector2>		m_heights;
 	u64									m_loading;		// bytes that wait for the GPU to take them over
 	xr_map<const dxRender_Visual*, SMesh>	m_meshes;
-	xr_map<ID3DVertexBuffer*, SModel>	m_models;
+	xr_map<u32, SModel>					m_models;		// by SModelTriangles::key
 	xr_map<const ShaderElement*, SElement>	m_elements;
 	xr_vector<SBatch>					m_batches;		// of this frame
 	xr_vector<SBody>					m_bodies;		// of this frame

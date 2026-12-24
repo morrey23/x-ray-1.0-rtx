@@ -46,6 +46,7 @@ void CDetailManager::hw_Load_Geom()
 	clamp			(hw_BatchSize,(u32)0,(u32)64);
 	Msg				("* [DETAILS] VertexConsts(%d), Batch(%d)",u32(HW.Caps.geometry.dwRegisters),hw_BatchSize);
 
+#ifndef USE_DXR		// CDeferred::LoadGrass
 	// Pre-process objects
 	u32			dwVerts		= 0;
 	u32			dwIndices	= 0;
@@ -115,6 +116,7 @@ void CDetailManager::hw_Load_Geom()
 
 	// Declare geometry
 	hw_Geom.create		(dwDecl, hw_VB, hw_IB);
+#endif
 }
 
 void CDetailManager::hw_Unload()

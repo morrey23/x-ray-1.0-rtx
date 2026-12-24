@@ -37,7 +37,9 @@ void FTreeVisual::Load		(const char* N, IReader *data, u32 dwFlags)
 {
 	dxRender_Visual::Load		(N,data,dwFlags);
 
+#ifndef USE_DXR
 	D3DVERTEXELEMENT9*	vFormat	= NULL;
+#endif
 
 	// read vertices
 	R_ASSERT			(data->find_chunk(OGF_GCONTAINER));
@@ -46,12 +48,16 @@ void FTreeVisual::Load		(const char* N, IReader *data, u32 dwFlags)
 		u32 ID				= data->r_u32				();
 		vBase				= data->r_u32				();
 		vCount				= data->r_u32				();
+#ifdef USE_DXR
+		vb					= ID;
+#else
 		vFormat				= RImplementation.getVB_Format	(ID);
 		
 		VERIFY				(NULL==p_rm_Vertices);
 
 		p_rm_Vertices		= RImplementation.getVB			(ID);
 		p_rm_Vertices->AddRef();
+#endif
 
 		// indices
 		dwPrimitives		= 0;
@@ -60,9 +66,13 @@ void FTreeVisual::Load		(const char* N, IReader *data, u32 dwFlags)
 		iCount				= data->r_u32				();
 		dwPrimitives		= iCount/3;
 		
+#ifdef USE_DXR
+		ib					= ID;
+#else
 		VERIFY				(NULL==p_rm_Indices);
 		p_rm_Indices			= RImplementation.getIB		(ID);
 		p_rm_Indices->AddRef	();
+#endif
 	}
 
 	// load tree-def
@@ -74,8 +84,10 @@ void FTreeVisual::Load		(const char* N, IReader *data, u32 dwFlags)
 		//Msg				("hemi[%f / %f], sun[%f / %f]",c_scale.hemi,c_bias.hemi,c_scale.sun,c_bias.sun);
 	}
 
+#ifndef USE_DXR
 	// Geom
 	rm_geom.create			(vFormat,p_rm_Vertices,p_rm_Indices);
+#endif
 
 	// Get constants
 	m_xform				= "m_xform";
@@ -202,12 +214,16 @@ void	FTreeVisual::Copy	(dxRender_Visual *pSrc)
 
 	PCOPY(rm_geom);
 
+#ifdef USE_DXR
+	PCOPY(vb);
+	PCOPY(ib);
+#else
 	PCOPY(p_rm_Vertices);	if (p_rm_Vertices) p_rm_Vertices->AddRef();
+	PCOPY(p_rm_Indices);	if (p_rm_Indices) p_rm_Indices->AddRef();
+#endif
 
 	PCOPY(vBase);
 	PCOPY(vCount);
-
-	PCOPY(p_rm_Indices);	if (p_rm_Indices) p_rm_Indices->AddRef();
 
 	PCOPY(iBase);
 	PCOPY(iCount);

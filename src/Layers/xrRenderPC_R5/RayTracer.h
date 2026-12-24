@@ -110,11 +110,6 @@ private:
 	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.h: they have no line among the surfaces
 	enum					{ AIR = 4 };			// pixels of the frame along a side of one of the air
 
-	struct SBuffer
-	{
-		ComPtr<ID3D12Resource>	resource;
-		xr_vector<u8>			copy;
-	};
 	// What a mesh of the level is made of, and if it has holes, what tells them. As in rays.h.
 	struct SSurface
 	{
@@ -171,7 +166,6 @@ private:
 	// A mesh of a model, one for all of its copies in the level.
 	struct SModel
 	{
-		ComPtr<ID3DVertexBuffer>	key;		// held, or another mesh could get its address
 		ComPtr<ID3D12Resource>	vertices;
 		ComPtr<ID3D12Resource>	indices;
 		ComPtr<ID3D12Resource>	structure;		// only if it hangs on a single bone and never bends
@@ -193,7 +187,6 @@ private:
 	bool					CreateTargets		();
 	bool					CreateSurfaces		();
 	void					CreateViews			();
-	bool					AddBuffer			(xr_vector<SBuffer>& buffers, const void* data, u32 size);
 	bool					GetMesh				(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
 	bool					GetMesh				(const CDetail& grass, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
 	u32						GetColor			(const dxRender_Visual* visual, resources& temporary);
@@ -257,8 +250,8 @@ private:
 	Fvector								m_history_eye;
 
 	// the scene
-	xr_vector<SBuffer>					m_vertices;				// of level.geom, only until Load
-	xr_vector<SBuffer>					m_indices;
+	xr_vector<xr_vector<u8> >			m_vertices;				// of level.geom, only until Load; for the GPU CDeferred has them
+	xr_vector<xr_vector<u8> >			m_indices;
 	resources							m_structures;			// the solid level, the level with holes, every kind of tree
 	xr_vector<D3D12_RAYTRACING_INSTANCE_DESC>	m_instances;	// where they stand, and after them the models of the frame
 	u32									m_static_instances;
@@ -279,7 +272,7 @@ private:
 	xr_vector<Fvector>					m_horizons;				// what they look like on the average just over it
 
 	// the models
-	xr_map<ID3DVertexBuffer*, SModel>	m_models;
+	xr_map<u32, SModel>					m_models;				// by SModelTriangles::key
 	ComPtr<ID3D12RootSignature>			m_skinning_root;
 	ComPtr<ID3D12PipelineState>			m_skinning;
 	ComPtr<ID3D12Resource>				m_bent_vertices;

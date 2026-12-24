@@ -522,14 +522,15 @@ bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
 	const SLook&		look		= GetLook(element);
 	if (look.pass != PASS_MODEL && look.pass != PASS_MODEL_HOLES)
 		return			false;
-	SModel&				model		= m_models[triangles.key];
-	if (!model.key) {
-		model.key		= triangles.key;
+	xr_map<u32, SModel>::iterator	known	= m_models.find(triangles.key);
+	if (known == m_models.end()) {
+		known			= m_models.insert(std::make_pair(triangles.key, SModel())).first;
 		HW12.BeginPass	();
-		if (!LoadModel(triangles, model))
-			model.indices.Reset	();
+		if (!LoadModel(triangles, known->second))
+			known->second.indices.Reset	();
 		HW12.EndPass	();
 	}
+	const SModel&		model		= known->second;
 	if (!model.indices)
 		return			false;
 

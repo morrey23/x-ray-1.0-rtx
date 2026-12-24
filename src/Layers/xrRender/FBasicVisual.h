@@ -19,18 +19,32 @@ struct					IRender_Mesh
 	ref_geom					rm_geom;
 
 	// verts
+#ifdef USE_DXR
+	enum : u32					{ FIRST_MODEL = 1u << 31 };
+	u32							vb;				// number of its buffer in level.geom; from FIRST_MODEL on one that a model shares with all of its copies
+#else
 	ID3DVertexBuffer*		p_rm_Vertices;
+#endif
 	u32							vBase;
 	u32							vCount;
 
 	// indices
+#ifdef USE_DXR
+	u32							ib;				// number of its buffer in level.geom
+#else
 	ID3DIndexBuffer*		p_rm_Indices;
+#endif
 	u32							iBase;
 	u32							iCount;
 	u32							dwPrimitives;
 
+#ifdef USE_DXR
+	IRender_Mesh				()				{ vb=u32(-1); ib=u32(-1);								}
+	virtual ~IRender_Mesh		()				{}
+#else
 	IRender_Mesh				()				{ p_rm_Vertices=0; p_rm_Indices=0;						}
 	virtual ~IRender_Mesh		();
+#endif
 private:
 	IRender_Mesh				(const IRender_Mesh& other);
 	void	operator=			( const IRender_Mesh& other);
