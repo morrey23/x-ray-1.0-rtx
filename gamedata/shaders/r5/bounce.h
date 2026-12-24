@@ -59,7 +59,7 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float		cloud_shade;	// how much of the sun a cloud takes away
 	float2		clouds_way;		// how far the wind has taken them, along x and z
 	float		cloud_cover;	// share of the sky that they hide
-	float		unused;
+	uint		has_motion;
 	float3		horizon;		// what the sky looks like there, on the average of all sides
 	float		is_lightning;	// 1 while it burns
 	float3		to_lightning;
@@ -99,6 +99,7 @@ Texture2D<float4>		way_b				: register(t31);
 Texture2D<float4>		way_history			: register(t32);
 Texture2D<float>		ground_in			: register(t33);	// flood.cs: how high the land lies around the eye,
 Texture2D<float>		flood_in			: register(t34);	// and the water after a long rain
+Texture2D<float4>		motion				: register(t35);	// deferred.ps
 RWTexture2D<float4>		bounce_a_out		: register(u4);
 RWTexture2D<float4>		bounce_b_out		: register(u5);
 RWTexture2D<float4>		history_out			: register(u6);
@@ -280,14 +281,35 @@ float get_likeness(float3 way, float3 normal, bool rough, float thickness)
 	return saturate(1 - (rough ? length(way) / (0.8 + thickness * 2) : abs(dot(way, normal)) / thickness));
 }
 
-// Where the last frame had this place of the world, if it saw it at all: something else may have stood before it.
-bool was_seen(float3 p, float2 size, out int2 pixel)
+static const float		HUD			= 0.02;		// the weapon in the hands lies before this depth, CRender::rmNear
+
+// Where the last frame had what is in this pixel: on the screen, from 0 to 1, and how far from the eye. What moves by itself has told
+// it, deferred.ps, and around all the rest only the eye has moved. False if that was behind the eye.
+bool find_motion(int2 pixel, float3 p, float2 size, out float2 place, out float expected)
 {
+	const float4 told	= has_motion ? motion[pixel] : 0;
+	const float distance	= length(p - eye);
+	const bool in_hands	= depth[pixel] < HUD;
+	if (told.w > 0 && (in_hands || abs(distance - told.w) < told.w * 0.02 + 0.02))	// else something is drawn over it
+	{
+		place		= (pixel + 0.5) / size - told.xy;
+		expected	= in_hands ? distance : told.z;		// the hands have a projection of their own, p is not where they are
+		return true;
+	}
 	const float4 screen	= mul(m_previous, float4(p, 1));
-	const float2 place	= screen.xy / screen.w * float2(0.5, -0.5) + 0.5;
-	const float expected	= length(p - eye_previous);
+	place		= screen.xy / screen.w * float2(0.5, -0.5) + 0.5;
+	expected	= length(p - eye_previous);
+	return screen.w > 0;
+}
+
+// Which pixel of the last frame had it, if it saw it at all: something else may have stood before it.
+bool was_seen(int2 now, float3 p, float2 size, out int2 pixel)
+{
+	float2 place;
+	float expected;
+	const bool is_found	= find_motion(now, p, size, place, expected);
 	pixel	= int2(place * size);
-	return !is_fresh && screen.w > 0 && all(place >= 0) && all(place < 1) && abs(distance_previous[pixel] - expected) < expected * 0.02 + 0.03;
+	return !is_fresh && is_found && all(place >= 0) && all(place < 1) && abs(distance_previous[pixel] - expected) < expected * 0.02 + 0.03;
 }
 
 // What shines in this pixel: the water, if it is there, or the surface itself.

@@ -4,7 +4,6 @@
 
 static const float	REACH		= 0.8;	// metres, what is farther the light from around knows of already
 static const uint	NEAR_RAYS	= 1;		// the smoothing of the frame gathers sixteen of them
-static const float	HUD			= 0.02;	// the weapon in the hands lies before this depth, and no other frames help it: post_smooth.cs
 
 // How much more or less comes to the bumps than to the flat surface that the light was gathered for. The mean way of light that comes from
 // all sides alike is two thirds long and stands upright; the longer it is, the more the light comes from one side.

@@ -33,7 +33,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float3 spread	= sqrt(max(squares / count - mean * mean, 0)) + 0.02;
 
 		int2 pixel;
-		if (was_seen(p, size, pixel))
+		if (was_seen(id.xy, p, size, pixel))
 		{
 			// somebody has moved, or the lamp: the neighbours know better than the past
 			const float4 before	= lamp_history[pixel];

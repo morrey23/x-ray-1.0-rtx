@@ -101,7 +101,7 @@ private:
 	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_LAMPS, PASS_LAMPS_GATHER, PASS_LAMPS_FILTER,
 							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASS_AIR, PASS_AIR_GATHER, PASS_SMOKE, PASS_COMBINE, PASS_FLOOD_GROUND, PASS_FLOOD, PASS_SURFACES, PASSES };
 	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
-	enum					{ VIEWS = 6, BOUNCE_READ = 28, BOUNCE_WRITTEN = 23, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
+	enum					{ VIEWS = 6, BOUNCE_READ = 29, BOUNCE_WRITTEN = 23, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
 	enum					{ MAX_LAMPS = 128, MAX_MODELS = 256, MAX_PUFFS = 64 };	// that the bounce and the mirrors know of
@@ -283,6 +283,7 @@ private:
 	ComPtr<ID3D12Resource>				m_albedo;
 	ComPtr<ID3D12Resource>				m_position;
 	ComPtr<ID3D12Resource>				m_light;				// what shines by itself, or rt_Accumulator
+	ComPtr<ID3D12Resource>				m_motion;				// of CDeferred, NULL as long as it has drawn nothing
 	ComPtr<ID3D12Resource>				m_shared		[4];	// the four of DX11, NULL as long as nobody needs them
 
 	// shared with DX11
