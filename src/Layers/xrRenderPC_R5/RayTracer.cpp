@@ -862,7 +862,6 @@ void CRayTracer::Unload()
 	m_skies.clear		();
 	m_colors.clear		();
 	m_albedos.clear		();
-	m_hanging.clear		();
 	m_opacities.clear	();
 	m_color_indices.clear	();
 	m_sky_indices.clear	();
@@ -1526,21 +1525,13 @@ bool CRayTracer::IsFill(const light& lamp)
 
 bool CRayTracer::IsHanging(const light& lamp)
 {
-	const float			SWING		= 0.5f;		// metres
 	const float			A_WHILE		= 0.5f;		// seconds, the flash of a shot is over by then
-	SHanging&			hanging		= m_hanging.insert(std::make_pair(&lamp, SHanging())).first->second;
-	if (hanging.since == 0.f || hanging.position.distance_to(lamp.position) > SWING) {
-		hanging.position	= lamp.position;
-		hanging.since	= Device.fTimeGlobal;
-		hanging.is		= -1;
-	}
-	if (hanging.is < 0 && Device.fTimeGlobal > hanging.since + A_WHILE) {
-		CDB::COLLIDER	ray;
-		ray.ray_options	(CDB::OPT_ONLYFIRST);
-		ray.ray_query	(g_pGameLevel->ObjectSpace.GetStaticModel(), lamp.position, Fvector().set(0.f, 1.f, 0.f), 1.5f);
-		hanging.is		= ray.r_count() > 0;
-	}
-	return				hanging.is > 0;
+	if (lamp.flags.type != IRender_Light::POINT || Device.fTimeGlobal < lamp.time_start + A_WHILE)
+		return			false;
+	CDB::COLLIDER		ray;
+	ray.ray_options		(CDB::OPT_ONLYFIRST);
+	ray.ray_query		(g_pGameLevel->ObjectSpace.GetStaticModel(), lamp.position, Fvector().set(0.f, 1.f, 0.f), 1.5f);
+	return				ray.r_count() > 0;
 }
 
 void CRayTracer::GetLamps(SBounce& bounce)
@@ -1561,7 +1552,7 @@ void CRayTracer::GetLamps(SBounce& bounce)
 		bounce.lamps[i].cone		= -2.f;
 		bounce.lamps[i].pattern		= u32(-1);
 		bounce.lamps[i].right.set	(ps_r5_light_size, 0.f, 0.f);		// without a pattern it holds the radius
-		if (round && IsHanging(lamp)) {
+		if (IsHanging(lamp)) {
 			bounce.lamps[i].axis.set	(0.f, -1.f, 0.f);
 			bounce.lamps[i].cone		= 0.1f;
 			bounce.lamps[i].right.y		= 1.f;

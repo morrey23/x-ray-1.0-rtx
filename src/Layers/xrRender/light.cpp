@@ -38,6 +38,7 @@ light::light		(void)	: ISpatial(g_SpatialSpace)
 	vis.pending		= false;
 #ifdef USE_DXR
 	pattern			= "lights\\lights_spot01";
+	time_start		= 0.f;
 #endif
 }
 
@@ -95,6 +96,9 @@ void light::set_active		(bool a)
 	{
 		if (flags.bActive)					return;
 		flags.bActive						= true;
+#ifdef USE_DXR
+		time_start							= Device.fTimeGlobal;
+#endif
 		spatial_register					();
 		spatial_move						();
 		//Msg								("!!! L-register: %X",u32(this));

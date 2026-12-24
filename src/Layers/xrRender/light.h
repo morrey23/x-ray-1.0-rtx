@@ -50,6 +50,7 @@ public:
 	ref_shader		s_volumetric;
 #ifdef USE_DXR
 	shared_str		pattern;		// the texture that a spot throws
+	float			time_start;		// Device.fTimeGlobal when it was switched on
 #endif
 
 	ref_shader		s_spot_msaa[8];

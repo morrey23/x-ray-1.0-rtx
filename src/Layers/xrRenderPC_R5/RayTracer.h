@@ -73,7 +73,7 @@ public:
 	static const float		LAMP_DISTANCE;
 	typedef xr_vector<std::pair<float, light*> >	lamps;		// with how far away their light begins
 	const lamps&			GetLampsAround		();
-	// If it hangs still under a ceiling. The game knows nothing of its shade, there it shines to all sides.
+	// If it hangs under a ceiling. The game knows nothing of its shade, there it shines to all sides.
 	bool					IsHanging			(const light& lamp);
 	// One without a shadow that stands for light thrown back from the walls: it is weak, or hangs beside a real one.
 	bool					IsFill				(const light& lamp);
@@ -213,13 +213,6 @@ private:
 	ComPtr<ID3D12Resource>				m_history_distance[2];
 	ComPtr<ID3D12Resource>				m_ways			[2];	// from where the light of m_gathered comes
 	ComPtr<ID3D12Resource>				m_ways_history	[2];
-	struct SHanging
-	{
-		Fvector					position;
-		float					since;		// Device.fTimeGlobal that it is there
-		int						is;			// -1 if nobody has looked yet
-	};
-	xr_map<const light*, SHanging>		m_hanging;
 	ComPtr<ID3D12Resource>				m_seen;				// in the mirrors in this frame
 	ComPtr<ID3D12Resource>				m_mirror_history[2];
 	ComPtr<ID3D12Resource>				m_bounce;			// what comes out of all that
