@@ -32,6 +32,7 @@
 #include "ai/stalker/ai_stalker_space.h"
 #include "stalker_planner.h"
 #include "stalker_kill_wounded_planner.h"
+#include "stalker_search_planner.h"
 #include "stalker_movement_manager.h"
 
 using namespace StalkerSpace;
@@ -345,24 +346,23 @@ void CStalkerCombatPlanner::add_actions			()
 	add_effect				(action,eWorldPropertyEnemyDetoured,	true);
 	add_operator			(eWorldOperatorDetourEnemy,				action);
 
-	action					= xr_new<CStalkerActionSearchEnemy>		(m_object,"search_enemy");
-	add_condition			(action,eWorldPropertyCriticallyWounded,false);
-	add_condition			(action,eWorldPropertyDangerGrenade,	false);
-	add_condition			(action,eWorldPropertyUseSuddenness,	false);
-	add_condition			(action,eWorldPropertyReadyToKill,		true);
-	add_condition			(action,eWorldPropertySeeEnemy,			false);
-	add_condition			(action,eWorldPropertyInCover,			false);
-	add_condition			(action,eWorldPropertyLookedOut,		true);
-	add_condition			(action,eWorldPropertyPositionHolded,	true);
-	add_condition			(action,eWorldPropertyEnemyDetoured,	true);
-	add_condition			(action,eWorldPropertyPanic,			false);
-	add_condition			(action,eWorldPropertyEnemyWounded,		false);
-	add_condition			(action,eWorldPropertyPlayerOnThePath,	false);
-	add_condition           (action,eWorldPropertyShouldThrowGrenade, false);
-	add_condition			(action,eWorldPropertyInSmartCover,		false);
-	add_effect				(action,eWorldPropertyPureEnemy,		false);
-	add_operator			(eWorldOperatorSearchEnemy,				action);
-	action->set_inertia_time(120000);
+	CStalkerSearchPlanner	*search_planner = xr_new<CStalkerSearchPlanner>	(m_object,"search_enemy");
+	add_condition			(search_planner,eWorldPropertyCriticallyWounded,false);
+	add_condition			(search_planner,eWorldPropertyDangerGrenade,	false);
+	add_condition			(search_planner,eWorldPropertyUseSuddenness,	false);
+	add_condition			(search_planner,eWorldPropertyReadyToKill,		true);
+	add_condition			(search_planner,eWorldPropertySeeEnemy,			false);
+	add_condition			(search_planner,eWorldPropertyInCover,			false);
+	add_condition			(search_planner,eWorldPropertyLookedOut,		true);
+	add_condition			(search_planner,eWorldPropertyPositionHolded,	true);
+	add_condition			(search_planner,eWorldPropertyEnemyDetoured,	true);
+	add_condition			(search_planner,eWorldPropertyPanic,			false);
+	add_condition			(search_planner,eWorldPropertyEnemyWounded,		false);
+	add_condition			(search_planner,eWorldPropertyPlayerOnThePath,	false);
+	add_condition           (search_planner,eWorldPropertyShouldThrowGrenade, false);
+	add_condition			(search_planner,eWorldPropertyInSmartCover,	false);
+	add_effect				(search_planner,eWorldPropertyPureEnemy,		false);
+	add_operator			(eWorldOperatorSearchEnemy,				search_planner);
 
 	action					= xr_new<CStalkerActionKillEnemy>(m_object,"kill_if_not_visible");
 	add_condition			(action,eWorldPropertyCriticallyWounded,false);

@@ -11,6 +11,7 @@
 #include "ai_stalker.h"
 #include "../../cover_point.h"
 #include "../../cover_evaluators.h"
+#include "../../inventory_item.h"
 #include "../../ai_space.h"
 #include "../../cover_manager.h"
 #include "../../stalker_movement_restriction.h"
@@ -51,8 +52,40 @@ void CAI_Stalker::on_best_cover_changed				(const CCoverPoint *new_cover, const 
 		(*I)							(new_cover,old_cover);
 }
 
+void CAI_Stalker::compute_enemy_distances			(float &minimum_enemy_distance, float &maximum_enemy_distance)
+{
+	minimum_enemy_distance				= MIN_SUITABLE_ENEMY_DISTANCE;
+	maximum_enemy_distance				= 170.f;
+
+	if (!best_weapon())
+		return;
+
+	// a cover farther than the maximum is taken only if it is on the way to the enemy, nearer than the minimum - on the way from him
+	switch (best_weapon()->object().ef_weapon_type()) {
+		// pistols
+		case 5 : {
+			maximum_enemy_distance		= 20.f;
+			break;
+		}
+		// shotguns
+		case 9 : {
+			maximum_enemy_distance		= 10.f;
+			break;
+		}
+		// sniper rifles
+		case 11 :
+		case 12 : {
+			minimum_enemy_distance		= 25.f;
+			break;
+		}
+	}
+}
+
 const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cover_from)
 {
+	float								minimum_enemy_distance, maximum_enemy_distance;
+	compute_enemy_distances				(minimum_enemy_distance,maximum_enemy_distance);
+
 #ifdef _DEBUG
 //	Msg									("* [%6d][%s] search for new cover performed",Device.dwTimeGlobal,*cName());
 #endif
@@ -62,7 +95,7 @@ const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cov
 #ifdef _DEBUG
 	++g_near_cover_search_count;
 #endif
-	m_ce_best->setup					(position_to_cover_from,MIN_SUITABLE_ENEMY_DISTANCE,170.f,MIN_SUITABLE_ENEMY_DISTANCE);
+	m_ce_best->setup					(position_to_cover_from,minimum_enemy_distance,maximum_enemy_distance,minimum_enemy_distance);
 	const CCoverPoint					*point = ai().cover_manager().best_cover(Position(),10.f,*m_ce_best,CStalkerMovementRestrictor(this,true));
 	if (point)
 		return							(point);
@@ -70,7 +103,9 @@ const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cov
 #ifdef _DEBUG
 	++g_far_cover_search_count;
 #endif
-	m_ce_best->setup					(position_to_cover_from,10.f,170.f,10.f);
+	// a long run is worth a cover ten metres off, or half of what the weapon needs
+	minimum_enemy_distance				= _min(_max(minimum_enemy_distance,10.f),.5f*maximum_enemy_distance);
+	m_ce_best->setup					(position_to_cover_from,minimum_enemy_distance,maximum_enemy_distance,minimum_enemy_distance);
 	point								= ai().cover_manager().best_cover(Position(),30.f,*m_ce_best,CStalkerMovementRestrictor(this,true));
 	return								(point);
 }
@@ -215,7 +250,9 @@ void CAI_Stalker::update_best_cover_actuality		(const Fvector &position_to_cover
 #ifdef _DEBUG
 	++g_advance_search_count;
 #endif
-	m_ce_best->setup					(position_to_cover_from,MIN_SUITABLE_ENEMY_DISTANCE,170.f,MIN_SUITABLE_ENEMY_DISTANCE);
+	float								minimum_enemy_distance, maximum_enemy_distance;
+	compute_enemy_distances				(minimum_enemy_distance,maximum_enemy_distance);
+	m_ce_best->setup					(position_to_cover_from,minimum_enemy_distance,maximum_enemy_distance,minimum_enemy_distance);
 	m_best_cover						= ai().cover_manager().best_cover(Position(),10.f,*m_ce_best,CStalkerMovementRestrictor(this,true));
 }
 
