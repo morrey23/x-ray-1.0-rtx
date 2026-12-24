@@ -1112,10 +1112,24 @@ void CRenderTarget::increment_light_marker()
 		reset_light_marker(true);
 }
 
+bool CRenderTarget::need_to_render_volumetric_lights()
+{
+#ifdef USE_DXR
+	// the rays light the air themselves
+	if (RImplementation.Rays.IsAirEnabled())
+		return false;
+#endif
+	return RImplementation.o.advancedpp && ps_r2_ls_flags.is(R2FLAG_VOLUMETRIC_LIGHTS);
+}
+
 bool CRenderTarget::need_to_render_sunshafts()
 {
 	if ( ! (RImplementation.o.advancedpp && ps_r_sun_shafts) )
 		return false;
+#ifdef USE_DXR
+	if (RImplementation.Rays.IsAirEnabled())
+		return false;
+#endif
 
 	{
 		CEnvDescriptor&	E = *g_pGamePersistent->Environment().CurrentEnv;

@@ -1359,7 +1359,7 @@ void CRayTracer::GetLamps(SBounce& bounce) const
 		const bool		part		= lamp.flags.type == IRender_Light::OMNIPART;
 		bounce.lamps[i].position	= lamp.position;
 		bounce.lamps[i].range		= lamp.range;
-		bounce.lamps[i].color.set	(lamp.color.r, lamp.color.g, lamp.color.b);
+		bounce.lamps[i].color.set	(lamp.color.r, lamp.color.g, lamp.color.b).mul(clampr((distance - found[i].first) / 10.f, 0.f, 1.f));	// comes up slowly from afar
 		bounce.lamps[i].cone		= part ? -2.f : _cos(lamp.cone * 0.5f);
 		bounce.lamps[i].axis.set	(lamp.direction).normalize();
 	}
@@ -1542,7 +1542,7 @@ bool CRayTracer::FillBounce()
 	bounce.rain			= _min(env.rain_density * 3.f, 1.f);
 	bounce.wind.set		(environment.eff_Wind->GetDirection().x, environment.eff_Wind->GetDirection().z, environment.wind_strength_factor, 0.f);
 	bounce.wetness		= environment.eff_Rain->GetWetness();
-	bounce.haze			= ps_r5_air_haze / _max(env.fog_far, 10.f);	// where the fog of the weather is near, the air is thick
+	bounce.haze			= 1.5f * ps_r5_air_haze / _max(env.fog_far, 10.f);	// where the fog of the weather is near, the air is thick
 	for (u32 i = 0; i < MAX_MODELS && i < m_rigid_albedos.size() + m_bent_albedos.size(); ++i) {
 		const Fvector&	albedo		= i < m_rigid_albedos.size() ? m_rigid_albedos[i] : m_bent_albedos[i - m_rigid_albedos.size()];
 		bounce.models[i].set	(albedo.x, albedo.y, albedo.z, 1.f);

@@ -8,8 +8,8 @@ static const float	LAMPS	= 5;	// near a lamp the haze is seen better than the on
 // How much of the light goes on in this direction, 1 would be the same to all sides: haze throws most of it forward.
 float get_phase(float cosine)
 {
-	const float g	= 0.6;
-	return lerp(1, (1 - g * g) / pow(max(1 + g * g - 2 * g * cosine, 0.01), 1.5), 0.7);
+	const float g	= 0.5;
+	return lerp(1, (1 - g * g) / pow(max(1 + g * g - 2 * g * cosine, 0.01), 1.5), 0.65);
 }
 
 [RootSignature(ROOT)]

@@ -274,6 +274,7 @@ public:
 	void						mark_msaa_edges();
 
 	bool						need_to_render_sunshafts();
+	bool						need_to_render_volumetric_lights();
 	bool						use_minmax_sm_this_frame();
 
 	BOOL						enable_scissor			(light* L);		// true if intersects near plane

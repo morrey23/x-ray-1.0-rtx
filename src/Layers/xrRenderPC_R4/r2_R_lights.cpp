@@ -32,7 +32,7 @@ void	CRender::render_lights	(light_Package& LP)
 	// The rays bring the shadows of these, they need no shadow map. Only the light in the air is still made from it.
 	xr_vector<light*>	L_rays;
 	{
-		const bool			volumetric		= RImplementation.o.advancedpp && ps_r2_ls_flags.is(R2FLAG_VOLUMETRIC_LIGHTS);
+		const bool			volumetric		= Target->need_to_render_volumetric_lights();
 		xr_vector<light*>	source			= LP.v_shadowed;
 		LP.v_shadowed.clear	();
 		for (u32 it=0; it<LP.v_spot.size(); it++)
@@ -206,7 +206,7 @@ void	CRender::render_lights	(light_Package& LP)
 			}
 
          PIX_EVENT(ACCUM_VOLUMETRIC);
-			if (RImplementation.o.advancedpp && ps_r2_ls_flags.is(R2FLAG_VOLUMETRIC_LIGHTS))
+			if (Target->need_to_render_volumetric_lights())
 			for (u32 it=0; it<L_spot_s.size(); it++)
 				Target->accum_volumetric(L_spot_s[it]);
 
