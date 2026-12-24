@@ -6,6 +6,7 @@
 #pragma comment(lib, "d3d12.lib")
 
 CHW12					HW12;
+const float				CHW12::EVEN[4]	= { 127 / 255.f, 127 / 255.f, 0.f, 127 / 255.f };
 
 CHW12::CHW12()
 {
@@ -18,6 +19,7 @@ CHW12::CHW12()
 	m_frame				= 0;
 	m_opened			= u32(-1);
 	m_fence_value		= 0;
+	m_frame_value		= 0;
 }
 
 bool CHW12::CreateDevice()
@@ -39,17 +41,9 @@ bool CHW12::CreateDevice()
 	CHECK_DX12			(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, m_frames[0].allocator.Get(), NULL, IID_PPV_ARGS(&pList)));
 	CHECK_DX12			(pList->Close());
 
-	// the fence both devices wait on
-	ComPtr<ID3D11Device5>	device11;
-	HANDLE				handle	= NULL;
-	CHECK_DX12			(HW.pDevice->QueryInterface(IID_PPV_ARGS(&device11)));
-	CHECK_DX12			(HW.pContext->QueryInterface(IID_PPV_ARGS(&m_context11)));
 	m_fence_value		= 0;
-	CHECK_DX12			(device->CreateFence(0, D3D12_FENCE_FLAG_SHARED, IID_PPV_ARGS(&m_fence)));
-	CHECK_DX12			(device->CreateSharedHandle(m_fence.Get(), NULL, GENERIC_ALL, NULL, &handle));
-	const HRESULT		opened	= device11->OpenSharedFence(handle, IID_PPV_ARGS(&m_fence11));
-	CloseHandle			(handle);
-	CHECK_DX12			(opened);
+	m_frame_value		= 0;
+	CHECK_DX12			(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_fence)));
 
 	pDevice				= device;
 
@@ -74,14 +68,11 @@ void CHW12::DestroyDevice()
 		WaitIdle		();
 	m_swap_chain.Reset	();
 	m_screen.Reset		();
-	m_screen11.Reset	();
 	m_compiler.Reset	();
 	m_target.Reset		();
 	m_target_depth.Reset	();
 	m_times_read.Reset	();
 	m_times.Reset		();
-	m_context11.Reset	();
-	m_fence11.Reset		();
 	m_fence.Reset		();
 	pList.Reset			();
 	for (u32 i = 0; i < FRAMES; ++i) {
@@ -128,7 +119,15 @@ bool CHW12::ResizeSwapChain(u32 width, u32 height)
 bool CHW12::CreateScreen(u32 width, u32 height)
 {
 	WaitIdle			();
-	return				CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, 1, m_screen11, m_screen);
+	return				CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, m_screen);
+}
+
+void CHW12::ClearScreen()
+{
+	const float			none[4]		= { 0.f, 0.f, 0.f, 0.f };
+	BeginPass			();
+	ClearShared			(m_screen.Get(), none);
+	EndPass				();
 }
 
 void CHW12::Present()
@@ -143,7 +142,6 @@ void CHW12::Present()
 		GetTransition(buffer.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PRESENT), GetTransition(m_screen.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON)
 	};
 	BeginPass			();
-	WaitContext			();
 	pList->ResourceBarrier	(2, before);
 	pList->CopyResource	(buffer.Get(), m_screen.Get());
 	pList->ResourceBarrier	(2, after);
@@ -162,21 +160,13 @@ void CHW12::BeginPass()
 	if (m_opened != Device.dwFrame) {
 		m_opened		= Device.dwFrame;
 		SFrame&			frame		= m_frames[++m_frame % FRAMES];
-		while (m_fence->GetCompletedValue() < frame.used)
-			SwitchToThread	();
+		Wait			(frame.used);
 		ReadTime		();
 		frame.span_count	= 0;
 		frame.temporary.clear	();
 		frame.allocator->Reset	();
 	}
 	pList->Reset		(m_frames[GetFrame()].allocator.Get(), NULL);
-}
-
-void CHW12::WaitContext()
-{
-	m_context11->Signal	(m_fence11.Get(), ++m_fence_value);
-	HW.pContext->Flush	();
-	m_queue->Wait		(m_fence.Get(), m_fence_value);
 }
 
 void CHW12::EndPass()
@@ -186,14 +176,24 @@ void CHW12::EndPass()
 	m_queue->ExecuteCommandLists	(1, &list);
 	m_queue->Signal		(m_fence.Get(), ++m_fence_value);
 	m_frames[GetFrame()].used	= m_fence_value;
-	m_context11->Wait	(m_fence11.Get(), m_fence_value);
+}
+
+void CHW12::Wait(u64 value)
+{
+	while (m_fence->GetCompletedValue() < value)
+		SwitchToThread	();
 }
 
 void CHW12::WaitIdle()
 {
 	m_queue->Signal		(m_fence.Get(), ++m_fence_value);
-	while (m_fence->GetCompletedValue() < m_fence_value)
-		SwitchToThread	();
+	Wait				(m_fence_value);
+}
+
+void CHW12::WaitFrame()
+{
+	Wait				(m_frame_value);
+	m_frame_value		= m_fence_value;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -369,6 +369,17 @@ void CHW12::ClearTarget(u32 number, const float (&color)[4])
 	pList->ClearRenderTargetView	(descriptor, color, 0, NULL);
 }
 
+void CHW12::ClearShared(ID3D12Resource* texture, const float (&color)[4])
+{
+	const D3D12_RESOURCE_BARRIER	before	= GetTransition(texture, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_RENDER_TARGET);
+	const D3D12_RESOURCE_BARRIER	after	= GetTransition(texture, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COMMON);
+	pList->ResourceBarrier	(1, &before);
+	SetTarget			(texture);
+	ClearTarget			(0, color);
+	pList->OMSetRenderTargets	(0, NULL, FALSE, NULL);
+	pList->ResourceBarrier	(1, &after);
+}
+
 bool CHW12::CreateBuffer(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, ComPtr<ID3D12Resource>& buffer)
 {
 	D3D12_HEAP_PROPERTIES	properties = {};
@@ -478,7 +489,7 @@ bool CHW12::CreateTexture(const DirectX::Image* images, u32 count, u32 layers, r
 	return				true;
 }
 
-bool CHW12::CreateTarget(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D12Resource>& texture, const float* color)
+bool CHW12::DoCreateTarget(DXGI_FORMAT format, u32 width, u32 height, D3D12_RESOURCE_STATES state, const float* color, ComPtr<ID3D12Resource>& texture)
 {
 	D3D12_HEAP_PROPERTIES	heap = {};
 	heap.Type			= D3D12_HEAP_TYPE_DEFAULT;
@@ -494,36 +505,54 @@ bool CHW12::CreateTarget(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D1
 	D3D12_CLEAR_VALUE	clear		= { format };
 	if (color)
 		CopyMemory		(clear.Color, color, sizeof(clear.Color));
-	D3D12_RESOURCE_STATES	state	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 	if (format == DXGI_FORMAT_D32_FLOAT) {
 		desc.Flags		= D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
 		clear.DepthStencil.Depth	= 1.f;
-		state			= D3D12_RESOURCE_STATE_DEPTH_WRITE;
 	}
 	CHECK_DX12			(pDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, state, &clear, IID_PPV_ARGS(texture.ReleaseAndGetAddressOf())));
 	return				true;
 }
 
-bool CHW12::CreateShared(DXGI_FORMAT format, u32 width, u32 height, u32 layers, ComPtr<ID3D11Texture2D>& texture11, ComPtr<ID3D12Resource>& texture)
+bool CHW12::CreateTarget(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D12Resource>& texture, const float* color)
 {
-	D3D11_TEXTURE2D_DESC	desc = {};
-	desc.Width			= width;
-	desc.Height			= height;
-	desc.MipLevels		= 1;
-	desc.ArraySize		= layers;
-	desc.Format			= format;
-	desc.SampleDesc.Count	= 1;
-	desc.BindFlags		= D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS | D3D11_BIND_RENDER_TARGET;
-	desc.MiscFlags		= D3D11_RESOURCE_MISC_SHARED_NTHANDLE | D3D11_RESOURCE_MISC_SHARED;
-	CHECK_DX12			(HW.pDevice->CreateTexture2D(&desc, NULL, texture11.ReleaseAndGetAddressOf()));
+	return				DoCreateTarget(format, width, height, format == DXGI_FORMAT_D32_FLOAT ? D3D12_RESOURCE_STATE_DEPTH_WRITE : D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, color, texture);
+}
 
-	ComPtr<IDXGIResource1>	resource;
-	HANDLE				handle	= NULL;
-	CHECK_DX12			(texture11.As(&resource));
-	CHECK_DX12			(resource->CreateSharedHandle(NULL, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE, NULL, &handle));
-	const HRESULT		opened	= pDevice->OpenSharedHandle(handle, IID_PPV_ARGS(texture.ReleaseAndGetAddressOf()));
-	CloseHandle			(handle);
-	CHECK_DX12			(opened);
+bool CHW12::CreateShared(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D12Resource>& texture, const float* color)
+{
+	return				DoCreateTarget(format, width, height, D3D12_RESOURCE_STATE_COMMON, color, texture);
+}
+
+bool CHW12::CaptureTexture(ID3D12Resource* texture, DirectX::ScratchImage& image)
+{
+	const D3D12_RESOURCE_DESC	desc	= texture->GetDesc();
+	D3D12_TEXTURE_COPY_LOCATION	from = {}, to = {};
+	UINT64				size		= 0;
+	pDevice->GetCopyableFootprints	(&desc, 0, 1, 0, &to.PlacedFootprint, NULL, NULL, &size);
+	ComPtr<ID3D12Resource>	buffer;
+	if (!CreateBuffer(size, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, buffer))
+		return			false;
+	from.pResource		= texture;
+	from.Type			= D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+	to.pResource		= buffer.Get();
+	to.Type				= D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+	const D3D12_RESOURCE_BARRIER	before	= GetTransition(texture, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE);
+	const D3D12_RESOURCE_BARRIER	after	= GetTransition(texture, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
+	BeginPass			();
+	pList->ResourceBarrier	(1, &before);
+	pList->CopyTextureRegion	(&to, 0, 0, 0, &from, NULL);
+	pList->ResourceBarrier	(1, &after);
+	EndPass				();
+	WaitIdle			();
+
+	const u8*			mapped		= NULL;
+	const D3D12_RANGE	nothing		= { 0, 0 };
+	CHECK_DX12			(image.Initialize2D(desc.Format, (size_t)desc.Width, desc.Height, 1, 1));
+	CHECK_DX12			(buffer->Map(0, NULL, (void**)&mapped));
+	const DirectX::Image&	pixels	= *image.GetImage(0, 0, 0);
+	for (size_t y = 0; y < pixels.height; ++y)
+		CopyMemory		(pixels.pixels + y * pixels.rowPitch, mapped + y * to.PlacedFootprint.Footprint.RowPitch, pixels.rowPitch);
+	buffer->Unmap		(0, &nothing);
 	return				true;
 }
 

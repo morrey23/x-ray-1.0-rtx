@@ -155,7 +155,7 @@ Flags32		ps_r2_ls_flags				= { R2FLAG_SUN
 
 Flags32		ps_r2_ls_flags_ext			= {
 		/*R2FLAGEXT_SSAO_OPT_DATA |*/ R2FLAGEXT_SSAO_HALF_DATA
-		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_SUN_RAYS|R2FLAGEXT_LIGHT_RAYS|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS|R2FLAGEXT_AA|R2FLAGEXT_AIR_RAYS|R2FLAGEXT_SMOKE_RAYS|R2FLAGEXT_DEFERRED|R2FLAGEXT_INTERFACE
+		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS|R2FLAGEXT_AA|R2FLAGEXT_AIR_RAYS|R2FLAGEXT_SMOKE_RAYS
 	};
 
 float		ps_r2_df_parallax_h			= 0.02f;
@@ -187,7 +187,9 @@ float		ps_r2_sun_tsm_projection	= 0.3f;			// 0.18f
 float		ps_r2_sun_tsm_bias			= -0.01f;			// 
 float		ps_r2_sun_near				= 20.f;				// 12.0f
 
+#ifndef USE_DXR
 extern float OLES_SUN_LIMIT_27_01_07;	//	actually sun_far
+#endif
 
 float		ps_r2_sun_near_border		= 0.75f;			// 1.0f
 float		ps_r2_sun_depth_far_scale	= 1.00000f;			// 1.00001f
@@ -353,6 +355,7 @@ public:
 	}
 };
 
+#ifndef USE_DXR
 void ScreenshotTarget(LPCSTR name);
 class CCC_ScreenshotTarget : public IConsole_Command
 {
@@ -362,6 +365,7 @@ public:
 		ScreenshotTarget(args);
 	}
 };
+#endif
 
 class CCC_RestoreQuadIBData : public IConsole_Command
 {
@@ -672,7 +676,9 @@ void		xrRender_initconsole	()
 
 // Common
 	CMD1(CCC_Screenshot,"screenshot"			);
+#ifndef USE_DXR
 	CMD1(CCC_ScreenshotTarget,"screenshot_target"	);
+#endif
 
 	//	Igor: just to test bug with rain/particles corruption
 	CMD1(CCC_RestoreQuadIBData,	"r_restore_quad_ib_data");
@@ -782,7 +788,9 @@ void		xrRender_initconsole	()
 	CMD4(CCC_Float,		"r2_sun_tsm_proj",		&ps_r2_sun_tsm_projection,	.001f,	0.8f	);
 	CMD4(CCC_Float,		"r2_sun_tsm_bias",		&ps_r2_sun_tsm_bias,		-0.5,	+0.5	);
 	CMD4(CCC_Float,		"r2_sun_near",			&ps_r2_sun_near,			1.f,	50.f	);
+#ifndef USE_DXR		// the rays go as far as the picture
 	CMD4(CCC_Float,		"r2_sun_far",			&OLES_SUN_LIMIT_27_01_07,	51.f,	180.f	);
+#endif
 	CMD4(CCC_Float,		"r2_sun_near_border",	&ps_r2_sun_near_border,		.5f,	1.0f	);
 	CMD4(CCC_Float,		"r2_sun_depth_far_scale",&ps_r2_sun_depth_far_scale,0.5,	1.5		);
 	CMD4(CCC_Float,		"r2_sun_depth_far_bias",&ps_r2_sun_depth_far_bias,	-0.5,	+0.5	);
@@ -857,17 +865,13 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r4_enable_tessellation",		&ps_r2_ls_flags_ext,		R2FLAGEXT_ENABLE_TESSELLATION);//Need restart
 	CMD3(CCC_Mask,		"r4_wireframe",					&ps_r2_ls_flags_ext,		R2FLAGEXT_WIREFRAME);//Need restart
 #ifdef USE_DXR
-	CMD3(CCC_Mask,		"r5_sun_rays",					&ps_r2_ls_flags_ext,		R2FLAGEXT_SUN_RAYS);
 	CMD4(CCC_Float,		"r5_sun_size",					&ps_r5_sun_size,			0.f,	5.f);
-	CMD3(CCC_Mask,		"r5_light_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_LIGHT_RAYS);
 	CMD4(CCC_Float,		"r5_light_size",				&ps_r5_light_size,			0.f,	0.5f);
 	CMD3(CCC_Mask,		"r5_bounce_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_BOUNCE_RAYS);
 	CMD4(CCC_Float,		"r5_bounce_lumscale",			&ps_r5_bounce_lumscale,		0.f,	5.f);
 	CMD3(CCC_Mask,		"r5_mirror_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_MIRROR_RAYS);
 	CMD3(CCC_Mask,		"r5_air_rays",					&ps_r2_ls_flags_ext,		R2FLAGEXT_AIR_RAYS);
 	CMD3(CCC_Mask,		"r5_smoke_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_SMOKE_RAYS);
-	CMD3(CCC_Mask,		"r5_deferred",					&ps_r2_ls_flags_ext,		R2FLAGEXT_DEFERRED);
-	CMD3(CCC_Mask,		"r5_interface",					&ps_r2_ls_flags_ext,		R2FLAGEXT_INTERFACE);
 	CMD4(CCC_Float,		"r5_air_haze",					&ps_r5_air_haze,			0.f,	5.f);
 	CMD4(CCC_Float,		"r5_cloud_shade",				&ps_r5_cloud_shade,			0.f,	1.f);
 	CMD4(CCC_Float,		"r5_relief",					&ps_r5_relief,				0.f,	0.1f);

@@ -181,14 +181,20 @@ u32 dxRenderDeviceRender::GetCacheStatPolys()
 
 void dxRenderDeviceRender::Begin()
 {
+#ifndef USE_DXR
 	RCache.OnFrameBegin		();
 	RCache.set_CullMode		(CULL_CW);
 	RCache.set_CullMode		(CULL_CCW);
 	if (HW.Caps.SceneMode)	overdrawBegin	();
+#endif
 }
 
 void dxRenderDeviceRender::Clear()
 {
+#ifdef USE_DXR
+	if (psDeviceFlags.test(rsClearBB))
+		HW12.ClearScreen	();
+#else
 	HW.pContext->ClearDepthStencilView(RCache.get_ZB(), 
 		D3D_CLEAR_DEPTH|D3D_CLEAR_STENCIL, 1.0f, 0);
 
@@ -197,27 +203,27 @@ void dxRenderDeviceRender::Clear()
 		FLOAT ColorRGBA[4] = {0.0f,0.0f,0.0f,0.0f};
 		HW.pContext->ClearRenderTargetView(RCache.get_RT(), ColorRGBA);
 	}
+#endif
 }
 
 void DoAsyncScreenshot();
 
 void dxRenderDeviceRender::End()
 {
+#ifdef USE_DXR
+	RImplementation.Interface.Render	();
+	Memory.dbg_check		();
+	HW12.Present		();
+#else
 	VERIFY	(HW.pDevice);
 
 	if (HW.Caps.SceneMode)	overdrawEnd();
 
-#ifdef USE_DXR
-	RImplementation.Interface.Render	();
-#endif
 	RCache.OnFrameEnd	();
 	Memory.dbg_check		();
 
 	DoAsyncScreenshot();
 
-#ifdef USE_DXR
-	HW12.Present		();
-#else
 	HW.m_pSwapChain->Present( 0, 0 );
 #endif
 	//HRESULT _hr		= HW.pDevice->Present( NULL, NULL, NULL, NULL );
@@ -231,8 +237,12 @@ void dxRenderDeviceRender::ResourcesDestroyNecessaryTextures()
 
 void dxRenderDeviceRender::ClearTarget()
 {
+#ifdef USE_DXR
+	HW12.ClearScreen		();
+#else
 	FLOAT ColorRGBA[4] = {0.0f,0.0f,0.0f,0.0f};
 	HW.pContext->ClearRenderTargetView(RCache.get_RT(), ColorRGBA);
+#endif
 }
 
 void dxRenderDeviceRender::SetCacheXform(Fmatrix &mView, Fmatrix &mProject)

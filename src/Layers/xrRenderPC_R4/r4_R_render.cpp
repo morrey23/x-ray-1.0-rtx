@@ -6,144 +6,6 @@
 
 #include "../xrRender/QueryHelper.h"
 
-IC	bool	pred_sp_sort	(ISpatial*	_1, ISpatial* _2)
-{
-	float	d1		= _1->spatial.sphere.P.distance_to_sqr	(Device.vCameraPosition);
-	float	d2		= _2->spatial.sphere.P.distance_to_sqr	(Device.vCameraPosition);
-	return	d1<d2	;
-}
-
-void CRender::render_main	(Fmatrix&	m_ViewProjection, bool _fportals)
-{
-	PIX_EVENT(render_main);
-//	Msg						("---begin");
-	marker					++;
-
-	// Calculate sector(s) and their objects
-	if (pLastSector)		{
-		//!!!
-		//!!! BECAUSE OF PARALLEL HOM RENDERING TRY TO DELAY ACCESS TO HOM AS MUCH AS POSSIBLE
-		//!!!
-		{
-			// Traverse object database
-			g_SpatialSpace->q_frustum
-				(
-				lstRenderables,
-				ISpatial_DB::O_ORDERED,
-				STYPE_RENDERABLE + STYPE_LIGHTSOURCE,
-				ViewBase
-				);
-
-			// (almost) Exact sorting order (front-to-back)
-			std::sort			(lstRenderables.begin(),lstRenderables.end(),pred_sp_sort);
-
-			// Determine visibility for dynamic part of scene
-			set_Object							(0);
-			u32 uID_LTRACK						= 0xffffffff;
-			if (phase==PHASE_NORMAL)			{
-				uLastLTRACK	++;
-				if (lstRenderables.size())		uID_LTRACK	= uLastLTRACK%lstRenderables.size();
-
-				// update light-vis for current entity / actor
-				CObject*	O					= g_pGameLevel->CurrentViewEntity();
-				if (O)		{
-					CROS_impl*	R					= (CROS_impl*) O->ROS();
-					if (R)		R->update			(O);
-				}
-
-				// update light-vis for selected entity
-				// track lighting environment
-				if (lstRenderables.size())		{
-					IRenderable*	renderable		= lstRenderables[uID_LTRACK]->dcast_Renderable	();
-					if (renderable)	{
-						CROS_impl*		T = (CROS_impl*)renderable->renderable_ROS	();
-						if (T)			T->update	(renderable);
-					}
-				}
-			}
-		}
-
-		// Traverse sector/portal structure
-		PortalTraverser.traverse	
-			(
-			pLastSector,
-			ViewBase,
-			Device.vCameraPosition,
-			m_ViewProjection,
-			CPortalTraverser::VQ_HOM + CPortalTraverser::VQ_SSA + CPortalTraverser::VQ_FADE
-			//. disabled scissoring (HW.Caps.bScissor?CPortalTraverser::VQ_SCISSOR:0)	// generate scissoring info
-			);
-
-		// Determine visibility for static geometry hierrarhy
-		for (u32 s_it=0; s_it<PortalTraverser.r_sectors.size(); s_it++)
-		{
-			CSector*	sector		= (CSector*)PortalTraverser.r_sectors[s_it];
-			dxRender_Visual*	root	= sector->root();
-			for (u32 v_it=0; v_it<sector->r_frustums.size(); v_it++)	{
-				set_Frustum			(&(sector->r_frustums[v_it]));
-				add_Geometry		(root);
-			}
-		}
-
-		// Traverse frustums
-		for (u32 o_it=0; o_it<lstRenderables.size(); o_it++)
-		{
-			ISpatial*	spatial		= lstRenderables[o_it];		spatial->spatial_updatesector	();
-			CSector*	sector		= (CSector*)spatial->spatial.sector;
-			if	(0==sector)										continue;	// disassociated from S/P structure
-
-			if (spatial->spatial.type & STYPE_LIGHTSOURCE)		{
-				// lightsource
-				light*			L				= (light*)	(spatial->dcast_Light());
-				VERIFY							(L);
-				float	lod		= L->get_LOD	();
-				if (lod>EPS_L)	{
-					vis_data&		vis		= L->get_homdata	( );
-					if	(HOM.visible(vis))	Lights.add_light	(L);
-				}
-				continue					;
-			}
-
-			if	(PortalTraverser.i_marker != sector->r_marker)	continue;	// inactive (untouched) sector
-			for (u32 v_it=0; v_it<sector->r_frustums.size(); v_it++)	{
-				CFrustum&	view	= sector->r_frustums[v_it];
-				if (!view.testSphere_dirty(spatial->spatial.sphere.P,spatial->spatial.sphere.R))	continue;
-
-				if (spatial->spatial.type & STYPE_RENDERABLE)
-				{
-					// renderable
-					IRenderable*	renderable		= spatial->dcast_Renderable	();
-					VERIFY							(renderable);
-
-					// Occlusion
-					//	casting is faster then using getVis method
-					vis_data&		v_orig			= ((dxRender_Visual*)renderable->renderable.visual)->vis;
-					vis_data		v_copy			= v_orig;
-					v_copy.box.xform				(renderable->renderable.xform);
-					BOOL			bVisible		= HOM.visible(v_copy);
-					v_orig.marker					= v_copy.marker;
-					v_orig.accept_frame				= v_copy.accept_frame;
-					v_orig.hom_frame				= v_copy.hom_frame;
-					v_orig.hom_tested				= v_copy.hom_tested;
-					if (!bVisible)					break;	// exit loop on frustums
-
-					// Rendering
-					set_Object						(renderable);
-					renderable->renderable_Render	();
-					set_Object						(0);
-				}
-				break;	// exit loop on frustums
-			}
-		}
-		if (g_pGameLevel && (phase==PHASE_NORMAL))	g_hud->Render_Last();		// HUD
-	}
-	else
-	{
-		set_Object									(0);
-		if (g_pGameLevel && (phase==PHASE_NORMAL))	g_hud->Render_Last();		// HUD
-	}
-}
-
 void CRender::render_menu	()
 {
 	PIX_EVENT(render_menu);
@@ -152,37 +14,22 @@ void CRender::render_menu	()
 	RCache.set_Stencil				(FALSE);
 	RCache.set_ColorWriteEnable		();
 
-#ifdef USE_DXR
-	const ref_rt&	picture			= Target->rt_Window_0;
-	const ref_rt&	distortion		= Target->rt_Window_1;
-#else
-	const ref_rt&	picture			= Target->rt_Generic_0;
-	const ref_rt&	distortion		= Target->rt_Generic_1;
-#endif
-
 	// Main Render
 	{
-		Target->u_setrt(picture,0,0,HW.pWindowZB);		// LDR RT
+		Target->u_setrt(Target->rt_Generic_0,0,0,HW.pBaseZB);		// LDR RT
 		g_pGamePersistent->OnRenderPPUI_main()	;	// PP-UI
 	}
 
 	// Distort
 	{
 		FLOAT ColorRGBA[4] = {127.0f/255.0f, 127.0f/255.0f, 0.0f, 127.0f/255.0f};
-		Target->u_setrt(distortion,0,0,HW.pWindowZB);		// Now RT is a distortion mask
-		HW.pContext->ClearRenderTargetView(distortion->pRT, ColorRGBA);		
+		Target->u_setrt(Target->rt_Generic_1,0,0,HW.pBaseZB);		// Now RT is a distortion mask
+		HW.pContext->ClearRenderTargetView(Target->rt_Generic_1->pRT, ColorRGBA);		
 		g_pGamePersistent->OnRenderPPUI_PP	()	;	// PP-UI
 	}
 
 	// Actual Display
-	Target->u_setrt					( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pWindowZB);
-#ifdef USE_DXR
-	if (Interface.IsEnabled())
-	{
-		Interface.AddMenu			();
-		return;
-	}
-#endif
+	Target->u_setrt					( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pBaseZB);
 	RCache.set_Shader				( Target->s_menu	);
 	RCache.set_Geometry				( Target->g_menu	);
 
@@ -206,24 +53,6 @@ void CRender::render_menu	()
 }
 
 extern u32 g_r;
-#ifdef USE_DXR
-// What the light falls on, by HW12; some of it the game has yet to hand over.
-static void RenderDeferred	()
-{
-	{
-		SCENE_JITTER;
-		g_pGamePersistent->Environment().RenderWind	();
-	}
-	if (RImplementation.Deferred.IsEnabled())
-	{
-		g_r										= 0;
-		if (RImplementation.Wallmarks)			RImplementation.Wallmarks->Render	();
-		if (g_hud && g_hud->RenderActiveItemUIQuery())
-			g_hud->RenderActiveItemUI			();
-	}
-	RImplementation.Deferred.Render				();
-}
-#endif
 
 void CRender::Render		()
 {
@@ -234,11 +63,7 @@ void CRender::Render		()
 
 	rmNormal();
 
-#ifdef USE_DXR
-	SSManager.SetMipLODBias	(Post.GetMipBias());
-#else
 	SSManager.SetMipLODBias	(ps_r2_tf_Mipbias);
-#endif
 
 	bool	_menu_pp		= g_pGamePersistent?g_pGamePersistent->OnRenderPPUI_query():false;
 	if (_menu_pp)			{
@@ -252,7 +77,7 @@ void CRender::Render		()
 	if( !(g_pGameLevel && g_hud)
 		|| bMenu)	
 	{
-		Target->u_setrt				( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pWindowZB);
+		Target->u_setrt				( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pBaseZB);
 		return;
 	}
 
@@ -300,7 +125,6 @@ void CRender::Render		()
 
 		// flush
 		Target->phase_scene_prepare					();
-		SCENE_JITTER;
 		RCache.set_ColorWriteEnable					(FALSE);
 		r_dsgraph_render_graph						(0);
 		RCache.set_ColorWriteEnable					( );
@@ -354,17 +178,11 @@ void CRender::Render		()
 		PIX_EVENT(DEFER_PART0_NO_SPLIT);
 		// level, DO NOT SPLIT
 		Target->phase_scene_begin				();
-#ifdef USE_DXR
-		RenderDeferred							();
-#endif
-		SCENE_JITTER;
 		r_dsgraph_render_hud					();
 		r_dsgraph_render_graph					(0);
 		r_dsgraph_render_lods					(true,true);
 		if(Details)	Details->Render				();
-#ifndef USE_DXR
 		g_pGamePersistent->Environment().RenderWind	();
-#endif
 		Target->phase_scene_end					();
 	}
 	else 
@@ -372,10 +190,6 @@ void CRender::Render		()
 		PIX_EVENT(DEFER_PART0_SPLIT);
 		// level, SPLIT
 		Target->phase_scene_begin				();
-#ifdef USE_DXR
-		RenderDeferred							();
-#endif
-		SCENE_JITTER;
 		r_dsgraph_render_graph					(0);
 		Target->disable_aniso					();
 	}
@@ -391,9 +205,6 @@ void CRender::Render		()
 		// perform tests
 		u32	count			= 0;
 		light_Package&	LP	= Lights.package;
-#ifdef USE_DXR
-		if (Rays.IsLampsEnabled())	LP.clear	();		// CRayTracer::RenderLamps
-#endif
 
 		// stats
 		stats.l_shadowed	= LP.v_shadowed.size();
@@ -454,37 +265,24 @@ void CRender::Render		()
 
 		// level
 		Target->phase_scene_begin				();
-		SCENE_JITTER;
 		r_dsgraph_render_hud					();
 		r_dsgraph_render_lods					(true,true);
 		if(Details)	Details->Render				();
-#ifndef USE_DXR
 		g_pGamePersistent->Environment().RenderWind	();
-#endif
 		Target->phase_scene_end					();
 	}
 
-#ifdef USE_DXR
-	if (g_hud && g_hud->RenderActiveItemUIQuery() && !Deferred.IsEnabled())
-#else
 	if (g_hud && g_hud->RenderActiveItemUIQuery())
-#endif
 	{
 		Target->phase_wallmarks();
-		SCENE_JITTER;
 		r_dsgraph_render_hud_ui();
 	}
 
 	// Wall marks
-#ifdef USE_DXR
-	if(Wallmarks && !Deferred.IsEnabled())
-#else
 	if(Wallmarks)	
-#endif
 	{
 		PIX_EVENT(DEFER_WALLMARKS);
 		Target->phase_wallmarks					();
-		SCENE_JITTER;
 		g_r										= 0;
 		Wallmarks->Render						();				// wallmarks has priority as normal geometry
 	}
@@ -512,14 +310,12 @@ void CRender::Render		()
       Target->mark_msaa_edges();
    }
 
-#ifndef USE_DXR	// there the rays tell what is wet: mirror_rays.cs
 	//	TODO: DX10: Implement DX10 rain.
 	if (ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF))
 	{
 		PIX_EVENT(DEFER_RAIN);
 		render_rain();
 	}
-#endif
 
 	// Directional light - fucking sun
 	if (bSUN)	
@@ -530,13 +326,9 @@ void CRender::Render		()
 		Target->accum_direct_blend			();
 	}
 
-#ifdef USE_DXR
-	if (!Deferred.IsComplete())
-#endif
 	{
 		PIX_EVENT(DEFER_SELF_ILLUM);
 		Target->phase_accumulator			();
-		SCENE_JITTER;
 		// Render emissive geometry, stencil - write 0x0 at pixel pos
 		RCache.set_xform_project			(Device.mProject); 
 		RCache.set_xform_view				(Device.mView);
@@ -564,14 +356,6 @@ void CRender::Render		()
 		PIX_EVENT(DEFER_LIGHT_OCCQ);
 		render_lights							(LP_pending);
 	}
-#ifdef USE_DXR
-	Rays.RenderLamps							();
-	Rays.RenderBounce							();
-	Rays.RenderMirror							();
-	Rays.RenderAir								();
-	Rays.RenderSmoke							();
-	Rays.ReleaseModels							();
-#endif
 
 	// Postprocess
 	{

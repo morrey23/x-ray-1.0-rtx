@@ -9,8 +9,8 @@ class FLOD;
 struct FSlideWindowItem;
 struct SModelTriangles;
 
-// What the light falls on, drawn by HW12 before it: CForward draws what comes after. Up to now that is the level itself with its
-// trees and its grass, what flies in the wind, who lives there, what the player holds, and the marks on all of that; the rest DX11 draws on top, so it is handed the depth as well.
+// What the light falls on, drawn by HW12 before it: the level itself with its trees and its grass, what flies in the wind, who lives there,
+// what the player holds, and the marks on all of that. CForward draws what comes after the light.
 class CDeferred
 {
 public:
@@ -18,7 +18,7 @@ public:
 
 	void					Create				();
 	void					Destroy				();
-	void					Reset				();		// before the size of the scene changes
+	void					Reset				();		// the scene has another size
 
 	// The geometry of a level as its file has it, in the order of RImplementation.nVB and nIB.
 	void					AddVertices			(const void* data, u32 size);
@@ -26,30 +26,27 @@ public:
 	// The meshes of RImplementation.Visuals with all their textures.
 	void					Load				();
 	void					Unload				();
-	bool					IsEnabled			() const;		// or all of it is left to DX11
-	// DX11 has to draw something of this frame on top.
-	void					LeaveRest			()			{ m_has_rest = true; }
-	// Nothing was left in this frame, and the rays light all of it: who works on its surfaces takes them from here. Between the passes they
-	// lie in the common state.
-	bool					IsComplete			() const;
-	ID3D12Resource*			GetPosition			() const	{ return m_position.Get(); }	// as $user$position
+
+	// The surfaces of this frame, for who works on them. Between the passes they lie in the common state.
+	ID3D12Resource*			GetPosition			() const	{ return m_position.Get(); }	// as $user$position of R4
 	ID3D12Resource*			GetColor			() const	{ return m_color.Get(); }		// as $user$albedo
 	ID3D12Resource*			GetDepth			() const	{ return m_depth.Get(); }
 	ID3D12Resource*			GetShine			() const	{ return m_shine.Get(); }		// how much shines by itself, one number
 
-	// For this frame. False if it is nothing for HW12. The area is that on the screen, as CalcSSA has it.
-	bool					AddMesh				(const dxRender_Visual* visual, float area, bool is_near);
+	// For this frame. The area is that on the screen, as CalcSSA has it.
+	void					AddMesh				(const dxRender_Visual* visual, float area, bool is_near);
 	// For CRender::val_pObject.
-	bool					AddModel			(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element, bool in_hands);
+	void					AddModel			(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element, bool in_hands);
 	// A tree that is so far away that a picture of it will do: ssa as FLOD::GetCorners wants it.
-	bool					AddLod				(const FLOD& lod, float ssa);
+	void					AddLod				(const FLOD& lod, float ssa);
 	// What the game builds anew in every frame, as CForward::AddSprites. The colour carries the normal, and in alpha how much of the sky is seen.
-	bool					AddSprites			(const ref_shader& shader, const FVF::LIT* corners, u32 count);
+	void					AddSprites			(const ref_shader& shader, const FVF::LIT* corners, u32 count);
 	// Holes of bullets and blood, triangles with their age in the colour. Those on a body are seen from both sides.
-	bool					AddMarks			(const ref_shader& shader, const FVF::LIT* corners, u32 count, bool on_body);
-	// The picture on the screen of a detector in the hands, triangles.
+	void					AddMarks			(const ref_shader& shader, const FVF::LIT* corners, u32 count, bool on_body);
+	// The picture on the screen of a detector in the hands, triangles. False if it is something else.
 	bool					AddScreen			(Shader* shader, const Fmatrix& transform, const FVF::LIT* corners, u32 count);
-	// Into the buffers of DX11 that are set.
+	// Neither this class nor CForward or CInterface knows how to draw with it: the log tells that once.
+	void					LeaveOut			(const ShaderElement* element);
 	void					Render				();
 	// Where what moves by itself was in the last frame: motion in deferred.ps. A thing for compute shaders to read between the passes.
 	bool					HasMotion			() const;
@@ -179,39 +176,25 @@ private:
 	void					AddQuads			(const SLook& look, const void* corners, u32 count);
 	// The detail that is enough for so large an area: calcLOD, and FProgressive::Render or CSkeletonX_PM::Render.
 	static void				SetDetail			(const FSlideWindowItem* details, SBatch& batch);
-	bool					Draw				();
+	void					Draw				();
 	void					SetView				(ID3D12Resource* params, u32 view);
 	void					DrawGrass			();
 	void					DrawQuads			();
 	void					DrawMarks			(ID3D12Resource* params);
 	void					DrawShine			(ID3D12Resource* params);
-	void					Fill				();
 
 	ComPtr<ID3D12RootSignature>			m_root;
 	ComPtr<ID3D12PipelineState>			m_passes		[PASSES];
 	ComPtr<ID3D12DescriptorHeap>		m_descriptors;
 	ComPtr<ID3D12Resource>				m_params		[CHW12::FRAMES];
 
-	ComPtr<ID3D11Texture2D>				m_position11;
-	ComPtr<ID3D11Texture2D>				m_color11;
-	ComPtr<ID3D11Texture2D>				m_depth11;
 	ComPtr<ID3D12Resource>				m_position;
 	ComPtr<ID3D12Resource>				m_color;
-	ComPtr<ID3D12Resource>				m_depth;		// as DX11 is told of it
+	ComPtr<ID3D12Resource>				m_depth;		// what m_depth_buffer has, for the shaders
 	ComPtr<ID3D12Resource>				m_depth_buffer;
 	ComPtr<ID3D12Resource>				m_motion;
 	u32									m_motion_frame;	// Device.dwFrame of the last one
 	ComPtr<ID3D12Resource>				m_shine;
-	bool								m_has_rest;		// LeaveRest
-	u32									m_complete_frame;	// Device.dwFrame of the last one that had none
-	ref_texture							m_position_texture;
-	ref_texture							m_color_texture;
-	ref_texture							m_depth_texture;
-	ref_shader							m_fill;
-	ref_shader							m_fill_depth;
-	ref_geom							m_quad;
-	u32									m_width;
-	u32									m_height;
 
 	xr_vector<ComPtr<ID3D12Resource> >	m_vertices;		// the last ones are those of the grass, if there is any
 	xr_vector<ComPtr<ID3D12Resource> >	m_indices;
@@ -237,4 +220,5 @@ private:
 	xr_vector<SMarks>					m_marks;		// of this frame
 	xr_vector<FVF::LIT>					m_mark_corners;
 	ComPtr<ID3D12Resource>				m_marks_upload	[CHW12::FRAMES];
+	xr_vector<shared_str>				m_left_out;		// shaders that the log knows of
 };

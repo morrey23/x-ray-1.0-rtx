@@ -42,8 +42,6 @@
 #define		r2_RT_smap_depth	"$user$smap_depth"		// ---directional
 #define		r2_RT_smap_depth_minmax	"$user$smap_depth_minmax"	
 
-#define		r5_RT_window0		"$user$window0"		// --- as big as the window, for the menu: as generic0
-#define		r5_RT_window1		"$user$window1"		// --- and as generic1
 #define		r2_material			"$user$material"		// ---
 #define		r2_ds2_fade			"$user$ds2_fade"		// ---
 

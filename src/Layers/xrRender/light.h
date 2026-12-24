@@ -4,8 +4,10 @@
 #include "../../xrEngine/ispatial.h"
 
 #	include "light_package.h"
+#ifndef USE_DXR
 #	include "light_smapvis.h"
 #	include "light_GI.h"
+#endif
 
 class	light		:	public IRender_Light, public ISpatial
 {
@@ -39,6 +41,10 @@ public:
 	float	        attenuation1;		// Linear attenuation		
 	float	        attenuation2;		// Quadratic attenuation	
 
+#ifdef USE_DXR
+	shared_str		pattern;		// the texture that a spot throws
+	float			time_start;		// Device.fTimeGlobal when it was switched on
+#else
 	light*						omnipart	[6]	;
 	xr_vector<light_indirect>	indirect		;
 	u32							indirect_photons;
@@ -48,14 +54,11 @@ public:
 	ref_shader		s_spot;
 	ref_shader		s_point;
 	ref_shader		s_volumetric;
-#ifdef USE_DXR
-	shared_str		pattern;		// the texture that a spot throws
-	float			time_start;		// Device.fTimeGlobal when it was switched on
-#endif
 
 	ref_shader		s_spot_msaa[8];
 	ref_shader		s_point_msaa[8];
 	ref_shader		s_volumetric_msaa[8];
+#endif
 
 	u32				m_xform_frame;
 	Fmatrix			m_xform;
@@ -131,11 +134,13 @@ public:
 	virtual IRender_Light*	dcast_Light		()	{ return this; }
 
 	vis_data&		get_homdata				();
-	void			gi_generate				();
 	void			xform_calc				();
+#ifndef USE_DXR
+	void			gi_generate				();
 	void			vis_prepare				();
 	void			vis_update				();
 	void			Export 					(light_Package& dest);
+#endif
 	void			set_attenuation_params	(float a0, float a1, float a2, float fo);
 
 	float			get_LOD					();

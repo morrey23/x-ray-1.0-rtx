@@ -143,10 +143,11 @@ void dxUIRender::FlushLineList()
 */
 void dxUIRender::SetScissor(Irect* rect)
 {
-	RCache.set_Scissor(rect);
-	StateManager.OverrideScissoring( rect?true:false, TRUE );
 #ifdef USE_DXR
 	RImplementation.Interface.SetScissor(rect);
+#else
+	RCache.set_Scissor(rect);
+	StateManager.OverrideScissoring( rect?true:false, TRUE );
 #endif
 }
 
@@ -246,7 +247,6 @@ void dxUIRender::FlushPrimitive()
 {
 #ifdef USE_DXR
 	const CInterface::EKind	kind	= PrimitiveType==ptTriStrip ? CInterface::STRIP : PrimitiveType==ptLineStrip ? CInterface::LINE_STRIP : PrimitiveType==ptLineList ? CInterface::LINES : CInterface::TRIANGLES;
-	bool				is_taken	= true;
 	if (m_PointType == pttTL)
 	{
 		VERIFY			(u32(TL_pv-TL_start_pv)<=m_iMaxVerts);
@@ -258,18 +258,10 @@ void dxUIRender::FlushPrimitive()
 		const Fmatrix&	transform	= RCache.get_xform_world();
 		const u32		count		= u32(LIT_pv-LIT_start_pv);
 		VERIFY			(count<=m_iMaxVerts);
-		is_taken		= (PrimitiveType==ptTriList && RImplementation.Deferred.AddScreen(m_shader, transform, LIT_start_pv, count))
-			|| RImplementation.Interface.Add(m_shader, transform, LIT_start_pv, count, kind);
+		if (PrimitiveType!=ptTriList || !RImplementation.Deferred.AddScreen(m_shader, transform, LIT_start_pv, count))
+			RImplementation.Interface.Add	(m_shader, transform, LIT_start_pv, count, kind);
 	}
-	if (is_taken)
-	{
-		PrimitiveType	= ptNone;
-		m_PointType		= pttNone;
-		return;
-	}
-	CopyMemory			(RCache.Vertex.Lock(m_iMaxVerts,hGeom_LIT.stride(),vOffset), LIT_start_pv, (LIT_pv-LIT_start_pv)*sizeof(FVF::LIT));
-	RCache.set_Shader	(m_shader);
-#endif
+#else
 	u32 primCount					= 0;
 	_D3DPRIMITIVETYPE d3dPrimType	= D3DPT_FORCE_DWORD;
 	std::ptrdiff_t p_cnt			= 0;
@@ -319,6 +311,7 @@ void dxUIRender::FlushPrimitive()
 
 	if (primCount>0) 
 		RCache.Render(d3dPrimType,vOffset,primCount);
+#endif
 
 	PrimitiveType	= ptNone;
 	m_PointType		= pttNone;

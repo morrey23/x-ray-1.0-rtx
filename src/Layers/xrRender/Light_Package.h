@@ -2,6 +2,8 @@
 
 #include "light.h"
 
+class	light;		// that one includes this file as well
+
 class	light_Package
 {
 public:

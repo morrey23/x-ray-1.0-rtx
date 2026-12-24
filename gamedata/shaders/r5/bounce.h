@@ -95,7 +95,7 @@ Texture2D<float4>		bounce_in			: register(t17);	// bounce_out when it is finishe
 Texture2D<float4>		mirror_in			: register(t18);	// mirror_finished_out; alpha tells how much of it to take: mirror_rays.cs
 Texture2D<float4>		albedo				: register(t19);	// of every pixel, and its gloss
 Texture2D<float4>		position_in			: register(t20);	// in w the baked light of the sky and the material
-Texture2D<float4>		light_in			: register(t21);	// what shines by itself, and what DX11 lights if the rays do not; in w what of it shines
+Texture2D<float4>		light_in			: register(t21);	// what shines by itself
 Texture2D<float>		exposure			: register(t22);	// of the eye, CPostProcess
 Texture2D<float4>		lamp_sum			: register(t23);	// the brightness of all lamps as if nothing stood in the way; in w what of it shines
 Texture2D<float4>		lamp_share			: register(t24);	// how much of it is there
@@ -126,7 +126,7 @@ RWTexture2D<float4>		lamp_sum_out		: register(u16);
 RWTexture2D<float4>		lamp_share_out		: register(u17);
 RWTexture2D<float4>		lamp_history_out	: register(u18);
 RWTexture2D<float4>		smoke_history_out	: register(u19);	// the light in the air, smoke.h, as brightness; how many frames it was gathered
-RWTexture2D<float4>		smoke_out			: register(u20);	// the same as DX11 takes it for the smoke
+RWTexture2D<float4>		smoke_out			: register(u20);	// the same as CForward takes it for the smoke
 RWTexture2D<float4>		way_a_out			: register(u21);
 RWTexture2D<float4>		way_b_out			: register(u22);
 RWTexture2D<float4>		way_history_out		: register(u23);

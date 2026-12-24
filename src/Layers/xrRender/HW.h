@@ -50,14 +50,13 @@ public:
 	ID3D11Device1*       	pDevice1;	//	combine with DX9 pDevice via typedef
 	ID3D11DeviceContext*    pContext;	//	combine with DX9 pDevice via typedef
 	ID3D11DeviceContext1*   pContext1;	//	combine with DX9 pDevice via typedef
+#ifdef USE_DXR		// the way to the window belongs to HW12
+	u32						m_SceneWidth;	//	of the scene: the window, or less, r5_scene_height
+	u32						m_SceneHeight;
+#else
 	IDXGISwapChain*         m_pSwapChain;
 	ID3D11RenderTargetView*	pBaseRT;	//	combine with DX9 pBaseRT via typedef
 	ID3D11DepthStencilView*	pBaseZB;
-	ID3D11DepthStencilView*	pWindowZB;		//	the same for what is drawn right into the window, NULL if the scene is smaller than that
-	u32						m_SceneWidth;	//	of the scene and of pBaseZB: the window, or with R5 less, r5_scene_height
-	u32						m_SceneHeight;
-#ifdef USE_DXR
-	ID3D11ShaderResourceView*	pBaseZBSRView;	//	the rays start from the depth
 #endif
 
 	CHWCaps					Caps;

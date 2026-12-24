@@ -8,7 +8,7 @@
 
 static const float	HDR			= 9;	// def_hdr in common_defines.h: what is bright is kept divided by it
 static const uint	GLOW_SIZE	= 256;	// BLOOM_size_X and Y
-static const float	FAR			= 0.99999;	// the sky is behind this depth, CRender::rmFar
+static const float	FAR			= 0.99999;	// the sky is behind this depth
 
 cbuffer params : register(b0)	// CPostProcess::SParams
 {
@@ -57,12 +57,12 @@ Texture2D<float>	depth			: register(t9);
 Texture2D<float4>	history			: register(t10);	// the smooth picture of the last frame; how many frames it was gathered
 Texture2D<float>	history_distance	: register(t11);	// from the eye, in the last frame
 Texture2D<float4>	air				: register(t12);	// the light in it, a small picture; how far the eye looks through it
-Texture2D<float4>	drawn			: register(t13);	// the frame as it comes from DX11
+Texture2D<float4>	drawn			: register(t13);	// the frame as the rays and CForward have left it
 Texture2D<float4>	motion			: register(t14);	// deferred.ps
 RWTexture2D<float4>	glow_out		: register(u0);
 RWTexture2D<float4>	glow_between_out	: register(u1);
 RWTexture2D<float>	luminance_out	: register(u2);
-RWTexture2D<float>	exposure		: register(u3);	// $user$tonemap
+RWTexture2D<float>	exposure		: register(u3);
 RWTexture2D<float4>	finished		: register(u4);
 RWTexture2D<float4>	history_out		: register(u5);
 RWTexture2D<float>	history_distance_out	: register(u6);

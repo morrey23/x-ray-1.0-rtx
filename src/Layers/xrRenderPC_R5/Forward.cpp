@@ -196,7 +196,7 @@ void CForward::LoadMesh(dxRender_Visual* visual, const D3DVERTEXELEMENT9* format
 	SBatch				mesh;
 	const bool			is_nothing	= !xr_strcmp(name, "dumb");
 	if (!is_nothing && (!uv || !tangent || !binormal || !FindLook(visual->shader, mesh) || mesh.bend.size() || !GetMeshMode(name, mesh.base, mesh.mode))) {
-		Msg				("! DX12: a mesh with the shader %s is left to DX11", name);
+		RImplementation.Deferred.LeaveOut	(visual->shader->E[SE_R2_NORMAL_HQ]._get());
 		return;
 	}
 	if (!xr_strcmp(name, "base_lplanes"))
@@ -381,8 +381,12 @@ bool CForward::AddParticles(PS::CParticleEffect& effect, float distance)
 void CForward::AddSprites(const ref_shader& shader, const FVF::LIT* corners, u32 count, EOrder order, u32 mode)
 {
 	SBatch				batch;
-	if (!count || !FindLook(shader, batch))
+	if (!count || !shader)
 		return;
+	if (!FindLook(shader, batch)) {
+		RImplementation.Deferred.LeaveOut	(shader->E[0]._get());
+		return;
+	}
 	batch.first			= m_corners.size();
 	batch.count			= count;
 	batch.order			= order;
@@ -394,8 +398,12 @@ void CForward::AddSprites(const ref_shader& shader, const FVF::LIT* corners, u32
 void CForward::AddTriangles(const ref_shader& shader, const FVF::LIT* vertices, const u16* indices, u32 count, EOrder order, u32 mode)
 {
 	SBatch				batch;
-	if (!count || !FindLook(shader, batch))
+	if (!count || !shader)
 		return;
+	if (!FindLook(shader, batch)) {
+		RImplementation.Deferred.LeaveOut	(shader->E[0]._get());
+		return;
+	}
 	batch.first			= m_corners.size();
 	batch.count			= count;
 	batch.order			= order;
@@ -430,8 +438,7 @@ bool CForward::BeginDraw(ID3D12Resource* depth, ID3D12Resource* position, ID3D12
 		SParams			params;
 		params.view_project		= RImplementation.Post.GetJittered(Device.mFullTransform);
 		params.hands_project.mul	(CRender::get_hud_project(), Device.mView);
-		if (RImplementation.Deferred.HasMotion())		// CRender::rmNear
-			params.hands_project	= RImplementation.Post.GetJittered(params.hands_project);
+		params.hands_project	= RImplementation.Post.GetJittered(params.hands_project);
 		params.eye				= Device.vCameraPosition;
 		params.mip_bias			= RImplementation.Post.GetMipBias();
 		params.size.set			(float(HW.m_SceneWidth), float(HW.m_SceneHeight));

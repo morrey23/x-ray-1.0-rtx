@@ -4,6 +4,8 @@
 #include "SkeletonCustom.h"
 #include "../../xrEngine/fmesh.h"
 #include "../../xrEngine/irenderable.h"
+#include "../../xrEngine/igame_persistent.h"
+#include "../../xrEngine/environment.h"
 
 #include "flod.h"
 #include "particlegroup.h"
@@ -32,17 +34,66 @@ ICF	float	CalcSSA				(float& distSQ, Fvector& C, float R)
 	return	R/distSQ;
 }
 
+Fmatrix R_dsgraph_structure::get_hud_project	()
+{
+	extern ENGINE_API float		psHUD_FOV;
+	Fmatrix						project;
+	project.build_projection	(deg2rad(psHUD_FOV*Device.fFOV), Device.fASPECT, VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv->far_plane);
+	return						project;
+}
+
+#ifdef USE_DXR
+// CDeferred and CForward sort for themselves what they get here: the first one what the light falls on, the second one what comes after it.
 void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fvector& Center)
 {
 	CRender&	RI			=	RImplementation;
 
-#ifdef USE_DXR
 	if (RI.Rays.IsCollecting())
 	{
 		RI.Rays.AddModel	(pVisual,*RI.val_pTransform);
 		return;
 	}
-#endif
+
+	if (pVisual->vis.marker	==	RI.marker)	return	;
+	pVisual->vis.marker		=	RI.marker			;
+
+	float distSQ			;
+	float SSA				=	CalcSSA		(distSQ,Center,pVisual);
+	if (SSA<=r_ssaDISCARD)		return;
+
+	if (pmask[1] && !RI.val_bInvisible && CForward::IsLate(*pVisual))
+	{
+		const bool	is_taken	= pVisual->Type==MT_PARTICLE_EFFECT ? RI.Forward.AddParticles(*(PS::CParticleEffect*)pVisual,distSQ) : RI.Forward.AddModel(pVisual,*RI.val_pTransform,distSQ,!!RI.val_bHUD);
+		if (!is_taken)			RI.Deferred.LeaveOut	(pVisual->shader->E[SE_R2_NORMAL_HQ]._get());
+	}
+
+	ShaderElement*	sh		=	RI.rimp_select_sh_dynamic	(pVisual,distSQ);
+	if (pmask[0] && sh && !(sh->flags.iPriority/2) && (RI.val_bHUD || !RI.val_bInvisible))
+		RI.Deferred.AddModel	(pVisual,*RI.val_pTransform,SSA,sh,!!RI.val_bHUD);
+}
+
+void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
+{
+	CRender&	RI				=	RImplementation;
+
+	if (pVisual->vis.marker		==	RI.marker)	return	;
+	pVisual->vis.marker			=	RI.marker			;
+
+	float distSQ;
+	float SSA					=	CalcSSA		(distSQ,pVisual->vis.sphere.P,pVisual);
+	if (SSA<=r_ssaDISCARD)		return;
+
+	// what it does not know CForward::LoadMesh has told
+	if (pmask[1])				RI.Forward.AddMesh	(pVisual,distSQ);
+
+	ShaderElement*		sh		= RI.rimp_select_sh_static	(pVisual,distSQ);
+	if (pmask[0] && sh && !(sh->flags.iPriority/2))
+		RI.Deferred.AddMesh		(pVisual,SSA,sh==pVisual->shader->E[SE_R2_NORMAL_HQ]._get());
+}
+#else
+void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fvector& Center)
+{
+	CRender&	RI			=	RImplementation;
 
 	if (pVisual->vis.marker	==	RI.marker)	return	;
 	pVisual->vis.marker		=	RI.marker			;
@@ -51,12 +102,6 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 	float distSQ			;
 	float SSA				=	CalcSSA		(distSQ,Center,pVisual);
 	if (SSA<=r_ssaDISCARD)		return;
-
-#ifdef USE_DXR
-	if (RI.phase==CRender::PHASE_NORMAL && pmask[1] && !RI.val_bInvisible)
-		if (pVisual->Type==MT_PARTICLE_EFFECT ? RI.Forward.AddParticles(*(PS::CParticleEffect*)pVisual,distSQ) : RI.Forward.AddModel(pVisual,*RI.val_pTransform,distSQ,!!RI.val_bHUD))
-			return;
-#endif
 
 	// Distortive geometry should be marked and R2 special-cases it
 	// a) Allow to optimize RT order
@@ -81,16 +126,9 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 	// NOTE: Invisible elements exist only in R1
 	_MatrixItem		item	= {SSA,RI.val_pObject,pVisual,*RI.val_pTransform};
 
-#ifdef USE_DXR
-	const bool	is_taken		= RI.phase==CRender::PHASE_NORMAL && (RI.val_bHUD || !RI.val_bInvisible) && RI.Deferred.AddModel(pVisual,*RI.val_pTransform,SSA,sh,!!RI.val_bHUD);
-#else
-	const bool	is_taken		= false;
-#endif
-
 	// HUD rendering
 	if (RI.val_bHUD)			
 	{
-		if (is_taken)			return;
 		if (sh->flags.bStrictB2F)	
 		{
 			mapSorted_Node* N		= mapSorted.insertInAnyWay	(distSQ);
@@ -103,10 +141,6 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 		} 
 		else 
 		{
-#ifdef USE_DXR
-			if (RI.phase==CRender::PHASE_NORMAL)
-				RI.Deferred.LeaveRest	();
-#endif
 			mapHUD_Node* N			= mapHUD.insertInAnyWay		(distSQ);
 			N->val.ssa				= SSA;
 			N->val.pObject			= RI.val_pObject;
@@ -145,7 +179,7 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 	// b) Allow to make them 100% lit and really bright
 	// c) Should not cast shadows
 	// d) Should be rendered to accumulation buffer in the second pass
-	if (sh->flags.bEmissive && !is_taken) {
+	if (sh->flags.bEmissive) {
 		mapSorted_Node* N		= mapEmissive.insertInAnyWay	(distSQ);
 		N->val.ssa				= SSA;
 		N->val.pObject			= RI.val_pObject;
@@ -163,11 +197,7 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 		return					;
 	}
 
-#ifdef USE_DXR
-	if (RI.phase==CRender::PHASE_NORMAL && !is_taken && !(sh->flags.iPriority/2))
-		RI.Deferred.LeaveRest	();
-#endif
-	for ( u32 iPass = 0; iPass<sh->passes.size() && !is_taken; ++iPass)
+	for ( u32 iPass = 0; iPass<sh->passes.size(); ++iPass)
 	{
 		// the most common node
 		//SPass&						pass	= *sh->passes.front	();
@@ -230,11 +260,6 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 	float SSA					=	CalcSSA		(distSQ,pVisual->vis.sphere.P,pVisual);
 	if (SSA<=r_ssaDISCARD)		return;
 
-#ifdef USE_DXR
-	if (RI.phase==CRender::PHASE_NORMAL && pmask[1] && RI.Forward.AddMesh(pVisual,distSQ))
-		return;
-#endif
-
 	// Distortive geometry should be marked and R2 special-cases it
 	// a) Allow to optimize RT order
 	// b) Should be rendered to special distort buffer in another pass
@@ -253,15 +278,6 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 	ShaderElement*		sh		= RImplementation.rimp_select_sh_static(pVisual,distSQ);
 	if (0==sh)								return;
 	if (!pmask[sh->flags.iPriority/2])		return;
-
-#ifdef USE_DXR
-	if (RI.phase==CRender::PHASE_NORMAL && RI.Deferred.AddMesh(pVisual,SSA,sh==pVisual->shader->E[SE_R2_NORMAL_HQ]._get()))
-	{
-		counter_S				++;
-		if (val_recorder)		val_recorder->push_back	(pVisual->vis.box	);
-		return;
-	}
-#endif
 
 	// strict-sorting selection
 	if (sh->flags.bStrictB2F) {
@@ -287,10 +303,6 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 		N->val.se				= &*pVisual->shader->E[4];		// 4=L_special
 	}
 	if (sh->flags.bWmark	&& pmask_wmark)	{
-#ifdef USE_DXR
-		if (RI.phase==CRender::PHASE_NORMAL && RI.Deferred.IsEnabled())
-			return;				// nobody draws it: Load has told so
-#endif
 		mapSorted_Node* N		= mapWmark.insertInAnyWay		(distSQ);
 		N->val.ssa				= SSA;
 		N->val.pObject			= NULL;
@@ -303,11 +315,6 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 	if	(val_feedback && counter_S==val_feedback_breakp)	val_feedback->rfeedback_static(pVisual);
 
 	counter_S					++;
-
-#ifdef USE_DXR
-	if (RI.phase==CRender::PHASE_NORMAL && !(sh->flags.iPriority/2))
-		RI.Deferred.LeaveRest	();
-#endif
 
 	for ( u32 iPass = 0; iPass<sh->passes.size(); ++iPass)
 	{
@@ -369,6 +376,7 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 		val_recorder->push_back	(pVisual->vis.box	);
 	}
 }
+#endif
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -490,15 +498,12 @@ void CRender::add_leafs_Static(dxRender_Visual *pVisual)
 			{
 				if (ssa<r_ssaDISCARD)	return;
 #ifdef USE_DXR
-				if (phase==PHASE_NORMAL && pmask[0] && !Deferred.AddLod(*pV,ssa))
-					Deferred.LeaveRest	();
-				if (phase!=PHASE_NORMAL || !pmask[0] || !Deferred.IsEnabled())
+				if (pmask[0])			Deferred.AddLod	(*pV,ssa);
+#else
+				mapLOD_Node*	N	=	mapLOD.insertInAnyWay(D);
+				N->val.ssa			=	ssa;
+				N->val.pVisual		=	pVisual;
 #endif
-				{
-					mapLOD_Node*	N	=	mapLOD.insertInAnyWay(D);
-					N->val.ssa			=	ssa;
-					N->val.pVisual		=	pVisual;
-				}
 			}
 			if (ssa>r_ssaLOD_B || phase==PHASE_SMAP)
 			{
@@ -694,15 +699,12 @@ void CRender::add_Static(dxRender_Visual *pVisual, u32 planes)
 			{
 				if (ssa<r_ssaDISCARD)	return;
 #ifdef USE_DXR
-				if (phase==PHASE_NORMAL && pmask[0] && !Deferred.AddLod(*pV,ssa))
-					Deferred.LeaveRest	();
-				if (phase!=PHASE_NORMAL || !pmask[0] || !Deferred.IsEnabled())
+				if (pmask[0])			Deferred.AddLod	(*pV,ssa);
+#else
+				mapLOD_Node*	N		= mapLOD.insertInAnyWay(D);
+				N->val.ssa				= ssa;
+				N->val.pVisual			= pVisual;
 #endif
-				{
-					mapLOD_Node*	N		= mapLOD.insertInAnyWay(D);
-					N->val.ssa				= ssa;
-					N->val.pVisual			= pVisual;
-				}
 			}
 			if (ssa>r_ssaLOD_B || phase==PHASE_SMAP)
 			{

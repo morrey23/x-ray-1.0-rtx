@@ -235,6 +235,7 @@ void dxEnvironmentRender::RenderSky(CEnvironment &env)
 		clouds_geom.create		(v_clouds_fvf,RCache.Vertex.Buffer(), RCache.Index.Buffer());
 		env.bNeed_re_create_env		= FALSE;
 	}
+#ifndef USE_DXR		// combine.cs makes the sky with its clouds
 	::Render->rmFar				();
 
 	dxEnvDescriptorMixerRender &mixRen = *(dxEnvDescriptorMixerRender*)&*env.CurrentEnv->m_pDescriptorMixer;
@@ -288,10 +289,12 @@ void dxEnvironmentRender::RenderSky(CEnvironment &env)
 	RCache.set_Z(TRUE);
  	env.eff_LensFlare->Render		(TRUE,FALSE,FALSE);
 	RCache.set_Z(FALSE);
+#endif
 }
 
 void dxEnvironmentRender::RenderClouds(CEnvironment &env)
 {
+#ifndef USE_DXR
 	::Render->rmFar				();
 
 	Fmatrix						mXFORM, mScale;
@@ -329,6 +332,7 @@ void dxEnvironmentRender::RenderClouds(CEnvironment &env)
 	RCache.Render				(D3DPT_TRIANGLELIST,v_offset,0,env.CloudsVerts.size(),i_offset,env.CloudsIndices.size()/3);
 
 	::Render->rmNormal			();
+#endif
 }
 
 void dxEnvironmentRender::OnDeviceCreate()

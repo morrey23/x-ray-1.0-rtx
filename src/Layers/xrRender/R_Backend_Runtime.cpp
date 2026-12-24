@@ -10,6 +10,7 @@
 #include "../xrRenderDX10/StateManager/dx10StateManager.h"
 #include "../xrRenderDX10/StateManager/dx10ShaderResourceStateCache.h"
 
+#ifndef USE_DXR
 void CBackend::OnFrameEnd	()
 {
 //#ifndef DEDICATED_SERVER
@@ -31,7 +32,7 @@ void CBackend::OnFrameBegin	()
 		//	DX9 sets base rt nd base zb by default
 		RImplementation.rmNormal();
 		set_RT				(HW.pBaseRT);
-		set_ZB				(HW.pWindowZB);
+		set_ZB				(HW.pBaseZB);
 		Memory.mem_fill		(&stat,0,sizeof(stat));
 		Vertex.Flush		();
 		Index.Flush			();
@@ -39,6 +40,7 @@ void CBackend::OnFrameBegin	()
 	}
 //#endif
 }
+#endif
 
 void CBackend::Invalidate	()
 {

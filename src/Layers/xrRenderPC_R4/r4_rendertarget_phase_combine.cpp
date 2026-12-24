@@ -1,5 +1,4 @@
 #include "stdafx.h"
-#include "../../xrEngine/xr_efflensflare.h"
 #include "../../xrEngine/igame_persistent.h"
 #include "../../xrEngine/environment.h"
 
@@ -44,16 +43,13 @@ void	CRenderTarget::phase_combine	()
 	u32			Offset					= 0;
 	Fvector2	p0,p1;
 
-#ifndef USE_DXR		// CPostProcess keeps the exposure
 	//*** exposure-pipeline
 	u32			gpu_id	= Device.dwFrame%HW.Caps.iGPUNum;
 	{
 		t_LUM_src->surface_set		(rt_LUM_pool[gpu_id*2+0]->pSurface);
 		t_LUM_dest->surface_set		(rt_LUM_pool[gpu_id*2+1]->pSurface);
 	}
-#endif
 
-#ifndef USE_DXR		// the rays know what lies in a corner
     if( RImplementation.o.ssao_hdao && RImplementation.o.ssao_ultra)
     {
         if( ps_r_ssao > 0 )
@@ -71,23 +67,16 @@ void	CRenderTarget::phase_combine	()
         else if (RImplementation.o.ssao_blur_on)
             phase_ssao();
     }
-#endif
-
-#ifdef USE_DXR
-	const bool	combined	= RImplementation.Rays.Combine();		// with the sky
-#else
-	const bool	combined	= false;
-#endif
 
 	FLOAT ColorRGBA[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 	// low/hi RTs
-	if( !combined && !RImplementation.o.dx10_msaa )
+	if( !RImplementation.o.dx10_msaa )
 	{
 		HW.pContext->ClearRenderTargetView(rt_Generic_0->pRT, ColorRGBA);
 		HW.pContext->ClearRenderTargetView(rt_Generic_1->pRT, ColorRGBA);
 		u_setrt				( rt_Generic_0,rt_Generic_1,0,HW.pBaseZB );
 	}
-	else if( !combined )
+	else
 	{
 		HW.pContext->ClearRenderTargetView(rt_Generic_0_r->pRT, ColorRGBA);
 		HW.pContext->ClearRenderTargetView(rt_Generic_1_r->pRT, ColorRGBA);
@@ -100,9 +89,8 @@ void	CRenderTarget::phase_combine	()
 	if (ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE))	split_the_scene_to_minimize_wait=TRUE;
 
 	// draw skybox
-	if (!combined)
+	if (1)
 	{
-		SCENE_JITTER;
 		//	Moved to shader!
 		//RCache.set_ColorWriteEnable					();
 		//	Moved to shader!
@@ -142,7 +130,7 @@ void	CRenderTarget::phase_combine	()
 	}
 
 	// Draw full-screen quad textured with our scene image
-	if (!_menu_pp && !combined)
+	if (!_menu_pp)
 	{
 		PIX_EVENT(combine_1);
 		// Compute params
@@ -206,8 +194,8 @@ void	CRenderTarget::phase_combine	()
 		*/
 
 		// Fill VB
-		float	scale_X				= float(HW.m_SceneWidth)	/ float(TEX_jitter);
-		float	scale_Y				= float(HW.m_SceneHeight)/ float(TEX_jitter);
+		float	scale_X				= float(Device.dwWidth)	/ float(TEX_jitter);
+		float	scale_Y				= float(Device.dwHeight)/ float(TEX_jitter);
 
 		// Fill vertex buffer
 		FVF::TL* pv					= (FVF::TL*)	RCache.Vertex.Lock	(4,g_combine->vb_stride,Offset);
@@ -272,7 +260,6 @@ void	CRenderTarget::phase_combine	()
 	// Forward rendering
 	{
 		PIX_EVENT(Forward_rendering);
-		SCENE_JITTER;
 		if( !RImplementation.o.dx10_msaa )
 			u_setrt							(rt_Generic_0,0,0,HW.pBaseZB);		// LDR RT
 		else
@@ -282,7 +269,6 @@ void	CRenderTarget::phase_combine	()
 		RCache.set_ColorWriteEnable		();
 		//	TODO: DX10: CHeck this!
 		//g_pGamePersistent->Environment().RenderClouds	();
-		if (combined && g_pGameLevel)	g_pGamePersistent->Environment().eff_LensFlare->Render	(TRUE,FALSE,FALSE);		// the sun, else RenderSky does it
 		RImplementation.render_forward	();
 		if (g_pGamePersistent)	g_pGamePersistent->OnRenderPPUI_main()	;	// PP-UI
 	}
@@ -302,12 +288,8 @@ void	CRenderTarget::phase_combine	()
       HW.pContext->ResolveSubresource( rt_Generic_0->pTexture->surface_get(), 0, rt_Generic_0_r->pTexture->surface_get(), 0, DXGI_FORMAT_R8G8B8A8_UNORM );
    }
 
-#ifdef USE_DXR
-	RImplementation.Post.CopyBright	( rt_Generic_1->pSurface );
-#else
    // for msaa we need a resolved color buffer - Holger
 	phase_bloom			( );												// HDR RT invalidated here
-#endif
 
 	//RImplementation.rmNormal();
 	//u_setrt(rt_Generic_1,0,0,HW.pBaseZB);
@@ -320,7 +302,6 @@ void	CRenderTarget::phase_combine	()
 		if (bDistort)		
 		{
 			PIX_EVENT(render_distort_objects);
-			SCENE_JITTER;
 			FLOAT ColorRGBA[4] = { 127.0f/255.0f, 127.0f/255.0f, 0.0f, 127.0f/255.0f};
 			if( !RImplementation.o.dx10_msaa )
 			{
@@ -350,13 +331,6 @@ void	CRenderTarget::phase_combine	()
    }
    */
 
-#ifdef USE_DXR
-	RCache.set_CullMode			( CULL_NONE );
-	RCache.set_Stencil			( FALSE );
-	RCache.set_ColorWriteEnable	( );
-	g_pGamePersistent->Environment().RenderFlares	();		// they go to Forward, under the effects of the game
-	phase_post					( bDistort );
-#else
 	// PP enabled ?
 	//	Render to RT texture to be able to copy RT even in windowed mode.
 	BOOL	PP_Complex		= u_need_PP	() | (BOOL)RImplementation.m_bMakeAsyncSS;
@@ -463,7 +437,6 @@ void	CRenderTarget::phase_combine	()
 		t_LUM_src->surface_set		(NULL);
 		t_LUM_dest->surface_set		(NULL);
 	}
-#endif
 
 #ifdef DEBUG
 	RCache.set_CullMode	( CULL_CCW );
@@ -602,8 +575,8 @@ void CRenderTarget::phase_combine_volumetric()
 	RCache.set_ColorWriteEnable(D3DCOLORWRITEENABLE_RED|D3DCOLORWRITEENABLE_GREEN|D3DCOLORWRITEENABLE_BLUE);
 	{
 		// Fill VB
-		float	scale_X				= float(HW.m_SceneWidth)	/ float(TEX_jitter);
-		float	scale_Y				= float(HW.m_SceneHeight)/ float(TEX_jitter);
+		float	scale_X				= float(Device.dwWidth)	/ float(TEX_jitter);
+		float	scale_Y				= float(Device.dwHeight)/ float(TEX_jitter);
 
 		// Fill vertex buffer
 		FVF::TL* pv					= (FVF::TL*)	RCache.Vertex.Lock	(4,g_combine->vb_stride,Offset);
