@@ -106,7 +106,7 @@ float get_gloss(float3 light)
 	return gloss_factor * (mean < 1 ? pow(mean, 0.6667) : mean);
 }
 
-// A lamp gets weaker all the way, nearly with the square of the distance, and to nothing at the end. The same stands in accum_base.ps.
+// A lamp gets weaker all the way, nearly with the square of the distance, and to nothing at the end.
 float get_falloff(lamp l, float squared)
 {
 	const float window	= saturate(1 - pow(squared / (l.range * l.range), 2));

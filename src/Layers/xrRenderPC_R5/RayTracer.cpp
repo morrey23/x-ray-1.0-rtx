@@ -711,19 +711,12 @@ bool CRayTracer::BuildScene(SLoading& loading)
 					trees_surfaces.push_back	(surface);
 				}
 			}
-			visual->m_bRayTraced	= known->second != u32(-1);
-			if (visual->m_bRayTraced)
+			if (known->second != u32(-1))
 				places.push_back	(std::make_pair(known->second, tree));
-		} else {
-			visual->m_bRayTraced	= GetMesh(visual, loading, mesh, surface);
-			if (visual->m_bRayTraced && mesh.Flags == D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE) {
-				solid.push_back			(mesh);
-				solid_surfaces.push_back	(surface);
-			}
-			else if (visual->m_bRayTraced) {
-				holes.push_back			(mesh);
-				holes_surfaces.push_back	(surface);
-			}
+		} else if (GetMesh(visual, loading, mesh, surface)) {
+			const bool		opaque	= mesh.Flags == D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE;
+			(opaque ? solid : holes).push_back	(mesh);
+			(opaque ? solid_surfaces : holes_surfaces).push_back	(surface);
 		}
 	}
 	if (solid.empty() && holes.empty() && trees.empty())

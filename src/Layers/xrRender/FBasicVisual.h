@@ -50,7 +50,7 @@ public:
 	vis_data					vis			;				// visibility-data
 	ref_shader					shader		;				// pipe state, shared
 #ifdef USE_DXR
-	bool						m_bRayTraced;				// in the scene of the rays, they cast its shadow
+	bool						m_bRayTraced;				// a model that CRayTracer has taken into this frame already
 #endif
 
 	virtual void				Render					(float LOD)		{};		// LOD - Level Of Detail  [0..1], Ignored
