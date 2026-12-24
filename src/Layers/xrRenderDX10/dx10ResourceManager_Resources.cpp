@@ -502,7 +502,11 @@ void	CResourceManager::DBG_VerifyGeoms	()
 
 SGeometry*	CResourceManager::CreateGeom	(D3DVERTEXELEMENT9* decl, ID3DVertexBuffer* vb, ID3DIndexBuffer* ib)
 {
+#ifdef USE_DXR		// only the format, there are no buffers
+	R_ASSERT			(decl);
+#else
 	R_ASSERT			(decl && vb);
+#endif
 
 	SDeclaration* dcl	= _CreateDecl			(decl);
 	u32 vb_stride		= (u32)FVF::ComputeVertexSize	(decl,0);
