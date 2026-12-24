@@ -27,6 +27,11 @@ local smart_terrains_by_name = {}
 
 exclusives = {}
 
+-- откуда сталкер ушел последним: { [id сталкера] = { id=id лагеря, time=когда } }
+local left_smart_terrains = {}
+-- сколько игровых часов его туда не тянет
+local return_hours = 12
+
 --[[ список всех серверных объектов смартов, которые зарегистрированы в симуляторе
 Формат:
 	smart_terrains = {
@@ -551,7 +556,14 @@ function se_smart_terrain:enabled(obj)
 
 	if self:is_gulag_available() and not self.population_locked then
 		local b = self:obj_accepts_smart_terrain( obj )
+		if b ~= agreed_exclusive and not sim_squad.accepts( self, obj ) then
+			return false
+		end
+
 		local a = self:smart_terrain_accepts_obj( obj, b )
+		if not a and sim_squad.commander( obj ) and sim_squad.commander( obj ).id ~= obj.id then
+			sim_squad.leave( obj )
+		end
 
 --'		if obj:name() == "esc_wolf" then
 --'			if a == true then
@@ -573,39 +585,24 @@ end
 
 -- возвращает меру подходящести персонажа смарттерейну.
 -- вызывается для всех смарттерейнов, которые вернули true из enabled
--- для того, чтобы выбрать тот единственный, в который персонаж всё-таки пойдёт.
--- критерии:
---   1) если объект уже бывал в других смартах, то чем больше свободных работ на уровне этого смарта, тем лучше
---   2) иначе ближе - лучше
--- TODO Оптимизировать
+-- для того, чтобы выбрать тот единственный, в который персонаж всё-таки пойдёт
+-- критерии: свой эксклюзивный лучше всех, где больше свободных мест - лучше, ближе - лучше,
+-- туда, откуда только что ушел, не тянет. Немного случая, чтобы не ходили все в одно место
 function se_smart_terrain:suitable( obj )
---'	if obj:name() == "esc_wolf" then
---'		printf("[%s] suitable [%s]", self:name(), obj:name())
---'	end
-
-	local v = 0
-	
-	--' Повысить подходящесть эксклюзивного смарттеррейна
-	if self:obj_accepts_smart_terrain(obj) == agreed_exclusive then
-		v = 100000 --'Так чтобы все эксклюзивные были заведомо лучше
+	if self:obj_accepts_smart_terrain( obj ) == agreed_exclusive then
+		return 100000
 	end
 
-	for id, strn in pairs( smart_terrains[self:get_level_name()] ) do
+	local graph = game_graph()
+	local distance = graph:vertex( obj.m_game_vertex_id ):game_point():distance_to( graph:vertex( self.m_game_vertex_id ):game_point() )
+	local v = ( self.gulag.capacity - self.gulag:get_population() ) / self.gulag.capacity / ( 1 + distance / 200 )
 
-		if strn:is_gulag_available() then
-			v = v + strn.gulag.capacity - strn.gulag:get_population()
-		end
+	local left = left_smart_terrains[obj.id]
+	if left and left.id == self.id and game.get_game_time():diffSec( left.time ) < return_hours * 3600 then
+		v = v * 0.05
 	end
 
---'	if obj:name() == "esc_wolf" then
---'		printf( "[smart_terrain %s] obj=%s suitable=%d was_in_smart_terrain=%s",
---'		        self:name(),
---'		        obj:name(),
---'				v,
---'		        tostring(obj.was_in_smart_terrain) )
---'	end
-
-	return v
+	return math.max( v * ( 0.7 + 0.6 * math.random() ), 0.0001 )
 end
 
 -- добавить npc в smart terrain.
@@ -1093,9 +1090,21 @@ end
 -- В онлайне вызывается через binder.
 -- Также может вызваться принудительно из xr_effects
 -- Если мужиков в гулаге больше не осталось или условия существования гулага не выполняются, то убрать гулаг.
+-- уйти может только тот, кого никто не видит, и у кого нет своего лагеря и роли в сюжете
+function se_smart_terrain:can_leave( npc_info )
+	local obj = npc_info.se_obj
+
+	return not npc_info.exclusive and
+	       not obj.smart_terrain_conditions and
+	       not obj.online and
+	       obj.m_story_id == 4294967295 and
+	       IsStalker( obj )
+end
+
 function se_smart_terrain:update()
 --	log( "se_smart_terrain::update called!" )
 	cse_alife_smart_zone.update( self )
+	sim_squad.update()
 
 	if not self.gulag_working then
 		return
@@ -1112,6 +1121,11 @@ function se_smart_terrain:update()
 				if npc_info.cond and xr_logic.pick_section_from_condlist( db.actor_proxy, npc_info.se_obj, npc_info.cond ) == nil then
 					printf("[smart_terrain %s] leaving %s", self:name(), npc_info.name)
 					self:unregister_npc( npc_info.se_obj )
+				elseif npc_info.stay_end < game.get_game_time() and self:can_leave( npc_info ) then
+					for i, obj in ipairs( sim_squad.gather( self, npc_info.se_obj ) ) do
+						self:unregister_npc( obj )
+						left_smart_terrains[obj.id] = { id = self.id, time = game.get_game_time() }
+					end
 				end
 			end
 
