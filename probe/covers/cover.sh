@@ -9,6 +9,7 @@ mkdir -p bin_cover _cover_/savedgames _cover_/logs
 [ -f bin_cover/xrEngine.exe ] || cp bin_mcp/*.{dll,exe,pdb} bin_cover/
 E=../engine_covers; [ -f $E/binaries/Release/xrGame.dll ] && cp $E/binaries/Release/xrGame.{dll,pdb} bin_cover/	# the game library of the covers branch
 cp -r $E/gamedata/config/misc $E/gamedata/config/creatures gamedata/config/
+cp $E/gamedata/scripts/*.script gamedata/scripts/
 [ -d _cover_/shaders ] || cp -r _mcp_/shaders _cover_/
 sed 's/_mcp_/_cover_/' fsgame_mcp.ltx > fsgame_cover.ltx
 sed -e 's/^renderer .*/renderer renderer_r5/' -e 's/^rs_fps_limit .*/rs_fps_limit 30/' -e 's/^rs_always_active .*/rs_always_active on/' -e 's/^r2_sun_quality .*/r2_sun_quality st_opt_low/' -e 's/^r2_sun_shafts .*/r2_sun_shafts st_opt_off/' _mcp_/user.ltx > _cover_/user.ltx
