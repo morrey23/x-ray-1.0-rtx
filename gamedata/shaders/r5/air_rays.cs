@@ -1,9 +1,105 @@
-// DX12: the light in the air. On the way from the eye to what it sees a few places are taken, and rays ask there for the sun and for
-// one of the lamps: where they shine, the haze glows. One pixel for sixteen of the frame, air_gather makes a calm picture of them.
+// DX12: the light in the air. On the way from the eye to what it sees a few places are taken, and rays ask there for the sun and for the
+// lamps: where they shine, the haze glows. So every light has a body of its own, and what stands in it cuts it. One pixel for sixteen
+// of the frame, air_gather makes a calm picture of them.
 #include "r5\found.h"
 
-static const uint	STEPS	= 4;
-static const float	LAMPS	= 0.45;	// they shine where the eye is used to the dark, and would drown all in their fog
+static const uint	SUN_STEPS	= 4;
+static const uint	LAMP_STEPS	= 2;
+static const float	LAMPS		= 0.9;	// the eye is used to the dark where they shine, they would drown all in their fog
+static const float	ROOM		= 7;	// under a roof there is dust in the air, and damp under the trees
+
+// The haze hangs in clouds, that go with the wind; in a room they only turn slowly.
+float get_haze(float3 at, float dust)
+{
+	const float3 p		= at - float3(wind.x, 0, wind.y) * time * (dust > 1 ? 0.05 : 0.4 + 2 * wind.z);
+	const float clouds	= get_hills(p.xz * 0.21 + p.y * 0.17) * 0.9 + get_hills(p.zx * 0.8 + float2(p.y * 0.7, time * 0.06)) * 0.7;
+	return haze * dust * (0.2 + clouds);
+}
+
+// The part of the way of the eye that lies in the light of a lamp. x of around is where the way comes nearest to the lamp, y the square of
+// how far away it still is there.
+bool is_lit(lamp l, float3 way, float far, out float2 part, out float2 around)
+{
+	const float3 from	= eye - l.position;
+	around.x	= -dot(from, way);
+	around.y	= max(dot(from, from) - around.x * around.x, 0);
+	const float inside	= l.range * l.range - around.y;
+	part	= 0;
+	if (inside <= 0)
+		return false;
+	part	= float2(max(around.x - sqrt(inside), 0.2), min(around.x + sqrt(inside), far));
+	if (l.cone > 0.05)
+	{
+		const float along	= dot(way, l.axis);
+		const float ahead	= dot(from, l.axis);
+		const float a		= along * along - l.cone * l.cone;
+		const float b		= along * ahead - l.cone * l.cone * dot(way, from);
+		const float root	= b * b - a * (ahead * ahead - l.cone * l.cone * dot(from, from));
+		if (root < 0 || abs(a) < 0.00001)
+			return false;
+		const float2 ends	= (-b + float2(-1, 1) * sqrt(root)) / a;
+		const float first	= min(ends.x, ends.y);
+		const float last	= max(ends.x, ends.y);
+		if (a < 0)
+		{
+			if (ahead + along * (first + last) * 0.5 < 0)	// behind the lamp there is such a cone as well
+				return false;
+			part	= float2(max(part.x, first), min(part.y, last));
+		}
+		else if (along > 0)
+			part.x	= max(part.x, last);
+		else
+			part.y	= min(part.y, first);
+	}
+	return part.y > part.x;
+}
+
+// One of the lamps, the more it can bring to this way, the more often, and a place in its light, the nearer to the lamp, the more often.
+float3 get_lamps_on_way(float3 way, float far, float dust)
+{
+	float chosen	= -1;
+	float sum		= 0;
+	float random	= get_random().x;
+	float4 path		= 0;	// where it is lit as angles seen from the lamp, the nearest place, and how far from the lamp that is
+	for (uint i = 0; i < lamp_count; ++i)
+	{
+		float2 part, around;
+		if (!is_lit(lamps[i], way, far, part, around))
+			continue;
+		// near the lamp it is as bright as with a real one, not as even as the game has it on the surfaces
+		const float bulb	= 0.04 + pow(0.09 * lamps[i].core, 2);
+		const float away	= sqrt(around.y + bulb);
+		const float2 angles	= atan((part - around.x) / away);
+		const float weight	= dot(lamps[i].color, 0.3333) * (0.23 * lamps[i].core * lamps[i].core + bulb) * (angles.y - angles.x) / away;
+		if (weight <= 0)
+			continue;
+		sum	+= weight;
+		const float share	= weight / sum;
+		if (random < share)
+		{
+			chosen	= i;
+			path	= float4(angles, around.x, away);
+			random	/= share;
+		}
+		else
+			random	= (random - share) / (1 - share);
+	}
+	if (chosen < 0)
+		return 0;
+
+	const lamp l		= lamps[uint(chosen)];
+	const float t		= path.z + path.w * tan(lerp(path.x, path.y, get_random().y));
+	const float3 at		= eye + way * t;
+	const float3 to		= l.position - at;
+	const float squared	= dot(to, to);
+	const float distance	= sqrt(max(squared, 0.0001));
+	const float3 side	= to / distance;
+	const float window	= saturate(1 - pow(squared / (l.range * l.range), 2));
+	const float3 light	= get_beam(l, side) / max(dot(l.color, 0.3333), 0.0001) * window * window;
+	if (!any(light > 0) || (distance > 0.1 && is_hidden(at, side, distance - 0.1)))
+		return 0;
+	return light * sum * get_phase(dot(way, side)) * get_haze(at, dust) * exp(-haze * dust * t) * get_clear(at, side, distance);
+}
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
@@ -18,17 +114,19 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float far		= get_air_way(p, depth[pixel]);
 	seed				= uint3(id.xy, frame);
 
-	float3 light		= 0;
 	const float start	= frac(get_noise(id.xy) + frame % 64 * 0.61803399);
-	for (uint i = 0; i < STEPS; ++i)
-	{
-		const float t		= far * (i + start) / STEPS;
-		const float3 at		= eye + way * t;
-		const float left	= exp(-haze * t);	// comes through to the eye
-		if (any(sun_color > 0) && !is_hidden(at, to_sun, FAR))
-			light	+= sun_color * get_phase(dot(way, to_sun)) * left * get_sunshine(at);
+	const float dust	= is_hidden(eye + way * far * start, float3(0, 1, 0), 30) ? ROOM : 1;
 
-		light	+= get_lamps(at, 0, way) * left * LAMPS;
+	float3 light		= 0;
+	for (uint i = 0; i < SUN_STEPS && any(sun_color > 0); ++i)
+	{
+		const float t		= far * (i + start) / SUN_STEPS;
+		const float3 at		= eye + way * t;
+		if (!is_hidden(at, to_sun, FAR))
+			light	+= sun_color * get_phase(dot(way, to_sun)) * get_haze(at, dust) * exp(-haze * dust * t) * get_sunshine(at);	// what is left of it comes to the eye
 	}
-	air_out[id.xy]	= float4(light * 0.25 * haze * far / STEPS, far);
+	light	*= far / SUN_STEPS;
+	for (uint k = 0; k < LAMP_STEPS; ++k)
+		light	+= get_lamps_on_way(way, far, dust) * LAMPS / LAMP_STEPS;
+	air_out[id.xy]	= float4(light * 0.25, far);
 }

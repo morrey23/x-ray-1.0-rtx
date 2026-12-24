@@ -15,7 +15,7 @@
 
 float					ps_r5_sun_size		= 0.27f;	// the real sun
 float					ps_r5_light_size	= 0.04f;	// a bulb
-float					ps_r5_bounce_lumscale	= 2.f;
+float					ps_r5_bounce_lumscale	= 1.3f;
 float					ps_r5_air_haze		= 1.f;
 float					ps_r5_cloud_shade	= 0.85f;
 int						ps_r5_scene_height	= 720;
@@ -267,7 +267,7 @@ bool CRayTracer::CreateTargets()
 		ComPtr<ID3D12Resource>*	texture;
 		DXGI_FORMAT				format;
 		u32						part;		// of the size of the frame
-	}					inner[22]	= {
+	}					inner[26]	= {
 		{ &m_between[0],			DXGI_FORMAT_R16G16_FLOAT, 1 },			{ &m_between[1],			DXGI_FORMAT_R16G16_FLOAT, 1 },
 		{ &m_gathered[0],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },	{ &m_gathered[1],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },
 		{ &m_history[0],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },	{ &m_history[1],			DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },
@@ -279,8 +279,10 @@ bool CRayTracer::CreateTargets()
 		{ &m_lamp_history[0],		DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },	{ &m_lamp_history[1],		DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },
 		{ &m_lamp_share,			DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },	{ &m_shadow,				DXGI_FORMAT_R8_UNORM, 1 },
 		{ &m_mirror,				DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },	{ &m_water,					DXGI_FORMAT_R16G16B16A16_FLOAT, 1 },
+		{ &m_ways[0],				DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },	{ &m_ways[1],				DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },
+		{ &m_ways_history[0],		DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },	{ &m_ways_history[1],		DXGI_FORMAT_R16G16B16A16_FLOAT, 2 },
 	};
-	for (u32 i = 0; i < 22; ++i)
+	for (u32 i = 0; i < 26; ++i)
 		if (!HW12.CreateTarget(inner[i].format, HW.m_SceneWidth / inner[i].part, HW.m_SceneHeight / inner[i].part, *inner[i].texture))
 			return		false;
 	if (!HW12.CreateTarget(full, smoke_width, smoke_height, m_smoke) ||
@@ -304,10 +306,12 @@ bool CRayTracer::CreateTargets()
 		ID3D12Resource*	bounce_read[BOUNCE_READ]		= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[1 - now].Get(), m_history_distance[1 - now].Get(),
 												m_surface.Get(), m_seen.Get(), m_mirror_history[1 - now].Get(), m_water.Get(), m_air.Get(), m_air_history[1 - now].Get(),
 												m_bounce.Get(), m_mirror.Get(), m_albedo.Get(), m_position.Get(), m_light.Get(), RImplementation.Post.GetExposure(),
-												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[1 - now].Get(), m_lamp_history[now].Get(), RImplementation.Post.GetDistance(1 - now), m_shadow.Get(), m_smoke_history[1 - now].Get() };
+												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[1 - now].Get(), m_lamp_history[now].Get(), RImplementation.Post.GetDistance(1 - now), m_shadow.Get(), m_smoke_history[1 - now].Get(),
+												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[1 - now].Get() };
 		ID3D12Resource*	bounce_written[BOUNCE_WRITTEN]	= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(),
 												m_seen.Get(), m_mirror_history[now].Get(), m_mirror.Get(), m_air.Get(), m_air_history[now].Get(), m_image.Get(), m_bright.Get(),
-												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[now].Get(), m_smoke_history[now].Get(), m_smoke.Get() };
+												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[now].Get(), m_smoke_history[now].Get(), m_smoke.Get(),
+												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[now].Get() };
 		for (u32 i = 0; i < BOUNCE_READ; ++i, descriptor.ptr += step)
 			HW12.pDevice->CreateShaderResourceView	(bounce_read[i], NULL, descriptor);
 		for (u32 i = 0; i < BOUNCE_WRITTEN; ++i, descriptor.ptr += step)
@@ -858,6 +862,7 @@ void CRayTracer::Unload()
 	m_skies.clear		();
 	m_colors.clear		();
 	m_albedos.clear		();
+	m_hanging.clear		();
 	m_opacities.clear	();
 	m_color_indices.clear	();
 	m_sky_indices.clear	();
@@ -1519,6 +1524,25 @@ bool CRayTracer::IsFill(const light& lamp)
 	return				false;
 }
 
+bool CRayTracer::IsHanging(const light& lamp)
+{
+	const float			SWING		= 0.5f;		// metres
+	const float			A_WHILE		= 0.5f;		// seconds, the flash of a shot is over by then
+	SHanging&			hanging		= m_hanging.insert(std::make_pair(&lamp, SHanging())).first->second;
+	if (hanging.since == 0.f || hanging.position.distance_to(lamp.position) > SWING) {
+		hanging.position	= lamp.position;
+		hanging.since	= Device.fTimeGlobal;
+		hanging.is		= -1;
+	}
+	if (hanging.is < 0 && Device.fTimeGlobal > hanging.since + A_WHILE) {
+		CDB::COLLIDER	ray;
+		ray.ray_options	(CDB::OPT_ONLYFIRST);
+		ray.ray_query	(g_pGameLevel->ObjectSpace.GetStaticModel(), lamp.position, Fvector().set(0.f, 1.f, 0.f), 1.5f);
+		hanging.is		= ray.r_count() > 0;
+	}
+	return				hanging.is > 0;
+}
+
 void CRayTracer::GetLamps(SBounce& bounce)
 {
 	lamps				found		= GetLampsAround();
@@ -1537,6 +1561,11 @@ void CRayTracer::GetLamps(SBounce& bounce)
 		bounce.lamps[i].cone		= -2.f;
 		bounce.lamps[i].pattern		= u32(-1);
 		bounce.lamps[i].right.set	(ps_r5_light_size, 0.f, 0.f);		// without a pattern it holds the radius
+		if (round && IsHanging(lamp)) {
+			bounce.lamps[i].axis.set	(0.f, -1.f, 0.f);
+			bounce.lamps[i].cone		= 0.1f;
+			bounce.lamps[i].right.y		= 1.f;
+		}
 		if (!round) {
 			// the cone goes round the corners of the square that carries the pattern: compute_xf_spot
 			const float	half		= _min(lamp.cone * 0.5f + deg2rad(2.5f), deg2rad(80.f));
@@ -1614,21 +1643,29 @@ void CRayTracer::RenderBounce()
 	const D3D12_RESOURCE_STATES	write	= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 	ID3D12Resource*		a			= m_gathered[0].Get();
 	ID3D12Resource*		b			= m_gathered[1].Get();
+	ID3D12Resource*		ways_a		= m_ways[0].Get();
+	ID3D12Resource*		ways_b		= m_ways[1].Get();
+	ID3D12Resource*		history[3]	= { m_history[now].Get(), m_history_distance[now].Get(), m_ways_history[now].Get() };
+	const D3D12_RESOURCE_BARRIER	to_a[4]	= { CHW12::GetTransition(b, write, read), CHW12::GetTransition(ways_b, write, read), CHW12::GetTransition(a, read, write), CHW12::GetTransition(ways_a, read, write) };
+	const D3D12_RESOURCE_BARRIER	to_b[4]	= { CHW12::GetTransition(a, write, read), CHW12::GetTransition(ways_a, write, read), CHW12::GetTransition(b, read, write), CHW12::GetTransition(ways_b, read, write) };
+	const D3D12_RESOURCE_BARRIER	keep[3]	= { CHW12::GetTransition(history[0], read, write), CHW12::GetTransition(history[1], read, write), CHW12::GetTransition(history[2], read, write) };
+	const D3D12_RESOURCE_BARRIER	kept[3]	= { CHW12::GetTransition(history[0], write, read), CHW12::GetTransition(history[1], write, read), CHW12::GetTransition(history[2], write, read) };
+	const D3D12_RESOURCE_BARRIER	last[3]	= { to_a[0], to_a[1], CHW12::GetTransition(m_bounce.Get(), read, write) };
 	const struct {
 		u32						pass;
 		u32						step;
 		u32						count;
-		D3D12_RESOURCE_BARRIER	barriers[4];
+		const D3D12_RESOURCE_BARRIER*	barriers;
 	}					steps[9]	= {
-		{ PASS_BOUNCE,				0, 1, { CHW12::GetTransition(a, read, write) } },
-		{ PASS_BOUNCE_GATHER,		0, 4, { CHW12::GetTransition(a, write, read), CHW12::GetTransition(b, read, write), CHW12::GetTransition(m_history[now].Get(), read, write), CHW12::GetTransition(m_history_distance[now].Get(), read, write) } },
-		{ PASS_BOUNCE_FILTER,		0, 4, { CHW12::GetTransition(b, write, read), CHW12::GetTransition(a, read, write), CHW12::GetTransition(m_history[now].Get(), write, read), CHW12::GetTransition(m_history_distance[now].Get(), write, read) } },
-		{ PASS_BOUNCE_FILTER_BACK,	1, 2, { CHW12::GetTransition(a, write, read), CHW12::GetTransition(b, read, write) } },
-		{ PASS_BOUNCE_FILTER,		2, 2, { CHW12::GetTransition(b, write, read), CHW12::GetTransition(a, read, write) } },
-		{ PASS_BOUNCE_FILTER_BACK,	3, 2, { CHW12::GetTransition(a, write, read), CHW12::GetTransition(b, read, write) } },
-		{ PASS_BOUNCE_FILTER,		4, 2, { CHW12::GetTransition(b, write, read), CHW12::GetTransition(a, read, write) } },
-		{ PASS_BOUNCE_FILTER_BACK,	5, 2, { CHW12::GetTransition(a, write, read), CHW12::GetTransition(b, read, write) } },
-		{ PASS_BOUNCE_SPREAD,		0, 2, { CHW12::GetTransition(b, write, read), CHW12::GetTransition(m_bounce.Get(), read, write) } },
+		{ PASS_BOUNCE,				0, 2, to_a + 2 },
+		{ PASS_BOUNCE_GATHER,		0, 4, to_b },
+		{ PASS_BOUNCE_FILTER,		0, 4, to_a },
+		{ PASS_BOUNCE_FILTER_BACK,	1, 4, to_b },
+		{ PASS_BOUNCE_FILTER,		2, 4, to_a },
+		{ PASS_BOUNCE_FILTER_BACK,	3, 4, to_b },
+		{ PASS_BOUNCE_FILTER,		4, 4, to_a },
+		{ PASS_BOUNCE_FILTER_BACK,	5, 4, to_b },
+		{ PASS_BOUNCE_SPREAD,		0, 3, last },
 	};
 	SRays				rays;
 	FillRays			(rays);
@@ -1637,6 +1674,10 @@ void CRayTracer::RenderBounce()
 	HW12.BeginTime		(CHW12::TIME_BOUNCE);
 	for (u32 i = 0; i < 9; ++i) {
 		const u32		part		= steps[i].pass == PASS_BOUNCE_SPREAD ? 1 : 2;
+		if (steps[i].pass == PASS_BOUNCE_GATHER)
+			HW12.pList->ResourceBarrier	(3, keep);
+		else if (steps[i].pass == PASS_BOUNCE_FILTER && !steps[i].step)
+			HW12.pList->ResourceBarrier	(3, kept);
 		rays.layer		= steps[i].step;
 		HW12.pList->SetComputeRoot32BitConstants	(0, sizeof(rays) / 4, &rays, 0);
 		HW12.pList->ResourceBarrier		(steps[i].count, steps[i].barriers);

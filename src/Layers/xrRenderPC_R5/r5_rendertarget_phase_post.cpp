@@ -21,7 +21,7 @@ void CRenderTarget::phase_post(BOOL bDistort)
 	// The rays bring as little light into a room as there really is: the eye gets used to the dark further than with R4. A day stays as
 	// bright as it was.
 	const float			usual	= ps_r2_ls_flags.test(R2FLAG_TONEMAP) ? ps_r2_tonemap_amount : 0.f;
-	const float			amount	= usual > 0.f ? 1.f - (1.f - usual) / 3.f : 0.f;
+	const float			amount	= usual > 0.f ? 1.f - (1.f - usual) / 1.8f : 0.f;
 	const float			day		= .4f;
 	f_luminance_adapt	= .9f*f_luminance_adapt + .1f*Device.fTimeDelta*ps_r2_tonemap_adaptation;
 	clamp				(f_luminance_adapt, 0.f, 1.f);	// the frame after a loading takes seconds

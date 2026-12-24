@@ -9,7 +9,7 @@ struct lamp	// CRayTracer::SLamp
 	float	cone;	// cosine of the angle around the axis, -1 for all sides
 	float3	axis;
 	float	core;		// and this is as far as the game wants it to shine
-	float3	right;		// without a pattern it holds the radius of the lamp in x
+	float3	right;		// without a pattern it holds the radius of the lamp in x, and in y 1 if it hangs under a ceiling
 	uint	pattern;	// of its beam, among colors; NO_PATTERN if it is even
 };
 struct puff	// CRayTracer::SPuff
@@ -89,6 +89,9 @@ Texture2D<float4>		lamp_history_now	: register(t26);
 Texture2D<float>		distance_previous	: register(t27);	// from the eye, in the last frame: CPostProcess
 Texture2D<float>		sun_shadow			: register(t28);	// shadow_out when it is finished
 Texture2D<float4>		smoke_history		: register(t29);	// smoke_history_out of the last frame
+Texture2D<float4>		way_a				: register(t30);	// from where the light of bounce_a comes: the ways to it, each as much as it is bright; in w how bright it is
+Texture2D<float4>		way_b				: register(t31);
+Texture2D<float4>		way_history			: register(t32);
 RWTexture2D<float4>		bounce_a_out		: register(u4);
 RWTexture2D<float4>		bounce_b_out		: register(u5);
 RWTexture2D<float4>		history_out			: register(u6);
@@ -106,6 +109,9 @@ RWTexture2D<float4>		lamp_share_out		: register(u17);
 RWTexture2D<float4>		lamp_history_out	: register(u18);
 RWTexture2D<float4>		smoke_history_out	: register(u19);	// the light in the air, smoke.h, as brightness; how many frames it was gathered
 RWTexture2D<float4>		smoke_out			: register(u20);	// the same as DX11 takes it for the smoke
+RWTexture2D<float4>		way_a_out			: register(u21);
+RWTexture2D<float4>		way_b_out			: register(u22);
+RWTexture2D<float4>		way_history_out		: register(u23);
 TextureCube<float4>		skies[]				: register(t0, space2);
 Texture2D<float4>		colors[]			: register(t0, space3);
 
@@ -173,21 +179,24 @@ float get_gloss(float3 light)
 	return gloss_factor * (mean < 1 ? pow(mean, 0.6667) : mean);
 }
 
-// A lamp gets weaker all the way, nearly with the square of the distance, and to nothing at the end.
+// Like a real lamp: very bright beside it, and with twice the distance a quarter of that is left. These numbers are those of the picture, so
+// here it is a half. Midway to the end of its core it is as bright as the game wants it.
 float get_falloff(lamp l, float squared)
 {
 	const float window	= saturate(1 - pow(squared / (l.range * l.range), 2));
-	return 1.4 / (1 + 2 * squared / (l.core * l.core)) * window * window;
+	return min(0.465 * l.core / sqrt(squared + 0.01), 4) * window * window;
 }
 
-// The light that comes from a lamp to a place, seen from which it lies on that side.
-float3 get_beam(lamp l, float3 side, float squared)
+// What of a lamp goes to a place, seen from which it lies on that side, as if it was near.
+float3 get_beam(lamp l, float3 side)
 {
 	const float along	= dot(-side, l.axis);
 	if (along < l.cone)
 		return 0;
-	float3 light	= l.color * get_falloff(l, squared);
-	if (l.pattern != NO_PATTERN)
+	float3 light	= l.color;
+	if (l.pattern == NO_PATTERN)
+		light	*= lerp(1, smoothstep(l.cone, 0.8, along), l.right.y);		// it has a shade
+	else
 	{
 		// the cone goes round the corners of the square that carries the pattern
 		const float wide	= sqrt(max(1 / (l.cone * l.cone) - 1, 0)) / 1.4143;
@@ -197,6 +206,12 @@ float3 get_beam(lamp l, float3 side, float squared)
 		light	*= colors[NonUniformResourceIndex(l.pattern)].SampleLevel(linear_wrap, at * 0.5 + 0.5, 0).rgb;
 	}
 	return light;
+}
+
+// And what of it comes there.
+float3 get_beam(lamp l, float3 side, float squared)
+{
+	return get_beam(l, side) * get_falloff(l, squared);
 }
 
 int2 get_pixel(uint2 id)

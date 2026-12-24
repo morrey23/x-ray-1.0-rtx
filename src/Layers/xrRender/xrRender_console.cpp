@@ -328,8 +328,8 @@ public:
 		const CRayTracer::lamps&	lamps	= RImplementation.Rays.GetLampsAround();
 		for (u32 i = 0; i < lamps.size(); ++i) {
 			const light&	L		= *lamps[i].second;
-			Msg("- lamp %.1f m away: %s%s%s%s at %.1f,%.1f,%.1f range %.1f to %.1f cone %.0f color %.2f %.2f %.2f", L.position.distance_to(Device.vCameraPosition), L.flags.type == IRender_Light::POINT ? "point" : "spot",
-				L.flags.bStatic ? " static" : "", L.flags.bShadow ? " shadow" : "", RImplementation.Rays.IsFill(L) ? " fill" : "", VPUSH(L.position), L.core, L.range, rad2deg(L.cone), L.color.r, L.color.g, L.color.b);
+			Msg("- lamp %.1f m away: %s%s%s%s%s at %.1f,%.1f,%.1f range %.1f to %.1f cone %.0f color %.2f %.2f %.2f", L.position.distance_to(Device.vCameraPosition), L.flags.type == IRender_Light::POINT ? "point" : "spot",
+				L.flags.bStatic ? " static" : "", L.flags.bShadow ? " shadow" : "", RImplementation.Rays.IsFill(L) ? " fill" : "", RImplementation.Rays.IsHanging(L) ? " hanging" : "", VPUSH(L.position), L.core, L.range, rad2deg(L.cone), L.color.r, L.color.g, L.color.b);
 		}
 		const xr_vector<CRayTracer::SGlow>&	glows	= RImplementation.Rays.GetGlows();
 		for (u32 i = 0; i < glows.size(); ++i)

@@ -73,6 +73,8 @@ public:
 	static const float		LAMP_DISTANCE;
 	typedef xr_vector<std::pair<float, light*> >	lamps;		// with how far away their light begins
 	const lamps&			GetLampsAround		();
+	// If it hangs still under a ceiling. The game knows nothing of its shade, there it shines to all sides.
+	bool					IsHanging			(const light& lamp);
 	// One without a shadow that stands for light thrown back from the walls: it is weak, or hangs beside a real one.
 	bool					IsFill				(const light& lamp);
 	// What burns or glows without being a lamp: a fire, an anomaly. Its light is made of its particles as they are now.
@@ -100,7 +102,7 @@ private:
 	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_LAMPS, PASS_LAMPS_GATHER, PASS_LAMPS_FILTER,
 							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASS_AIR, PASS_AIR_GATHER, PASS_SMOKE, PASS_COMBINE, PASSES };
 	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
-	enum					{ VIEWS = 6, BOUNCE_READ = 23, BOUNCE_WRITTEN = 17, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
+	enum					{ VIEWS = 6, BOUNCE_READ = 26, BOUNCE_WRITTEN = 20, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
 	enum					{ MAX_LAMPS = 128, MAX_MODELS = 256, MAX_PUFFS = 64 };	// that the bounce and the mirrors know of
@@ -209,6 +211,15 @@ private:
 	ComPtr<ID3D12Resource>				m_gathered		[2];	// the same for the bounce, of half the size
 	ComPtr<ID3D12Resource>				m_history		[2];	// what the bounce brought up to the last frame and up to this one
 	ComPtr<ID3D12Resource>				m_history_distance[2];
+	ComPtr<ID3D12Resource>				m_ways			[2];	// from where the light of m_gathered comes
+	ComPtr<ID3D12Resource>				m_ways_history	[2];
+	struct SHanging
+	{
+		Fvector					position;
+		float					since;		// Device.fTimeGlobal that it is there
+		int						is;			// -1 if nobody has looked yet
+	};
+	xr_map<const light*, SHanging>		m_hanging;
 	ComPtr<ID3D12Resource>				m_seen;				// in the mirrors in this frame
 	ComPtr<ID3D12Resource>				m_mirror_history[2];
 	ComPtr<ID3D12Resource>				m_bounce;			// what comes out of all that

@@ -12,6 +12,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (any(id.xy >= extent))
 		return;
 	bounce_a_out[id.xy]	= 0;
+	way_a_out[id.xy]	= 0;
 	if (!is_turn(id.xy))
 		return;
 	const int2 pixel	= get_pixel(id.xy);
@@ -32,5 +33,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		light	= (get_light(first) + get_around(first, BLURRED)) * get_share(first);
 	else
 		light	= get_sky(way);
-	bounce_a_out[id.xy]	= float4(min(light, BRIGHTEST), 1);
+	light	= min(light, BRIGHTEST);
+	bounce_a_out[id.xy]	= float4(light, 1);
+	way_a_out[id.xy]	= float4(way, 1) * dot(light, 0.3333);
 }

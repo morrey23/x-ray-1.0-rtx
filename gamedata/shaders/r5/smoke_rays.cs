@@ -26,7 +26,7 @@ float3 get_air(float2 place, float distance, float2 size, bool is_seen)
 
 float3 get_light_around(float3 at)
 {
-	float3 light	= get_lamps(at, 0, 0) * ASLANT;
+	float3 light	= get_lamps(at, 0) * ASLANT;
 	if (any(sun_color > 0) && !is_hidden(at, to_sun, FAR))
 		light	+= get_bright(sun_color) * ASLANT * get_sunshine(at);
 

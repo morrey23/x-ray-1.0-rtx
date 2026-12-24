@@ -5,9 +5,13 @@
 #ifdef BACK
 #	define input	bounce_a
 #	define output	bounce_b_out
+#	define way_in	way_a
+#	define way_out	way_b_out
 #else
 #	define input	bounce_b
 #	define output	bounce_a_out
+#	define way_in	way_b
+#	define way_out	way_a_out
 #endif
 
 static const uint	WIDE	= 4;	// the first of the last two
@@ -22,6 +26,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	const int2 pixel	= get_pixel(id.xy);
 	const float4 centre	= input[id.xy];
 	output[id.xy]		= centre;
+	way_out[id.xy]		= way_in[id.xy];
 	const float much	= layer < WIDE ? 1 : saturate(2 - dot(centre.rgb, 0.3333) / DARK);
 	if (depth[pixel] >= 1 || much <= 0)
 		return;
@@ -36,6 +41,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	const bool rough	= is_rough(p, normal, pixel, size);
 
 	float3 sum		= centre.rgb * KERNEL[0] * KERNEL[0];
+	float4 ways		= way_in[id.xy] * KERNEL[0] * KERNEL[0];
 	float weight	= KERNEL[0] * KERNEL[0];
 	for (int y = -2; y <= 2; ++y)
 		for (int x = -2; x <= 2; ++x)
@@ -45,7 +51,9 @@ void main(uint3 id : SV_DispatchThreadID)
 				continue;
 			const float w	= KERNEL[abs(x)] * KERNEL[abs(y)] * get_likeness(get_position(get_pixel(other), size) - p, normal, rough, thickness);
 			sum		+= input[other].rgb * w;
+			ways	+= way_in[other] * w;
 			weight	+= w;
 		}
 	output[id.xy]	= float4(lerp(centre.rgb, sum / weight, much), centre.a);
+	way_out[id.xy]	= lerp(way_in[id.xy], ways / weight, much);
 }

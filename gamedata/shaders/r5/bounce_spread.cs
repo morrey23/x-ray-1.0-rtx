@@ -1,5 +1,33 @@
-// DX12: from every second pixel to all of them, each takes from those around that lie on its surface.
-#include "r5\bounce.h"
+// DX12: from every second pixel to all of them, each takes from those around that lie on its surface. Here the light gets the shape of the
+// things: it comes from a side, so the bumps have a bright one and a dark one also in the shadow, and what stands close by takes its part.
+#include "r5\found.h"
+
+static const float	REACH		= 0.8;	// metres, what is farther the light from around knows of already
+static const uint	NEAR_RAYS	= 1;		// the smoothing of the frame gathers sixteen of them
+
+// How much more or less comes to the bumps than to the flat surface that the light was gathered for. The mean way of light that comes from
+// all sides alike is two thirds long and stands upright; the longer it is, the more the light comes from one side.
+float get_relief(float4 ways, float3 flat, float3 bumps)
+{
+	const float3 way	= ways.xyz / max(ways.w, 0.00001);
+	const float even	= lerp(1, 0.2, saturate((length(way) - 0.667) * 3));
+	return clamp((even + 1.5 * dot(bumps, way)) / max(even + 1.5 * dot(flat, way), 0.25), 0.15, 2);
+}
+
+float get_open(float3 p, float3 flat, float3 bumps)
+{
+	const float3 origin	= get_origin(p, flat);
+	float open = 0;
+	for (uint i = 0; i < NEAR_RAYS; ++i)
+	{
+		const float3 way	= get_way(bumps);
+		if (dot(way, flat) < 0.02)		// into the surface itself
+			continue;
+		const float away	= trace(origin, way, REACH);
+		open	+= away > 0 ? away / REACH * 0.8 : 1;	// what is close is not black
+	}
+	return open / NEAR_RAYS;
+}
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
@@ -19,6 +47,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	const bool rough	= is_rough(p, normal, id.xy, size);
 
 	float3 sum = 0;
+	float4 ways = 0;
 	float weight = 0;
 	const int2 middle	= int2(id.xy) / 2;
 	for (int y = -1; y <= 1; ++y)
@@ -30,7 +59,15 @@ void main(uint3 id : SV_DispatchThreadID)
 			const float2 way	= float2(get_pixel(other) - int2(id.xy));
 			const float w	= exp(-0.35 * dot(way, way)) * (get_likeness(get_position(get_pixel(other), size) - p, normal, rough, thickness) + 0.0001);
 			sum		+= bounce_b[other].rgb * w;
+			ways	+= way_b[other] * w;
 			weight	+= w;
 		}
-	bounce_out[id.xy]	= float4(weight > 0 ? sum / weight : 0, 1);
+	sum	= weight > 0 ? sum / weight : 0;
+	if (!rough)
+	{
+		seed	= uint3(id.xy, frame);
+		const float3 bumps	= normalize(surface_in[id.xy].xyz);
+		sum		*= get_relief(ways, normal, bumps) * get_open(p, normal, bumps);
+	}
+	bounce_out[id.xy]	= float4(sum, 1);
 }
