@@ -53,8 +53,9 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 	if (SSA<=r_ssaDISCARD)		return;
 
 #ifdef USE_DXR
-	if (pVisual->Type==MT_PARTICLE_EFFECT && RI.phase==CRender::PHASE_NORMAL && pmask[1] && RI.Forward.AddParticles(*(PS::CParticleEffect*)pVisual,distSQ))
-		return;
+	if (RI.phase==CRender::PHASE_NORMAL && pmask[1] && !RI.val_bInvisible)
+		if (pVisual->Type==MT_PARTICLE_EFFECT ? RI.Forward.AddParticles(*(PS::CParticleEffect*)pVisual,distSQ) : RI.Forward.AddModel(pVisual,*RI.val_pTransform,distSQ,!!RI.val_bHUD))
+			return;
 #endif
 
 	// Distortive geometry should be marked and R2 special-cases it
@@ -215,7 +216,7 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 	if (SSA<=r_ssaDISCARD)		return;
 
 #ifdef USE_DXR
-	if (RI.phase==CRender::PHASE_NORMAL && pmask[1] && RI.Forward.AddWater(pVisual,distSQ))
+	if (RI.phase==CRender::PHASE_NORMAL && pmask[1] && RI.Forward.AddMesh(pVisual,distSQ))
 		return;
 #endif
 

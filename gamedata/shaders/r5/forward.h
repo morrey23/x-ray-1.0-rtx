@@ -4,7 +4,8 @@
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"StaticSampler(s0, filter=FILTER_ANISOTROPIC, maxAnisotropy=8), " \
 	"StaticSampler(s1, filter=FILTER_MIN_MAG_MIP_LINEAR, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP), " \
-	"StaticSampler(s2, filter=FILTER_ANISOTROPIC, maxAnisotropy=8, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP)"
+	"StaticSampler(s2, filter=FILTER_ANISOTROPIC, maxAnisotropy=8, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP), " \
+	"StaticSampler(s3, filter=FILTER_MIN_MAG_MIP_LINEAR)"
 
 cbuffer draw : register(b0)		// CForward::SDraw
 {
@@ -15,10 +16,16 @@ cbuffer draw : register(b0)		// CForward::SDraw
 	uint	foam;
 	uint	mode;
 };
-static const uint	LIT			= 1;	// in mode, of particles: by the light in the air, it does not shine by itself
+static const uint	LIT			= 1;	// in mode, of all but water: by the light in the air, it does not shine by itself
 static const uint	IN_HANDS	= 2;
 static const uint	NO_BACK		= 4;	// only the side turned to the eye is drawn
 static const uint	NO_FRONT	= 8;	// only the other one
+static const uint	HARD		= 16;	// it does not fade where it touches something
+static const uint	TRIANGLES	= 32;	// not quads
+static const uint	FADES		= 64;	// a beam of light: from the side it is not there
+static const uint	FOGGED		= 128;
+static const uint	GLASS		= 256;	// where it is clear the sky is seen in it
+static const uint	FARTHEST	= 512;	// behind everything, as the sun
 static const uint	SOFT		= 1;	// of water: the ground is seen through it
 
 cbuffer frame : register(b1)	// CForward::SParams; the names that watermove.h asks for are those of the game
@@ -54,11 +61,13 @@ Texture2D<float4>	textures[]		: register(t0, space1);
 SamplerState	smooth_wrap		: register(s0);
 SamplerState	linear_clamp	: register(s1);
 SamplerState	smooth_clamp	: register(s2);
+SamplerState	linear_wrap		: register(s3);
 
 struct particle_point
 {
 	float2	place		: TEXCOORD0;	// in the texture
 	float	distance	: TEXCOORD1;	// along the view
+	float	clear		: TEXCOORD2;	// 0 is all fog
 	float4	color		: COLOR0;
 	float4	position	: SV_Position;
 };
@@ -84,6 +93,11 @@ float4 unpack_color(uint color)	// D3DCOLOR
 float4 get_texel(uint number, SamplerState smooth, float2 place)
 {
 	return textures[number].SampleBias(smooth, place, mip_bias);
+}
+
+float get_clear(float distance)
+{
+	return saturate(1 - (distance - fog_near) / (fog_far - fog_near));
 }
 
 // There is no depth buffer here: true if something of the scene is before it.

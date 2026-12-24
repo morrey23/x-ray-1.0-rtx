@@ -64,6 +64,15 @@ bool CTextureFile::Open(const shared_str& name, u32 max_size)
 	return				true;
 }
 
+shared_str CTextureFile::GetName(const SPass& pass, LPCSTR constant)
+{
+	const ref_constant	place		= pass.constants ? pass.constants->get(constant) : ref_constant();
+	for (u32 i = 0; place && pass.T && i < pass.T->size(); ++i)
+		if ((*pass.T)[i].first == place->samp.index && (*pass.T)[i].second)
+			return		(*pass.T)[i].second->cName;
+	return				shared_str();
+}
+
 HRESULT CTextureFile::Unpack(const DirectX::Image& image, DirectX::ScratchImage& plain)
 {
 	return				DirectX::IsCompressed(image.format)

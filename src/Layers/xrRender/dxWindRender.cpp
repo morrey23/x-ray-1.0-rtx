@@ -93,10 +93,16 @@ void dxWindRender::RenderDust(CEffect_Wind &owner)
 	const Fvector			earth	= { .66f, .60f, .51f };
 	Fvector					color;
 	for (u32 i = 0; i < 3; ++i)
+#ifdef USE_DXR
+		color[i]			= earth[i];		// the rays light it
+	xr_vector<FVF::LIT>		corners	(owner.dust.size() * 4 + 1);
+	FVF::LIT*				vertex	= &corners.front();
+#else
 		color[i]			= _min(1.f, (env.sun_color[i] * .85f + env.hemi_color[i] * 1.4f + env.ambient[i]) * earth[i]);
 
 	u32						offset;
 	FVF::LIT*				vertex	= (FVF::LIT*)RCache.Vertex.Lock(owner.dust.size() * 4, hGeom->vb_stride, offset);
+#endif
 	FVF::LIT* const			start	= vertex;
 	for (u32 i = 0; i < owner.dust.size(); ++i) {
 		CEffect_Wind::Dust&	puff	= owner.dust[i];
@@ -118,6 +124,9 @@ void dxWindRender::RenderDust(CEffect_Wind &owner)
 		P.add(puff.P, right).add(up);	vertex->set(P, lit, 1.f, 0.f);	++vertex;
 	}
 	const u32				count	= u32(vertex - start);
+#ifdef USE_DXR
+	RImplementation.Forward.AddSprites	(SH_Dust, start, count, CForward::ORDER_LAST, CForward::LIT);
+#else
 	RCache.Vertex.Unlock	(count, hGeom->vb_stride);
 	if (!count)
 		return;
@@ -127,4 +136,5 @@ void dxWindRender::RenderDust(CEffect_Wind &owner)
 	RCache.set_Geometry		(hGeom);
 	RCache.Render			(D3DPT_TRIANGLELIST, offset, 0, count, 0, count / 2);
 	RCache.set_CullMode		(CULL_CCW);
+#endif
 }

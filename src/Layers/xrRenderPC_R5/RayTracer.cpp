@@ -403,15 +403,8 @@ u32 CRayTracer::GetColor(const dxRender_Visual* visual, resources& temporary)
 	const ShaderElement*	element	= visual->shader ? visual->shader->E[SE_R2_NORMAL_HQ]._get() : NULL;
 	if (!element || element->passes.empty())
 		return			0;
-	SPass&				pass		= *element->passes[0];
-	ref_constant		base		= pass.constants ? pass.constants->get("s_base") : ref_constant();
-	shared_str			name;
-	for (u32 i = 0; base && pass.T && i < pass.T->size(); ++i)
-		if ((*pass.T)[i].first == base->samp.index && (*pass.T)[i].second)
-			name		= (*pass.T)[i].second->cName;
-	if (!name.size())
-		return			0;
-	return				LoadColor(name, temporary);
+	const shared_str	name		= CTextureFile::GetName(*element->passes[0], "s_base");
+	return				name.size() ? LoadColor(name, temporary) : 0;
 }
 
 u32 CRayTracer::LoadColor(const shared_str& name, resources& temporary)
@@ -739,18 +732,11 @@ bool CRayTracer::BuildScene(SLoading& loading)
 	xr_vector<std::pair<u32, const FTreeVisual*> >	places;
 	D3D12_RAYTRACING_GEOMETRY_DESC				mesh;
 	SSurface									surface;
-	u32											waters	= 0;
 	for (u32 i = 0; i < RImplementation.Visuals.size(); ++i) {
 		dxRender_Visual*	visual	= RImplementation.Visuals[i];
-		const ShaderElement*	drawn	= visual->shader ? visual->shader->E[SE_R2_NORMAL_HQ]._get() : NULL;
-		if (drawn && !drawn->passes.empty() && drawn->passes[0]->ps && strstr(*drawn->passes[0]->ps->cName, "water")) {
-			STriangles	water;
-			++waters;
-			if (FindTriangles(visual, water) && water.stride == CForward::WATER_CORNER)
-				RImplementation.Forward.LoadWater	(visual, &m_vertices[water.vb].copy.front() + water.first_vertex * water.stride, (const u16*)&m_indices[water.ib].copy.front() + water.first, water.count);
-			else
-				Msg		("! rays: water of an unknown kind, DX11 draws it and nothing is seen in it");
-		}
+		STriangles	late;
+		if (CForward::IsLate(*visual) && FindTriangles(visual, late))
+			RImplementation.Forward.LoadMesh	(visual, late.format, late.stride, &m_vertices[late.vb].copy.front() + late.first_vertex * late.stride, (const u16*)&m_indices[late.ib].copy.front() + late.first, late.count);
 		if (const FTreeVisual* tree = dynamic_cast<const FTreeVisual*>(visual)) {
 			const tree_kind	kind	(std::make_pair(tree->p_rm_Vertices, tree->vBase), std::make_pair(tree->shader._get(), tree->iBase));
 			xr_map<tree_kind, u32>::iterator	known	= kinds.find(kind);
@@ -821,7 +807,7 @@ bool CRayTracer::BuildScene(SLoading& loading)
 	for (u32 i = 0; i < m_structures.size(); ++i)
 		loading.memory	+= u32(m_structures[i]->GetDesc().Width);
 	loading.memory		+= u32(m_uvs->GetDesc().Width + m_normals->GetDesc().Width + m_surfaces->GetDesc().Width);
-	Msg					("* rays: %d solid meshes, %d with holes, %d trees of %d kinds, %d textures with holes, %d colours, %d of water", solid.size(), holes.size(), places.size(), trees.size(), loading.textures.size(), m_colors.size(), waters);
+	Msg					("* rays: %d solid meshes, %d with holes, %d trees of %d kinds, %d textures with holes, %d colours", solid.size(), holes.size(), places.size(), trees.size(), loading.textures.size(), m_colors.size());
 	return				true;
 }
 
@@ -1792,7 +1778,7 @@ void CRayTracer::RenderAir()
 
 void CRayTracer::RenderSmoke()
 {
-	if (!m_root || !CreateTargets() || !IsSmokeEnabled() || !m_has_smoke)
+	if (!m_root || !CreateTargets() || !IsSmokeEnabled() || !(m_has_smoke || RImplementation.Forward.HasMeshes()))
 		return;
 	PIX_EVENT			(RAYS_SMOKE);
 	if (!BeginPass(NULL))

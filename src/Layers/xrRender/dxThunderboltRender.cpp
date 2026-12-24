@@ -32,16 +32,27 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt &owner)
 	dv					= (owner.lightning_phase>0.5f)?Random.randI(2)*0.5f:dv;
 
 	RCache.set_CullMode	(CULL_NONE);
-	u32					v_offset,i_offset;
 	
 	dxThunderboltDescRender *pThRen = (dxThunderboltDescRender*)&*owner.current->m_pRender;
 
 	u32					vCount_Lock		= pThRen->l_model->number_vertices;
 	u32					iCount_Lock		= pThRen->l_model->number_indices;
+#ifdef USE_DXR
+	xr_vector<IRender_DetailModel::fvfVertexOut>	vertices	(vCount_Lock);
+	xr_vector<u16>		indices				(iCount_Lock);
+	IRender_DetailModel::fvfVertexOut* v_ptr= &vertices.front();
+	u16*				i_ptr				= &indices.front();
+#else
+	u32					v_offset,i_offset;
 	IRender_DetailModel::fvfVertexOut* v_ptr= (IRender_DetailModel::fvfVertexOut*) 	RCache.Vertex.Lock	(vCount_Lock, hGeom_model->vb_stride, v_offset);
 	u16*				i_ptr				=										RCache.Index.Lock	(iCount_Lock, i_offset);
+#endif
 	// XForm verts
 	pThRen->l_model->transfer(owner.current_xform,v_ptr,0xffffffff,i_ptr,0,0.f,dv);
+#ifdef USE_DXR
+	RCache.set_CullMode	(CULL_CCW);
+	RImplementation.Forward.AddTriangles	(pThRen->l_model->shader,(const FVF::LIT*)&vertices.front(),&indices.front(),iCount_Lock,CForward::ORDER_LAST,CForward::HARD);
+#else
 	// Flush if needed
 	RCache.Vertex.Unlock(vCount_Lock,hGeom_model->vb_stride);
 	RCache.Index.Unlock	(iCount_Lock);
@@ -50,11 +61,17 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt &owner)
 	RCache.set_Geometry	(hGeom_model);
 	RCache.Render		(D3DPT_TRIANGLELIST,v_offset,0,vCount_Lock,i_offset,iCount_Lock/3);
 	RCache.set_CullMode	(CULL_CCW);
+#endif
 
 	// gradient
 	Fvector				vecSx, vecSy;
+#ifdef USE_DXR
+	FVF::LIT			corners	[8];
+	FVF::LIT *pv		= corners;
+#else
 	u32					VS_Offset;
 	FVF::LIT *pv		= (FVF::LIT*) RCache.Vertex.Lock(8,hGeom_gradient.stride(),VS_Offset);
+#endif
 	// top
 	{
 		u32 c_val		= iFloor(owner.current->m_GradientTop->fOpacity*owner.lightning_phase*255.f);
@@ -77,6 +94,10 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt &owner)
 		pv->set			(owner.lightning_center.x-vecSx.x-vecSy.x, owner.lightning_center.y-vecSx.y-vecSy.y, owner.lightning_center.z-vecSx.z-vecSy.z, c, 1, 0); pv++;
 		pv->set			(owner.lightning_center.x-vecSx.x+vecSy.x, owner.lightning_center.y-vecSx.y+vecSy.y, owner.lightning_center.z-vecSx.z+vecSy.z, c, 1, 1); pv++;
 	}
+#ifdef USE_DXR
+	RImplementation.Forward.AddSprites	(((dxFlareRender*)&*owner.current->m_GradientTop->m_pFlare)->hShader,corners,4,CForward::ORDER_LAST,CForward::HARD);
+	RImplementation.Forward.AddSprites	(((dxFlareRender*)&*owner.current->m_GradientCenter->m_pFlare)->hShader,corners+4,4,CForward::ORDER_LAST,CForward::HARD);
+#else
 	RCache.Vertex.Unlock	(8,hGeom_gradient.stride());
 	RCache.set_xform_world	(Fidentity);
 	RCache.set_Geometry		(hGeom_gradient);
@@ -100,4 +121,5 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt &owner)
 	RCache.set_Z(TRUE);
 	RCache.set_ZFunc(D3DCMP_LESSEQUAL);
 	RCache.Render			(D3DPT_TRIANGLELIST,VS_Offset+4, 0,4,0,2);
+#endif
 }

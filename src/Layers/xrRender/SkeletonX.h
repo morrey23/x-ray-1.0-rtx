@@ -19,6 +19,7 @@ struct SEnumVerticesCallback;
 class 	CSkeletonX
 {
 	friend class CRayTracer;				// reads the mesh and the pose
+	friend class CForward;
 protected:
 	enum					{ vertRenderFVF = D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX1		};
 	enum					{ RM_SKINNING_SOFT, RM_SINGLE, RM_SKINNING_1B, RM_SKINNING_2B, RM_SKINNING_3B, RM_SKINNING_4B};

@@ -77,8 +77,13 @@ void dxRainRender::Render(CEffect_Rain &owner)
 	src_plane.build(upper,norm);
 
 	// perform update
+#ifdef USE_DXR
+	xr_vector<FVF::LIT>	corners	(owner.items.size()*4);
+	FVF::LIT	*verts		= &corners.front();
+#else
 	u32			vOffset;
 	FVF::LIT	*verts		= (FVF::LIT	*) RCache.Vertex.Lock(desired_items*4,hGeom_Rain->vb_stride,vOffset);
+#endif
 	FVF::LIT	*start		= verts;
 	const Fvector&	vEye	= Device.vCameraPosition;
 	for (u32 I=0; I<owner.items.size(); I++){
@@ -164,6 +169,10 @@ void dxRainRender::Render(CEffect_Rain &owner)
 		P.mad(pos_head, lineTop,w);		verts->set(P,u_rain_color,UV[s][3].x,UV[s][3].y);	verts++;
 	}
 	u32 vCount					= (u32)(verts-start);
+#ifdef USE_DXR
+	// the colour of the rain is the same by day and by night, the light comes from around
+	RImplementation.Forward.AddSprites	(SH_Rain,start,vCount,CForward::ORDER_LAST,CForward::LIT|CForward::HARD);
+#else
 	RCache.Vertex.Unlock		(vCount,hGeom_Rain->vb_stride);
 
 	// Render if needed
@@ -177,11 +186,37 @@ void dxRainRender::Render(CEffect_Rain &owner)
 		//HW.pDevice->SetRenderState	(D3DRS_CULLMODE,D3DCULL_CCW);
 		RCache.set_CullMode(CULL_CCW);
 	}
+#endif
 
 	// Particles
 	CEffect_Rain::Particle*	P		= owner.particle_active;
 	if (0==P)			return;
 
+#ifdef USE_DXR
+	{
+		xr_vector<IRender_DetailModel::fvfVertexOut>	vertices;
+		xr_vector<u16>			indices;
+		for (CEffect_Rain::Particle* next; P; P = next)	{
+			next				= P->next;
+			P->time				-= Device.fTimeDelta;
+			if (P->time<0)	{
+				owner.p_free	(P);
+				continue;
+			}
+			const u32			v = vertices.size(), i = indices.size();
+			if (v+DM_Drop->number_vertices>65535 || !::Render->ViewBase.testSphere_dirty(P->bounds.P, P->bounds.R))	continue;
+			const float			scale	= P->time / particles_time;
+			Fmatrix				mXform,mScale;
+			mScale.scale		(scale,scale,scale);
+			mXform.mul_43		(P->mXForm,mScale);
+			vertices.resize		(v+DM_Drop->number_vertices);
+			indices.resize		(i+DM_Drop->number_indices);
+			DM_Drop->transfer	(mXform,&vertices[v],u_rain_color,&indices[i],v);
+		}
+		if (!indices.empty())
+			RImplementation.Forward.AddTriangles	(DM_Drop->shader,(const FVF::LIT*)&vertices.front(),&indices.front(),indices.size(),CForward::ORDER_LAST,CForward::LIT|CForward::HARD);
+	}
+#else
 	{
 		float	dt				= Device.fTimeDelta;
 		_IndexStream& _IS		= RCache.Index;
@@ -249,6 +284,7 @@ void dxRainRender::Render(CEffect_Rain &owner)
 			RCache.Render			(D3DPT_TRIANGLELIST,v_offset,0,vCount_Lock,i_offset,dwNumPrimitives);
 		}
 	}
+#endif
 }
 
 const Fsphere& dxRainRender::GetDropBounds() const

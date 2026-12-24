@@ -37,6 +37,6 @@ water_point main(uint number : SV_VertexID)
 	o.ahead		= float3(T.z, B.z, N.z);
 	o.from_eye	= p.xyz - eye_position;
 	o.light		= color.rgb + hemi_color * (0.5 + 0.5 * N.y) * normal.w + sun_color * dot(N, -sun_way) * color.w + ambient;
-	o.clear		= saturate(1 - (o.position.w - fog_near) / (fog_far - fog_near));
+	o.clear		= get_clear(o.position.w);
 	return o;
 }

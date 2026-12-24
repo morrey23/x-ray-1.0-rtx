@@ -14,6 +14,8 @@ public:
 	bool					Open				(const shared_str& name, u32 max_size);
 
 	static HRESULT			Unpack				(const DirectX::Image& image, DirectX::ScratchImage& plain);
+	// Which texture a shader of DX11 reads there, as s_base; empty if there is none.
+	static shared_str		GetName				(const SPass& pass, LPCSTR constant);
 
 	DirectX::Image			levels				[16];
 	u32						count;

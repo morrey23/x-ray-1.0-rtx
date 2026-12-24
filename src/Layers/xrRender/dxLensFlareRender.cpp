@@ -99,6 +99,14 @@ void dxLensFlareRender::Render(CLensFlare &owner, BOOL bSun, BOOL bFlares, BOOL 
 			}
 		}
 	}
+#ifdef USE_DXR
+	if (bSun && !bFlares)
+	{
+		RCache.Vertex.Unlock	(0,hGeom.stride());
+		if (!_2render.empty())	RImplementation.Forward.AddSprites	(_2render[0],pv-4,4,CForward::ORDER_SUN,CForward::HARD|CForward::FARTHEST);
+		return;
+	}
+#endif
 	RCache.Vertex.Unlock	(_2render.size()*4,hGeom.stride());
 
 	RCache.set_xform_world	(Fidentity);
