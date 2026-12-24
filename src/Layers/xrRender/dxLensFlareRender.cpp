@@ -37,8 +37,13 @@ void dxLensFlareRender::Render(CLensFlare &owner, BOOL bSun, BOOL bFlares, BOOL 
 	dwLight.set							( owner.LightColor );
 	svector<ref_shader,MAX_Flares>		_2render;
 
+#ifdef USE_DXR
+	FVF::LIT							corners[MAX_Flares*4];
+	FVF::LIT *pv						= corners;
+#else
 	u32									VS_Offset;
 	FVF::LIT *pv						= (FVF::LIT*) RCache.Vertex.Lock(MAX_Flares*4,hGeom.stride(),VS_Offset);
+#endif
 
 	float 	fDistance		= FAR_DIST*0.75f;
 
@@ -100,13 +105,12 @@ void dxLensFlareRender::Render(CLensFlare &owner, BOOL bSun, BOOL bFlares, BOOL 
 		}
 	}
 #ifdef USE_DXR
-	if (bSun && !bFlares)
-	{
-		RCache.Vertex.Unlock	(0,hGeom.stride());
-		if (!_2render.empty())	RImplementation.Forward.AddSprites	(_2render[0],pv-4,4,CForward::ORDER_SUN,CForward::HARD|CForward::FARTHEST);
-		return;
-	}
-#endif
+	for (u32 i=0; i<_2render.size(); i++)
+		if (bSun)
+			RImplementation.Forward.AddSprites	(_2render[i],corners+i*4,4,CForward::ORDER_SUN,CForward::HARD|CForward::FARTHEST);
+		else
+			RImplementation.Forward.AddSprites	(_2render[i],corners+i*4,4,CForward::ORDER_LAST,CForward::HARD|CForward::NEAREST);
+#else
 	RCache.Vertex.Unlock	(_2render.size()*4,hGeom.stride());
 
 	RCache.set_xform_world	(Fidentity);
@@ -120,6 +124,7 @@ void dxLensFlareRender::Render(CLensFlare &owner, BOOL bSun, BOOL bFlares, BOOL 
 			RCache.Render			(D3DPT_TRIANGLELIST,vBase, 0,4,0,2);
 		}
 	}
+#endif
 }
 
 void dxLensFlareRender::OnDeviceCreate()

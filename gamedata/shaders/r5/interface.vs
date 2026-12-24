@@ -3,7 +3,7 @@
 
 struct corner		// FVF::TL
 {
-	float4	position;	// in pixels, half of one off as DX9 wanted it
+	float4	position;	// in pixels, half of one off as DX9 wanted it; IN_WORLD: ready for the rasterizer
 	uint	color;
 	float2	place;
 };
@@ -24,7 +24,7 @@ interface_point main(uint number : SV_VertexID)
 	o.color		= float4((c.color >> 16) & 255, (c.color >> 8) & 255, c.color & 255, c.color >> 24) / 255.0;	// D3DCOLOR
 	if (mode & (DOUBLED | FOURFOLD))
 		o.color	= float4(o.color.rgb * ((mode & DOUBLED) ? 2 : 4), 1);
-	o.position	= float4(at.x * 2 - 1, 1 - at.y * 2, c.position.zw);
+	o.position	= (mode & IN_WORLD) ? c.position : float4(at.x * 2 - 1, 1 - at.y * 2, c.position.zw);
 #endif
 	return o;
 }

@@ -9,7 +9,6 @@
 #include "../xrRender/FTreeVisual.h"
 #include "../xrRender/FLOD.h"
 #include "../../xrEngine/fmesh.h"
-#include "../../xrEngine/customhud.h"
 
 // frame in deferred.h, as far from each other as a view of the constants wants it
 struct alignas(D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT) CDeferred::SParams
@@ -98,6 +97,7 @@ void CDeferred::Create()
 		&& HW12.CreatePass("marks", NULL, doubled, formats[1], m_root, m_passes[PASS_BODY_MARK], DXGI_FORMAT_D32_FLOAT)
 		&& HW12.CreatePass("marks", "BLOOD", covers, formats[1], m_root, m_passes[PASS_BLOOD], DXGI_FORMAT_D32_FLOAT, D3D12_CULL_MODE_BACK)
 		&& HW12.CreatePass("marks", "BLOOD", covers, formats[1], m_root, m_passes[PASS_BODY_BLOOD], DXGI_FORMAT_D32_FLOAT)
+		&& HW12.CreatePass("marks", "SCREEN", over, formats[1], m_root, m_passes[PASS_SCREEN], DXGI_FORMAT_D32_FLOAT)
 		&& HW12.CreatePass("deferred", "SHINE", alone, DXGI_FORMAT_R16_FLOAT, m_root, m_passes[PASS_SHINE], DXGI_FORMAT_D32_FLOAT, D3D12_CULL_MODE_BACK)
 		&& HW12.CreatePass("deferred", "MODEL_SHINE", alone, DXGI_FORMAT_R16_FLOAT, m_root, m_passes[PASS_MODEL_SHINE], DXGI_FORMAT_D32_FLOAT, D3D12_CULL_MODE_BACK)
 		&& SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
@@ -251,8 +251,8 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	const bool			is_ground	= name && !strncmp(name, "deffer_impl_flat", 16);
 	const bool			is_lod		= name && !strcmp(name, "lod"), is_sprite = name && !strcmp(name, "deffer_wind");
 	const bool			is_level_mark	= name && element->flags.bWmark && !strcmp(name, "simple");
-	const bool			is_mark		= name && !strcmp(name, "stub_default_ma"), is_blood = name && !strcmp(name, "wallmark_blood");
-	if (!name || !!element->flags.bWmark != is_level_mark || (strncmp(name, "deffer_base_", 12) && !is_ground && !is_lod && !is_sprite && !is_level_mark && !is_mark && !is_blood) || strstr(name, "_steep") || strstr(name, "_atoc") || strchr(name, '('))
+	const bool			is_mark		= name && !strcmp(name, "stub_default_ma"), is_blood = name && !strcmp(name, "wallmark_blood"), is_screen = name && !strcmp(name, "hud3d");
+	if (!name || !!element->flags.bWmark != is_level_mark || (strncmp(name, "deffer_base_", 12) && !is_ground && !is_lod && !is_sprite && !is_level_mark && !is_mark && !is_blood && !is_screen) || strstr(name, "_steep") || strstr(name, "_atoc") || strchr(name, '('))
 		return			false;
 	const LPCSTR		corners		= *pass.vs->cName;
 	const bool			is_model	= !strncmp(corners, "deffer_model_", 13);
@@ -294,15 +294,15 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	const bool			is_tree		= !strncmp(corners, "deffer_tree_", 12), is_grass = !strncmp(corners, "deffer_detail_", 14), has_holes = !!strstr(name, "_aref");
 	if (is_tree && strncmp(corners, "deffer_tree_s_", 14))
 		draw.mode		|= SWAYS;
-	if (is_lod || is_sprite || is_mark || is_blood)
+	if (is_lod || is_sprite || is_mark || is_blood || is_screen)
 		draw.stride		= is_lod ? sizeof(FLOD::_hw) : sizeof(FVF::LIT);
-	if (is_level_mark || is_mark || is_blood) {
+	if (is_level_mark || is_mark || is_blood || is_screen) {
 		const D3D11_RENDER_TARGET_BLEND_DESC	blend	= CForward::GetBlend(pass);
 		const bool		is_doubled	= blend.SrcBlend == D3D_BLEND_DEST_COLOR && blend.DestBlend == D3D_BLEND_SRC_COLOR;
 		const bool		is_over		= blend.SrcBlend == D3D_BLEND_SRC_ALPHA && blend.DestBlend == D3D_BLEND_INV_SRC_ALPHA;
-		if (!blend.BlendEnable || (is_mark && !is_doubled) || (is_level_mark && !is_doubled && !is_over))
+		if (!blend.BlendEnable || (is_mark && !is_doubled) || (is_level_mark && !is_doubled && !is_over) || (is_screen && !is_over))
 			return		false;
-		look.pass		= is_blood ? PASS_BLOOD : is_mark ? PASS_MARK : is_over ? PASS_LEVEL_MARK_OVER : PASS_LEVEL_MARK;
+		look.pass		= is_screen ? PASS_SCREEN : is_blood ? PASS_BLOOD : is_mark ? PASS_MARK : is_over ? PASS_LEVEL_MARK_OVER : PASS_LEVEL_MARK;
 		return			true;
 	}
 	if (is_model) {
@@ -610,6 +610,22 @@ bool CDeferred::AddMarks(const ref_shader& shader, const FVF::LIT* corners, u32 
 	return				true;
 }
 
+bool CDeferred::AddScreen(Shader* shader, const Fmatrix& transform, const FVF::LIT* corners, u32 count)
+{
+	if (!IsEnabled() || !shader)
+		return			false;
+	const SLook&		look		= GetLook(shader->E[0]._get());
+	if (look.pass != PASS_SCREEN)
+		return			false;
+	const SMarks		marks		= { &look, look.pass, m_mark_corners.size() * sizeof(FVF::LIT), count };
+	m_marks.push_back	(marks);
+	for (u32 i = 0; i < count; ++i) {
+		m_mark_corners.push_back	(corners[i]);
+		transform.transform_tiny	(m_mark_corners.back().p);
+	}
+	return				true;
+}
+
 bool CDeferred::IsComplete() const
 {
 	return				m_complete_frame == Device.dwFrame;
@@ -836,6 +852,8 @@ void CDeferred::DrawMarks(ID3D12Resource* params)
 	HW12.pList->SetGraphicsRootShaderResourceView	(2, upload->GetGPUVirtualAddress());
 	for (u32 i = 0; i < m_marks.size(); ++i) {
 		const SMarks&	marks		= m_marks[i];
+		if (i ? marks.pass != m_marks[i - 1].pass : marks.pass == PASS_SCREEN)
+			SetView		(params, marks.pass == PASS_SCREEN ? VIEW_HANDS : VIEW_MARKS);
 		SDraw			draw		= marks.look->draw;
 		draw.first		= marks.first;
 		HW12.pList->SetPipelineState	(m_passes[marks.pass].Get());
@@ -916,8 +934,7 @@ void CDeferred::Render()
 	std::swap			(m_now, m_before);
 	m_now.bones.clear	();
 	m_now.places.clear	();
-	// the screens of the things in the hands are drawn into the surfaces by the game itself
-	if (drawn && !m_has_rest && RImplementation.Rays.IsSunEnabled() && RImplementation.Rays.IsLampsEnabled() && !(g_hud && g_hud->RenderActiveItemUIQuery()))
+	if (drawn && !m_has_rest && RImplementation.Rays.IsSunEnabled() && RImplementation.Rays.IsLampsEnabled())
 		m_complete_frame	= Device.dwFrame;
 	m_has_rest			= false;
 	if (drawn)

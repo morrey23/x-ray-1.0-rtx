@@ -206,6 +206,25 @@ void CRender::render_menu	()
 }
 
 extern u32 g_r;
+#ifdef USE_DXR
+// What the light falls on, by HW12; some of it the game has yet to hand over.
+static void RenderDeferred	()
+{
+	{
+		SCENE_JITTER;
+		g_pGamePersistent->Environment().RenderWind	();
+	}
+	if (RImplementation.Deferred.IsEnabled())
+	{
+		g_r										= 0;
+		if (RImplementation.Wallmarks)			RImplementation.Wallmarks->Render	();
+		if (g_hud && g_hud->RenderActiveItemUIQuery())
+			g_hud->RenderActiveItemUI			();
+	}
+	RImplementation.Deferred.Render				();
+}
+#endif
+
 void CRender::Render		()
 {
 	PIX_EVENT(CRender_Render);
@@ -336,16 +355,7 @@ void CRender::Render		()
 		// level, DO NOT SPLIT
 		Target->phase_scene_begin				();
 #ifdef USE_DXR
-		{
-			SCENE_JITTER;
-			g_pGamePersistent->Environment().RenderWind	();		// it goes to Deferred
-		}
-		if (Wallmarks && Deferred.IsEnabled())
-		{
-			g_r									= 0;
-			Wallmarks->Render					();				// and so do they
-		}
-		Deferred.Render							();
+		RenderDeferred							();
 #endif
 		SCENE_JITTER;
 		r_dsgraph_render_hud					();
@@ -363,16 +373,7 @@ void CRender::Render		()
 		// level, SPLIT
 		Target->phase_scene_begin				();
 #ifdef USE_DXR
-		{
-			SCENE_JITTER;
-			g_pGamePersistent->Environment().RenderWind	();		// it goes to Deferred
-		}
-		if (Wallmarks && Deferred.IsEnabled())
-		{
-			g_r									= 0;
-			Wallmarks->Render					();				// and so do they
-		}
-		Deferred.Render							();
+		RenderDeferred							();
 #endif
 		SCENE_JITTER;
 		r_dsgraph_render_graph					(0);
@@ -463,7 +464,11 @@ void CRender::Render		()
 		Target->phase_scene_end					();
 	}
 
+#ifdef USE_DXR
+	if (g_hud && g_hud->RenderActiveItemUIQuery() && !Deferred.IsEnabled())
+#else
 	if (g_hud && g_hud->RenderActiveItemUIQuery())
+#endif
 	{
 		Target->phase_wallmarks();
 		SCENE_JITTER;

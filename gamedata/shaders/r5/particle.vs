@@ -22,7 +22,9 @@ particle_point main(uint number : SV_VertexID)
 		o.position.z	*= HANDS_DEPTH;
 	if (mode & FARTHEST)
 		o.position.z	= o.position.w;
-	o.clear		= (mode & FOGGED) ? get_clear(o.position.w) : 1;
+	if (mode & NEAREST)
+		o.position.z	= 0;
+	o.clear		= (mode & (FOGGED | PLAIN)) ? get_clear(o.position.w) : 1;
 	o.place		= c.place;
 	o.color		= unpack_color(c.color);
 	o.from_eye	= c.position - eye_position;

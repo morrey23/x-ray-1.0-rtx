@@ -47,6 +47,8 @@ public:
 	bool					AddSprites			(const ref_shader& shader, const FVF::LIT* corners, u32 count);
 	// Holes of bullets and blood, triangles with their age in the colour. Those on a body are seen from both sides.
 	bool					AddMarks			(const ref_shader& shader, const FVF::LIT* corners, u32 count, bool on_body);
+	// The picture on the screen of a detector in the hands, triangles.
+	bool					AddScreen			(Shader* shader, const Fmatrix& transform, const FVF::LIT* corners, u32 count);
 	// Into the buffers of DX11 that are set.
 	void					Render				();
 	// Where what moves by itself was in the last frame: motion in deferred.ps. A thing for compute shaders to read between the passes.
@@ -57,7 +59,7 @@ private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
 	enum					{ PASS_SOLID, PASS_GROUND, PASS_MODEL, PASS_TREE, PASS_HOLES, PASS_MODEL_HOLES, PASS_TREE_HOLES, PASS_GRASS, PASS_LOD, PASS_SPRITES,
-							  PASS_LEVEL_MARK, PASS_LEVEL_MARK_OVER, PASS_MARK, PASS_BLOOD, PASS_BODY_MARK, PASS_BODY_BLOOD, PASS_SHINE, PASS_MODEL_SHINE, PASSES };
+							  PASS_LEVEL_MARK, PASS_LEVEL_MARK_OVER, PASS_MARK, PASS_BLOOD, PASS_BODY_MARK, PASS_BODY_BLOOD, PASS_SCREEN, PASS_SHINE, PASS_MODEL_SHINE, PASSES };
 	enum					{ VIEW_WORLD, VIEW_HANDS, VIEW_MARKS, VIEWS };
 	enum					{ MAX_PICTURES = 2048 };
 

@@ -308,13 +308,11 @@ bool CRayTracer::CreateTargets()
 		m_shared[i].Reset	();
 
 	const u32			width		= HW.m_SceneWidth, height = HW.m_SceneHeight;
-	const DXGI_FORMAT	full		= DXGI_FORMAT_R16G16B16A16_FLOAT, plain = DXGI_FORMAT_R8G8B8A8_UNORM;
+	const DXGI_FORMAT	full		= DXGI_FORMAT_R16G16B16A16_FLOAT;
 	const u32			smoke_width	= 64 * 8, smoke_height = 36 * 4;		// smoke.h
 	ComPtr<ID3D11Texture2D>	surface;
 	if (!CreateSurfaces() ||
-		!HW12.CreateShared(full, width, height, 1, surface, m_surface) ||
-		!HW12.CreateShared(full, width, height, 1, m_image11, m_image) ||
-		!HW12.CreateShared(plain, width, height, 1, m_bright11, m_bright))
+		!HW12.CreateShared(full, width, height, 1, surface, m_surface))
 		return			false;
 	CHECK_DX12			(HW.pDevice->CreateUnorderedAccessView(surface.Get(), NULL, m_surface11.ReleaseAndGetAddressOf()));
 
@@ -385,7 +383,7 @@ void CRayTracer::CreateViews()
 												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[1 - now].Get(), m_lamp_history[now].Get(), RImplementation.Post.GetDistance(1 - now), m_shadow.Get(), m_smoke_history[1 - now].Get(),
 												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[1 - now].Get(), m_ground.Get(), m_flood.Get(), m_motion.Get() };
 		ID3D12Resource*	bounce_written[BOUNCE_WRITTEN]	= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(),
-												m_seen.Get(), m_mirror_history[now].Get(), m_mirror.Get(), m_air.Get(), m_air_history[now].Get(), m_image.Get(), m_bright.Get(),
+												m_seen.Get(), m_mirror_history[now].Get(), m_mirror.Get(), m_air.Get(), m_air_history[now].Get(), RImplementation.Post.GetImage(), RImplementation.Post.GetBright(),
 												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[now].Get(), m_smoke_history[now].Get(), m_smoke.Get(),
 												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[now].Get(), m_ground.Get(), m_flood.Get(), m_surface.Get() };
 		for (u32 i = 0; i < BOUNCE_READ; ++i, descriptor.ptr += step)
@@ -1803,13 +1801,15 @@ bool CRayTracer::Combine()
 	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 	const D3D12_RESOURCE_STATES	write	= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 	ID3D12Resource*		exposure	= RImplementation.Post.GetExposure();
+	ID3D12Resource*		image		= RImplementation.Post.GetImage();
+	ID3D12Resource*		bright		= RImplementation.Post.GetBright();
 	const D3D12_RESOURCE_BARRIER	before[6]	= {
 		CHW12::GetTransition(m_albedo.Get(), idle, read), CHW12::GetTransition(m_position.Get(), idle, read), CHW12::GetTransition(m_light.Get(), idle, read),
-		CHW12::GetTransition(exposure, idle, read), CHW12::GetTransition(m_image.Get(), idle, write), CHW12::GetTransition(m_bright.Get(), idle, write),
+		CHW12::GetTransition(exposure, idle, read), CHW12::GetTransition(image, idle, write), CHW12::GetTransition(bright, idle, write),
 	};
 	const D3D12_RESOURCE_BARRIER	after[6]	= {
 		CHW12::GetTransition(m_albedo.Get(), read, idle), CHW12::GetTransition(m_position.Get(), read, idle), CHW12::GetTransition(m_light.Get(), read, idle),
-		CHW12::GetTransition(exposure, read, idle), CHW12::GetTransition(m_image.Get(), write, idle), CHW12::GetTransition(m_bright.Get(), write, idle),
+		CHW12::GetTransition(exposure, read, idle), CHW12::GetTransition(image, write, idle), CHW12::GetTransition(bright, write, idle),
 	};
 	SRays				rays;
 	FillRays			(rays);
@@ -1823,8 +1823,7 @@ bool CRayTracer::Combine()
 	HW12.EndTime				();
 	EndPass				();
 
-	HW.pContext->CopyResource	(target.rt_Generic_0->pSurface, m_image11.Get());
-	HW.pContext->CopyResource	(target.rt_Generic_1->pSurface, m_bright11.Get());
+	RImplementation.Post.TakeImage	();
 	return				true;
 }
 

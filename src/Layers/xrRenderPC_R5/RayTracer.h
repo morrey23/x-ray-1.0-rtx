@@ -316,15 +316,11 @@ private:
 	Fvector2							m_flood_made;		// the corner that they are made for, another one asks for Flood()
 	ComPtr<ID3D12Resource>				m_mirror;
 	ComPtr<ID3D12Resource>				m_smoke;
-	ComPtr<ID3D12Resource>				m_image;				// rt_Generic_0
-	ComPtr<ID3D12Resource>				m_bright;				// rt_Generic_1
 	ComPtr<ID3D11UnorderedAccessView>	m_depth11;
 	ComPtr<ID3D11UnorderedAccessView>	m_surface11;
 	ComPtr<ID3D11Texture2D>				m_albedo11;
 	ComPtr<ID3D11Texture2D>				m_position11;
 	ComPtr<ID3D11Texture2D>				m_light11;
-	ComPtr<ID3D11Texture2D>				m_image11;
-	ComPtr<ID3D11Texture2D>				m_bright11;
 	ComPtr<ID3D11ComputeShader>			m_copy_surfaces;
 	ComPtr<ID3D11Buffer>				m_copy_params;
 	u32									m_width;

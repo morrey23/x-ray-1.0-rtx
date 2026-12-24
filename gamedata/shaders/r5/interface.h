@@ -10,7 +10,7 @@ cbuffer draw : register(b0)		// CInterface::SDraw
 	float2	size;				// of the target
 	uint	first;				// corner
 	uint	base;				// textures
-	uint	bend;				// what bends the menu
+	uint	bend;				// what bends the menu; of what is in the world, the depth of the scene
 	uint	mode;
 };
 static const uint	LETTERS		= 1;	// in mode: the texture has only their shape
@@ -22,6 +22,8 @@ static const uint	CLAMPED		= 32;	// it does not repeat
 static const uint	BENT		= 64;	// the menu has something that bends it
 static const uint	DOUBLED		= 128;	// the colour of the corners
 static const uint	FOURFOLD	= 256;
+static const uint	IN_WORLD	= 512;	// the corners are not on the screen, but as the eye sees them
+static const uint	NOTHING		= 0xffffffff;	// in bend
 
 Texture2D<float4>	textures[]		: register(t0, space1);
 

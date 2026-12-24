@@ -6,6 +6,14 @@ float3 get_film(float3 yuv)		// yuv2rgb.ps
 	return 1.16406 * yuv.b + float3(0, -0.390625, 2.01562) * yuv.g + float3(1.59765, -0.8125, 0) * yuv.r + float3(-0.86961, 0.53076, -1.0786);
 }
 
+// There is no depth buffer here, and the scene may have less pixels than the screen: true if something of it is before this.
+bool is_covered(float4 position)
+{
+	float2 pixels;
+	textures[bend].GetDimensions(pixels.x, pixels.y);
+	return position.z > textures[bend][uint2(position.xy / size * pixels)].r;
+}
+
 [RootSignature(ROOT)]
 float4 main(interface_point p) : SV_Target0
 {
@@ -17,6 +25,8 @@ float4 main(interface_point p) : SV_Target0
 		place	+= (textures[bend].SampleLevel(linear_clamp, place, 0).xy - EVEN) * FAR;
 	return float4(textures[base].SampleLevel(linear_clamp, place, 0).rgb, 1);
 #else
+	if ((mode & IN_WORLD) && bend != NOTHING && is_covered(p.position))
+		discard;
 	if (mode & PLAIN)
 		return p.color;
 	const float4 wrapped	= textures[base].Sample(smooth_wrap, p.place), clamped = textures[base].Sample(smooth_clamp, p.place);

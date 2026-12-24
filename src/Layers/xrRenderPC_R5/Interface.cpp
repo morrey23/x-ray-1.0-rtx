@@ -87,7 +87,7 @@ bool CInterface::FindLook(const Shader* shader, bool is_lines, SBatch& batch)
 		LPCSTR			name;
 		u32				mode;
 	}					pixels[]	= { { "stub_default", 0 }, { "stub_default_ma", FADED }, { "hud_font", LETTERS }, { "font2", INVERTED }, { "simple_color", PLAIN }, { "yuv2rgb", FILM } },
-						corners[]	= { { "stub_notransform_t", 0 }, { "stub_notransform_t_m2", DOUBLED }, { "stub_notransform_t_m4", FOURFOLD }, { "hud_crosshair", 0 } };
+						corners[]	= { { "stub_notransform_t", 0 }, { "stub_notransform_t_m2", DOUBLED }, { "stub_notransform_t_m4", FOURFOLD }, { "hud_crosshair", 0 }, { "stub_default", IN_WORLD } };
 	const u32			pixels_count	= sizeof(pixels) / sizeof(pixels[0]), corners_count = sizeof(corners) / sizeof(corners[0]);
 	u32					p = 0, c = 0;
 	while (p < pixels_count && xr_strcmp(pass.ps->cName, pixels[p].name))
@@ -185,10 +185,8 @@ u32 CInterface::GetFilm(CTexture& texture)
 	return				film.shown ? film.first + film.shown % FILM_VIEWS : u32(-1);
 }
 
-void CInterface::Add(Shader* shader, const FVF::TL* corners, u32 count, EKind kind)
+void CInterface::AddCorners(const FVF::TL* corners, u32 count, EKind kind)
 {
-	const bool			is_lines	= kind == LINES || kind == LINE_STRIP;
-	const u32			first		= m_corners.size();
 	switch (kind) {
 	case TRIANGLES:
 	case LINES:
@@ -211,18 +209,52 @@ void CInterface::Add(Shader* shader, const FVF::TL* corners, u32 count, EKind ki
 		}
 		break;
 	}
+}
+
+void CInterface::Add(Shader* shader, const FVF::TL* corners, u32 count, EKind kind)
+{
+	const bool			is_lines	= kind == LINES || kind == LINE_STRIP;
+	const u32			first		= m_corners.size();
+	AddCorners			(corners, count, kind);
 	if (m_corners.size() == first)
 		return;
 
 	SBatch				batch;
 	batch.target		= FindTarget();
+	if (!IsEnabled() || batch.target == TARGETS || !FindLook(shader, is_lines, batch) || (batch.mode & IN_WORLD) || (batch.target != SCREEN && !CreateWindows()))
+		DrawRest		(shader, first, is_lines);
+	else
+		AddBatch		(batch, first);
+}
+
+bool CInterface::Add(Shader* shader, const Fmatrix& transform, const FVF::LIT* corners, u32 count, EKind kind)
+{
+	SBatch				batch;
+	batch.target		= FindTarget();
+	if (!IsEnabled() || batch.target != SCREEN || !FindLook(shader, kind == LINES || kind == LINE_STRIP, batch) || !(batch.mode & IN_WORLD))
+		return			false;
+	Fmatrix				full;
+	full.mul			(Device.mFullTransform, transform);
+	xr_vector<FVF::TL>	seen		(count);
+	for (u32 i = 0; i < count; ++i) {
+		const Fvector&	p			= corners[i].p;
+		full.transform	(seen[i].p, Fvector4().set(p.x, p.y, p.z, 1.f));
+		seen[i].color	= corners[i].color;
+		seen[i].uv		= corners[i].t;
+	}
+	const u32			first		= m_corners.size();
+	if (count)
+		AddCorners		(&seen.front(), count, kind);
+	if (m_corners.size() > first)
+		AddBatch		(batch, first);
+	return				true;
+}
+
+void CInterface::AddBatch(SBatch& batch, u32 first)
+{
 	batch.scissor		= m_scissor;
 	batch.first			= first;
 	batch.count			= m_corners.size() - first;
-	if (!IsEnabled() || batch.target == TARGETS || !FindLook(shader, is_lines, batch) || (batch.target != SCREEN && !CreateWindows())) {
-		DrawRest		(shader, first, is_lines);
-		return;
-	}
 	if (batch.base == u32(-1) || m_scissor.x1 >= m_scissor.x2 || m_scissor.y1 >= m_scissor.y2) {	// a film that has not begun, or nothing is let through
 		m_corners.resize	(first);
 		return;
@@ -292,11 +324,12 @@ ID3D12Resource* CInterface::GetTarget(ETarget target) const
 	return				target == SCREEN ? HW12.GetScreen() : m_windows[target - MENU].Get();
 }
 
-void CInterface::Draw(const SBatch& batch)
+void CInterface::Draw(const SBatch& batch, ID3D12Resource* depth)
 {
+	const u32			bend		= !(batch.mode & IN_WORLD) ? 1 : depth ? FIRST_DEPTH + HW12.GetFrame() : u32(-1);	// the menu lies in the first descriptor, what bends it in the second
 	const D3D12_RESOURCE_DESC	desc	= GetTarget(batch.target)->GetDesc();
 	const D3D12_RECT	scissor		= { batch.scissor.x1, batch.scissor.y1, batch.scissor.x2, batch.scissor.y2 };
-	const SDraw			draw		= { { float(desc.Width), float(desc.Height) }, batch.first, batch.base, 1, batch.mode };	// the menu lies in the first descriptor, what bends it in the second
+	const SDraw			draw		= { { float(desc.Width), float(desc.Height) }, batch.first, batch.base, bend, batch.mode };
 	HW12.pList->SetPipelineState	(m_passes[batch.pass].Get());
 	HW12.pList->IASetPrimitiveTopology	(batch.pass == PASS_LINES ? D3D_PRIMITIVE_TOPOLOGY_LINELIST : D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	HW12.pList->RSSetScissorRects	(1, &scissor);
@@ -312,6 +345,8 @@ void CInterface::Render()
 	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 	const D3D12_RESOURCE_STATES	idle[TARGETS]	= { D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };	// as CHW12 creates them
 	static const float	even[4]		= { 127 / 255.f, 127 / 255.f, 0.f, 127 / 255.f };	// where nothing is bent, as in CRender::render_menu
+	const bool			has_world	= std::find_if(m_batches.begin(), m_batches.end(), [](const SBatch& batch) { return !!(batch.mode & IN_WORLD); }) != m_batches.end();
+	ID3D12Resource*		depth		= has_world ? RImplementation.Rays.GetDepth() : NULL;
 	ComPtr<ID3D12Resource>	corners;
 	HW12.BeginPass		();
 	HW12.WaitContext	();
@@ -324,6 +359,13 @@ void CInterface::Render()
 			HW12.GetTemporary().push_back	(corners);
 		}
 		HW12.pList->SetGraphicsRootDescriptorTable	(2, m_descriptors->GetGPUDescriptorHandleForHeapStart());
+		if (depth) {
+			D3D12_CPU_DESCRIPTOR_HANDLE	descriptor	= m_descriptors->GetCPUDescriptorHandleForHeapStart();
+			descriptor.ptr	+= (FIRST_DEPTH + HW12.GetFrame()) * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+			HW12.pDevice->CreateShaderResourceView	(depth, NULL, descriptor);
+			const D3D12_RESOURCE_BARRIER	begin	= CHW12::GetTransition(depth, D3D12_RESOURCE_STATE_COMMON, read);
+			HW12.pList->ResourceBarrier	(1, &begin);
+		}
 
 		for (u32 i = 0; i < m_batches.size(); ++i) {
 			const ETarget	target		= m_batches[i].target;
@@ -340,13 +382,17 @@ void CInterface::Render()
 			const D3D12_RESOURCE_BARRIER	after[2]	= { CHW12::GetTransition(m_windows[0].Get(), read, idle[MENU]), CHW12::GetTransition(m_windows[1].Get(), read, idle[BEND]) };
 			if (m_batches[i].pass == PASS_MENU)
 				HW12.pList->ResourceBarrier	(2, before);
-			Draw		(m_batches[i]);
+			Draw		(m_batches[i], depth);
 			if (m_batches[i].pass == PASS_MENU)
 				HW12.pList->ResourceBarrier	(2, after);
 			if (i + 1 == m_batches.size() || target != m_batches[i + 1].target) {
 				const D3D12_RESOURCE_BARRIER	end		= CHW12::GetTransition(GetTarget(target), drawn, idle[target]);
 				HW12.pList->ResourceBarrier	(1, &end);
 			}
+		}
+		if (depth) {
+			const D3D12_RESOURCE_BARRIER	end		= CHW12::GetTransition(depth, read, D3D12_RESOURCE_STATE_COMMON);
+			HW12.pList->ResourceBarrier	(1, &end);
 		}
 	}
 	HW12.EndPass		();
