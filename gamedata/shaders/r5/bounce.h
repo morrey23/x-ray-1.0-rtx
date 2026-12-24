@@ -1,5 +1,6 @@
 // What the passes of the reflected light share. They work on every second pixel both ways, only the last one brings it to all.
 #include "r5\rays.h"
+#include "r5\air.h"
 
 struct lamp	// CRayTracer::SLamp
 {
@@ -63,6 +64,8 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float		is_lightning;	// 1 while it burns
 	float3		to_lightning;
 	float		unused2;
+	float2		flood_corner;	// of the map of the water, along x and z
+	float2		unused3;
 	lamp		lamps[MAX_LAMPS];
 	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
 	puff		puffs[MAX_PUFFS];
@@ -94,6 +97,8 @@ Texture2D<float4>		smoke_history		: register(t29);	// smoke_history_out of the l
 Texture2D<float4>		way_a				: register(t30);	// from where the light of bounce_a comes: the ways to it, each as much as it is bright; in w how bright it is
 Texture2D<float4>		way_b				: register(t31);
 Texture2D<float4>		way_history			: register(t32);
+Texture2D<float>		ground_in			: register(t33);	// flood.cs: how high the land lies around the eye,
+Texture2D<float>		flood_in			: register(t34);	// and the water after a long rain
 RWTexture2D<float4>		bounce_a_out		: register(u4);
 RWTexture2D<float4>		bounce_b_out		: register(u5);
 RWTexture2D<float4>		history_out			: register(u6);
@@ -114,6 +119,12 @@ RWTexture2D<float4>		smoke_out			: register(u20);	// the same as DX11 takes it f
 RWTexture2D<float4>		way_a_out			: register(u21);
 RWTexture2D<float4>		way_b_out			: register(u22);
 RWTexture2D<float4>		way_history_out		: register(u23);
+RWTexture2D<float>		ground_out			: register(u24);
+RWTexture2D<float>		flood_out			: register(u25);
+
+static const int		FLOOD_SIZE	= 512;		// CRayTracer::FLOOD_SIZE
+static const float		FLOOD_STEP	= 0.15;		// metres
+static const float		FLOOD_DEPTH	= 0.22;		// as much as falls
 TextureCube<float4>		skies[]				: register(t0, space2);
 Texture2D<float4>		colors[]			: register(t0, space3);
 
@@ -157,6 +168,12 @@ float get_hills(float2 place)	// smooth, from 0 to 1
 	float2 part			= place - cell;
 	part				= part * part * (3 - 2 * part);
 	return lerp(lerp(get_hash(cell), get_hash(cell + float2(1, 0)), part.x), lerp(get_hash(cell + float2(0, 1)), get_hash(cell + float2(1, 1)), part.x), part.y);
+}
+
+// What is too small for the triangles of the ground: where it is all even, the water gathers here.
+float get_grain(float2 place)
+{
+	return (get_hills(place * 0.35) - 0.5) * 0.08 + (get_hills(place * 1.3 + 31) - 0.5) * 0.06 + (get_hills(place.yx * 3.1 + 7) - 0.5) * 0.05;
 }
 
 // How much of the sun comes to this place through the smoke and between the clouds. Their shadows go over the land with the wind.
@@ -229,7 +246,6 @@ bool is_turn(uint2 id)
 
 // Which of the pixels of the frame looks through the air for all around it: in every frame another one.
 static const uint	AIR			= 4;
-static const float	AIR_RANGE	= 60;	// as in post.h
 int2 get_air_pixel(uint2 id, float2 size)
 {
 	const uint n	= frame * 7 % (AIR * AIR);
@@ -291,9 +307,7 @@ shining get_shining(int2 pixel, float2 size)
 	s.is_polished	= false;
 	if (waves.w != 0)
 	{
-		const float2 uv		= (pixel + 0.5) / size;
-		const float4 any_place	= mul(m_unproject, float4(uv.x * 2 - 1, 1 - uv.y * 2, 0.5, 1));
-		s.position	= eye + normalize(any_place.xyz / any_place.w - eye) * abs(waves.w);
+		s.position	= eye + normalize(get_way_from_eye((pixel + 0.5) / size, 0.5)) * abs(waves.w);
 		s.flat		= s.is_water ? float3(0, 1, 0) : waves.xyz;
 		s.normal	= waves.xyz;
 		s.gloss		= 1;

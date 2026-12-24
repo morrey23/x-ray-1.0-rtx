@@ -1,11 +1,11 @@
 // DX12: lays the light in the air over the frame, before anything else is done to it.
 #include "r5\post.h"
+#include "r5\air.h"
 #include "r5\tone.h"
 
 static const float	BRIGHTEST	= 8;		// a single pixel with more would shine on in the frames that follow
 
-// Out of the nearest pixels of the small picture, those that look as far as this one: a leaf and the sky behind it are not in the
-// same air.
+// Out of the nearest pixels of the small picture, those that look through the same air as this one.
 float3 get_air(int2 pixel)
 {
 	float2 small;
@@ -21,7 +21,7 @@ float3 get_air(int2 pixel)
 			const int2 other	= middle + int2(x, y);
 			const float2 away	= other - at;
 			const float4 near	= air[clamp(other, 0, int2(small) - 1)];
-			const float unlike	= abs(near.a - far) / (0.1 * far + 0.1);
+			const float unlike	= get_air_difference(far, near.a);
 			sum	+= float4(near.rgb, 1) * exp(-1.5 * dot(away, away)) / (0.05 + unlike * unlike);
 		}
 	return sum.rgb / sum.w;

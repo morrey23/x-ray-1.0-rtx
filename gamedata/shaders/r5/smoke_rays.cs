@@ -13,14 +13,12 @@ static const float	HUD			= 0.02;	// as in post_smooth.cs
 // Out there in the world, but not behind what stands in the way: there is no smoke to be seen.
 float3 get_air(float2 place, float distance, float2 size, bool is_seen)
 {
-	const float4 middle		= mul(m_unproject, float4(0, 0, 0.5, 1));
-	const float3 forward	= normalize(middle.xyz / middle.w - eye);
-	const float4 any_place	= mul(m_unproject, float4(place.x * 2 - 1, 1 - place.y * 2, 0.5, 1));
-	const float3 way		= any_place.xyz / any_place.w - eye;
+	const float3 forward	= normalize(get_way_from_eye(0.5, 0.5));
+	const float3 way		= get_way_from_eye(place, 0.5);
 	const float3 step		= way / dot(way, forward);
 	const int2 pixel		= int2(place * size);
 	if (is_seen && depth[pixel] > HUD)
-		distance	= min(distance, dot(get_position(pixel, size) - eye, forward) * 0.97);
+		distance	= min(distance, dot(get_way_from_eye(pixel, size), forward) * 0.97);
 	return eye + step * distance;
 }
 

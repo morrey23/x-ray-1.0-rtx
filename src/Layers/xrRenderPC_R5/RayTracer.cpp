@@ -96,6 +96,8 @@ struct CRayTracer::SBounce
 	float				is_lightning;
 	Fvector				to_lightning;
 	float				unused2;
+	Fvector2			flood_corner;
+	Fvector2			unused3;
 	SLamp				lamps	[MAX_LAMPS];
 	Fvector4			models	[MAX_MODELS];
 	SSmoke				puffs	[MAX_PUFFS];
@@ -144,6 +146,7 @@ static void SetPlace(D3D12_RAYTRACING_INSTANCE_DESC& instance, const Fmatrix& pl
 
 static const u32		GRASS		= 0x80;		// InstanceMask of the grass, as in rays.h: only some of the rays see it
 static const u32		MODELS		= 0x40;		// and of what moves: it keeps no rain off
+static const float		FLOOD_STEP	= 0.15f;	// metres, of the map of the water, as in bounce.h
 
 static D3D12_RAYTRACING_INSTANCE_DESC GetInstance(ID3D12Resource* structure, const Fmatrix& place)
 {
@@ -183,6 +186,8 @@ CRayTracer::CRayTracer()
 	m_has_smoke			= false;
 	m_sun_frame			= u32(-1);
 	m_lit_frame			= u32(-1);
+	m_flood_corner.set	(flt_max, flt_max);
+	m_flood_made		= m_flood_corner;
 	m_history_frame		= u32(-1);
 	m_history_view.identity	();
 	m_history_eye.set	(0.f, 0.f, 0.f);
@@ -224,6 +229,7 @@ bool CRayTracer::CreatePasses()
 		{ "air_rays" },			{ "air_gather" },
 		{ "smoke_rays" },
 		{ "combine" },
+		{ "flood", "GROUND" },	{ "flood" },
 	};
 	for (u32 i = 0; i < PASSES; ++i)
 		if (!HW12.CreatePass(passes[i].name, passes[i].variant, m_root, m_passes[i]))
@@ -292,8 +298,11 @@ bool CRayTracer::CreateTargets()
 			return		false;
 	if (!HW12.CreateTarget(full, smoke_width, smoke_height, m_smoke) ||
 		!HW12.CreateTarget(full, smoke_width, smoke_height, m_smoke_history[0]) ||
-		!HW12.CreateTarget(full, smoke_width, smoke_height, m_smoke_history[1]))
+		!HW12.CreateTarget(full, smoke_width, smoke_height, m_smoke_history[1]) ||
+		!HW12.CreateTarget(DXGI_FORMAT_R32_FLOAT, FLOOD_SIZE, FLOOD_SIZE, m_ground) ||
+		!HW12.CreateTarget(DXGI_FORMAT_R32_FLOAT, FLOOD_SIZE, FLOOD_SIZE, m_flood))
 		return			false;
+	m_flood_made.set	(flt_max, flt_max);
 	m_history_frame		= u32(-1);
 
 	// in the order of ROOT in rays.h
@@ -312,11 +321,11 @@ bool CRayTracer::CreateTargets()
 												m_surface.Get(), m_seen.Get(), m_mirror_history[1 - now].Get(), m_water.Get(), m_air.Get(), m_air_history[1 - now].Get(),
 												m_bounce.Get(), m_mirror.Get(), m_albedo.Get(), m_position.Get(), m_light.Get(), RImplementation.Post.GetExposure(),
 												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[1 - now].Get(), m_lamp_history[now].Get(), RImplementation.Post.GetDistance(1 - now), m_shadow.Get(), m_smoke_history[1 - now].Get(),
-												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[1 - now].Get() };
+												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[1 - now].Get(), m_ground.Get(), m_flood.Get() };
 		ID3D12Resource*	bounce_written[BOUNCE_WRITTEN]	= { m_gathered[0].Get(), m_gathered[1].Get(), m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(),
 												m_seen.Get(), m_mirror_history[now].Get(), m_mirror.Get(), m_air.Get(), m_air_history[now].Get(), m_image.Get(), m_bright.Get(),
 												m_lamp_sum.Get(), m_lamp_share.Get(), m_lamp_history[now].Get(), m_smoke_history[now].Get(), m_smoke.Get(),
-												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[now].Get() };
+												m_ways[0].Get(), m_ways[1].Get(), m_ways_history[now].Get(), m_ground.Get(), m_flood.Get() };
 		for (u32 i = 0; i < BOUNCE_READ; ++i, descriptor.ptr += step)
 			HW12.pDevice->CreateShaderResourceView	(bounce_read[i], NULL, descriptor);
 		for (u32 i = 0; i < BOUNCE_WRITTEN; ++i, descriptor.ptr += step)
@@ -825,6 +834,7 @@ void CRayTracer::Unload()
 	m_sky_indices.clear	();
 	m_horizons.clear	();
 	m_history_frame		= u32(-1);
+	m_flood_made.set	(flt_max, flt_max);
 	m_vertices.clear	();
 	m_indices.clear		();
 }
@@ -1643,6 +1653,27 @@ void CRayTracer::RenderBounce()
 	m_history_frame		= Device.dwFrame;
 }
 
+// The list and the bindings of RenderMirror are open. Enough steps for the water to run fifteen metres.
+void CRayTracer::Flood()
+{
+	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+	const D3D12_RESOURCE_STATES	write	= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+	const D3D12_RESOURCE_BARRIER	before[2]	= { CHW12::GetTransition(m_ground.Get(), read, write), CHW12::GetTransition(m_flood.Get(), read, write) };
+	const D3D12_RESOURCE_BARRIER	after[2]	= { CHW12::GetTransition(m_ground.Get(), write, read), CHW12::GetTransition(m_flood.Get(), write, read) };
+	D3D12_RESOURCE_BARRIER	written	= {};		// what one step writes the next one reads
+	written.Type		= D3D12_RESOURCE_BARRIER_TYPE_UAV;
+	HW12.pList->ResourceBarrier	(2, before);
+	HW12.pList->SetPipelineState	(m_passes[PASS_FLOOD_GROUND].Get());
+	HW12.pList->Dispatch	(FLOOD_SIZE / 8, FLOOD_SIZE / 8, 1);
+	HW12.pList->SetPipelineState	(m_passes[PASS_FLOOD].Get());
+	for (u32 i = 0; i < 100; ++i) {
+		HW12.pList->ResourceBarrier	(1, &written);
+		HW12.pList->Dispatch	(FLOOD_SIZE / 8, FLOOD_SIZE / 8, 1);
+	}
+	HW12.pList->ResourceBarrier	(2, after);
+	m_flood_made		= m_flood_corner;
+}
+
 void CRayTracer::RenderMirror()
 {
 	if (!m_root || !CreateTargets())
@@ -1670,6 +1701,8 @@ void CRayTracer::RenderMirror()
 	rays.extent[1]		= m_height / 2;
 	HW12.BeginTime		(CHW12::TIME_MIRROR);
 	HW12.pList->SetComputeRoot32BitConstants	(0, sizeof(rays) / 4, &rays, 0);
+	if (!m_flood_made.similar(m_flood_corner))
+		Flood			();
 	HW12.pList->ResourceBarrier	(2, before);
 	HW12.pList->SetPipelineState	(m_passes[PASS_MIRROR].Get());
 	HW12.pList->Dispatch	((m_width + 7) / 8, (m_height + 7) / 8, 1);
@@ -1859,6 +1892,11 @@ bool CRayTracer::FillBounce()
 	bounce.rain			= _min(env.rain_density * 3.f, 1.f);
 	bounce.wind.set		(environment.eff_Wind->GetDirection().x, environment.eff_Wind->GetDirection().z, environment.wind_strength_factor, 0.f);
 	bounce.wetness		= environment.eff_Rain->GetWetness();
+	// the map of the water goes with the eye, in large steps
+	const Fvector2		centre		= { m_flood_corner.x + FLOOD_SIZE * FLOOD_STEP / 2.f, m_flood_corner.y + FLOOD_SIZE * FLOOD_STEP / 2.f };
+	if (bounce.wetness > 0.f && _max(_abs(centre.x - Device.vCameraPosition.x), _abs(centre.y - Device.vCameraPosition.z)) > 8.f)
+		m_flood_corner.set	(floorf(Device.vCameraPosition.x / FLOOD_STEP - FLOOD_SIZE / 2) * FLOOD_STEP, floorf(Device.vCameraPosition.z / FLOOD_STEP - FLOOD_SIZE / 2) * FLOOD_STEP);
+	bounce.flood_corner	= m_flood_corner;
 	bounce.is_lightning	= environment.eff_Thunderbolt->GetLightning(bounce.to_lightning) ? 1.f : 0.f;
 	bounce.to_lightning.sub	(Device.vCameraPosition).normalize_safe();
 	bounce.haze			= 1.5f * ps_r5_air_haze / _max(env.fog_far, 10.f);	// where the fog of the weather is near, the air is thick

@@ -3,14 +3,14 @@
 	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=3)), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"CBV(b1), SRV(t6), " \
-	"DescriptorTable(SRV(t7, numDescriptors=26, flags=DATA_VOLATILE), UAV(u4, numDescriptors=20)), " \
+	"DescriptorTable(SRV(t7, numDescriptors=28, flags=DATA_VOLATILE), UAV(u4, numDescriptors=22)), " \
 	"DescriptorTable(SRV(t0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"DescriptorTable(SRV(t0, space=3, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT)"
 
 cbuffer params : register(b0)	// SRays in RayTracer.cpp
 {
-	float4x4	m_unproject;	// from the screen to the world; the engine's row vectors arrive here transposed
+	float4x4	m_unproject;	// from the screen to the way from the eye; the engine's row vectors arrive here transposed
 	float3		eye;
 	float		pixel_size;		// of a pixel in the world, one metre away from the eye
 	float3		source;			// the way to the sun, or the place of a lamp
@@ -63,19 +63,30 @@ float2 get_size()
 	return size;
 }
 
-float3 get_position(int2 pixel, float2 size)
+// place: on the screen, from 0 to 1.
+float3 get_way_from_eye(float2 place, float distance)
 {
-	pixel		= clamp(pixel, int2(0, 0), int2(size) - 1);
-	float2 uv	= (pixel + 0.5) / size;
-	float4 p	= mul(m_unproject, float4(uv.x * 2 - 1, 1 - uv.y * 2, depth[pixel], 1));
+	const float4 p	= mul(m_unproject, float4(place.x * 2 - 1, 1 - place.y * 2, distance, 1));
 	return p.xyz / p.w;
 }
 
-// Along the surface: of the two neighbours the nearer one, it lies on the same surface.
-float3 get_slope(float3 p, int2 pixel, int2 step, float2 size)
+float3 get_way_from_eye(int2 pixel, float2 size)
 {
-	const float3 a	= get_position(pixel + step, size) - p;
-	const float3 b	= p - get_position(pixel - step, size);
+	pixel		= clamp(pixel, int2(0, 0), int2(size) - 1);
+	return get_way_from_eye((pixel + 0.5) / size, depth[pixel]);
+}
+
+float3 get_position(int2 pixel, float2 size)
+{
+	return eye + get_way_from_eye(pixel, size);
+}
+
+// Along the surface: of the two neighbours the nearer one, it lies on the same surface.
+float3 get_slope(int2 pixel, int2 step, float2 size)
+{
+	const float3 way	= get_way_from_eye(pixel, size);
+	const float3 a	= get_way_from_eye(pixel + step, size) - way;
+	const float3 b	= way - get_way_from_eye(pixel - step, size);
 	if (any(pixel < step))	// at the edge of the frame there is only one
 		return a;
 	return any(pixel + step >= int2(size)) || dot(b, b) < dot(a, a) ? b : a;
@@ -84,7 +95,7 @@ float3 get_slope(float3 p, int2 pixel, int2 step, float2 size)
 // Of the surface itself, not of its bump map; towards the eye.
 float3 get_normal(float3 p, int2 pixel, float2 size)
 {
-	float3 normal	= normalize(cross(get_slope(p, pixel, int2(1, 0), size), get_slope(p, pixel, int2(0, 1), size)));
+	float3 normal	= normalize(cross(get_slope(pixel, int2(1, 0), size), get_slope(pixel, int2(0, 1), size)));
 	return dot(normal, eye - p) < 0 ? -normal : normal;
 }
 

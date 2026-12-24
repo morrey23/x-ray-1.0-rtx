@@ -193,9 +193,11 @@ Fmatrix CPostProcess::GetJittered(const Fmatrix& project) const
 
 Fmatrix CPostProcess::GetUnproject() const
 {
-	Fmatrix				back, result;
-	back.invert			(GetJittered(Fidentity));
-	result.mul			(Device.mInvFullTransform, back);
+	Fmatrix				view		= Device.mView, project, result;
+	view.c.set			(0.f, 0.f, 0.f);
+	project.mul			(Device.mProject, view);
+	project				= GetJittered(project);
+	DirectX::XMStoreFloat4x4	((DirectX::XMFLOAT4X4*)&result, DirectX::XMMatrixInverse(NULL, DirectX::XMLoadFloat4x4((const DirectX::XMFLOAT4X4*)&project)));
 	return				result;
 }
 

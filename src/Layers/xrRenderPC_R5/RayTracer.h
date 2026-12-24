@@ -100,12 +100,13 @@ private:
 	typedef CHW12::resources	resources;
 
 	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_LAMPS, PASS_LAMPS_GATHER, PASS_LAMPS_FILTER,
-							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASS_AIR, PASS_AIR_GATHER, PASS_SMOKE, PASS_COMBINE, PASSES };
+							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASS_AIR, PASS_AIR_GATHER, PASS_SMOKE, PASS_COMBINE, PASS_FLOOD_GROUND, PASS_FLOOD, PASSES };
 	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
-	enum					{ VIEWS = 6, BOUNCE_READ = 26, BOUNCE_WRITTEN = 20, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
+	enum					{ VIEWS = 6, BOUNCE_READ = 28, BOUNCE_WRITTEN = 22, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
 	enum					{ MAX_LAMPS = 128, MAX_MODELS = 256, MAX_PUFFS = 64 };	// that the bounce and the mirrors know of
+	enum					{ FLOOD_SIZE = 512 };	// of the map of the water, as in bounce.h
 	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.h: they have no line among the surfaces
 	enum					{ AIR = 4 };			// pixels of the frame along a side of one of the air
 
@@ -187,6 +188,7 @@ private:
 	void					GetLamps			(SBounce& bounce);
 	void					GetPuffs			(SBounce& bounce);
 	bool					FillBounce			();
+	void					Flood				();
 	bool					BuildScene			(SLoading& loading);
 	bool					BuildStructure		(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& inputs, resources& temporary, SStructure& structure);
 	bool					BuildMeshes			(const D3D12_RAYTRACING_GEOMETRY_DESC* meshes, u32 count, resources& temporary, ComPtr<ID3D12Resource>& structure);
@@ -276,6 +278,10 @@ private:
 	ComPtr<ID3D12Resource>				m_depth;
 	ComPtr<ID3D12Resource>				m_surface;				// normals and gloss
 	ComPtr<ID3D12Resource>				m_water;
+	ComPtr<ID3D12Resource>				m_ground;			// flood.cs: the land around the eye,
+	ComPtr<ID3D12Resource>				m_flood;			// and the rain that stands on it
+	Fvector2							m_flood_corner;		// where the two begin
+	Fvector2							m_flood_made;		// the corner that they are made for, another one asks for Flood()
 	ComPtr<ID3D12Resource>				m_mirror;
 	ComPtr<ID3D12Resource>				m_smoke;
 	ComPtr<ID3D12Resource>				m_albedo;

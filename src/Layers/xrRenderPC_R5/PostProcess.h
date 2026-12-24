@@ -60,7 +60,8 @@ public:
 	bool					IsSmoothEnabled		() const;
 	float					GetMipBias			() const;	// which levels the textures of the scene are taken from
 	Fvector2				GetJitter			() const;	// of this frame, in pixels
-	// For who works on the pixels of the shifted scene: from them back to the world, and a projection that leads to them.
+	// For who works on the pixels of the shifted scene: from them back to the way from the eye, and a projection that leads to them.
+	// Places of the world are too coarse for that: beside a wall its pixels lie closer to each other than those can tell.
 	Fmatrix					GetUnproject		() const;
 	Fmatrix					GetJittered			(const Fmatrix& project) const;
 

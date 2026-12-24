@@ -19,30 +19,30 @@ bool is_sheltered(float3 place)
 	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
 }
 
-// How much of a puddle stands there: on even ground, in its hollows, and under the open sky.
+// How much of a puddle stands there: 1 is all water. The map tells how high it lies around, and the ground itself where the shore is.
 float get_puddle(shining s)
 {
-	static const float	DEEPEST	= 0.2;	// what a real hollow adds to the drawn ones
-	static const float	REACH	= 0.7;
-	if (wetness <= 0 || s.gloss < 0 || s.flat.y < 0.95)
+	static const float	SHORE	= 0.02;		// metres of water, less of it lets the ground through
+	const float2 at		= (s.position.xz - flood_corner) / FLOOD_STEP - 0.5;
+	const int2 first	= int2(floor(at));
+	if (wetness <= 0 || s.gloss < 0 || s.flat.y < 0.9 || any(first < 1) || any(first > FLOOD_SIZE - 3))
 		return 0;
-	float hollow		= get_hills(s.position.xz * 0.35) * 0.7 + get_hills(s.position.xz * 1.3 + 31) * 0.3;
-	const float level	= 1 - 0.55 * wetness;
-	if (hollow + DEEPEST < level)
-		return 0;
-
-	// the slope is taken from the heights around: that of the triangle itself would cut the puddle along its edges
-	float heights[4];
+	float level = 0, weight = 0;
 	for (int i = 0; i < 4; ++i)
 	{
-		const float side	= i % 2 ? REACH : -REACH;
-		place ground;
-		heights[i]	= find(s.position + float3(i < 2 ? side : 0, 0.4, i < 2 ? 0 : side), float3(0, -1, 0), 4, ground) ? clamp(ground.position.y - s.position.y, -0.3, 0.3) : 0;
+		const int2 corner	= int2(i % 2, i / 2);
+		const float flood	= flood_in[first + corner];
+		if (flood <= ground_in[first + corner] + 0.002)
+			continue;		// nothing is known of the water where it is dry
+		const float2 part	= 1 - abs(at - first - corner);
+		level	+= flood * (part.x * part.y + 0.0001);
+		weight	+= part.x * part.y + 0.0001;
 	}
-	const float slope	= length(float2(heights[1] - heights[0], heights[3] - heights[2])) / (2 * REACH);
-	hollow				+= clamp((heights[0] + heights[1] + heights[2] + heights[3]) * 0.5, -DEEPEST, DEEPEST);
-	const float puddle	= smoothstep(level, level + 0.08, hollow) * saturate((0.25 - slope) * 10);
-	return puddle > 0 && !is_sheltered(s.position + float3(0, 0.05, 0)) ? puddle : 0;
+	if (weight <= 0)
+		return 0;
+	const float depth	= level / weight - (1 - wetness) * FLOOD_DEPTH - s.position.y - get_grain(s.position.xz);
+	const float2 edge	= min(at, FLOOD_SIZE - 1 - at) * FLOOD_STEP;
+	return depth > FLOOD_DEPTH * 2 ? 0 : smoothstep(0, SHORE, depth) * saturate(min(edge.x, edge.y) / 4);		// far below a roof that the rain falls on
 }
 
 // How wet a surface is that no puddle stands on: walls less than what lies open to the sky.
@@ -142,9 +142,9 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float puddle	= s.is_water || s.is_glass ? 0 : get_puddle(s);
 	if (puddle > 0)
 	{
-		// the wind drives small ripples over it, in still air it is a mirror
+		// the wind drives small ripples over it, in still air it is a mirror. The smallest of all draw a lamp out into a streak
 		const float2 driven	= s.position.xz * 7 - wind.xy * time * 5;
-		const float2 slope	= get_rings(s.position.xz) * 0.25 + (float2(get_hills(driven), get_hills(driven.yx + 17)) - 0.5) * (0.005 + 0.12 * wind.z);
+		const float2 slope	= get_rings(s.position.xz) * 0.25 + (float2(get_hills(driven), get_hills(driven.yx + 17)) - 0.5) * (0.005 + 0.12 * wind.z) + (get_random() - 0.5) * (0.012 + 0.05 * rain);
 		s.normal	= normalize(float3(slope.x, 1, slope.y));
 		s.flat		= float3(0, 1, 0);
 		s.gloss		= 1;

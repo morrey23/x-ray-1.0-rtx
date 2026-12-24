@@ -8,7 +8,6 @@
 
 static const float	HDR			= 9;	// def_hdr in common_defines.h: what is bright is kept divided by it
 static const uint	GLOW_SIZE	= 256;	// BLOOM_size_X and Y
-static const float	AIR_RANGE	= 60;	// as in bounce.h
 static const float	FAR			= 0.99999;	// the sky is behind this depth, CRender::rmFar
 
 cbuffer params : register(b0)	// CPostProcess::SParams
@@ -32,7 +31,7 @@ cbuffer params : register(b0)	// CPostProcess::SParams
 	float4	noise_place;		// where it begins and how far it goes over the frame
 	float4	first_place;		// the same for the picture, and for the second one of a double view
 	float4	second_place;
-	float4x4	m_unproject;	// from the screen to the world, the shift of this frame is in it
+	float4x4	m_unproject;	// from the screen to the way from the eye, the shift of this frame is in it
 	float4x4	m_previous;		// from the world to the screen of the last frame, without its shift
 	float3	eye;
 	uint	is_fresh;			// there is no last frame
@@ -76,6 +75,6 @@ float3 get_world(int2 pixel, float distance)
 {
 	const float2 place	= (pixel + 0.5) / size;
 	const float4 p		= mul(m_unproject, float4(place.x * 2 - 1, 1 - place.y * 2, distance, 1));
-	const float3 world	= p.xyz / p.w;
-	return distance < FAR ? world : eye + (world - eye) * 1000;
+	const float3 way	= p.xyz / p.w;
+	return eye + (distance < FAR ? way : way * 1000);
 }

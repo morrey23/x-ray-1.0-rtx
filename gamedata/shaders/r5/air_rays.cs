@@ -6,6 +6,8 @@
 static const uint	SUN_STEPS	= 4;
 static const uint	LAMP_STEPS	= 2;
 static const float	LAMPS		= 0.9;	// the eye is used to the dark where they shine, they would drown all in their fog
+static const float	OUTSIDE		= 0.35;	// of that, under the open sky
+static const float	GLARE		= 0.45;	// no more of it comes into the picture, however near a lamp shines into the eye: a few places on the way could not tell it calmly
 static const float	ROOM		= 7;	// under a roof there is dust in the air, and damp under the trees
 
 // The haze hangs in clouds, that go with the wind; in a room they only turn slowly.
@@ -127,6 +129,10 @@ void main(uint3 id : SV_DispatchThreadID)
 	}
 	light	*= far / SUN_STEPS;
 	for (uint k = 0; k < LAMP_STEPS; ++k)
-		light	+= get_lamps_on_way(way, far, dust) * LAMPS / LAMP_STEPS;
+	{
+		const float3 lamps_light	= get_lamps_on_way(way, far, dust) * LAMPS * (dust > 1 ? 1 : OUTSIDE);
+		const float seen	= dot(lamps_light, 0.3333) * 0.25 * exposure[uint2(0, 0)];
+		light	+= lamps_light / (1 + seen / GLARE) / LAMP_STEPS;
+	}
 	air_out[id.xy]	= float4(light * 0.25, far);
 }
