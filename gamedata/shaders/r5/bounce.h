@@ -1,6 +1,7 @@
 // What the passes of the reflected light share. They work on every second pixel both ways, only the last one brings it to all.
 #include "r5\rays.h"
 #include "r5\air.h"
+#include "r5\surface.h"
 
 struct lamp	// CRayTracer::SLamp
 {
@@ -202,13 +203,6 @@ float get_sunshine(float3 p)
 	return get_clear(p, to_sun, 1000) * (1 - hidden);
 }
 
-// How strong a light shines in a surface: u_diffuse2s.
-float get_gloss(float3 light)
-{
-	const float mean	= dot(light, 0.3333);
-	return gloss_factor * (mean < 1 ? pow(mean, 0.6667) : mean);
-}
-
 // Like a real lamp: very bright beside it, and with twice the distance a quarter of that is left. These numbers are those of the picture, so
 // here it is a half. Midway to the end of its core it is as bright as the game wants it. An eye beside it narrows: a flash or a lamp before a
 // wall shall not wash it out.
@@ -245,6 +239,16 @@ float3 get_beam(lamp l, float3 side)
 float3 get_beam(lamp l, float3 side, float squared)
 {
 	return get_beam(l, side) * get_falloff(l, squared);
+}
+
+// What is in this pixel, without the water and the glass before it.
+stuff get_stuff(int2 pixel, out float hemi)
+{
+	uint kind;
+	unpack(position_in[pixel].w, hemi, kind);
+	stuff s	= get_stuff(kind, albedo[pixel]);
+	s.rough	= surface_in[pixel].w % 2;	// without the mark of what is polished
+	return s;
 }
 
 int2 get_pixel(uint2 id)

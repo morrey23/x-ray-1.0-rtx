@@ -1,6 +1,5 @@
 // DX12: the normals of the surfaces in the world, and how rough they are: what copy_surface.cs does if DX11 has drawn some of them.
 #include "r5\bounce.h"
-#include "r5\surface.h"
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]

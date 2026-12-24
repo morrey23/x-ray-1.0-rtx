@@ -1,7 +1,6 @@
 // DX12: the light and the surfaces come together, then the fog, and behind it the sky. What combine_1.ps does for R4, with the light from around and the
 // reflections of the rays, and without anything that shines by itself.
 #include "r5\found.h"
-#include "r5\surface.h"
 #include "r5\tone.h"
 
 static const float	HDR		= 9;			// def_hdr in common_defines.h
@@ -34,10 +33,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	}
 	const float3 normal		= normalize(surface_in[id.xy].xyz);
 	float hemi;
-	uint kind;
-	unpack(position_in[id.xy].w, hemi, kind);
-	stuff s					= get_stuff(kind, albedo[id.xy]);
-	s.rough					= surface_in[id.xy].w % 2;	// without the mark of what is polished
+	stuff s					= get_stuff(id.xy, hemi);
 
 	// what shines in the surface
 	const float4 seen		= mirror_in[id.xy].a >= 4 ? 0 : mirror_in[id.xy];	// that is of a glass before it
