@@ -17,9 +17,9 @@ float3 get_unpressed(float3 color)	// and back
 }
 
 // How much of a mirror the water on a wet surface is: earth and cloth soak it up, on what is smooth it stands.
-float get_film(float wet, float rough)
+float get_film(float wet, float gloss)
 {
-	return wet * lerp(0.25, 1, saturate((0.95 - rough) * 4));
+	return wet * lerp(0.25, 1, saturate(gloss * 4));
 }
 
 // The share of what is seen in water, by the cosine of the angle to its normal: the flatter one looks, the more it reflects.

@@ -10,31 +10,27 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (any(id.xy >= extent))
 		return;
 	const float far	= air[id.xy].a;
+	const float2 size	= get_size();
+	const float3 way	= normalize(get_way_from_eye(get_air_pixel(id.xy, size), size));
+	float3 before;
+	const bool is_known	= recall_air(way, far, before);
+	const int reach	= is_known ? 2 : 4;
+	const float doubt	= is_known ? 0 : 8 * pow(exposure[uint2(0, 0)], 2);	// a single bright one says little, as long as there are no others
 	float3 result	= 0;
 	float weight	= 0;
-	for (int y = -2; y <= 2; ++y)
-		for (int x = -2; x <= 2; ++x)
+	for (int y = -reach; y <= reach; ++y)
+		for (int x = -reach; x <= reach; ++x)
 		{
 			const int2 other	= int2(id.xy) + int2(x, y);
 			if (any(other < 0) || any(other >= int2(extent)))
 				continue;
 			const float4 near	= air[other];
-			const float w		= exp(-0.4 * (x * x + y * y)) * saturate(1.1 - get_air_difference(far, near.a));
+			const float w		= exp(-1.6 * (x * x + y * y) / (reach * reach)) * saturate(1.1 - get_air_difference(far, near.a)) / (1 + doubt * dot(near.rgb, 0.3333));
 			result	+= near.rgb * w;
 			weight	+= w;
 		}
 	result	/= weight;
-
-	// most of it hangs somewhere on the way, so it moves on the screen as the middle of the way does
-	const float2 size	= get_size();
-	const float3 way	= normalize(get_way_from_eye(get_air_pixel(id.xy, size), size));
-	const float4 screen	= mul(m_previous, float4(eye + way * far * 0.5, 1));
-	const float2 place	= screen.xy / screen.w * float2(0.5, -0.5) + 0.5;
-	if (!is_fresh && screen.w > 0 && all(place >= 0) && all(place < 1))
-	{
-		const float4 before	= air_history[int2(place * extent)];
-		if (get_air_difference(far, before.a) < 1)
-			result	= lerp(before.rgb, result, NEW);
-	}
+	if (is_known)
+		result	= lerp(before, result, NEW);
 	air_history_out[id.xy]	= float4(result, far);
 }

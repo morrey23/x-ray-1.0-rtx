@@ -275,6 +275,16 @@ float get_air_way(float3 p, float distance)
 	return distance >= 0.99999 ? AIR_RANGE : min(length(p - eye), AIR_RANGE);
 }
 
+// What the last frames have gathered of the light on this way. Most of it hangs somewhere on the way, so it moves on the screen as the middle of it does.
+bool recall_air(float3 way, float far, out float3 light)
+{
+	const float4 screen	= mul(m_previous, float4(eye + way * far * 0.5, 1));
+	const float2 place	= screen.xy / screen.w * float2(0.5, -0.5) + 0.5;
+	const float4 before	= air_history[int2(saturate(place) * (extent - 1))];
+	light	= before.rgb;
+	return !is_fresh && screen.w > 0 && all(place >= 0) && all(place < 1) && get_air_difference(far, before.a) < 1;
+}
+
 // Leaves, twigs, grass: the neighbours lie on other surfaces, a normal means nothing here.
 bool is_rough(float3 p, float3 normal, int2 pixel, float2 size)
 {

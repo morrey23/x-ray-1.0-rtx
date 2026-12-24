@@ -39,7 +39,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float4 seen		= mirror_in[id.xy].a >= 4 ? 0 : mirror_in[id.xy];	// that is of a glass before it
 	const float wet			= max(seen.a - 2, 0);
 	const float puddle		= wet > 0 ? 0 : saturate(seen.a - 1);	// above 1 it is a puddle, not the surface itself
-	const float is_mirror	= wet > 0 ? get_film(wet, s.rough) : puddle > 0 ? 0 : seen.a;
+	const float is_mirror	= wet > 0 ? get_film(wet, albedo[id.xy].a) : puddle > 0 ? 0 : seen.a;
 	s.color					*= lerp(1, 0.5, wet);
 	s.rough					= lerp(s.rough, min(s.rough, 0.5), wet);
 
@@ -66,9 +66,14 @@ void main(uint3 id : SV_DispatchThreadID)
 		mirrored	= get_bright(get_small_sky(back)) * hemi;
 	}
 	mirrored		= lerp(mirrored, get_bright(seen.rgb), is_mirror);
-	s.rough			= lerp(s.rough, min(s.rough, 0.1), wet > 0 ? is_mirror : 0);
-	const float3 reflects	= get_reflected(s, dot(-look, normal));
 	const float3 shine		= s.front * lit.rgb / max(dot(lit.rgb, 0.3333), 0.00001) * lit.a * gloss_factor * gloss_factor;
+	if (wet > 0)
+	{
+		// the water lies even over the grain, and all around is seen in it
+		s.rough		= 0.05;
+		s.front		= max(s.front, 0.08 * is_mirror);
+	}
+	const float3 reflects	= get_reflected(s, dot(-look, normal));
 	float3 color	= sqrt(get_bright(s.color) * (1 - reflects) * (lit.rgb + around) + shine + reflects * mirrored);
 
 	if (puddle > 0)

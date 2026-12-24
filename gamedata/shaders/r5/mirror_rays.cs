@@ -146,7 +146,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		share		= 1 + puddle;
 	}
 	const float wet		= puddle > 0 ? 0 : get_wet(s);
-	const float film	= get_film(wet, s.rough);
+	const float film	= get_film(wet, albedo[id.xy].a);
 	if (wet > 0)
 	{
 		// a film of water lies over the grain
