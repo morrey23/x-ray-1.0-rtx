@@ -280,6 +280,11 @@ void CEffect_Wind::UpdateItems()
 	}
 }
 
+bool CEffect_Wind::IsOpen(const Fvector& place)
+{
+	return					!g_pGameLevel->ObjectSpace.RayTest(place, Fvector().set(0.f, 1.f, 0.f), 50.f, collide::rqtStatic, NULL, NULL);
+}
+
 void CEffect_Wind::AddDust(const Fvector& place, const Fvector& normal, LPCSTR material)
 {
 	static const struct
@@ -299,7 +304,7 @@ void CEffect_Wind::AddDust(const Fvector& place, const Fvector& normal, LPCSTR m
 	if (kind == sizeof(dusts) / sizeof(dusts[0]) || dust.size() > 200 || place.distance_to(Device.vCameraPosition) > 45.f)
 		return;
 	const Fvector			before		= Fvector().mad(place, normal, .1f);
-	const bool				is_open		= !g_pGameLevel->ObjectSpace.RayTest(before, Fvector().set(0.f, 1.f, 0.f), 50.f, collide::rqtStatic, NULL, NULL);
+	const bool				is_open		= IsOpen(before);
 	if (is_open && g_pGamePersistent->Environment().eff_Rain->GetWetness() > .25f)
 		return;
 	const float				much		= dusts[kind].much;
@@ -322,6 +327,27 @@ void CEffect_Wind::AddDust(const Fvector& place, const Fvector& normal, LPCSTR m
 }
 
 // Puffs of dust over bare ground, where a gust sweeps it. None as long as the ground is wet.
+void CEffect_Wind::AddSmoke(const Fvector& place, const Fvector& way, float much)
+{
+	if (dust.size() > 300 || place.distance_to(Device.vCameraPosition) > 60.f)
+		return;
+	Dust					puff;
+	puff.P.mad				(place, way, ::Random.randF(.1f, .35f));
+	puff.speed.random_dir	(way, deg2rad(14.f)).mul(::Random.randF(2.f, 7.f));
+	puff.speed.y			+= .4f;
+	puff.color.set			(.80f, .82f, .86f);
+	puff.size				= ::Random.randF(.05f, .10f);
+	puff.spread				= ::Random.randF(.5f, .9f) * (1.f + much);
+	puff.drag				= 2.2f;
+	puff.drift				= IsOpen(place) ? .5f : 0.f;
+	puff.turn				= ::Random.randF(0.f, PI_MUL_2);
+	puff.alpha				= .09f + .3f * much;
+	puff.come				= .08f;
+	puff.age				= 0.f;
+	puff.life				= ::Random.randF(1.2f, 2.2f) * (1.f + 1.5f * much);
+	dust.push_back			(puff);
+}
+
 void CEffect_Wind::UpdateDust()
 {
 	const float				from		= 6.f;		// speed of the wind that begins to lift it

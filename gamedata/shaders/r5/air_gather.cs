@@ -17,6 +17,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	const int reach	= is_known ? 2 : 4;
 	const float doubt	= is_known ? 0 : 8 * pow(exposure[uint2(0, 0)], 2);	// a single bright one says little, as long as there are no others
 	float3 result	= 0;
+	float3 squares	= 0;
 	float weight	= 0;
 	for (int y = -reach; y <= reach; ++y)
 		for (int x = -reach; x <= reach; ++x)
@@ -27,10 +28,15 @@ void main(uint3 id : SV_DispatchThreadID)
 			const float4 near	= air[other];
 			const float w		= exp(-1.6 * (x * x + y * y) / (reach * reach)) * saturate(1.1 - get_air_difference(far, near.a)) / (1 + doubt * dot(near.rgb, 0.3333));
 			result	+= near.rgb * w;
+			squares	+= near.rgb * near.rgb * w;
 			weight	+= w;
 		}
 	result	/= weight;
 	if (is_known)
-		result	= lerp(before, result, NEW);
+	{
+		// a beam that has swung away does not hang there any longer, nor the shadow of who has gone
+		const float3 spread	= 4 * sqrt(max(squares / weight - result * result, 0));
+		result	= lerp(clamp(before, result - spread, result + spread), result, NEW);
+	}
 	air_history_out[id.xy]	= float4(result, far);
 }

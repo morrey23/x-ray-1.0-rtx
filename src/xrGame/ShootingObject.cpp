@@ -16,6 +16,9 @@
 #include "level.h"
 #include "level_bullet_manager.h"
 #include "game_cl_single.h"
+#include "../xrEngine/IGame_Persistent.h"
+#include "../xrEngine/Environment.h"
+#include "../xrEngine/wind.h"
 
 #define HIT_POWER_EPSILON 0.05f
 #define WALLMARK_SIZE 0.04f
@@ -40,6 +43,8 @@ CShootingObject::CShootingObject(void)
 	//particles
 	m_sFlameParticlesCurrent		= m_sFlameParticles = NULL;
 	m_sSmokeParticlesCurrent		= m_sSmokeParticles = NULL;
+	m_fGas							= 0.f;
+	m_fGasTime						= 0.f;
 	m_sShellParticles				= NULL;
 	
 	bWorking						= false;
@@ -317,6 +322,11 @@ void CShootingObject::StartSmokeParticles	(const Fvector& play_pos,
 {
 	CParticlesObject* pSmokeParticles = NULL;
 	StartParticles(pSmokeParticles, *m_sSmokeParticlesCurrent, play_pos, parent_vel, true);
+
+	const float			gone	= (Device.fTimeGlobal - m_fGasTime) * 3.f;
+	m_fGas				= _max(m_fGas - gone, 0.f) + 1.f;
+	m_fGasTime			= Device.fTimeGlobal;
+	g_pGamePersistent->Environment().eff_Wind->AddSmoke(play_pos, get_ParticlesXFORM().k, clampr((m_fGas - 2.f) / 12.f, 0.f, 1.f));
 }
 
 

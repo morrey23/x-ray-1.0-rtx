@@ -32,6 +32,8 @@ public:
 	u32								GetItemCount	() const	{ return items.size(); }
 	// What a bullet knocks out of a wall or of the ground. The name of the material is that of the game.
 	void							AddDust			(const Fvector& place, const Fvector& normal, LPCSTR material);
+	// The gas of the powder before a muzzle: much is 0 after a single shot and 1 in a long burst.
+	void							AddSmoke		(const Fvector& place, const Fvector& way, float much);
 
 private:
 	enum	EKind					{ kLeaf, kPaper, kStraw, kPlate, kTwig, KINDS };
@@ -75,6 +77,7 @@ private:
 	void							UpdateStrength	();
 	void							UpdateItems		();
 	void							UpdateDust		();
+	static bool						IsOpen			(const Fvector& place);		// to the sky
 	void							UpdateSound		();
 
 	static const SKind				kinds	[KINDS];

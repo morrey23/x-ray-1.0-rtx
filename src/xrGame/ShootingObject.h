@@ -190,6 +190,9 @@ protected:
 	//имя пратиклов для дыма
 	shared_str				m_sSmokeParticlesCurrent;
 	shared_str				m_sSmokeParticles;
+	// shots whose gas still hangs before the muzzle, at the time of the last one
+	float					m_fGas;
+	float					m_fGasTime;
 	
 	//имя партиклов следа от пули
 	shared_str				m_sShotParticles;
