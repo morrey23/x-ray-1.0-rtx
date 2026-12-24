@@ -94,19 +94,12 @@ CInput::~CInput(void)
 #endif
 	//_______________________
 
-	// Unacquire and release the device's interfaces
-	if( pMouse ){
+	// Only let them go: the thread of dinput8 goes on, and a mouse that moves after its device is released makes it read what is gone.
+	// The game is over anyway.
+	if( pMouse )
 		pMouse->Unacquire();
-		_RELEASE	(pMouse);
-	}
-
-	if( pKeyboard ){
+	if( pKeyboard )
 		pKeyboard->Unacquire();
-		_RELEASE	(pKeyboard);
-	}
-
-	_SHOW_REF	("Input: ",pDI);
-	_RELEASE	(pDI);
 }
 
 //-----------------------------------------------------------------------------
