@@ -5,6 +5,25 @@
 #include "r5\surface.h"
 
 static const float	HOUSING	= 0.1;	// what is nearer to the lamp than this casts no shadow, as with its shadow map: SMAP_near_plane
+static const uint	RAYS_NEW	= 4;	// where nothing is known yet
+
+// What a lamp brings to the surface if nothing is before it, and what of that shines.
+float4 get_lamp_light(lamp l, float3 path, float squared, float3 normal, float3 look, float material)
+{
+	const float3 side	= path / sqrt(max(squared, 0.0001));
+	const float3 beam	= get_beam(l, side, squared);
+	const float half_way	= dot(normal, normalize(side - look));
+	float2 answer	= get_answer(material, dot(normal, side), half_way);
+	if (material > 0.75)	// the metal of the game shines in rings, and what is wet is metal to it: many lamps would make a zebra of them
+		answer.y	= pow(saturate(half_way), 40) * saturate(dot(normal, side) * 8);
+	const float mean	= dot(beam, 0.3333);
+	return float4(beam * answer.x, gloss_factor * (mean < 1 ? pow(mean, 0.6667) : mean) * answer.y);	// u_diffuse2s
+}
+
+float get_weight(float4 light, float gloss)
+{
+	return dot(light.rgb, 0.3333) + light.a * gloss + 0.00001;
+}
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
@@ -26,12 +45,11 @@ void main(uint3 id : SV_DispatchThreadID)
 	unpack(position_in[id.xy].w, hemi, material);
 	seed					= uint3(id.xy, frame);
 
-	float random	= get_random().x;
+	int2 before;
+	const uint rays	= was_seen(p, size, before) && lamp_history[before].a >= RAYS_NEW ? 1 : RAYS_NEW;
+	float4 random	= float4(get_random(), get_random());	// for each ray the lamp is chosen anew
+	uint4 chosen	= 0;
 	float4 all		= 0;	// the light, and what of it shines
-	float3 chosen	= 0;
-	float3 place	= 0;
-	float radius	= 0;
-	float its		= 0;
 	float sum		= 0;
 	for (uint i = 0; i < lamp_count; ++i)
 	{
@@ -39,38 +57,34 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float squared	= dot(path, path);
 		if (squared >= lamps[i].range * lamps[i].range || dot(path, flat) <= 0)
 			continue;
-		const float3 side	= path / sqrt(max(squared, 0.0001));
-		const float3 beam	= get_beam(lamps[i], side, squared);
-		if (!any(beam > 0))
+		const float4 light	= get_lamp_light(lamps[i], path, squared, normal, look, material);
+		if (!any(light > 0))
 			continue;
-		const float half_way	= dot(normal, normalize(side - look));
-		float2 answer	= get_answer(material, dot(normal, side), half_way);
-		if (material > 0.75)	// the metal of the game shines in rings, and what is wet is metal to it: many lamps would make a zebra of them
-			answer.y	= pow(saturate(half_way), 40) * saturate(dot(normal, side) * 8);
-		const float mean	= dot(beam, 0.3333);
-		const float4 light	= float4(beam * answer.x, gloss_factor * (mean < 1 ? pow(mean, 0.6667) : mean) * answer.y);	// u_diffuse2s
-		const float weight	= dot(light.rgb, 0.3333) + light.a * surface.w + 0.00001;
+		const float weight	= get_weight(light, surface.w);
 		all	+= light;
 		sum	+= weight;
 		const float share	= weight / sum;
-		if (random < share)
-		{
-			chosen	= light.rgb;
-			place	= lamps[i].position;
-			radius	= lamps[i].pattern == NO_PATTERN ? lamps[i].right.x : source_size;
-			its		= weight;
-			random	/= share;
-		}
-		else
-			random	= (random - share) / (1 - share);
+		const bool4 taken	= random < share;
+		chosen	= select(taken, i, chosen);
+		random	= select(taken, random / share, (random - share) / max(1 - share, 0.00001));
 	}
 	lamp_sum_out[id.xy]	= all;
 	if (sum <= 0)
 		return;
 
-	const float3 around	= get_way(normalize(p - place));		// on the side of the lamp that looks here
-	const float3 to		= place + around * radius - p;
-	const float far		= length(to);
-	const bool hidden	= far > HOUSING && is_hidden(get_origin(p, flat), to / far, far - HOUSING);
-	lamp_share_out[id.xy]	= hidden ? 0 : float4(min(chosen / max(all.rgb, 0.00001) * sum / its, 4), 1);
+	const float3 origin	= get_origin(p, flat);
+	float3 share	= 0;
+	for (uint k = 0; k < rays; ++k)
+	{
+		const lamp l		= lamps[chosen[k]];
+		const float3 around	= get_way(normalize(p - l.position));		// on the side of the lamp that looks here
+		const float3 to		= l.position + around * (l.pattern == NO_PATTERN ? l.right.x : source_size) - p;
+		const float far		= length(to);
+		if (far > HOUSING && is_hidden(origin, to / far, far - HOUSING))
+			continue;
+		const float3 path	= l.position - p;
+		const float4 light	= get_lamp_light(l, path, dot(path, path), normal, look, material);
+		share	+= min(light.rgb / max(all.rgb, 0.00001) * sum / get_weight(light, surface.w), 4);
+	}
+	lamp_share_out[id.xy]	= float4(share / rays, 1);
 }

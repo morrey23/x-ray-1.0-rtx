@@ -156,6 +156,16 @@ float get_likeness(float3 way, float3 normal, bool rough, float thickness)
 	return saturate(1 - (rough ? length(way) / (0.8 + thickness * 2) : abs(dot(way, normal)) / thickness));
 }
 
+// Where the last frame had this place of the world, if it saw it at all: something else may have stood before it.
+bool was_seen(float3 p, float2 size, out int2 pixel)
+{
+	const float4 screen	= mul(m_previous, float4(p, 1));
+	const float2 place	= screen.xy / screen.w * float2(0.5, -0.5) + 0.5;
+	const float expected	= length(p - eye_previous);
+	pixel	= int2(place * size);
+	return !is_fresh && screen.w > 0 && all(place >= 0) && all(place < 1) && abs(distance_previous[pixel] - expected) < expected * 0.02 + 0.03;
+}
+
 // What shines in this pixel: the water, if it is there, or the surface itself.
 struct shining
 {

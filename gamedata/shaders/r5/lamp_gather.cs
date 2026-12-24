@@ -32,11 +32,8 @@ void main(uint3 id : SV_DispatchThreadID)
 		mean	/= count;
 		const float3 spread	= sqrt(max(squares / count - mean * mean, 0)) + 0.02;
 
-		const float4 screen	= mul(m_previous, float4(p, 1));
-		const float2 place	= screen.xy / screen.w * float2(0.5, -0.5) + 0.5;
-		const int2 pixel	= int2(place * size);
-		const float expected	= length(p - eye_previous);
-		if (!is_fresh && screen.w > 0 && all(place >= 0) && all(place < 1) && abs(distance_previous[pixel] - expected) < expected * 0.02 + 0.03)
+		int2 pixel;
+		if (was_seen(p, size, pixel))
 		{
 			// somebody has moved, or the lamp: the neighbours know better than the past
 			const float4 before	= lamp_history[pixel];
@@ -44,7 +41,10 @@ void main(uint3 id : SV_DispatchThreadID)
 			result	= lerp(clamp(before.rgb, mean - spread, mean + spread), result, 1 / frames);
 		}
 		else
+		{
 			result	= mean;
+			frames	= 4;	// so many rays it got: lamp_rays
+		}
 	}
 	lamp_history_out[id.xy]	= float4(result, frames);
 }
