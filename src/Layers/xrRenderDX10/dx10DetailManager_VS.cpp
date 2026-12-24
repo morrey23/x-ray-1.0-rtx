@@ -94,6 +94,7 @@ void CDetailManager::hw_GetTufts(u32 var_id, u32 object_id, xr_vector<STuft>& tu
 	slots.clear_not_free		();
 }
 
+#ifndef USE_DXR		// CDeferred::DrawGrass
 void CDetailManager::hw_Render()
 {
 	SWave		waves[2];
@@ -167,3 +168,4 @@ void CDetailManager::hw_Render_dump(const Fvector4 &consts, const Fvector4 &wave
 		iOffset		+=	hw_BatchSize * Object.number_indices;
 	}
 }
+#endif

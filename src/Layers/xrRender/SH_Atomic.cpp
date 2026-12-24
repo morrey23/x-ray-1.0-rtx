@@ -50,7 +50,11 @@ SInputSignature::~SInputSignature		()			{	_RELEASE(signature); DEV->_DeleteInput
 
 ///////////////////////////////////////////////////////////////////////
 //	SState
+#ifdef USE_DXR
+SState::~SState							()			{	DEV->_DeleteState		(this);	}
+#else
 SState::~SState							()			{	_RELEASE(state);	DEV->_DeleteState		(this);	}
+#endif
 
 ///////////////////////////////////////////////////////////////////////
 //	SDeclaration

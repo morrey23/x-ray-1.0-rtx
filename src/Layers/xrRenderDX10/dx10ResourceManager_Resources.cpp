@@ -404,7 +404,9 @@ SDeclaration*	CResourceManager::_CreateDecl	(D3DVERTEXELEMENT9* dcl)
 	//	Don't need it for DirectX 10 here
 	//CHK_DX					(HW.pDevice->CreateVertexDeclaration(dcl,&D->dcl));
 	D->dcl_code.assign		(dcl,dcl+dcl_size);
+#ifndef USE_DXR
 	dx10BufferUtils::ConvertVertexDeclaration(D->dcl_code, D->dx10_dcl_code);
+#endif
 	D->dwFlags				|= xr_resource_flagged::RF_REGISTERED;
 	v_declarations.push_back(D);
 	return D;

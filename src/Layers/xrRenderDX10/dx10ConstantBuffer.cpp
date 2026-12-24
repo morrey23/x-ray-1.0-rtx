@@ -45,8 +45,10 @@ dx10ConstantBuffer::dx10ConstantBuffer(ID3DShaderReflectionConstantBuffer* pTabl
 
 	m_uiMembersCRC = crc32( &m_MembersList[0], Desc.Variables*sizeof(m_MembersList[0]));
 
+#ifndef USE_DXR
 	R_CHK(dx10BufferUtils::CreateConstantBuffer(&m_pBuffer, Desc.Size));
 	VERIFY(m_pBuffer);
+#endif
 	m_pBufferData = xr_malloc(Desc.Size);
 	VERIFY(m_pBufferData);
 	//	a constant nobody has set is zero and not whatever was in the memory
@@ -82,6 +84,7 @@ bool dx10ConstantBuffer::Similar(dx10ConstantBuffer &_in)
 	return true;
 }
 
+#ifndef USE_DXR
 void dx10ConstantBuffer::Flush()
 {
 	if (m_bChanged)
@@ -97,3 +100,4 @@ void dx10ConstantBuffer::Flush()
 		m_bChanged = false;
 	}
 }
+#endif

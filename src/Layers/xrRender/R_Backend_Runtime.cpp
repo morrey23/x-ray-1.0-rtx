@@ -7,10 +7,10 @@
 
 #include "../../xrCDB/frustum.h"
 
+#ifndef USE_DXR
 #include "../xrRenderDX10/StateManager/dx10StateManager.h"
 #include "../xrRenderDX10/StateManager/dx10ShaderResourceStateCache.h"
 
-#ifndef USE_DXR
 void CBackend::OnFrameEnd	()
 {
 //#ifndef DEDICATED_SERVER
@@ -99,12 +99,14 @@ DX10_ONLY(gs					= NULL);
 		m_aDomainConstants[i] = 0;
 		m_aComputeConstants[i] = 0;
 	}
+#ifndef USE_DXR
 	StateManager.Reset();
 	//	Redundant call. Just no note that we need to unmap const
 	//	if we create dedicated class.
 	StateManager.UnmapConstants();
 	SSManager.ResetDeviceState();
 	SRVSManager.ResetDeviceState();
+#endif
 
 	for (u32 gs_it =0; gs_it < mtMaxGeometryShaderTextures;)	textures_gs	[gs_it++]	= 0;
 	for (u32 hs_it =0; hs_it < mtMaxHullShaderTextures;)	textures_hs	[hs_it++]	= 0;

@@ -356,6 +356,7 @@ void CDetailManager::UpdateVisibleM()
 	Device.Statistic->RenderDUMP_DT_VIS.End	();
 }
 
+#ifndef USE_DXR		// CDeferred::DrawGrass
 void CDetailManager::Render	()
 {
 	if (0==dtFS)						return;
@@ -374,6 +375,7 @@ void CDetailManager::Render	()
 	Device.Statistic->RenderDUMP_DT_Render.End	();
 	m_frame_rendered		= Device.dwFrame;
 }
+#endif
 
 void __stdcall	CDetailManager::MT_CALC		()
 {

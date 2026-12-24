@@ -68,6 +68,7 @@ dx10ConstantBuffer& R_constants::GetCBuffer(R_constant* C, BufferType BType)
 
 void R_constants::flush_cache()
 {
+#ifndef USE_DXR
 	for (int i=0; i < CBackend::MaxCBuffers; ++i)
 	{
 		if (RCache.m_aVertexConstants[i])
@@ -88,6 +89,7 @@ void R_constants::flush_cache()
         if (RCache.m_aComputeConstants[i])
 			RCache.m_aComputeConstants[i]->Flush();
 	}
+#endif
 }
 
 /*

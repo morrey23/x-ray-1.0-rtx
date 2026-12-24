@@ -9,9 +9,11 @@ void	CResourceManager::reset_begin			()
 	// destroy everything, renderer may use
 	::Render->reset_begin		();
 
+#ifndef USE_DXR
 	// destroy state-blocks
 	for (u32 _it=0; _it<v_states.size(); _it++)
 		_RELEASE(v_states[_it]->state);
+#endif
 
 	// destroy RTs
 	for (map_RTIt rt_it=m_rtargets.begin(); rt_it!=m_rtargets.end(); rt_it++)
