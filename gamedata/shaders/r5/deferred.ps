@@ -103,7 +103,7 @@ surface main(surface_point p)
 		for (int i = 0; i < 4; ++i)
 		{
 			mixed	+= get_texel(grounds[i], often).rgb * shares[i];
-			packed	+= get_texel(ground_bumps[i], often) * shares[i];
+			packed	+= textures[NonUniformResourceIndex(ground_bumps[i])].Sample(smooth_wrap, often) * shares[i];	// sharper it draws worms
 		}
 		color.rgb	*= mixed * 2;
 		bumps		= (packed.wzy - 0.5) * float3(1, 1, 0.5);

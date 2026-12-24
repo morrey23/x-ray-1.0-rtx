@@ -9,7 +9,7 @@ struct FSlideWindowItem;
 struct SModelTriangles;
 
 // What the light falls on, drawn by HW12 before it: CForward draws what comes after. Up to now that is the level itself with its
-// trees and its grass, and who lives there; the rest DX11 draws on top, so it is handed the depth as well.
+// trees and its grass, who lives there, and what the player holds; the rest DX11 draws on top, so it is handed the depth as well.
 class CDeferred
 {
 public:
@@ -29,7 +29,7 @@ public:
 	// For this frame. False if it is nothing for HW12. The area is that on the screen, as CalcSSA has it.
 	bool					AddMesh				(const dxRender_Visual* visual, float area, bool is_near);
 	// For CRender::val_pObject.
-	bool					AddModel			(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element);
+	bool					AddModel			(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element, bool in_hands);
 	// Into the buffers of DX11 that are set.
 	void					Render				();
 
@@ -115,6 +115,7 @@ private:
 		u32						count;
 		const FTreeVisual*		tree;			// NULL if it is none
 		u32						body;			// of m_bodies, for a model
+		bool					in_hands;
 	};
 
 	bool					CreateTargets		();
@@ -128,6 +129,7 @@ private:
 	// The detail that is enough for so large an area: calcLOD, and FProgressive::Render or CSkeletonX_PM::Render.
 	static void				SetDetail			(const FSlideWindowItem* details, SBatch& batch);
 	bool					Draw				();
+	void					SetView				(ID3D12Resource* params, bool in_hands);
 	void					DrawGrass			();
 	void					Fill				();
 

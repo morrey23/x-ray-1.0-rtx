@@ -12,7 +12,6 @@
 #include "../../xrEngine/Environment.h"
 #include "../../xrEngine/wind.h"
 
-extern ENGINE_API float	psHUD_FOV;
 void fix_texture_name(LPSTR fn);
 
 // frame in forward.h
@@ -480,11 +479,9 @@ bool CForward::BeginDraw(ID3D12Resource* depth, ID3D12Resource* position, ID3D12
 		const CEnvDescriptorMixer&	env		= *environment.CurrentEnv;
 		const Fvector&	wind		= environment.eff_Wind->GetDirection();
 		const float		time		= Device.fTimeGlobal;
-		Fmatrix			hands;
-		hands.build_projection	(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, VIEWPORT_NEAR, env.far_plane);
 		SParams			params;
 		params.view_project		= RImplementation.Post.GetJittered(Device.mFullTransform);
-		params.hands_project.mul	(hands, Device.mView);
+		params.hands_project.mul	(CRender::get_hud_project(), Device.mView);
 		params.eye				= Device.vCameraPosition;
 		params.mip_bias			= RImplementation.Post.GetMipBias();
 		params.size.set			(float(HW.m_SceneWidth), float(HW.m_SceneHeight));

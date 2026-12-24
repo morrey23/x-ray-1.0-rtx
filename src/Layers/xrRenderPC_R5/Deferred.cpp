@@ -8,8 +8,8 @@
 #include "../xrRender/FTreeVisual.h"
 #include "../../xrEngine/fmesh.h"
 
-// frame in deferred.h
-struct CDeferred::SParams
+// frame in deferred.h, as far from each other as a view of the constants wants it
+struct alignas(D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT) CDeferred::SParams
 {
 	Fmatrix				view_project;
 	Fmatrix				view;
@@ -392,7 +392,7 @@ bool CDeferred::AddMesh(const dxRender_Visual* visual, float area, bool is_near)
 	if (found == m_meshes.end())
 		return			false;
 	const SMesh&		mesh		= found->second;
-	SBatch				batch		= { &mesh.looks[is_near ? 0 : 1], m_vertices[mesh.vb].Get(), m_indices[mesh.ib].Get(), area, mesh.first, mesh.count, mesh.tree, 0 };
+	SBatch				batch		= { &mesh.looks[is_near ? 0 : 1], m_vertices[mesh.vb].Get(), m_indices[mesh.ib].Get(), area, mesh.first, mesh.count, mesh.tree, 0, false };
 	SetDetail			(mesh.details, batch);
 	m_batches.push_back	(batch);
 	return				true;
@@ -419,7 +419,7 @@ bool CDeferred::LoadModel(const SModelTriangles& triangles, SModel& model)
 		&& CreateIndices(triangles.indices, triangles.index_count * sizeof(u16), model.indices);
 }
 
-bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element)
+bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element, bool in_hands)
 {
 	SModelTriangles		triangles;
 	if (!ps_r2_ls_flags_ext.test(R2FLAGEXT_DEFERRED) || !triangles.Find(visual))
@@ -449,7 +449,7 @@ bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
 	if (!model.indices)
 		return			false;
 
-	SBatch				batch		= { &about.look, model.vertices.Get(), model.indices.Get(), area, triangles.first, triangles.count, NULL, m_bodies.size() };
+	SBatch				batch		= { &about.look, model.vertices.Get(), model.indices.Get(), area, triangles.first, triangles.count, NULL, m_bodies.size(), in_hands };
 	SetDetail			(triangles.details, batch);
 	m_batches.push_back	(batch);
 
@@ -469,18 +469,28 @@ bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
 //////////////////////////////////////////////////////////////////////////
 // The picture
 
+// The hands have a projection of their own and lie before all the rest: CRender::rmNear. They are not shifted either.
+void CDeferred::SetView(ID3D12Resource* params, bool in_hands)
+{
+	const D3D12_VIEWPORT	area	= { 0.f, 0.f, float(m_width), float(m_height), 0.f, in_hands ? 0.02f : 1.f };
+	HW12.pList->RSSetViewports	(1, &area);
+	HW12.pList->SetGraphicsRootConstantBufferView	(1, params->GetGPUVirtualAddress() + (in_hands ? sizeof(SParams) : 0));
+}
+
 bool CDeferred::Draw()
 {
 	ComPtr<ID3D12Resource>&	constants	= m_params[HW12.GetFrame()];
-	SParams				params;
-	params.view_project	= RImplementation.Post.GetJittered(Device.mFullTransform);
-	params.view			= Device.mView;
-	params.mip_bias		= RImplementation.Post.GetMipBias();
-	params.height		= ps_r2_df_parallax_h;
-	params.relief		= ps_r5_relief;
-	FTreeVisual::GetWave	(params.wave, params.wind);
+	SParams				params	[2];		// SetView
+	params[0].view_project	= RImplementation.Post.GetJittered(Device.mFullTransform);
+	params[0].view		= Device.mView;
+	params[0].mip_bias	= RImplementation.Post.GetMipBias();
+	params[0].height	= ps_r2_df_parallax_h;
+	params[0].relief	= ps_r5_relief;
+	FTreeVisual::GetWave	(params[0].wave, params[0].wind);
+	params[1]			= params[0];
+	params[1].view_project.mul	(CRender::get_hud_project(), Device.mView);
 	ComPtr<ID3D12Resource>&	bones	= m_bones_upload[HW12.GetFrame()];
-	if (!HW12.FillUpload(&params, sizeof(params), HW12.GetTemporary(), constants) ||
+	if (!HW12.FillUpload(params, sizeof(params), HW12.GetTemporary(), constants) ||
 		(!m_bones.empty() && !HW12.FillUpload(&m_bones.front(), m_bones.size() * sizeof(m_bones[0]), HW12.GetTemporary(), bones)))
 		return			false;
 
@@ -501,7 +511,6 @@ bool CDeferred::Draw()
 	HW12.ClearTarget	(2, far_away);
 	HW12.pList->SetDescriptorHeaps	(1, &heap);
 	HW12.pList->SetGraphicsRootSignature	(m_root.Get());
-	HW12.pList->SetGraphicsRootConstantBufferView	(1, constants->GetGPUVirtualAddress());
 	HW12.pList->SetGraphicsRootDescriptorTable	(3, m_descriptors->GetGPUDescriptorHandleForHeapStart());
 	if (!m_bones.empty())
 		HW12.pList->SetGraphicsRootShaderResourceView	(5, bones->GetGPUVirtualAddress());
@@ -509,12 +518,14 @@ bool CDeferred::Draw()
 
 	// what is large on the screen hides the rest; what has holes hides little and comes last
 	std::sort			(m_batches.begin(), m_batches.end(), [](const SBatch& a, const SBatch& b) {
-		return			a.look->pass != b.look->pass ? a.look->pass < b.look->pass : a.area > b.area;
+		return			a.in_hands != b.in_hands ? a.in_hands : a.look->pass != b.look->pass ? a.look->pass < b.look->pass : a.area > b.area;
 	});
 	u32					pass		= PASSES;
 	ID3D12Resource		*vertices = NULL, *indices = NULL;
 	for (u32 i = 0; i < m_batches.size(); ++i) {
 		const SBatch&	batch		= m_batches[i];
+		if (!i || batch.in_hands != m_batches[i - 1].in_hands)
+			SetView		(constants.Get(), batch.in_hands);
 		if (pass != batch.look->pass)
 			HW12.pList->SetPipelineState	(m_passes[pass = batch.look->pass].Get());
 		if (vertices != batch.vertices)
@@ -540,6 +551,7 @@ bool CDeferred::Draw()
 		}
 		HW12.pList->DrawIndexedInstanced	(batch.count, 1, batch.first, 0, 0);
 	}
+	SetView				(constants.Get(), false);
 	DrawGrass			();
 	HW12.pList->ResourceBarrier	(3, after);
 	HW12.EndTime		();

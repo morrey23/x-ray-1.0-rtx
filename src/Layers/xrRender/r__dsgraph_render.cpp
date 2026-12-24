@@ -424,19 +424,22 @@ void R_dsgraph_structure::r_dsgraph_render_graph	(u32	_priority, bool _clear)
 
 //////////////////////////////////////////////////////////////////////////
 // HUD render
-void R_dsgraph_structure::r_dsgraph_render_hud	()
+Fmatrix R_dsgraph_structure::get_hud_project	()
 {
 	extern ENGINE_API float		psHUD_FOV;
-	
+	Fmatrix						project;
+	project.build_projection	(deg2rad(psHUD_FOV*Device.fFOV), Device.fASPECT, VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv->far_plane);
+	return						project;
+}
+
+void R_dsgraph_structure::r_dsgraph_render_hud	()
+{
 	//PIX_EVENT(r_dsgraph_render_hud);
 
 	// Change projection
 	Fmatrix Pold				= Device.mProject;
 	Fmatrix FTold				= Device.mFullTransform;
-	Device.mProject.build_projection(
-		deg2rad(psHUD_FOV*Device.fFOV /* *Device.fASPECT*/ ), 
-		Device.fASPECT, VIEWPORT_NEAR, 
-		g_pGamePersistent->Environment().CurrentEnv->far_plane);
+	Device.mProject				= get_hud_project();
 
 	Device.mFullTransform.mul	(Device.mProject, Device.mView);
 	RCache.set_xform_project	(Device.mProject);
@@ -482,15 +485,10 @@ void R_dsgraph_structure::r_dsgraph_render_hud_ui()
 {
 	VERIFY(g_hud && g_hud->RenderActiveItemUIQuery());
 
-	extern ENGINE_API float		psHUD_FOV;
-
 	// Change projection
 	Fmatrix Pold				= Device.mProject;
 	Fmatrix FTold				= Device.mFullTransform;
-	Device.mProject.build_projection(
-		deg2rad(psHUD_FOV*Device.fFOV /* *Device.fASPECT*/ ), 
-		Device.fASPECT, VIEWPORT_NEAR, 
-		g_pGamePersistent->Environment().CurrentEnv->far_plane);
+	Device.mProject				= get_hud_project();
 
 	Device.mFullTransform.mul	(Device.mProject, Device.mView);
 	RCache.set_xform_project	(Device.mProject);
@@ -537,17 +535,10 @@ void	R_dsgraph_structure::r_dsgraph_render_emissive	()
 	mapEmissive.traverseLR	(sorted_L1);
 	mapEmissive.clear		();
 
-	//	HACK: Calculate this only once
-
-	extern ENGINE_API float		psHUD_FOV;
-
 	// Change projection
 	Fmatrix Pold				= Device.mProject;
 	Fmatrix FTold				= Device.mFullTransform;
-	Device.mProject.build_projection(
-		deg2rad(psHUD_FOV*Device.fFOV /* *Device.fASPECT*/ ), 
-		Device.fASPECT, VIEWPORT_NEAR, 
-		g_pGamePersistent->Environment().CurrentEnv->far_plane);
+	Device.mProject				= get_hud_project();
 
 	Device.mFullTransform.mul	(Device.mProject, Device.mView);
 	RCache.set_xform_project	(Device.mProject);

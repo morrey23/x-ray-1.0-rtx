@@ -269,7 +269,6 @@ IC void FillSprite	(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, const
 	pv->set		(b.x+pos.x,b.y+pos.y,b.z+pos.z,	clr, rb.x,lt.y);	pv++;
 }
 
-extern ENGINE_API float		psHUD_FOV;
 u32 CParticleEffect::FillSprites(FVF::LIT* pv)
 {
 	FVF::LIT* pv_start	= pv;
@@ -372,10 +371,7 @@ void CParticleEffect::Render(float )
 				Fmatrix FTold						= Device.mFullTransform;
 				if(GetHudMode())
 				{
-					Device.mProject.build_projection(	deg2rad(psHUD_FOV*Device.fFOV), 
-														Device.fASPECT, 
-														VIEWPORT_NEAR, 
-														g_pGamePersistent->Environment().CurrentEnv->far_plane);
+					Device.mProject				= CRender::get_hud_project();
 
 					Device.mFullTransform.mul	(Device.mProject, Device.mView);
 					RCache.set_xform_project	(Device.mProject);

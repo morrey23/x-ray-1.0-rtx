@@ -150,6 +150,7 @@ public:
 	void		r_dsgraph_insert_static							(dxRender_Visual	*pVisual);
 
 	void		r_dsgraph_render_graph							(u32	_priority,	bool _clear=true);
+	static Fmatrix	get_hud_project							();	// of what is in the hands
 	void		r_dsgraph_render_hud							();
 	void		r_dsgraph_render_hud_ui							();
 	void		r_dsgraph_render_lods							(bool	_setup_zb,	bool _clear);

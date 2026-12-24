@@ -81,9 +81,16 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 	// NOTE: Invisible elements exist only in R1
 	_MatrixItem		item	= {SSA,RI.val_pObject,pVisual,*RI.val_pTransform};
 
+#ifdef USE_DXR
+	const bool	is_taken		= RI.phase==CRender::PHASE_NORMAL && (RI.val_bHUD || !RI.val_bInvisible) && RI.Deferred.AddModel(pVisual,*RI.val_pTransform,SSA,sh,!!RI.val_bHUD);
+#else
+	const bool	is_taken		= false;
+#endif
+
 	// HUD rendering
 	if (RI.val_bHUD)			
 	{
+		if (is_taken)			return;
 		if (sh->flags.bStrictB2F)	
 		{
 			mapSorted_Node* N		= mapSorted.insertInAnyWay	(distSQ);
@@ -152,11 +159,6 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 		return					;
 	}
 
-#ifdef USE_DXR
-	const bool	is_taken		= RI.phase==CRender::PHASE_NORMAL && RI.Deferred.AddModel(pVisual,*RI.val_pTransform,SSA,sh);
-#else
-	const bool	is_taken		= false;
-#endif
 	for ( u32 iPass = 0; iPass<sh->passes.size() && !is_taken; ++iPass)
 	{
 		// the most common node
