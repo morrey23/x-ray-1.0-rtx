@@ -78,6 +78,12 @@ int2 get_pixel(uint2 id)
 	return int2(id) * 2;
 }
 
+// The light from around changes slowly: in every frame only every second place of the board sends its ray, in the next one the others.
+bool is_turn(uint2 id)
+{
+	return ((id.x + id.y + frame) & 1) == 0;
+}
+
 // Which of the pixels of the frame looks through the air for all around it: in every frame another one.
 static const uint	AIR			= 4;
 static const float	AIR_RANGE	= 60;	// as in post.h

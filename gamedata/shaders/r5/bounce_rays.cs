@@ -12,6 +12,8 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (any(id.xy >= extent))
 		return;
 	bounce_a_out[id.xy]	= 0;
+	if (!is_turn(id.xy))
+		return;
 	const int2 pixel	= get_pixel(id.xy);
 	if (depth[pixel] >= 1)
 		return;

@@ -57,7 +57,7 @@ float3 get_focused(float2 place)
 // What is brighter than white comes slowly up to it: a wall right before the torch, the sun, a flame keep their drawing.
 float3 compress(float3 c)
 {
-	static const float KNEE	= 0.65;
+	static const float KNEE	= 0.75;
 	return select(c < KNEE, c, 1 - (1 - KNEE) * exp(-(c - KNEE) / (1 - KNEE)));
 }
 

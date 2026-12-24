@@ -2,7 +2,7 @@
 // one of the lamps: where they shine, the haze glows. One pixel for sixteen of the frame, air_gather makes a calm picture of them.
 #include "r5\found.h"
 
-static const uint	STEPS	= 6;
+static const uint	STEPS	= 4;
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]

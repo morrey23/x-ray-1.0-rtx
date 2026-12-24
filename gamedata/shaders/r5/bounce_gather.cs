@@ -1,7 +1,7 @@
 // DX12: adds what the rays found in this frame to what they found before at the same place in the world.
 #include "r5\bounce.h"
 
-static const float	FRAMES	= 32;	// of memory
+static const float	FRAMES	= 24;	// of memory
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
@@ -10,7 +10,11 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (any(id.xy >= extent))
 		return;
 	const int2 pixel	= get_pixel(id.xy);
+	const bool turn		= is_turn(id.xy);
 	float4 result		= bounce_a[id.xy];
+	if (!turn)	// what the four beside it have found, it is only for a place that nothing is known of
+		result	= (bounce_a[id.xy + uint2(1, 0)] + bounce_a[id.xy + uint2(0, 1)] + bounce_a[max(int2(id.xy) - int2(1, 0), 0)] + bounce_a[max(int2(id.xy) - int2(0, 1), 0)]);
+	result	= float4(result.rgb / max(result.a, 1), 1);
 	float distance		= 0;
 	if (depth[pixel] < 1)
 	{
@@ -41,7 +45,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		{
 			before			/= weight;
 			const float count	= min(before.a + 1, FRAMES);
-			result			= float4(lerp(before.rgb, result.rgb, 1 / count), count);
+			result			= turn ? float4(lerp(before.rgb, result.rgb, 1 / count), count) : before;
 		}
 	}
 	history_out[id.xy]	= result;
