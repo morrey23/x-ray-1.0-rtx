@@ -26,6 +26,7 @@ CPostProcess::CPostProcess()
 {
 	m_history_frame		= u32(-1);
 	m_history_view.identity	();
+	m_history_eye.set	(0.f, 0.f, 0.f);
 }
 
 void CPostProcess::Create()
@@ -71,6 +72,8 @@ bool CPostProcess::CreateTargets()
 		!HW12.CreateShared(color, width, height, 1, m_finished11, m_finished) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_history[0]) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_history[1]) ||
+		!HW12.CreateTarget(DXGI_FORMAT_R32_FLOAT, width, height, m_history_distance[0]) ||
+		!HW12.CreateTarget(DXGI_FORMAT_R32_FLOAT, width, height, m_history_distance[1]) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, BLOOM_size_X, BLOOM_size_Y, m_glow) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, BLOOM_size_X, BLOOM_size_Y, m_glow_between) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R32_FLOAT, 8, 8, m_luminance))
@@ -120,8 +123,8 @@ void CPostProcess::CreateViews()
 		ID3D12Resource*	before		= m_history[1 - set % 2].Get();
 		ID3D12Resource*	image		= set == PLAIN ? m_image.Get() : now;
 		ID3D12Resource*	read	[READ]		= { image, m_bright.Get(), m_distortion.Get(), m_position.Get(), m_noise.Get(), m_glow.Get(), m_glow_between.Get(), m_luminance.Get(),
-												m_image.Get(), m_depth.Get(), before };
-		ID3D12Resource*	written	[WRITTEN]	= { m_glow.Get(), m_glow_between.Get(), m_luminance.Get(), m_exposure.Get(), m_finished.Get(), now };
+												m_image.Get(), m_depth.Get(), before, m_history_distance[1 - set % 2].Get() };
+		ID3D12Resource*	written	[WRITTEN]	= { m_glow.Get(), m_glow_between.Get(), m_luminance.Get(), m_exposure.Get(), m_finished.Get(), now, m_history_distance[set % 2].Get() };
 		for (u32 i = 0; i < READ; ++i, descriptor.ptr += step)
 			HW12.pDevice->CreateShaderResourceView	(read[i], read[i] ? NULL : &nothing, descriptor);
 		for (u32 i = 0; i < WRITTEN; ++i, descriptor.ptr += step)
@@ -205,11 +208,13 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 	const u32			set			= smooth ? Device.dwFrame % 2 : PLAIN;
 	params.unproject	= GetUnproject();
 	params.previous		= m_history_view;
+	params.eye_previous	= m_history_eye;
 	params.eye			= Device.vCameraPosition;
 	params.is_fresh		= m_history_frame + 1 != Device.dwFrame;
 	params.jitter		= GetJitter();
 	params.sharpness	= smooth ? .5f : 0.f;
 	m_history_view		= Device.mFullTransform;
+	m_history_eye		= Device.vCameraPosition;
 	m_history_frame		= smooth ? Device.dwFrame : 0;
 
 	HW.pContext->CopyResource		(m_image11.Get(), image);
@@ -228,6 +233,8 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON;
 	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 	const D3D12_RESOURCE_STATES	write	= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+	ID3D12Resource*		smoothed	= m_history[set % 2].Get();
+	ID3D12Resource*		distance	= m_history_distance[set % 2].Get();
 	ID3D12Resource*		glow		= m_glow.Get();
 	ID3D12Resource*		between		= m_glow_between.Get();
 	const D3D12_RESOURCE_BARRIER	before[7]	= {
@@ -245,10 +252,10 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 		u32						width;
 		u32						height;
 		u32						count;
-		D3D12_RESOURCE_BARRIER	barriers[2];
+		D3D12_RESOURCE_BARRIER	barriers[3];
 	}					steps[PASSES]	= {
-		{ PASS_SMOOTH,		Device.dwWidth, Device.dwHeight,	1, { CHW12::GetTransition(m_history[set % 2].Get(), read, write) } },
-		{ PASS_BRIGHT,		BLOOM_size_X, BLOOM_size_Y,	smooth ? 2u : 1u, { CHW12::GetTransition(glow, read, write), CHW12::GetTransition(m_history[set % 2].Get(), write, read) } },
+		{ PASS_SMOOTH,		Device.dwWidth, Device.dwHeight,	2, { CHW12::GetTransition(smoothed, read, write), CHW12::GetTransition(distance, read, write) } },
+		{ PASS_BRIGHT,		BLOOM_size_X, BLOOM_size_Y,	smooth ? 3u : 1u, { CHW12::GetTransition(glow, read, write), CHW12::GetTransition(smoothed, write, read), CHW12::GetTransition(distance, write, read) } },
 		{ PASS_ADAPT,		8, 8,						2, { CHW12::GetTransition(glow, write, read), CHW12::GetTransition(m_luminance.Get(), read, write) } },
 		{ PASS_ADAPT_LAST,	1, 1,						1, { CHW12::GetTransition(m_luminance.Get(), write, read) } },
 		{ PASS_BLUR,		BLOOM_size_X, BLOOM_size_Y,	1, { CHW12::GetTransition(between, read, write) } },

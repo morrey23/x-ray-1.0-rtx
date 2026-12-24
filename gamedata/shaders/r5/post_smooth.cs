@@ -17,20 +17,46 @@ float3 from_ycocg(float3 c)
 	return float3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
 }
 
+float3 get_world(int2 pixel, float distance)
+{
+	const float2 place	= (pixel + 0.5) / size;
+	const float4 p		= mul(m_unproject, float4(place.x * 2 - 1, 1 - place.y * 2, distance, 1));
+	const float3 world	= p.xyz / p.w;
+	return distance < FAR ? world : eye + (world - eye) * 1000;
+}
+
 // How far what is seen in this pixel has come since the last frame, in parts of the screen.
 float2 get_way(int2 pixel, float distance)
 {
 	if (distance < HUD)
 		return 0;
-	const float2 place	= (pixel + 0.5) / size;
-	const float4 p		= mul(m_unproject, float4(place.x * 2 - 1, 1 - place.y * 2, distance, 1));
-	float3 world		= p.xyz / p.w;
-	if (distance >= FAR)
-		world	= eye + (world - eye) * 1000;
-	const float4 before	= mul(m_previous, float4(world, 1));
+	const float4 before	= mul(m_previous, float4(get_world(pixel, distance), 1));
 	if (before.w <= 0)
 		return 2;
-	return place - jitter / size - float2(before.x / before.w * 0.5 + 0.5, 0.5 - before.y / before.w * 0.5);
+	return (pixel + 0.5 - jitter) / size - float2(before.x / before.w * 0.5 + 0.5, 0.5 - before.y / before.w * 0.5);
+}
+
+// Something has come here since the last frame, or gone from here: nothing around was as far from the eye as this is now. A twig
+// thinner than a pixel is not meant, it is there in one frame and between the pixels in the other: this one needs company.
+bool is_new(int2 pixel, float2 place)
+{
+	const float3 world	= get_world(pixel, depth[pixel]);
+	const float now		= length(world - eye);
+	const float expected	= length(world - eye_previous);
+	const int2 centre	= int2(place * size);
+	float low	= 1e9;
+	float high	= 0;
+	uint company	= 0;
+	for (int y = -1; y <= 1; ++y)
+		for (int x = -1; x <= 1; ++x)
+		{
+			const float before	= history_distance[clamp(centre + int2(x, y), 0, int2(size) - 1)];
+			low		= min(low, before);
+			high	= max(high, before);
+			const int2 other	= clamp(pixel + int2(x, y), 0, int2(size) - 1);
+			company	+= abs(length(get_world(other, depth[other]) - eye) - now) < now * 0.05;
+		}
+	return company > 3 && (expected < low * 0.93 - 0.05 || expected > high * 1.07 + 0.05);
 }
 
 // Catmull-Rom out of five samples: a picture that is taken from between the pixels again and again must not get blurred.
@@ -93,7 +119,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float2 way	= get_way(front, nearest);
 	const float2 place	= (pixel + 0.5) / size - way;
 	float frames	= 1;
-	if (!is_fresh && all(place > 0) && all(place < 1))
+	if (!is_fresh && all(place > 0) && all(place < 1) && !is_new(pixel, place))
 	{
 		const float4 before	= get_history(place);
 		// what the neighbours do not know of is gone from here by now
@@ -106,4 +132,5 @@ void main(uint3 id : SV_DispatchThreadID)
 		now		= lerp(kept, now, 1 / frames);
 	}
 	history_out[pixel]	= float4(max(from_ycocg(now), 0), frames);
+	history_distance_out[pixel]	= length(get_world(pixel, depth[pixel]) - eye);
 }

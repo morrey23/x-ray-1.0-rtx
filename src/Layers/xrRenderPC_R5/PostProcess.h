@@ -34,6 +34,8 @@ public:
 		Fvector					eye;
 		u32						is_fresh;
 		Fvector2				jitter;
+		Fvector2				unused;
+		Fvector					eye_previous;
 	};
 
 							CPostProcess		();
@@ -67,7 +69,7 @@ private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
 	enum					{ PASS_SMOOTH, PASS_BRIGHT, PASS_BLUR, PASS_BLUR_DOWN, PASS_ADAPT, PASS_ADAPT_LAST, PASS_MIX, PASSES };
-	enum					{ READ = 11, WRITTEN = 6, VIEWS = READ + WRITTEN };	// descriptors, as in ROOT of post.h: for even frames, for odd ones,
+	enum					{ READ = 12, WRITTEN = 7, VIEWS = READ + WRITTEN };	// descriptors, as in ROOT of post.h: for even frames, for odd ones,
 	enum					{ PLAIN = 2, SETS };								// and for those that are not smoothed
 
 	bool					CreatePasses		();
@@ -81,8 +83,10 @@ private:
 	ComPtr<ID3D12Resource>				m_params		[CHW12::FRAMES];
 	ComPtr<ID3D12Resource>				m_noise;
 	ComPtr<ID3D12Resource>				m_history		[2];	// the smooth picture of the last frame and of this one
+	ComPtr<ID3D12Resource>				m_history_distance[2];	// and how far from the eye it all was
 	u32									m_history_frame;	// Device.dwFrame of the last one
 	Fmatrix								m_history_view;		// Device.mFullTransform of that frame
+	Fvector								m_history_eye;
 	ComPtr<ID3D12Resource>				m_depth;			// of CRayTracer
 	ComPtr<ID3D12Resource>				m_glow;
 	ComPtr<ID3D12Resource>				m_glow_between;

@@ -1,7 +1,7 @@
 // What the passes at the end of the frame share: CPostProcess.
 #define ROOT \
 	"CBV(b0), " \
-	"DescriptorTable(SRV(t0, numDescriptors=11, flags=DATA_VOLATILE), UAV(u0, numDescriptors=6)), " \
+	"DescriptorTable(SRV(t0, numDescriptors=12, flags=DATA_VOLATILE), UAV(u0, numDescriptors=7)), " \
 	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP), " \
 	"StaticSampler(s1, filter=FILTER_MIN_MAG_MIP_POINT, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP), " \
 	"StaticSampler(s2, filter=FILTER_MIN_MAG_MIP_LINEAR)"
@@ -35,6 +35,8 @@ cbuffer params : register(b0)	// CPostProcess::SParams
 	float3	eye;
 	uint	is_fresh;			// there is no last frame
 	float2	jitter;				// how far the scene was shifted in this frame, in pixels
+	float2	unused;
+	float3	eye_previous;
 };
 
 Texture2D<float4>	image			: register(t0);	// smooth, if that is not off
@@ -48,12 +50,14 @@ Texture2D<float>	luminance		: register(t7);	// of 8 by 8 parts of the frame
 Texture2D<float4>	rough			: register(t8);	// as DX11 has drawn it
 Texture2D<float>	depth			: register(t9);
 Texture2D<float4>	history			: register(t10);	// the smooth picture of the last frame; how many frames it was gathered
+Texture2D<float>	history_distance	: register(t11);	// from the eye, in the last frame
 RWTexture2D<float4>	glow_out		: register(u0);
 RWTexture2D<float4>	glow_between_out	: register(u1);
 RWTexture2D<float>	luminance_out	: register(u2);
 RWTexture2D<float>	exposure		: register(u3);	// $user$tonemap
 RWTexture2D<float4>	finished		: register(u4);
 RWTexture2D<float4>	history_out		: register(u5);
+RWTexture2D<float>	history_distance_out	: register(u6);
 
 SamplerState	linear_clamp	: register(s0);
 SamplerState	point_clamp		: register(s1);
