@@ -347,7 +347,7 @@ void CAgentEnemyManager::permutate_enemies		()
 			ENEMIES::iterator	i = m_enemies.begin();
 			ENEMIES::iterator	e = m_enemies.end();
 			for ( ; i != e; ++i)
-				if ((*I)->object().memory().visual().visible_now((*i).m_object))
+				if ((*I)->object().memory().visual().visible_now((*i).m_object) || ((*I)->object().memory().hit().last_hit_object_id() == (*i).m_object->ID()))
 					(*i).m_distribute_mask.assign((*i).m_distribute_mask.get() | object().member().mask(&(*I)->object()));
 		}
 	}

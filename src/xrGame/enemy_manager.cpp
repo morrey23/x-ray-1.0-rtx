@@ -344,6 +344,9 @@ bool CEnemyManager::need_update				(const bool &only_wounded) const
 	if (!selected()->g_Alive())
 		return					(true);
 
+	if (!m_object->is_relation_enemy(selected()))
+		return					(true);
+
 	if (enable_enemy_change() && !m_object->memory().visual().visible_now(selected()))
 		return					(true);
 
@@ -353,6 +356,13 @@ bool CEnemyManager::need_update				(const bool &only_wounded) const
 	const CAI_Stalker			*stalker = smart_cast<const CAI_Stalker*>(selected());
 	if (stalker && stalker->wounded())
 		return					(true);
+
+	u32 const					last_hit_time = m_object->memory().hit().last_hit_time();
+	if (last_hit_time && (last_hit_time > m_last_enemy_change)) {
+		const CEntityAlive		*enemy = smart_cast<CEntityAlive*>(Level().Objects.net_Find(m_object->memory().hit().last_hit_object_id()));
+		if (enemy && m_object->is_relation_enemy(enemy))
+			return				(true);
+	}
 
 	return						(false);
 }

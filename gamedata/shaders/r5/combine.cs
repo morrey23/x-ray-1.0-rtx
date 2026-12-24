@@ -3,6 +3,7 @@
 #include "r5\found.h"
 #include "r5\tone.h"
 
+static const float	HDR		= 9;			// def_hdr in common_defines.h
 static const uint	LAMPS	= 1;			// in layer: the rays have done them, CRayTracer::Combine
 static const uint	SUN		= 2;
 static const uint	BOUNCE	= 4;
@@ -27,6 +28,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (depth[id.xy] >= 1)
 	{
 		frame_out[id.xy]	= float4(behind, 1);
+		bright_out[id.xy]	= float4(behind / HDR, 1);
 		return;
 	}
 	const float3 normal		= normalize(surface_in[id.xy].xyz);
@@ -37,11 +39,9 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float4 seen		= mirror_in[id.xy].a >= 4 ? 0 : mirror_in[id.xy];	// that is of a glass before it
 	const float wet			= max(seen.a - 2, 0);
 	const float puddle		= wet > 0 ? 0 : saturate(seen.a - 1);	// above 1 it is a puddle, not the surface itself
-	const float is_mirror	= wet > 0 ? get_film(s.kind, albedo[id.xy].a, wet) : puddle > 0 ? 0 : seen.a;
-	// earth, stone, wood and cloth soak the water up: they get darker and their colour deeper. On the others it only lies
-	const bool is_porous	= s.falloff < 1;
-	s.color					= lerp(s.color, is_porous ? 0.6 * pow(s.color, 1.25) : s.color * 0.85, wet);
-	s.rough					= get_rough(s, wet);
+	const float is_mirror	= wet > 0 ? get_film(wet, albedo[id.xy].a) : puddle > 0 ? 0 : seen.a;
+	s.color					*= lerp(1, 0.5, wet);
+	s.rough					= lerp(s.rough, min(s.rough, 0.5), wet);
 
 	float4 lit				= get_bright(light_in[id.xy]);
 	if (layer & LAMPS)
@@ -65,30 +65,26 @@ void main(uint3 id : SV_DispatchThreadID)
 		around		= get_bright(get_small_sky(normal) * hemi + ambient);
 		mirrored	= get_bright(get_small_sky(back)) * hemi;
 	}
-	if (wet <= 0)
-		mirrored	= lerp(mirrored, get_bright(seen.rgb), is_mirror);
+	mirrored		= lerp(mirrored, get_bright(seen.rgb), is_mirror);
 	const float3 shine		= s.front * lit.rgb / max(dot(lit.rgb, 0.3333), 0.00001) * lit.a * gloss_factor * gloss_factor;
-	float3 reflects	= get_reflected(s, dot(-look, normal));
-	mirrored		*= reflects;
 	if (wet > 0)
 	{
-		// the water lies even over the grain, and all around is seen in it. It shows as far as there is any: a surface that soaks it up is no mirror, not even aslant
+		// the water lies even over the grain, and all around is seen in it
 		s.rough		= 0.05;
-		s.front		= max(s.front, 0.05);
-		const float3 water	= get_reflected(s, dot(-look, normal));
-		mirrored	= lerp(mirrored, water * get_bright(seen.rgb), is_mirror);
-		reflects	= lerp(reflects, water, is_mirror);
+		s.front		= max(s.front, 0.08 * is_mirror);
 	}
-	float3 color	= sqrt(get_bright(s.color) * (1 - reflects) * (lit.rgb + around) + shine + mirrored);
+	const float3 reflects	= get_reflected(s, dot(-look, normal));
+	float3 color	= sqrt(get_bright(s.color) * (1 - reflects) * (lit.rgb + around) + shine + reflects * mirrored);
 
 	if (puddle > 0)
 	{
 		// the ground is darker under the water
-		color	= lerp(color * lerp(1, 0.45, puddle), seen.rgb, get_reflected(-look.y) * puddle);
+		color	= lerp(color * lerp(1, 0.6, puddle), seen.rgb, get_reflected(-look.y) * puddle);
 	}
 
 	// into the fog, and with it into the sky
 	const float far		= saturate((distance - fog_near) / (fog_far - fog_near));
 	color				= lerp(color, get_fog(look), far) * exposure[uint2(0, 0)];
 	frame_out[id.xy]	= float4(lerp(get_pressed(color), behind, far * far), far * far);
+	bright_out[id.xy]	= float4(lerp(color / HDR, behind / HDR, far * far), far * far);
 }

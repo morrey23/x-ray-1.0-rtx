@@ -15,10 +15,9 @@ void main(uint3 id : SV_DispatchThreadID)
 	{
 		const float3 p		= get_position(id.xy, size);
 		const float3 normal	= get_normal(p, id.xy, size);
-		const float frames	= uint(centre.a) % 16;
-		const int step		= frames < 6 ? 3 : 1;
+		const int step		= centre.a < 6 ? 3 : 1;
 		const float thickness	= 0.02 + pixel_size * length(eye - p) * step * 2;
-		const float strict	= sqrt(frames) * 1.5;
+		const float strict	= sqrt(centre.a) * 1.5;
 		for (int y = -2; y <= 2; ++y)
 			for (int x = -2; x <= 2; ++x)
 			{

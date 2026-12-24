@@ -532,9 +532,6 @@ void CRender::OnFrame()
 }*/
 void CRender::OnFrame()
 {
-#ifdef USE_DXR
-	HW12.SetHostPart			(CHW12::TIME_GAME);				// the first that the engine calls in a frame
-#endif
 	Models->DeleteQueue			();
 	if (ps_r2_ls_flags.test(R2FLAG_EXP_MT_CALC))	{
 		// MT-details (@front)

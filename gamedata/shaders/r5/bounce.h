@@ -11,10 +11,8 @@ struct lamp	// CRayTracer::SLamp
 	float	cone;	// cosine of the angle around the axis, -1 for all sides
 	float3	axis;
 	float	core;		// and this is as far as the game wants it to shine
-	float3	right;		// without a pattern it holds the radius of the lamp in x, in y how much it shines along the axis and not to all sides, and in z 1 if the scene has its body, a half if it has one that no ray finds
+	float3	right;		// without a pattern it holds the radius of the lamp in x, and in y 1 if it hangs under a ceiling
 	uint	pattern;	// of its beam, among colors; NO_PATTERN if it is even
-	float3	arm;		// from its middle to its end: a tube shines with all its length. 0 if it is round
-	float	unused;
 };
 struct puff	// CRayTracer::SPuff
 {
@@ -28,7 +26,7 @@ struct model_surface	// CRayTracer::SModelSurface
 	uint	color;			// among colors
 	uint	first_face;		// among faces
 	uint	first_vertex;	// among bent, NOT_BENT if it never bends
-	float	shine;			// by itself
+	uint	unused;
 };
 static const uint	NO_FACES	= 0xffffffff;	// there was no room for them
 static const uint	NOT_BENT	= 0xffffffff;
@@ -100,8 +98,8 @@ Texture2D<float4>		position_in			: register(t20);	// in w the baked light of the
 Texture2D<float4>		light_in			: register(t21);	// what shines by itself
 Texture2D<float>		exposure			: register(t22);	// of the eye, CPostProcess
 Texture2D<float4>		lamp_sum			: register(t23);	// the brightness of all lamps as if nothing stood in the way; in w what of it shines
-Texture2D<float4>		lamp_share			: register(t24);	// how much of it is there; the lamp that was seen last from here, the first one is 1
-Texture2D<float4>		lamp_history		: register(t25);	// the same of the last frames; how many they were, up to 15, and 16 times the lamp
+Texture2D<float4>		lamp_share			: register(t24);	// how much of it is there
+Texture2D<float4>		lamp_history		: register(t25);	// the same of the last frames; how many they were
 Texture2D<float4>		lamp_history_now	: register(t26);
 Texture2D<float>		distance_previous	: register(t27);	// from the eye, in the last frame: CPostProcess
 Texture2D<float>		sun_shadow			: register(t28);	// shadow_out when it is finished
@@ -123,7 +121,7 @@ RWTexture2D<float4>		mirror_finished_out	: register(u11);
 RWTexture2D<float4>		air_out				: register(u12);
 RWTexture2D<float4>		air_history_out		: register(u13);
 RWTexture2D<float4>		frame_out			: register(u14);	// the picture, the sky is in it already
-RWTexture2D<float4>		surface_out			: register(u15);	// surfaces.cs
+RWTexture2D<float4>		bright_out			: register(u15);	// the same divided by HDR, for the glow
 RWTexture2D<float4>		lamp_sum_out		: register(u16);
 RWTexture2D<float4>		lamp_share_out		: register(u17);
 RWTexture2D<float4>		lamp_history_out	: register(u18);
@@ -134,6 +132,7 @@ RWTexture2D<float4>		way_b_out			: register(u22);
 RWTexture2D<float4>		way_history_out		: register(u23);
 RWTexture2D<float>		ground_out			: register(u24);
 RWTexture2D<float>		flood_out			: register(u25);
+RWTexture2D<float4>		surface_out			: register(u26);	// surfaces.cs
 
 static const int		FLOOD_SIZE	= 512;		// CRayTracer::FLOOD_SIZE
 static const float		FLOOD_STEP	= 0.15;		// metres
@@ -170,12 +169,23 @@ float get_clear(float3 from, float3 way, float length)
 	return exp(-thickness);
 }
 
+float get_hash(float2 cell)
+{
+	return frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+}
+
+float get_hills(float2 place)	// smooth, from 0 to 1
+{
+	const float2 cell	= floor(place);
+	float2 part			= place - cell;
+	part				= part * part * (3 - 2 * part);
+	return lerp(lerp(get_hash(cell), get_hash(cell + float2(1, 0)), part.x), lerp(get_hash(cell + float2(0, 1)), get_hash(cell + float2(1, 1)), part.x), part.y);
+}
+
 // What is too small for the triangles of the ground: where it is all even, the water gathers here.
 float get_grain(float2 place)
 {
-	// each one turned against the other, or the shores would follow a net; what is small is shallow, or they would be ragged
-	const float2 turned	= float2(place.x * 0.8 - place.y * 0.6, place.x * 0.6 + place.y * 0.8);
-	return (get_hills(place * 0.35) - 0.5) * 0.1 + (get_hills(turned * 0.9 + 31) - 0.5) * 0.045 + (get_hills(place.yx * 2.7 + 7) - 0.5) * 0.012;
+	return (get_hills(place * 0.35) - 0.5) * 0.08 + (get_hills(place * 1.3 + 31) - 0.5) * 0.06 + (get_hills(place.yx * 3.1 + 7) - 0.5) * 0.05;
 }
 
 // How much of the sun comes to this place through the smoke and between the clouds. Their shadows go over the land with the wind.
@@ -204,18 +214,6 @@ float get_falloff(lamp l, float squared)
 	return near * (1 + 1 / MUCH) / (1 + near / MUCH) * window * window;
 }
 
-// The place on it that is the nearest to that one.
-float3 get_nearest(lamp l, float3 p)
-{
-	return l.position + l.arm * clamp(dot(p - l.position, l.arm) / max(dot(l.arm, l.arm), 0.000001), -1, 1);
-}
-
-// What is nearer to it than this is the lamp itself and casts no shadow, as with its shadow map: SMAP_near_plane. The case lies around the panes.
-float get_housing(lamp l)
-{
-	return 0.1 + (l.pattern == NO_PATTERN && l.right.z > 0 ? l.right.x * 2 : 0);
-}
-
 // What of a lamp goes to a place, seen from which it lies on that side, as if it was near.
 float3 get_beam(lamp l, float3 side)
 {
@@ -224,7 +222,7 @@ float3 get_beam(lamp l, float3 side)
 		return 0;
 	float3 light	= l.color;
 	if (l.pattern == NO_PATTERN)
-		light	*= lerp(1, lerp(0.35, 1, smoothstep(-0.2, 0.8, along)), l.right.y);
+		light	*= lerp(1, smoothstep(l.cone, 0.8, along), l.right.y);		// it has a shade
 	else
 	{
 		// the cone goes round the corners of the square that carries the pattern
@@ -307,12 +305,6 @@ float get_likeness(float3 way, float3 normal, bool rough, float thickness)
 }
 
 static const float		HUD			= 0.02;		// the weapon in the hands lies before this depth, CRender::rmNear
-
-// InstanceMask of what casts a shadow into this pixel. The hands have a projection of their own, the body would shade them as it likes.
-uint get_casters(int2 pixel)
-{
-	return REST | GRASS | (depth[pixel] < HUD ? 0 : PLAYER);
-}
 
 // Where the last frame had what is in this pixel: on the screen, from 0 to 1, and how far from the eye. What moves by itself has told
 // it, deferred.ps, and around all the rest only the eye has moved. False if that was behind the eye.

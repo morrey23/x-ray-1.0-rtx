@@ -50,35 +50,23 @@ void CRender::Render		()
 	HW12.WaitFrame								();
 	Device.Statistic->RenderDUMP_Wait_S.End		();
 
-	// What is seen: r_dsgraph_insert_dynamic and _static hand it over to CDeferred and CForward
-	HW12.SetHostPart							(CHW12::TIME_CULLING);
+	//******* What the light falls on: CDeferred
 	Device.Statistic->RenderCALC.Begin			();
-	r_pmask										(true,true);
+	r_pmask										(true,false);	// enable priority "0"
 	phase										= PHASE_NORMAL;
 	render_main									(Device.mFullTransform,true);
 	Device.Statistic->RenderCALC.End			();
-
-	//******* What the light falls on: CDeferred
-	HW12.SetHostPart							(CHW12::TIME_COLLECT);
 	environment.RenderWind						();
 	g_r											= 0;
 	if (Wallmarks)								Wallmarks->Render	();
 	if (g_hud->RenderActiveItemUIQuery())		g_hud->RenderActiveItemUI	();
-	HW12.SetHostPart							(CHW12::TIME_DEFERRED);
-	Deferred.BeginRender						();
-
-	//******* While a thread draws that, the scene of the rays is built here
-	HW12.SetHostPart							(CHW12::TIME_RAYS);
-	const light&	sun							= *(light*)Lights.sun_adapted._get();
-	const bool		has_sun						= ps_r2_ls_flags.test(R2FLAG_SUN) && !o.sunstatic && sun.color.r+sun.color.g+sun.color.b>EPS;
-	Rays.BuildModels							(has_sun ? &sun.direction : NULL);
-	HOM.Disable									();
-	HW12.SetHostPart							(CHW12::TIME_DEFERRED);
-	Deferred.EndRender							();
+	Deferred.Render								();
 
 	//******* The light: CRayTracer
-	HW12.SetHostPart							(CHW12::TIME_RAYS);
-	if (has_sun)								Rays.RenderSun	(sun.direction);
+	const light&	sun							= *(light*)Lights.sun_adapted._get();
+	if (ps_r2_ls_flags.test(R2FLAG_SUN) && !o.sunstatic && sun.color.r+sun.color.g+sun.color.b>EPS)
+		Rays.RenderSun							(sun.direction);
+	HOM.Disable									();
 	Rays.RenderLamps							();
 	Rays.RenderBounce							();
 	Rays.RenderMirror							();
@@ -88,18 +76,17 @@ void CRender::Render		()
 	Rays.Combine								();
 
 	//******* What comes after it: CForward, and the end of the frame
-	HW12.SetHostPart							(CHW12::TIME_FORWARD);
+	environment.eff_LensFlare->Render			(TRUE,FALSE,FALSE);		// the sun
 	render_forward								();
-	HW12.SetHostPart							(CHW12::TIME_POST);
+	environment.RenderFlares					();
 	Target->phase_post							();
-	HW12.SetHostPart							(CHW12::TIME_HUD);		// the game draws it from here on, until End
 }
 
 void CRender::render_forward				()
 {
-	CEnvironment&	environment				= g_pGamePersistent->Environment();
-	environment.eff_LensFlare->Render		(TRUE,FALSE,FALSE);		// the sun
+	r_pmask									(false,true);			// enable priority "1"
+	phase									= PHASE_NORMAL;
+	render_main								(Device.mFullTransform,false);
 	PortalTraverser.fade_render				();						// faded-portals
-	environment.RenderLast					();						// rain/thunder-bolts
-	environment.RenderFlares				();
+	g_pGamePersistent->Environment().RenderLast	();					// rain/thunder-bolts
 }
