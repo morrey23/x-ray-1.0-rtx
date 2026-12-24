@@ -4,7 +4,8 @@
 
 static const float	HUD			= 0.02;		// the weapon in the hands lies before this depth, CRender::rmNear
 static const float	MAX_FRAMES	= 16;		// that a pixel remembers
-static const float	HUD_FRAMES	= 3;		// the hands never stand still
+static const float	HUD_FRAMES	= 3;		// the hands never stand still, if nobody tells how they move
+static const float	REVEALED	= 0.7;		// a place that nothing is known of has had few rays by now, its neighbours help: all of it is narrow
 
 // Brightness and two differences of colours: what is near in these is near for the eye.
 float3 to_ycocg(float3 c)
@@ -114,7 +115,7 @@ void main(uint3 id : SV_DispatchThreadID)
 			const int2 other	= clamp(pixel + int2(x, y), 0, int2(size) - 1);
 			const float3 c		= to_ycocg(rough[other].rgb);
 			const float distance	= depth[other];
-			const bool in_hands	= distance < HUD;	// CRender::rmNear does not shift them
+			const bool in_hands	= distance < HUD && !has_motion;	// CRender::rmNear does not shift them then
 			const float2 off	= (other + 0.5 - (in_hands ? float2(0, 0) : jitter) - at) * window / size;	// from here to where that one was taken, in pixels of the window
 			hands	+= in_hands;
 			const float w		= exp(-2.29 * dot(off, off));
@@ -148,7 +149,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float3 off	= abs(old - mean) / spread;
 		const float outside	= max(max(off.x, off.y), max(off.z, 1));
 		const float3 kept	= mean + (old - mean) / outside;
-		frames	= min(before.a + brings, nearest < HUD ? HUD_FRAMES : MAX_FRAMES);
+		frames	= min(before.a + brings, nearest < HUD && !has_motion ? HUD_FRAMES : MAX_FRAMES);
 		now		= lerp(kept, now, brings / frames);
 		// a man who moves: the old picture does not fit any more, and new points of the scene fall only into some of the pixels
 		if (is_bigger)
@@ -159,6 +160,6 @@ void main(uint3 id : SV_DispatchThreadID)
 		}
 	}
 	else
-		now		= alone;
+		now		= hands ? alone : lerp(alone, mean, REVEALED);
 	history_out[id.xy]	= float4(max(from_ycocg(now), 0), frames);
 }

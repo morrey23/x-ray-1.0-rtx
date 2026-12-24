@@ -672,8 +672,12 @@ void					CRender::set_Viewport		(float min_z, float max_z, const Fvector2& shift
 }
 void					CRender::rmNear				()
 {
-	// what is in the hands moves along with the eye, over many shifted frames it would only get blurred
+	// what is in the hands moves along with the eye: over many shifted frames it would only get blurred, unless somebody tells how it moves
+#ifdef USE_DXR
+	set_Viewport		(0,0.02f,Deferred.HasMotion() ? m_jitter : Fvector2().set(0.f,0.f));
+#else
 	set_Viewport		(0,0.02f,Fvector2().set(0.f,0.f));
+#endif
 }
 void					CRender::rmFar				()
 {

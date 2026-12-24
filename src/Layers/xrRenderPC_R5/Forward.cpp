@@ -482,6 +482,8 @@ bool CForward::BeginDraw(ID3D12Resource* depth, ID3D12Resource* position, ID3D12
 		SParams			params;
 		params.view_project		= RImplementation.Post.GetJittered(Device.mFullTransform);
 		params.hands_project.mul	(CRender::get_hud_project(), Device.mView);
+		if (RImplementation.Deferred.HasMotion())		// CRender::rmNear
+			params.hands_project	= RImplementation.Post.GetJittered(params.hands_project);
 		params.eye				= Device.vCameraPosition;
 		params.mip_bias			= RImplementation.Post.GetMipBias();
 		params.size.set			(float(HW.m_SceneWidth), float(HW.m_SceneHeight));

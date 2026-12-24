@@ -489,7 +489,7 @@ bool CDeferred::HasMotion() const
 //////////////////////////////////////////////////////////////////////////
 // The picture
 
-// The hands have a projection of their own and lie before all the rest: CRender::rmNear. They are not shifted either.
+// The hands have a projection of their own and lie before all the rest: CRender::rmNear.
 void CDeferred::SetView(ID3D12Resource* params, bool in_hands)
 {
 	const D3D12_VIEWPORT	area	= { 0.f, 0.f, float(m_width), float(m_height), 0.f, in_hands ? 0.02f : 1.f };
@@ -515,8 +515,7 @@ bool CDeferred::Draw()
 	m_now.view_project[1].mul	(CRender::get_hud_project(), Device.mView);
 	m_now.eye			= Device.vCameraPosition;
 	params[1]			= params[0];
-	params[1].view_project	= m_now.view_project[1];
-	params[1].jitter.set	(0.f, 0.f);
+	params[1].view_project	= RImplementation.Post.GetJittered(m_now.view_project[1]);
 	params[1].before	= m_before.view_project[1];
 	ComPtr<ID3D12Resource>&	bones	= m_bones_upload[HW12.GetFrame()];
 	if (!HW12.FillUpload(params, sizeof(params), HW12.GetTemporary(), constants) ||
