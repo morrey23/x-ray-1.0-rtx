@@ -4,8 +4,8 @@
 #include "r5\found.h"
 #include "r5\tone.h"
 
-static const float	SHINES_FROM	= 0.12;	// gloss: below the surface is dull and keeps the reflection of the sky from its shader
-static const float	SHINES_ALL	= 0.25;	// above all that is seen in it comes from the rays
+static const float	SHINES_FROM	= 0.5;		// how rough: above the surface is dull and mirrors only the light from around, as bounce_spread.cs has it
+static const float	SHINES_ALL	= 0.35;		// below all that is seen in it comes from the rays
 static const float	BRIGHTEST	= 6;
 static const uint	TRACED		= 1;		// in layer: r5_mirror_rays. Without the rays the water shows the sky, and nothing else shines
 
@@ -25,7 +25,7 @@ float get_puddle(shining s)
 	static const float	SHORE	= 0.02;		// metres of water, less of it lets the ground through
 	const float2 at		= (s.position.xz - flood_corner) / FLOOD_STEP - 0.5;
 	const int2 first	= int2(floor(at));
-	if (wetness <= 0 || s.gloss < 0 || s.flat.y < 0.9 || any(first < 1) || any(first > FLOOD_SIZE - 3))
+	if (wetness <= 0 || s.rough < 0 || s.flat.y < 0.9 || any(first < 1) || any(first > FLOOD_SIZE - 3))
 		return 0;
 	float level = 0, weight = 0;
 	for (int i = 0; i < 4; ++i)
@@ -48,7 +48,7 @@ float get_puddle(shining s)
 // How wet a surface is that no puddle stands on: walls less than what lies open to the sky.
 float get_wet(shining s)
 {
-	if (wetness <= 0 || s.gloss < 0 || s.is_water || s.is_glass)
+	if (wetness <= 0 || s.rough < 0 || s.is_water || s.is_glass)
 		return 0;
 	if (is_sheltered(get_origin(s.position, s.flat) + s.flat * 0.03))
 		return 0;
@@ -127,18 +127,13 @@ void main(uint3 id : SV_DispatchThreadID)
 		return;
 	mirror_out[id.xy]	= 0;
 	shining s			= get_shining(id.xy, size);
-	if (s.gloss < 0)	// sky
+	if (s.rough < 0)	// sky
 		return;
 	seed				= uint3(id.xy, frame);
 
-	float share			= saturate((s.gloss - SHINES_FROM) / (SHINES_ALL - SHINES_FROM));
-	if (s.is_polished)
-	{
-		// the dirt on it is where the gloss is low: the seams. The glaze is nearly even, deferred.ps has left few bumps on it
-		share		= saturate(s.gloss * 4);
-		s.gloss		= 0.65;	// hardly any spread, or a lamp in it falls into grains
+	float share			= saturate((SHINES_FROM - s.rough) / (SHINES_FROM - SHINES_ALL));
+	if (s.is_polished)	// the glaze is nearly even, deferred.ps has left few bumps on it
 		s.normal	= normalize(lerp(s.flat, s.normal, 0.15));
-	}
 	const float puddle	= s.is_water || s.is_glass ? 0 : get_puddle(s);
 	if (puddle > 0)
 	{
@@ -147,16 +142,16 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float2 slope	= get_rings(s.position.xz) * 0.25 + (float2(get_hills(driven), get_hills(driven.yx + 17)) - 0.5) * (0.005 + 0.12 * wind.z) + (get_random() - 0.5) * (0.012 + 0.05 * rain);
 		s.normal	= normalize(float3(slope.x, 1, slope.y));
 		s.flat		= float3(0, 1, 0);
-		s.gloss		= 1;
+		s.rough		= 0;
 		share		= 1 + puddle;
 	}
 	const float wet		= puddle > 0 ? 0 : get_wet(s);
-	const float film	= get_film(wet, s.gloss);
+	const float film	= get_film(wet, s.rough);
 	if (wet > 0)
 	{
 		// a film of water lies over the grain
 		s.normal	= normalize(lerp(s.flat, s.normal, 0.5));
-		s.gloss		= max(s.gloss, 0.4);
+		s.rough		= min(s.rough, 0.22);
 		share		= 2 + wet;
 	}
 	if (s.is_glass)
@@ -169,7 +164,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		return;
 
 	const float3 look	= normalize(s.position - eye);
-	const float reflects	= get_reflected(dot(-look, s.normal), FRONT);
+	const float reflects	= get_reflected(dot(-look, s.normal));
 	if (wet > 0 && reflects * reflects * film < 0.05)
 	{
 		// from the front a wet wall shows hardly anything: the light from around it is enough, and spares a ray
@@ -177,7 +172,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		return;
 	}
 	// the duller the surface, the wider the rays spread
-	const float spread	= 0.12 * saturate(1 - s.gloss * 1.5);
+	const float spread	= s.rough * s.rough;
 	float3 way			= normalize(reflect(look, s.normal) + (get_way(s.normal) - s.normal) * spread);
 	const float inside	= dot(way, s.flat);
 	if (inside < 0.02)	// a bump must not send the ray into the surface

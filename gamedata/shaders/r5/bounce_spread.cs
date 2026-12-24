@@ -17,11 +17,11 @@ float get_relief(float4 ways, float3 flat, float3 bumps)
 
 // The light from around has a gloss as well, on the side that it comes from: what comes from all sides alike lies evenly on everything, what
 // comes through a door draws the edges and the rust.
-float get_sheen(float4 ways, float3 bumps, float3 look, float gloss)
+float get_sheen(float4 ways, float3 bumps, float3 look, float rough)
 {
 	const float3 way	= ways.xyz / max(ways.w, 0.00001);
 	const float aslant	= saturate((length(way) - 0.667) * 3);
-	const float sharp	= lerp(2, lerp(5, 30, saturate(gloss * 3)), aslant);
+	const float sharp	= lerp(2, clamp(2 / pow(rough, 4), 3, 40), aslant);
 	const float3 middle	= normalize(normalize(way + bumps * 0.0001) - look);
 	return pow(saturate(dot(bumps, middle)), sharp) * (sharp + 2) / 6 * lerp(0.2, 1, aslant);
 }

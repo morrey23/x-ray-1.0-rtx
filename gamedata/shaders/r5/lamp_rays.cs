@@ -8,17 +8,17 @@ static const float	HOUSING	= 0.1;	// what is nearer to the lamp than this casts 
 static const uint	RAYS_NEW	= 4;	// where nothing is known yet
 
 // What a lamp brings to the surface if nothing is before it, and what of that shines.
-float4 get_lamp_light(lamp l, float3 path, float squared, float3 normal, float3 look, float material)
+float4 get_lamp_light(lamp l, float3 path, float squared, float3 normal, float3 look, stuff s)
 {
 	const float3 side	= path / sqrt(max(squared, 0.0001));
-	const float3 beam	= get_beam(l, side, squared);
-	const float2 answer	= get_answer(material, dot(normal, side), dot(normal, normalize(side - look)));
-	return get_bright(float4(beam * answer.x, get_gloss(beam) * answer.y));
+	const float3 beam	= get_bright(get_beam(l, side, squared));
+	const float wide	= (l.pattern == NO_PATTERN ? l.right.x : source_size) / sqrt(max(squared, 0.01));
+	return float4(beam * pow(saturate(dot(normal, side)), s.falloff * 2), dot(beam, 0.3333) * get_shine(s, normal, look, side, wide));
 }
 
-float get_weight(float4 light, float gloss)
+float get_weight(float4 light, stuff s)
 {
-	return dot(light.rgb, 0.3333) + light.a * gloss + 0.00001;
+	return dot(light.rgb, 0.3333) + light.a * dot(s.front, 0.3333) + 0.00001;
 }
 
 [RootSignature(ROOT)]
@@ -37,9 +37,12 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 look		= normalize(p - eye);
 	const float4 surface	= surface_in[id.xy];
 	const float3 normal		= normalize(surface.xyz);
-	const float gloss		= surface.w % 2;	// without the mark of what is polished
-	float hemi, material;
-	unpack(position_in[id.xy].w, hemi, material);
+	float hemi;
+	uint kind;
+	unpack(position_in[id.xy].w, hemi, kind);
+	stuff s					= get_stuff(kind, albedo[id.xy]);
+	s.rough					= surface.w % 2;	// without the mark of what is polished
+	s.rough					= lerp(s.rough, min(s.rough, 0.5), wetness * saturate(hemi * 2));		// the rain falls where the sky shines
 	seed					= uint3(id.xy, frame);
 
 	int2 before;
@@ -54,10 +57,10 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float squared	= dot(path, path);
 		if (squared >= lamps[i].range * lamps[i].range || dot(path, flat) <= 0)
 			continue;
-		const float4 light	= get_lamp_light(lamps[i], path, squared, normal, look, material);
+		const float4 light	= get_lamp_light(lamps[i], path, squared, normal, look, s);
 		if (!any(light > 0))
 			continue;
-		const float weight	= get_weight(light, gloss);
+		const float weight	= get_weight(light, s);
 		all	+= light;
 		sum	+= weight;
 		const float share	= weight / sum;
@@ -80,8 +83,8 @@ void main(uint3 id : SV_DispatchThreadID)
 		if (far > HOUSING && is_hidden(origin, to / far, far - HOUSING, REST | GRASS))
 			continue;
 		const float3 path	= l.position - p;
-		const float4 light	= get_lamp_light(l, path, dot(path, path), normal, look, material);
-		share	+= min(light.rgb / max(all.rgb, 0.00001) * sum / get_weight(light, gloss), 4) * get_clear(p, normalize(path), length(path));
+		const float4 light	= get_lamp_light(l, path, dot(path, path), normal, look, s);
+		share	+= min(light.rgb / max(all.rgb, 0.00001) * sum / get_weight(light, s), 4) * get_clear(p, normalize(path), length(path));
 	}
 	lamp_share_out[id.xy]	= float4(share / rays, 1);
 }

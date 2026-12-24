@@ -1,28 +1,65 @@
 // What a surface is made of and how it answers to light: for all that lights the pixels of the frame.
 
-// How a material answers, as in the table $user$material: r4_rendertarget.cpp. x is the light on it, y its shine.
-float2 get_answer(uint kind, float along, float half_way)
+// The artists of the game have told cloth, stone, wood, leaves, weapons and metal apart, by the material of every texture in textures.ltx.
+// These are the last numbers of each as the picture packs them.
+static const uint	CLOTH = 4, STONE = 7, WOOD = 10, TILE = 12, LEAVES = 15, WEAPON = 21, METAL = 30, POLISHED = 31;	// skin goes with the stone, earth with the wood
+
+struct stuff
 {
-	const float s	= (half_way + 0.0001) * pow(along, 1 / 32.0);
-	if (kind == 0)
-		return float2(pow(along, 0.75), pow(s, 16) * 0.5);
-	if (kind == 1)
-		return float2(pow(along, 0.9), pow(s, 24));
-	if (kind == 2)
-		return float2(along, pow(s * 1.01, 128));
-	const float a	= abs(1 - abs(0.05 * sin(33 * along) + along - s));
-	const float b	= abs(1 - abs(0.05 * cos(33 * along * s) + along - s));
-	const float c	= abs(1 - abs(along - s));
-	return float2(along, pow(max(max(a, b), c), 24) * pow(along, 1 / 7.0));
+	float3	color;		// of the light that goes back to all sides, as it stands in the picture
+	float3	front;		// share of the light that is mirrored from the front, as brightness
+	float	rough;		// 0 is a mirror, on 1 nothing is seen but the light
+	float	falloff;	// how soon it gets darker aside from the light
+};
+
+// color: the gloss is in w
+stuff get_stuff(uint kind, float4 color)
+{
+	const float2 rough	= kind <= CLOTH ? float2(1, 0.7) : kind <= STONE ? float2(0.95, 0.45) : kind <= WOOD ? float2(0.95, 0.5) : kind <= TILE ? float2(0.6, 0.2)
+		: kind <= LEAVES ? float2(0.8, 0.45) : kind <= WEAPON ? float2(0.5, 0.2) : kind <= METAL ? float2(0.7, 0.2) : float2(0.7, 0.05);
+	const float high	= max(color.r, max(color.g, color.b));
+	const float low		= min(color.r, min(color.g, color.b));
+	// bare metal is grey: what has a colour on it is paint, rust or wood
+	const float bare	= kind > LEAVES && kind <= METAL ? 1 - smoothstep(0.1, 0.4, (high - low) / max(high, 0.02)) : 0;
+	stuff s;
+	s.color		= color.rgb * lerp(1, 0.7, bare);
+	s.front		= lerp(kind == POLISHED ? 0.12 : 0.04, min(color.rgb * color.rgb * 2 + 0.06, 0.9), bare);	// a glaze gets more than it has: the lamps are not as bright here as real ones are
+	s.rough		= lerp(rough.x, rough.y, saturate(color.a * 3));
+	s.falloff	= kind <= CLOTH ? 0.75 : kind <= STONE ? 0.8 : kind <= LEAVES ? 0.9 : 1;
+	return s;
 }
 
-// The table is smooth from one to the next, and after the last one the first follows again: smp_material wraps.
-float2 get_answer(float material, float along, float half_way)
+// Bumps that are smaller than a pixel make a surface rougher, else they would glitter. The other two are the normals beside this one.
+float get_rough(stuff s, float3 normal, float3 beside, float3 below)
 {
-	const float at	= material * 4 + 3.5;
-	along		= saturate(along);
-	half_way	= saturate(half_way);
-	return saturate(lerp(get_answer(uint(at) % 4, along, half_way), get_answer((uint(at) + 1) % 4, along, half_way), frac(at)));
+	const float unlike	= dot(beside - normal, beside - normal) + dot(below - normal, below - normal);
+	return pow(saturate(pow(s.rough, 4) + min(unlike * 0.25, 0.2)), 0.25);
+}
+
+// How much of a light is mirrored to the eye: from what is smooth a small bright spot, from what is rough a wide pale one (GGX). It is for a surface that
+// mirrors all, times front it is right. wide: tangent of half the angle that the light itself takes.
+float get_shine(stuff s, float3 normal, float3 look, float3 side, float wide)
+{
+	static const float	SHARPEST	= 0.25;	// the spot of a mirror would be all grain, there the rays show the lamp itself
+	const float along	= saturate(dot(normal, side));
+	if (along <= 0)
+		return 0;
+	const float seen	= saturate(dot(normal, -look)) + 0.01;
+	const float3 middle	= normalize(side - look);
+	const float sharp	= pow(max(s.rough, SHARPEST), 2);
+	const float a		= min(sharp + wide * 0.5, 1);
+	const float near	= saturate(dot(normal, middle));
+	const float spot	= near * near * (a * a - 1) + 1;
+	const float edge	= 1 + (1 / max(dot(s.front, 0.3333), 0.001) - 1) * pow(1 - saturate(dot(middle, side)), 5);	// Fresnel
+	return along * min(sharp * sharp / (spot * spot) * 0.5 / lerp(2 * along * seen, along + seen, a) * edge, 60);
+}
+
+// And how much of all that lies around it, by the cosine of the angle that one looks at it under: Karis, "Physically Based Shading on Mobile".
+float3 get_reflected(stuff s, float cosine)
+{
+	const float4 r	= s.rough * float4(-1, -0.0275, -0.572, 0.022) + float4(1, 0.0425, 1.04, -0.04);
+	const float a	= min(r.x * r.x, exp2(-9.28 * saturate(cosine))) * r.x + r.y;
+	return saturate(s.front * (-1.04 * a + r.z) + 1.04 * a + r.w);
 }
 
 // gbuf_unpack_normal in common_functions.h, as the eye sees it
@@ -35,18 +72,10 @@ float3 unpack_normal(float2 both)
 	return normal;
 }
 
-// The last material, CTextureDescrMngr::POLISHED
-bool is_polished(float both)
-{
-	const uint bits	= asuint(both);
-	return ((bits >> 21) & 15) == 15 && (bits & 0x80000000);
-}
-
 // gbuf_unpack_hemi and gbuf_unpack_mtl in common_functions.h
-void unpack(float both, out float hemi, out float material)
+void unpack(float both, out float hemi, out uint kind)
 {
 	const uint bits	= asuint(both);
 	hemi		= ((bits >> 13) & 255) / 254.8;
-	const uint number	= ((bits >> 21) & 15) + (bits & 0x80000000 ? 16 : 0);
-	material	= number == 31 ? 0.375 : number / 31.0 * 1.333333333;	// what is polished answers as most things do, and is a mirror besides
+	kind		= ((bits >> 21) & 15) + (bits & 0x80000000 ? 16 : 0);
 }

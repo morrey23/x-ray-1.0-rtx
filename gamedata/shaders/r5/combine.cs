@@ -33,53 +33,52 @@ void main(uint3 id : SV_DispatchThreadID)
 		return;
 	}
 	const float3 normal		= normalize(surface_in[id.xy].xyz);
-	float4 colour			= albedo[id.xy];
-	float hemi, material;
-	unpack(position_in[id.xy].w, hemi, material);
-
-	float4 lit				= get_bright(light_in[id.xy]);
-	if (layer & LAMPS)
-		lit	+= lamp_sum[id.xy] * float4(lamp_share[id.xy].rgb, dot(lamp_share[id.xy].rgb, 0.3333));
-	if (layer & SUN)
-		lit	+= get_bright(float4(sun_color, get_gloss(sun_color)) * get_answer(material, dot(normal, to_sun), dot(normal, normalize(to_sun - look))).xxxy)
-			* (1 - sun_shadow[id.xy]) * get_sunshine(p);
+	float hemi;
+	uint kind;
+	unpack(position_in[id.xy].w, hemi, kind);
+	stuff s					= get_stuff(kind, albedo[id.xy]);
+	s.rough					= surface_in[id.xy].w % 2;	// without the mark of what is polished
 
 	// what shines in the surface
 	const float4 seen		= mirror_in[id.xy].a >= 4 ? 0 : mirror_in[id.xy];	// that is of a glass before it
 	const float wet			= max(seen.a - 2, 0);
 	const float puddle		= wet > 0 ? 0 : saturate(seen.a - 1);	// above 1 it is a puddle, not the surface itself
-	const float is_mirror	= wet > 0 ? get_film(wet, colour.a) : puddle > 0 ? 0 : seen.a;
-	colour.rgb				*= lerp(1, 0.5, wet);
-	float3 back				= reflect(look, normal);
-	const float half_way	= 0.5 + 0.5 * dot(back, look);
-	const float2 answer		= get_answer(material, hemi, half_way);
-	back.y					= back.y * 2 - 1;	// fake remapping of hmodel.h
-	const float3 sky_light	= get_small_sky(normal) * answer.x + ambient;
-	float3 around			= sky_light;
-	float3 shine			= seen.rgb * get_answer(material, max(hemi, 0.8), half_way).y * is_mirror;
-	float3 sheen			= 0;
+	const float is_mirror	= wet > 0 ? get_film(wet, s.rough) : puddle > 0 ? 0 : seen.a;
+	s.color					*= lerp(1, 0.5, wet);
+	s.rough					= lerp(s.rough, min(s.rough, 0.5), wet);
+
+	float4 lit				= get_bright(light_in[id.xy]);
+	if (layer & LAMPS)
+		lit	+= lamp_sum[id.xy] * float4(lamp_share[id.xy].rgb, dot(lamp_share[id.xy].rgb, 0.3333));
+	if (layer & SUN)
+		lit	+= float4(get_bright(sun_color) * pow(saturate(dot(normal, to_sun)), s.falloff * 2), dot(get_bright(sun_color), 0.3333) * get_shine(s, normal, look, to_sun, 0.005))
+			* (1 - sun_shadow[id.xy]) * get_sunshine(p);
+
+	// from all around: to the surface, and from where it mirrors
+	float3 around, mirrored;
 	if (layer & BOUNCE)
 	{
-		// the gloss of a surface is made of the light that comes there, not of a sky that may be behind the wall
-		const float4 bounce	= bounce_in[id.xy];
-		around	= sqrt(bounce.rgb);
-		sheen	= bounce.rgb * bounce.a * (0.04 + 2 * colour.a * colour.a) * (1 - is_mirror);
+		// not from a sky that may be behind the wall
+		around		= bounce_in[id.xy].rgb;
+		mirrored	= around * bounce_in[id.xy].a;
 	}
 	else
-		shine	+= get_small_sky(back) * answer.y * (1 - is_mirror);
-	float3 color	= colour.rgb * sqrt(lit.rgb + get_bright(around)) + max(colour.a, wet * 0.4) * sqrt(lit.a) + colour.a * shine;
-	color			= sqrt(get_bright(color) + sheen);
+	{
+		float3 back	= reflect(look, normal);
+		back.y		= back.y * 2 - 1;	// fake remapping of hmodel.h
+		around		= get_bright(get_small_sky(normal) * hemi + ambient);
+		mirrored	= get_bright(get_small_sky(back)) * hemi;
+	}
+	mirrored		= lerp(mirrored, get_bright(seen.rgb), is_mirror);
+	s.rough			= lerp(s.rough, min(s.rough, 0.1), wet > 0 ? is_mirror : 0);
+	const float3 reflects	= get_reflected(s, dot(-look, normal));
+	const float3 shine		= s.front * lit.rgb / max(dot(lit.rgb, 0.3333), 0.00001) * lit.a * gloss_factor * gloss_factor;
+	float3 color	= sqrt(get_bright(s.color) * (1 - reflects) * (lit.rgb + around) + shine + reflects * mirrored);
 
 	if (puddle > 0)
 	{
 		// the ground is darker under the water
-		color	= lerp(color * lerp(1, 0.6, puddle), seen.rgb, get_reflected(-look.y, FRONT) * puddle);
-	}
-	else if (is_mirror > 0)
-	{
-		// tiles, paint and what is wet are a mirror for who looks along them, and hardly one from the front
-		const float reflects	= get_reflected(dot(-look, normal), surface_in[id.xy].w >= 2 ? FRONT_GLAZED : FRONT);
-		color	= sqrt(lerp(get_bright(color), get_bright(seen.rgb), reflects * reflects * is_mirror));
+		color	= lerp(color * lerp(1, 0.6, puddle), seen.rgb, get_reflected(-look.y) * puddle);
 	}
 
 	// into the fog, and with it into the sky

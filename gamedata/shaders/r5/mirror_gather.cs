@@ -15,7 +15,8 @@ void main(uint3 id : SV_DispatchThreadID)
 	float distance		= 0;
 	if (now.a > 0)
 	{
-		const float3 p		= get_shining(id.xy, size).position;
+		const shining s		= get_shining(id.xy, size);
+		const float3 p		= s.position;
 		distance			= length(p - eye);
 
 		// what the neighbours see: a reflection moves with the eye, the old one may not stand out of it
@@ -43,7 +44,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		const bool seen		= screen.w > 0 && all(place >= 0) && all(place < 1);
 		const float4 before	= seen ? mirror_history[pixel] : 0;
 		if (seen && abs(before.a - expected) < 0.03 + expected * 0.02)
-			result	= lerp(clamp(before.rgb, low, high), now.rgb, NEW);
+			result	= lerp(clamp(before.rgb, low, high), lerp(now.rgb, sum / count, saturate(s.rough * 4)), NEW);	// what is rough blurs it anyway
 		else
 			result	= sum / count;
 	}
