@@ -468,12 +468,14 @@ void CRender::Render		()
       Target->mark_msaa_edges();
    }
 
+#ifndef USE_DXR	// there the rays tell what is wet: mirror_rays.cs
 	//	TODO: DX10: Implement DX10 rain.
 	if (ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF))
 	{
 		PIX_EVENT(DEFER_RAIN);
 		render_rain();
 	}
+#endif
 
 	// Directional light - fucking sun
 	if (bSUN)	

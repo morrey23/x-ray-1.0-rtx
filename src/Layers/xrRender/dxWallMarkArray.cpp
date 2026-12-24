@@ -17,7 +17,11 @@ dxWallMarkArray::~dxWallMarkArray()
 void dxWallMarkArray::AppendMark(LPCSTR s_textures)
 {
 	ref_shader	s;
+#ifdef USE_DXR
+	s.create(strstr(s_textures,"blood") ? "effects\\wallmark_blood" : "effects\\wallmark",s_textures);
+#else
 	s.create("effects\\wallmark",s_textures);
+#endif
 	m_CollideMarks.push_back(s);
 }
 

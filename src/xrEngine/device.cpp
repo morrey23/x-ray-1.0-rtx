@@ -215,7 +215,7 @@ void CRenderDevice::on_idle		()
 		return;
 	}
 
-	const u32	frame_start			= TimerGlobal.GetElapsed_ms();
+	const u32	frame_start			= TimerMM.GetElapsed_ms();
 	if (psDeviceFlags.test(rsStatistic))	g_bEnableStatGather	= TRUE;
 	else									g_bEnableStatGather	= FALSE;
 	if(g_loading_events.size())
@@ -294,8 +294,8 @@ void CRenderDevice::on_idle		()
 		seqFrameMT.Process					(rp_Frame);
 	}
 
-	// what is ready too early waits, and the GPU rests meanwhile
-	const u32	frame_time			= TimerGlobal.GetElapsed_ms() - frame_start;
+	// what is ready too early waits, and the GPU rests meanwhile; TimerGlobal goes by time_factor
+	const u32	frame_time			= TimerMM.GetElapsed_ms() - frame_start;
 	if (ps_fps_limit && frame_time < u32(1000 / ps_fps_limit))
 		Sleep						(1000 / ps_fps_limit - frame_time);
 

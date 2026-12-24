@@ -296,7 +296,8 @@ void	CResourceManager::LS_Load			()
 				value("invdestalpha",			int(D3DBLEND_INVDESTALPHA)),
 				value("destcolor",				int(D3DBLEND_DESTCOLOR)),
 				value("invdestcolor",			int(D3DBLEND_INVDESTCOLOR)),
-				value("srcalphasat",			int(D3DBLEND_SRCALPHASAT))
+				value("srcalphasat",			int(D3DBLEND_SRCALPHASAT)),
+				value("srccolor2",				int(D3DBLEND_SRCCOLOR2))
 			],
 
 		class_<adopt_cmp_func>("cmp_func")

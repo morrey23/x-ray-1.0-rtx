@@ -33,7 +33,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		return;
 	}
 	const float3 normal		= normalize(surface_in[id.xy].xyz);
-	const float4 colour		= albedo[id.xy];
+	float4 colour			= albedo[id.xy];
 	float hemi, material;
 	unpack(position_in[id.xy].w, hemi, material);
 
@@ -46,8 +46,10 @@ void main(uint3 id : SV_DispatchThreadID)
 
 	// what shines in the surface
 	const float4 seen		= mirror_in[id.xy];
-	const float puddle		= saturate(seen.a - 1);	// above 1 it is a puddle, not the surface itself
-	const float is_mirror	= puddle > 0 ? 0 : saturate(seen.a);
+	const float wet			= max(seen.a - 2, 0);
+	const float puddle		= wet > 0 ? 0 : saturate(seen.a - 1);	// above 1 it is a puddle, not the surface itself
+	const float is_mirror	= wet > 0 ? get_film(wet, colour.a) : puddle > 0 ? 0 : seen.a;
+	colour.rgb				*= lerp(1, 0.5, wet);
 	float3 back				= reflect(look, normal);
 	const float half_way	= 0.5 + 0.5 * dot(back, look);
 	const float2 answer		= get_answer(material, hemi, half_way);
@@ -65,7 +67,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	}
 	else
 		shine	+= get_small_sky(back) * answer.y * (1 - is_mirror);
-	float3 color	= colour.rgb * sqrt(lit.rgb + get_bright(around)) + colour.a * (sqrt(lit.a) + shine);
+	float3 color	= colour.rgb * sqrt(lit.rgb + get_bright(around)) + max(colour.a, wet * 0.4) * sqrt(lit.a) + colour.a * shine;
 	color			= sqrt(get_bright(color) + sheen);
 
 	if (puddle > 0)
@@ -75,7 +77,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	}
 	else if (is_mirror > 0)
 	{
-		// tiles, paint and polish are a mirror for who looks along them, and hardly one from the front
+		// tiles, paint and what is wet are a mirror for who looks along them, and hardly one from the front
 		const float reflects	= get_reflected(dot(-look, normal));
 		color	= sqrt(lerp(get_bright(color), get_bright(seen.rgb), reflects * reflects * is_mirror));
 	}

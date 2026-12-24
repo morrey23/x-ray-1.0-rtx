@@ -46,6 +46,7 @@ struct surface
 static const uint	MODEL	= 0x800000;	// InstanceID of a model: nothing is known of its surface
 static const uint	GRASS	= 0x80;		// InstanceMask of the grass
 static const uint	REST	= 0x7f;		// and of all the others
+static const uint	LEVEL	= 0x3f;		// of what stands still
 StructuredBuffer<uint>			uvs			: register(t4);	// two signed shorts
 StructuredBuffer<surface>		surfaces	: register(t5);
 StructuredBuffer<uint>			normals		: register(t6);	// two signed shorts, the octahedron
@@ -173,6 +174,15 @@ bool is_hidden(float3 origin, float3 direction, float length, uint what = REST)
 	while (query.Proceed())
 		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
 			query.CommitNonOpaqueTriangleHit();
+	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
+}
+
+// If a roof keeps the rain off this place. Leaves do not, nor does who stands there; and as it never falls quite straight, the edge is not a line.
+bool is_sheltered(float3 place, float2 slant)
+{
+	RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_CULL_NON_OPAQUE> query;
+	query.TraceRayInline(scene, RAY_FLAG_NONE, LEVEL, get_ray(place, normalize(float3(slant.x, 1, slant.y)), 60));
+	query.Proceed();
 	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
 }
 

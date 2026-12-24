@@ -1,5 +1,6 @@
 // DX12: what is seen in a surface that shines. One ray from every such pixel to where the eye looks after the reflection.
-// The share in alpha: up to 1 of a surface that shines or of water; from 1 to 2 of a puddle, 2 is all puddle.
+// The share in alpha: up to 1 of a surface that shines or of water; from 1 to 2 of a puddle, 2 is all puddle; above 2 how wet a surface is that
+// the rain falls on.
 #include "r5\found.h"
 #include "r5\tone.h"
 
@@ -31,7 +32,18 @@ float get_puddle(shining s)
 	const float slope	= length(float2(heights[1] - heights[0], heights[3] - heights[2])) / (2 * REACH);
 	hollow				+= clamp((heights[0] + heights[1] + heights[2] + heights[3]) * 0.5, -DEEPEST, DEEPEST);
 	const float puddle	= smoothstep(level, level + 0.08, hollow) * saturate((0.25 - slope) * 10);
-	return puddle > 0 && !is_hidden(s.position + float3(0, 0.05, 0), float3(0, 1, 0), 60) ? puddle : 0;
+	return puddle > 0 && !is_sheltered(s.position + float3(0, 0.05, 0), 0) ? puddle : 0;
+}
+
+// How wet a surface is that no puddle stands on: walls less than what lies open to the sky.
+float get_wet(shining s)
+{
+	if (wetness <= 0 || s.gloss < 0 || s.is_water)
+		return 0;
+	const float2 slant	= float2(get_hills(s.position.xz * 2 + s.position.y), get_hills(s.position.zx * 2 + 17)) - 0.5;
+	if (is_sheltered(get_origin(s.position, s.flat) + s.flat * 0.03, slant * 0.2))
+		return 0;
+	return wetness * lerp(0.6, 1, saturate(s.flat.y)) * (0.75 + 0.5 * slant.x);
 }
 
 // Rings from the drops: in every cell one after another, each at a new place.
@@ -115,10 +127,26 @@ void main(uint3 id : SV_DispatchThreadID)
 		s.gloss		= 1;
 		share		= 1 + puddle;
 	}
+	const float wet		= puddle > 0 ? 0 : get_wet(s);
+	const float film	= get_film(wet, s.gloss);
+	if (wet > 0)
+	{
+		// a film of water lies over the grain
+		s.normal	= normalize(lerp(s.flat, s.normal, 0.5));
+		s.gloss		= max(s.gloss, 0.4);
+		share		= 2 + wet;
+	}
 	if (share <= 0 || !((layer & TRACED) || s.is_water))
 		return;
 
 	const float3 look	= normalize(s.position - eye);
+	const float reflects	= get_reflected(dot(-look, s.normal));
+	if (wet > 0 && reflects * reflects * film < 0.05)
+	{
+		// from the front a wet wall shows hardly anything: the light from around it is enough, and spares a ray
+		mirror_out[id.xy]	= float4(sqrt(bounce_in[id.xy].rgb), share);
+		return;
+	}
 	// the duller the surface, the wider the rays spread
 	const float spread	= 0.12 * saturate(1 - s.gloss * 1.5);
 	float3 way			= normalize(reflect(look, s.normal) + (get_way(s.normal) - s.normal) * spread);

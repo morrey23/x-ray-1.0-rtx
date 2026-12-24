@@ -139,6 +139,7 @@ static void SetPlace(D3D12_RAYTRACING_INSTANCE_DESC& instance, const Fmatrix& pl
 }
 
 static const u32		GRASS		= 0x80;		// InstanceMask of the grass, as in rays.h: only some of the rays see it
+static const u32		MODELS		= 0x40;		// and of what moves: it keeps no rain off
 
 static D3D12_RAYTRACING_INSTANCE_DESC GetInstance(ID3D12Resource* structure, const Fmatrix& place)
 {
@@ -979,6 +980,7 @@ void CRayTracer::AddModel(dxRender_Visual* visual, const Fmatrix& transform)
 			return;		// a hidden bone is shrunk to a point
 		m_instances.push_back	(GetInstance(model.structure.Get(), place));
 		m_instances.back().InstanceID	= MODEL + m_rigid_albedos.size();
+		m_instances.back().InstanceMask	= MODELS;
 		m_rigid_albedos.push_back	(m_albedos[GetColor(visual, HW12.GetTemporary())]);
 	} else {
 		const SBentModel	bent	= { &model, m_bones.size() , m_bent_count };
@@ -1206,6 +1208,7 @@ bool CRayTracer::BuildModels()
 			return		false;
 		m_instances.push_back	(GetInstance(m_bent_structure.resource.Get(), Fidentity));
 		m_instances.back().InstanceID	= MODEL + m_rigid_albedos.size();
+		m_instances.back().InstanceMask	= MODELS;
 	}
 
 	for (u32 i = 0; i < m_swaying.size(); ++i) {

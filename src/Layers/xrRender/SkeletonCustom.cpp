@@ -619,11 +619,16 @@ void CKinematics::AddWallmark(const Fmatrix* parent_xform, const Fvector3& start
 		}
 	}
 
+	// a body keeps the last of them, all are skinned anew in every frame
+	const u32				MAX_WALLMARKS	= 40;
+	if (wallmarks.size()>=MAX_WALLMARKS)
+		wallmarks.erase		(wallmarks.begin());
+
 	// ok. allocate wallmark
 	intrusive_ptr<CSkeletonWallmark>		wm = xr_new<CSkeletonWallmark>(this,parent_xform,shader,cp,Device.fTimeGlobal);
 	wm->m_LocalBounds.set		(cp,size*2.f);
 	wm->XFORM()->transform_tiny	(wm->m_Bounds.P,cp);
-	wm->m_Bounds.R				= wm->m_Bounds.R; 
+	wm->m_Bounds.R				= wm->m_LocalBounds.R; 
 
 	Fvector tmp; tmp.invert		(D);
 	normal.add(tmp).normalize	();
@@ -644,7 +649,7 @@ void CKinematics::AddWallmark(const Fmatrix* parent_xform, const Fvector3& start
 	wallmarks.push_back		(wm);
 }
 
-static const float LIFE_TIME=30.f;
+static const float LIFE_TIME=600.f;	// a body lies longer than the half a minute that they had
 struct zero_wm_pred : public std::unary_function<intrusive_ptr<CSkeletonWallmark>, bool>
 {
 	bool operator()(const intrusive_ptr<CSkeletonWallmark> x){ return x==0; }
@@ -665,6 +670,7 @@ void CKinematics::CalculateWallmarks()
 					::RImplementation.add_SkeletonWallmark	(wm);
 			}else{
 				// remove wallmark				
+				wm									= 0;
 				need_remove							= true;
 			}
 		}
@@ -689,19 +695,11 @@ void CKinematics::RenderWallmark(intrusive_ptr<CSkeletonWallmark> wm, FVF::LIT* 
 		CSkeletonWallmark::WMFace F = wm->m_Faces[f_idx];
 		float w	= (Device.fTimeGlobal-wm->TimeStart())/LIFE_TIME;
 		for (u32 k=0; k<3; k++){
-			Fvector P;
-			if (F.bone_id[k][0]==F.bone_id[k][1]){
-				// 1-link
-				Fmatrix& xform0			= LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform; 
-				xform0.transform_tiny	(P,F.vert[k]);
-			}else{
-				// 2-link
-				Fvector P0,P1;
-				Fmatrix& xform0			= LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform; 
-				Fmatrix& xform1			= LL_GetBoneInstance(F.bone_id[k][1]).mRenderTransform; 
-				xform0.transform_tiny	(P0,F.vert[k]);
-				xform1.transform_tiny	(P1,F.vert[k]);
-				P.lerp					(P0,P1,F.weight[k]);
+			Fvector P			= {0,0,0};
+			for (u32 bone=0; bone<4 && F.weight[k][bone]>0.f; bone++){
+				Fvector P0;
+				LL_GetBoneInstance(F.bone_id[k][bone]).mRenderTransform.transform_tiny(P0,F.vert[k]);
+				P.mad				(P0,F.weight[k][bone]);
 			}
 			wm->XFORM()->transform_tiny	(V->p,P);
 			V->t.set					(F.uv[k]);

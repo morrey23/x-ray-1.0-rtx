@@ -172,6 +172,12 @@ void ScreenshotTarget(LPCSTR args)
 	_RELEASE			(surface);
 	if (SUCCEEDED(hr) && layer >= captured.GetMetadata().arraySize)
 		hr				= E_INVALIDARG;
+	if (SUCCEEDED(hr) && DirectX::IsCompressed(captured.GetMetadata().format))		// a texture of the game
+	{
+		DirectX::ScratchImage	plain;
+		hr				= DirectX::Decompress(captured.GetImages(), captured.GetImageCount(), captured.GetMetadata(), DXGI_FORMAT_UNKNOWN, plain);
+		captured		= std::move(plain);
+	}
 	if (SUCCEEDED(hr))
 		hr				= captured.GetMetadata().format == DXGI_FORMAT_R32G32B32A32_FLOAT
 			? image.InitializeFromImage(*captured.GetImage(0,layer,0))

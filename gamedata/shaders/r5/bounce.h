@@ -77,7 +77,7 @@ Texture2D<float4>		water				: register(t14);	// its normal with the waves; dista
 Texture2D<float4>		air					: register(t15);	// the light in it, one pixel for AIR by AIR of the frame; how far the eye looks through it
 Texture2D<float4>		air_history			: register(t16);	// the same of the last frames
 Texture2D<float4>		bounce_in			: register(t17);	// bounce_out when it is finished
-Texture2D<float4>		mirror_in			: register(t18);	// mirror_finished_out; alpha tells how much of it to take, above 1 it is a puddle
+Texture2D<float4>		mirror_in			: register(t18);	// mirror_finished_out; alpha tells how much of it to take: mirror_rays.cs
 Texture2D<float4>		albedo				: register(t19);	// of every pixel, and its gloss
 Texture2D<float4>		position_in			: register(t20);	// in w the baked light of the sky and the material
 Texture2D<float4>		light_in			: register(t21);	// what shines by itself, and what DX11 lights if the rays do not; in w what of it shines

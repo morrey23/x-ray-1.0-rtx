@@ -460,74 +460,73 @@ BOOL CSkeletonX::_PickBoneSoft2W	(Fvector& normal, float& dist, const Fvector& S
 }
 */
 // Fill Vertices
-void CSkeletonX::_FillVerticesSoft1W(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size, u16* indices, CBoneData::FacesVec& faces)
+static void get_bones(const vertBoned1W& v, u16 (&bone_id)[4], float (&weight)[4])
 {
-	VERIFY				(*Vertices1W);
-	for (CBoneData::FacesVecIt it=faces.begin(); it!=faces.end(); it++){
+	bone_id[0]				= u16(v.matrix);
+	weight[0]				= 1.f;
+}
+static void get_bones(const vertBoned2W& v, u16 (&bone_id)[4], float (&weight)[4])
+{
+	bone_id[0]				= v.matrix0;
+	bone_id[1]				= v.matrix1;
+	weight[0]				= 1.f-v.w;
+	weight[1]				= v.w;
+}
+static void get_bones(const vertBoned3W& v, u16 (&bone_id)[4], float (&weight)[4])
+{
+	for (u32 i=0; i<3; i++)	bone_id[i]	= v.m[i];
+	weight[0]				= v.w[0];
+	weight[1]				= v.w[1];
+	weight[2]				= 1.f-v.w[0]-v.w[1];
+}
+static void get_bones(const vertBoned4W& v, u16 (&bone_id)[4], float (&weight)[4])
+{
+	for (u32 i=0; i<4; i++)	bone_id[i]	= v.m[i];
+	for (u32 i=0; i<3; i++)	weight[i]	= v.w[i];
+	weight[3]				= 1.f-v.w[0]-v.w[1]-v.w[2];
+}
+
+template <typename vertex_type>
+static void fill_vertices(const vertex_type* vertices, CKinematics* Parent, const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size, const u16* indices, const CBoneData::FacesVec& faces)
+{
+	for (u32 face=0; face<faces.size(); face++){
 		Fvector			p[3];
-		u32 idx			= (*it)*3;
-		CSkeletonWallmark::WMFace F;
+		const u16*		corner	= indices+u32(faces[face])*3;
+		CSkeletonWallmark::WMFace F = {};
 		for (u32 k=0; k<3; k++){
-			vertBoned1W& vert		= Vertices1W[indices[idx+k]];
-			F.bone_id[k][0]			= (u16)vert.matrix;
-			F.bone_id[k][1]			= F.bone_id[k][0];
-			F.weight[k]				= 0.f;
-			const Fmatrix& xform	= Parent->LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform; 
+			const vertex_type& vert	= vertices[corner[k]];
 			F.vert[k].set			(vert.P);
-			xform.transform_tiny	(p[k],F.vert[k]);
+			get_bones				(vert,F.bone_id[k],F.weight[k]);
+			get_pos_bones			(vert,p[k],Parent);
+			// the heavy ones first: RenderWallmark stops at the first that has no weight
+			for (u32 i=1; i<4; i++)
+				for (u32 j=i; j>0 && F.weight[k][j]>F.weight[k][j-1]; j--){
+					std::swap		(F.weight[k][j],F.weight[k][j-1]);
+					std::swap		(F.bone_id[k][j],F.bone_id[k][j-1]);
+				}
 		}
 		Fvector test_normal;
 		test_normal.mknormal	(p[0],p[1],p[2]);
-		float cosa				= test_normal.dotproduct(normal);
-		if (cosa<EPS)			continue;
-		if (CDB::TestSphereTri(wm.ContactPoint(),size,p))
-		{
+		if (test_normal.dotproduct(normal)<EPS || !CDB::TestSphereTri(wm.ContactPoint(),size,p))
+			continue;
+		for (u32 k=0; k<3; k++){
 			Fvector				UV;
-			for (u32 k=0; k<3; k++){
-				Fvector2& uv	= F.uv[k];
-				view.transform_tiny(UV,p[k]);
-				uv.x			= (1+UV.x)*.5f;
-				uv.y			= (1-UV.y)*.5f;
-			}
-			wm.m_Faces.push_back(F);
+			view.transform_tiny	(UV,p[k]);
+			F.uv[k].set			((1+UV.x)*.5f,(1-UV.y)*.5f);
 		}
+		wm.m_Faces.push_back	(F);
 	}
 }
-void CSkeletonX::_FillVerticesSoft2W(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size, u16* indices, CBoneData::FacesVec& faces)
+
+void CSkeletonX::_FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size, u16 bone_id, u32 iBase)
 {
-	VERIFY				(*Vertices2W);
-	for (CBoneData::FacesVecIt it=faces.begin(); it!=faces.end(); it++){
-		Fvector			p[3];
-		u32 idx			= (*it)*3;
-		CSkeletonWallmark::WMFace F;
-		for (u32 k=0; k<3; k++){
-			Fvector		P0,P1;
-			vertBoned2W& vert		= Vertices2W[indices[idx+k]];
-			F.bone_id[k][0]			= vert.matrix0;
-			F.bone_id[k][1]			= vert.matrix1;
-			F.weight[k]				= vert.w;
-			Fmatrix& xform0			= Parent->LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform; 
-			Fmatrix& xform1			= Parent->LL_GetBoneInstance(F.bone_id[k][1]).mRenderTransform; 
-			F.vert[k].set			(vert.P);		
-			xform0.transform_tiny	(P0,F.vert[k]);
-			xform1.transform_tiny	(P1,F.vert[k]);
-			p[k].lerp				(P0,P1,F.weight[k]);
-		}
-		Fvector test_normal;
-		test_normal.mknormal	(p[0],p[1],p[2]);
-		float cosa				= test_normal.dotproduct(normal);
-		if (cosa<EPS)			continue;
-		if (CDB::TestSphereTri(wm.ContactPoint(),size,p)){
-			Fvector				UV;
-			for (u32 k=0; k<3; k++){
-				Fvector2& uv	= F.uv[k];
-				view.transform_tiny(UV,p[k]);
-				uv.x			= (1+UV.x)*.5f;
-				uv.y			= (1-UV.y)*.5f;
-			}
-			wm.m_Faces.push_back(F);
-		}
-	}
+	VERIFY					(Parent&&(ChildIDX!=u16(-1)));
+	const CBoneData::FacesVec&	faces	= Parent->LL_GetData(bone_id).child_faces[ChildIDX];
+	const u16*				indices	= *m_Indices+iBase;
+	if		(*Vertices1W)	fill_vertices(*Vertices1W,Parent,view,wm,normal,size,indices,faces);
+	else if	(*Vertices2W)	fill_vertices(*Vertices2W,Parent,view,wm,normal,size,indices,faces);
+	else if	(*Vertices3W)	fill_vertices(*Vertices3W,Parent,view,wm,normal,size,indices,faces);
+	else if	(*Vertices4W)	fill_vertices(*Vertices4W,Parent,view,wm,normal,size,indices,faces);
 }
 
 void CSkeletonX::_DuplicateIndices(const char* N, IReader *data)
