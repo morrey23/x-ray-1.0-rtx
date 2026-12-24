@@ -9,7 +9,7 @@ struct lamp	// CRayTracer::SLamp
 	float	cone;	// cosine of the angle around the axis, -1 for all sides
 	float3	axis;
 	float	core;		// and this is as far as the game wants it to shine
-	float3	right;
+	float3	right;		// without a pattern it holds the radius of the lamp in x
 	uint	pattern;	// of its beam, among colors; NO_PATTERN if it is even
 };
 static const uint	MAX_LAMPS	= 128;

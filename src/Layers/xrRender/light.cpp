@@ -129,8 +129,7 @@ void	light::set_range		(float R)			{
 	if (fsimilar(core,R,eps))	return	;
 	core						= R		;
 #ifdef USE_DXR
-	// the lamps of the game end after a few metres, for the shadow maps; with the rays they fade out as real ones do
-	R							*= 1.f + 2.4f*expf(-R/14.f);
+	R							= GetReach(R);
 #endif
 	range						= R		;
 	spatial_move				();

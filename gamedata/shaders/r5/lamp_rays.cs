@@ -30,6 +30,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	float4 all		= 0;	// the light, and what of it shines
 	float3 chosen	= 0;
 	float3 place	= 0;
+	float radius	= 0;
 	float its		= 0;
 	float sum		= 0;
 	for (uint i = 0; i < lamp_count; ++i)
@@ -53,6 +54,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		{
 			chosen	= light.rgb;
 			place	= lamps[i].position;
+			radius	= lamps[i].pattern == NO_PATTERN ? lamps[i].right.x : source_size;
 			its		= weight;
 			random	/= share;
 		}
@@ -64,7 +66,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		return;
 
 	const float3 around	= get_way(normalize(p - place));		// on the side of the lamp that looks here
-	const float3 to		= place + around * source_size - p;
+	const float3 to		= place + around * radius - p;
 	const float far		= length(to);
 	const bool hidden	= far > HOUSING && is_hidden(get_origin(p, flat), to / far, far - HOUSING);
 	lamp_share_out[id.xy]	= hidden ? 0 : float4(min(chosen / max(all.rgb, 0.00001) * sum / its, 4), 1);

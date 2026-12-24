@@ -4,6 +4,8 @@
 #include "../xrRender/FProgressive.h"
 #include "../xrRender/FTreeVisual.h"
 #include "../xrRender/SkeletonX.h"
+#include "../xrRender/ParticleEffect.h"
+#include "../xrRender/ParticleGroup.h"
 #include "../../xrEngine/rain.h"
 #include "../../xrEngine/wind.h"
 
@@ -933,6 +935,59 @@ void CRayTracer::ReleaseModels()
 	m_history_eye		= Device.vCameraPosition;
 }
 
+// The particles that add their colour to what is behind them give light; smoke and dust only cover it.
+void CRayTracer::AddGlow(dxRender_Visual* visual)
+{
+	xr_vector<dxRender_Visual*>	effects;
+	if (visual->Type == MT_PARTICLE_GROUP) {
+		PS::CParticleGroup&	group	= *(PS::CParticleGroup*)visual;
+		for (u32 i = 0; i < group.items.size(); ++i)
+			group.items[i].GetVisuals	(effects);
+	} else
+		effects.push_back	(visual);
+
+	Fvector				light		= { 0.f, 0.f, 0.f }, centre = { 0.f, 0.f, 0.f };
+	float				area		= 0.f, sum = 0.f;
+	for (u32 i = 0; i < effects.size(); ++i) {
+		PS::CParticleEffect*	effect	= (PS::CParticleEffect*)effects[i];
+		const PS::CPEDef*	about	= effect ? effect->GetDefinition() : NULL;
+		if (!about || !about->m_ShaderName.size() || !strstr(*about->m_ShaderName, "add"))
+			continue;
+		const Fvector	picture		= m_albedos[LoadColor(about->m_TextureName, HW12.GetTemporary())];
+		PAPI::Particle*	particles	= NULL;
+		u32				count		= 0;
+		PAPI::ParticleManager()->GetParticles	(effect->GetHandleEffect(), particles, count);
+		for (u32 k = 0; k < count; ++k) {
+			const PAPI::Particle&	it	= particles[k];
+			const float	size		= _abs(it.size.x * it.size.y) * color_get_A(it.color) / 255.f;
+			Fvector		place		= Fvector().set(it.pos.x, it.pos.y, it.pos.z);
+			if (effect->m_RT_Flags.is(PS::CParticleEffect::flRT_XFORM))
+				effect->m_XFORM.transform_tiny	(place);
+			light.add	(Fvector().set(color_get_R(it.color) * picture.x, color_get_G(it.color) * picture.y, color_get_B(it.color) * picture.z).mul(size / 255.f));
+			centre.mad	(place, size);
+			sum			+= size;
+			area		= _max(area, _abs(it.size.x * it.size.y));
+		}
+	}
+	const float			bright		= _max(light.x, _max(light.y, light.z));
+	if (bright < 0.05f || sum < EPS)
+		return;
+	centre.div			(sum);
+	centre.y			+= 0.25f;		// what creeps over the ground must not light it from below
+	const lamps&		around		= GetLampsAround();
+	for (u32 i = 0; i < around.size(); ++i)
+		if (around[i].second->position.distance_to(centre) < 1.5f && !IsFill(*around[i].second))
+			return;							// a fire of the game that has its lamp already
+
+	SGlow				glow;
+	glow.name			= effects.empty() ? shared_str() : ((PS::CParticleEffect*)effects.front())->Name();
+	glow.position		= centre;
+	glow.color.set		(light).mul(_min(1.f, 0.5f * _sqrt(bright)) / bright);
+	glow.core			= clampr(1.f + _sqrt(bright), 1.f, 6.f);
+	glow.radius			= clampr(0.3f * _sqrt(area), 0.05f, 0.6f);
+	m_glows.push_back	(glow);
+}
+
 // Every object whose shadow may reach the picture: the sun, if there is one, throws it there, or a lamp in the picture shines on it.
 void CRayTracer::CollectModels(const Fvector* sun_direction)
 {
@@ -944,11 +999,19 @@ void CRayTracer::CollectModels(const Fvector* sun_direction)
 	m_collecting		= true;
 	RImplementation.set_Object	(NULL);
 	g_SpatialSpace->q_sphere	(m_objects, 0, STYPE_RENDERABLE, Device.vCameraPosition, distance);
+	m_glows.clear		();
 	for (u32 i = 0; i < m_objects.size(); ++i) {
 		ISpatial&		object		= *m_objects[i];
 		const Fsphere&	sphere		= object.spatial.sphere;
 		if (!object.spatial.sector)
 			continue;
+
+		IRenderable*	shown		= object.dcast_Renderable();
+		dxRender_Visual*	visual	= shown ? (dxRender_Visual*)shown->renderable.visual : NULL;
+		if (visual && (visual->Type == MT_PARTICLE_GROUP || visual->Type == MT_PARTICLE_EFFECT)) {
+			AddGlow		(visual);
+			continue;
+		}
 
 		bool			needed		= sun_direction != NULL;
 		if (needed) {
@@ -1365,6 +1428,7 @@ void CRayTracer::GetLamps(SBounce& bounce)
 		bounce.lamps[i].axis.set	(lamp.direction).normalize();
 		bounce.lamps[i].cone		= -2.f;
 		bounce.lamps[i].pattern		= u32(-1);
+		bounce.lamps[i].right.set	(ps_r5_light_size, 0.f, 0.f);		// without a pattern it holds the radius
 		if (!round) {
 			// the cone goes round the corners of the square that carries the pattern: compute_xf_spot
 			const float	half		= _min(lamp.cone * 0.5f + deg2rad(2.5f), deg2rad(80.f));
@@ -1376,6 +1440,17 @@ void CRayTracer::GetLamps(SBounce& bounce)
 			bounce.lamps[i].right.crossproduct	(up, bounce.lamps[i].axis).normalize();
 			bounce.lamps[i].pattern	= LoadColor(lamp.pattern, HW12.GetTemporary());
 		}
+	}
+	for (u32 i = 0; i < m_glows.size() && bounce.lamp_count < MAX_LAMPS; ++i) {
+		SBounce::SLamp&	lamp		= bounce.lamps[bounce.lamp_count++];
+		lamp.position	= m_glows[i].position;
+		lamp.color		= m_glows[i].color;
+		lamp.core		= m_glows[i].core;
+		lamp.range		= light::GetReach(lamp.core);
+		lamp.cone		= -2.f;
+		lamp.axis.set	(0.f, 1.f, 0.f);
+		lamp.right.set	(m_glows[i].radius, 0.f, 0.f);
+		lamp.pattern	= u32(-1);
 	}
 }
 

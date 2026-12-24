@@ -331,6 +331,9 @@ public:
 			Msg("- lamp %.1f m away: %s%s%s%s at %.1f,%.1f,%.1f range %.1f to %.1f cone %.0f color %.2f %.2f %.2f", L.position.distance_to(Device.vCameraPosition), L.flags.type == IRender_Light::POINT ? "point" : "spot",
 				L.flags.bStatic ? " static" : "", L.flags.bShadow ? " shadow" : "", RImplementation.Rays.IsFill(L) ? " fill" : "", VPUSH(L.position), L.core, L.range, rad2deg(L.cone), L.color.r, L.color.g, L.color.b);
 		}
+		const xr_vector<CRayTracer::SGlow>&	glows	= RImplementation.Rays.GetGlows();
+		for (u32 i = 0; i < glows.size(); ++i)
+			Msg("- glow %.1f m away: %s at %.1f,%.1f,%.1f range %.1f color %.2f %.2f %.2f", glows[i].position.distance_to(Device.vCameraPosition), glows[i].name.size() ? *glows[i].name : "", VPUSH(glows[i].position), glows[i].core, VPUSH(glows[i].color));
 	}
 };
 #endif

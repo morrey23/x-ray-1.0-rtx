@@ -68,6 +68,16 @@ public:
 	const lamps&			GetLampsAround		();
 	// One without a shadow that stands for light thrown back from the walls: it is weak, or hangs beside a real one.
 	bool					IsFill				(const light& lamp);
+	// What burns or glows without being a lamp: a fire, an anomaly. Its light is made of its particles as they are now.
+	struct SGlow
+	{
+		shared_str				name;
+		Fvector					position;
+		Fvector					color;
+		float					core;		// as light::core
+		float					radius;		// of what glows
+	};
+	const xr_vector<SGlow>&	GetGlows			() const	{ return m_glows; }
 
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
@@ -157,6 +167,7 @@ private:
 	bool					BuildMeshes			(const D3D12_RAYTRACING_GEOMETRY_DESC* meshes, u32 count, resources& temporary, ComPtr<ID3D12Resource>& structure);
 	bool					BuildModels			();
 	void					CollectModels		(const Fvector* sun_direction);
+	void					AddGlow				(dxRender_Visual* visual);
 	bool					BeginPass			(const Fvector* sun_direction);
 	void					EndPass				();
 	void					FillRays			(SRays& rays) const;
@@ -184,6 +195,7 @@ private:
 	u32									m_lit_frame;		// Device.dwFrame that the lamps were done in
 	u32									m_bounce_frame;		// Device.dwFrame that the constants were filled for
 	lamps								m_lamps;
+	xr_vector<SGlow>					m_glows;
 	u32									m_lamps_frame;		// Device.dwFrame that they were found in
 	u32									m_history_frame;	// Device.dwFrame of the last one
 	Fmatrix								m_history_view;		// Device.mFullTransform of that frame

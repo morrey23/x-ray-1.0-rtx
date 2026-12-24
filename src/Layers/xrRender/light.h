@@ -113,6 +113,10 @@ public:
 	virtual void	set_rotation			(const Fvector& D, const Fvector& R);
 	virtual void	set_cone				(float angle);
 	virtual void	set_range				(float R);
+#ifdef USE_DXR
+	// The lamps of the game end after a few metres, for the shadow maps; with the rays they fade out as real ones do.
+	static float	GetReach				(float core)					{ return core*(1.f + 2.4f*expf(-core/14.f));	}
+#endif
 	virtual void	set_virtual_size		(float R)						{};
 	virtual void	set_color				(const Fcolor& C)				{ set_color(C.r,C.g,C.b);	}
 	virtual void	set_color				(float r, float g, float b);
