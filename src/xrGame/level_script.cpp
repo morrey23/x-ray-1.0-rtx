@@ -525,6 +525,26 @@ void g_change_community_goodwill(LPCSTR _community, int _entity_id, int val)
 	RELATION_REGISTRY().ChangeCommunityGoodwill(c.index(), u16(_entity_id), val);
 }
 
+int g_get_community_relation( LPCSTR comm_from, LPCSTR comm_to )
+{
+	CHARACTER_COMMUNITY	community_from;
+	community_from.set( comm_from );
+	CHARACTER_COMMUNITY	community_to;
+	community_to.set( comm_to );
+
+	return RELATION_REGISTRY().GetCommunityRelation( community_from.index(), community_to.index() );
+}
+
+void g_set_community_relation( LPCSTR comm_from, LPCSTR comm_to, int value )
+{
+	CHARACTER_COMMUNITY	community_from;
+	community_from.set( comm_from );
+	CHARACTER_COMMUNITY	community_to;
+	community_to.set( comm_to );
+
+	RELATION_REGISTRY().SetCommunityRelation( community_from.index(), community_to.index(), value );
+}
+
 u32 vertex_id(Fvector position)
 {
 	return	(ai().level_graph().vertex_id(position));
@@ -650,6 +670,9 @@ void CLevel::script_register(lua_State *L)
 	[
 		def("community_goodwill",				&g_community_goodwill),
 		def("set_community_goodwill",			&g_set_community_goodwill),
-		def("change_community_goodwill",		&g_change_community_goodwill)
+		def("change_community_goodwill",		&g_change_community_goodwill),
+
+		def("community_relation",				&g_get_community_relation),
+		def("set_community_relation",			&g_set_community_relation)
 	];
 }
