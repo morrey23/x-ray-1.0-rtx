@@ -1562,13 +1562,15 @@ void CRayTracer::RenderBounce()
 		u32						step;
 		u32						count;
 		D3D12_RESOURCE_BARRIER	barriers[4];
-	}					steps[7]	= {
+	}					steps[9]	= {
 		{ PASS_BOUNCE,				0, 1, { CHW12::GetTransition(a, read, write) } },
 		{ PASS_BOUNCE_GATHER,		0, 4, { CHW12::GetTransition(a, write, read), CHW12::GetTransition(b, read, write), CHW12::GetTransition(m_history[now].Get(), read, write), CHW12::GetTransition(m_history_distance[now].Get(), read, write) } },
 		{ PASS_BOUNCE_FILTER,		0, 4, { CHW12::GetTransition(b, write, read), CHW12::GetTransition(a, read, write), CHW12::GetTransition(m_history[now].Get(), write, read), CHW12::GetTransition(m_history_distance[now].Get(), write, read) } },
 		{ PASS_BOUNCE_FILTER_BACK,	1, 2, { CHW12::GetTransition(a, write, read), CHW12::GetTransition(b, read, write) } },
 		{ PASS_BOUNCE_FILTER,		2, 2, { CHW12::GetTransition(b, write, read), CHW12::GetTransition(a, read, write) } },
 		{ PASS_BOUNCE_FILTER_BACK,	3, 2, { CHW12::GetTransition(a, write, read), CHW12::GetTransition(b, read, write) } },
+		{ PASS_BOUNCE_FILTER,		4, 2, { CHW12::GetTransition(b, write, read), CHW12::GetTransition(a, read, write) } },
+		{ PASS_BOUNCE_FILTER_BACK,	5, 2, { CHW12::GetTransition(a, write, read), CHW12::GetTransition(b, read, write) } },
 		{ PASS_BOUNCE_SPREAD,		0, 2, { CHW12::GetTransition(b, write, read), CHW12::GetTransition(m_bounce.Get(), read, write) } },
 	};
 	SRays				rays;
@@ -1576,7 +1578,7 @@ void CRayTracer::RenderBounce()
 	rays.extent[0]		= m_width / 2;
 	rays.extent[1]		= m_height / 2;
 	HW12.BeginTime		(CHW12::TIME_BOUNCE);
-	for (u32 i = 0; i < 7; ++i) {
+	for (u32 i = 0; i < 9; ++i) {
 		const u32		part		= steps[i].pass == PASS_BOUNCE_SPREAD ? 1 : 2;
 		rays.layer		= steps[i].step;
 		HW12.pList->SetComputeRoot32BitConstants	(0, sizeof(rays) / 4, &rays, 0);
@@ -1673,7 +1675,7 @@ bool CRayTracer::Combine()
 	};
 	SRays				rays;
 	FillRays			(rays);
-	rays.layer			= (m_lit_frame == Device.dwFrame ? 1 : 0) | (m_sun_frame == Device.dwFrame ? 2 : 0);	// LAMPS and SUN of combine.cs
+	rays.layer			= (m_lit_frame == Device.dwFrame ? 1 : 0) | (m_sun_frame == Device.dwFrame ? 2 : 0) | (m_history_frame == Device.dwFrame ? 4 : 0);	// LAMPS, SUN and BOUNCE of combine.cs
 	HW12.BeginTime		(CHW12::TIME_COMBINE);
 	HW12.pList->SetComputeRoot32BitConstants	(0, sizeof(rays) / 4, &rays, 0);
 	HW12.pList->ResourceBarrier	(7, before);

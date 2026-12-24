@@ -1,7 +1,9 @@
 // DX12: adds what the rays found in this frame to what they found before at the same place in the world.
 #include "r5\bounce.h"
 
-static const float	FRAMES	= 24;	// of memory
+static const float	FRAMES		= 24;	// of memory
+static const float	FRAMES_DARK	= 96;	// in a dark place: only a few rays find the light that comes there
+static const float	DARK		= 0.01;
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
@@ -44,7 +46,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		if (weight > 0)
 		{
 			before			/= weight;
-			const float count	= min(before.a + 1, FRAMES);
+			const float count	= min(before.a + 1, lerp(FRAMES_DARK, FRAMES, saturate(dot(before.rgb, 0.3333) / DARK)));
 			result			= turn ? float4(lerp(before.rgb, result.rgb, 1 / count), count) : before;
 		}
 	}

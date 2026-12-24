@@ -73,9 +73,11 @@ float3 get_position(int2 pixel, float2 size)
 // Along the surface: of the two neighbours the nearer one, it lies on the same surface.
 float3 get_slope(float3 p, int2 pixel, int2 step, float2 size)
 {
-	float3 a	= get_position(pixel + step, size) - p;
-	float3 b	= p - get_position(pixel - step, size);
-	return (any(a) && dot(a, a) < dot(b, b)) || !any(b) ? a : b;
+	const float3 a	= get_position(pixel + step, size) - p;
+	const float3 b	= p - get_position(pixel - step, size);
+	if (any(pixel < step))	// at the edge of the frame there is only one
+		return a;
+	return any(pixel + step >= int2(size)) || dot(b, b) < dot(a, a) ? b : a;
 }
 
 // Of the surface itself, not of its bump map; towards the eye.

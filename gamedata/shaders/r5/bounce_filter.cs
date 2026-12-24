@@ -1,4 +1,5 @@
-// DX12: spreads the light over the surface. Several passes, each with steps twice as wide (layer), from b to a and back (BACK).
+// DX12: spreads the light over the surface. Several passes, each with steps twice as wide (layer), from b to a and back (BACK). The last
+// two only where it is dark: there the few rays that found something leave spots.
 #include "r5\bounce.h"
 
 #ifdef BACK
@@ -9,6 +10,9 @@
 #	define output	bounce_a_out
 #endif
 
+static const uint	WIDE	= 4;	// the first of the last two
+static const float	DARK	= 0.01;
+
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID)
@@ -18,7 +22,8 @@ void main(uint3 id : SV_DispatchThreadID)
 	const int2 pixel	= get_pixel(id.xy);
 	const float4 centre	= input[id.xy];
 	output[id.xy]		= centre;
-	if (depth[pixel] >= 1)
+	const float much	= layer < WIDE ? 1 : saturate(2 - dot(centre.rgb, 0.3333) / DARK);
+	if (depth[pixel] >= 1 || much <= 0)
 		return;
 
 	static const float	KERNEL[3]	= { 0.375, 0.25, 0.0625 };
@@ -42,5 +47,5 @@ void main(uint3 id : SV_DispatchThreadID)
 			sum		+= input[other].rgb * w;
 			weight	+= w;
 		}
-	output[id.xy]	= float4(sum / weight, centre.a);
+	output[id.xy]	= float4(lerp(centre.rgb, sum / weight, much), centre.a);
 }

@@ -7,6 +7,7 @@ static const float	HDR		= 9;			// def_hdr in common_defines.h
 static const float	WHITE	= 1.7 * 1.7;	// fWhiteIntensitySQR of tonemap() in common_functions.h
 static const uint	LAMPS	= 1;			// in layer: the rays have done them, CRayTracer::Combine
 static const uint	SUN		= 2;
+static const uint	BOUNCE	= 4;
 
 float3 get_small_sky(float3 way)
 {
@@ -47,12 +48,11 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 sky_light	= get_small_sky(normal) * answer.x + ambient;
 	float3 around			= sky_light;
 	float3 shine			= lerp(get_small_sky(back) * answer.y, seen.rgb * get_answer(material, max(hemi, 0.8), half_way).y, is_mirror);
-	const float4 found		= bounce_in[id.xy];
-	if (found.a > 0)
+	if (layer & BOUNCE)
 	{
+		around	= sqrt(bounce_in[id.xy].rgb);
 		// the gloss of a surface is made of the light that comes there, not of a sky that may be behind the wall
-		shine	*= lerp(saturate(dot(sqrt(found.rgb), 1) / max(dot(sky_light, 1), 0.001)), 1, is_mirror);
-		around	= sqrt(found.rgb);
+		shine	*= lerp(saturate(dot(around, 1) / max(dot(sky_light, 1), 0.001)), 1, is_mirror);
 	}
 	float3 color	= colour.rgb * sqrt(lit.rgb + get_bright(around)) + colour.a * (sqrt(lit.a) + shine);
 
