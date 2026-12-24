@@ -4,6 +4,7 @@
 
 static const float	REACH		= 0.8;	// metres, what is farther the light from around knows of already
 static const uint	NEAR_RAYS	= 1;		// the smoothing of the frame gathers sixteen of them
+static const float	HUD			= 0.02;	// the weapon in the hands lies before this depth, and no other frames help it: post_smooth.cs
 
 // How much more or less comes to the bumps than to the flat surface that the light was gathered for. The mean way of light that comes from
 // all sides alike is two thirds long and stands upright; the longer it is, the more the light comes from one side.
@@ -81,7 +82,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float4 surface	= surface_in[id.xy];
 		const float3 bumps	= normalize(surface.xyz);
 		sheen	= get_sheen(ways, bumps, normalize(p - eye), surface.w % 2);
-		sum		*= get_relief(ways, normal, bumps) * get_open(p, normal, bumps);
+		sum		*= get_relief(ways, normal, bumps) * (depth[id.xy] < HUD ? 1 : get_open(p, normal, bumps));
 	}
 	bounce_out[id.xy]	= float4(sum, sheen);
 }
