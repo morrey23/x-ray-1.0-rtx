@@ -18,6 +18,7 @@
 #include "script_engine.h"
 #include "patrol_path_storage.h"
 #include "alife_simulator.h"
+#include "moving_objects.h"
 
 ENGINE_API	bool g_dedicated_server;
 
@@ -36,6 +37,7 @@ CAI_Space::CAI_Space				()
 	m_alife_simulator		= 0;
 	m_patrol_path_storage	= 0;
 	m_script_engine			= 0;
+	m_moving_objects		= 0;
 }
 
 void CAI_Space::init				()
@@ -63,6 +65,9 @@ void CAI_Space::init				()
 	VERIFY					(!m_patrol_path_storage);
 	m_patrol_path_storage	= xr_new<CPatrolPathStorage>();
 
+	VERIFY					(!m_moving_objects);
+	m_moving_objects		= xr_new< ::moving_objects>();
+
 	VERIFY					(!m_script_engine);
 	m_script_engine			= xr_new<CScriptEngine>();
 	script_engine().init	();
@@ -75,6 +80,7 @@ CAI_Space::~CAI_Space				()
 {
 	unload					();
 	
+	xr_delete				(m_moving_objects);
 	xr_delete				(m_patrol_path_storage);
 	xr_delete				(m_ef_storage);
 
@@ -139,6 +145,7 @@ void CAI_Space::load				(LPCSTR level_name)
 #endif // PRIQUEL
 
 	m_cover_manager->compute_static_cover	();
+	m_moving_objects->on_level_load	();
 
 #ifdef DEBUG
 	Msg						("* Loading ai space is successfully completed (%.3fs, %7.3f Mb)",timer.GetElapsed_sec(),float(Memory.mem_usage() - mem_usage)/1048576.0);

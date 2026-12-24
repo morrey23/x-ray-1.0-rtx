@@ -2586,6 +2586,45 @@
     <ClInclude Include="restricted_object.h">
       <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
     </ClInclude>
+    <ClInclude Include="restricted_object_obstacle.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="ai_obstacle.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="ai_obstacle_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="obstacles_query.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="obstacles_query_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="refreshable_obstacles_query.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="refreshable_obstacles_query_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_box3.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_box3_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_minimize_1d.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_minimize_1d_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_minimize_nd.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_minimize_nd_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
     <ClInclude Include="restricted_object_inline.h">
       <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
     </ClInclude>
@@ -4152,6 +4191,24 @@
     <ClInclude Include="stalker_movement_manager.h">
       <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
     </ClInclude>
+    <ClInclude Include="stalker_movement_manager_obstacles.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
+    <ClInclude Include="stalker_movement_manager_obstacles_inline.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
+    <ClInclude Include="static_obstacles_avoider.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
+    <ClInclude Include="static_obstacles_avoider_inline.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
+    <ClInclude Include="dynamic_obstacles_avoider.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
+    <ClInclude Include="dynamic_obstacles_avoider_inline.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
     <ClInclude Include="stalker_movement_manager_inline.h">
       <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
     </ClInclude>
@@ -4702,6 +4759,21 @@
       <Filter>AI\ASound</Filter>
     </ClInclude>
     <ClInclude Include="ai_space.h">
+      <Filter>AI\ASpace</Filter>
+    </ClInclude>
+    <ClInclude Include="moving_object.h">
+      <Filter>AI\ASpace</Filter>
+    </ClInclude>
+    <ClInclude Include="moving_object_inline.h">
+      <Filter>AI\ASpace</Filter>
+    </ClInclude>
+    <ClInclude Include="moving_objects.h">
+      <Filter>AI\ASpace</Filter>
+    </ClInclude>
+    <ClInclude Include="moving_objects_inline.h">
+      <Filter>AI\ASpace</Filter>
+    </ClInclude>
+    <ClInclude Include="moving_objects_impl.h">
       <Filter>AI\ASpace</Filter>
     </ClInclude>
     <ClInclude Include="ai_space_inline.h">
@@ -6824,6 +6896,24 @@
     <ClCompile Include="restricted_object.cpp">
       <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
     </ClCompile>
+    <ClCompile Include="restricted_object_obstacle.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
+    <ClCompile Include="ai_obstacle.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
+    <ClCompile Include="obstacles_query.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
+    <ClCompile Include="magic_box3.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
+    <ClCompile Include="magic_minimize_1d.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
+    <ClCompile Include="min_obb.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
     <ClCompile Include="object_handler.cpp">
       <Filter>AI\AComponents\ObjectHandler</Filter>
     </ClCompile>
@@ -7649,6 +7739,18 @@
     <ClCompile Include="stalker_movement_manager.cpp">
       <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
     </ClCompile>
+    <ClCompile Include="stalker_movement_manager_obstacles.cpp">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClCompile>
+    <ClCompile Include="stalker_movement_manager_obstacles_path.cpp">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClCompile>
+    <ClCompile Include="static_obstacles_avoider.cpp">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClCompile>
+    <ClCompile Include="dynamic_obstacles_avoider.cpp">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClCompile>
     <ClCompile Include="stalker_velocity_collection.cpp">
       <Filter>AI\AMonsters\humans\stalker\MovementManager\velocity_collection</Filter>
     </ClCompile>
@@ -7959,6 +8061,21 @@
       <Filter>AI\ASound</Filter>
     </ClCompile>
     <ClCompile Include="ai_space.cpp">
+      <Filter>AI\ASpace</Filter>
+    </ClCompile>
+    <ClCompile Include="moving_object.cpp">
+      <Filter>AI\ASpace</Filter>
+    </ClCompile>
+    <ClCompile Include="moving_objects.cpp">
+      <Filter>AI\ASpace</Filter>
+    </ClCompile>
+    <ClCompile Include="moving_objects_dynamic.cpp">
+      <Filter>AI\ASpace</Filter>
+    </ClCompile>
+    <ClCompile Include="moving_objects_dynamic_collision.cpp">
+      <Filter>AI\ASpace</Filter>
+    </ClCompile>
+    <ClCompile Include="moving_objects_static.cpp">
       <Filter>AI\ASpace</Filter>
     </ClCompile>
     <ClCompile Include="pch_script.cpp">

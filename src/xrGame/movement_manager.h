@@ -211,7 +211,7 @@ public:
 			u32		level_dest_vertex_id	() const;
 	IC		bool	enabled					() const;
 	IC		bool	path_completed			() const;
-	IC		float	old_desirable_speed		() const;
+	IC		const float	&old_desirable_speed() const;
 	IC		void	set_desirable_speed		(float speed);
 			const xr_vector<CTravelPathPoint>	&path	() const;
 	IC		void	set_body_orientation	(const MonsterSpace::SBoneRotation &orientation);
@@ -254,6 +254,22 @@ public:
 
 public:
 	virtual	void					on_restrictions_change		();
+
+protected:
+			bool					move_along_path				() const;
+
+protected:
+	virtual	CRestrictedObject		*create_restricted_object	();
+			xr_vector<u32>			&level_path_path			();
+
+public:
+	virtual	void					build_level_path			();
+
+public:
+	virtual	const float				&prediction_speed			() const;
+			Fvector					predict_position			(const float &time_delta, const Fvector &position, u32 &current_travel_point, const float &prediction_speed) const;
+			Fvector					predict_position			(const float &time_delta) const;
+			Fvector					target_position				() const;
 };
 
 #include "movement_manager_inline.h"

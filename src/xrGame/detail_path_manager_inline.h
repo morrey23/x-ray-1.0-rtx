@@ -15,10 +15,20 @@ IC	bool CDetailPathManager::failed() const
 
 IC	bool CDetailPathManager::completed(const Fvector &position, bool bRealCompleted) const
 {
-	return					(m_path.empty() || ((bRealCompleted || !m_state_patrol_path) ? (curr_travel_point_index() == m_path.size() - 1) : curr_travel_point_index() >= m_last_patrol_point));
+	return					(completed(position,bRealCompleted,m_current_travel_point));
+}
+
+IC	bool CDetailPathManager::completed(const Fvector &position, bool bRealCompleted, const u32 &travel_point_point_index) const
+{
+	return					(m_path.empty() || ((bRealCompleted || !m_state_patrol_path) ? (travel_point_point_index == m_path.size() - 1) : travel_point_point_index >= m_last_patrol_point));
 }
 
 IC	const xr_vector<DetailPathManager::STravelPathPoint> &CDetailPathManager::path() const
+{
+	return					(m_path);
+}
+
+IC	xr_vector<DetailPathManager::STravelPathPoint> &CDetailPathManager::path()
 {
 	return					(m_path);
 }
@@ -250,3 +260,25 @@ IC	const float &CDetailPathManager::distance_to_target	()
 	update_distance_to_target	();
 	return						(m_distance_to_target);
 }
+
+IC	const u32 &CDetailPathManager::dest_vertex_id		() const
+{
+	return						(m_dest_vertex_id);
+}
+
+IC	const u32 &CDetailPathManager::last_patrol_point	() const
+{
+	return						(m_last_patrol_point);
+}
+
+IC	void CDetailPathManager::last_patrol_point			(const u32 &last_patrol_point)
+{
+	m_last_patrol_point			= last_patrol_point;
+}
+
+#ifdef DEBUG
+IC	xr_vector<CDetailPathManager::STravelPoint> &CDetailPathManager::key_points	()
+{
+	return						(m_key_points);
+}
+#endif // DEBUG

@@ -48,6 +48,7 @@
 #include "alife_object_registry.h"
 #include "client_spawn_manager.h"
 #include "ai_object_location_impl.h"
+#include "moving_object.h"
 
 #ifdef DEBUG
 #	include "debug_renderer.h"
@@ -55,7 +56,7 @@
 
 extern int g_AI_inactive_time;
 
-Flags32			psAI_Flags	= {aiUseSmartCovers};
+Flags32			psAI_Flags	= {aiObstaclesAvoiding | aiObstaclesAvoidingStatic | aiUseSmartCovers};
 
 void CCustomMonster::SAnimState::Create(IKinematicsAnimated* K, LPCSTR base)
 {
@@ -87,6 +88,7 @@ CCustomMonster::CCustomMonster()
 	m_sound_player				= 0;
 	m_already_dead				= false;
 	m_invulnerable				= false;
+	m_moving_object				= 0;
 }
 
 CCustomMonster::~CCustomMonster	()
@@ -713,6 +715,8 @@ BOOL CCustomMonster::net_Spawn	(CSE_Abstract* DC)
 	shedule.t_min				= 100;
 	shedule.t_max				= 250; // This equaltiy is broken by Dima :-( // 30 * NET_Latency / 4;
 
+	m_moving_object				= xr_new<moving_object>(this);
+
 	return TRUE;
 }
 
@@ -761,6 +765,8 @@ void CCustomMonster::net_Destroy()
 #ifdef DEBUG
 	DBG().on_destroy_object(this);
 #endif
+
+	xr_delete					(m_moving_object);
 }
 
 BOOL CCustomMonster::UsedAI_Locations()
@@ -1122,6 +1128,25 @@ void CCustomMonster::OnRender()
 		smart_cast<IKinematics*>(Visual())->DebugRender(XFORM());
 }
 #endif // DEBUG
+
+void CCustomMonster::spatial_move	()
+{
+	inherited::spatial_move			();
+
+	// it does not exist until the spawn is over
+	if (m_moving_object)
+		m_moving_object->on_object_move	();
+}
+
+Fvector CCustomMonster::predict_position	(const float &time_to_check) const
+{
+	return							(movement().predict_position(time_to_check));
+}
+
+Fvector CCustomMonster::target_position	() const
+{
+	return							(movement().target_position());
+}
 
 void CCustomMonster::create_anim_mov_ctrl(CBlend *b, Fmatrix *start_pose, bool local_animation)
 {

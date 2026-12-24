@@ -846,6 +846,9 @@ void CDetailPathManager::build_smooth_path		(
 		return;
 	}
 
+	VERIFY								(!level_path.empty());
+	m_dest_vertex_id					= level_path.back();
+
 	if (m_restricted_object) {
 #ifdef DEBUG
 		Fvector							start_pos = ai().level_graph().v3d(start.position);

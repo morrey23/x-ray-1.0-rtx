@@ -1468,6 +1468,9 @@ void CCC_RegisterCommands()
 
 
 	CMD3(CCC_Mask,				"ai_use_smart_covers",	&psAI_Flags,	aiUseSmartCovers);
+	CMD3(CCC_Mask,				"ai_obstacles_avoiding",		&psAI_Flags,	aiObstaclesAvoiding);
+	CMD3(CCC_Mask,				"ai_obstacles_avoiding_static",	&psAI_Flags,	aiObstaclesAvoidingStatic);
+
 #ifndef MASTER_GOLD
 	CMD3(CCC_Mask,				"ai_ignore_actor",		&psAI_Flags,	aiIgnoreActor);
 #endif // MASTER_GOLD

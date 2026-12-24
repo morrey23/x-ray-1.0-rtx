@@ -117,6 +117,7 @@ private:
 	bool										m_use_dest_orientation;
 	bool										m_state_patrol_path;
 	u32											m_last_patrol_point;
+	u32											m_dest_vertex_id;
 	u32											m_time_path_built;
 	float										m_extrapolate_length;
 
@@ -156,6 +157,7 @@ protected:
 	friend class CMovementManager;
 	friend class CPoltergeisMovementManager;
 	friend class CDetailPathBuilder;
+	friend class stalker_movement_manager_obstacles;
 #ifdef DEBUG
 	friend class CLevelGraph;
 	friend class CCustomMonster;
@@ -170,11 +172,13 @@ public:
 			bool	actual						() const;
 	IC		bool	failed						() const;
 	IC		bool	completed					(const Fvector &position, bool bRealCompleted = true) const;
+	IC		bool	completed					(const Fvector &position, bool bRealCompleted, const u32 &travel_point_point_index) const;
 			bool	valid						(const Fvector &position) const;
 	IC		u32		curr_travel_point_index		() const;
 
 public:
 	IC		const xr_vector<STravelPathPoint>	&path					() const;
+	IC		xr_vector<STravelPathPoint>			&path					();
 	IC		const STravelPathPoint				&curr_travel_point		() const;
 	IC		const Fvector						&start_position			() const;
 	IC		const Fvector						&start_direction		() const;
@@ -201,6 +205,12 @@ public:
 	IC		bool								state_patrol_path		() const;
 	IC		void								extrapolate_length		(float extrapolate_length);
 	IC		float								extrapolate_length		() const;
+	IC		const u32							&dest_vertex_id			() const;
+	IC		const u32							&last_patrol_point		() const;
+	IC		void								last_patrol_point		(const u32 &last_patrol_point);
+#ifdef DEBUG
+	IC		xr_vector<STravelPoint>				&key_points				();
+#endif // DEBUG
 
 public:
 			void								on_travel_point_change	(const u32 &previous_travel_point_index);

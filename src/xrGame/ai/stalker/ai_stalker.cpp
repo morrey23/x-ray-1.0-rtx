@@ -40,7 +40,7 @@
 #include "../../memory_manager.h"
 #include "../../sight_manager.h"
 #include "../../ai_object_location.h"
-#include "../../stalker_movement_manager.h"
+#include "../../stalker_movement_manager_obstacles.h"
 #include "../../entitycondition.h"
 #include "../../script_engine.h"
 #include "ai_stalker_impl.h"
@@ -1149,7 +1149,7 @@ void CAI_Stalker::net_Relcase(CObject*	 O)
 	inherited::net_Relcase(O);
 
 	sight().remove_links(O);
-//	movement().remove_links(O);
+	movement().remove_links(O);
 
 	if (!g_Alive())
 		return;
@@ -1160,7 +1160,7 @@ void CAI_Stalker::net_Relcase(CObject*	 O)
 
 CMovementManager *CAI_Stalker::create_movement_manager()
 {
-	return	(m_movement_manager = xr_new<CStalkerMovementManager>(this));
+	return	(m_movement_manager = xr_new<stalker_movement_manager_obstacles>(this));
 }
 
 CSound_UserDataVisitor *CAI_Stalker::create_sound_visitor()
