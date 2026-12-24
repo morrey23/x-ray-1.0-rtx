@@ -17,7 +17,7 @@ light::light		(void)	: ISpatial(g_SpatialSpace)
 	direction.set	(0,-1,0);
 	right.set		(0,0,0);
 	range			= 8.f;
-	core			= range;
+	core			= 0.f;		// nobody has asked for anything yet
 	cone			= deg2rad(60.f);
 	color.set		(1,1,1,1);
 
@@ -127,7 +127,7 @@ void	light::set_range		(float R)			{
 	core						= R		;
 #ifdef USE_DXR
 	// the lamps of the game end after a few metres, for the shadow maps; with the rays they fade out as real ones do
-	R							*= 1.f + 1.5f*expf(-R/10.f);
+	R							*= 1.f + 2.4f*expf(-R/14.f);
 #endif
 	range						= R		;
 	spatial_move				();
