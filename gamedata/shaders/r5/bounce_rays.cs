@@ -29,7 +29,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	float3 light;
 	place first;
 	if (find(origin, way, BLURRED, first))
-		light	= (get_light(first) * lumscale + get_around(first, BLURRED)) * first.albedo;
+		light	= get_thrown(first) + get_around(first, BLURRED) * first.albedo;
 	else
 		light	= get_sky(way);
 	bounce_a_out[id.xy]	= float4(min(light, BRIGHTEST), 1);

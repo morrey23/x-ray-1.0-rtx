@@ -150,13 +150,13 @@ float3 get_lamps(float3 position, float3 normal, float3 look)
 	return sum > 0 && (distance < 0.1 || !is_hidden(position, to / distance, distance - 0.1)) ? chosen * sum : 0;
 }
 
-// What the sun and the lamps bring there.
-float3 get_light(place at)
+// What the sun and the lamps bring there, each as strong as is said.
+float3 get_light(place at, float strong_sun, float strong_lamps)
 {
-	float3 light	= get_lamps(at.position, at.normal, 0);
+	float3 light	= get_lamps(at.position, at.normal, 0) * strong_lamps;
 	const float sun	= dot(at.normal, to_sun);
 	if (sun > 0 && any(sun_color > 0) && !is_hidden(at.position, to_sun, 1000))
-		light	+= sun_color * sun;
+		light	+= sun_color * sun * strong_sun;
 	return light;
 }
 
@@ -175,6 +175,13 @@ bool recall(float3 position, out float3 light)
 	return before.a > 3 && abs(history_distance[pixel] - expected) < 0.05 + expected * 0.02;
 }
 
+// What is thrown back from there. The sun is made stronger for that than the eye sees it, lumscale; the lamps less, their light
+// goes from wall to wall and does not leave the room.
+float3 get_thrown(place at)
+{
+	return get_light(at, lumscale, 1 + (lumscale - 1) * 0.25) * at.albedo;
+}
+
 // The light that comes there from around: known from the last frame, or one more ray brings it, from the sky or from the next surface.
 float3 get_around(place at, float level)
 {
@@ -183,5 +190,5 @@ float3 get_around(place at, float level)
 		return around;
 	const float3 way	= get_way(at.normal);
 	place next;
-	return find(at.position, way, level, next) ? get_light(next) * next.albedo * lumscale : get_sky(way);
+	return find(at.position, way, level, next) ? get_thrown(next) : get_sky(way);
 }

@@ -90,7 +90,7 @@ Texture2D<float4>		colors[]			: register(t0, space3);
 float get_falloff(lamp l, float squared)
 {
 	const float window	= saturate(1 - pow(squared / (l.range * l.range), 2));
-	return 1.8 / (1 + 2 * squared / (l.core * l.core)) * window * window;
+	return 1.4 / (1 + 2 * squared / (l.core * l.core)) * window * window;
 }
 
 // The light that comes from a lamp to a place, seen from which it lies on that side.
