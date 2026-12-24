@@ -280,6 +280,47 @@ void CEffect_Wind::UpdateItems()
 	}
 }
 
+void CEffect_Wind::AddDust(const Fvector& place, const Fvector& normal, LPCSTR material)
+{
+	static const struct
+	{
+		LPCSTR				name;
+		Fvector				color;
+		float				much;
+	}						dusts	[]	=
+	{
+		{ "stucco", { 1.f, .96f, .90f }, 1.f }, { "concrete", { .84f, .83f, .80f }, 1.f }, { "shifer", { .82f, .82f, .80f }, 1.f }, { "bricks", { .86f, .57f, .45f }, 1.f },
+		{ "flooring_tile", { .94f, .93f, .90f }, .8f }, { "asphalt", { .58f, .57f, .55f }, .8f }, { "gravel", { .78f, .74f, .68f }, 1.f }, { "sand", { .96f, .86f, .68f }, 1.2f },
+		{ "earth", { .76f, .67f, .54f }, 1.f }, { "dirt", { .68f, .58f, .47f }, 1.f }, { "grass", { .70f, .62f, .48f }, .7f }, { "wood", { .84f, .69f, .51f }, .5f }, { "tree", { .74f, .61f, .46f }, .5f }
+	};
+	u32						kind		= 0;
+	while (kind < sizeof(dusts) / sizeof(dusts[0]) && !strstr(material, dusts[kind].name))
+		++kind;
+	if (kind == sizeof(dusts) / sizeof(dusts[0]) || dust.size() > 200 || place.distance_to(Device.vCameraPosition) > 45.f)
+		return;
+	const Fvector			before		= Fvector().mad(place, normal, .1f);
+	const bool				is_open		= !g_pGameLevel->ObjectSpace.RayTest(before, Fvector().set(0.f, 1.f, 0.f), 50.f, collide::rqtStatic, NULL, NULL);
+	if (is_open && g_pGamePersistent->Environment().eff_Rain->GetWetness() > .25f)
+		return;
+	const float				much		= dusts[kind].much;
+	for (u32 i = 0; i < 3; ++i) {
+		Dust				puff;
+		puff.P				= before;
+		puff.speed.random_dir	(normal, deg2rad(40.f)).mul(::Random.randF(.5f, 2.4f) * much);
+		puff.color			= dusts[kind].color;
+		puff.size			= ::Random.randF(.06f, .12f);
+		puff.spread			= ::Random.randF(.6f, 1.2f) * much;
+		puff.drag			= 2.6f;
+		puff.drift			= is_open ? .4f : 0.f;
+		puff.turn			= ::Random.randF(0.f, PI_MUL_2);
+		puff.alpha			= .6f * _min(much, 1.f);
+		puff.come			= .06f;
+		puff.age			= 0.f;
+		puff.life			= ::Random.randF(1.4f, 3.2f);
+		dust.push_back		(puff);
+	}
+}
+
 // Puffs of dust over bare ground, where a gust sweeps it. None as long as the ground is wet.
 void CEffect_Wind::UpdateDust()
 {
@@ -288,9 +329,12 @@ void CEffect_Wind::UpdateDust()
 	const float				dt			= _min(Device.fTimeDelta, .1f);
 	for (u32 i = 0; i < dust.size(); ) {
 		Dust&				puff		= dust[i];
+		const float			slower		= expf(-puff.drag * dt);
 		puff.age			+= dt;
-		puff.P.mad			(m_direction, GetSpeed(puff.P) * .55f * dt);
-		puff.P.y			+= .35f * dt;
+		puff.P.mad			(puff.speed, dt).mad(m_direction, GetSpeed(puff.P) * puff.drift * dt);
+		puff.size			+= puff.spread * dt;
+		puff.speed.mul		(slower);
+		puff.spread			*= slower;
 		if (puff.age < puff.life)
 			++i;
 		else {
@@ -318,8 +362,15 @@ void CEffect_Wind::UpdateDust()
 		Dust				puff;
 		puff.size			= ::Random.randF(1.f, 2.6f);
 		puff.P.set			(place.x, place.y + puff.size * .3f, place.z);
+		puff.speed.set		(0.f, .35f, 0.f);
+		puff.color.set		(.66f, .60f, .51f);
+		puff.spread			= puff.size * .5f;
+		puff.drag			= 0.f;
+		puff.drift			= .55f;
+		puff.alpha			= .42f;
 		puff.age			= 0.f;
 		puff.life			= ::Random.randF(1.6f, 3.4f);
+		puff.come			= puff.life * .5f;
 		puff.turn			= ::Random.randF(0.f, PI_MUL_2);
 		dust.push_back		(puff);
 	}

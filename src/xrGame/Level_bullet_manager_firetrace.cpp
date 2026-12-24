@@ -7,6 +7,8 @@
 #include "Level_Bullet_Manager.h"
 #include "entity.h"
 #include "../xrEngine/gamemtllib.h"
+#include "../xrEngine/wind.h"
+#include "../xrEngine/environment.h"
 #include "level.h"
 #include "gamepersistent.h"
 #include "game_cl_base.h"
@@ -188,6 +190,8 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
 
 	SGameMtl*	tgt_mtl = GMLib.GetMaterialByIdx(target_material);
 	BOOL bStatic = !tgt_mtl->Flags.test(SGameMtl::flDynamic);
+	if (!R.O && ShowMark)
+		g_pGamePersistent->Environment().eff_Wind->AddDust(vEnd, vNormal, *tgt_mtl->m_Name);
 
 	if ((ps_name && ShowMark) || (bullet->flags.explosive && bStatic))
 	{

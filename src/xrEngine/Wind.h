@@ -30,6 +30,8 @@ public:
 	// How far flames or smoke that rise from there have been taken at that height.
 	Fvector							GetDrift		(const Fvector& from, float height) const;
 	u32								GetItemCount	() const	{ return items.size(); }
+	// What a bullet knocks out of a wall or of the ground. The name of the material is that of the game.
+	void							AddDust			(const Fvector& place, const Fvector& normal, LPCSTR material);
 
 private:
 	enum	EKind					{ kLeaf, kPaper, kStraw, kPlate, kTwig, KINDS };
@@ -54,8 +56,15 @@ private:
 	struct	Dust
 	{
 		Fvector						P;
+		Fvector						speed;			// of its own, beside the wind
+		Fvector						color;
 		float						size;
+		float						spread;			// how fast it grows
+		float						drag;			// that takes both of these away
+		float						drift;			// how much of the wind takes it along
 		float						turn;
+		float						alpha;			// where it is thickest,
+		float						come;			// and after how many seconds
 		float						age;
 		float						life;
 	};
