@@ -405,7 +405,6 @@ void					CRender::create					()
 
 	m_jitter.set				(0.f,0.f);
 #ifdef USE_DXR
-	CHECK_OR_EXIT				(HW12.CreateDevice(), "The renderer R5 needs DirectX 12 with ray tracing (DXR 1.1). Please start the game with R4.");
 	Rays.Create					();
 	Post.Create					();
 	Deferred.Create				();
@@ -455,7 +454,6 @@ void					CRender::destroy				()
 	Deferred.Destroy			();
 	Post.Destroy				();
 	Rays.Destroy				();
-	HW12.DestroyDevice			();
 #endif
 	PSLibrary.OnDestroy			();
 	Device.seqFrame.Remove		(this);

@@ -212,7 +212,11 @@ void dxRenderDeviceRender::End()
 
 	DoAsyncScreenshot();
 
+#ifdef USE_DXR
+	HW12.Present		();
+#else
 	HW.m_pSwapChain->Present( 0, 0 );
+#endif
 	//HRESULT _hr		= HW.pDevice->Present( NULL, NULL, NULL, NULL );
 	//if				(D3DERR_DEVICELOST==_hr)	return;			// we will handle this later
 }

@@ -1,4 +1,5 @@
-// DX12: the surface of a wall or of the ground, for the light that comes later: deffer_base_*.ps with sload.h. HOLES, MODEL_HOLES, TREE_HOLES, GRASS, SPRITES: with holes, as a fence, a net or a blade. LOD: of a picture of a far tree, as lod.ps does it. GROUND: mixed
+// DX12: the surface of a wall or of the ground, for the light that comes later: deffer_base_*.ps with sload.h. HOLES, MODEL_HOLES, TREE_HOLES, GRASS, SPRITES: with holes, as a fence, a net or a blade. LOD: of a picture of a far tree, as lod.ps does it. SHINE, MODEL_SHINE:
+// only how much it shines by itself. GROUND: mixed
 // of four, as deffer_impl_flat.ps does it.
 #include "r5\deferred.h"
 
@@ -71,7 +72,12 @@ float2 find_relief(float2 place, float3 back, float distance, out float open)
 	return at;
 }
 
-#ifdef LOD
+#if defined(SHINE)
+float main(surface_point p) : SV_Target0
+{
+	return material;	// CDeferred::DrawShine
+}
+#elif defined(LOD)
 surface main(surface_point p)
 {
 	const float share	= p.right.y;

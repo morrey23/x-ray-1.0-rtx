@@ -8,6 +8,9 @@
 #include "../xrRender/HW.h"
 #include "../../xrEngine/XR_IOConsole.h"
 #include "../../xrCore/xrAPI.h"
+#ifdef USE_DXR
+#include "../xrRenderPC_R5/HW12.h"
+#endif
 
 #include "StateManager\dx10SamplerStateCache.h"
 #include "StateManager\dx10StateCache.h"
@@ -225,6 +228,9 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 		D3D_FEATURE_LEVEL_11_0,
     };
 	
+#ifdef USE_DXR		// the way to the window belongs to HW12
+	R =  D3D11CreateDevice( m_pAdapter, m_DriverType, nullptr, createDeviceFlags, pFeatureLevels, ARRAYSIZE(pFeatureLevels), D3D11_SDK_VERSION, &pDevice, &FeatureLevel, &pContext );
+#else
     R =  D3D11CreateDeviceAndSwapChain(   m_pAdapter,
 		                                  m_DriverType,
 		                                  nullptr,
@@ -237,6 +243,7 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 		                                  &pDevice,
 		                                  &FeatureLevel,
 										  &pContext);
+#endif
 
 	if (FAILED(R))
 	{
@@ -262,6 +269,12 @@ void CHW::CreateDevice( HWND m_hWnd, bool move_window )
 		pDevice = pDevice1;
 		pContext = pContext1;
 	}
+
+#ifdef USE_DXR
+	CHECK_OR_EXIT	(HW12.CreateDevice() && HW12.CreateSwapChain(sd), "The renderer R5 needs DirectX 12 with ray tracing (DXR 1.1). Please start the game with R4.");
+	m_pSwapChain	= HW12.GetSwapChain();
+	m_pSwapChain->AddRef();
+#endif
 
 	_SHOW_REF	("* CREATE: DeviceREF:",HW.pDevice);
 
@@ -294,9 +307,14 @@ void CHW::DestroyDevice()
 	_RELEASE				(pBaseRT);
 
 	//	Must switch to windowed mode to release swap chain
+#ifndef USE_DXR
 	if (!m_ChainDesc.Windowed) m_pSwapChain->SetFullscreenState( FALSE, NULL);
+#endif
 	_SHOW_REF				("refCount:m_pSwapChain",m_pSwapChain);
 	_RELEASE				(m_pSwapChain);
+#ifdef USE_DXR
+	HW12.DestroyDevice		();
+#endif
 
 	_RELEASE				(pContext);
 
@@ -320,7 +338,9 @@ void CHW::Reset (HWND hwnd)
 
 	cd.Windowed = bWindowed;
 
+#ifndef USE_DXR
 	m_pSwapChain->SetFullscreenState(!bWindowed, NULL);
+#endif
 
 	DXGI_MODE_DESC	&desc = m_ChainDesc.BufferDesc;
 
@@ -334,7 +354,9 @@ void CHW::Reset (HWND hwnd)
 	else
 		desc.RefreshRate = selectRefresh( desc.Width, desc.Height, desc.Format);
 
+#ifndef USE_DXR
 	CHK_DX(m_pSwapChain->ResizeTarget(&desc));
+#endif
 
 
 #ifdef DEBUG
@@ -346,12 +368,16 @@ void CHW::Reset (HWND hwnd)
 	_RELEASE(pBaseZB);
 	_RELEASE(pBaseRT);
 
+#ifdef USE_DXR
+	HW12.ResizeSwapChain(desc.Width, desc.Height);
+#else
 	CHK_DX(m_pSwapChain->ResizeBuffers(
 		cd.BufferCount,
 		desc.Width,
 		desc.Height,
 		desc.Format,
 		DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH));
+#endif
 
 	UpdateViews();
 
@@ -545,6 +571,9 @@ DXGI_RATIONAL CHW::selectRefresh(u32 dwWidth, u32 dwHeight, DXGI_FORMAT fmt)
 
 void CHW::OnAppActivate()
 {
+#ifdef USE_DXR
+	return;		// its full screen is only a window
+#endif
 	if ( m_pSwapChain && !m_ChainDesc.Windowed )
 	{
 		ShowWindow( m_ChainDesc.OutputWindow, SW_RESTORE );
@@ -554,6 +583,9 @@ void CHW::OnAppActivate()
 
 void CHW::OnAppDeactivate()
 {
+#ifdef USE_DXR
+	return;
+#endif
 	if ( m_pSwapChain && !m_ChainDesc.Windowed )
 	{
 		m_pSwapChain->SetFullscreenState( FALSE, NULL );
@@ -634,6 +666,13 @@ void CHW::updateWindowProps(HWND m_hWnd)
 	else
 	{
 		SetWindowLong			( m_hWnd, GWL_STYLE, dwWindowStyle=(WS_POPUP|WS_VISIBLE) );
+#ifdef USE_DXR
+		MONITORINFO		screen	= { sizeof(screen) };
+		GetMonitorInfo			( MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTOPRIMARY), &screen );
+		const RECT&		all		= screen.rcMonitor;
+		SetWindowPos			( m_hWnd, psDeviceFlags.test(rsAlwaysActive) ? HWND_BOTTOM : HWND_TOP, all.left, all.top, all.right - all.left, all.bottom - all.top,
+			SWP_SHOWWINDOW|SWP_NOCOPYBITS|SWP_FRAMECHANGED|(psDeviceFlags.test(rsAlwaysActive) ? SWP_NOACTIVATE : 0) );
+#endif
 	}
 
 	ShowCursor	(FALSE);
@@ -851,8 +890,15 @@ void CHW::UpdateViews()
 	// Create a render target view
 	//R_CHK	(pDevice->GetRenderTarget			(0,&pBaseRT));
 	ID3DTexture2D *pBuffer;
+#ifdef USE_DXR
+	CHECK_OR_EXIT( HW12.CreateScreen( sd.BufferDesc.Width, sd.BufferDesc.Height ), "DirectX 12 could not prepare the screen, see the log." );
+	pBuffer = HW12.GetScreen11();
+	pBuffer->AddRef();
+	R = S_OK;
+#else
 	R = m_pSwapChain->GetBuffer( 0, __uuidof( ID3DTexture2D ), (LPVOID*)&pBuffer );
 	R_CHK(R);
+#endif
 
 	R = pDevice->CreateRenderTargetView( pBuffer, NULL, &pBaseRT);
 	pBuffer->Release();

@@ -27,6 +27,15 @@ public:
 	void					Load				();
 	void					Unload				();
 	bool					IsEnabled			() const;		// or all of it is left to DX11
+	// DX11 has to draw something of this frame on top.
+	void					LeaveRest			()			{ m_has_rest = true; }
+	// Nothing was left in this frame, and the rays light all of it: who works on its surfaces takes them from here. Between the passes they
+	// lie in the common state.
+	bool					IsComplete			() const;
+	ID3D12Resource*			GetPosition			() const	{ return m_position.Get(); }	// as $user$position
+	ID3D12Resource*			GetColor			() const	{ return m_color.Get(); }		// as $user$albedo
+	ID3D12Resource*			GetDepth			() const	{ return m_depth.Get(); }
+	ID3D12Resource*			GetShine			() const	{ return m_shine.Get(); }		// how much shines by itself, one number
 
 	// For this frame. False if it is nothing for HW12. The area is that on the screen, as CalcSSA has it.
 	bool					AddMesh				(const dxRender_Visual* visual, float area, bool is_near);
@@ -48,7 +57,7 @@ private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
 	enum					{ PASS_SOLID, PASS_GROUND, PASS_MODEL, PASS_TREE, PASS_HOLES, PASS_MODEL_HOLES, PASS_TREE_HOLES, PASS_GRASS, PASS_LOD, PASS_SPRITES,
-							  PASS_LEVEL_MARK, PASS_LEVEL_MARK_OVER, PASS_MARK, PASS_BLOOD, PASS_BODY_MARK, PASS_BODY_BLOOD, PASSES };
+							  PASS_LEVEL_MARK, PASS_LEVEL_MARK_OVER, PASS_MARK, PASS_BLOOD, PASS_BODY_MARK, PASS_BODY_BLOOD, PASS_SHINE, PASS_MODEL_SHINE, PASSES };
 	enum					{ VIEW_WORLD, VIEW_HANDS, VIEW_MARKS, VIEWS };
 	enum					{ MAX_PICTURES = 2048 };
 
@@ -91,6 +100,7 @@ private:
 		u32						count;
 		const FSlideWindowItem*	details;
 		const FTreeVisual*		tree;			// NULL if it is none
+		float					shine;			// by itself, 0 for most things
 	};
 	struct SGrass								// a kind of it, as CDetailManager::objects has them
 	{
@@ -144,6 +154,7 @@ private:
 		const FTreeVisual*		tree;			// NULL if it is none
 		u32						body;			// of m_bodies, for a model
 		bool					in_hands;
+		float					shine;
 	};
 	// Four corners each, all of them lie in m_quad_corners.
 	struct SQuads
@@ -161,6 +172,7 @@ private:
 	bool					LoadModel			(const SModelTriangles& triangles, SModel& model);
 	bool					CreateIndices		(const void* data, u32 size, ComPtr<ID3D12Resource>& buffer);
 	bool					FindLook			(const ShaderElement* element, SLook& look);
+	static float			GetShine			(const dxRender_Visual* visual, const ShaderElement* element);
 	const SLook&			GetLook				(ShaderElement* element);		// loaded when it is seen for the first time
 	void					AddQuads			(const SLook& look, const void* corners, u32 count);
 	// The detail that is enough for so large an area: calcLOD, and FProgressive::Render or CSkeletonX_PM::Render.
@@ -170,6 +182,7 @@ private:
 	void					DrawGrass			();
 	void					DrawQuads			();
 	void					DrawMarks			(ID3D12Resource* params);
+	void					DrawShine			(ID3D12Resource* params);
 	void					Fill				();
 
 	ComPtr<ID3D12RootSignature>			m_root;
@@ -186,10 +199,14 @@ private:
 	ComPtr<ID3D12Resource>				m_depth_buffer;
 	ComPtr<ID3D12Resource>				m_motion;
 	u32									m_motion_frame;	// Device.dwFrame of the last one
+	ComPtr<ID3D12Resource>				m_shine;
+	bool								m_has_rest;		// LeaveRest
+	u32									m_complete_frame;	// Device.dwFrame of the last one that had none
 	ref_texture							m_position_texture;
 	ref_texture							m_color_texture;
 	ref_texture							m_depth_texture;
 	ref_shader							m_fill;
+	ref_shader							m_fill_depth;
 	ref_geom							m_quad;
 	u32									m_width;
 	u32									m_height;

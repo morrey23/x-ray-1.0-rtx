@@ -11,13 +11,16 @@ void CGammaControl::Update()
 		DXGI_GAMMA_CONTROL				G;
 		IDXGIOutput *pOutput;
 
-		CHK_DX (HW.m_pSwapChain->GetContainingOutput(&pOutput));
+		// a laptop shows the picture by its other GPU, there is no way from here to the screen
+		if (FAILED(HW.m_pSwapChain->GetContainingOutput(&pOutput)))
+			return;
 		HRESULT hr = pOutput->GetGammaControlCapabilities(&GC);
 		if (SUCCEEDED(hr))
 		{
 			GenLUT( GC, G );
 			pOutput->SetGammaControl(&G);
 		}
+		_RELEASE(pOutput);
 	}
 }
 

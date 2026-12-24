@@ -2,7 +2,6 @@
 #include "HW12.h"
 
 #include <DirectXTex.h>
-#include <dxgi1_2.h>
 
 #pragma comment(lib, "d3d12.lib")
 
@@ -73,6 +72,9 @@ void CHW12::DestroyDevice()
 {
 	if (pDevice)
 		WaitIdle		();
+	m_swap_chain.Reset	();
+	m_screen.Reset		();
+	m_screen11.Reset	();
 	m_compiler.Reset	();
 	m_target.Reset		();
 	m_target_depth.Reset	();
@@ -90,6 +92,66 @@ void CHW12::DestroyDevice()
 	m_opened			= u32(-1);
 	m_queue.Reset		();
 	pDevice.Reset		();
+}
+
+//////////////////////////////////////////////////////////////////////////
+// The window
+
+bool CHW12::CreateSwapChain(const DXGI_SWAP_CHAIN_DESC& description)
+{
+	DXGI_SWAP_CHAIN_DESC1	chain = {};
+	chain.Width			= description.BufferDesc.Width;
+	chain.Height		= description.BufferDesc.Height;
+	chain.Format		= description.BufferDesc.Format;
+	chain.SampleDesc.Count	= 1;
+	chain.BufferUsage	= DXGI_USAGE_RENDER_TARGET_OUTPUT;
+	chain.BufferCount	= FRAMES;
+	chain.SwapEffect	= DXGI_SWAP_EFFECT_FLIP_DISCARD;
+
+	ComPtr<IDXGIFactory2>	factory;
+	ComPtr<IDXGISwapChain1>	created;
+	CHECK_DX12			(HW.m_pAdapter->GetParent(IID_PPV_ARGS(&factory)));
+	CHECK_DX12			(factory->CreateSwapChainForHwnd(m_queue.Get(), description.OutputWindow, &chain, NULL, NULL, &created));
+	CHECK_DX12			(created.As(&m_swap_chain));
+	// the console of the game changes the size of the window, not the keys of the system
+	factory->MakeWindowAssociation	(description.OutputWindow, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
+	return				true;
+}
+
+bool CHW12::ResizeSwapChain(u32 width, u32 height)
+{
+	WaitIdle			();
+	CHECK_DX12			(m_swap_chain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0));
+	return				true;
+}
+
+bool CHW12::CreateScreen(u32 width, u32 height)
+{
+	WaitIdle			();
+	return				CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, 1, m_screen11, m_screen);
+}
+
+void CHW12::Present()
+{
+	ComPtr<ID3D12Resource>	buffer;
+	if (FAILED(m_swap_chain->GetBuffer(m_swap_chain->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&buffer))))
+		return;
+	const D3D12_RESOURCE_BARRIER	before[2]	= {
+		GetTransition(buffer.Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_DEST), GetTransition(m_screen.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE)
+	};
+	const D3D12_RESOURCE_BARRIER	after[2]	= {
+		GetTransition(buffer.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PRESENT), GetTransition(m_screen.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON)
+	};
+	BeginPass			();
+	WaitContext			();
+	pList->ResourceBarrier	(2, before);
+	pList->CopyResource	(buffer.Get(), m_screen.Get());
+	pList->ResourceBarrier	(2, after);
+	EndPass				();
+	const HRESULT		shown		= m_swap_chain->Present(psDeviceFlags.test(rsVSync) ? 1 : 0, 0);
+	static HRESULT		said		= S_OK;
+	if (FAILED(shown) && shown != said)
+		Msg				("! DX12: 0x%08x, the frame could not be shown; the device says 0x%08x", said = shown, pDevice->GetDeviceRemovedReason());
 }
 
 //////////////////////////////////////////////////////////////////////////

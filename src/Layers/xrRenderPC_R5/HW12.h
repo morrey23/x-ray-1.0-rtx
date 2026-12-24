@@ -2,6 +2,7 @@
 
 #include <d3d11_4.h>
 #include <d3d12.h>
+#include <dxgi1_4.h>
 #include <dxcapi.h>
 #include <wrl/client.h>
 
@@ -33,6 +34,17 @@ public:
 	// False if this GPU cannot trace rays from compute shaders.
 	bool					CreateDevice		();
 	void					DestroyDevice		();
+
+	// The way to the window. If that is larger than the picture, the system stretches it: a full screen is a window without a frame.
+	bool					CreateSwapChain		(const DXGI_SWAP_CHAIN_DESC& description);
+	bool					ResizeSwapChain		(u32 width, u32 height);
+	IDXGISwapChain*			GetSwapChain		() const	{ return m_swap_chain.Get(); }
+	// The picture that both devices draw, in the place of the buffer of the window.
+	bool					CreateScreen		(u32 width, u32 height);
+	ID3D11Texture2D*		GetScreen11			() const	{ return m_screen11.Get(); }
+	ID3D12Resource*			GetScreen			() const	{ return m_screen.Get(); }		// common between the passes
+	// Shows it when both devices are done with it.
+	void					Present				();
 
 	// Opens pList; the first pass in a frame waits until the GPU is done with the oldest one.
 	void					BeginPass			();
@@ -106,6 +118,9 @@ private:
 	void					ReadTime			();
 
 	ComPtr<ID3D12CommandQueue>			m_queue;
+	ComPtr<IDXGISwapChain3>				m_swap_chain;
+	ComPtr<ID3D11Texture2D>				m_screen11;
+	ComPtr<ID3D12Resource>				m_screen;
 	ComPtr<IDxcCompiler3>				m_compiler;		// only if something had to be compiled
 	SFrame								m_frames		[FRAMES];
 	u32									m_frame;

@@ -46,9 +46,6 @@ void CRenderTarget::phase_post(BOOL bDistort)
 	params.gray			= GetColor(param_color_gray, 1.f - clampr(param_gray, 0.f, 1.f));
 	params.brightness.set	(param_color_add.x, param_color_add.y, param_color_add.z, 0.f);
 
-	ID3D11Resource*		screen	= NULL;
-	HW.pBaseRT->GetResource	(&screen);
-	RImplementation.Post.Render	(params, rt_Generic_0->pSurface, bDistort ? rt_Generic_1->pSurface : NULL, rt_Position->pSurface, (ID3D11Texture2D*)screen);
-	_RELEASE			(screen);
+	RImplementation.Post.Render	(params, rt_Generic_0->pSurface, bDistort ? rt_Generic_1->pSurface : NULL, rt_Position->pSurface);
 	u_setrt				(Device.dwWidth, Device.dwHeight, HW.pBaseRT, NULL, NULL, HW.pWindowZB);
 }

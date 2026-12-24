@@ -25,6 +25,23 @@ float2 get_answer(float material, float along, float half_way)
 	return saturate(lerp(get_answer(uint(at) % 4, along, half_way), get_answer((uint(at) + 1) % 4, along, half_way), frac(at)));
 }
 
+// gbuf_unpack_normal in common_functions.h, as the eye sees it
+float3 unpack_normal(float2 both)
+{
+	float3 normal;
+	normal.z	= both.x;
+	normal.x	= 2 * abs(both.y) - 1;
+	normal.y	= (both.y < 0 ? -1 : 1) * sqrt(abs(1 - normal.x * normal.x - normal.z * normal.z));
+	return normal;
+}
+
+// The last material, CTextureDescrMngr::POLISHED
+bool is_polished(float both)
+{
+	const uint bits	= asuint(both);
+	return ((bits >> 21) & 15) == 15 && (bits & 0x80000000);
+}
+
 // gbuf_unpack_hemi and gbuf_unpack_mtl in common_functions.h
 void unpack(float both, out float hemi, out float material)
 {

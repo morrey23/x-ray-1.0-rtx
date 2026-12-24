@@ -121,6 +121,7 @@ RWTexture2D<float4>		way_b_out			: register(u22);
 RWTexture2D<float4>		way_history_out		: register(u23);
 RWTexture2D<float>		ground_out			: register(u24);
 RWTexture2D<float>		flood_out			: register(u25);
+RWTexture2D<float4>		surface_out			: register(u26);	// surfaces.cs
 
 static const int		FLOOD_SIZE	= 512;		// CRayTracer::FLOOD_SIZE
 static const float		FLOOD_STEP	= 0.15;		// metres
@@ -199,11 +200,14 @@ float get_gloss(float3 light)
 }
 
 // Like a real lamp: very bright beside it, and with twice the distance a quarter of that is left. These numbers are those of the picture, so
-// here it is a half. Midway to the end of its core it is as bright as the game wants it.
+// here it is a half. Midway to the end of its core it is as bright as the game wants it. An eye beside it narrows: a flash or a lamp before a
+// wall shall not wash it out.
 float get_falloff(lamp l, float squared)
 {
 	const float window	= saturate(1 - pow(squared / (l.range * l.range), 2));
-	return min(0.465 * l.core / sqrt(squared + 0.01), 4) * window * window;
+	static const float MUCH	= 1.2;
+	const float near	= 0.465 * l.core / sqrt(squared + 0.01);
+	return near * (1 + 1 / MUCH) / (1 + near / MUCH) * window * window;
 }
 
 // What of a lamp goes to a place, seen from which it lies on that side, as if it was near.

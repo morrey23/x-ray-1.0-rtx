@@ -54,7 +54,10 @@ cbuffer frame : register(b1)	// CDeferred::SParams
 	float3		eye_ahead;		// where it looks
 };
 
-#if defined(MODEL_HOLES)
+#if defined(MODEL_SHINE)
+#	define SHINE
+#endif
+#if defined(MODEL_HOLES) || defined(MODEL_SHINE)
 #	define MODEL
 #endif
 #if defined(TREE_HOLES)

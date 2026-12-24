@@ -99,9 +99,9 @@ private:
 	typedef CHW12::resources	resources;
 
 	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_LAMPS, PASS_LAMPS_GATHER, PASS_LAMPS_FILTER,
-							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASS_AIR, PASS_AIR_GATHER, PASS_SMOKE, PASS_COMBINE, PASS_FLOOD_GROUND, PASS_FLOOD, PASSES };
+							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASS_AIR, PASS_AIR_GATHER, PASS_SMOKE, PASS_COMBINE, PASS_FLOOD_GROUND, PASS_FLOOD, PASS_SURFACES, PASSES };
 	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
-	enum					{ VIEWS = 6, BOUNCE_READ = 28, BOUNCE_WRITTEN = 22, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
+	enum					{ VIEWS = 6, BOUNCE_READ = 28, BOUNCE_WRITTEN = 23, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
 	enum					{ MAX_LAMPS = 128, MAX_MODELS = 256, MAX_PUFFS = 64 };	// that the bounce and the mirrors know of
@@ -174,6 +174,8 @@ private:
 
 	bool					CreatePasses		();
 	bool					CreateTargets		();
+	bool					CreateSurfaces		();
+	void					CreateViews			();
 	bool					AddBuffer			(xr_vector<SBuffer>& buffers, const void* data, u32 size);
 	bool					GetMesh				(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
 	bool					GetMesh				(const CDetail& grass, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
@@ -186,7 +188,8 @@ private:
 	u32						GetSky				(const shared_str& name);
 	void					GetLamps			(SBounce& bounce);
 	void					GetPuffs			(SBounce& bounce);
-	bool					FillBounce			();
+	bool					FillBounce			();		// the first one in a frame also makes m_surface of what CDeferred has drawn
+	bool					DoFillBounce		();
 	void					Flood				();
 	bool					BuildScene			(SLoading& loading);
 	bool					BuildStructure		(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& inputs, resources& temporary, SStructure& structure);
@@ -220,6 +223,7 @@ private:
 	u32									m_air_frame;		// Device.dwFrame of the last one
 	ComPtr<ID3D12Resource>				m_smoke_history	[2];
 	u32									m_smoke_frame;		// Device.dwFrame of the last one
+	float								m_flash_time;		// Device.fTimeGlobal when a lamp last went on
 	bool								m_has_smoke;		// or dust, or leaves: something flies around
 	ComPtr<ID3D12Resource>				m_lamp_sum;
 	ComPtr<ID3D12Resource>				m_lamp_share;
@@ -273,8 +277,15 @@ private:
 	u32									m_bent_count;			// vertices
 	bool								m_collecting;
 
-	// shared with DX11
+	// the surfaces of the frame: from CDeferred, or if DX11 has drawn some of them, in textures that both see
+	bool								m_is_direct;
 	ComPtr<ID3D12Resource>				m_depth;
+	ComPtr<ID3D12Resource>				m_albedo;
+	ComPtr<ID3D12Resource>				m_position;
+	ComPtr<ID3D12Resource>				m_light;				// what shines by itself, or rt_Accumulator
+	ComPtr<ID3D12Resource>				m_shared		[4];	// the four of DX11, NULL as long as nobody needs them
+
+	// shared with DX11
 	ComPtr<ID3D12Resource>				m_surface;				// normals and gloss
 	ComPtr<ID3D12Resource>				m_water;
 	ComPtr<ID3D12Resource>				m_ground;			// flood.cs: the land around the eye,
@@ -283,9 +294,6 @@ private:
 	Fvector2							m_flood_made;		// the corner that they are made for, another one asks for Flood()
 	ComPtr<ID3D12Resource>				m_mirror;
 	ComPtr<ID3D12Resource>				m_smoke;
-	ComPtr<ID3D12Resource>				m_albedo;
-	ComPtr<ID3D12Resource>				m_position;
-	ComPtr<ID3D12Resource>				m_light;				// rt_Accumulator
 	ComPtr<ID3D12Resource>				m_image;				// rt_Generic_0
 	ComPtr<ID3D12Resource>				m_bright;				// rt_Generic_1
 	ComPtr<ID3D11UnorderedAccessView>	m_depth11;

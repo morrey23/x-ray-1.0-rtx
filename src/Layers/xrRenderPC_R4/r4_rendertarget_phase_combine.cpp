@@ -13,8 +13,6 @@ void CRenderTarget::DoAsyncScreenshot()
 	//	TODO: fox that later
 	if (RImplementation.m_bMakeAsyncSS)
 	{
-		HRESULT hr;
-
 		//	HACK: unbind RT. CopyResourcess needs src and targetr to be unbound.
 		//u_setrt				( Device.dwWidth,Device.dwHeight,HW.pBaseRT,NULL,NULL,HW.pBaseZB);
 
@@ -26,10 +24,10 @@ void CRenderTarget::DoAsyncScreenshot()
 
 
 		//HW.pDevice->CopyResource( t_ss_async, pTex );
-		ID3DTexture2D*	pBuffer;
-		hr = HW.m_pSwapChain->GetBuffer( 0, __uuidof( ID3D10Texture2D ), (LPVOID*)&pBuffer );
+		ID3DResource*	pBuffer;
+		HW.pBaseRT->GetResource( &pBuffer );
 		HW.pContext->CopyResource( t_ss_async, pBuffer );
-		
+		_RELEASE( pBuffer );
 
 		RImplementation.m_bMakeAsyncSS = false;
 	}

@@ -518,6 +518,9 @@ void CRender::Render		()
 		Target->accum_direct_blend			();
 	}
 
+#ifdef USE_DXR
+	if (!Deferred.IsComplete())
+#endif
 	{
 		PIX_EVENT(DEFER_SELF_ILLUM);
 		Target->phase_accumulator			();

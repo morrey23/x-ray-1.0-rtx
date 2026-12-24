@@ -68,7 +68,7 @@ public:
 	// Takes what is bright in the frame before its texture becomes the mask of the distortion.
 	void					CopyBright			(ID3D11Texture2D* bright);
 	// The picture goes straight to the screen. Without a mask nothing is distorted.
-	void					Render				(SParams& params, ID3D11Texture2D* image, ID3D11Texture2D* distortion, ID3D11Texture2D* position, ID3D11Texture2D* screen);
+	void					Render				(SParams& params, ID3D11Texture2D* image, ID3D11Texture2D* distortion, ID3D11Texture2D* position);
 
 	ID3D12Resource*			GetExposure			() const	{ return m_exposure.Get(); }	// common between the passes, as all that is shared
 	ID3D12Resource*			GetDistance			(u32 frame) const	{ return m_history_distance[frame % 2].Get(); }	// from the eye, in even frames and in odd ones
@@ -107,14 +107,14 @@ private:
 	ComPtr<ID3D12Resource>				m_image;
 	ComPtr<ID3D12Resource>				m_bright;
 	ComPtr<ID3D12Resource>				m_distortion;
-	ComPtr<ID3D12Resource>				m_position;
+	ComPtr<ID3D12Resource>				m_position;		// that of CDeferred, or if DX11 has drawn some of it, the shared one
+	ComPtr<ID3D12Resource>				m_position_shared;
 	ComPtr<ID3D12Resource>				m_exposure;
-	ComPtr<ID3D12Resource>				m_finished;
+	ComPtr<ID3D12Resource>				m_finished;			// the screen of HW12
 	ComPtr<ID3D11Texture2D>				m_image11;
 	ComPtr<ID3D11Texture2D>				m_bright11;
 	ComPtr<ID3D11Texture2D>				m_distortion11;
 	ComPtr<ID3D11Texture2D>				m_position11;
 	ComPtr<ID3D11Texture2D>				m_exposure11;
-	ComPtr<ID3D11Texture2D>				m_finished11;
 	ref_texture							m_exposure_texture;
 };

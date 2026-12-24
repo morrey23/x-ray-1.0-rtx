@@ -52,6 +52,7 @@ void CPostProcess::Reset()
 	CHECK_OR_EXIT		(CreateTargets(), "DirectX 12 could not prepare the end of the frame for this resolution, see the log.");
 	m_depth.Reset		();
 	m_motion.Reset		();
+	m_position.Reset	();
 	CreateViews			();
 	m_history_frame		= u32(-1);
 }
@@ -77,9 +78,8 @@ bool CPostProcess::CreateTargets()
 	if (!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, 1, m_image11, m_image) ||
 		!HW12.CreateShared(color, width, height, 1, m_bright11, m_bright) ||
 		!HW12.CreateShared(color, width, height, 1, m_distortion11, m_distortion) ||
-		!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, 1, m_position11, m_position) ||	// of rt_Position
+		!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, 1, m_position11, m_position_shared) ||	// of rt_Position
 		!HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, 1, 1, 1, m_exposure11, m_exposure) ||
-		!HW12.CreateShared(color, Device.dwWidth, Device.dwHeight, 1, m_finished11, m_finished) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_rough) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, Device.dwWidth, Device.dwHeight, m_history[0]) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, Device.dwWidth, Device.dwHeight, m_history[1]) ||
@@ -89,6 +89,8 @@ bool CPostProcess::CreateTargets()
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, BLOOM_size_X, BLOOM_size_Y, m_glow_between) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R32_FLOAT, 8, 8, m_luminance))
 		return			false;
+
+	m_finished			= HW12.GetScreen();
 
 	// the eye begins somewhere in the middle
 	const float			middle[4]	= { 0.5f, 0.5f, 0.5f, 0.5f };
@@ -207,7 +209,7 @@ void CPostProcess::CopyBright(ID3D11Texture2D* bright)
 	HW.pContext->CopyResource	(m_bright11.Get(), bright);
 }
 
-void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture2D* distortion, ID3D11Texture2D* position, ID3D11Texture2D* screen)
+void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture2D* distortion, ID3D11Texture2D* position)
 {
 	PIX_EVENT			(POST_PROCESS);
 	params.size.set		(float(HW.m_SceneWidth), float(HW.m_SceneHeight));
@@ -219,10 +221,12 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 	// these two move when the size of the frame changes
 	ID3D12Resource*		depth		= RImplementation.Rays.GetDepth();
 	ID3D12Resource*		motion		= RImplementation.Deferred.GetMotion();
-	if (m_depth.Get() != depth || m_motion.Get() != motion) {
+	ID3D12Resource*		drawn		= RImplementation.Deferred.IsComplete() ? RImplementation.Deferred.GetPosition() : m_position_shared.Get();
+	if (m_depth.Get() != depth || m_motion.Get() != motion || m_position.Get() != drawn) {
 		HW12.WaitIdle	();
 		m_depth			= depth;
 		m_motion		= motion;
+		m_position		= drawn;
 		CreateViews		();
 	}
 	const bool			smooth		= IsSmoothEnabled() && depth;
@@ -242,7 +246,8 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 	m_history_frame		= Device.dwFrame;
 
 	HW.pContext->CopyResource		(m_image11.Get(), image);
-	HW.pContext->CopyResource		(m_position11.Get(), position);
+	if (m_position == m_position_shared)
+		HW.pContext->CopyResource	(m_position11.Get(), position);
 	if (distortion)
 		HW.pContext->CopyResource	(m_distortion11.Get(), distortion);
 
@@ -305,6 +310,4 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 	HW12.pList->ResourceBarrier			(depth ? 7 : 6, after);
 	HW12.EndTime		();
 	HW12.EndPass		();
-
-	HW.pContext->CopyResource			(screen, m_finished11.Get());
 }

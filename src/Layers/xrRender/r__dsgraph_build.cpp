@@ -103,6 +103,10 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 		} 
 		else 
 		{
+#ifdef USE_DXR
+			if (RI.phase==CRender::PHASE_NORMAL)
+				RI.Deferred.LeaveRest	();
+#endif
 			mapHUD_Node* N			= mapHUD.insertInAnyWay		(distSQ);
 			N->val.ssa				= SSA;
 			N->val.pObject			= RI.val_pObject;
@@ -141,7 +145,7 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 	// b) Allow to make them 100% lit and really bright
 	// c) Should not cast shadows
 	// d) Should be rendered to accumulation buffer in the second pass
-	if (sh->flags.bEmissive) {
+	if (sh->flags.bEmissive && !is_taken) {
 		mapSorted_Node* N		= mapEmissive.insertInAnyWay	(distSQ);
 		N->val.ssa				= SSA;
 		N->val.pObject			= RI.val_pObject;
@@ -159,6 +163,10 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 		return					;
 	}
 
+#ifdef USE_DXR
+	if (RI.phase==CRender::PHASE_NORMAL && !is_taken && !(sh->flags.iPriority/2))
+		RI.Deferred.LeaveRest	();
+#endif
 	for ( u32 iPass = 0; iPass<sh->passes.size() && !is_taken; ++iPass)
 	{
 		// the most common node
@@ -246,6 +254,15 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 	if (0==sh)								return;
 	if (!pmask[sh->flags.iPriority/2])		return;
 
+#ifdef USE_DXR
+	if (RI.phase==CRender::PHASE_NORMAL && RI.Deferred.AddMesh(pVisual,SSA,sh==pVisual->shader->E[SE_R2_NORMAL_HQ]._get()))
+	{
+		counter_S				++;
+		if (val_recorder)		val_recorder->push_back	(pVisual->vis.box	);
+		return;
+	}
+#endif
+
 	// strict-sorting selection
 	if (sh->flags.bStrictB2F) {
 		mapSorted_Node* N			= mapSorted.insertInAnyWay(distSQ);
@@ -272,10 +289,7 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 	if (sh->flags.bWmark	&& pmask_wmark)	{
 #ifdef USE_DXR
 		if (RI.phase==CRender::PHASE_NORMAL && RI.Deferred.IsEnabled())
-		{
-			RI.Deferred.AddMesh	(pVisual,SSA,true);		// or nobody draws it: Load has told so
-			return;
-		}
+			return;				// nobody draws it: Load has told so
 #endif
 		mapSorted_Node* N		= mapWmark.insertInAnyWay		(distSQ);
 		N->val.ssa				= SSA;
@@ -291,11 +305,8 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 	counter_S					++;
 
 #ifdef USE_DXR
-	if (RI.phase==CRender::PHASE_NORMAL && RI.Deferred.AddMesh(pVisual,SSA,sh==pVisual->shader->E[SE_R2_NORMAL_HQ]._get()))
-	{
-		if (val_recorder)		val_recorder->push_back	(pVisual->vis.box	);
-		return;
-	}
+	if (RI.phase==CRender::PHASE_NORMAL && !(sh->flags.iPriority/2))
+		RI.Deferred.LeaveRest	();
 #endif
 
 	for ( u32 iPass = 0; iPass<sh->passes.size(); ++iPass)
@@ -479,7 +490,9 @@ void CRender::add_leafs_Static(dxRender_Visual *pVisual)
 			{
 				if (ssa<r_ssaDISCARD)	return;
 #ifdef USE_DXR
-				if (phase!=PHASE_NORMAL || !pmask[0] || !Deferred.AddLod(*pV,ssa))
+				if (phase==PHASE_NORMAL && pmask[0] && !Deferred.AddLod(*pV,ssa))
+					Deferred.LeaveRest	();
+				if (phase!=PHASE_NORMAL || !pmask[0] || !Deferred.IsEnabled())
 #endif
 				{
 					mapLOD_Node*	N	=	mapLOD.insertInAnyWay(D);
@@ -681,7 +694,9 @@ void CRender::add_Static(dxRender_Visual *pVisual, u32 planes)
 			{
 				if (ssa<r_ssaDISCARD)	return;
 #ifdef USE_DXR
-				if (phase!=PHASE_NORMAL || !pmask[0] || !Deferred.AddLod(*pV,ssa))
+				if (phase==PHASE_NORMAL && pmask[0] && !Deferred.AddLod(*pV,ssa))
+					Deferred.LeaveRest	();
+				if (phase!=PHASE_NORMAL || !pmask[0] || !Deferred.IsEnabled())
 #endif
 				{
 					mapLOD_Node*	N		= mapLOD.insertInAnyWay(D);

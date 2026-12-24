@@ -8,6 +8,7 @@ static const float	BRIGHTEST	= 4;
 static const float	MAX_FRAMES	= 16;
 static const uint	RAYS_NEW	= 4;	// where nothing is known yet
 static const uint	FRESH		= 1;	// layer: the last frame has left nothing, CRayTracer::RenderSmoke
+static const uint	FLASH		= 2;	// a lamp went on just now, or off again: what is known counts little, and all the cells ask
 static const float	HUD			= 0.02;	// as in post_smooth.cs
 
 // Out there in the world, but not behind what stands in the way: there is no smoke to be seen.
@@ -54,7 +55,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		known	= get_smoke(smoke_history, linear_wrap, before, screen.w);
 
 	const bool is_new	= known.a < 1;
-	const uint rays		= is_new ? RAYS_NEW : (uint(cell.x + cell.y + cell.z) + frame) & 1;
+	const uint rays		= is_new ? RAYS_NEW : (layer & FLASH) ? 1 : (uint(cell.x + cell.y + cell.z) + frame) & 1;
 	float3 light		= 0;
 	for (uint i = 0; i < rays; ++i)
 	{
@@ -63,7 +64,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	}
 	if (rays > 0)
 	{
-		const float frames	= is_new ? 1 : min(known.a + 1, MAX_FRAMES);
+		const float frames	= is_new ? 1 : min(known.a + 1, (layer & FLASH) ? 2 : MAX_FRAMES);
 		known	= float4(lerp(known.rgb, light / rays, 1 / frames), frames);
 	}
 	smoke_history_out[id.xy]	= known;
