@@ -18,7 +18,7 @@ class Fvisual		;
 struct SEnumVerticesCallback;
 class 	CSkeletonX
 {
-	friend class CRayTracer;				// reads the mesh and the pose
+	friend struct SModelTriangles;			// reads the mesh and the pose
 	friend class CForward;
 protected:
 	enum					{ vertRenderFVF = D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX1		};

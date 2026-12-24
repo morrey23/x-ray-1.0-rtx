@@ -1,12 +1,11 @@
 #pragma once
 
 #include "HW12.h"
+#include "ModelTriangles.h"
 
 class ISpatial;
-class Fvisual;
 class FTreeVisual;
 class CDetail;
-class CSkeletonX;
 class light;
 
 // The light of the frame by ray tracing: the level, the models and the grass are its scene, HW12 does the work. What DX11 has drawn of
@@ -181,8 +180,8 @@ private:
 	u32						GetColor			(const dxRender_Visual* visual, resources& temporary);
 	u32						LoadColor			(const shared_str& name, resources& temporary);
 	float					GetOpacity			(u32 color, const Fvector2& from, const Fvector2& to) const;	// of a part of it, on the average
-	const SModel&			GetModel			(const Fvisual& visual, const CSkeletonX& skeleton);
-	bool					LoadModel			(const Fvisual& visual, const CSkeletonX& skeleton, SModel& model);
+	const SModel&			GetModel			(const SModelTriangles& triangles);
+	bool					LoadModel			(const SModelTriangles& triangles, SModel& model);
 	u32						GetTexture			(const shared_str& name, SLoading& loading);
 	u32						GetSky				(const shared_str& name);
 	void					GetLamps			(SBounce& bounce);

@@ -1,4 +1,4 @@
-// DX12: the surface of a wall or of the ground, for the light that comes later: deffer_base_*.ps with sload.h. HOLES, GRASS: of a fence, a net or a blade. GROUND: mixed
+// DX12: the surface of a wall or of the ground, for the light that comes later: deffer_base_*.ps with sload.h. HOLES, MODEL_HOLES, TREE_HOLES, GRASS: with holes, as a fence, a net or a blade. GROUND: mixed
 // of four, as deffer_impl_flat.ps does it.
 #include "r5\deferred.h"
 
@@ -85,7 +85,7 @@ surface main(surface_point p)
 	}
 	float4 color	= get_texel(base, place);
 	color.rgb		*= open;
-#if defined(HOLES) || defined(TREE_HOLES) || defined(GRASS)
+#ifdef HAS_HOLES
 	clip(color.a - HOLE);
 #endif
 	float3 bumps	= float3(0, 0, 1);

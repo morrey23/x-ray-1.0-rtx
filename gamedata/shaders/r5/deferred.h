@@ -45,12 +45,29 @@ cbuffer frame : register(b1)	// CDeferred::SParams
 	float2		wind;			// how far they go
 };
 
-#ifdef GRASS
+#if defined(MODEL_HOLES)
+#	define MODEL
+#endif
+#if defined(TREE_HOLES)
+#	define TREE
+#endif
+#if defined(HOLES) || defined(MODEL_HOLES) || defined(TREE_HOLES) || defined(GRASS)
+#	define HAS_HOLES
+#endif
+
+#if defined(GRASS)
 cbuffer tufts : register(b2)	// CDeferred::STufts
 {
 	float4	tuft_wave;			// as wave and wind of the leaves
 	float2	tuft_wind;
 	uint	first_tuft;
+};
+#elif defined(MODEL)
+cbuffer body : register(b2)		// CDeferred::SBody
+{
+	float3	sky;				// how much of it comes from the sides of the world that the axes point to,
+	uint	first_bone;
+	float3	sky_back;			// and from the others
 };
 #else
 cbuffer tree : register(b2)		// CDeferred::STree

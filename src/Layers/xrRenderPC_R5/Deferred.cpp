@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "Deferred.h"
 #include "LevelTriangles.h"
+#include "ModelTriangles.h"
 #include "TextureFile.h"
 #include "../xrRender/FBasicVisual.h"
 #include "../xrRender/dxRenderDeviceRender.h"
@@ -65,6 +66,8 @@ void CDeferred::Create()
 		&& HW12.CreatePass("deferred", "HOLES", formats, 3, m_root, m_passes[PASS_HOLES])
 		&& HW12.CreatePass("deferred", "TREE", formats, 3, m_root, m_passes[PASS_TREE])
 		&& HW12.CreatePass("deferred", "TREE_HOLES", formats, 3, m_root, m_passes[PASS_TREE_HOLES])
+		&& HW12.CreatePass("deferred", "MODEL", formats, 3, m_root, m_passes[PASS_MODEL])
+		&& HW12.CreatePass("deferred", "MODEL_HOLES", formats, 3, m_root, m_passes[PASS_MODEL_HOLES])
 		&& HW12.CreatePass("deferred", "GRASS", formats, 3, m_root, m_passes[PASS_GRASS], D3D12_CULL_MODE_NONE)
 		&& SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
 	CHECK_OR_EXIT		(created, "DirectX 12 could not prepare the surfaces of the level, see the log.");
@@ -128,14 +131,20 @@ void CDeferred::AddVertices(const void* data, u32 size)
 	m_vertices.push_back	(buffer);
 }
 
+bool CDeferred::CreateIndices(const void* data, u32 size, ComPtr<ID3D12Resource>& buffer)
+{
+	if (!HW12.CreateCopy(data, size, HW12.GetTemporary(), buffer))
+		return			false;
+	const D3D12_RESOURCE_BARRIER	readable	= CHW12::GetTransition(buffer.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_INDEX_BUFFER);
+	HW12.pList->ResourceBarrier	(1, &readable);
+	return				true;
+}
+
 void CDeferred::AddIndices(const void* data, u32 size)
 {
 	ComPtr<ID3D12Resource>	buffer;
 	HW12.BeginPass		();
-	if (HW12.CreateCopy(data, size, HW12.GetTemporary(), buffer)) {
-		const D3D12_RESOURCE_BARRIER	readable	= CHW12::GetTransition(buffer.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_INDEX_BUFFER);
-		HW12.pList->ResourceBarrier	(1, &readable);
-	}
+	CreateIndices		(data, size, buffer);
 	HW12.EndPass		();
 	m_indices.push_back	(buffer);
 }
@@ -206,6 +215,8 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	const bool			is_ground	= name && !strncmp(name, "deffer_impl_flat", 16);
 	if (!name || (strncmp(name, "deffer_base_", 12) && !is_ground) || strstr(name, "_steep") || strstr(name, "_atoc") || strchr(name, '('))
 		return			false;
+	const LPCSTR		corners		= *pass.vs->cName;
+	const bool			is_model	= !strncmp(corners, "deffer_model_", 13);
 	const LPCSTR		detail		= strstr(name, "_d");
 	const bool			has_detail	= detail && (detail[2] == 0 || detail[2] == '-' || detail[2] == 'b');
 	SDraw&				draw		= look.draw;
@@ -214,7 +225,8 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	if (draw.mode & BUMP && strstr(name, "-hq"))
 	{
 		draw.mode		|= PARALLAX;
-		draw.heights	= GetHeights(CTextureFile::GetName(pass, "s_bumpX"));
+		if (!is_model)		// on a body it would swim, and every new one would stop the game for a moment
+			draw.heights	= GetHeights(CTextureFile::GetName(pass, "s_bumpX"));
 		if (draw.heights.y - draw.heights.x > 0.08f)		// else it is flat, and only the packing trembles
 			draw.mode	|= RELIEF;
 	}
@@ -240,11 +252,10 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	const CTextureDescrMngr&	about	= dxRenderDeviceRender::Instance().Resources->m_textures_description;
 	draw.material		= (about.GetMaterial(base) + .5f) / 4.f;		// CRender::apply_lmaterial
 	draw.detail_scale	= draw.mode & DETAIL ? about.GetDetailScale(base) : 1.f;
-	const LPCSTR		corners		= *pass.vs->cName;
 	const bool			is_tree		= !strncmp(corners, "deffer_tree_", 12), is_grass = !strncmp(corners, "deffer_detail_", 14), has_holes = !!strstr(name, "_aref");
 	if (is_tree && strncmp(corners, "deffer_tree_s_", 14))
 		draw.mode		|= SWAYS;
-	look.pass			= is_ground ? PASS_GROUND : is_grass ? PASS_GRASS : is_tree ? (has_holes ? PASS_TREE_HOLES : PASS_TREE) : has_holes ? PASS_HOLES : PASS_SOLID;
+	look.pass			= is_ground ? PASS_GROUND : is_grass ? PASS_GRASS : is_model ? (has_holes ? PASS_MODEL_HOLES : PASS_MODEL) : is_tree ? (has_holes ? PASS_TREE_HOLES : PASS_TREE) : has_holes ? PASS_HOLES : PASS_SOLID;
 	return				true;
 }
 
@@ -271,7 +282,9 @@ void CDeferred::LoadMesh(const dxRender_Visual* visual)
 		return;
 	for (u32 i = 0; i < 2; ++i) {
 		SDraw&			draw		= mesh.looks[i].draw;
-		if ((draw.mode & LIGHT_MAP && !places[1]) || (tree != NULL) != (mesh.looks[i].pass == PASS_TREE || mesh.looks[i].pass == PASS_TREE_HOLES) || mesh.looks[i].pass == PASS_GRASS)
+		const u32		pass		= mesh.looks[i].pass;
+		const bool		fits		= tree ? pass == PASS_TREE || pass == PASS_TREE_HOLES : pass == PASS_SOLID || pass == PASS_GROUND || pass == PASS_HOLES;
+		if (!fits || (draw.mode & LIGHT_MAP && !places[1]))
 			return;
 		draw.first		= triangles.first_vertex * triangles.stride;
 		draw.stride		= triangles.stride;
@@ -354,6 +367,10 @@ void CDeferred::Unload()
 	m_batches.clear		();
 	m_meshes.clear		();
 	m_grass.clear		();
+	m_models.clear		();
+	m_model_looks.clear	();
+	m_bodies.clear		();
+	m_bones.clear		();
 	m_textures.clear	();
 	m_pictures.clear	();
 	m_heights.clear		();
@@ -375,17 +392,82 @@ bool CDeferred::AddMesh(const dxRender_Visual* visual, float area, bool is_near)
 	if (found == m_meshes.end())
 		return			false;
 	const SMesh&		mesh		= found->second;
-	SBatch				batch		= { &mesh, &mesh.looks[is_near ? 0 : 1], area, mesh.first, mesh.count };
-	if (mesh.details) {
-		// calcLOD and FProgressive::Render
-		const float		fine		= _sqrt(clampr((area - r_ssaGLOD_end) / (r_ssaGLOD_start - r_ssaGLOD_end), 0.f, 1.f));
-		const FSlideWindow&	window	= mesh.details->sw[iFloor((1.f - fine) * float(mesh.details->count - 1) + 0.5f)];
-		batch.first		= mesh.first - mesh.details->sw[0].offset + window.offset;
-		batch.count		= window.num_tris * 3;
-	}
+	SBatch				batch		= { &mesh.looks[is_near ? 0 : 1], m_vertices[mesh.vb].Get(), m_indices[mesh.ib].Get(), area, mesh.first, mesh.count, mesh.tree, 0 };
+	SetDetail			(mesh.details, batch);
 	m_batches.push_back	(batch);
 	return				true;
 }
+
+void CDeferred::SetDetail(const FSlideWindowItem* details, SBatch& batch)
+{
+	if (!details)
+		return;
+	const float			fine		= _sqrt(clampr((batch.area - r_ssaGLOD_end) / (r_ssaGLOD_start - r_ssaGLOD_end), 0.f, 1.f));
+	const FSlideWindow&	window		= details->sw[iFloor((1.f - fine) * float(details->count - 1) + 0.5f)];
+	batch.first			+= window.offset - details->sw[0].offset;
+	batch.count			= window.num_tris * 3;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// The models
+
+bool CDeferred::LoadModel(const SModelTriangles& triangles, SModel& model)
+{
+	xr_vector<SModelTriangles::SCorner>	corners;
+	triangles.GetCorners	(corners);
+	return				HW12.CreateCopy(&corners.front(), corners.size() * sizeof(corners[0]), HW12.GetTemporary(), model.vertices)
+		&& CreateIndices(triangles.indices, triangles.index_count * sizeof(u16), model.indices);
+}
+
+bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element)
+{
+	SModelTriangles		triangles;
+	if (!ps_r2_ls_flags_ext.test(R2FLAGEXT_DEFERRED) || !triangles.Find(visual))
+		return			false;
+
+	SModelLook&			about		= m_model_looks[element];
+	if (!about.element) {
+		about.element	= element;
+		HW12.BeginPass	();
+		if (!FindLook(element, about.look) || (about.look.pass != PASS_MODEL && about.look.pass != PASS_MODEL_HOLES))
+			about.look.pass	= PASSES;
+		HW12.EndPass	();
+		about.look.draw.first	= 0;
+		about.look.draw.stride	= sizeof(SModelTriangles::SCorner);
+		about.look.draw.place_offset	= offsetof(SModelTriangles::SCorner, place);
+	}
+	if (about.look.pass == PASSES)
+		return			false;
+	SModel&				model		= m_models[triangles.key];
+	if (!model.key) {
+		model.key		= triangles.key;
+		HW12.BeginPass	();
+		if (!LoadModel(triangles, model))
+			model.indices.Reset	();
+		HW12.EndPass	();
+	}
+	if (!model.indices)
+		return			false;
+
+	SBatch				batch		= { &about.look, model.vertices.Get(), model.indices.Get(), area, triangles.first, triangles.count, NULL, m_bodies.size() };
+	SetDetail			(triangles.details, batch);
+	m_batches.push_back	(batch);
+
+	// CRender::apply_lmaterial
+	RImplementation.apply_object	(RImplementation.val_pObject);
+	const float*		sky			= RImplementation.o_hemi_cube;
+	SBody				body;
+	body.sky.set		(sky[CROS_impl::CUBE_FACE_POS_X], sky[CROS_impl::CUBE_FACE_POS_Y], sky[CROS_impl::CUBE_FACE_POS_Z]);
+	body.sky_back.set	(sky[CROS_impl::CUBE_FACE_NEG_X], sky[CROS_impl::CUBE_FACE_NEG_Y], sky[CROS_impl::CUBE_FACE_NEG_Z]);
+	body.first_bone		= m_bones.size();
+	body.unused			= 0.f;
+	m_bodies.push_back	(body);
+	triangles.GetBones	(transform, m_bones);
+	return				true;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// The picture
 
 bool CDeferred::Draw()
 {
@@ -397,7 +479,9 @@ bool CDeferred::Draw()
 	params.height		= ps_r2_df_parallax_h;
 	params.relief		= ps_r5_relief;
 	FTreeVisual::GetWave	(params.wave, params.wind);
-	if (!HW12.FillUpload(&params, sizeof(params), HW12.GetTemporary(), constants))
+	ComPtr<ID3D12Resource>&	bones	= m_bones_upload[HW12.GetFrame()];
+	if (!HW12.FillUpload(&params, sizeof(params), HW12.GetTemporary(), constants) ||
+		(!m_bones.empty() && !HW12.FillUpload(&m_bones.front(), m_bones.size() * sizeof(m_bones[0]), HW12.GetTemporary(), bones)))
 		return			false;
 
 	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON, target = D3D12_RESOURCE_STATE_RENDER_TARGET;
@@ -419,26 +503,31 @@ bool CDeferred::Draw()
 	HW12.pList->SetGraphicsRootSignature	(m_root.Get());
 	HW12.pList->SetGraphicsRootConstantBufferView	(1, constants->GetGPUVirtualAddress());
 	HW12.pList->SetGraphicsRootDescriptorTable	(3, m_descriptors->GetGPUDescriptorHandleForHeapStart());
+	if (!m_bones.empty())
+		HW12.pList->SetGraphicsRootShaderResourceView	(5, bones->GetGPUVirtualAddress());
 	HW12.pList->IASetPrimitiveTopology	(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
 	// what is large on the screen hides the rest; what has holes hides little and comes last
 	std::sort			(m_batches.begin(), m_batches.end(), [](const SBatch& a, const SBatch& b) {
 		return			a.look->pass != b.look->pass ? a.look->pass < b.look->pass : a.area > b.area;
 	});
-	u32					pass		= PASSES, vb = u32(-1), ib = u32(-1);
+	u32					pass		= PASSES;
+	ID3D12Resource		*vertices = NULL, *indices = NULL;
 	for (u32 i = 0; i < m_batches.size(); ++i) {
 		const SBatch&	batch		= m_batches[i];
 		if (pass != batch.look->pass)
 			HW12.pList->SetPipelineState	(m_passes[pass = batch.look->pass].Get());
-		if (vb != batch.mesh->vb)
-			HW12.pList->SetGraphicsRootShaderResourceView	(2, m_vertices[vb = batch.mesh->vb]->GetGPUVirtualAddress());
-		if (ib != batch.mesh->ib) {
-			ID3D12Resource*	indices	= m_indices[ib = batch.mesh->ib].Get();
+		if (vertices != batch.vertices)
+			HW12.pList->SetGraphicsRootShaderResourceView	(2, (vertices = batch.vertices)->GetGPUVirtualAddress());
+		if (indices != batch.indices) {
+			indices		= batch.indices;
 			const D3D12_INDEX_BUFFER_VIEW	view	= { indices->GetGPUVirtualAddress(), UINT(indices->GetDesc().Width), DXGI_FORMAT_R16_UINT };
 			HW12.pList->IASetIndexBuffer	(&view);
 		}
 		HW12.pList->SetGraphicsRoot32BitConstants	(0, sizeof(SDraw) / 4, &batch.look->draw, 0);
-		if (const FTreeVisual* tree = batch.mesh->tree) {
+		if (pass == PASS_MODEL || pass == PASS_MODEL_HOLES)
+			HW12.pList->SetGraphicsRoot32BitConstants	(4, sizeof(SBody) / 4, &m_bodies[batch.body], 0);
+		if (const FTreeVisual* tree = batch.tree) {
 			const Fmatrix&	m		= tree->xform;
 			STree		constants;
 			constants.to_world[0].set	(m._11, m._21, m._31, m._41);
@@ -543,6 +632,8 @@ void CDeferred::Render()
 		HW12.EndPass	();
 	}
 	m_batches.clear		();
+	m_bodies.clear		();
+	m_bones.clear		();
 	if (drawn)
 		Fill			();
 }

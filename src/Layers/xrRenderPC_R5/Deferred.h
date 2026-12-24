@@ -6,9 +6,10 @@
 class dxRender_Visual;
 class FTreeVisual;
 struct FSlideWindowItem;
+struct SModelTriangles;
 
 // What the light falls on, drawn by HW12 before it: CForward draws what comes after. Up to now that is the level itself with its
-// trees and its grass; the rest DX11 draws on top, so it is handed the depth as well.
+// trees and its grass, and who lives there; the rest DX11 draws on top, so it is handed the depth as well.
 class CDeferred
 {
 public:
@@ -27,13 +28,15 @@ public:
 
 	// For this frame. False if it is nothing for HW12. The area is that on the screen, as CalcSSA has it.
 	bool					AddMesh				(const dxRender_Visual* visual, float area, bool is_near);
+	// For CRender::val_pObject.
+	bool					AddModel			(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element);
 	// Into the buffers of DX11 that are set.
 	void					Render				();
 
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
-	enum					{ PASS_SOLID, PASS_GROUND, PASS_TREE, PASS_HOLES, PASS_TREE_HOLES, PASS_GRASS, PASSES };
+	enum					{ PASS_SOLID, PASS_GROUND, PASS_MODEL, PASS_TREE, PASS_HOLES, PASS_MODEL_HOLES, PASS_TREE_HOLES, PASS_GRASS, PASSES };
 	enum					{ MAX_PICTURES = 2048 };
 
 	struct SParams;
@@ -82,13 +85,36 @@ private:
 		u32						first;			// index
 		u32						count;
 	};
+	// A mesh of a model, one for all of its copies in the level.
+	struct SModel
+	{
+		ComPtr<ID3DVertexBuffer>	key;		// held, or another mesh could get its address
+		ComPtr<ID3D12Resource>	vertices;
+		ComPtr<ID3D12Resource>	indices;		// NULL if it could not be loaded
+	};
+	struct SModelLook
+	{
+		ref_selement			element;		// held, as above
+		SLook					look;
+	};
+	// Where a model stands, body in deferred.h.
+	struct SBody
+	{
+		Fvector					sky;			// how much of it comes from the sides of the world that the axes point to,
+		u32						first_bone;
+		Fvector					sky_back;		// and from the others
+		float					unused;
+	};
 	struct SBatch
 	{
-		const SMesh*			mesh;
 		const SLook*			look;
+		ID3D12Resource*			vertices;
+		ID3D12Resource*			indices;
 		float					area;
 		u32						first;
 		u32						count;
+		const FTreeVisual*		tree;			// NULL if it is none
+		u32						body;			// of m_bodies, for a model
 	};
 
 	bool					CreateTargets		();
@@ -96,7 +122,11 @@ private:
 	const Fvector2&			GetHeights			(const shared_str& name);		// SDraw::heights
 	void					LoadMesh			(const dxRender_Visual* visual);
 	void					LoadGrass			();
+	bool					LoadModel			(const SModelTriangles& triangles, SModel& model);
+	bool					CreateIndices		(const void* data, u32 size, ComPtr<ID3D12Resource>& buffer);
 	bool					FindLook			(const ShaderElement* element, SLook& look);
+	// The detail that is enough for so large an area: calcLOD, and FProgressive::Render or CSkeletonX_PM::Render.
+	static void				SetDetail			(const FSlideWindowItem* details, SBatch& batch);
 	bool					Draw				();
 	void					DrawGrass			();
 	void					Fill				();
@@ -128,7 +158,12 @@ private:
 	xr_map<shared_str, Fvector2>		m_heights;
 	u64									m_loading;		// bytes that wait for the GPU to take them over
 	xr_map<const dxRender_Visual*, SMesh>	m_meshes;
+	xr_map<ID3DVertexBuffer*, SModel>	m_models;
+	xr_map<const ShaderElement*, SModelLook>	m_model_looks;
 	xr_vector<SBatch>					m_batches;		// of this frame
+	xr_vector<SBody>					m_bodies;		// of this frame
+	xr_vector<Fvector4>					m_bones;
+	ComPtr<ID3D12Resource>				m_bones_upload	[CHW12::FRAMES];
 	xr_vector<SGrass>					m_grass;
 	xr_vector<CDetailManager::STuft>	m_tufts;		// of this frame
 	ComPtr<ID3D12Resource>				m_tufts_upload	[CHW12::FRAMES];

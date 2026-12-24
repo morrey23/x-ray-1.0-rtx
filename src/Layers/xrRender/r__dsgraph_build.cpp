@@ -152,7 +152,12 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 		return					;
 	}
 
-	for ( u32 iPass = 0; iPass<sh->passes.size(); ++iPass)
+#ifdef USE_DXR
+	const bool	is_taken		= RI.phase==CRender::PHASE_NORMAL && RI.Deferred.AddModel(pVisual,*RI.val_pTransform,SSA,sh);
+#else
+	const bool	is_taken		= false;
+#endif
+	for ( u32 iPass = 0; iPass<sh->passes.size() && !is_taken; ++iPass)
 	{
 		// the most common node
 		//SPass&						pass	= *sh->passes.front	();

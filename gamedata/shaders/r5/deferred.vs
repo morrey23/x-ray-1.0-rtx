@@ -1,5 +1,5 @@
 // DX12: a corner of the level, as deffer_base_bump.vs and deffer_base_flat.vs have it. TREE, TREE_HOLES: of a tree, as deffer_tree_*.vs.
-// GRASS: of a tuft, as deffer_detail_*_flat.vs.
+// GRASS: of a tuft, as deffer_detail_*_flat.vs. MODEL, MODEL_HOLES: of who lives there, bent by the bones, as deffer_model_*.vs with skin.h.
 #include "r5\deferred.h"
 
 ByteAddressBuffer	corners		: register(t0);
@@ -9,7 +9,11 @@ struct tuft						// CDetailManager::STuft
 	float4	to_world[3];
 	float4	light;
 };
+#ifdef MODEL
+StructuredBuffer<float4>	bones	: register(t1);	// three rows for every bone, from the model to the world
+#else
 StructuredBuffer<tuft>	tufts	: register(t1);
+#endif
 
 float4 unpack_color(uint color)		// D3DCOLOR
 {
@@ -54,7 +58,23 @@ surface_point main(uint number : SV_VertexID, uint copy : SV_InstanceID)
 	const uint3 colors	= corners.Load3(at + 12);
 	const float4 normal	= unpack_color(colors.x), tangent = unpack_color(colors.y), binormal = unpack_color(colors.z);
 	surface_point o;
-#if defined(TREE) || defined(TREE_HOLES)
+#if defined(MODEL)
+	const uint2 packed	= corners.Load2(at + 32);		// SModelTriangles::SCorner: the bones and their weights
+	float3x4 to_world	= 0;
+	float rest			= 1;
+	for (uint i = 0; i < 4; ++i)
+	{
+		const float weight	= i < 3 ? ((packed.y >> i * 8) & 0xff) / 255.0 : rest;
+		const uint bone		= first_bone + ((packed.x >> i * 8) & 0xff) * 3;
+		rest		-= weight;
+		to_world	+= weight * float3x4(bones[bone], bones[bone + 1], bones[bone + 2]);
+	}
+	p				= mul(to_world, float4(p, 1));
+	o.place			= asfloat(corners.Load2(at + place_offset));
+	const float3 upright	= mul((float3x3)to_world, normal.xyz * 2 - 1);
+	const float sky_here	= saturate(dot(select(upright < 0, sky_back, sky), abs(upright)));
+	const float3x3 turned	= mul((float3x3)m_view, (float3x3)to_world);
+#elif defined(TREE)
 	static const float	QUANT	= 1 / 2048.0;	// FTreeVisual_quant
 	p	= float3(dot(to_world[0], float4(p, 1)), dot(to_world[1], float4(p, 1)), dot(to_world[2], float4(p, 1)));
 	if (mode & SWAYS)
@@ -64,15 +84,15 @@ surface_point main(uint number : SV_VertexID, uint copy : SV_InstanceID)
 		p.xz	+= wind * calc_cyclic(wave.w + dot(p, wave.xyz)) * above * load_place(at + place_offset + 4).x * QUANT + lean * above;
 	}
 	o.place			= load_place(at + place_offset) * QUANT;
-	const float sky	= normal.w * hemi.x + hemi.y;
+	const float sky_here	= normal.w * hemi.x + hemi.y;
 	const float3x3 turned	= mul((float3x3)m_view, float3x3(to_world[0].xyz, to_world[1].xyz, to_world[2].xyz));
 #else
 	o.place			= (load_place(at + place_offset) + float2(tangent.w, binormal.w)) * (32.0 / 32768.0);
-	const float sky	= normal.w;
+	const float sky_here	= normal.w;
 	const float3x3 turned	= (float3x3)m_view;
 #endif
 	o.position		= mul(m_view_project, float4(p, 1));
-	o.to_eye		= float4(mul(m_view, float4(p, 1)).xyz, sky);
+	o.to_eye		= float4(mul(m_view, float4(p, 1)).xyz, sky_here);
 	o.light_place	= (mode & LIGHT_MAP) ? load_place(at + light_offset) / 32768.0 : 0;
 	const float3 n	= normal.xyz * 2 - 1, t = tangent.xyz * 2 - 1, b = binormal.xyz * 2 - 1;
 	const float3x3 to_view	= mul(turned, float3x3(t.x, b.x, n.x, t.y, b.y, n.y, t.z, b.z, n.z));

@@ -842,59 +842,23 @@ void CRayTracer::Unload()
 //////////////////////////////////////////////////////////////////////////
 // The models
 
-// Uploads the mesh the way the shader of skinning reads it, whatever number of bones it has for a vertex.
-bool CRayTracer::LoadModel(const Fvisual& visual, const CSkeletonX& skeleton, SModel& model)
+// Uploads the mesh the way the shader of skinning reads it.
+bool CRayTracer::LoadModel(const SModelTriangles& triangles, SModel& model)
 {
-	xr_vector<SVertex>	vertices	(visual.vCount);
+	xr_vector<SModelTriangles::SCorner>	corners;
+	triangles.GetCorners	(corners);
+	xr_vector<SVertex>	vertices	(corners.size());
 	for (u32 i = 0; i < vertices.size(); ++i) {
-		SVertex&		to			= vertices[i];
-		// the weights are rounded as the picture has them
-		#define WEIGHT(w)	u32(clampr(iFloor((w) * 255.f + .5f), 0, 255))
-		switch (skeleton.RenderMode) {
-		case CSkeletonX::RM_SINGLE:
-		case CSkeletonX::RM_SKINNING_1B: {
-			const vertBoned1W&	from	= skeleton.Vertices1W[i];
-			to.position		= from.P;
-			to.bones		= from.matrix << 24;
-			to.weights		= 0;
-			break;
-		}
-		case CSkeletonX::RM_SKINNING_2B: {
-			const vertBoned2W&	from	= skeleton.Vertices2W[i];
-			to.position		= from.P;
-			to.bones		= from.matrix1 | from.matrix0 << 24;
-			to.weights		= WEIGHT(from.w);
-			break;
-		}
-		case CSkeletonX::RM_SKINNING_3B: {
-			const vertBoned3W&	from	= skeleton.Vertices3W[i];
-			to.position		= from.P;
-			to.bones		= from.m[0] | from.m[1] << 8 | from.m[2] << 24;
-			to.weights		= WEIGHT(from.w[0]) | WEIGHT(from.w[1]) << 8;
-			break;
-		}
-		case CSkeletonX::RM_SKINNING_4B: {
-			const vertBoned4W&	from	= skeleton.Vertices4W[i];
-			to.position		= from.P;
-			to.bones		= from.m[0] | from.m[1] << 8 | from.m[2] << 16 | from.m[3] << 24;
-			to.weights		= WEIGHT(from.w[0]) | WEIGHT(from.w[1]) << 8 | WEIGHT(from.w[2]) << 16;
-			break;
-		}
-		}
-		#undef WEIGHT
+		const SVertex	vertex		= { corners[i].P, corners[i].bones, corners[i].weights };
+		vertices[i]		= vertex;
 	}
-
-	u32					first		= 0, count = visual.dwPrimitives * 3;
-	if (const FProgressive* progressive = dynamic_cast<const FProgressive*>(&visual)) {
-		first			= progressive->nSWI.sw[0].offset;
-		count			= progressive->nSWI.sw[0].num_tris * 3;
-	}
+	const u32			count		= triangles.count;
 
 	resources&			temporary	= HW12.GetTemporary();
 	if (!HW12.CreateCopy(&vertices.front(), vertices.size() * sizeof(SVertex), temporary, model.vertices) ||
-		!HW12.CreateCopy(&skeleton.m_Indices[first], count * sizeof(u16), temporary, model.indices))
+		!HW12.CreateCopy(triangles.indices + triangles.first, count * sizeof(u16), temporary, model.indices))
 		return			false;
-	if (skeleton.RenderMode == CSkeletonX::RM_SINGLE) {
+	if (triangles.is_rigid) {
 		const D3D12_RAYTRACING_GEOMETRY_DESC	mesh	= GetTriangles(model.vertices->GetGPUVirtualAddress(), sizeof(SVertex), vertices.size(), model.indices->GetGPUVirtualAddress(), count);
 		if (!BuildMeshes(&mesh, 1, temporary, model.structure))
 			return		false;
@@ -909,13 +873,13 @@ bool CRayTracer::LoadModel(const Fvisual& visual, const CSkeletonX& skeleton, SM
 	return				true;
 }
 
-const CRayTracer::SModel& CRayTracer::GetModel(const Fvisual& visual, const CSkeletonX& skeleton)
+const CRayTracer::SModel& CRayTracer::GetModel(const SModelTriangles& triangles)
 {
-	SModel&				model		= m_models[visual.p_rm_Vertices];
+	SModel&				model		= m_models[triangles.key];
 	if (!model.key) {
-		model.key			= visual.p_rm_Vertices;
+		model.key			= triangles.key;
 		model.index_count	= 0;
-		if (!LoadModel(visual, skeleton, model))
+		if (!LoadModel(triangles, model))
 			model.index_count	= 0;
 	}
 	return				model;
@@ -923,9 +887,8 @@ const CRayTracer::SModel& CRayTracer::GetModel(const Fvisual& visual, const CSke
 
 void CRayTracer::AddModel(dxRender_Visual* visual, const Fmatrix& transform)
 {
-	const CSkeletonX*	skeleton	= dynamic_cast<const CSkeletonX*>(visual);
-	const Fvisual*		usual		= dynamic_cast<const Fvisual*>(visual);
-	if (!skeleton || !usual || skeleton->RenderMode == CSkeletonX::RM_SKINNING_SOFT || visual->m_bRayTraced)
+	SModelTriangles		triangles;
+	if (visual->m_bRayTraced || !triangles.Find(visual))
 		return;
 
 	// what the shadow map would not draw either
@@ -937,12 +900,11 @@ void CRayTracer::AddModel(dxRender_Visual* visual, const Fmatrix& transform)
 	if (pass.ps && strstr(*pass.ps->cName, "aref") && pass.T && !pass.T->empty() && !strncmp(*pass.T->front().second->cName, "glow\\", 5))
 		return;
 
-	const SModel&		model		= GetModel(*usual, *skeleton);
+	const SModel&		model		= GetModel(triangles);
 	if (!model.index_count)
 		return;
-	Fmatrix				place;
 	if (model.structure) {
-		place.mul_43	(transform, skeleton->Parent->LL_GetTransform_R(u16(skeleton->RMS_boneid)));
+		const Fmatrix	place		= triangles.GetBone(0, transform);
 		if (_abs(place.i.dotproduct(Fvector().crossproduct(place.j, place.k))) < EPS)
 			return;		// a hidden bone is shrunk to a point
 		m_instances.push_back	(GetInstance(model.structure.Get(), place));
@@ -951,12 +913,7 @@ void CRayTracer::AddModel(dxRender_Visual* visual, const Fmatrix& transform)
 		m_rigid_albedos.push_back	(m_albedos[GetColor(visual, HW12.GetTemporary())]);
 	} else {
 		const SBentModel	bent	= { &model, m_bones.size() , m_bent_count };
-		for (u32 i = 0; i < skeleton->RMS_bonecount; ++i) {
-			place.mul_43	(transform, skeleton->Parent->LL_GetTransform_R(u16(i)));
-			m_bones.push_back	(Fvector4().set(place._11, place._21, place._31, place._41));
-			m_bones.push_back	(Fvector4().set(place._12, place._22, place._32, place._42));
-			m_bones.push_back	(Fvector4().set(place._13, place._23, place._33, place._43));
-		}
+		triangles.GetBones	(transform, m_bones);
 		m_bent.push_back	(bent);
 		m_bent_albedos.push_back	(m_albedos[GetColor(visual, HW12.GetTemporary())]);
 		m_bent_count		+= model.vertex_count;
