@@ -13,9 +13,26 @@ float get_blur(float distance)
 	return blur * blur;
 }
 
+// The more a pixel differs from its neighbours, the more; but only as far as there is room between them and black or white.
+float3 get_sharp(float2 place)
+{
+	const float3 c	= image.SampleLevel(linear_clamp, place, 0).rgb;
+	if (sharpness <= 0)
+		return c;
+	const float3 a	= image.SampleLevel(linear_clamp, place - float2(1, 0) / size, 0).rgb;
+	const float3 b	= image.SampleLevel(linear_clamp, place + float2(1, 0) / size, 0).rgb;
+	const float3 d	= image.SampleLevel(linear_clamp, place - float2(0, 1) / size, 0).rgb;
+	const float3 e	= image.SampleLevel(linear_clamp, place + float2(0, 1) / size, 0).rgb;
+	const float3 low	= min(c, min(min(a, b), min(d, e)));
+	const float3 high	= max(c, max(max(a, b), max(d, e)));
+	const float3 room	= sqrt(saturate(min(low, 1 - high) / max(high, 0.001)));
+	const float w	= -min(room.r, min(room.g, room.b)) * lerp(0.125, 0.2, sharpness);
+	return saturate((c + (a + b + d + e) * w) / (1 + 4 * w));
+}
+
 float3 get_focused(float2 place)
 {
-	const float3 sharp	= image.SampleLevel(linear_clamp, place, 0).rgb;
+	const float3 sharp	= get_sharp(place);
 	const float2 scale	= 0.5 / float2(1024, 768) * focus_kernel * get_blur(position.SampleLevel(point_clamp, place, 0).z);
 	if (all(scale * size < 0.5))	// every sample would fall into the same pixel
 		return sharp;

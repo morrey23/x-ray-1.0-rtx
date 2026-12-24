@@ -30,6 +30,8 @@ public:
 	void	CSApplySamplers(HArray &samplers);
 
 	void	SetMaxAnisotropy( UINT uiMaxAniso);
+	//	Of the textures that take anisotropy, those on the surfaces: below zero they get sharper.
+	void	SetMipLODBias( float fMipLODBias);
 
 	//	Marks all device sample as unused
 	void	ResetDeviceState();
@@ -47,6 +49,8 @@ private:
 
 private:
 	void	CreateState( StateDecs desc, IDeviceState** ppIState );
+	void	ValidateState( StateDecs &desc) const;
+	void	RecreateStates();
 	SHandle	FindState( const StateDecs& desc, u32 StateCRC );
 
 	void	PrepareSamplerStates(
@@ -70,6 +74,7 @@ private:
 	SHandle					m_aCSSamplers[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
 
 	u32						m_uiMaxAnisotropy;
+	float					m_fMipLODBias;
 };
 
 extern	dx10SamplerStateCache	SSManager;

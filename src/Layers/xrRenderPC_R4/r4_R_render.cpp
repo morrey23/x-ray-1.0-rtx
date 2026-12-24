@@ -200,6 +200,12 @@ void CRender::Render		()
 
 	rmNormal();
 
+	float	mip_bias			= ps_r2_tf_Mipbias;
+#ifdef USE_DXR
+	if (Post.IsSmoothEnabled())	mip_bias	-= .5f;		// between the pixels there is room for more
+#endif
+	SSManager.SetMipLODBias	(mip_bias);
+
 	bool	_menu_pp		= g_pGamePersistent?g_pGamePersistent->OnRenderPPUI_query():false;
 	if (_menu_pp)			{
 		render_menu			()	;
@@ -260,6 +266,7 @@ void CRender::Render		()
 
 		// flush
 		Target->phase_scene_prepare					();
+		SCENE_JITTER;
 		RCache.set_ColorWriteEnable					(FALSE);
 		r_dsgraph_render_graph						(0);
 		RCache.set_ColorWriteEnable					( );
@@ -313,6 +320,7 @@ void CRender::Render		()
 		PIX_EVENT(DEFER_PART0_NO_SPLIT);
 		// level, DO NOT SPLIT
 		Target->phase_scene_begin				();
+		SCENE_JITTER;
 		r_dsgraph_render_hud					();
 		r_dsgraph_render_graph					(0);
 		r_dsgraph_render_lods					(true,true);
@@ -325,6 +333,7 @@ void CRender::Render		()
 		PIX_EVENT(DEFER_PART0_SPLIT);
 		// level, SPLIT
 		Target->phase_scene_begin				();
+		SCENE_JITTER;
 		r_dsgraph_render_graph					(0);
 		Target->disable_aniso					();
 	}
@@ -400,6 +409,7 @@ void CRender::Render		()
 
 		// level
 		Target->phase_scene_begin				();
+		SCENE_JITTER;
 		r_dsgraph_render_hud					();
 		r_dsgraph_render_lods					(true,true);
 		if(Details)	Details->Render				();
@@ -410,6 +420,7 @@ void CRender::Render		()
 	if (g_hud && g_hud->RenderActiveItemUIQuery())
 	{
 		Target->phase_wallmarks();
+		SCENE_JITTER;
 		r_dsgraph_render_hud_ui();
 	}
 
@@ -418,6 +429,7 @@ void CRender::Render		()
 	{
 		PIX_EVENT(DEFER_WALLMARKS);
 		Target->phase_wallmarks					();
+		SCENE_JITTER;
 		g_r										= 0;
 		Wallmarks->Render						();				// wallmarks has priority as normal geometry
 	}
@@ -464,6 +476,7 @@ void CRender::Render		()
 	{
 		PIX_EVENT(DEFER_SELF_ILLUM);
 		Target->phase_accumulator			();
+		SCENE_JITTER;
 		// Render emissive geometry, stencil - write 0x0 at pixel pos
 		RCache.set_xform_project			(Device.mProject); 
 		RCache.set_xform_view				(Device.mView);

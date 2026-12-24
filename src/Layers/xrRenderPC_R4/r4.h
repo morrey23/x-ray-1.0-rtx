@@ -25,10 +25,13 @@
 #define RAYS_SHADER(name)			name "_rays"
 #define RAYS_TEXTURE(C,name,rt)		C.r_dx10Texture(name,rt)
 #define SHADERS_CACHE				"shaders_cache\\r5\\"
+// all that is drawn up to the end of the block belongs to the scene
+#define SCENE_JITTER				CPostProcess::CJitter	scene_jitter
 #else
 #define RAYS_SHADER(name)			name
 #define RAYS_TEXTURE(C,name,rt)
 #define SHADERS_CACHE				"shaders_cache\\r4\\"
+#define SCENE_JITTER
 #endif
 
 #include "../../xrEngine/irenderable.h"
@@ -143,6 +146,7 @@ public:
 	CRayTracer													Rays;
 	CPostProcess												Post;
 	bool														m_bSunSkipsTraced;	// the shadow map being drawn leaves out what the rays cast
+	Fvector2													m_jitter;			// of the viewport, in pixels: CPostProcess::CJitter
 #endif
 
 	// Global vertex-buffer container
@@ -363,6 +367,7 @@ public:
 	virtual void					rmNear						();
 	virtual void					rmFar						();
 	virtual void					rmNormal					();
+	void							set_Viewport				(float min_z, float max_z);
 
 	// Constructor/destructor/loader
 	CRender							();

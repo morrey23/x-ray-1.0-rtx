@@ -54,7 +54,6 @@ extern ECORE_API    int			ps_r__detail_radius;
 // R1
 extern ECORE_API	float		ps_r1_ssaLOD_A;
 extern ECORE_API	float		ps_r1_ssaLOD_B;
-extern ECORE_API	float		ps_r1_tf_Mipbias;
 extern ECORE_API	float		ps_r1_lmodel_lerp;
 extern ECORE_API	float		ps_r1_dlights_clip;
 extern ECORE_API	float		ps_r1_pps_u;
@@ -202,6 +201,7 @@ enum
 	R2FLAGEXT_LIGHT_RAYS_ALL		= (1<<11),
 	R2FLAGEXT_BOUNCE_RAYS			= (1<<12),
 	R2FLAGEXT_MIRROR_RAYS			= (1<<13),
+	R2FLAGEXT_AA					= (1<<14),
 };
 
 extern void						xrRender_initconsole	();

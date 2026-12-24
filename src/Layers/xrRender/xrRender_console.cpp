@@ -117,7 +117,6 @@ int			ps_r__tf_Anisotropic		= 8		;
 // R1
 float		ps_r1_ssaLOD_A				= 64.f	;
 float		ps_r1_ssaLOD_B				= 48.f	;
-float		ps_r1_tf_Mipbias			= 0.0f	;
 Flags32		ps_r1_flags					= { R1FLAG_DLIGHTS };		// r1-only
 float		ps_r1_lmodel_lerp			= 0.1f	;
 float		ps_r1_dlights_clip			= 40.f	;
@@ -156,7 +155,7 @@ Flags32		ps_r2_ls_flags				= { R2FLAG_SUN
 
 Flags32		ps_r2_ls_flags_ext			= {
 		/*R2FLAGEXT_SSAO_OPT_DATA |*/ R2FLAGEXT_SSAO_HALF_DATA
-		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_SUN_RAYS|R2FLAGEXT_LIGHT_RAYS|R2FLAGEXT_LIGHT_RAYS_ALL|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS
+		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_SUN_RAYS|R2FLAGEXT_LIGHT_RAYS|R2FLAGEXT_LIGHT_RAYS_ALL|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS|R2FLAGEXT_AA
 	};
 
 float		ps_r2_df_parallax_h			= 0.02f;
@@ -285,28 +284,6 @@ public:
 	{	
 		CCC_Integer::Status		(S);
 		apply					();
-	}
-};
-class CCC_tf_MipBias: public CCC_Float
-{
-public:
-	void	apply	()	{
-		if (0==HW.pDevice)	return	;
-
-		//	TODO: DX10: Implement mip bias control
-		//VERIFY(!"apply not implmemented.");
-	}
-
-	CCC_tf_MipBias(LPCSTR N, float*	v) : CCC_Float(N, v, -0.5f, +0.5f)	{ };
-	virtual void Execute(LPCSTR args)
-	{
-		CCC_Float::Execute	(args);
-		apply				();
-	}
-	virtual void	Status	(TStatus& S)
-	{	
-		CCC_Float::Status	(S);
-		apply				();
 	}
 };
 class CCC_R2GM		: public CCC_Float
@@ -722,7 +699,6 @@ void		xrRender_initconsole	()
 	CMD4(CCC_Float,		"r1_ssa_lod_a",			&ps_r1_ssaLOD_A,			16,		96		);
 	CMD4(CCC_Float,		"r1_ssa_lod_b",			&ps_r1_ssaLOD_B,			16,		64		);
 	CMD4(CCC_Float,		"r1_lmodel_lerp",		&ps_r1_lmodel_lerp,			0,		0.333f	);
-	CMD2(CCC_tf_MipBias,"r1_tf_mipbias",		&ps_r1_tf_Mipbias			);//	{-3 +3}
 	CMD3(CCC_Mask,		"r1_dlights",			&ps_r1_flags,				R1FLAG_DLIGHTS	);
 	CMD4(CCC_Float,		"r1_dlights_clip",		&ps_r1_dlights_clip,		10.f,	150.f	);
 	CMD4(CCC_Float,		"r1_pps_u",				&ps_r1_pps_u,				-1.f,	+1.f	);
@@ -744,7 +720,7 @@ void		xrRender_initconsole	()
 	// R2
 	CMD4(CCC_Float,		"r2_ssa_lod_a",			&ps_r2_ssaLOD_A,			16,		96		);
 	CMD4(CCC_Float,		"r2_ssa_lod_b",			&ps_r2_ssaLOD_B,			32,		64		);
-	CMD2(CCC_tf_MipBias,"r2_tf_mipbias",		&ps_r2_tf_Mipbias			);
+	CMD4(CCC_Float,		"r2_tf_mipbias",		&ps_r2_tf_Mipbias,			-0.5f,	+0.5f	);
 
 	// R2-specific
 	CMD2(CCC_R2GM,		"r2em",					&ps_r2_gmaterial							);
@@ -872,6 +848,7 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r5_bounce_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_BOUNCE_RAYS);
 	CMD4(CCC_Float,		"r5_bounce_lumscale",			&ps_r5_bounce_lumscale,		0.f,	5.f);
 	CMD3(CCC_Mask,		"r5_mirror_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_MIRROR_RAYS);
+	CMD3(CCC_Mask,		"r5_aa",						&ps_r2_ls_flags_ext,		R2FLAGEXT_AA);
 	CMD1(CCC_RaysTime,	"r5_rays_time");
 #endif
 	CMD3(CCC_Mask,		"r2_steep_parallax",			&ps_r2_ls_flags,			R2FLAG_STEEP_PARALLAX);
@@ -914,6 +891,5 @@ void		xrRender_initconsole	()
 void	xrRender_apply_tf		()
 {
 	Console->Execute	("r__tf_aniso"	);
-	Console->Execute	("r2_tf_mipbias");
 }
 

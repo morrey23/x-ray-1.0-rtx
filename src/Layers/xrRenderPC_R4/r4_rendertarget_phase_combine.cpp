@@ -95,6 +95,7 @@ void	CRenderTarget::phase_combine	()
 	// draw skybox
 	if (1)
 	{
+		SCENE_JITTER;
 		//	Moved to shader!
 		//RCache.set_ColorWriteEnable					();
 		//	Moved to shader!
@@ -264,6 +265,7 @@ void	CRenderTarget::phase_combine	()
 	// Forward rendering
 	{
 		PIX_EVENT(Forward_rendering);
+		SCENE_JITTER;
 		if( !RImplementation.o.dx10_msaa )
 			u_setrt							(rt_Generic_0,0,0,HW.pBaseZB);		// LDR RT
 		else
@@ -310,6 +312,7 @@ void	CRenderTarget::phase_combine	()
 		if (bDistort)		
 		{
 			PIX_EVENT(render_distort_objects);
+			SCENE_JITTER;
 			FLOAT ColorRGBA[4] = { 127.0f/255.0f, 127.0f/255.0f, 0.0f, 127.0f/255.0f};
 			if( !RImplementation.o.dx10_msaa )
 			{

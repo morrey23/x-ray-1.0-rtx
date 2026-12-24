@@ -8,7 +8,8 @@ using dx10StateUtils::operator==;
 dx10SamplerStateCache	SSManager;
 
 dx10SamplerStateCache::dx10SamplerStateCache():
-	m_uiMaxAnisotropy(1)
+	m_uiMaxAnisotropy(1),
+	m_fMipLODBias(0.f)
 {
 	static const int iMaxRSStates = 10;
 	m_StateArray.reserve(iMaxRSStates);
@@ -24,11 +25,7 @@ dx10SamplerStateCache::SHandle dx10SamplerStateCache::GetState( D3D_SAMPLER_DESC
 {
 	SHandle	hResult;
 
-	//	MaxAnisitropy is reset by ValidateState if not aplicable
-	//	to the filter mode used.
-	desc.MaxAnisotropy = m_uiMaxAnisotropy;
-
-	dx10StateUtils::ValidateState(desc);
+	ValidateState(desc);
 
 	u32 crc = dx10StateUtils::GetHash(desc);
 
@@ -175,20 +172,38 @@ void dx10SamplerStateCache::SetMaxAnisotropy( UINT uiMaxAniso)
 		return;
 
 	m_uiMaxAnisotropy = uiMaxAniso;
+	RecreateStates();
+}
 
+void dx10SamplerStateCache::SetMipLODBias( float fMipLODBias)
+{
+	if (m_fMipLODBias==fMipLODBias)
+		return;
+
+	m_fMipLODBias = fMipLODBias;
+	RecreateStates();
+}
+
+void dx10SamplerStateCache::ValidateState( StateDecs &desc) const
+{
+	//	MaxAnisitropy is reset by ValidateState if not aplicable
+	//	to the filter mode used.
+	//	Reason: all checks for aniso applicability are done
+	//	in ValidateState.
+	desc.MaxAnisotropy = m_uiMaxAnisotropy;
+	dx10StateUtils::ValidateState(desc);
+	desc.MipLODBias = desc.MaxAnisotropy>1 ? m_fMipLODBias : 0.f;
+}
+
+void dx10SamplerStateCache::RecreateStates()
+{
 	for ( u32 i=0; i<m_StateArray.size(); ++i)
 	{
 		StateRecord	&rec = m_StateArray[i];
 		StateDecs	desc;
 
 		rec.m_pState->GetDesc(&desc);
-
-		//	MaxAnisitropy is reset by ValidateState if not aplicable
-		//	to the filter mode used.
-		//	Reason: all checks for aniso applicability are done
-		//	in ValidateState.
-		desc.MaxAnisotropy = m_uiMaxAnisotropy;
-		dx10StateUtils::ValidateState(desc);
+		ValidateState(desc);
 
 		//	This can cause fragmentation if called too often
 		rec.m_pState->Release();

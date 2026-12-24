@@ -72,8 +72,12 @@ static class cl_pos_decompress_params		: public R_constant_setup		{	virtual void
 {
 	float VertTan =  -1.0f * tanf( deg2rad(Device.fFOV/2.0f ) );
 	float HorzTan =  - VertTan / Device.fASPECT;
+	Fvector2 jitter = {0.f,0.f};
+#ifdef USE_DXR
+	jitter	=	RImplementation.Post.GetJitter();
+#endif
 
-	RCache.set_c	( C, HorzTan, VertTan, ( 2.0f * HorzTan )/(float)Device.dwWidth, ( 2.0f * VertTan ) /(float)Device.dwHeight );
+	RCache.set_c	( C, HorzTan * (1.0f + 2.0f * jitter.x/(float)Device.dwWidth), VertTan * (1.0f + 2.0f * jitter.y/(float)Device.dwHeight), ( 2.0f * HorzTan )/(float)Device.dwWidth, ( 2.0f * VertTan ) /(float)Device.dwHeight );
 
 }}	binder_pos_decompress_params;
 
@@ -401,6 +405,7 @@ void					CRender::create					()
 
 #ifdef USE_DXR
 	m_bSunSkipsTraced			= false;
+	m_jitter.set				(0.f,0.f);
 	CHECK_OR_EXIT				(HW12.CreateDevice(), "The renderer R5 needs DirectX 12 with ray tracing (DXR 1.1). Please start the game with R4.");
 	Rays.Create					();
 	Post.Create					();
@@ -651,29 +656,27 @@ void					CRender::set_Object				(IRenderable*	O )
 { 
 	val_pObject				= O;
 }
-void					CRender::rmNear				()
+void					CRender::set_Viewport		(float min_z, float max_z)
 {
 	IRender_Target* T	=	getTarget	();
-	D3D_VIEWPORT VP		=	{0,0,(float)T->get_width(),(float)T->get_height(),0,0.02f };
-
+	D3D_VIEWPORT VP		=	{0,0,(float)T->get_width(),(float)T->get_height(),min_z,max_z };
+#ifdef USE_DXR
+	VP.TopLeftX			=	m_jitter.x;
+	VP.TopLeftY			=	m_jitter.y;
+#endif
 	HW.pContext->RSSetViewports(1, &VP);
-	//CHK_DX				(HW.pDevice->SetViewport(&VP));
+}
+void					CRender::rmNear				()
+{
+	set_Viewport		(0,0.02f);
 }
 void					CRender::rmFar				()
 {
-	IRender_Target* T	=	getTarget	();
-	D3D_VIEWPORT VP		=	{0,0,(float)T->get_width(),(float)T->get_height(),0.99999f,1.f };
-
-	HW.pContext->RSSetViewports(1, &VP);
-	//CHK_DX				(HW.pDevice->SetViewport(&VP));
+	set_Viewport		(0.99999f,1.f);
 }
 void					CRender::rmNormal			()
 {
-	IRender_Target* T	=	getTarget	();
-	D3D_VIEWPORT VP		= {0,0,(float)T->get_width(),(float)T->get_height(),0,1.f };
-
-	HW.pContext->RSSetViewports(1, &VP);
-	//CHK_DX				(HW.pDevice->SetViewport(&VP));
+	set_Viewport		(0,1.f);
 }
 
 //////////////////////////////////////////////////////////////////////

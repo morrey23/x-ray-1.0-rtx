@@ -2,11 +2,12 @@
 
 #include "HW12.h"
 
-// The end of the frame on HW12: the glow of what is bright, the exposure, and the finished picture for the screen.
+// The end of the frame on HW12: it is made smooth out of the last ones, then come the glow of what is bright, the exposure, and
+// the finished picture for the screen.
 class CPostProcess
 {
 public:
-	// params in post.h. CRenderTarget::phase_post knows what the game wants, the size and the weights are filled here.
+	// params in post.h. CRenderTarget::phase_post knows what the game wants, the rest is filled here.
 	struct SParams
 	{
 		Fvector2				size;
@@ -21,17 +22,38 @@ public:
 		float					low_luminance;
 		float					noise_level;
 		float					is_double;
-		float					unused;
+		float					sharpness;
 		Fvector4				color;
 		Fvector4				gray;
 		Fvector4				brightness;
 		Fvector4				noise_place;
 		Fvector4				first_place;
 		Fvector4				second_place;
+		Fmatrix					unproject;
+		Fmatrix					previous;
+		Fvector					eye;
+		u32						is_fresh;
+		Fvector2				jitter;
 	};
+
+							CPostProcess		();
 
 	void					Create				();
 	void					Destroy				();
+
+	// In every frame the scene is drawn shifted by another part of a pixel, and the frames together show what lies between the
+	// pixels. Whatever is drawn while a CJitter lives is shifted, by the viewport: no matrix of the game knows of it.
+	class CJitter
+	{
+	public:
+							CJitter				();
+							~CJitter			();
+	};
+	bool					IsSmoothEnabled		() const;
+	Fvector2				GetJitter			() const;	// of this frame, in pixels
+	// For who works on the pixels of the shifted scene: from them back to the world, and a projection that leads to them.
+	Fmatrix					GetUnproject		() const;
+	Fmatrix					GetJittered			(const Fmatrix& project) const;
 
 	// Takes what is bright in the frame before its texture becomes the mask of the distortion.
 	void					CopyBright			(ID3D11Texture2D* bright);
@@ -44,8 +66,9 @@ public:
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
-	enum					{ PASS_BRIGHT, PASS_BLUR, PASS_BLUR_DOWN, PASS_ADAPT, PASS_ADAPT_LAST, PASS_MIX, PASSES };
-	enum					{ READ = 8, WRITTEN = 5 };	// descriptors, as in ROOT of post.h
+	enum					{ PASS_SMOOTH, PASS_BRIGHT, PASS_BLUR, PASS_BLUR_DOWN, PASS_ADAPT, PASS_ADAPT_LAST, PASS_MIX, PASSES };
+	enum					{ READ = 11, WRITTEN = 6, VIEWS = READ + WRITTEN };	// descriptors, as in ROOT of post.h: for even frames, for odd ones,
+	enum					{ PLAIN = 2, SETS };								// and for those that are not smoothed
 
 	bool					CreatePasses		();
 	bool					CreateTargets		();
@@ -57,6 +80,10 @@ private:
 	ComPtr<ID3D12DescriptorHeap>		m_descriptors;
 	ComPtr<ID3D12Resource>				m_params		[CHW12::FRAMES];
 	ComPtr<ID3D12Resource>				m_noise;
+	ComPtr<ID3D12Resource>				m_history		[2];	// the smooth picture of the last frame and of this one
+	u32									m_history_frame;	// Device.dwFrame of the last one
+	Fmatrix								m_history_view;		// Device.mFullTransform of that frame
+	ComPtr<ID3D12Resource>				m_depth;			// of CRayTracer
 	ComPtr<ID3D12Resource>				m_glow;
 	ComPtr<ID3D12Resource>				m_glow_between;
 	ComPtr<ID3D12Resource>				m_luminance;

@@ -1071,6 +1071,7 @@ bool CRayTracer::IsMirrorEnabled() const
 // The waves of the water that is in view, for the mirrors: it is not among the surfaces, the renderer draws it later over them.
 void CRayTracer::DrawWater()
 {
+	SCENE_JITTER;
 	const float			none[4]		= { 0.f, 0.f, 0.f, 0.f };
 	HW.pContext->ClearRenderTargetView	(m_water11.Get(), none);
 	if (!IsMirrorEnabled())
@@ -1141,6 +1142,15 @@ void CRayTracer::CopySurfaces()
 		_RELEASE		(textures[i]);
 }
 
+ID3D12Resource* CRayTracer::GetDepth()
+{
+	if (!m_root || !CreateTargets())
+		return			NULL;
+	if (m_scene_frame != Device.dwFrame)	// no rays in this frame
+		CopySurfaces	();
+	return				m_depth.Get();
+}
+
 // Opens the list for a pass and binds what all of them read. The first pass in a frame also builds the scene and brings the depth.
 bool CRayTracer::BeginPass(const Fvector* sun_direction)
 {
@@ -1205,7 +1215,7 @@ void CRayTracer::EndPass()
 void CRayTracer::FillRays(SRays& rays) const
 {
 	ZeroMemory			(&rays, sizeof(rays));
-	rays.unproject		= Device.mInvFullTransform;
+	rays.unproject		= RImplementation.Post.GetUnproject();
 	rays.eye			= Device.vCameraPosition;
 	rays.pixel_size		= 2.f * tanf(deg2rad(Device.fFOV) * 0.5f) / float(m_height);
 	rays.cone			= -2.f;
@@ -1483,7 +1493,7 @@ bool CRayTracer::FillBounce()
 	const light&		sun			= *(light*)RImplementation.Lights.sun_adapted._get();
 	SBounce				bounce;
 	ZeroMemory			(&bounce, sizeof(bounce));
-	bounce.previous		= m_history_view;
+	bounce.previous		= RImplementation.Post.GetJittered(m_history_view);	// as this frame: what does not move keeps its pixel
 	bounce.eye_previous	= m_history_eye;
 	bounce.frame		= Device.dwFrame;
 	bounce.is_fresh		= m_history_frame + 1 != Device.dwFrame;

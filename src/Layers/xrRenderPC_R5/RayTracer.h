@@ -37,6 +37,9 @@ public:
 	// What is seen in the surfaces that shine, into $user$ray_mirror. Alpha tells how much of it to take.
 	void					RenderMirror		();
 
+	// The depth of the frame for the other parts of HW12, NULL if there is none.
+	ID3D12Resource*			GetDepth			();
+
 	// The models of the frame. Before the first rays the objects around are asked to draw themselves, and while it is
 	// collecting, the renderer hands over what they draw instead of sorting it. ReleaseModels ends their frame.
 	bool					IsCollecting		() const	{ return m_collecting; }

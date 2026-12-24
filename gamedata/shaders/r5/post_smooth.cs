@@ -1,0 +1,109 @@
+// DX12: one picture out of many frames. The scene is drawn with another shift in each of them, CPostProcess::GetJitter, and here
+// comes together what lies between the pixels: edges without stairs, leaves and grass that do not flicker.
+#include "r5\post.h"
+
+static const float	HUD			= 0.02;		// the weapon in the hands lies before this depth, CRender::rmNear
+static const float	FAR			= 0.99999;	// the sky behind this one, CRender::rmFar
+static const float	MAX_FRAMES	= 16;		// that a pixel remembers
+
+// Brightness and two differences of colours: what is near in these is near for the eye.
+float3 to_ycocg(float3 c)
+{
+	return float3(dot(c, float3(0.25, 0.5, 0.25)), dot(c, float3(0.5, 0, -0.5)), dot(c, float3(-0.25, 0.5, -0.25)));
+}
+
+float3 from_ycocg(float3 c)
+{
+	return float3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
+}
+
+// How far what is seen in this pixel has come since the last frame, in parts of the screen.
+float2 get_way(int2 pixel, float distance)
+{
+	if (distance < HUD)
+		return 0;
+	const float2 place	= (pixel + 0.5) / size;
+	const float4 p		= mul(m_unproject, float4(place.x * 2 - 1, 1 - place.y * 2, distance, 1));
+	float3 world		= p.xyz / p.w;
+	if (distance >= FAR)
+		world	= eye + (world - eye) * 1000;
+	const float4 before	= mul(m_previous, float4(world, 1));
+	if (before.w <= 0)
+		return 2;
+	return place - jitter / size - float2(before.x / before.w * 0.5 + 0.5, 0.5 - before.y / before.w * 0.5);
+}
+
+// Catmull-Rom out of five samples: a picture that is taken from between the pixels again and again must not get blurred.
+float4 get_history(float2 place)
+{
+	const float2 at		= place * size;
+	const float2 centre	= floor(at - 0.5) + 0.5;
+	const float2 f		= at - centre;
+	const float2 w0		= f * (-0.5 + f * (1 - 0.5 * f));
+	const float2 w1		= 1 + f * f * (-2.5 + 1.5 * f);
+	const float2 w2		= f * (0.5 + f * (2 - 1.5 * f));
+	const float2 w3		= f * f * (-0.5 + 0.5 * f);
+	const float2 w12	= w1 + w2;
+	const float2 p0		= (centre - 1) / size;
+	const float2 p12	= (centre + w2 / w12) / size;
+	const float2 p3		= (centre + 2) / size;
+	float4 sum	= float4(history.SampleLevel(linear_clamp, float2(p12.x, p12.y), 0).rgb, 1) * w12.x * w12.y;
+	sum	+= float4(history.SampleLevel(linear_clamp, float2(p12.x, p0.y), 0).rgb, 1) * w12.x * w0.y;
+	sum	+= float4(history.SampleLevel(linear_clamp, float2(p0.x, p12.y), 0).rgb, 1) * w0.x * w12.y;
+	sum	+= float4(history.SampleLevel(linear_clamp, float2(p3.x, p12.y), 0).rgb, 1) * w3.x * w12.y;
+	sum	+= float4(history.SampleLevel(linear_clamp, float2(p12.x, p3.y), 0).rgb, 1) * w12.x * w3.y;
+	return float4(max(sum.rgb / sum.w, 0), history.SampleLevel(linear_clamp, place, 0).a);
+}
+
+[RootSignature(ROOT)]
+[numthreads(8, 8, 1)]
+void main(uint3 id : SV_DispatchThreadID)
+{
+	if (any(id.xy >= uint2(size)))
+		return;
+	const int2 pixel	= int2(id.xy);
+
+	float3 now		= 0;
+	float weights	= 0;
+	float3 mean		= 0;
+	float3 squares	= 0;
+	float nearest	= 2;
+	int2 front		= pixel;	// an edge goes along with what is before it
+	for (int y = -1; y <= 1; ++y)
+		for (int x = -1; x <= 1; ++x)
+		{
+			const int2 other	= clamp(pixel + int2(x, y), 0, int2(size) - 1);
+			const float3 c		= to_ycocg(rough[other].rgb);
+			const float2 off	= float2(x, y) - jitter;	// from the middle of this pixel to where that one was really taken
+			const float w		= exp(-2.29 * dot(off, off));
+			now		+= c * w;
+			weights	+= w;
+			mean	+= c;
+			squares	+= c * c;
+			const float distance	= depth[other];
+			if (distance < nearest)
+			{
+				nearest	= distance;
+				front	= other;
+			}
+		}
+	now		/= weights;
+	mean	/= 9;
+
+	const float2 way	= get_way(front, nearest);
+	const float2 place	= (pixel + 0.5) / size - way;
+	float frames	= 1;
+	if (!is_fresh && all(place > 0) && all(place < 1))
+	{
+		const float4 before	= get_history(place);
+		// what the neighbours do not know of is gone from here by now
+		const float3 spread	= sqrt(max(squares / 9 - mean * mean, 0)) * 1.25 + 0.002;
+		const float3 old	= to_ycocg(before.rgb);
+		const float3 off	= abs(old - mean) / spread;
+		const float outside	= max(max(off.x, off.y), max(off.z, 1));
+		const float3 kept	= mean + (old - mean) / outside;
+		frames	= min(before.a + 1, MAX_FRAMES);
+		now		= lerp(kept, now, 1 / frames);
+	}
+	history_out[pixel]	= float4(max(from_ycocg(now), 0), frames);
+}
