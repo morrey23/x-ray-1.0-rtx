@@ -349,6 +349,9 @@ void CRender::Render		()
 		// perform tests
 		u32	count			= 0;
 		light_Package&	LP	= Lights.package;
+#ifdef USE_DXR
+		if (Rays.IsLampsEnabled())	LP.clear	();		// CRayTracer::RenderLamps
+#endif
 
 		// stats
 		stats.l_shadowed	= LP.v_shadowed.size();
@@ -505,6 +508,7 @@ void CRender::Render		()
 		render_lights							(LP_pending);
 	}
 #ifdef USE_DXR
+	Rays.RenderLamps							();
 	Rays.RenderBounce							();
 	Rays.RenderMirror							();
 	Rays.RenderAir								();

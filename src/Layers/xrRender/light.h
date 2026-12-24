@@ -48,6 +48,9 @@ public:
 	ref_shader		s_spot;
 	ref_shader		s_point;
 	ref_shader		s_volumetric;
+#ifdef USE_DXR
+	shared_str		pattern;		// the texture that a spot throws
+#endif
 
 	ref_shader		s_spot_msaa[8];
 	ref_shader		s_point_msaa[8];
@@ -63,9 +66,6 @@ public:
 		bool		visible;		// visible/invisible
 		bool		pending;		// test is still pending
 		u16			smap_ID;
-#ifdef USE_DXR
-		u16			ray_ID;			// layer of $user$ray_lights with its shadow, u16(-1) if it has only the shadow map
-#endif
 	}				vis;
 
 	union			_xform	{

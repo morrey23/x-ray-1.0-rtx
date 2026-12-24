@@ -155,7 +155,7 @@ Flags32		ps_r2_ls_flags				= { R2FLAG_SUN
 
 Flags32		ps_r2_ls_flags_ext			= {
 		/*R2FLAGEXT_SSAO_OPT_DATA |*/ R2FLAGEXT_SSAO_HALF_DATA
-		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_SUN_RAYS|R2FLAGEXT_LIGHT_RAYS|R2FLAGEXT_LIGHT_RAYS_ALL|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS|R2FLAGEXT_AA|R2FLAGEXT_AIR_RAYS
+		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_SUN_RAYS|R2FLAGEXT_LIGHT_RAYS|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS|R2FLAGEXT_AA|R2FLAGEXT_AIR_RAYS
 	};
 
 float		ps_r2_df_parallax_h			= 0.02f;
@@ -857,7 +857,6 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r5_sun_rays",					&ps_r2_ls_flags_ext,		R2FLAGEXT_SUN_RAYS);
 	CMD4(CCC_Float,		"r5_sun_size",					&ps_r5_sun_size,			0.f,	5.f);
 	CMD3(CCC_Mask,		"r5_light_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_LIGHT_RAYS);
-	CMD3(CCC_Mask,		"r5_light_rays_all",			&ps_r2_ls_flags_ext,		R2FLAGEXT_LIGHT_RAYS_ALL);
 	CMD4(CCC_Float,		"r5_light_size",				&ps_r5_light_size,			0.f,	0.5f);
 	CMD3(CCC_Mask,		"r5_bounce_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_BOUNCE_RAYS);
 	CMD4(CCC_Float,		"r5_bounce_lumscale",			&ps_r5_bounce_lumscale,		0.f,	5.f);

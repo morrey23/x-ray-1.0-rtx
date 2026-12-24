@@ -1,9 +1,9 @@
 // What the passes of CRayTracer share: the bindings, the way back from the depth to the world, and the ray itself.
 #define ROOT "RootConstants(num32BitConstants=36, b0), SRV(t0), SRV(t4), SRV(t5), " \
-	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=4)), " \
+	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=3)), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"CBV(b1), SRV(t6), " \
-	"DescriptorTable(SRV(t7, numDescriptors=16, flags=DATA_VOLATILE), UAV(u4, numDescriptors=12)), " \
+	"DescriptorTable(SRV(t7, numDescriptors=21, flags=DATA_VOLATILE), UAV(u4, numDescriptors=15)), " \
 	"DescriptorTable(SRV(t0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"DescriptorTable(SRV(t0, space=3, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT)"
@@ -18,7 +18,7 @@ cbuffer params : register(b0)	// SRays in RayTracer.cpp
 	float3		axis;			// where a lamp shines
 	float		cone;			// cosine of the angle around the axis that it lights
 	float		range;			// how far the rays go
-	uint		layer;			// of lights_out, for a lamp
+	uint		layer;			// which step of several this is
 	uint2		corner;			// the part of the frame to work on: its first pixel
 	uint2		extent;			// and its size
 	uint		ray_count;		// from a pixel, up to RAYS
@@ -32,7 +32,6 @@ Texture2D<float2>				between_b	: register(t3);	// the passes hand it on to each 
 RWTexture2D<float2>				between_a_out	: register(u0);
 RWTexture2D<float2>				between_b_out	: register(u1);
 RWTexture2D<unorm float>		shadow_out	: register(u2);	// of the sun
-RWTexture2DArray<unorm float>	lights_out	: register(u3);	// of the lamps, each in its own layer
 
 // What a mesh of the level is made of: CRayTracer::SSurface. Its line is the InstanceID and the index of the geometry together.
 struct surface

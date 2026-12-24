@@ -135,11 +135,6 @@ void CRenderTarget::accum_spot	(light* L)
 			if (L->X.S.transluent)	_id	= SE_L_TRANSLUENT;
 			else if		(bFullSize)	_id	= SE_L_FULLSIZE;
 			else					_id	= SE_L_NORMAL;
-#ifdef USE_DXR
-		} else if (L->vis.ray_ID!=u16(-1))	{
-			_id						= SE_L_NORMAL;		// without a shadow map, but the rays brought it a shadow
-			m_Shadow				= m_Lmap;
-#endif
 		} else {
 			_id						= SE_L_UNSHADOWED;
 			m_Shadow				= m_Lmap;
@@ -156,9 +151,6 @@ void CRenderTarget::accum_spot	(light* L)
 		RCache.set_c				("m_texgen",		m_Texgen	);
 		RCache.set_c				("m_texgen_J",		m_Texgen_J	);
 		RCache.set_c				("m_shadow",		m_Shadow	);
-#ifdef USE_DXR
-		RCache.set_c				("ray_light",		L->vis.ray_ID!=u16(-1) ? float(L->vis.ray_ID) : -1.f, 1.f/(L->range*L->range), 0.f, 0.f);
-#endif
 		RCache.set_ca				("m_lmap",		0,	m_Lmap._11, m_Lmap._21, m_Lmap._31, m_Lmap._41	);
 		RCache.set_ca				("m_lmap",		1,	m_Lmap._12, m_Lmap._22, m_Lmap._32, m_Lmap._42	);
 

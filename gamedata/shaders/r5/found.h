@@ -121,26 +121,30 @@ float3 get_lamps(float3 position, float3 normal, float3 look)
 {
 	const bool is_air	= !any(normal);
 	float3 chosen	= 0;
+	float random	= get_random().x;
 	float3 to		= 0;
 	float sum		= 0;
 	for (uint i = 0; i < lamp_count; ++i)
 	{
-		const lamp l		= lamps[i];
-		const float3 path	= l.position - position;
+		const float3 path	= lamps[i].position - position;
 		const float squared	= dot(path, path);
-		if (squared >= l.range * l.range)
+		if (squared >= lamps[i].range * lamps[i].range)
 			continue;
 		const float3 side	= path / sqrt(max(squared, 0.0001));
-		if (dot(-side, l.axis) < l.cone)
-			continue;
-		const float3 light	= l.color * get_falloff(l, squared) * (is_air ? get_phase(dot(look, side)) * get_dust(l) : saturate(dot(normal, side)));
+		const float3 light	= get_beam(lamps[i], side, squared) * (is_air ? get_phase(dot(look, side)) * get_dust(lamps[i]) : saturate(dot(normal, side)));
 		const float weight	= dot(light, 0.3333);
 		sum	+= weight;
-		if (get_random().x * sum < weight)
+		if (weight <= 0)
+			continue;
+		const float share	= weight / sum;
+		if (random < share)
 		{
-			chosen	= light / max(weight, 0.00001);
+			chosen	= light / weight;
 			to		= path;
+			random	/= share;
 		}
+		else
+			random	= (random - share) / (1 - share);
 	}
 	const float distance	= length(to);
 	return sum > 0 && (distance < 0.1 || !is_hidden(position, to / distance, distance - 0.1)) ? chosen * sum : 0;

@@ -1,41 +1,10 @@
 // DX12: the light and the surfaces come together, then the fog. What combine_1.ps does for R4, with the light from around and the
 // reflections of the rays, and without anything that shines by itself.
 #include "r5\found.h"
+#include "r5\surface.h"
 
 static const float	HDR		= 9;			// def_hdr in common_defines.h
 static const float	WHITE	= 1.7 * 1.7;	// fWhiteIntensitySQR of tonemap() in common_functions.h
-
-// How a material answers to the light, as in the table $user$material: r4_rendertarget.cpp. x is the light on it, y its shine.
-float2 get_answer(uint kind, float along, float half_way)
-{
-	const float s	= (half_way + 0.0001) * pow(along, 1 / 32.0);
-	if (kind == 0)
-		return float2(pow(along, 0.75), pow(s, 16) * 0.5);
-	if (kind == 1)
-		return float2(pow(along, 0.9), pow(s, 24));
-	if (kind == 2)
-		return float2(along, pow(s * 1.01, 128));
-	const float a	= abs(1 - abs(0.05 * sin(33 * along) + along - s));
-	const float b	= abs(1 - abs(0.05 * cos(33 * along * s) + along - s));
-	const float c	= abs(1 - abs(along - s));
-	return float2(along, pow(max(max(a, b), c), 24) * pow(along, 1 / 7.0));
-}
-
-float2 get_answer(float material, float along, float half_way)
-{
-	const float at	= clamp(material * 4 - 0.5, 0, 3);
-	along		= saturate(along);
-	half_way	= saturate(half_way);
-	return saturate(lerp(get_answer(uint(at), along, half_way), get_answer(min(uint(at) + 1, 3), along, half_way), frac(at)));
-}
-
-// gbuf_unpack_hemi and gbuf_unpack_mtl in common_functions.h
-void unpack(float both, out float hemi, out float material)
-{
-	const uint bits	= asuint(both);
-	hemi		= ((bits >> 13) & 255) / 254.8;
-	material	= (((bits >> 21) & 15) + (bits & 0x8000 ? 16 : 0)) / 31.0 * 1.333333333;
-}
 
 float3 get_small_sky(float3 way)
 {
@@ -55,7 +24,9 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 look		= (p - eye) / distance;
 	const float3 normal		= normalize(surface_in[id.xy].xyz);
 	const float4 colour		= albedo[id.xy];
-	const float4 lit		= light_in[id.xy];		// by the sun and the lamps; its shine
+	float4 lit				= light_in[id.xy];		// by the sun, and by the lamps if DX11 does it; its shine
+	if (layer)	// the lamps by lamp_rays
+		lit	+= lamp_sum[id.xy] * float4(lamp_share[id.xy].rgb, dot(lamp_share[id.xy].rgb, 0.3333));
 	float hemi, material;
 	unpack(position_in[id.xy].w, hemi, material);
 

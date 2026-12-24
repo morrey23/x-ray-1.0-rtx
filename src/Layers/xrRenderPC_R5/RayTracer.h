@@ -27,9 +27,8 @@ public:
 	// Traces the sun through the depth of the current frame into $user$ray_shadow: 1 is shadow.
 	void					RenderSun			(const Fvector& direction);
 
-	// The same for lamps, every one into its own layer of $user$ray_lights: light::vis.ray_ID. A lamp that gets none,
-	// u16(-1), needs its shadow map.
-	void					RenderLights		(const xr_vector<light*>& lights);
+	// The light of all the lamps around at once, for Combine. The renderer has nothing to do for them then.
+	void					RenderLamps			();
 
 	// The light that comes from the sky and from what the sun and the lamps light, for Combine.
 	void					RenderBounce		();
@@ -57,9 +56,8 @@ public:
 
 	// The rays cast the shadow of the sun in this frame, so the shadow map has to leave out every visual with m_bRayTraced.
 	bool					IsSunEnabled		() const;
-	// And of the lamps: of those that had a shadow map, or also of the spots that the level gives none.
-	bool					IsLightsEnabled		() const;
-	bool					IsAllLightsEnabled	() const;
+	// And they do all that there is to the lamps.
+	bool					IsLampsEnabled		() const;
 	bool					IsBounceEnabled		() const;
 	bool					IsMirrorEnabled		() const;
 	bool					IsAirEnabled		() const;
@@ -75,16 +73,15 @@ private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 	typedef CHW12::resources	resources;
 
-	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_LIGHT, PASS_LIGHT_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_FILTER_LIGHT,
+	enum					{ PASS_SUN, PASS_SUN_MORE, PASS_FILTER, PASS_FILTER_SUN, PASS_LAMPS, PASS_LAMPS_GATHER, PASS_LAMPS_FILTER,
 							  PASS_BOUNCE, PASS_BOUNCE_GATHER, PASS_BOUNCE_FILTER, PASS_BOUNCE_FILTER_BACK, PASS_BOUNCE_SPREAD, PASS_MIRROR, PASS_MIRROR_GATHER, PASS_AIR, PASS_AIR_GATHER, PASS_COMBINE, PASSES };
 	// descriptors, one after another: of the passes, of the passes of the bounce for even and for odd frames, the transparency, the skies, the colours
-	enum					{ VIEWS = 7, BOUNCE_READ = 16, BOUNCE_WRITTEN = 12, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
+	enum					{ VIEWS = 6, BOUNCE_READ = 21, BOUNCE_WRITTEN = 15, BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN, MAX_TEXTURES = 1024, MAX_SKIES = 64, MAX_COLORS = 2048 };
 	enum					{ FIRST_TEXTURE = VIEWS + BOUNCE_VIEWS * 2, FIRST_SKY = FIRST_TEXTURE + MAX_TEXTURES,
 							  FIRST_COLOR = FIRST_SKY + MAX_SKIES, DESCRIPTORS = FIRST_COLOR + MAX_COLORS };
-	enum					{ MAX_LAMPS = 32, MAX_MODELS = 256 };	// that the bounce and the mirrors know of
+	enum					{ MAX_LAMPS = 128, MAX_MODELS = 256 };	// that the bounce and the mirrors know of
 	enum					{ MODEL = 0x800000 };	// InstanceID of the models, as in rays.h: they have no line among the surfaces
 	enum					{ AIR = 4 };			// pixels of the frame along a side of one of the air
-	enum					{ MAX_LIGHTS = 16 };	// in a frame, the others keep their shadow maps
 
 	struct SBuffer
 	{
@@ -148,6 +145,7 @@ private:
 	bool					AddBuffer			(xr_vector<SBuffer>& buffers, const void* data, u32 size);
 	bool					GetMesh				(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
 	u32						GetColor			(const dxRender_Visual* visual, resources& temporary);
+	u32						LoadColor			(const shared_str& name, resources& temporary);
 	const SModel&			GetModel			(const Fvisual& visual, const CSkeletonX& skeleton);
 	bool					LoadModel			(const Fvisual& visual, const CSkeletonX& skeleton, SModel& model);
 	u32						GetTexture			(const shared_str& name, SLoading& loading);
@@ -180,6 +178,10 @@ private:
 	ComPtr<ID3D12Resource>				m_air;
 	ComPtr<ID3D12Resource>				m_air_history	[2];
 	u32									m_air_frame;		// Device.dwFrame of the last one
+	ComPtr<ID3D12Resource>				m_lamp_sum;
+	ComPtr<ID3D12Resource>				m_lamp_share;
+	ComPtr<ID3D12Resource>				m_lamp_history	[2];
+	u32									m_lit_frame;		// Device.dwFrame that the lamps were done in
 	u32									m_bounce_frame;		// Device.dwFrame that the constants were filled for
 	lamps								m_lamps;
 	u32									m_lamps_frame;		// Device.dwFrame that they were found in
@@ -228,7 +230,6 @@ private:
 	ComPtr<ID3D12Resource>				m_surface;				// normals and gloss
 	ComPtr<ID3D12Resource>				m_water;
 	ComPtr<ID3D12Resource>				m_shadow;
-	ComPtr<ID3D12Resource>				m_lights;
 	ComPtr<ID3D12Resource>				m_mirror;
 	ComPtr<ID3D12Resource>				m_albedo;
 	ComPtr<ID3D12Resource>				m_position;
@@ -248,10 +249,8 @@ private:
 	ComPtr<ID3D11ComputeShader>			m_copy_surfaces;
 	ComPtr<ID3D11Buffer>				m_copy_params;
 	ref_texture							m_shadow_texture;
-	ref_texture							m_lights_texture;
 	ref_texture							m_mirror_texture;
 	u32									m_width;
 	u32									m_height;
 	u32									m_scene_frame;		// Device.dwFrame that the scene was built for
-	xr_vector<light*>					m_layers;			// which lamp has which layer in this frame
 };

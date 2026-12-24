@@ -37,7 +37,7 @@ light::light		(void)	: ISpatial(g_SpatialSpace)
 	vis.visible		= true;
 	vis.pending		= false;
 #ifdef USE_DXR
-	vis.ray_ID		= u16(-1);
+	pattern			= "lights\\lights_spot01";
 #endif
 }
 
@@ -53,6 +53,9 @@ light::~light	()
 
 void light::set_texture		(LPCSTR name)
 {
+#ifdef USE_DXR
+	pattern					= name && name[0] ? name : "lights\\lights_spot01";		// as s_accum_spot
+#endif
 	if ((0==name) || (0==name[0]))
 	{
 		// default shaders

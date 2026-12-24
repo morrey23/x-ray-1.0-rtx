@@ -65,6 +65,7 @@ public:
 	void					Render				(SParams& params, ID3D11Texture2D* image, ID3D11Texture2D* distortion, ID3D11Texture2D* position, ID3D11Texture2D* screen);
 
 	ID3D12Resource*			GetExposure			() const	{ return m_exposure.Get(); }	// common between the passes, as all that is shared
+	ID3D12Resource*			GetDistance			(u32 frame) const	{ return m_history_distance[frame % 2].Get(); }	// from the eye, in even frames and in odd ones
 	u32						GetNoiseWidth		() const	{ return m_noise ? u32(m_noise->GetDesc().Width) : 1; }
 	u32						GetNoiseHeight		() const	{ return m_noise ? m_noise->GetDesc().Height : 1; }
 

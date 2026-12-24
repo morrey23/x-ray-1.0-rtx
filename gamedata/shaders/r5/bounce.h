@@ -9,8 +9,11 @@ struct lamp	// CRayTracer::SLamp
 	float	cone;	// cosine of the angle around the axis, -1 for all sides
 	float3	axis;
 	float	core;		// and this is as far as the game wants it to shine
+	float3	right;
+	uint	pattern;	// of its beam, among colors; NO_PATTERN if it is even
 };
-static const uint	MAX_LAMPS	= 32;
+static const uint	MAX_LAMPS	= 128;
+static const uint	NO_PATTERN	= 0xffffffff;
 static const uint	MAX_MODELS	= 256;
 
 cbuffer bounce : register(b1)	// CRayTracer::SBounce
@@ -38,7 +41,8 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float		rain;			// falls now
 	float4		wind;			// where it blows to along x and z, how hard from 0 to 1
 	float		haze;			// share of the light that the air catches on every metre
-	float3		unused;
+	float		gloss_factor;	// r2_gloss_factor
+	float2		unused;
 	lamp		lamps[MAX_LAMPS];
 	float4		models[MAX_MODELS];	// mean colours, the InstanceID after MODEL and the index of the geometry together say which
 };
@@ -59,6 +63,11 @@ Texture2D<float4>		albedo				: register(t19);	// of every pixel, and its gloss
 Texture2D<float4>		position_in			: register(t20);	// in w the baked light of the sky and the material
 Texture2D<float4>		light_in			: register(t21);	// what the sun and the lamps bring, by DX11; in w what of it shines
 Texture2D<float>		exposure			: register(t22);	// of the eye, CPostProcess
+Texture2D<float4>		lamp_sum			: register(t23);	// the light of all lamps as if nothing stood in the way; in w what of it shines
+Texture2D<float4>		lamp_share			: register(t24);	// how much of it is there
+Texture2D<float4>		lamp_history		: register(t25);	// the same of the last frames; how many they were
+Texture2D<float4>		lamp_history_now	: register(t26);
+Texture2D<float>		distance_previous	: register(t27);	// from the eye, in the last frame: CPostProcess
 RWTexture2D<float4>		bounce_a_out		: register(u4);
 RWTexture2D<float4>		bounce_b_out		: register(u5);
 RWTexture2D<float4>		history_out			: register(u6);
@@ -71,6 +80,9 @@ RWTexture2D<float4>		air_out				: register(u12);
 RWTexture2D<float4>		air_history_out		: register(u13);
 RWTexture2D<float4>		frame_out			: register(u14);	// the picture, the sky is in it already
 RWTexture2D<float4>		bright_out			: register(u15);	// the same divided by HDR, for the glow
+RWTexture2D<float4>		lamp_sum_out		: register(u16);
+RWTexture2D<float4>		lamp_share_out		: register(u17);
+RWTexture2D<float4>		lamp_history_out	: register(u18);
 TextureCube<float4>		skies[]				: register(t0, space2);
 Texture2D<float4>		colors[]			: register(t0, space3);
 
@@ -79,6 +91,25 @@ float get_falloff(lamp l, float squared)
 {
 	const float window	= saturate(1 - pow(squared / (l.range * l.range), 2));
 	return 1.8 / (1 + 2 * squared / (l.core * l.core)) * window * window;
+}
+
+// The light that comes from a lamp to a place, seen from which it lies on that side.
+float3 get_beam(lamp l, float3 side, float squared)
+{
+	const float along	= dot(-side, l.axis);
+	if (along < l.cone)
+		return 0;
+	float3 light	= l.color * get_falloff(l, squared);
+	if (l.pattern != NO_PATTERN)
+	{
+		// the cone goes round the corners of the square that carries the pattern
+		const float wide	= sqrt(max(1 / (l.cone * l.cone) - 1, 0)) / 1.4143;
+		const float2 at		= float2(dot(-side, l.right), dot(-side, cross(l.axis, l.right))) / (along * wide);
+		if (any(abs(at) > 0.99))
+			return 0;
+		light	*= colors[NonUniformResourceIndex(l.pattern)].SampleLevel(linear_wrap, at * 0.5 + 0.5, 0).rgb;
+	}
+	return light;
 }
 
 int2 get_pixel(uint2 id)
