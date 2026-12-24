@@ -83,7 +83,7 @@ public:
 	// The images are the levels of one texture, or with layers, its layers. They may lie in a file, nothing of them is kept.
 	bool					CreateTexture		(const DirectX::Image* images, u32 count, u32 layers, resources& temporary, ComPtr<ID3D12Resource>& texture);
 	// One that only DX12 sees, for its shaders to write and for triangles, or a depth buffer.
-	bool					CreateTarget		(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D12Resource>& texture);
+	bool					CreateTarget		(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D12Resource>& texture, const float* color = NULL);	// that ClearTarget will give it, NULL is 0
 	// One that both devices see. Between the passes DX12 has to leave it in the common state.
 	bool					CreateShared		(DXGI_FORMAT format, u32 width, u32 height, u32 layers, ComPtr<ID3D11Texture2D>& texture11, ComPtr<ID3D12Resource>& texture);
 	// Keeps the buffer if it is big enough. The old one stays among the temporary: the GPU may still be reading it.

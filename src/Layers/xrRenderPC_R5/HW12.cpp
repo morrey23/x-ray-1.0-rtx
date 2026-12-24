@@ -478,7 +478,7 @@ bool CHW12::CreateTexture(const DirectX::Image* images, u32 count, u32 layers, r
 	return				true;
 }
 
-bool CHW12::CreateTarget(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D12Resource>& texture)
+bool CHW12::CreateTarget(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D12Resource>& texture, const float* color)
 {
 	D3D12_HEAP_PROPERTIES	heap = {};
 	heap.Type			= D3D12_HEAP_TYPE_DEFAULT;
@@ -491,7 +491,9 @@ bool CHW12::CreateTarget(DXGI_FORMAT format, u32 width, u32 height, ComPtr<ID3D1
 	desc.Format			= format;
 	desc.SampleDesc.Count	= 1;
 	desc.Flags			= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS | D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
-	D3D12_CLEAR_VALUE	clear		= { format };		// as ClearTarget does it
+	D3D12_CLEAR_VALUE	clear		= { format };
+	if (color)
+		CopyMemory		(clear.Color, color, sizeof(clear.Color));
 	D3D12_RESOURCE_STATES	state	= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 	if (format == DXGI_FORMAT_D32_FLOAT) {
 		desc.Flags		= D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;

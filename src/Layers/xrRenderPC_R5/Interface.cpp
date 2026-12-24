@@ -13,6 +13,7 @@ struct CInterface::SDraw
 	u32					mode;
 };
 
+static const float		EVEN[4]		= { 127 / 255.f, 127 / 255.f, 0.f, 127 / 255.f };	// where nothing bends the menu, as in CRender::render_menu
 static const Irect		EVERYWHERE	= { 0, 0, D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION, D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION };
 
 // The passes up to PASS_LINES mix like this with what is there: with blenders\Blender_Screen_SET.cpp and the shaders hud\ nothing else comes. DX11
@@ -280,7 +281,7 @@ bool CInterface::CreateWindows()
 	for (u32 i = 0; i < WINDOWS; ++i, descriptor.ptr += step) {
 		if (m_windows[i] && m_windows[i]->GetDesc().Width == Device.dwWidth && m_windows[i]->GetDesc().Height == Device.dwHeight)
 			continue;
-		if (!HW12.CreateTarget(DXGI_FORMAT_R8G8B8A8_UNORM, Device.dwWidth, Device.dwHeight, m_windows[i]))
+		if (!HW12.CreateTarget(DXGI_FORMAT_R8G8B8A8_UNORM, Device.dwWidth, Device.dwHeight, m_windows[i], i == BEND - MENU ? EVEN : NULL))
 			return		false;
 		HW12.pDevice->CreateShaderResourceView	(m_windows[i].Get(), NULL, descriptor);
 	}
@@ -311,7 +312,6 @@ void CInterface::Render()
 	const D3D12_RESOURCE_STATES	drawn	= D3D12_RESOURCE_STATE_RENDER_TARGET;
 	const D3D12_RESOURCE_STATES	read	= D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 	const D3D12_RESOURCE_STATES	idle[TARGETS]	= { D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };	// as CHW12 creates them
-	static const float	even[4]		= { 127 / 255.f, 127 / 255.f, 0.f, 127 / 255.f };	// where nothing is bent, as in CRender::render_menu
 	ComPtr<ID3D12Resource>	corners;
 	HW12.BeginPass		();
 	HW12.WaitContext	();
@@ -334,7 +334,7 @@ void CInterface::Render()
 				if (target == MENU)
 					HW12.ClearTarget	();
 				if (target == BEND)
-					HW12.ClearTarget	(0, even);
+					HW12.ClearTarget	(0, EVEN);
 			}
 			const D3D12_RESOURCE_BARRIER	before[2]	= { CHW12::GetTransition(m_windows[0].Get(), idle[MENU], read), CHW12::GetTransition(m_windows[1].Get(), idle[BEND], read) };
 			const D3D12_RESOURCE_BARRIER	after[2]	= { CHW12::GetTransition(m_windows[0].Get(), read, idle[MENU]), CHW12::GetTransition(m_windows[1].Get(), read, idle[BEND]) };

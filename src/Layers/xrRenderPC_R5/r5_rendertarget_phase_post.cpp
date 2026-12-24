@@ -48,4 +48,5 @@ void CRenderTarget::phase_post(BOOL bDistort)
 
 	RImplementation.Post.Render	(params, rt_Generic_0->pSurface, bDistort ? rt_Generic_1->pSurface : NULL, rt_Position->pSurface);
 	u_setrt				(Device.dwWidth, Device.dwHeight, HW.pBaseRT, NULL, NULL, HW.pWindowZB);
+	RImplementation.rmNormal	();		// the screen may be larger than the scene
 }
