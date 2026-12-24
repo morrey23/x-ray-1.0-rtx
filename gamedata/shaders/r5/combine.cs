@@ -73,12 +73,12 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (puddle > 0)
 	{
 		// the ground is darker under the water
-		color	= lerp(color * lerp(1, 0.6, puddle), seen.rgb, get_reflected(-look.y) * puddle);
+		color	= lerp(color * lerp(1, 0.6, puddle), seen.rgb, get_reflected(-look.y, FRONT) * puddle);
 	}
 	else if (is_mirror > 0)
 	{
 		// tiles, paint and what is wet are a mirror for who looks along them, and hardly one from the front
-		const float reflects	= get_reflected(dot(-look, normal));
+		const float reflects	= get_reflected(dot(-look, normal), surface_in[id.xy].w >= 2 ? FRONT_GLAZED : FRONT);
 		color	= sqrt(lerp(get_bright(color), get_bright(seen.rgb), reflects * reflects * is_mirror));
 	}
 

@@ -22,8 +22,11 @@ float get_film(float wet, float gloss)
 	return wet * lerp(0.25, 1, saturate(gloss * 4));
 }
 
-// The share of what is seen in water, by the cosine of the angle to its normal: the flatter one looks, the more it reflects.
-float get_reflected(float cosine)
+// The share of what is seen in water, by the cosine of the angle to its normal: the flatter one looks, the more it reflects. From the front it
+// is little; a glaze gets more than it really has, the lamps in it are not as bright here as real ones are.
+static const float	FRONT			= 0.04;
+static const float	FRONT_GLAZED	= 0.12;
+float get_reflected(float cosine, float front)
 {
-	return pow(0.04 + 0.96 * pow(1 - saturate(cosine), 5), 1 / 2.2);
+	return pow(front + (1 - front) * pow(1 - saturate(cosine), 5), 1 / 2.2);
 }

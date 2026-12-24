@@ -10,6 +10,7 @@ static const float	HOLE			= 200.0 / 255;	// def_aref in common_defines.h, and so
 #endif
 static const float	DULL			= 2.0 / 255;	// def_gloss
 static const float	VIRTUAL_HEIGHT	= 0.05;			// def_virtualh
+static const float	POLISHED		= 1.334;		// the material above the others: CTextureDescrMngr::POLISHED
 static const uint	USABLE_BIT_13	= 0x02000000;	// common_defines.h: which bits of a float a target of half precision keeps
 static const uint	USABLE_BIT_14	= 0x04000000;
 static const uint	USABLE_BIT_15	= 0x80000000;
@@ -151,6 +152,13 @@ surface main(surface_point p)
 		}
 		else if (mode & BUMP)
 			gloss	*= fine.w * 2;
+	}
+	if (material > POLISHED && (mode & BUMP))
+	{
+		// the grain lies under the glaze, that is nearly even; only the seams between the tiles have none
+		const float glaze	= (mode & RELIEF) ? smoothstep(0.3, 0.6, get_height(place, textures[NonUniformResourceIndex(bump_rest)].CalculateLevelOfDetail(smooth_wrap, place) + mip_bias)) : 0.8;
+		bumps.xy	*= lerp(1, 0.2, glaze);
+		gloss		= lerp(gloss, max(gloss, 0.3), glaze);
 	}
 	if (mode & BUMP)
 		bumps.z	*= 0.5;		// as sload() does it

@@ -134,10 +134,10 @@ void main(uint3 id : SV_DispatchThreadID)
 	float share			= saturate((s.gloss - SHINES_FROM) / (SHINES_ALL - SHINES_FROM));
 	if (s.is_polished)
 	{
-		// the dirt on it is where the gloss is low; under the glaze lie the bumps of the texture, the glaze itself is nearly even
-		share		= saturate(0.6 + s.gloss * 5);
-		s.gloss		= 0.5;
-		s.normal	= normalize(lerp(s.flat, s.normal, 0.3));
+		// the dirt on it is where the gloss is low: the seams. The glaze is nearly even, deferred.ps has left few bumps on it
+		share		= saturate(s.gloss * 4);
+		s.gloss		= 0.65;	// hardly any spread, or a lamp in it falls into grains
+		s.normal	= normalize(lerp(s.flat, s.normal, 0.15));
 	}
 	const float puddle	= s.is_water || s.is_glass ? 0 : get_puddle(s);
 	if (puddle > 0)
@@ -169,7 +169,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		return;
 
 	const float3 look	= normalize(s.position - eye);
-	const float reflects	= get_reflected(dot(-look, s.normal));
+	const float reflects	= get_reflected(dot(-look, s.normal), FRONT);
 	if (wet > 0 && reflects * reflects * film < 0.05)
 	{
 		// from the front a wet wall shows hardly anything: the light from around it is enough, and spares a ray
