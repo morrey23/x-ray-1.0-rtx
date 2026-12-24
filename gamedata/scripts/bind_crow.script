@@ -64,8 +64,10 @@ function crow_binder:death_callback(victim, who)
             break
         end
     end
--- increase crow killer counter if minigame is running
-    minigames_manager.get_minigames_manager():increase_killed_crow_counter()
+-- the counter belongs to a game of Clear Sky: here there is none
+    if minigames_manager then
+        minigames_manager.get_minigames_manager():increase_killed_crow_counter()
+    end
 end
 -- Standart function for save
 function crow_binder:net_save_relevant()

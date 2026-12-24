@@ -921,12 +921,13 @@ void CRayTracer::AddModel(dxRender_Visual* visual, const Fmatrix& transform)
 	if (!skeleton || !usual || skeleton->RenderMode == CSkeletonX::RM_SKINNING_SOFT || visual->m_bRayTraced)
 		return;
 
-	// what the shadow map would not draw either, and what has holes: that is left to it
+	// what the shadow map would not draw either
 	const ShaderElement*	shader	= visual->shader ? visual->shader->E[SE_R2_SHADOW]._get() : NULL;
 	if (!shader || shader->passes.empty() || shader->flags.iPriority / 2 || shader->flags.bStrictB2F)
 		return;
+	// the holes of a model are the edges of feathers and teeth, it is taken as solid; but the glow around a lamp is nothing but a hole
 	const SPass&		pass		= *shader->passes[0];
-	if (pass.ps && strstr(*pass.ps->cName, "aref"))
+	if (pass.ps && strstr(*pass.ps->cName, "aref") && pass.T && !pass.T->empty() && !strncmp(*pass.T->front().second->cName, "glow\\", 5))
 		return;
 
 	const SModel&		model		= GetModel(*usual, *skeleton);
