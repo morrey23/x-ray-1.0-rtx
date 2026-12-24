@@ -35,7 +35,7 @@ public:
 		u32						is_fresh;
 		Fvector2				jitter;
 		u32						is_smooth;
-		float					unused;
+		u32						has_motion;
 		Fvector					eye_previous;
 		u32						has_air;
 		Fvector2				window;
@@ -79,7 +79,7 @@ private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
 
 	enum					{ PASS_AIR, PASS_SMOOTH, PASS_BRIGHT, PASS_BLUR, PASS_BLUR_DOWN, PASS_ADAPT, PASS_ADAPT_LAST, PASS_MIX, PASSES };
-	enum					{ READ = 14, WRITTEN = 8, VIEWS = READ + WRITTEN };	// descriptors, as in ROOT of post.h, once for even frames and once for odd ones
+	enum					{ READ = 15, WRITTEN = 8, VIEWS = READ + WRITTEN };	// descriptors, as in ROOT of post.h, once for even frames and once for odd ones
 
 	bool					CreatePasses		();
 	bool					CreateTargets		();
@@ -97,6 +97,7 @@ private:
 	Fmatrix								m_history_view;		// Device.mFullTransform of that frame
 	Fvector								m_history_eye;
 	ComPtr<ID3D12Resource>				m_depth;			// of CRayTracer
+	ComPtr<ID3D12Resource>				m_motion;			// of CDeferred
 	ComPtr<ID3D12Resource>				m_rough;			// the frame with the light in the air
 	ComPtr<ID3D12Resource>				m_glow;
 	ComPtr<ID3D12Resource>				m_glow_between;

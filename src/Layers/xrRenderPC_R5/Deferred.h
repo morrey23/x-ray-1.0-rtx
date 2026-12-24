@@ -32,6 +32,9 @@ public:
 	bool					AddModel			(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element, bool in_hands);
 	// Into the buffers of DX11 that are set.
 	void					Render				();
+	// Where what moves by itself was in the last frame: motion in deferred.ps. A thing for compute shaders to read between the passes.
+	bool					HasMotion			() const;
+	ID3D12Resource*			GetMotion			() const	{ return m_motion.Get(); }
 
 private:
 	template <class T> using ComPtr = CHW12::ComPtr<T>;
@@ -103,7 +106,15 @@ private:
 		Fvector					sky;			// how much of it comes from the sides of the world that the axes point to,
 		u32						first_bone;
 		Fvector					sky_back;		// and from the others
-		float					unused;
+		u32						first_bone_before;	// of the last frame; the same ones if it was not seen there
+	};
+	// What the next frame has to know of this one.
+	struct SFrame
+	{
+		Fmatrix					view_project	[2];	// without the shift; SetView
+		Fvector					eye;
+		xr_vector<Fvector4>		bones;
+		xr_map<const dxRender_Visual*, u32>	places;	// the first bone of each
 	};
 	struct SBatch
 	{
@@ -145,6 +156,8 @@ private:
 	ComPtr<ID3D12Resource>				m_color;
 	ComPtr<ID3D12Resource>				m_depth;		// as DX11 is told of it
 	ComPtr<ID3D12Resource>				m_depth_buffer;
+	ComPtr<ID3D12Resource>				m_motion;
+	u32									m_motion_frame;	// Device.dwFrame of the last one
 	ref_texture							m_position_texture;
 	ref_texture							m_color_texture;
 	ref_texture							m_depth_texture;
@@ -164,7 +177,8 @@ private:
 	xr_map<const ShaderElement*, SModelLook>	m_model_looks;
 	xr_vector<SBatch>					m_batches;		// of this frame
 	xr_vector<SBody>					m_bodies;		// of this frame
-	xr_vector<Fvector4>					m_bones;
+	SFrame								m_now;
+	SFrame								m_before;
 	ComPtr<ID3D12Resource>				m_bones_upload	[CHW12::FRAMES];
 	xr_vector<SGrass>					m_grass;
 	xr_vector<CDetailManager::STuft>	m_tufts;		// of this frame

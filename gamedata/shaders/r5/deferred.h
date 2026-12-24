@@ -43,6 +43,11 @@ cbuffer frame : register(b1)	// CDeferred::SParams
 	float		unused1;
 	float4		wave;			// of the trembling leaves: how it goes through the world, and when it is
 	float2		wind;			// how far they go
+	float2		jitter;			// how far the scene is shifted, in pixels
+	float2		size;
+	float2		unused3;
+	float4x4	m_before;		// from the world to the screen of the last frame, without its shift
+	float3		eye_before;
 };
 
 #if defined(MODEL_HOLES)
@@ -68,6 +73,7 @@ cbuffer body : register(b2)		// CDeferred::SBody
 	float3	sky;				// how much of it comes from the sides of the world that the axes point to,
 	uint	first_bone;
 	float3	sky_back;			// and from the others
+	uint	first_bone_before;	// of the last frame
 };
 #else
 cbuffer tree : register(b2)		// CDeferred::STree
@@ -92,5 +98,9 @@ struct surface_point
 	float3	right		: TEXCOORD3;	// lines of the matrix from the bumps to the view
 	float3	up			: TEXCOORD4;
 	float3	ahead		: TEXCOORD5;
+#ifdef MODEL
+	float3	before		: TEXCOORD6;	// on the screen of the last frame: x, y and w
+	float3	to_eye_before	: TEXCOORD7;
+#endif
 	float4	position	: SV_Position;
 };

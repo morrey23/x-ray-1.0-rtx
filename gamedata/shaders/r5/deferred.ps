@@ -15,6 +15,7 @@ struct surface
 	float4	position	: SV_Target0;	// $user$position
 	float4	color		: SV_Target1;	// $user$albedo
 	float	depth		: SV_Target2;
+	float4	motion		: SV_Target3;	// of what moves by itself: the way on the screen since the last frame, how far from the eye it was and is; all 0 for the rest
 };
 
 float4 get_texel(uint number, float2 place)
@@ -144,5 +145,10 @@ surface main(surface_point p)
 	o.position	= float4(pack_normal(normal), p.to_eye.z + ((mode & BUMP) ? 0 : normal.z * VIRTUAL_HEIGHT / 2), pack(hemi, material));
 	o.color		= float4(color.rgb, gloss);
 	o.depth		= p.position.z;
+	o.motion	= 0;
+#ifdef MODEL
+	if (p.before.z > 0)
+		o.motion	= float4((p.position.xy - jitter) / size - (p.before.xy / p.before.z * float2(0.5, -0.5) + 0.5), length(p.to_eye_before), length(p.to_eye.xyz));
+#endif
 	return o;
 }

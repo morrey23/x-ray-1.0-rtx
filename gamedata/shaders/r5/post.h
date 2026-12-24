@@ -1,7 +1,7 @@
 // What the passes at the end of the frame share: CPostProcess.
 #define ROOT \
 	"CBV(b0), " \
-	"DescriptorTable(SRV(t0, numDescriptors=14, flags=DATA_VOLATILE), UAV(u0, numDescriptors=8)), " \
+	"DescriptorTable(SRV(t0, numDescriptors=15, flags=DATA_VOLATILE), UAV(u0, numDescriptors=8)), " \
 	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP), " \
 	"StaticSampler(s1, filter=FILTER_MIN_MAG_MIP_POINT, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP), " \
 	"StaticSampler(s2, filter=FILTER_MIN_MAG_MIP_LINEAR)"
@@ -37,7 +37,7 @@ cbuffer params : register(b0)	// CPostProcess::SParams
 	uint	is_fresh;			// there is no last frame
 	float2	jitter;				// how far the scene was shifted in this frame, in pixels
 	uint	is_smooth;			// or the picture goes on as it is
-	float	unused;
+	uint	has_motion;
 	float3	eye_previous;
 	uint	has_air;
 	float2	window;				// the finished picture has that many pixels, as many as the scene or more
@@ -58,6 +58,7 @@ Texture2D<float4>	history			: register(t10);	// the smooth picture of the last f
 Texture2D<float>	history_distance	: register(t11);	// from the eye, in the last frame
 Texture2D<float4>	air				: register(t12);	// the light in it, a small picture; how far the eye looks through it
 Texture2D<float4>	drawn			: register(t13);	// the frame as it comes from DX11
+Texture2D<float4>	motion			: register(t14);	// deferred.ps
 RWTexture2D<float4>	glow_out		: register(u0);
 RWTexture2D<float4>	glow_between_out	: register(u1);
 RWTexture2D<float>	luminance_out	: register(u2);

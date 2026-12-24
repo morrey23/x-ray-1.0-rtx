@@ -11,6 +11,21 @@ struct tuft						// CDetailManager::STuft
 };
 #ifdef MODEL
 StructuredBuffer<float4>	bones	: register(t1);	// three rows for every bone, from the model to the world
+
+// packed: the bones and their weights, SModelTriangles::SCorner.
+float3x4 get_place(uint2 packed, uint first)
+{
+	float3x4 place	= 0;
+	float rest		= 1;
+	for (uint i = 0; i < 4; ++i)
+	{
+		const float weight	= i < 3 ? ((packed.y >> i * 8) & 0xff) / 255.0 : rest;
+		const uint bone		= first + ((packed.x >> i * 8) & 0xff) * 3;
+		rest	-= weight;
+		place	+= weight * float3x4(bones[bone], bones[bone + 1], bones[bone + 2]);
+	}
+	return place;
+}
 #else
 StructuredBuffer<tuft>	tufts	: register(t1);
 #endif
@@ -59,16 +74,11 @@ surface_point main(uint number : SV_VertexID, uint copy : SV_InstanceID)
 	const float4 normal	= unpack_color(colors.x), tangent = unpack_color(colors.y), binormal = unpack_color(colors.z);
 	surface_point o;
 #if defined(MODEL)
-	const uint2 packed	= corners.Load2(at + 32);		// SModelTriangles::SCorner: the bones and their weights
-	float3x4 to_world	= 0;
-	float rest			= 1;
-	for (uint i = 0; i < 4; ++i)
-	{
-		const float weight	= i < 3 ? ((packed.y >> i * 8) & 0xff) / 255.0 : rest;
-		const uint bone		= first_bone + ((packed.x >> i * 8) & 0xff) * 3;
-		rest		-= weight;
-		to_world	+= weight * float3x4(bones[bone], bones[bone + 1], bones[bone + 2]);
-	}
+	const uint2 packed		= corners.Load2(at + 32);
+	const float3x4 to_world	= get_place(packed, first_bone);
+	const float3 p_before	= mul(get_place(packed, first_bone_before), float4(p, 1));
+	o.before		= mul(m_before, float4(p_before, 1)).xyw;
+	o.to_eye_before	= p_before - eye_before;
 	p				= mul(to_world, float4(p, 1));
 	o.place			= asfloat(corners.Load2(at + place_offset));
 	const float3 upright	= mul((float3x3)to_world, normal.xyz * 2 - 1);

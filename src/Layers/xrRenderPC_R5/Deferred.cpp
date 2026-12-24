@@ -19,6 +19,11 @@ struct alignas(D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT) CDeferred::SParam
 	float				unused;
 	Fvector4			wave;
 	Fvector2			wind;
+	Fvector2			jitter;
+	Fvector2			size;
+	Fvector2			unused2;
+	Fmatrix				before;
+	Fvector				eye_before;
 };
 
 // tree in deferred.h
@@ -55,20 +60,21 @@ CDeferred::CDeferred()
 	m_width				= 0;
 	m_height			= 0;
 	m_loading			= 0;
+	m_motion_frame		= u32(-1);
 }
 
 void CDeferred::Create()
 {
-	const DXGI_FORMAT	formats	[3]	= { DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R32_FLOAT };	// rt_Position, rt_Color, the depth
+	const DXGI_FORMAT	formats	[4]	= { DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT };	// rt_Position, rt_Color, the depth, the motion
 	const D3D12_DESCRIPTOR_HEAP_DESC	heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, MAX_PICTURES, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
-	const bool			created		= HW12.CreatePass("deferred", NULL, formats, 3, m_root, m_passes[PASS_SOLID])
-		&& HW12.CreatePass("deferred", "GROUND", formats, 3, m_root, m_passes[PASS_GROUND])
-		&& HW12.CreatePass("deferred", "HOLES", formats, 3, m_root, m_passes[PASS_HOLES])
-		&& HW12.CreatePass("deferred", "TREE", formats, 3, m_root, m_passes[PASS_TREE])
-		&& HW12.CreatePass("deferred", "TREE_HOLES", formats, 3, m_root, m_passes[PASS_TREE_HOLES])
-		&& HW12.CreatePass("deferred", "MODEL", formats, 3, m_root, m_passes[PASS_MODEL])
-		&& HW12.CreatePass("deferred", "MODEL_HOLES", formats, 3, m_root, m_passes[PASS_MODEL_HOLES])
-		&& HW12.CreatePass("deferred", "GRASS", formats, 3, m_root, m_passes[PASS_GRASS], D3D12_CULL_MODE_NONE)
+	const bool			created		= HW12.CreatePass("deferred", NULL, formats, 4, m_root, m_passes[PASS_SOLID])
+		&& HW12.CreatePass("deferred", "GROUND", formats, 4, m_root, m_passes[PASS_GROUND])
+		&& HW12.CreatePass("deferred", "HOLES", formats, 4, m_root, m_passes[PASS_HOLES])
+		&& HW12.CreatePass("deferred", "TREE", formats, 4, m_root, m_passes[PASS_TREE])
+		&& HW12.CreatePass("deferred", "TREE_HOLES", formats, 4, m_root, m_passes[PASS_TREE_HOLES])
+		&& HW12.CreatePass("deferred", "MODEL", formats, 4, m_root, m_passes[PASS_MODEL])
+		&& HW12.CreatePass("deferred", "MODEL_HOLES", formats, 4, m_root, m_passes[PASS_MODEL_HOLES])
+		&& HW12.CreatePass("deferred", "GRASS", formats, 4, m_root, m_passes[PASS_GRASS], D3D12_CULL_MODE_NONE)
 		&& SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
 	CHECK_OR_EXIT		(created, "DirectX 12 could not prepare the surfaces of the level, see the log.");
 }
@@ -102,6 +108,7 @@ bool CDeferred::CreateTargets()
 	if (!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, 1, m_position11, m_position) ||
 		!HW12.CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, 1, m_color11, m_color) ||
 		!HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, width, height, 1, m_depth11, m_depth) ||
+		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_motion) ||
 		!HW12.CreateTarget(DXGI_FORMAT_D32_FLOAT, width, height, m_depth_buffer))
 		return			false;
 	m_position_texture.create	("$user$deferred_position");
@@ -370,7 +377,8 @@ void CDeferred::Unload()
 	m_models.clear		();
 	m_model_looks.clear	();
 	m_bodies.clear		();
-	m_bones.clear		();
+	m_now				= SFrame();
+	m_before			= SFrame();
 	m_textures.clear	();
 	m_pictures.clear	();
 	m_heights.clear		();
@@ -459,11 +467,23 @@ bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
 	SBody				body;
 	body.sky.set		(sky[CROS_impl::CUBE_FACE_POS_X], sky[CROS_impl::CUBE_FACE_POS_Y], sky[CROS_impl::CUBE_FACE_POS_Z]);
 	body.sky_back.set	(sky[CROS_impl::CUBE_FACE_NEG_X], sky[CROS_impl::CUBE_FACE_NEG_Y], sky[CROS_impl::CUBE_FACE_NEG_Z]);
-	body.first_bone		= m_bones.size();
-	body.unused			= 0.f;
+	body.first_bone		= m_now.bones.size();
+	body.first_bone_before	= body.first_bone;
+	triangles.GetBones	(transform, m_now.bones);
+	const xr_map<const dxRender_Visual*, u32>::const_iterator	seen	= m_before.places.find(visual);
+	const u32			count		= m_now.bones.size() - body.first_bone;
+	if (seen != m_before.places.end() && seen->second + count <= m_before.bones.size()) {
+		body.first_bone_before	= m_now.bones.size();
+		m_now.bones.insert	(m_now.bones.end(), m_before.bones.begin() + seen->second, m_before.bones.begin() + seen->second + count);
+	}
+	m_now.places[visual]	= body.first_bone;
 	m_bodies.push_back	(body);
-	triangles.GetBones	(transform, m_bones);
 	return				true;
+}
+
+bool CDeferred::HasMotion() const
+{
+	return				m_motion_frame == Device.dwFrame;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -487,32 +507,43 @@ bool CDeferred::Draw()
 	params[0].height	= ps_r2_df_parallax_h;
 	params[0].relief	= ps_r5_relief;
 	FTreeVisual::GetWave	(params[0].wave, params[0].wind);
+	params[0].jitter	= RImplementation.Post.GetJitter();
+	params[0].size.set	(float(m_width), float(m_height));
+	params[0].before	= m_before.view_project[0];
+	params[0].eye_before	= m_before.eye;
+	m_now.view_project[0]	= Device.mFullTransform;
+	m_now.view_project[1].mul	(CRender::get_hud_project(), Device.mView);
+	m_now.eye			= Device.vCameraPosition;
 	params[1]			= params[0];
-	params[1].view_project.mul	(CRender::get_hud_project(), Device.mView);
+	params[1].view_project	= m_now.view_project[1];
+	params[1].jitter.set	(0.f, 0.f);
+	params[1].before	= m_before.view_project[1];
 	ComPtr<ID3D12Resource>&	bones	= m_bones_upload[HW12.GetFrame()];
 	if (!HW12.FillUpload(params, sizeof(params), HW12.GetTemporary(), constants) ||
-		(!m_bones.empty() && !HW12.FillUpload(&m_bones.front(), m_bones.size() * sizeof(m_bones[0]), HW12.GetTemporary(), bones)))
+		(!m_now.bones.empty() && !HW12.FillUpload(&m_now.bones.front(), m_now.bones.size() * sizeof(m_now.bones[0]), HW12.GetTemporary(), bones)))
 		return			false;
 
-	const D3D12_RESOURCE_STATES	idle	= D3D12_RESOURCE_STATE_COMMON, target = D3D12_RESOURCE_STATE_RENDER_TARGET;
-	ID3D12Resource*		targets	[3]	= { m_position.Get(), m_color.Get(), m_depth.Get() };
-	D3D12_RESOURCE_BARRIER	before[3], after[3];
-	for (u32 i = 0; i < 3; ++i) {
+	const D3D12_RESOURCE_STATES	target	= D3D12_RESOURCE_STATE_RENDER_TARGET;
+	ID3D12Resource*		targets	[4]	= { m_position.Get(), m_color.Get(), m_depth.Get(), m_motion.Get() };
+	D3D12_RESOURCE_BARRIER	before[4], after[4];
+	for (u32 i = 0; i < 4; ++i) {
+		const D3D12_RESOURCE_STATES	idle	= i < 3 ? D3D12_RESOURCE_STATE_COMMON : D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 		before[i]		= CHW12::GetTransition(targets[i], idle, target);
 		after[i]		= CHW12::GetTransition(targets[i], target, idle);
 	}
 	const float			none	[4]	= { 0.f, 0.f, 0.f, 0.f }, far_away[4] = { 1.f, 1.f, 1.f, 1.f };
 	ID3D12DescriptorHeap*	heap	= m_descriptors.Get();
 	HW12.BeginTime		(CHW12::TIME_DEFERRED);
-	HW12.pList->ResourceBarrier	(3, before);
-	HW12.SetTarget		(targets, 3, m_depth_buffer.Get());
+	HW12.pList->ResourceBarrier	(4, before);
+	HW12.SetTarget		(targets, 4, m_depth_buffer.Get());
 	HW12.ClearTarget	(0, none);
 	HW12.ClearTarget	(1, none);
 	HW12.ClearTarget	(2, far_away);
+	HW12.ClearTarget	(3, none);
 	HW12.pList->SetDescriptorHeaps	(1, &heap);
 	HW12.pList->SetGraphicsRootSignature	(m_root.Get());
 	HW12.pList->SetGraphicsRootDescriptorTable	(3, m_descriptors->GetGPUDescriptorHandleForHeapStart());
-	if (!m_bones.empty())
+	if (!m_now.bones.empty())
 		HW12.pList->SetGraphicsRootShaderResourceView	(5, bones->GetGPUVirtualAddress());
 	HW12.pList->IASetPrimitiveTopology	(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
@@ -553,8 +584,9 @@ bool CDeferred::Draw()
 	}
 	SetView				(constants.Get(), false);
 	DrawGrass			();
-	HW12.pList->ResourceBarrier	(3, after);
+	HW12.pList->ResourceBarrier	(4, after);
 	HW12.EndTime		();
+	m_motion_frame		= Device.dwFrame;
 	return				true;
 }
 
@@ -645,7 +677,9 @@ void CDeferred::Render()
 	}
 	m_batches.clear		();
 	m_bodies.clear		();
-	m_bones.clear		();
+	std::swap			(m_now, m_before);
+	m_now.bones.clear	();
+	m_now.places.clear	();
 	if (drawn)
 		Fill			();
 }

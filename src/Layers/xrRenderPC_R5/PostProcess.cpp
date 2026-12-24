@@ -51,6 +51,7 @@ void CPostProcess::Reset()
 	HW12.WaitIdle		();
 	CHECK_OR_EXIT		(CreateTargets(), "DirectX 12 could not prepare the end of the frame for this resolution, see the log.");
 	m_depth.Reset		();
+	m_motion.Reset		();
 	CreateViews			();
 	m_history_frame		= u32(-1);
 }
@@ -132,7 +133,7 @@ void CPostProcess::CreateViews()
 		ID3D12Resource*	now			= m_history[set].Get();
 		ID3D12Resource*	before		= m_history[1 - set].Get();
 		ID3D12Resource*	read	[READ]		= { now, m_bright.Get(), m_distortion.Get(), m_position.Get(), m_noise.Get(), m_glow.Get(), m_glow_between.Get(), m_luminance.Get(),
-												m_rough.Get(), m_depth.Get(), before, m_history_distance[1 - set].Get(), RImplementation.Rays.GetAir(set), m_image.Get() };
+												m_rough.Get(), m_depth.Get(), before, m_history_distance[1 - set].Get(), RImplementation.Rays.GetAir(set), m_image.Get(), m_motion.Get() };
 		ID3D12Resource*	written	[WRITTEN]	= { m_glow.Get(), m_glow_between.Get(), m_luminance.Get(), m_exposure.Get(), m_finished.Get(), now, m_history_distance[set].Get(), m_rough.Get() };
 		for (u32 i = 0; i < READ; ++i, descriptor.ptr += step)
 			HW12.pDevice->CreateShaderResourceView	(read[i], read[i] ? NULL : &nothing, descriptor);
@@ -215,11 +216,13 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 	GetWeights			(ps_r2_ls_bloom_kernel_g, ps_r2_ls_bloom_kernel_scale, params.weights[0], params.weights[1]);
 	GetWeights			(ps_r2_ls_bloom_kernel_g * params.size.y / params.size.x, ps_r2_ls_bloom_kernel_scale, params.weights[2], params.weights[3]);
 
-	// the depth lies with the rays, and moves when the size of the frame changes
+	// these two move when the size of the frame changes
 	ID3D12Resource*		depth		= RImplementation.Rays.GetDepth();
-	if (m_depth.Get() != depth) {
+	ID3D12Resource*		motion		= RImplementation.Deferred.GetMotion();
+	if (m_depth.Get() != depth || m_motion.Get() != motion) {
 		HW12.WaitIdle	();
 		m_depth			= depth;
+		m_motion		= motion;
 		CreateViews		();
 	}
 	const bool			smooth		= IsSmoothEnabled() && depth;
@@ -232,6 +235,7 @@ void CPostProcess::Render(SParams& params, ID3D11Texture2D* image, ID3D11Texture
 	params.jitter		= GetJitter();
 	params.is_smooth	= smooth;
 	params.has_air		= RImplementation.Rays.HasAir();
+	params.has_motion	= RImplementation.Deferred.HasMotion();
 	params.sharpness	= smooth ? .5f : 0.f;
 	m_history_view		= Device.mFullTransform;
 	m_history_eye		= Device.vCameraPosition;

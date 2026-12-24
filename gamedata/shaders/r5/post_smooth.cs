@@ -4,7 +4,7 @@
 
 static const float	HUD			= 0.02;		// the weapon in the hands lies before this depth, CRender::rmNear
 static const float	MAX_FRAMES	= 16;		// that a pixel remembers
-static const float	HUD_FRAMES	= 3;		// the hands never stand still, and nobody tells where they were
+static const float	HUD_FRAMES	= 3;		// the hands never stand still
 
 // Brightness and two differences of colours: what is near in these is near for the eye.
 float3 to_ycocg(float3 c)
@@ -17,9 +17,20 @@ float3 from_ycocg(float3 c)
 	return float3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
 }
 
+// What moves by itself has told where it was: the way on the screen, and how far from the eye. Something else may have been drawn over it.
+bool find_motion(int2 pixel, float distance, out float3 found)
+{
+	const float4 told	= has_motion ? motion[pixel] : 0;
+	found	= told.xyz;
+	return told.w > 0 && (distance < HUD || abs(length(get_world(pixel, distance) - eye) - told.w) < told.w * 0.02 + 0.02);
+}
+
 // How far what is seen in this pixel has come since the last frame, in parts of the screen.
 float2 get_way(int2 pixel, float distance)
 {
+	float3 found;
+	if (find_motion(pixel, distance, found))
+		return found.xy;
 	if (distance < HUD)
 		return 0;
 	const float4 before	= mul(m_previous, float4(get_world(pixel, distance), 1));
@@ -34,7 +45,9 @@ bool is_new(int2 pixel, float2 place)
 {
 	const float3 world	= get_world(pixel, depth[pixel]);
 	const float now		= length(world - eye);
-	const float expected	= length(world - eye_previous);
+	float3 found;
+	const bool is_found	= find_motion(pixel, depth[pixel], found);
+	const float expected	= !is_found ? length(world - eye_previous) : depth[pixel] < HUD ? now : found.z;
 	const int2 centre	= int2(place * size);
 	float low	= 1e9;
 	float high	= 0;
