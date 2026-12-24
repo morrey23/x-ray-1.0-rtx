@@ -41,7 +41,8 @@ cbuffer params : register(b0)	// CPostProcess::SParams
 	float3	eye_previous;
 	uint	has_air;
 	float2	window;				// the finished picture has that many pixels, as many as the scene or more
-	float2	unused2;
+	float	contrast;			// 1 leaves the picture as it is
+	float	glow_share;			// how much of what is bright spreads around it
 };
 
 Texture2D<float4>	image			: register(t0);	// smooth, if it shall be, and as big as the window

@@ -63,6 +63,21 @@ float3 compress(float3 c)
 	return select(c < KNEE, c, 1 - (1 - KNEE) * exp(-(c - KNEE) / (1 - KNEE)));
 }
 
+// As on film: what is darker than the middle gets darker still, what is brighter brighter, and the colours stay what they are.
+float3 get_contrast(float3 c)
+{
+	static const float MIDDLE	= 0.3;
+	static const float DARK		= 0.06;		// below it all gets darker alike: a night does not turn black
+	return c * pow((dot(c, 0.3333) + DARK) / (MIDDLE + DARK), contrast - 1);
+}
+
+// A lamp, a window, the sky in a door: their light spreads around them, as in a lens and in the eye. What is only light does not.
+float3 get_spread(float3 around)
+{
+	static const float BRIGHT	= 0.8;
+	return max(around * HDR * 2 - BRIGHT, 0) * glow_share;		// post_bright.cs has halved it
+}
+
 float3 get_picture(float2 place)
 {
 	float hazy	= 0;
@@ -76,7 +91,7 @@ float3 get_picture(float2 place)
 			place	= other;
 	}
 	const float4 light	= glow.SampleLevel(linear_clamp, place, 0);
-	return compress(lerp(get_focused(place), light.rgb * HDR, hazy) + light.rgb * light.a);
+	return compress(get_contrast(lerp(get_focused(place), light.rgb * HDR, hazy) + light.rgb * light.a + get_spread(light.rgb)));
 }
 
 [RootSignature(ROOT)]

@@ -23,10 +23,10 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 normal	= get_normal(p, pixel, size);
 	seed				= uint3(id.xy, frame);
 
-	// among leaves the light comes from all sides and through the nearest of them
+	// among leaves the light comes from all sides and through the nearest of them, but not through a wall
 	const bool rough	= is_rough(p, normal, pixel, size);
 	const float3 way	= rough ? normalize(get_way(normal) - normal * 1.001) : get_way(normal);
-	const float3 origin	= rough ? p + way : get_origin(p, normal);
+	const float3 origin	= !rough ? get_origin(p, normal) : is_walled(get_origin(p, way), way, 1) ? get_origin(p, way) : p + way;
 	float3 light;
 	place first;
 	if (find(origin, way, BLURRED, first))

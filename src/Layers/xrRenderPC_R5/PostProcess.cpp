@@ -24,6 +24,9 @@ static void GetWeights(float radius, float sum, Fvector4& near_steps, Fvector4& 
 	far_steps.set		(weights[5], weights[6], weights[7], weights[0]);
 }
 
+float					ps_r5_contrast			= 1.4f;
+float					ps_r5_glow				= .3f;
+
 CPostProcess::CPostProcess()
 {
 	m_history_frame		= u32(-1);
@@ -69,7 +72,7 @@ bool CPostProcess::CreateTargets()
 {
 	const u32			width		= HW.m_SceneWidth, height = HW.m_SceneHeight;
 	if (!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_image) ||
-		!HW12.CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, m_bright) ||
+		!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_bright) ||
 		!HW12.CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, m_distortion, CHW12::EVEN) ||
 		!HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, 1, 1, m_exposure, MIDDLE) ||
 		!HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_rough) ||
@@ -205,6 +208,8 @@ void CPostProcess::Render(SParams& params)
 	params.has_air		= RImplementation.Rays.HasAir();
 	params.has_motion	= RImplementation.Deferred.HasMotion();
 	params.sharpness	= smooth ? .5f : 0.f;
+	params.contrast		= ps_r5_contrast;
+	params.glow_share	= ps_r5_glow;
 	m_history_view		= Device.mFullTransform;
 	m_history_eye		= Device.vCameraPosition;
 	m_history_frame		= Device.dwFrame;

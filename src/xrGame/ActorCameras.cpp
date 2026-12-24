@@ -249,7 +249,7 @@ void CActor::cam_Update(float dt, float fFOV)
 	else{
 		fPrevCamPos = flCurrentPlayerY;
 	}
-	float _viewport_near = VIEWPORT_NEAR;
+	float _viewport_near = VIEWPORT_NEAR;	// 5 cm if something is closer than that: the nearer, the coarser is the depth far away
 	// calc point
 	xform.transform_tiny(point);
 
@@ -265,7 +265,7 @@ void CActor::cam_Update(float dt, float fFOV)
 		u32 tri_count = xrc.r_count();
 		if (tri_count)
 		{
-			_viewport_near = 0.01f;
+			_viewport_near = 0.05f;
 		}
 		else
 		{
@@ -276,7 +276,7 @@ void CActor::cam_Update(float dt, float fFOV)
 				CPHShell*		pCPHS = smart_cast<CPHShell*>(ISpatialResult[o_it]);
 				if (pCPHS)
 				{
-					_viewport_near = 0.01f;
+					_viewport_near = 0.05f;
 					break;
 				}
 			}

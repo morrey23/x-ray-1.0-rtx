@@ -49,7 +49,9 @@ void main(uint3 id : SV_DispatchThreadID)
 			const int2 other	= int2(id.xy) + int2(x, y) * step;
 			if ((!x && !y) || any(other < 0) || any(other >= int2(extent)) || depth[get_pixel(other)] >= 1)
 				continue;
-			const float w	= KERNEL[abs(x)] * KERNEL[abs(y)] * get_likeness(get_position(get_pixel(other), size) - p, normal, rough, thickness);
+			const float3 way	= get_position(get_pixel(other), size) - p;
+			const float near	= rough ? 1 : saturate(2 - length(way) / (1 + metres * 4));		// the floor of the next room lies in the same plane
+			const float w	= KERNEL[abs(x)] * KERNEL[abs(y)] * get_likeness(way, normal, rough, thickness) * near;
 			sum		+= input[other].rgb * w;
 			ways	+= way_in[other] * w;
 			weight	+= w;

@@ -31,6 +31,7 @@ static const uint	DETAIL_BUMP	= 4;
 static const uint	LIGHT_MAP	= 8;	// it tells how much of the sky there is, not the corners
 static const uint	PARALLAX	= 16;	// near: what is higher hides what lies behind it
 static const uint	RELIEF		= 64;	// near: its heights are drawn, not only the light on them
+static const uint	PAINTED		= 128;	// it has no bumps, bump_rest is its picture: what is dark in it, a window, a seam, lies deeper
 static const uint	SWAYS		= 32;	// a tree, and not a car or a stone that is kept as one; grass near the eye
 
 cbuffer frame : register(b1)	// CDeferred::SParams
@@ -45,7 +46,7 @@ cbuffer frame : register(b1)	// CDeferred::SParams
 	float2		wind;			// how far they go
 	float2		jitter;			// how far the scene is shifted, in pixels
 	float2		size;
-	float2		unused3;
+	float2		to_depth;		// what lies z metres along the view has the depth x + y / z
 	float4x4	m_before;		// from the world to the screen of the last frame, without its shift
 	float3		eye_before;
 	float		unused4;

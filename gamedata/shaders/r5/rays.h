@@ -217,6 +217,15 @@ bool is_hidden(float3 origin, float3 direction, float length, uint what = REST)
 	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
 }
 
+// Whether something without holes stands there: leaves and nets do not count.
+bool is_walled(float3 origin, float3 direction, float length)
+{
+	RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_CULL_NON_OPAQUE> query;
+	query.TraceRayInline(scene, RAY_FLAG_NONE, LEVEL, get_ray(origin, direction, length));
+	query.Proceed();
+	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
+}
+
 // The way to what the ray hits first, 0 if nothing is there.
 float trace(float3 origin, float3 direction, float length, uint what = REST)
 {

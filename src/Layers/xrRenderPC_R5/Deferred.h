@@ -150,6 +150,7 @@ private:
 		ID3D12Resource*			vertices;
 		ID3D12Resource*			indices;
 		float					area;
+		float					radius;			// of what stands still, 0 for a model
 		u32						first;
 		u32						count;
 		const FTreeVisual*		tree;			// NULL if it is none
@@ -167,7 +168,7 @@ private:
 
 	bool					CreateTargets		();
 	u32						LoadTexture			(const shared_str& name);		// u32(-1) if there is none
-	const Fvector2&			GetHeights			(const shared_str& name);		// SDraw::heights
+	const Fvector2&			GetHeights			(const shared_str& name, u32 mode);		// SDraw::heights, in the alpha or, PAINTED, in the colours
 	void					LoadMesh			(const dxRender_Visual* visual);
 	void					LoadGrass			();
 	bool					LoadModel			(const SModelTriangles& triangles, SModel& model);

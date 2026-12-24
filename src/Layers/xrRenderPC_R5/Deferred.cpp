@@ -10,6 +10,8 @@
 #include "../xrRender/FLOD.h"
 #include "../../xrEngine/fmesh.h"
 
+static const float		HANDS_DEPTH	= .02f;		// the hands lie before it, all the rest behind: HUD in the shaders
+
 // frame in deferred.h, as far from each other as a view of the constants wants it
 struct alignas(D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT) CDeferred::SParams
 {
@@ -23,7 +25,7 @@ struct alignas(D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT) CDeferred::SParam
 	Fvector2			wind;
 	Fvector2			jitter;
 	Fvector2			size;
-	Fvector2			unused2;
+	Fvector2			to_depth;
 	Fmatrix				before;
 	Fvector				eye_before;
 	float				unused3;
@@ -62,7 +64,7 @@ struct CDeferred::SBlade
 static const float		NONE[4]		= { 0.f, 0.f, 0.f, 0.f };
 static const float		FAR_AWAY[4]	= { 1.f, 1.f, 1.f, 1.f };	// the depth where there is nothing
 
-enum					{ BUMP = 1, DETAIL = 2, DETAIL_BUMP = 4, LIGHT_MAP = 8, PARALLAX = 16, SWAYS = 32, RELIEF = 64 };	// mode of SDraw
+enum					{ BUMP = 1, DETAIL = 2, DETAIL_BUMP = 4, LIGHT_MAP = 8, PARALLAX = 16, SWAYS = 32, RELIEF = 64, PAINTED = 128 };	// mode of SDraw
 
 CDeferred::CDeferred()
 {
@@ -188,7 +190,7 @@ u32 CDeferred::LoadTexture(const shared_str& name)
 	return				index;
 }
 
-const Fvector2& CDeferred::GetHeights(const shared_str& name)
+const Fvector2& CDeferred::GetHeights(const shared_str& name, u32 mode)
 {
 	const xr_map<shared_str, Fvector2>::const_iterator	known	= m_heights.find(name);
 	if (known != m_heights.end())
@@ -203,8 +205,10 @@ const Fvector2& CDeferred::GetHeights(const shared_str& name)
 		const u32		few			= u32(image.width * image.height / 40);
 		u32				found	[256]	= {};
 		for (size_t y = 0; y < image.height; ++y)
-			for (size_t x = 0; x < image.width; ++x)
-				++found[image.pixels[y * image.rowPitch + x * 4 + 3]];
+			for (size_t x = 0; x < image.width; ++x) {
+				const u8*	pixel		= image.pixels + y * image.rowPitch + x * 4;
+				++found[mode & PAINTED ? (pixel[0] + pixel[1] + pixel[2]) / 3 : pixel[3]];
+			}
 		u32				low = 0, high = 255;
 		for (u32 sum = found[low]; sum <= few && low < 255; sum += found[++low]);
 		for (u32 sum = found[high]; sum <= few && high > low; sum += found[--high]);
@@ -238,7 +242,7 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	{
 		draw.mode		|= PARALLAX;
 		if (!is_model)		// on a body it would swim, and every new one would stop the game for a moment
-			draw.heights	= GetHeights(CTextureFile::GetName(pass, "s_bumpX"));
+			draw.heights	= GetHeights(CTextureFile::GetName(pass, "s_bumpX"), draw.mode);
 		if (draw.heights.y - draw.heights.x > 0.08f)		// else it is flat, and only the packing trembles
 			draw.mode	|= RELIEF;
 	}
@@ -247,6 +251,14 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	draw.base			= LoadTexture(base);
 	draw.bump			= draw.mode & BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_bump")) : is_lod ? LoadTexture(CTextureFile::GetName(pass, "s_hemi")) : 0;
 	draw.bump_rest		= draw.mode & BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_bumpX")) : 0;
+	if (!strncmp(name, "deffer_base_", 12) && !(draw.mode & BUMP) && !strstr(name, "_aref") && !strncmp(corners, "deffer_base_", 12)) {
+		// a house that is only a picture: large walls, windows and all
+		draw.heights	= GetHeights(base, PAINTED);
+		if (draw.heights.y - draw.heights.x > 0.15f) {
+			draw.mode	|= PAINTED | PARALLAX | RELIEF;
+			draw.bump_rest	= draw.base;
+		}
+	}
 	draw.detail			= draw.mode & DETAIL ? LoadTexture(CTextureFile::GetName(pass, is_ground ? "s_mask" : "s_detail")) : 0;
 	draw.detail_bump	= draw.mode & DETAIL_BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_detailBump")) : 0;
 	draw.detail_bump_rest	= draw.mode & DETAIL_BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_detailBumpX")) : 0;
@@ -319,7 +331,9 @@ void CDeferred::LoadMesh(const dxRender_Visual* visual)
 		return;
 	for (u32 i = 0; i < 2; ++i) {
 		SDraw&			draw		= mesh.looks[i].draw;
-		const u32		pass		= mesh.looks[i].pass;
+		u32&			pass		= mesh.looks[i].pass;
+		if (!tree && pass == PASS_TREE)		// two garages of Pripyat have the shader of a tree, but the corners of a wall
+			pass		= PASS_SOLID;
 		const bool		fits		= tree ? pass == PASS_TREE || pass == PASS_TREE_HOLES : pass == PASS_SOLID || pass == PASS_GROUND || pass == PASS_HOLES || pass == PASS_LEVEL_MARK || pass == PASS_LEVEL_MARK_OVER;
 		if (!fits || (draw.mode & LIGHT_MAP && !places[1]))
 			return;
@@ -449,7 +463,7 @@ void CDeferred::AddMesh(const dxRender_Visual* visual, float area, bool is_near)
 		return;
 	}
 	const SMesh&		mesh		= found->second;
-	SBatch				batch		= { &mesh.looks[is_near ? 0 : 1], m_vertices[mesh.vb].Get(), m_indices[mesh.ib].Get(), area, mesh.first, mesh.count, mesh.tree, 0, false, mesh.shine };
+	SBatch				batch		= { &mesh.looks[is_near ? 0 : 1], m_vertices[mesh.vb].Get(), m_indices[mesh.ib].Get(), area, visual->vis.sphere.R, mesh.first, mesh.count, mesh.tree, 0, false, mesh.shine };
 	SetDetail			(mesh.details, batch);
 	const bool			is_mark		= batch.look->pass == PASS_LEVEL_MARK || batch.look->pass == PASS_LEVEL_MARK_OVER;
 	(is_mark ? m_level_marks : m_batches).push_back	(batch);
@@ -509,7 +523,7 @@ void CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
 	if (!model.indices)
 		return;
 
-	SBatch				batch		= { &look, model.vertices.Get(), model.indices.Get(), area, triangles.first, triangles.count, NULL, m_bodies.size(), in_hands, GetShine(visual, element) };
+	SBatch				batch		= { &look, model.vertices.Get(), model.indices.Get(), area, 0.f, triangles.first, triangles.count, NULL, m_bodies.size(), in_hands, GetShine(visual, element) };
 	SetDetail			(triangles.details, batch);
 	m_batches.push_back	(batch);
 
@@ -615,7 +629,7 @@ bool CDeferred::HasMotion() const
 // The hands have a projection of their own and lie before all the rest, as with CRender::rmNear of R4.
 void CDeferred::SetView(ID3D12Resource* params, u32 view)
 {
-	const D3D12_VIEWPORT	area	= { 0.f, 0.f, float(HW.m_SceneWidth), float(HW.m_SceneHeight), 0.f, view == VIEW_HANDS ? 0.02f : 1.f };
+	const D3D12_VIEWPORT	area	= { 0.f, 0.f, float(HW.m_SceneWidth), float(HW.m_SceneHeight), 0.f, view == VIEW_HANDS ? HANDS_DEPTH : 1.f };
 	HW12.pList->RSSetViewports	(1, &area);
 	HW12.pList->SetGraphicsRootConstantBufferView	(1, params->GetGPUVirtualAddress() + view * sizeof(SParams));
 }
@@ -632,6 +646,7 @@ void CDeferred::Draw()
 	FTreeVisual::GetWave	(params[0].wave, params[0].wind);
 	params[0].jitter	= RImplementation.Post.GetJitter();
 	params[0].size.set	(float(HW.m_SceneWidth), float(HW.m_SceneHeight));
+	params[0].to_depth.set	(Device.mProject._33, Device.mProject._43);
 	params[0].before	= m_before.view_project[0];
 	params[0].eye_before	= m_before.eye;
 	m_now.view_project[0]	= Device.mFullTransform;
@@ -642,6 +657,7 @@ void CDeferred::Draw()
 	params[VIEW_HANDS]	= params[0];
 	params[VIEW_HANDS].view_project	= RImplementation.Post.GetJittered(m_now.view_project[1]);
 	params[VIEW_HANDS].before	= m_before.view_project[1];
+	params[VIEW_HANDS].to_depth.set	(CRender::get_hud_project()._33, CRender::get_hud_project()._43).mul(HANDS_DEPTH);
 	// a mark lies in its surface, so it is taken a little nearer: CWallmarksEngine::Render
 	Fmatrix				project		= Device.mProject, view, both;
 	project._43			-= ps_r__WallmarkSHIFT;
@@ -678,9 +694,11 @@ void CDeferred::Draw()
 		HW12.pList->SetGraphicsRootShaderResourceView	(5, bones->GetGPUVirtualAddress());
 	HW12.pList->IASetPrimitiveTopology	(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-	// what is large on the screen hides the rest; what has holes hides little and comes last
+	// What is large hides the rest; what has holes hides little and comes last. In the level a window may lie right in its wall, and the last of them
+	// stays: this must not depend on the place of the eye, or it would flicker with every step.
 	std::sort			(m_batches.begin(), m_batches.end(), [](const SBatch& a, const SBatch& b) {
-		return			a.in_hands != b.in_hands ? a.in_hands : a.look->pass != b.look->pass ? a.look->pass < b.look->pass : a.area > b.area;
+		return			a.in_hands != b.in_hands ? a.in_hands : a.look->pass != b.look->pass ? a.look->pass < b.look->pass : a.radius != b.radius ? a.radius > b.radius
+			: a.radius > 0.f ? std::make_pair(a.indices, a.first) < std::make_pair(b.indices, b.first) : a.area > b.area;
 	});
 	u32					pass		= PASSES;
 	ID3D12Resource		*vertices = NULL, *indices = NULL;

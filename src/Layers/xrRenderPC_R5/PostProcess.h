@@ -39,7 +39,8 @@ public:
 		Fvector					eye_previous;
 		u32						has_air;
 		Fvector2				window;
-		Fvector2				unused2;
+		float					contrast;
+		float					glow_share;
 	};
 
 							CPostProcess		();
