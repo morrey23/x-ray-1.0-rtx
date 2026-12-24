@@ -23,7 +23,6 @@ game_cl_GameState::game_cl_GameState()
 
 	shedule.t_min				= 5;
 	shedule.t_max				= 20;
-	m_game_ui_custom			= NULL;
 	shedule_register			();
 
 	m_u16VotingEnabled			= 0;
@@ -278,10 +277,6 @@ void game_cl_GameState::shedule_Update		(u32 dt)
 {
 	ISheduled::shedule_Update	(dt);
 
-	if(!m_game_ui_custom){
-		if( HUD().GetUI() )
-			m_game_ui_custom = HUD().GetUI()->UIGame();
-	} 
 	//---------------------------------------
 	switch (Phase())
 	{
@@ -396,10 +391,7 @@ void game_cl_GameState::reset_ui()
 {
 	if(g_dedicated_server)	return;
 
-	if(!m_game_ui_custom)
-		m_game_ui_custom = HUD().GetUI()->UIGame();
-
-	m_game_ui_custom->reset_ui					();
+	HUD().GetUI()->UIGame()->reset_ui			();
 
 	HUD().GetUI()->UIMainIngameWnd->reset_ui	();
 

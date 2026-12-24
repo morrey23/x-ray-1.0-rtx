@@ -1044,7 +1044,7 @@ bool	game_cl_mp::Is_Spectator_Camera_Allowed			(CSpectator::EActorCameras Camera
 void	game_cl_mp::OnEventMoneyChanged			(NET_Packet& P)
 {
 	if (!local_player) return;
-	CUIGameDM* pUIDM = smart_cast<CUIGameDM*>(m_game_ui_custom);
+	CUIGameDM* pUIDM = smart_cast<CUIGameDM*>(HUD().GetUI()->UIGame());
 	local_player->money_for_round = P.r_s32();
 	OnMoneyChanged();
 	{
