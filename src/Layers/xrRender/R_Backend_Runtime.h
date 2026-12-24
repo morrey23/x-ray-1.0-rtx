@@ -46,6 +46,11 @@ IC	ID3DDepthStencilView* CBackend::get_ZB				()
 	return pZB;
 }
 
+#ifdef USE_DXR
+// HW12 draws, and it has read all this out of the pass
+ICF void	CBackend::set_States		(ID3DState* _state)					{}
+IC void CBackend::set_Element			(ShaderElement* S, u32	pass)	{}
+#else
 ICF void	CBackend::set_States		(ID3DState* _state)
 {
 //	DX10 Manages states using it's own algorithm. Don't mess with it.
@@ -73,6 +78,7 @@ IC void CBackend::set_Element			(ShaderElement* S, u32	pass)
 	set_Constants	(P.constants);
 	set_Textures	(P.T);
 }
+#endif
 
 ICF void CBackend::set_Shader			(Shader* S, u32 pass)
 {

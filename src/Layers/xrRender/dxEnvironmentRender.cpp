@@ -173,8 +173,10 @@ void dxEnvDescriptorRender::OnDeviceDestroy()
 
 dxEnvironmentRender::dxEnvironmentRender()
 {
+#ifndef USE_DXR
 	tsky0	= DEV->_CreateTexture("$user$sky0");
 	tsky1	= DEV->_CreateTexture("$user$sky1");
+#endif
 }
 
 void dxEnvironmentRender::OnFrame(CEnvironment &env)
@@ -197,12 +199,14 @@ void dxEnvironmentRender::OnFrame(CEnvironment &env)
 
 	}
 
+#ifndef USE_DXR		// CRayTracer takes them by their names
 	//. Setup skybox textures, somewhat ugly
 	ID3DBaseTexture*	e0	= mixRen.sky_r_textures[0].second->surface_get();
 	ID3DBaseTexture*	e1	= mixRen.sky_r_textures[1].second->surface_get();
 
 	tsky0->surface_set		(e0);	_RELEASE(e0);
 	tsky1->surface_set		(e1);	_RELEASE(e1);
+#endif
 
 	// ******************** Environment params (setting)
 	//	TODO: DX10: Implement environment parameters setting for DX10 (if necessary)
@@ -341,8 +345,10 @@ void dxEnvironmentRender::OnDeviceCreate()
 
 void dxEnvironmentRender::OnDeviceDestroy()
 {
+#ifndef USE_DXR
 	tsky0->surface_set						(NULL);
 	tsky1->surface_set						(NULL);
+#endif
 
 	sh_2sky.destroy							();
 	sh_2geom.destroy						();

@@ -325,6 +325,7 @@ IC u32 dest_to_shift_value(u32 destination)
 	return 0;
 }
 
+#ifndef USE_DXR
 IC u32 dest_to_cbuf_type(u32 destination)
 {
 	switch (destination&0xFF)
@@ -346,6 +347,7 @@ IC u32 dest_to_cbuf_type(u32 destination)
 	}
 	return 0;
 }
+#endif
 
 BOOL	R_constant_table::parse	(void* _desc, u32 destination)
 {
@@ -371,15 +373,17 @@ BOOL	R_constant_table::parse	(void* _desc, u32 destination)
 					? RC_dest_pixel_cb_index_shift : (destination&RC_dest_vertex)
 					? RC_dest_vertex_cb_index_shift : RC_dest_geometry_cb_index_shift);*/
 
+				parseConstants(pTable,updatedDest);
+#ifndef USE_DXR
 				//	Encode bind dest (pixel/vertex buffer) and bind point index
 				u32	uiBufferIndex = iBuf;
 				uiBufferIndex |= dest_to_cbuf_type(destination);/*(destination&RC_dest_pixel) 
 					? CB_BufferPixelShader : (destination&RC_dest_vertex)
 					? CB_BufferVertexShader : CB_BufferGeometryShader;*/
 
-				parseConstants(pTable,updatedDest);
 				ref_cbuffer	tempBuffer = dxRenderDeviceRender::Instance().Resources->_CreateConstantBuffer(pTable);
 				m_CBTable.push_back(cb_table_record(uiBufferIndex, tempBuffer));
+#endif
 			}
 		}
 	}

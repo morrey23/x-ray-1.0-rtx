@@ -732,6 +732,7 @@ void CRender::addShaderOption(const char* name, const char* value)
 // XXX nitrocaster: workaround to eliminate conflict between different GUIDs from DXSDK/Windows SDK
 // 0a233719-3960-4578-9d7c-203b8b1d9cc1
 
+#ifndef USE_DXR
 template <typename T>
 static HRESULT create_shader				(
 		LPCSTR const	pTarget,
@@ -761,6 +762,7 @@ static HRESULT create_shader				(
 
 	return				_hr;
 }
+#endif
 
 static HRESULT create_shader				(
 		LPCSTR const	pTarget,
@@ -772,6 +774,31 @@ static HRESULT create_shader				(
 	)
 {
 	HRESULT		_result = E_FAIL;
+#ifdef USE_DXR
+	// HW12 has shaders of its own, of these it reads what they are drawn with: which texture lies in which slot
+	const struct {
+		char				kind;
+		R_constant_table*	constants;
+		u32					destination;
+	}			shaders[]	= {
+		{ 'p',	&((SPS*)result)->constants,	RC_dest_pixel },
+		{ 'v',	&((SVS*)result)->constants,	RC_dest_vertex },
+		{ 'g',	&((SGS*)result)->constants,	RC_dest_geometry },
+		{ 'h',	&((SHS*)result)->constants,	RC_dest_hull },
+		{ 'd',	&((SDS*)result)->constants,	RC_dest_domain },
+		{ 'c',	&((SCS*)result)->constants,	RC_dest_compute },
+	};
+	u32			i			= 0;
+	while (shaders[i].kind != pTarget[0])
+		++i;
+	ID3DShaderReflection*	pReflection	= NULL;
+	_result		= D3DReflect(buffer, buffer_size, IID_ID3DShaderReflection, (void**)&pReflection);
+	if (SUCCEEDED(_result) && pReflection)
+		shaders[i].constants->parse	(pReflection, shaders[i].destination);
+	else
+		Msg		("! D3DReflectShader %s hr == 0x%08x", file_name, _result);
+	_RELEASE	(pReflection);
+#else
 	if (pTarget[0] == 'p') {
 		SPS* sps_result = (SPS*)result;
 		_result			= HW.pDevice->CreatePixelShader(buffer, buffer_size, 0, &sps_result->ps);
@@ -916,6 +943,7 @@ static HRESULT create_shader				(
 	else {
 		NODEFAULT;
 	}
+#endif
 
 	if ( disasm )
 	{

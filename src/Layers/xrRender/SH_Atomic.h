@@ -35,6 +35,7 @@ struct ECORE_API SPS : public xr_resource_named
 {
 	ID3DPixelShader*					ps;
 	R_constant_table					constants;
+	SPS				() : ps(NULL) {}
 	~SPS			();
 };
 typedef	resptr_core<SPS,resptr_base<SPS> > ref_ps;
@@ -44,6 +45,7 @@ struct ECORE_API SGS : public xr_resource_named
 {
 	ID3DGeometryShader*					gs;
 	R_constant_table					constants;
+	SGS				() : gs(NULL) {}
 	~SGS			();
 };
 typedef	resptr_core<SGS,resptr_base<SGS> > ref_gs;
@@ -53,6 +55,7 @@ struct ECORE_API SHS : public xr_resource_named
 {
 	ID3D11HullShader*					sh;
 	R_constant_table					constants;
+	SHS				() : sh(NULL) {}
 	~SHS			();
 };
 typedef	resptr_core< SHS, resptr_base<SHS> >	ref_hs;
@@ -61,6 +64,7 @@ struct ECORE_API SDS : public xr_resource_named
 {
 	ID3D11DomainShader*					sh;
 	R_constant_table					constants;
+	SDS				() : sh(NULL) {}
 	~SDS			();
 };
 typedef	resptr_core< SDS, resptr_base<SDS> >	ref_ds;
@@ -69,6 +73,7 @@ struct ECORE_API SCS : public xr_resource_named
 {
 	ID3D11ComputeShader*					sh;
 	R_constant_table					constants;
+	SCS				() : sh(NULL) {}
 	~SCS			();
 };
 typedef	resptr_core< SCS, resptr_base<SCS> >	ref_cs;
@@ -77,8 +82,9 @@ typedef	resptr_core< SCS, resptr_base<SCS> >	ref_cs;
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SState : public xr_resource_flagged
 {
-	ID3DState*							state;
+	ID3DState*							state;		// with R5 always NULL, HW12 makes its own out of the code
 	SimulatorStates						state_code;
+	SState			() : state(NULL) {}
 	~SState			();
 };
 typedef	resptr_core<SState,resptr_base<SState> >	ref_state;

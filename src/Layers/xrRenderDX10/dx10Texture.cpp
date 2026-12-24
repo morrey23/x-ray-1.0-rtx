@@ -78,13 +78,10 @@ u32 calc_texture_size(int lod, u32 mip_cnt, u32 orig_size)
 	return iFloor	(res);
 }
 
-ID3DBaseTexture*	CRender::texture_load(LPCSTR fRName, u32& ret_msize, bool bStaging)
+// The file of a texture: what the level and the saved games have goes before those of the game, and what is missing gets a stand-in.
+static const CLocatorAPI::file*	find_texture(LPCSTR fRName, string_path& fn)
 {
-	//	Staging control
-	static bool bAllowStaging = !strstr(Core.Params,"-no_staging");
-	bStaging &= bAllowStaging;
-
-	string_path				fn;
+	const CLocatorAPI::file*	found;
 	// validation
 	R_ASSERT				(fRName);
 	R_ASSERT				(fRName[0]);
@@ -93,21 +90,69 @@ ID3DBaseTexture*	CRender::texture_load(LPCSTR fRName, u32& ret_msize, bool bStag
 	string_path				fname;
 	strcpy_s(fname,fRName); //. andy if (strext(fname)) *strext(fname)=0;
 	fix_texture_name		(fname);
-	if (!FS.exist(fn,"$game_textures$",	fname,	".dds")	&& strstr(fname,"_bump"))	goto _BUMP_from_base;
-	if (FS.exist(fn,"$level$",			fname,	".dds"))							goto _DDS;
-	if (FS.exist(fn,"$game_saves$",		fname,	".dds"))							goto _DDS;
-	if (FS.exist(fn,"$game_textures$",	fname,	".dds"))							goto _DDS;
-
-
+	if (!FS.exist(fn,"$game_textures$",	fname,	".dds")	&& strstr(fname,"_bump"))
+	{
+		//Msg			("! auto-generated bump map: %s",fname);
+		Msg			("! Fallback to default bump map: %s",fname);
+		LPCSTR		dummy	= strstr(fname,"_bump#") ? "ed\\ed_dummy_bump#" : "ed\\ed_dummy_bump";
+		found		= FS.exist(fn,"$game_textures$",	dummy,	".dds");
+		R_ASSERT2	(found, dummy);
+		return		found;
+	}
+	if ((found = FS.exist(fn,"$level$",			fname,	".dds")))	return found;
+	if ((found = FS.exist(fn,"$game_saves$",		fname,	".dds")))	return found;
+	if ((found = FS.exist(fn,"$game_textures$",	fname,	".dds")))	return found;
 
 	Msg("! Can't find texture '%s'",fname);
-	R_ASSERT(FS.exist(fn,"$game_textures$",	"ed\\ed_not_existing_texture",".dds"));
-	goto _DDS;
+	found	= FS.exist(fn,"$game_textures$",	"ed\\ed_not_existing_texture",".dds");
+	R_ASSERT(found);
+	return	found;
+}
 
-	//	Debug.fatal(DEBUG_INFO,"Can't find texture '%s'",fname);
+// lower quality: drop the top mips, but keep at least one and keep BC sizes a multiple of 4
+static size_t	skip_mips(DirectX::TexMetadata& IMG, int lod)
+{
+	size_t					mip_skip		= _min(size_t(lod), IMG.mipLevels-1);
+	if (DirectX::IsCompressed(IMG.format))
+		while (mip_skip && (((IMG.width>>mip_skip)&3) || ((IMG.height>>mip_skip)&3)))
+			--mip_skip;
 
+	IMG.width				= _max(IMG.width >>mip_skip, size_t(1));
+	IMG.height				= _max(IMG.height>>mip_skip, size_t(1));
+	IMG.mipLevels			-= mip_skip;
+	return					mip_skip;
+}
 
-_DDS:
+#ifdef USE_DXR
+// DX12 loads the pictures, CTextureFile. Here the engine learns where one lies and how much memory it takes, without opening it,
+u32 CRender::texture_find(LPCSTR fRName, string_path& fn)
+{
+	const CLocatorAPI::file*	found	= find_texture(fRName, fn);
+	return					calc_texture_size(get_texture_load_lod(strlwr(fn)), 0, found->size_real);
+}
+
+// and the interface how large it is.
+void CRender::texture_size(LPCSTR fn, u32& width, u32& height)
+{
+	IReader*				S			= FS.r_open	(fn);
+	R_ASSERT2				(S, fn);
+	DirectX::TexMetadata	IMG;
+	R_CHK2					(DirectX::GetMetadataFromDDSMemory((const uint8_t*)S->pointer(), S->length(), DirectX::DDS_FLAGS_PERMISSIVE, IMG), fn);
+	FS.r_close				(S);
+	if (!IMG.IsCubemap())
+		skip_mips			(IMG, get_texture_load_lod(fn));
+	width					= u32(IMG.width);
+	height					= u32(IMG.height);
+}
+#else
+ID3DBaseTexture*	CRender::texture_load(LPCSTR fRName, u32& ret_msize, bool bStaging)
+{
+	//	Staging control
+	static bool bAllowStaging = !strstr(Core.Params,"-no_staging");
+	bStaging &= bAllowStaging;
+
+	string_path				fn;
+	find_texture			(fRName, fn);
 	{
 		IReader*				S			= FS.r_open	(fn);
 		R_ASSERT2				(S, fn);
@@ -129,16 +174,7 @@ _DDS:
 		{
 			strlwr				(fn);
 			img_loaded_lod		= get_texture_load_lod(fn);
-
-			// lower quality: drop the top mips, but keep at least one and keep BC sizes a multiple of 4
-			mip_skip			= _min(size_t(img_loaded_lod), IMG.mipLevels-1);
-			if (DirectX::IsCompressed(IMG.format))
-				while (mip_skip && (((IMG.width>>mip_skip)&3) || ((IMG.height>>mip_skip)&3)))
-					--mip_skip;
-
-			IMG.width			= _max(IMG.width >>mip_skip, size_t(1));
-			IMG.height			= _max(IMG.height>>mip_skip, size_t(1));
-			IMG.mipLevels		-= mip_skip;
+			mip_skip			= skip_mips(IMG, img_loaded_lod);
 		}
 
 		ID3DBaseTexture*		pTexture		= NULL;
@@ -152,24 +188,5 @@ _DDS:
 		ret_msize				= calc_texture_size(img_loaded_lod, mip_cnt, img_size);
 		return					pTexture;
 	}
-
-_BUMP_from_base:
-	{
-		//Msg			("! auto-generated bump map: %s",fname);
-		Msg			("! Fallback to default bump map: %s",fname);
-		//////////////////
-		if (strstr(fname,"_bump#"))			
-		{
-			R_ASSERT2	(FS.exist(fn,"$game_textures$",	"ed\\ed_dummy_bump#",	".dds"), "ed_dummy_bump#");
-			goto		_DDS;
-		}
-		if (strstr(fname,"_bump"))			
-		{
-			R_ASSERT2	(FS.exist(fn,"$game_textures$",	"ed\\ed_dummy_bump",	".dds"),"ed_dummy_bump");
-			goto		_DDS;
-		}
-		//////////////////
-	}
-
-	return 0;
 }
+#endif

@@ -24,20 +24,28 @@ public:
 	};
 
 public:
+#ifndef USE_DXR
 	void	__stdcall					apply_load		(u32	stage);
 	void	__stdcall					apply_theora	(u32	stage);
 	void	__stdcall					apply_avi		(u32	stage);
 	void	__stdcall					apply_seq		(u32	stage);
 	void	__stdcall					apply_normal	(u32	stage);
-
-	void								Preload			();
-	void								Load			();
 	void								PostLoad		();
-	void								Unload			(void);
-//	void								Apply			(u32 dwStage);
 
 	void								surface_set		(ID3DBaseTexture* surf );
 	ID3DBaseTexture*					surface_get 	();
+	ID3DShaderResourceView*				get_SRView() {return m_pSRView;}
+#else
+	// DX12 loads the pictures by the name, CTextureFile: there is no surface here
+	void								surface_set		(ID3DBaseTexture* )	{}
+	ID3DBaseTexture*					surface_get 	()					{ return NULL; }
+	ID3DShaderResourceView*				get_SRView		()					{ return NULL; }
+#endif
+
+	void								Preload			();
+	void								Load			();
+	void								Unload			(void);
+//	void								Apply			(u32 dwStage);
 
 	IC BOOL								isUser			()		{ return flags.bUser;					}
 	IC u32								get_Width		()		{ desc_enshure(); return desc.Width;	}
@@ -51,16 +59,18 @@ public:
 
 	CTexture							();
 	virtual ~CTexture					();
-	
-	ID3DShaderResourceView*				get_SRView() {return m_pSRView;}
 
 private:
+#ifdef USE_DXR
+	IC BOOL								desc_valid		()		{ return desc.Width!=0; }
+#else
 	IC BOOL								desc_valid		()		{ return pSurface==desc_cache; }
-	IC void								desc_enshure	()		{ if (!desc_valid()) desc_update(); }
-	void								desc_update		();
 	void								Apply			(u32 dwStage);
 	void								ProcessStaging();
 	D3D_USAGE							GetUsage();
+#endif
+	IC void								desc_enshure	()		{ if (!desc_valid()) desc_update(); }
+	void								desc_update		();
 
 	//	Class data
 public:	//	Public class members (must be encapsulated furthur)
@@ -72,8 +82,9 @@ public:	//	Public class members (must be encapsulated furthur)
 		u32					MemoryUsage	: 28;
 		u32					bLoadedAsStaging: 1;
 	}									flags;
+#ifndef USE_DXR
 	fastdelegate::FastDelegate1<u32>	bind;
-
+#endif
 
 	CAviPlayerCustom*					pAVI;
 	CTheoraSurface*						pTheora;
@@ -86,17 +97,22 @@ public:	//	Public class members (must be encapsulated furthur)
 	};
 
 private:
+	D3D_TEXTURE2D_DESC					desc;
+
+#ifdef USE_DXR
+	shared_str							m_file;				// that tells the size, of a row of pictures the first one
+#else
 	ID3DBaseTexture*					pSurface;
 	// Sequence data
 	xr_vector<ID3DBaseTexture*>			seqDATA;
 
 	// Description
 	ID3DBaseTexture*					desc_cache;
-	D3D_TEXTURE2D_DESC					desc;
 
 	ID3DShaderResourceView*			m_pSRView;
 	// Sequence view data
 	xr_vector<ID3DShaderResourceView*>m_seqSRView;
+#endif
 };
 struct 		resptrcode_texture	: public resptr_base<CTexture>
 {
