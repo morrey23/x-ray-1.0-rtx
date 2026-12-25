@@ -203,7 +203,7 @@ static LPCSTR const			crawl_names[] = {
 	"wounded_crawl_out_%d"
 };
 
-// the poses of the badly wounded, the scheme puts him into one of them. 0 : another one, or the library of motions has no crawl, see probe/anims/crawl.js
+// the poses of the badly wounded, the scheme puts him into one of them. 0 : another one, or the library of motions has no crawl, see probe/anims/wounded.js
 u32 CAI_Stalker::lying_pose() const
 {
 	static LPCSTR const		names[] = { "waunded_1_idle_0", "wounded_2_idle_0", "wounded_3_idle_0" };
