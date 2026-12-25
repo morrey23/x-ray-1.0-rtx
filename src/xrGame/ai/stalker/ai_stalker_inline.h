@@ -156,6 +156,16 @@ IC	float CAI_Stalker::rank_panic								() const
 	return					(m_fRankPanic);
 }
 
+IC	float CAI_Stalker::rank_fright								() const
+{
+	return					(m_fRankFright);
+}
+
+IC	StalkerSpace::EFright CAI_Stalker::fright					() const
+{
+	return					(m_fright);
+}
+
 IC	float CAI_Stalker::rank_suppression							() const
 {
 	return					(m_fRankSuppression);

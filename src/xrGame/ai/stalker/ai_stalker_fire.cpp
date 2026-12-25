@@ -1173,7 +1173,7 @@ const CStalkerCombatActionSmartCover *CAI_Stalker::smart_cover_action() const
 	planner_type			*planner = smart_cast<planner_type*>(&brain().current_action());
 	VERIFY(planner);
 
-	if (planner->current_action_id() != StalkerDecisionSpace::eWorldOperatorInSmartCover)
+	if (!planner->initialized() || (planner->current_action_id() != StalkerDecisionSpace::eWorldOperatorInSmartCover))
 		return				(0);
 
 	return					(smart_cast<const CStalkerCombatActionSmartCover*>(&planner->current_action()));
@@ -1684,6 +1684,11 @@ void CAI_Stalker::notify_on_wounded_or_killed(CObject *object)
 void CAI_Stalker::notify_comrades()
 {
 	typedef CAgentCorpseManager::MEMBER_CORPSES	MEMBER_CORPSES;
+	static const float					near_distance = 6.f;
+
+	for (const CMemberOrder *order : agent_manager().member().members())
+		if ((&order->object() != this) && (order->object().Position().distance_to_sqr(Position()) < _sqr(near_distance)))
+			order->object().frighten	(g_Alive() ? eFrightWound : eFrightDeath);
 
 	const MEMBER_CORPSES				&corpses = agent_manager().corpse().corpses();
 	if (std::find(corpses.begin(), corpses.end(), this) != corpses.end())

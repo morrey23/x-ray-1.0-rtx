@@ -1776,6 +1776,23 @@ void CStalkerCombatActionGlobalAnimation::unbind_global_selector	()
 	object().movement().m_head.current	= object().movement().m_body.current;
 }
 
+void CStalkerCombatActionGlobalAnimation::stop_fighting	()
+{
+	object().movement().set_desired_direction	(0);
+	object().movement().set_nearest_accessible_position	();
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().movement().set_body_state			(eBodyStateStand);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().sight().setup				(CSightAction(SightManager::eSightTypeCurrentDirection,true,true));
+	object().CObjectHandler::set_goal	(eObjectActionIdle,object().best_weapon());
+	object().brain().affect_cover		(false);
+
+	m_storage->set_property				(eWorldPropertyInCover,			false);
+	m_storage->set_property				(eWorldPropertyLookedOut,		false);
+	m_storage->set_property				(eWorldPropertyPositionHolded,	false);
+	m_storage->set_property				(eWorldPropertyEnemyDetoured,	false);
+}
+
 //////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionJumpOver
 //////////////////////////////////////////////////////////////////////////
@@ -2233,20 +2250,8 @@ void CStalkerCombatActionStunned::initialize		()
 	m_sway								= 1 + object().ID()%s_sway_count;
 	m_fall_start_time					= object().movement().body_state() == eBodyStateCrouch ? s_fall_crouched_start_time : 0.f;
 
-	object().movement().set_desired_direction	(0);
-	object().movement().set_nearest_accessible_position	();
-	object().movement().set_mental_state		(eMentalStateDanger);
-	object().movement().set_body_state			(eBodyStateStand);
-	object().movement().set_movement_type		(eMovementTypeStand);
-	object().sight().setup				(CSightAction(SightManager::eSightTypeCurrentDirection,true,true));
-	object().CObjectHandler::set_goal	(eObjectActionIdle,object().best_weapon());
+	stop_fighting						();
 	object().sound().play				(eStalkerSoundInjuring);
-	object().brain().affect_cover		(false);
-
-	m_storage->set_property				(eWorldPropertyInCover,			false);
-	m_storage->set_property				(eWorldPropertyLookedOut,		false);
-	m_storage->set_property				(eWorldPropertyPositionHolded,	false);
-	m_storage->set_property				(eWorldPropertyEnemyDetoured,	false);
 	m_storage->set_property				(eWorldPropertyStartedToKneel,	true);
 
 	object().animation().remove_bone_callbacks	();
@@ -2321,6 +2326,85 @@ void CStalkerCombatActionStunned::update_animation	(CBlend *blend)
 		return;
 
 	m_state								= object().stunned() ? eStateSway : eStateRise;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionFrightened
+//////////////////////////////////////////////////////////////////////////
+
+static const float	s_squat_rank_fright			= .7f;
+
+CStalkerCombatActionFrightened::CStalkerCombatActionFrightened	(CAI_Stalker *object, LPCSTR action_name) :
+	inherited							(object,action_name),
+	m_state								(eStateCower),
+	m_squats							(false)
+{
+}
+
+void CStalkerCombatActionFrightened::initialize	()
+{
+	inherited::initialize				();
+
+	m_state								= eStateCower;
+	m_squats							= (object().movement().body_state() == eBodyStateCrouch) || (object().rank_fright() > s_squat_rank_fright);
+
+	stop_fighting						();
+	if (m_squats)
+		object().movement().set_body_state	(eBodyStateCrouch);
+	if (object().memory().enemy().selected())
+		play_panic_sound				();
+	m_storage->set_property				(eWorldPropertyStartedToCower,	true);
+
+	object().animation().remove_bone_callbacks	();
+	bind_global_selector				();
+}
+
+void CStalkerCombatActionFrightened::finalize	()
+{
+	inherited::finalize					();
+
+	Msg									("PROBE_FRIGHT %d rank %d reason %d : %s for %d ms",object().ID(),object().Rank(),int(object().fright()),m_squats ? "squatted" : "cowered",Device.dwTimeGlobal - start_level_time()); // PROBE
+	m_storage->set_property				(eWorldPropertyStartedToCower,false);
+	unbind_global_selector				();
+}
+
+void CStalkerCombatActionFrightened::execute	()
+{
+	inherited::execute					();
+
+	// his model has no such animation
+	if (!motion())
+		object().calm_down				();
+
+	if (object().frightened() || (m_state == eStateRise))
+		return;
+
+	// before a grenade or an enemy nobody gets up slowly
+	bool const							hurries = object().enemy_near() || (object().fright() == eFrightGrenade);
+	if ((m_state == eStateHold) && !m_squats && !hurries)
+		m_state							= eStateRise;
+	else
+		m_storage->set_property			(eWorldPropertyStartedToCower,false);
+}
+
+MotionID CStalkerCombatActionFrightened::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+	return								(m_storage->property(eWorldPropertyStartedToCower) ? motion() : MotionID());
+}
+
+MotionID CStalkerCombatActionFrightened::motion	() const
+{
+	static LPCSTR const					names[] = { "ispug_0", "ispug_1", "ispug_3" };
+	return								(smart_cast<IKinematicsAnimated*>(object().Visual())->ID_Cycle_Safe(m_squats ? "norm_panic_stand_0" : names[m_state]));
+}
+
+void CStalkerCombatActionFrightened::on_animation_end	()
+{
+	switch (m_state) {
+		case eStateCower	: m_state = eStateHold;	break;
+		case eStateRise		: m_storage->set_property(eWorldPropertyStartedToCower,false);	break;
+	}
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -2894,7 +2978,7 @@ void CStalkerCombatActionSmartCover::update_state	()
 	CWeapon								*weapon = smart_cast<CWeapon*>(object().best_weapon());
 	u32 const							last_hit_time = object().memory().hit().last_hit_time();
 	bool const							time_is_out = Device.dwTimeGlobal > m_state_end_time;
-	bool const							frightened = object().suppressed() || (last_hit_time > m_state_start_time) || (object().last_member_death_time() > m_state_start_time);
+	bool const							frightened = object().frightened() || object().suppressed() || (last_hit_time > m_state_start_time) || (object().last_member_death_time() > m_state_start_time);
 
 	if (m_state == eStateFire) {
 		// the experienced stays leaned out as long as nobody knows where he is
@@ -2934,6 +3018,9 @@ void CStalkerCombatActionSmartCover::update_state	()
 		return;
 
 	if (!weapon || (weapon->GetState() == CWeapon::eReload) || need_reload(*weapon))
+		return;
+
+	if (object().frightened())
 		return;
 
 	if (hides_after_hit(object()) || object().suppressed()) {
