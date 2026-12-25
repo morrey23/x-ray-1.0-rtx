@@ -48,6 +48,7 @@ namespace MonsterSpace {
 
 namespace StalkerSpace {
 	enum EBodyAction;
+	enum EMeleeAnimation;
 };
 
 namespace smart_cover {
@@ -134,6 +135,15 @@ private:
 	float							m_fRankDelay;		// between his bursts, and while he hides
 	float							m_fRankCover;		// the part of a fight when he thinks of a cover
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
+
+	// hand to hand
+private:
+	float							m_melee_distance;
+	float							m_melee_pressed_distance;
+	u32								m_melee_interval;
+	float							m_melee_hit_power;
+	float							m_melee_shove_impulse;
+	u32								m_last_melee_time;
 
 	// best item/ammo selection members
 public:
@@ -283,6 +293,7 @@ public:
 	bool						under_fire() const;
 	void						update_best_item_info();
 	void						update_best_item_info_impl();
+	float						evaluate(const CInventoryItem *item) const;
 	virtual float						GetWeaponAccuracy() const;
 	virtual bool						unlimited_ammo();
 	virtual	void						spawn_supplies();
@@ -323,6 +334,17 @@ public:
 	bool						fire_make_sense();
 	bool						hip_fire_mode() const;
 	bool						looked_out() const;
+
+	bool						can_start_melee();
+	bool						should_attack_melee();
+	bool						enemy_reached(const CEntityAlive &enemy) const;
+	CWeapon						*melee_weapon() const;
+	u32							melee_slot() const;
+	MotionID					melee_animation(StalkerSpace::EMeleeAnimation animation, u32 slot) const;
+	IC		float						melee_hit_power() const;
+	IC		float						melee_shove_impulse() const;
+	void						on_melee_completed();
+	void						on_shove(const Fvector &direction, float impulse);
 
 	virtual LPCSTR						Name() const;
 	virtual BOOL						feel_touch_contact(CObject* O);

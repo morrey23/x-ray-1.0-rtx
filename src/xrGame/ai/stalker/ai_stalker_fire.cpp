@@ -35,6 +35,9 @@
 #include "../../object_handler_space.h"
 #include "../../visual_memory_manager.h"
 #include "../../weapon.h"
+#include "../../level_graph.h"
+#include "../../actor.h"
+#include "../../PHMovementControl.h"
 #include "ai_stalker_space.h"
 #include "../../effectorshot.h"
 #include "../../BoneProtections.h"
@@ -376,6 +379,26 @@ void CAI_Stalker::OnItemDrop(CInventoryItem *inventory_item)
 	brain().CStalkerPlanner::m_storage.set_property(StalkerDecisionSpace::eWorldPropertyCriticallyWounded, false);
 }
 
+// what a weapon is worth against his enemy at this moment
+float CAI_Stalker::evaluate(const CInventoryItem *item) const
+{
+	static float const	draw_distance = 10.f;		// a pistol is drawn when the enemy is so near
+	static float const	hold_distance = 15.f;		// and put away when he is so far
+	static float const	reload_factor = .01f;
+
+	ai().ef_storage().non_alife().member_item() = &item->object();
+	float const			result = ai().ef_storage().m_pfWeaponEffectiveness->ffGetValue();
+
+	// the experienced draw another weapon that is loaded, it is quicker than to reload
+	const CWeapon		*weapon = smart_cast<const CWeapon*>(item);
+	const CEntityAlive	*enemy = memory().enemy().selected();
+	if (!enemy || !weapon || weapon->GetAmmoElapsed() || (rank_delay() >= 1.f))
+		return				(result);
+
+	float const			distance = inventory().ActiveItem() == item ? draw_distance : hold_distance;
+	return					(Position().distance_to_sqr(enemy->Position()) < _sqr(distance) ? reload_factor*result : result);
+}
+
 void CAI_Stalker::update_best_item_info()
 {
 	{
@@ -392,10 +415,9 @@ void CAI_Stalker::update_best_item_info()
 
 			ai().ef_storage().non_alife().member() = this;
 			ai().ef_storage().non_alife().enemy() = memory().enemy().selected() ? memory().enemy().selected() : this;
-			ai().ef_storage().non_alife().member_item() = &m_best_item_to_kill->object();
-			float									value;
-			value = ai().ef_storage().m_pfWeaponEffectiveness->ffGetValue();
-			if (fsimilar(value, m_best_item_value))
+			// he goes back to the rifle as soon as the pistol is not needed any more
+			float const								value = evaluate(m_best_item_to_kill);
+			if (fsimilar(value, m_best_item_value) && (m_best_item_to_kill->object().ef_weapon_type() != 5))
 				return;
 		}
 
@@ -415,10 +437,9 @@ void CAI_Stalker::update_best_item_info()
 			TIItemContainer::iterator					E = inventory().m_all.end();
 			for (; I != E; ++I) {
 				if ((*I)->can_kill()) {
-					ai().ef_storage().non_alife().member_item() = &(*I)->object();
 					float								value;
 					if (memory().enemy().selected())
-						value = ai().ef_storage().m_pfWeaponEffectiveness->ffGetValue();
+						value = evaluate(*I);
 					else
 						value = (float)(*I)->Cost();
 
@@ -928,6 +949,130 @@ bool CAI_Stalker::looked_out() const
 		return				(false);
 
 	return					(smart_cast<CStalkerCombatActionSmartCover*>(&planner->current_action())->looked_out());
+}
+
+// the enemy is before him and his hands reach him
+bool CAI_Stalker::enemy_reached(const CEntityAlive &enemy) const
+{
+	static const float		max_height = 1.f;
+
+	const CActor			*actor = smart_cast<const CActor*>(&enemy);
+	if (actor && const_cast<CActor*>(actor)->Holder())
+		return				(false);
+
+	Fvector const			direction = Fvector().sub(enemy.Position(), Position());
+	if ((_abs(direction.y) > max_height) || (_sqr(direction.x) + _sqr(direction.z) > _sqr(m_melee_distance)))
+		return				(false);
+
+	float					yaw, pitch;
+	direction.getHP(yaw, pitch);
+	return					(angle_difference(movement().m_body.current.yaw, -yaw) < PI_DIV_3);
+}
+
+// what he fires with, or what he has fired with till it was empty
+CWeapon *CAI_Stalker::melee_weapon() const
+{
+	CInventoryItem			*items[] = { best_weapon(), inventory().ItemFromSlot(RIFLE_SLOT), inventory().ItemFromSlot(PISTOL_SLOT) };
+	for (CInventoryItem *item : items)
+		if (CWeapon *weapon = smart_cast<CWeapon*>(item))
+			return			(weapon);
+
+	return					(0);
+}
+
+// of the animations, 0 - his hands are free
+u32 CAI_Stalker::melee_slot() const
+{
+	CInventoryItem			*item = inventory().ActiveItem();
+	if (!item)
+		return				(0);
+
+	CWeapon					*weapon = smart_cast<CWeapon*>(item);
+	if (!weapon)
+		return				(u32(-1));
+
+	return					(weapon_strapped(weapon) ? 0 : weapon->animation_slot());
+}
+
+// the knife, grenades and bolts have none
+MotionID CAI_Stalker::melee_animation(EMeleeAnimation animation, u32 slot) const
+{
+	static LPCSTR const		names[] = { "norm_facer_%d_0", "norm_facer_%d_1", "free_facer_%d" };
+
+	// the others of this kind are blows with a butt, these two push with the left hand and keep the weapon at the shoulder
+	if (animation == eMeleeAnimationShove)
+		slot				= _min(slot, u32(1));
+
+	string64				name;
+	sprintf_s(name, names[animation], slot);
+	return					(smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(name));
+}
+
+bool CAI_Stalker::can_start_melee()
+{
+	if (Device.dwTimeGlobal < m_last_melee_time + iFloor(rank_delay()*float(m_melee_interval)))
+		return				(false);
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy || !enemy->g_Alive() || !enemy_reached(*enemy) || !memory().visual().visible_now(enemy))
+		return				(false);
+
+	// a shot is better than a blow while there is room for the barrel, and always against a beast
+	if (ready_to_kill() && (!enemy->human_being() || (Position().distance_to_sqr(enemy->Position()) > _sqr(m_melee_pressed_distance))))
+		return				(false);
+
+	return					(melee_weapon() && melee_animation(eMeleeAnimationBlow, melee_slot()));
+}
+
+bool CAI_Stalker::should_attack_melee()
+{
+	static const float		max_run_distance = 15.f;
+	static const u32		max_unseen_time = 5000;		// then he gives it up
+
+	if (can_start_melee())
+		return				(true);
+
+	// there is nothing to fire with and nothing to pick up : if he is not frightened, he runs up to the enemy
+	if (item_to_kill() || remember_item_to_kill() || remember_ammo() || !melee_weapon())
+		return				(false);
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy || !enemy->g_Alive())
+		return				(false);
+
+	u32 const				last_time_seen = memory().visual().visible_object_time_last_seen(enemy);
+	if ((last_time_seen == u32(-1)) || (Device.dwTimeGlobal > last_time_seen + max_unseen_time))
+		return				(false);
+
+	return					((Position().distance_to_sqr(memory().memory(enemy).m_object_params.m_position) < _sqr(max_run_distance)) && !panic());
+}
+
+void CAI_Stalker::on_melee_completed()
+{
+	m_last_melee_time = Device.dwTimeGlobal;
+}
+
+// he loses his balance and steps back, but neither into a wall nor off the ai map
+void CAI_Stalker::on_shove(const Fvector &direction, float impulse)
+{
+	static const float		distance = 1.f;		// about as far as the impulse carries him
+
+	if (!g_Alive() || wounded())
+		return;
+
+	if (!critically_wounded() && critical_wound_external_conditions_suitable()) {
+		m_critical_wound_type = critical_wound_type_torso;
+		critical_wounded_state_start();
+	}
+
+	CPHMovementControl		*movement_control = character_physics_support()->movement();
+	u32 const				vertex_id = ai().level_graph().check_position_in_direction(ai_location().level_vertex_id(), Position(), Fvector().mad(Position(), direction, distance));
+	if (!movement_control->CharacterExist() || !ai().level_graph().valid_vertex_id(vertex_id) || !movement().restrictions().accessible(vertex_id))
+		return;
+
+	// on a path he would be put back at once
+	movement().clear_path();
+	movement_control->ApplyImpulse(direction, impulse);
 }
 
 // shot effector stuff

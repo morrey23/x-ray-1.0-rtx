@@ -178,6 +178,7 @@ void CAI_Stalker::reinit()
 	m_throw_enabled = false;
 
 	m_last_throw_time = 0;
+	m_last_melee_time = 0;
 
 	m_can_throw_grenades = true;
 	m_throw_time_interval = 20000;
@@ -527,6 +528,12 @@ void CAI_Stalker::Load(LPCSTR section)
 	m_pPhysics_support->in_Load(section);
 
 	m_can_select_items = !!pSettings->r_bool(section, "can_select_items");
+
+	m_melee_distance = READ_IF_EXISTS(pSettings, r_float, section, "melee_distance", 1.8f);
+	m_melee_pressed_distance = READ_IF_EXISTS(pSettings, r_float, section, "melee_pressed_distance", 1.2f);
+	m_melee_interval = READ_IF_EXISTS(pSettings, r_u32, section, "melee_interval", 2000);
+	m_melee_hit_power = READ_IF_EXISTS(pSettings, r_float, section, "melee_hit_power", .2f);
+	m_melee_shove_impulse = READ_IF_EXISTS(pSettings, r_float, section, "melee_shove_impulse", 250.f);
 }
 
 BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)

@@ -311,8 +311,8 @@ CStalkerPropertyEvaluatorPanic::CStalkerPropertyEvaluatorPanic	(CAI_Stalker *obj
 
 _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 {
-	// a throw, a jump and a wound that has stopped him are played to the end, a smart cover is left at once
-	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_object->critically_wounded())
+	// a throw, a jump, a blow and a wound that has stopped him are played to the end, a smart cover is left at once
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_object->critically_wounded())
 		return			(false);
 
 	return				(m_object->panic());
@@ -495,6 +495,26 @@ _value_type CStalkerPropertyEvaluatorShouldJumpOver::evaluate	()
 
 	smart_cover::hurdle			hurdle;
 	return						(object().find_hurdle(hurdle));
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldAttackMelee
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldAttackMelee::CStalkerPropertyEvaluatorShouldAttackMelee	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldAttackMelee::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToAttackMelee))
+		return					(true);
+
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || object().critically_wounded())
+		return					(false);
+
+	return						(object().should_attack_melee());
 }
 
 //////////////////////////////////////////////////////////////////////////

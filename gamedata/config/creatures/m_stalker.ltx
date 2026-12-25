@@ -502,6 +502,14 @@ critical_wound_decrease_quant		= 0.2
 body_parts_section_id			= critical_wound_body_parts_section
 critical_wound_weights			= 100,50,10
 
+;---MELEE------------------------------------------------------------
+melee_distance				= 1.8	; as far as he reaches
+melee_pressed_distance			= 1.2	; nearer than that there is no room for the barrel, he pushes even with a loaded weapon
+melee_interval				= 2000	; between blows, of a man of the middle rank, in milliseconds
+melee_hit_power				= 0.2	; a bullet has 0.3 - 0.6, and strike_immunity leaves a half of a blow
+melee_shove_impulse			= 250	; about a metre for the 80 kilograms of ph_mass, the physics gives no more than 5 m/s at once
+actor_hit_effect			= effector_monster_hit
+
 ;---HIT INFO---------------------------------------------------------
 hit_power				= 10
 hit_type				= strike
