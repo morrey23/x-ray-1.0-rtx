@@ -121,8 +121,9 @@ protected:
 														float trace_dist, float wallmark_size,
 														IWallMarkArray *pwallmarks_vector,
 														float level = -1.f, collide::rq_target target = collide::rqtBoth);
-	void						BloodySplash			(const SHit& hit, const Fvector& start_pos, float wallmark_size);
+	void						BloodySplash			(const SHit& hit, const Fvector& start_pos);
 	bool						SpendBlood				(const Fvector& pos);
+	float						GetBloodScale			() const;	// 1 for a man
 
 	// how much blood there is : 1 - as in the original game, 0 - as little as possible, above 1 the splashes come too
 	static float				m_fBloodAmount;

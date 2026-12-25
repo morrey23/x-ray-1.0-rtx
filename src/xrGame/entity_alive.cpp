@@ -25,6 +25,7 @@
 
 #define SMALL_ENTITY_RADIUS		0.6f
 #define BLOOD_VISIBLE_DISTANCE	100.f	// the renderer refuses marks that are farther
+#define BLOOD_MAN_MASS			80.f
 #define BLOOD_POOL_STEP			0.5f	// seconds between two sizes of a pool
 #define BLOOD_POOL_LEVEL		0.9f	// a floor steeper than 25 degrees keeps no pool
 #define BLOOD_MARKS_SECT		"bloody_marks"
@@ -461,11 +462,11 @@ void CEntityAlive::BloodyWallmarks (const SHit& hit)
 
 	// a fire, a shock and a blow of a fist do not throw it around
 	if((ALife::eHitTypeFireWound == hit.type()) || (ALife::eHitTypeWound == hit.type()) || (ALife::eHitTypeExplosion == hit.type()))
-		BloodySplash(hit, start_pos, wallmark_size);
+		BloodySplash(hit, start_pos);
 }
 
 // drops of different size fly in a cone along the shot, onto a wall behind him or onto the floor
-void CEntityAlive::BloodySplash (const SHit& hit, const Fvector& start_pos, float wallmark_size)
+void CEntityAlive::BloodySplash (const SHit& hit, const Fvector& start_pos)
 {
 	if(m_fBloodAmount <= 1.f)
 		return;
@@ -508,6 +509,7 @@ void CEntityAlive::BloodySplash (const SHit& hit, const Fvector& start_pos, floa
 	}
 
 	VERIFY(m_pBloodSplashVector);
+	const float wallmark_size = m_fBloodMarkSizeMax*_min(hit.damage()/m_fNominalHit, 1.f)*GetBloodScale();
 	u32 marks = _min(u32(splash.marks*power + ::Random.randF()), m_dwBloodSplashMarksMax);
 	for(; marks; --marks)
 	{
@@ -534,6 +536,15 @@ bool CEntityAlive::SpendBlood (const Fvector& pos)
 	m_dwBloodTime	= _max(m_dwBloodTime, now) + 1000/m_dwBloodLimit;
 	all_time		= _max(all_time, now) + 1000/m_dwBloodLimitAll;
 	return true;
+}
+
+// The marks grow with the body : a dog 0.8, a boar 1.5. The radius of the model does not tell it, that of a burer is larger than that of a giant,
+// and the food in him is his mass, as much as is left of it
+float CEntityAlive::GetBloodScale () const
+{
+	float scale = powf(_max(m_fFood, 0.f)/(100.f*BLOOD_MAN_MASS), 1.f/3.f);
+	clamp(scale, 0.5f, 1.7f);
+	return scale;
 }
 
 bool CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_pos, 
@@ -766,7 +777,7 @@ void CEntityAlive::UpdateBloodTrail()
 		pos.random_dir().mul(0.15f).add(m_vBloodPos);
 		pos.y += 0.5f;
 		PlaceBloodWallmark(Fvector().set(0.f, -1.f, 0.f), pos, m_fBloodMarkDistance, 
-						(smear ? m_fBloodSmearSize : m_fBloodDropSize)*::Random.randF(0.6f, 1.2f), 
+						(smear ? m_fBloodSmearSize : m_fBloodDropSize)*GetBloodScale()*::Random.randF(0.6f, 1.2f), 
 						smear ? &**m_pBloodSmearsVector : &**m_pBloodDropsVector);
 	}
 }
@@ -811,7 +822,7 @@ void CEntityAlive::UpdateBloodPool()
 	}
 
 	// as much flows in every second, so it is the area that grows evenly
-	const float size = m_fBloodPoolSizeMax*_sqrt(m_fBloodAmount - 1.f);
+	const float size = m_fBloodPoolSizeMax*GetBloodScale()*_sqrt(m_fBloodAmount - 1.f);
 	m_fBloodPoolSize = _sqrt(_sqr(m_fBloodPoolSize) + _sqr(size)*BLOOD_POOL_STEP/m_fBloodPoolGrowTime);
 	if(m_fBloodPoolSize >= size)
 		m_BloodPoolBone = BI_NONE;
