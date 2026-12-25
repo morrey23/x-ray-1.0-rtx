@@ -685,10 +685,13 @@ private:
 	smart_cover::loophole				m_best_loophole;
 	const CCoverPoint					*m_best_loophole_cover;		// the cover and the enemy it was looked for
 	Fvector								m_best_loophole_enemy_position;
+	smart_cover::hurdle					m_hurdle;
+	u32									m_last_jump_time;
 
 public:
 	const CCoverPoint			*find_best_cover(const Fvector &position_to_cover_from);
 	const CCoverPoint			*find_retreat_cover(const Fvector &position_to_retreat_from);
+	const CCoverPoint			*find_detour_cover(const Fvector &position_to_detour, const Fvector &direction);
 
 private:
 	bool						thinks_of_covers() const;
@@ -710,7 +713,9 @@ public:
 	CCoverPoint					target_cover() const;
 	xr_vector<const CAI_Stalker*>	comrades() const;
 	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const;
-	bool						find_hurdle(smart_cover::hurdle &result) const;
+	bool						find_hurdle();
+	IC		const smart_cover::hurdle	&hurdle() const;
+	void						on_jump_completed();
 	IC		CCoverPoint const* const&	current_best_cover() const;
 
 public:

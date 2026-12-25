@@ -67,6 +67,9 @@ public:
 	virtual void		execute							();
 	virtual void		finalize						();
 	virtual _edge_value_type	weight					(const CSConditionState &condition0, const CSConditionState &condition1) const;
+
+private:
+			bool		in_order						() const;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -317,7 +320,7 @@ protected:
 
 private:
 	smart_cover::hurdle	m_hurdle;
-	float				m_start_time;		// in the animation
+	float				m_start_time;		// of the jump in the animation
 
 public:
 						CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name = "");
@@ -329,7 +332,11 @@ protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller);
 
 private:
+			Fvector		direction						() const;
+			void		set_destination					(const Fvector &position);
+			void		jump							();
 			void		move							(CBlend *blend);
+			void		complete						();
 };
 
 //////////////////////////////////////////////////////////////////////////

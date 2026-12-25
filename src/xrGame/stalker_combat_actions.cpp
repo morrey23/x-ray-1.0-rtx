@@ -29,6 +29,7 @@
 #include "stalker_planner.h"
 #include "agent_member_manager.h"
 #include "agent_location_manager.h"
+#include "agent_plan_manager.h"
 #include "danger_cover_location.h"
 #include "ai/stalker/ai_stalker_space.h"
 #include "weapon.h"
@@ -43,8 +44,6 @@
 #include "actor.h"
 #include "ActorEffector.h"
 #include "../Include/xrRender/KinematicsAnimated.h"
-#include "../xrEngine/SkeletonMotions.h"
-#include "../xrEngine/SkeletonMotionDefs.h"
 
 #define DISABLE_COVER_BEFORE_DETOUR
 
@@ -205,6 +204,9 @@ void CStalkerActionRetreatFromEnemy::initialize	()
 {
 	inherited::initialize	();
 
+	if (in_order() && object().agent_manager().member().can_cry_info_phrase())
+		object().sound().play					(eStalkerSoundBackup);
+
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
 	object().movement().set_detail_path_type	(DetailPathManager::eDetailPathTypeSmooth);
@@ -230,6 +232,12 @@ void CStalkerActionRetreatFromEnemy::finalize	()
 	object().best_cover_invalidate	();
 }
 
+// he does not flee, the squad breaks away after a raid
+bool CStalkerActionRetreatFromEnemy::in_order		() const
+{
+	return								(object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanBreakAway);
+}
+
 void CStalkerActionRetreatFromEnemy::execute		()
 {
 	inherited::execute		();
@@ -253,8 +261,11 @@ void CStalkerActionRetreatFromEnemy::execute		()
 		CWeapon							*weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
 		bool const						free_hands = !weapon || weapon->strapped_mode() || !weapon->can_be_strapped();
 		object().movement().set_body_state			(eBodyStateStand);
-		object().movement().set_mental_state		(free_hands ? eMentalStatePanic : eMentalStateDanger);
-		object().CObjectHandler::set_goal			(eObjectActionStrapped,object().best_weapon());
+		object().movement().set_mental_state		(free_hands && !in_order() ? eMentalStatePanic : eMentalStateDanger);
+		if (in_order())
+			aim_ready								();
+		else
+			object().CObjectHandler::set_goal		(eObjectActionStrapped,object().best_weapon());
 		object().sight().setup						(CSightAction(SightManager::eSightTypePathDirection,false));
 	}
 	else {
@@ -272,7 +283,8 @@ void CStalkerActionRetreatFromEnemy::execute		()
 	}
 
 #ifndef SILENT_COMBAT
-	play_panic_sound						(0,0,10000);
+	if (!in_order())
+		play_panic_sound					(0,0,10000);
 #endif
 }
 
@@ -519,7 +531,8 @@ void CStalkerActionTakeCover::initialize		()
 
 	m_body_state								= object().movement().body_state();
 	// an experienced man runs with his face to the enemy and fires from the hip, a novice walks
-	m_min_run_value								= ::Random.randF();
+	bool const									can_run = object().agent_manager().plan().can_run(&object());
+	m_min_run_value								= can_run ? 0.f : ::Random.randF();
 
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
@@ -532,7 +545,12 @@ void CStalkerActionTakeCover::initialize		()
 	m_storage->set_property						(eWorldPropertyEnemyDetoured,false);
 
 #ifndef SILENT_COMBAT
-	if (object().memory().enemy().selected()->human_being()) {
+	if (can_run) {
+		// the others have to know that he runs
+		if (object().agent_manager().member().can_cry_info_phrase())
+			object().sound().play				(eStalkerSoundBackup);
+	}
+	else if (object().memory().enemy().selected()->human_being()) {
 		if (object().agent_manager().member().can_cry_noninfo_phrase())
 			if (object().Position().distance_to_sqr(object().memory().enemy().selected()->Position()) < _sqr(10.f))
 				if (object().memory().visual().visible_now(object().memory().enemy().selected()) && object().agent_manager().member().group_behaviour())
@@ -796,31 +814,25 @@ void CStalkerActionHoldPosition::execute		()
 		return;
 
 	bool const							human_being = object().memory().enemy().selected()->human_being();
-	if (human_being) {
+	if (human_being && !object().agent_manager().plan().watches_back(&object())) {
 		if (current_cover(m_object) < 3.f)
 			m_storage->set_property		(eWorldPropertyLookedOut,false);
 
 		object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 	}
 	else
-		// it may come from any side, a bloodsucker does not show itself
+		// somebody may come from any side, a bloodsucker does not show itself
 		look_around				(mem_object.m_object_params.m_position);
 
-	if (completed()) {
-		if	(
-				object().agent_manager().member().can_detour() ||
-				!object().agent_manager().member().cover_detouring() ||
-				!fire_make_sense()
-			) {
-			m_storage->set_property			(eWorldPropertyPositionHolded,true);
-			m_storage->set_property			(eWorldPropertyInCover,false);
-			// nobody goes round a beast
-			if (!human_being)
-				m_storage->set_property		(eWorldPropertyEnemyDetoured,true);
-		}
+	if (completed() && object().agent_manager().plan().can_detour(&object())) {
+		m_storage->set_property			(eWorldPropertyPositionHolded,true);
+		m_storage->set_property			(eWorldPropertyInCover,false);
+		// nobody goes round a beast
+		if (!human_being)
+			m_storage->set_property		(eWorldPropertyEnemyDetoured,true);
 	}
 
-	if (object().agent_manager().member().cover_detouring() && fire_make_sense()) {
+	if ((object().agent_manager().plan().need_covering_fire() || object().agent_manager().plan().suppresses(&object())) && fire_make_sense()) {
 //		object().sound().play		(eStalkerSoundDetour,3000,3000,10000,10000);
 		if (object().agent_manager().member().can_cry_noninfo_phrase())
 			object().sound().play	(eStalkerSoundNeedBackup,0,0,10000,10000);
@@ -881,7 +893,9 @@ void CStalkerActionDetourEnemy::initialize		()
 	object().agent_manager().member().member(m_object).cover(0);
 
 //#ifndef SILENT_COMBAT
-	if ((m_movement_type == eMovementTypeRun) && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
+	CAgentPlanManager::EPlan const				plan = object().agent_manager().plan().current_plan();
+	bool const									aloud = (plan == CAgentPlanManager::ePlanPincer) || ((plan != CAgentPlanManager::ePlanRaid) && (m_movement_type == eMovementTypeRun));
+	if (aloud && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
 		if (object().agent_manager().member().can_cry_info_phrase())
 //			object().sound().play		(eStalkerSoundNeedBackup);
 			object().sound().play		(eStalkerSoundDetour);
@@ -909,26 +923,19 @@ void CStalkerActionDetourEnemy::execute			()
 	if (!mem_object.m_object)
 		return;
 
+	// he has been hit on the way, an ordinary fight begins anew
+	if (object().memory().hit().last_hit_time() > start_level_time()) {
+		m_storage->set_property				(eWorldPropertyLookedOut,false);
+		m_storage->set_property				(eWorldPropertyPositionHolded,false);
+		return;
+	}
+
 	if (object().movement().path_completed()) {
-		Fvector								position = mem_object.m_object_params.m_position;
-		
-		object().m_ce_angle->setup			(position,10.f,object().ffGetRange(),mem_object.m_object_params.m_level_vertex_id);
-		const CCoverPoint					*point = ai().cover_manager().best_cover(object().Position(),10.f,*object().m_ce_angle,CStalkerMovementRestrictor(m_object,true));
-		if (!point) {
-			object().m_ce_angle->setup		(position,10.f,object().ffGetRange(),mem_object.m_object_params.m_level_vertex_id);
-			point							= ai().cover_manager().best_cover(object().Position(),30.f,*object().m_ce_angle,CStalkerMovementRestrictor(m_object,true));
-		}
-
-		if (point) {
-			object().movement().set_level_dest_vertex	(point->level_vertex_id());
-			object().movement().set_desired_position	(&point->position());
-		}
-		else
-			object().movement().set_nearest_accessible_position	();
-
-		if (object().movement().path_completed()) {
+		if (detour(mem_object.m_object_params.m_position)) {
+			// in a raid they fire at once
+			bool const						strike = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanStrike;
 			m_storage->set_property			(eWorldPropertyEnemyDetoured,true);
-			m_storage->set_property			(eWorldPropertyUseSuddenness,m_movement_type == eMovementTypeWalk);
+			m_storage->set_property			(eWorldPropertyUseSuddenness,(m_movement_type == eMovementTypeWalk) && !strike);
 		}
 	}
 	else {
@@ -1165,8 +1172,14 @@ void CStalkerActionSuddenAttack::initialize					()
 	object().movement().set_mental_state		(eMentalStateDanger);
 
 	// the one who has gone round the enemy for that has chosen already
-	bool const									steal_up = m_storage->property(eWorldPropertyEnemyDetoured) || (::Random.randF() < object().rank_cover());
+	bool const									detoured = m_storage->property(eWorldPropertyEnemyDetoured);
+	bool const									steal_up = detoured || (::Random.randF() < object().rank_cover());
 	m_movement_type								= steal_up ? eMovementTypeWalk : eMovementTypeRun;
+	object().movement().set_movement_type		(m_movement_type);
+
+	// he does not go straight, the enemy must not meet his eyes. In a raid everybody goes round
+	bool const									raid = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRaid;
+	object().agent_manager().member().member	(&object()).detour	((steal_up || raid) && !detoured);
 
 	if (!object().memory().enemy().selected())
 		return;
@@ -1177,6 +1190,9 @@ void CStalkerActionSuddenAttack::initialize					()
 void CStalkerActionSuddenAttack::finalize					()
 {
 	inherited::finalize		();
+
+	if (object().g_Alive())
+		object().agent_manager().member().member(&object()).detour	(false);
 }
 
 void CStalkerActionSuddenAttack::execute					()
@@ -1187,8 +1203,9 @@ void CStalkerActionSuddenAttack::execute					()
 
 	inherited::execute		();
 
-	// comrades give him away, but not the one who has gone round the enemy : they draw the fire
-	if ((object().agent_manager().member().combat_members().size() > 1) && !m_storage->property(eWorldPropertyEnemyDetoured))
+	// comrades give him away, but not the one who has gone round the enemy : they draw the fire. In a raid nobody fires before the time
+	bool const							raid = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRaid;
+	if ((object().agent_manager().member().combat_members().size() > 1) && !m_storage->property(eWorldPropertyEnemyDetoured) && !raid)
 		m_storage->set_property	(eWorldPropertyUseSuddenness,false);
 
 	if (!object().memory().enemy().selected())
@@ -1205,13 +1222,23 @@ void CStalkerActionSuddenAttack::execute					()
 	else
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 
-	if (object().movement().accessible(mem_object.m_object_params.m_level_vertex_id))
-		object().movement().set_level_dest_vertex	(mem_object.m_object_params.m_level_vertex_id);
-	else
-		object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(mem_object.m_object_params.m_level_vertex_id),mem_object.m_object_params.m_level_vertex_id);
+	CMemberOrder						&order = object().agent_manager().member().member(&object());
+	if (order.detour() && detour(mem_object.m_object_params.m_position))
+		order.detour					(false);
+
+	if (!order.detour()) {
+		object().movement().set_desired_position	(0);
+		if (object().movement().accessible(mem_object.m_object_params.m_level_vertex_id))
+			object().movement().set_level_dest_vertex	(mem_object.m_object_params.m_level_vertex_id);
+		else
+			object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(mem_object.m_object_params.m_level_vertex_id),mem_object.m_object_params.m_level_vertex_id);
+	}
 
 	float								distance = object().Position().distance_to(mem_object.m_object_params.m_position);
-	if (distance >= RUN_TO_ENEMY_DISTANCE) {
+	if (order.detour() && object().agent_manager().plan().in_place(&object())) {
+		// he waits for the others
+	}
+	else if (distance >= (m_movement_type == eMovementTypeWalk ? 2.f*RUN_TO_ENEMY_DISTANCE : RUN_TO_ENEMY_DISTANCE)) {
 		object().movement().set_body_state				(eBodyStateStand);
 		object().movement().set_movement_type			(eMovementTypeRun);
 	}
@@ -1229,7 +1256,11 @@ void CStalkerActionSuddenAttack::execute					()
 				object().movement().set_body_state		(eBodyStateCrouch);
 				object().movement().set_movement_type	(eMovementTypeStand);
 
-				fire	();
+				// when the enemy is within reach he strikes instead, that is another action
+				if (object().should_attack_melee())
+					m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
+				else
+					fire					();
 			}
 		}
 	}
@@ -1244,7 +1275,7 @@ void CStalkerActionSuddenAttack::execute					()
 	}
 
 	// he can come no nearer
-	if (object().movement().path_completed())
+	if (!order.detour() && object().movement().path_completed())
 		m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
 }
 
@@ -1467,49 +1498,14 @@ void CStalkerCombatActionGlobalAnimation::unbind_global_selector	()
 // CStalkerCombatActionJumpOver
 //////////////////////////////////////////////////////////////////////////
 
-// jump_down_0 is a scene : a man runs six metres to his right over a ramp, leans on a wall with his left hand and jumps into a hole behind it.
-// The part between the ramp and the hole is a jump over a wall one metre high.
-static LPCSTR		s_jump_animation			= "jump_down_0";
-static const float	s_jump_floor_height			= .52f;
-static const float	s_jump_run_time				= 1.3f;		// he runs up
+// the times of the animation, see smart_cover::hurdle::motion
 static const float	s_jump_hand_time			= 1.9f;		// his hand is on the wall
 static const float	s_jump_finish_time			= 2.77f;	// his feet are on the floor again
-static const float	s_jump_speed				= 2.05f;
-static const float	s_jump_height				= 1.f;
+static const float	s_jump_run_speed			= 2.05f;	// before the wall
+static const float	s_jump_blend_accrue			= 6.f;		// the run up is too short for the usual one
 
-// turns the root forward and leaves it over the place of the man, the action moves him itself
-static MotionID get_jump_animation					(IKinematicsAnimated &animated)
-{
-	MotionID const						result = animated.ID_Cycle_Safe(s_jump_animation);
-	if (!result)
-		return							(result);
-
-	CMotion								&root = *animated.LL_GetRootMotion(result);
-	if (fis_zero(root._sizeT.x))		// the motions are common for all the visuals, it has been done
-		return							(result);
-
-	Fmatrix								turn;
-	turn.identity						();
-	turn.i.set							(0.f,0.f,-1.f);
-	turn.k.set							(1.f,0.f,0.f);
-	for (u32 i = 0, n = root._keysR.size(); i < n; ++i) {
-		CKeyQR							&key = root._keysR[i];
-		Fquaternion						rotation;
-		rotation.set					(float(key.w)*KEY_QuantI,float(key.x)*KEY_QuantI,float(key.y)*KEY_QuantI,float(key.z)*KEY_QuantI);
-		Fmatrix							transform;
-		transform.rotation				(rotation);
-		transform.mulA_43				(turn);
-		rotation.set					(transform);
-		key.x							= s16(clampr(iFloor(rotation.x*KEY_Quant),-32767,32767));
-		key.y							= s16(clampr(iFloor(rotation.y*KEY_Quant),-32767,32767));
-		key.z							= s16(clampr(iFloor(rotation.z*KEY_Quant),-32767,32767));
-		key.w							= s16(clampr(iFloor(rotation.w*KEY_Quant),-32767,32767));
-	}
-
-	root._initT.set						(0.f,root._initT.y - s_jump_floor_height,0.f);
-	root._sizeT.set						(0.f,root._sizeT.y,0.f);
-	return								(result);
-}
+static const u32	s_jump_run_up_time			= 2500;		// he gives it up if he has not jumped by then
+static const float	s_jump_max_turn				= PI_DIV_4;	// he turns the rest on the run
 
 CStalkerCombatActionJumpOver::CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited							(object,action_name),
@@ -1521,26 +1517,104 @@ void CStalkerCombatActionJumpOver::initialize		()
 {
 	inherited::initialize				();
 
-	if (!object().find_hurdle(m_hurdle) || !get_jump_animation(*smart_cast<IKinematicsAnimated*>(object().Visual())))
+	m_hurdle							= object().hurdle();
+	m_storage->set_property				(eWorldPropertyStartedToJumpOver,true);
+
+	set_destination						(m_hurdle.m_start);
+	object().movement().set_desired_direction	(0);
+	object().movement().set_body_state			(eBodyStateStand);
+	object().movement().set_movement_type		(eMovementTypeRun);
+	object().sight().setup				(CSightAction(SightManager::eSightTypePathDirection,true,true));
+}
+
+void CStalkerCombatActionJumpOver::finalize		()
+{
+	inherited::finalize					();
+
+	if (m_storage->property(eWorldPropertyStartedToJumpOver))
+		complete						();
+
+	// he has only run up to it
+	if (!object().animation().global_selector())
 		return;
 
-	m_storage->set_property				(eWorldPropertyStartedToJumpOver,true);
-	Msg("PROBE_JUMP %d starts at %.2f %.2f %.2f to %.2f %.2f %.2f wall %.2f m off, %.2f high",object().ID(),VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_distance,m_hurdle.m_height); if (strstr(Core.Params,"-slow_jump")) Device.time_factor(.15f); // PROBE
+	unbind_global_selector				();
+	Msg									("PROBE_JUMP %d ends at %.2f %.2f %.2f alive %d",object().ID(),VPUSH(object().Position()),object().g_Alive()); // PROBE
+	if (!object().g_Alive())
+		return;
 
+	// something has stopped him half way
+	Fvector								&position = object().Position();
+	position							= position.distance_to_sqr(m_hurdle.m_finish) < position.distance_to_sqr(m_hurdle.m_start) ? m_hurdle.m_finish : m_hurdle.m_start;
+	if (!object().wounded())
+		object().character_physics_support()->CreateCharacter	();
+
+	set_destination						(position);
+}
+
+void CStalkerCombatActionJumpOver::execute		()
+{
+	inherited::execute					();
+
+	// he does not fire, and the weapon of the one who flees stays on his back
+	if (object().memory().enemy().selected() && (object().movement().target_mental_state() != eMentalStatePanic))
+		aim_ready						();
+
+	// the body does not follow the head when the turn is small
+	object().sight().turning_in_place	(true);
+	if (object().animation().global_selector())
+		return;
+
+	// he has come to the wall and may be turned along it
+	if (object().movement().path_completed())
+		object().sight().setup			(CSightAction(SightManager::eSightTypeDirection,direction(),true));
+
+	float								yaw, pitch;
+	direction().getHP					(yaw,pitch);
+	bool const							turned = angle_difference(object().movement().body_orientation().current.yaw,-yaw) <= s_jump_max_turn;
+	smart_cover::hurdle					hurdle;
+	if (turned && smart_cover::find_near_hurdle(object().Position(),direction(),&object(),hurdle)) {
+		m_hurdle						= hurdle;
+		jump							();
+		return;
+	}
+
+	// somebody has come in the way or at him
+	if ((Device.dwTimeGlobal > start_level_time() + s_jump_run_up_time) || object().should_attack_melee())
+		complete						();
+}
+
+MotionID CStalkerCombatActionJumpOver::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+	return								(smart_cover::hurdle::motion(*smart_cast<IKinematicsAnimated*>(object().Visual())));
+}
+
+Fvector CStalkerCombatActionJumpOver::direction		() const
+{
+	Fvector								result = Fvector().sub(m_hurdle.m_finish,m_hurdle.m_start);
+	result.y							= 0.f;
+	return								(result.normalize());
+}
+
+void CStalkerCombatActionJumpOver::set_destination	(const Fvector &position)
+{
+	// he may stand where the level graph has no vertex
+	u32 const							vertex_id = ai().level_graph().vertex_id(position);
+	if (ai().level_graph().valid_vertex_id(vertex_id))
+		object().movement().set_nearest_accessible_position	(position,vertex_id);
+	else
+		object().movement().set_nearest_accessible_position	();
+}
+
+void CStalkerCombatActionJumpOver::jump			()
+{
 	// the farther the wall, the longer he runs up to it
-	m_start_time						= s_jump_hand_time - (m_hurdle.m_distance - .55f)/s_jump_speed;
-	clamp								(m_start_time,s_jump_run_time,s_jump_hand_time);
+	m_start_time						= s_jump_hand_time - m_hurdle.m_run_up/s_jump_run_speed;
+	Msg									("PROBE_JUMP %d starts at %.2f %.2f %.2f to %.2f %.2f %.2f run up %.2f lift %.2f movable %d",object().ID(),VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_run_up,m_hurdle.m_lift,m_hurdle.m_movable); // PROBE
 
-	Fvector								direction = Fvector().sub(m_hurdle.m_finish,m_hurdle.m_start);
-	direction.y							= 0.f;
-	direction.normalize					();
-	object().movement().set_nearest_accessible_position	();
-	object().movement().set_desired_direction	(&direction);
 	object().movement().set_movement_type		(eMovementTypeStand);
-	object().brain().affect_cover		(false);
-
-	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,direction,true));
-	object().sight().enable				(false);
+	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,direction(),true));
 
 	// nothing is pushed aside on the way
 	object().character_physics_support()->movement()->DestroyCharacter	();
@@ -1548,47 +1622,6 @@ void CStalkerCombatActionJumpOver::initialize		()
 	object().animation().remove_bone_callbacks	();
 	bind_global_selector				();
 	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionJumpOver::move));
-}
-
-void CStalkerCombatActionJumpOver::finalize		()
-{
-	inherited::finalize					();
-
-	if (!m_storage->property(eWorldPropertyStartedToJumpOver) && !object().animation().global_selector())
-		return;
-
-	m_storage->set_property				(eWorldPropertyStartedToJumpOver,false);
-	Msg("PROBE_JUMP %d ends at %.2f %.2f %.2f alive %d",object().ID(),VPUSH(object().Position()),object().g_Alive()); if (strstr(Core.Params,"-slow_jump")) Device.time_factor(1.f); // PROBE
-	unbind_global_selector				();
-	if (!object().g_Alive())
-		return;
-
-	// something has stopped him half way
-	Fvector								&position = object().Position();
-	position							= position.distance_to_sqr(m_hurdle.m_finish) < position.distance_to_sqr(m_hurdle.m_start) ? m_hurdle.m_finish : m_hurdle.m_start;
-	object().character_physics_support()->CreateCharacter	();
-	object().movement().set_desired_direction	(0);
-}
-
-void CStalkerCombatActionJumpOver::execute		()
-{
-	inherited::execute					();
-
-	// he may have his back to the wall
-	float								yaw, pitch;
-	Fvector().sub						(m_hurdle.m_finish,m_hurdle.m_start).getHP(yaw,pitch);
-	MonsterSpace::SBoneRotation			&body = object().movement().m_body;
-	body.speed							= 3.f*PI;
-	body.target.yaw						= -yaw;
-	object().movement().m_head.target.yaw	= -yaw;
-	if (object().memory().enemy().selected())
-		aim_ready						();
-}
-
-MotionID CStalkerCombatActionJumpOver::select_animation	(bool &animation_movement_controller)
-{
-	animation_movement_controller		= false;
-	return								(get_jump_animation(*smart_cast<IKinematicsAnimated*>(object().Visual())));
 }
 
 void CStalkerCombatActionJumpOver::move			(CBlend *blend)
@@ -1603,21 +1636,35 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 
 		virtual void operator()			(CBlend &blend)
 		{
-			if (blend.motionID == m_motion)
-				clamp					(blend.timeCurrent,m_start_time,s_jump_finish_time);
+			if (blend.motionID != m_motion)
+				return;
+
+			clamp						(blend.timeCurrent,m_start_time,s_jump_finish_time);
+			blend.blendAccrue			= s_jump_blend_accrue;
 		}
 	}									cut_time;
 	cut_time.m_motion					= blend->motionID;
 	cut_time.m_start_time				= m_start_time;
 	smart_cast<IKinematicsAnimated*>(object().Visual())->LL_IterateBlends(cut_time);
 
-	float const							progress = (blend->timeCurrent - m_start_time)/(s_jump_finish_time - m_start_time);
-	Fvector								position = Fvector().lerp(m_hurdle.m_start,m_hurdle.m_finish,progress);
-	position.y							+= _max(m_hurdle.m_height - s_jump_height,0.f)*_sin(PI*progress);
-	object().Position()					= position;
+	float const							time = blend->timeCurrent;
+	float const							length = m_hurdle.m_start.distance_to_xz(m_hurdle.m_finish);
+	float const							flight = _max(time - s_jump_hand_time,0.f)/(s_jump_finish_time - s_jump_hand_time);
+	float const							way = time < s_jump_hand_time ? (time - m_start_time)*s_jump_run_speed : m_hurdle.m_run_up + (length - m_hurdle.m_run_up)*flight;
 
-	if (blend->timeCurrent >= s_jump_finish_time)
-		m_storage->set_property			(eWorldPropertyStartedToJumpOver,false);
+	Fvector								position = Fvector().lerp(m_hurdle.m_start,m_hurdle.m_finish,way/length);
+	position.y							= m_hurdle.m_start.y + (m_hurdle.m_finish.y - m_hurdle.m_start.y)*flight + m_hurdle.m_lift*_sin(PI*flight);
+	// the frame ends with this position, whatever the movement manager has put there
+	object().NET_Last.p_pos				= position;
+
+	if (time >= s_jump_finish_time)
+		complete						();
+}
+
+void CStalkerCombatActionJumpOver::complete		()
+{
+	m_storage->set_property				(eWorldPropertyStartedToJumpOver,false);
+	object().on_jump_completed			();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -1883,11 +1930,14 @@ static const float	s_step_speed						= 1.6f;
 static const float	s_step_precision					= .05f;
 static const u32	s_seen_time							= 700;		// he has not hidden at once
 static const u32	s_stand_up_time						= 500;		// without attack_in, attack_idle is mixed in that long
-static const float	s_detour_probability				= .35f;		// of the most experienced, every time when he could lean out
 
+static const float	s_suppress_idle_factor				= .3f;		// a machine gunner makes short pauses
+static const float	s_suppress_fire_factor				= 3.f;		// and long bursts
+
+// a machine gun fires till the belt is nearly empty
 static bool need_reload								(const CWeapon &weapon)
 {
-	return								(weapon.GetAmmoElapsed() <= weapon.GetAmmoMagSize()/3);
+	return								(weapon.GetAmmoElapsed() <= weapon.GetAmmoMagSize()/(weapon.ef_weapon_type() == 10 ? 10 : 3));
 }
 
 CStalkerCombatActionSmartCover::CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name) :
@@ -1965,7 +2015,7 @@ void CStalkerCombatActionSmartCover::execute		()
 			object().sound().play		(eStalkerSoundNeedBackup,0,0,10000,10000);
 		fire							();
 	}
-	else if ((m_state == eStateIdle) && weapon && need_reload(*weapon))
+	else if ((m_state == eStateIdle) && weapon && need_reload(*weapon) && (!weapon->GetAmmoElapsed() || object().agent_manager().plan().can_reload(&object())))
 		aim_ready_force_full			();
 	else
 		aim_ready						();
@@ -2095,14 +2145,15 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 	if (m_loophole.m_description->has_step())
 		object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionSmartCover::move));
 
+	bool const							suppresses = object().agent_manager().plan().suppresses(&object());
 	switch (state) {
 		case eStateIdle : {
 			// he has just come, the enemy is still there
-			m_state_end_time			+= iFloor(object().rank_delay()*(entered ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
+			m_state_end_time			+= iFloor(object().rank_delay()*(suppresses ? s_suppress_idle_factor : 1.f)*(entered ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
 			break;
 		}
 		case eStateFire : {
-			m_state_end_time			+= ::Random.randI(2500,6000);
+			m_state_end_time			+= iFloor((suppresses ? s_suppress_fire_factor : 1.f)*float(::Random.randI(2500,6000)));
 			break;
 		}
 	}
@@ -2216,8 +2267,8 @@ void CStalkerCombatActionSmartCover::update_state	()
 	}
 
 	// nobody hides for long while a comrade goes round the enemy
-	CAgentMemberManager					&member = object().agent_manager().member();
-	if ((m_state != eStateIdle) || !enemy || (!time_is_out && !member.cover_detouring()))
+	CAgentPlanManager const				&plan = object().agent_manager().plan();
+	if ((m_state != eStateIdle) || !enemy || (!time_is_out && !plan.need_covering_fire()))
 		return;
 
 	if (!weapon || (weapon->GetState() == CWeapon::eReload) || need_reload(*weapon))
@@ -2230,14 +2281,13 @@ void CStalkerCombatActionSmartCover::update_state	()
 	if (last_member_death_time && (Device.dwTimeGlobal < last_member_death_time + iFloor(object().rank_delay()*s_hide_after_member_death_time)))
 		return;
 
-	if ((member.combat_members().size() > 1) && member.can_detour() && object().ready_to_detour() && !object().memory().visual().visible_now(enemy))
-		if (::Random.randF() < s_detour_probability*object().rank_cover()) {
-			set_state					(eStateDetour);
-			return;
-		}
+	if ((plan.current_plan() != CAgentPlanManager::ePlanNone) && plan.can_detour(&object()) && object().ready_to_detour() && !object().memory().visual().visible_now(enemy)) {
+		set_state						(eStateDetour);
+		return;
+	}
 
-	// enough of them fire at this enemy, he waits for his turn
-	if (!member.can_look_out(enemy)) {
+	// enough of them fire at this enemy, he waits for his turn, but not a machine gunner
+	if (!plan.suppresses(&object()) && !object().agent_manager().member().can_look_out(enemy)) {
 		set_state						(eStateIdle);
 		return;
 	}

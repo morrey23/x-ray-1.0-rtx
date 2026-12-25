@@ -14,6 +14,7 @@
 #include "agent_corpse_manager.h"
 #include "agent_explosive_manager.h"
 #include "agent_enemy_manager.h"
+#include "agent_plan_manager.h"
 #include "ai/stalker/ai_stalker.h"
 #include "sight_action.h"
 #include "inventory.h"
@@ -56,6 +57,7 @@ void CAgentManagerActionKillEnemy::initialize		()
 	inherited::initialize						();
 	
 	m_object->location().clear					();
+	m_object->plan().clear						();
 }
 
 void CAgentManagerActionKillEnemy::finalize			()
@@ -63,6 +65,7 @@ void CAgentManagerActionKillEnemy::finalize			()
 	inherited::finalize							();
 	
 //	m_object->enemy().distribute_enemies		();
+	m_object->plan().clear						();
 }
 
 void CAgentManagerActionKillEnemy::execute			()
@@ -70,6 +73,7 @@ void CAgentManagerActionKillEnemy::execute			()
 	inherited::execute							();
 
 	m_object->enemy().distribute_enemies		();
+	m_object->plan().choose_plan				();
 	m_object->explosive().react_on_explosives	();
 	m_object->corpse().react_on_member_death	();
 }

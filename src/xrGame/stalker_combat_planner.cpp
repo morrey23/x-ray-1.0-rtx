@@ -28,12 +28,14 @@
 #include "explosive.h"
 #include "agent_manager.h"
 #include "agent_member_manager.h"
+#include "agent_plan_manager.h"
 #include "member_order.h"
 #include "ai/stalker/ai_stalker_space.h"
 #include "stalker_planner.h"
 #include "stalker_kill_wounded_planner.h"
 #include "stalker_search_planner.h"
 #include "stalker_movement_manager.h"
+#include "stalker_animation_manager.h"
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
@@ -93,7 +95,11 @@ void CStalkerCombatPlanner::update				()
 {
 	object().react_on_grenades		();
 
-	inherited::update				();
+	// nobody changes his mind in the air
+	if (CScriptActionPlanner::m_storage.property(eWorldPropertyStartedToJumpOver) && object().animation().global_selector())
+		current_action().execute	();
+	else
+		inherited::update			();
 	if ((Device.dwTimeGlobal/1000 + object().ID())%3 == 0) { // PROBE
 		static xr_map<u16,u32> last; u32 &t = last[object().ID()]; if (t != Device.dwTimeGlobal/3000) { t = Device.dwTimeGlobal/3000; // PROBE
 			CPropertyStorage &s = CScriptActionPlanner::m_storage; const CEntityAlive *e = object().memory().enemy().selected(); // PROBE
@@ -147,7 +153,7 @@ void CStalkerCombatPlanner::initialize			()
 
 	m_loaded				= false;
 
-	if (!object().agent_manager().member().combat_members().empty())
+	if (!object().agent_manager().member().combat_members().empty() && (object().agent_manager().plan().current_plan() != CAgentPlanManager::ePlanRaid))
 		CScriptActionPlanner::m_storage.set_property		(eWorldPropertyUseSuddenness,	false);
 
 //  this is possible when i enter combat when it is wait after combat stage
@@ -236,6 +242,7 @@ void CStalkerCombatPlanner::add_actions			()
 
 	action					= xr_new<CStalkerActionRetreatFromEnemy>(m_object,"retreat_from_enemy");
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
+	add_condition			(action,eWorldPropertyShouldJumpOver,	false);
 	add_effect				(action,eWorldPropertyPureEnemy,		false);
 	add_operator			(eWorldOperatorRetreatFromEnemy,		action);
 	
@@ -441,6 +448,7 @@ void CStalkerCombatPlanner::add_actions			()
 	action					= xr_new<CStalkerActionHideFromGrenade>	(m_object,"hide from grenade");
 	add_condition			(action,eWorldPropertyCriticallyWounded,false);
 	add_condition			(action,eWorldPropertyDangerGrenade,	true);
+	add_condition			(action,eWorldPropertyShouldJumpOver,	false);
 	add_effect				(action,eWorldPropertyEnemy,			false);
 	
 	add_effect				(action,eWorldPropertyInCover,			false);
@@ -455,6 +463,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyDangerGrenade,	false);
 	add_condition			(action,eWorldPropertyUseSuddenness,	true);
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
+	add_condition			(action,eWorldPropertyShouldJumpOver,	false);
 	add_effect				(action,eWorldPropertyEnemy,			false);
 	add_operator			(eWorldOperatorSuddenAttack,			action);
 
@@ -503,9 +512,8 @@ void CStalkerCombatPlanner::add_actions			()
 	add_effect(action, eWorldPropertyShouldThrowGrenade, false);
 	add_operator(eWorldOperatorThrowGrenade, action);
 
+	// it has no other conditions : without it nothing can be done when he should jump
 	action					= xr_new<CStalkerCombatActionJumpOver>	(m_object,"jump_over");
-	add_condition			(action,eWorldPropertyCriticallyWounded,false);
-	add_condition			(action,eWorldPropertyPureEnemy,		true);
 	add_condition			(action,eWorldPropertyShouldJumpOver,	true);
 	add_effect				(action,eWorldPropertyShouldJumpOver,	false);
 	add_operator			(eWorldOperatorJumpOver,				action);

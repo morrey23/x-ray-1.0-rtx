@@ -29,6 +29,7 @@
 #include "agent_manager.h"
 #include "agent_enemy_manager.h"
 #include "agent_member_manager.h"
+#include "agent_plan_manager.h"
 #include "cover_point.h"
 #include "level_graph.h"
 #include "cover_point.h"
@@ -311,11 +312,12 @@ CStalkerPropertyEvaluatorPanic::CStalkerPropertyEvaluatorPanic	(CAI_Stalker *obj
 
 _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 {
-	// a throw, a jump, a blow and a wound that has stopped him are played to the end, a smart cover is left at once
-	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_object->critically_wounded())
+	// a throw, a blow and a wound that has stopped him are played to the end, a smart cover is left at once
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_object->critically_wounded())
 		return			(false);
 
-	return				(m_object->panic());
+	// after a raid all the squad goes away
+	return				((m_object->agent_manager().plan().current_plan() == CAgentPlanManager::ePlanBreakAway) || m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -493,8 +495,7 @@ _value_type CStalkerPropertyEvaluatorShouldJumpOver::evaluate	()
 	if (m_storage->property(eWorldPropertyStartedToJumpOver))
 		return					(true);
 
-	smart_cover::hurdle			hurdle;
-	return						(object().find_hurdle(hurdle));
+	return						(object().find_hurdle());
 }
 
 //////////////////////////////////////////////////////////////////////////
