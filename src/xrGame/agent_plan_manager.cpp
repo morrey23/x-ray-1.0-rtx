@@ -652,14 +652,20 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 		detour_mask						&= ~m_helper_mask;
 }
 
+// he breaks it off under fire, when the enemy comes, the others give ground or he fights no more. The next one goes after a pause
 void CAgentPlanManager::update_helper	()
 {
+	const CAI_Stalker					&stalker = *helper();
 	bool const							useless = !helped()->needs_help();
+	bool const							gone = !object().member().registered_in_combat(&stalker) || stalker.wounded() || stalker.retreating() || stalker.GetScriptControl();
+	bool const							hit = stalker.memory().hit().last_hit_time() > m_help_time;
+	bool const							enemy_near = helped()->Position().distance_to(enemy_position()) < s_min_wounded_distance;
+	bool const							alone = (m_plan == ePlanFallBack) || (m_plan == ePlanBreakAway);
 	bool const							late = Device.dwTimeGlobal > m_help_time + s_max_help_time;
-	if (!useless && !late)
+	if (!useless && !gone && !hit && !stalker.suppressed() && !enemy_near && !alone && !late)
 		return;
 
-	Msg("PROBE_HELP %s stops after %.1f s, %.1f m from %s : not needed %d late %d",*helper()->cName(),float(Device.dwTimeGlobal - m_help_time)/1000.f,helper()->Position().distance_to(helped()->Position()),*helped()->cName(),useless,late); // PROBE
+	Msg("PROBE_HELP %s breaks off after %.1f s, %.1f m from %s : not needed %d gone %d hit %d suppressed %d enemy near %d alone %d late %d",*stalker.cName(),float(Device.dwTimeGlobal - m_help_time)/1000.f,stalker.Position().distance_to(helped()->Position()),*helped()->cName(),useless,gone,hit,stalker.suppressed(),enemy_near,alone,late); // PROBE
 	on_help_completed					();
 }
 
