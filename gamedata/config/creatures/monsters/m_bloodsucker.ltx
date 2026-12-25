@@ -102,7 +102,7 @@ attack_effector                    = m_bloodsucker_attack_effector
 vampire_effector                = m_bloodsucker_vampire_effector
 
 Melee_Rotation_Factor    = 2.0
-berserk_always            = true
+berserk_always            = false        ; true: he never grabs
 ;-------------------------------------------------------------------------
 ; Entity Conditions
 ;-------------------------------------------------------------------------
@@ -238,8 +238,8 @@ Invisibility_EnergySpeed                            = 0.05
 ; Vampire Ability
 ;-------------------------------------------------------------------------
 
-Vampire_Delay            = 100000
-Vampire_Want_Speed        = 0.01
+Vampire_Delay            = 40000        ; ms between two tries
+Vampire_Want_Speed        = 0.025        ; the thirst a second, he grabs when it is 1
 Vampire_Wound            = 0.2
 
 ;-------------------------------------------------------------------------
