@@ -62,6 +62,7 @@ private:
 	float				m_radia_self;
 	//	float				m_actor_radia_factor;
 	float				m_radia_hit;
+	float				m_radia_hit_max;	// with it the needle stands at the end of the dial
 	shared_str			m_lanim_name;
 
 	float				m_zone_cur_power[ALife::infl_max_count];

@@ -29,7 +29,8 @@ CUIHudStatesWnd::CUIHudStatesWnd()
 	m_timer_1sec(0),
 	m_last_health(0.0f),
 	m_radia_self(0.0f),
-	m_radia_hit(0.0f)
+	m_radia_hit(0.0f),
+	m_radia_hit_max(1.0f)
 {
 
 	for (int i = 0; i < ALife::infl_max_count; ++i)
@@ -191,6 +192,8 @@ void CUIHudStatesWnd::Load_section()
 	Level().hud_zones_list->load("all_zone_detector", "zone");
 
 	Load_section_type(ALife::infl_rad, "radiation_zone_detector");
+	if (pSettings->line_exist("radiation_zone_detector", "max_power"))
+		m_radia_hit_max = pSettings->r_float("radiation_zone_detector", "max_power");
 	Load_section_type(ALife::infl_fire, "fire_zone_detector");
 	Load_section_type(ALife::infl_acid, "acid_zone_detector");
 	Load_section_type(ALife::infl_psi, "psi_zone_detector");
@@ -460,7 +463,7 @@ void CUIHudStatesWnd::UpdateZones()
 
 	if (m_arrow)
 	{
-		m_arrow->SetNewValue(m_radia_hit);
+		m_arrow->SetNewValue(m_radia_hit / m_radia_hit_max);
 		m_progress_self->SetPos(m_radia_self);
 	}
 	/*
