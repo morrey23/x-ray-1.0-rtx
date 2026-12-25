@@ -29,6 +29,7 @@
 #include "stalker_planner.h"
 #include "agent_member_manager.h"
 #include "agent_location_manager.h"
+#include "agent_plan_manager.h"
 #include "danger_cover_location.h"
 #include "ai/stalker/ai_stalker_space.h"
 #include "weapon.h"
@@ -59,10 +60,15 @@ const float	WALK_TO_ENEMY_DISTANCE	= 8.f;		// nearer than that he crouches
 const float	SURE_SHOT_DISTANCE		= 4.f;
 
 const u32	CROUCH_LOOK_OUT_DELTA	= 5000;
+const u32	SUPPRESSED_STAY_TIME	= 1000;		// under bullets that pass near him, before he looks for another place
 
 const float	MIN_CROUCH_DISTANCE		= 8.f;		// an enemy who is nearer is met standing
 const float	UNDER_FIRE_RUN_FACTOR	= 2.f;		// so many times more often people run to a cover under fire
 const float	HIDE_AFTER_HIT_TIME		= 8000.f;	// behind a cover, of a man of the middle rank
+
+// a sniper
+const float	CREEP_DISTANCE			= 6.f;
+const u32	WATCH_TIME				= 20000;	// at least, before he looks for another place where he may see the enemy
 
 // beasts
 const float	STAND_AND_FIRE_TIME		= 1500.f;	// before he backs away again, of a man of the middle rank
@@ -203,6 +209,9 @@ void CStalkerActionRetreatFromEnemy::initialize	()
 {
 	inherited::initialize	();
 
+	if (in_order() && object().agent_manager().member().can_cry_info_phrase())
+		object().sound().play					(eStalkerSoundBackup);
+
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
 	object().movement().set_detail_path_type	(DetailPathManager::eDetailPathTypeSmooth);
@@ -228,6 +237,12 @@ void CStalkerActionRetreatFromEnemy::finalize	()
 	object().best_cover_invalidate	();
 }
 
+// he does not flee, the squad breaks away after a raid
+bool CStalkerActionRetreatFromEnemy::in_order		() const
+{
+	return								(object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanBreakAway);
+}
+
 void CStalkerActionRetreatFromEnemy::execute		()
 {
 	inherited::execute		();
@@ -251,9 +266,16 @@ void CStalkerActionRetreatFromEnemy::execute		()
 		CWeapon							*weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
 		bool const						free_hands = !weapon || weapon->strapped_mode() || !weapon->can_be_strapped();
 		object().movement().set_body_state			(eBodyStateStand);
-		object().movement().set_mental_state		(free_hands ? eMentalStatePanic : eMentalStateDanger);
-		object().CObjectHandler::set_goal			(eObjectActionStrapped,object().best_weapon());
-		object().sight().setup						(CSightAction(SightManager::eSightTypePathDirection,false));
+		object().movement().set_movement_type		(eMovementTypeRun);
+		object().movement().set_mental_state		(free_hands && !in_order() ? eMentalStatePanic : eMentalStateDanger);
+		if (!in_order())
+			object().CObjectHandler::set_goal		(eObjectActionStrapped,object().best_weapon());
+		else if (fire_make_sense())
+			fire									();
+		else
+			aim_ready								();
+		if (!in_order() || !point || !go_from_enemy(point->position()))
+			object().sight().setup					(CSightAction(SightManager::eSightTypePathDirection,false));
 	}
 	else {
 		// there is nowhere to run any more
@@ -270,7 +292,8 @@ void CStalkerActionRetreatFromEnemy::execute		()
 	}
 
 #ifndef SILENT_COMBAT
-	play_panic_sound						(0,0,10000);
+	if (!in_order())
+		play_panic_sound					(0,0,10000);
 #endif
 }
 
@@ -342,15 +365,6 @@ void CStalkerActionGetReadyToKill::execute		()
 	if (!object().memory().enemy().selected())
 		return;
 
-	if (object().movement().detail().distance_to_target() < 2.f) {
-		object().movement().set_movement_type	(eMovementTypeWalk);
-		object().sight().setup					(CSightAction(SightManager::eSightTypeCurrentDirection));
-	}
-	else {
-		object().movement().set_movement_type	(eMovementTypeRun);
-		object().sight().setup					(CSightAction(SightManager::eSightTypePathDirection));
-	}
-
 	if (object().movement().detail().distance_to_target() > CLOSE_MOVE_DISTANCE)
 		object().movement().set_body_state		(eBodyStateStand);
 //	else {
@@ -373,12 +387,26 @@ void CStalkerActionGetReadyToKill::execute		()
 //			object().movement().set_body_state		(eBodyStateStand);
 			object().brain().affect_cover			(false);
 		}
+
+		// one sight for an update, every new one begins anew
+		if (!go_from_enemy(point->position())) {
+			bool const						run = object().movement().detail().distance_to_target() >= 2.f;
+			object().movement().set_movement_type	(run ? eMovementTypeRun : eMovementTypeWalk);
+			if (run)
+				object().sight().setup		(CSightAction(SightManager::eSightTypePathDirection));
+			else if (object().movement().path_completed() && mem_object.m_object)
+				object().sight().setup		(CSightAction(SightManager::eSightTypePosition,position,true));
+			else
+				object().sight().setup		(CSightAction(SightManager::eSightTypeCurrentDirection));
+		}
 	}
 	else {
 		object().brain().affect_cover				(true);
 		object().movement().set_movement_type		(eMovementTypeStand);
 //		object().movement().set_body_state			(eBodyStateCrouch);
 		object().movement().set_nearest_accessible_position	();
+		if (mem_object.m_object)
+			object().sight().setup					(CSightAction(SightManager::eSightTypePosition,position,true));
 	}
 
 	// he reloads on his knee, it is not so easy to hit him
@@ -468,15 +496,24 @@ void CStalkerActionKillEnemy::execute			()
 //	float								distance = object().memory().enemy().selected()->Position().distance_to(object().Position());
 //	select_queue_params					(distance,min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 //	object().CObjectHandler::set_goal	(eObjectActionFire1,object().best_weapon(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
-	fire								();
+	if (object().good_shot(start_level_time()))
+		fire							();
+	else
+		aim_ready						();
 
 	const CEntityAlive				*enemy = object().memory().enemy().selected();
 	if (!enemy)
 		return;
 
+	// bullets pass near him, he goes down on his knee
+	bool const						suppressed = object().suppressed();
+	if (suppressed)
+		object().movement().set_body_state	(eBodyStateCrouch);
+
 	// they fire at each other, it is time to hide, for the one who has been hit here at once
 	bool const						hit = object().memory().hit().last_hit_time() > start_level_time();
-	if (enemy->human_being() && (hit || (completed() && object().enemies_see_me()))) {
+	bool const						can_leave = completed() || (suppressed && (Device.dwTimeGlobal > start_level_time() + SUPPRESSED_STAY_TIME));
+	if (enemy->human_being() && (hit || object().should_change_place() || (can_leave && object().enemies_see_me()))) {
 		object().best_cover_invalidate	();
 		return;
 	}
@@ -517,7 +554,8 @@ void CStalkerActionTakeCover::initialize		()
 
 	m_body_state								= object().movement().body_state();
 	// an experienced man runs with his face to the enemy and fires from the hip, a novice walks
-	m_min_run_value								= ::Random.randF();
+	bool const									can_run = object().agent_manager().plan().can_run(&object());
+	m_min_run_value								= can_run ? 0.f : ::Random.randF();
 
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
@@ -530,7 +568,12 @@ void CStalkerActionTakeCover::initialize		()
 	m_storage->set_property						(eWorldPropertyEnemyDetoured,false);
 
 #ifndef SILENT_COMBAT
-	if (object().memory().enemy().selected()->human_being()) {
+	if (can_run) {
+		// the others have to know that he runs
+		if (object().agent_manager().member().can_cry_info_phrase())
+			object().sound().play				(eStalkerSoundBackup);
+	}
+	else if (object().memory().enemy().selected()->human_being()) {
 		if (object().agent_manager().member().can_cry_noninfo_phrase())
 			if (object().Position().distance_to_sqr(object().memory().enemy().selected()->Position()) < _sqr(10.f))
 				if (object().memory().visual().visible_now(object().memory().enemy().selected()) && object().agent_manager().member().group_behaviour())
@@ -560,8 +603,10 @@ void CStalkerActionTakeCover::execute		()
 	bool const							under_fire = object().under_fire();
 	bool const							run = m_min_run_value < object().rank_cover()*(under_fire ? UNDER_FIRE_RUN_FACTOR : 1.f);
 	bool const							near_cover = object().movement().detail().distance_to_target() <= RUN_TO_COVER_DISTANCE;
-	object().movement().set_body_state			(eBodyStateStand);
-	object().movement().set_movement_type		(run && (under_fire || !near_cover) ? eMovementTypeRun : eMovementTypeWalk);
+	// a sniper whom nobody has noticed creeps the last metres
+	bool const							creep = object().sniper() && !object().enemies_see_me() && !under_fire && (object().movement().detail().distance_to_target() <= CREEP_DISTANCE);
+	object().movement().set_body_state			(creep ? eBodyStateCrouch : eBodyStateStand);
+	object().movement().set_movement_type		(run && !creep && (under_fire || !near_cover) ? eMovementTypeRun : eMovementTypeWalk);
 
 	Fvector								position = mem_object.m_object_params.m_position;
 	const CCoverPoint					*point = object().best_cover(position);
@@ -575,15 +620,17 @@ void CStalkerActionTakeCover::execute		()
 	}
 	else {
 		// there is nowhere to go, and he must not run after his own place
+		object().movement().set_body_state			(under_fire ? eBodyStateCrouch : eBodyStateStand);
 		object().movement().set_movement_type		(eMovementTypeStand);
 		object().movement().set_nearest_accessible_position	();
 		object().brain().affect_cover				(true);
 	}
+	bool const							before_enemy = point && object().memory().enemy().selected()->human_being() && go_from_enemy(point->position());
 
 //.	Add fire here
 //	if (object().memory().visual().visible_now(object().memory().enemy().selected()) && object().can_kill_enemy())
 //	if (object().memory().visual().visible_now(object().memory().enemy().selected()))
-	if (fire_make_sense()) {
+	if (fire_make_sense() && object().good_shot(start_level_time())) {
 		fire								();
 	}
 	else {
@@ -594,6 +641,9 @@ void CStalkerActionTakeCover::execute		()
 		object().best_cover_can_try_advance	();
 		m_storage->set_property			(eWorldPropertyInCover,true);
 	}
+
+	if (before_enemy)
+		return;
 
 	if (object().memory().visual().visible_now(object().memory().enemy().selected()))
 		object().sight().setup		(CSightAction(object().memory().enemy().selected(),true,true));
@@ -700,7 +750,9 @@ void CStalkerActionLookOut::execute		()
 			return;
 		}
 
-		bool const						wait = hides_after_hit(object());
+		bool const						wait = hides_after_hit(object()) || object().suppressed();
+		if (wait)
+			object().movement().set_body_state	(eBodyStateCrouch);
 		object().movement().set_movement_type	(wait || !object().ready_to_detour() ? eMovementTypeStand : eMovementTypeWalk);
 		if (wait) {
 			object().best_cover			(position);
@@ -708,8 +760,8 @@ void CStalkerActionLookOut::execute		()
 		}
 	}
 
-	// a beast comes itself, nobody goes out to it
-	if (!human_being || (current_cover(m_object) >= 3.f)) {
+	// a beast comes itself, nobody goes out to it, and a sniper has chosen the place where he sits
+	if (!human_being || object().waits_for_enemy() || (current_cover(m_object) >= 3.f)) {
 		object().movement().set_nearest_accessible_position	();
 		m_storage->set_property			(eWorldPropertyLookedOut,true);
 		return;
@@ -768,7 +820,12 @@ void CStalkerActionHoldPosition::initialize		()
 
 	aim_ready									();
 
-	if (object().memory().enemy().selected()->human_being())
+	if (object().waits_for_enemy()) {
+		bool const								crouch = smart_cover::can_fire_crouched(object().Position(),object().memory().memory_position(object().memory().enemy().selected()),&object());
+		object().movement().set_body_state		(crouch ? eBodyStateCrouch : eBodyStateStand);
+		set_inertia_time						(WATCH_TIME + ::Random32.random(WATCH_TIME));
+	}
+	else if (object().memory().enemy().selected()->human_being())
 		set_inertia_time						(1000 + ::Random32.random(2000));
 	else
 		set_inertia_time						(LOOK_AROUND_TIME + ::Random32.random(LOOK_AROUND_TIME/2));
@@ -794,31 +851,35 @@ void CStalkerActionHoldPosition::execute		()
 		return;
 
 	bool const							human_being = object().memory().enemy().selected()->human_being();
-	if (human_being) {
-		if (current_cover(m_object) < 3.f)
+	bool const							waits = object().waits_for_enemy();
+	if (completed() && waits) {
+		object().best_cover_invalidate	();
+		return;
+	}
+
+	if (human_being && !object().agent_manager().plan().watches_back(&object())) {
+		if (!waits && (current_cover(m_object) < 3.f))
 			m_storage->set_property		(eWorldPropertyLookedOut,false);
 
 		object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 	}
 	else
-		// it may come from any side, a bloodsucker does not show itself
+		// somebody may come from any side, a bloodsucker does not show itself
 		look_around				(mem_object.m_object_params.m_position);
 
-	if (completed()) {
-		if	(
-				object().agent_manager().member().can_detour() ||
-				!object().agent_manager().member().cover_detouring() ||
-				!fire_make_sense()
-			) {
-			m_storage->set_property			(eWorldPropertyPositionHolded,true);
-			m_storage->set_property			(eWorldPropertyInCover,false);
-			// nobody goes round a beast
-			if (!human_being)
-				m_storage->set_property		(eWorldPropertyEnemyDetoured,true);
-		}
+	bool const							suppressed = object().suppressed();
+	if (completed() && !suppressed && object().agent_manager().plan().can_detour(&object())) {
+		m_storage->set_property			(eWorldPropertyPositionHolded,true);
+		m_storage->set_property			(eWorldPropertyInCover,false);
+		// nobody goes round a beast
+		if (!human_being)
+			m_storage->set_property		(eWorldPropertyEnemyDetoured,true);
 	}
 
-	if (object().agent_manager().member().cover_detouring() && fire_make_sense()) {
+	if (suppressed)
+		object().movement().set_body_state	(eBodyStateCrouch);
+
+	if (!suppressed && (object().agent_manager().plan().need_covering_fire() || object().agent_manager().plan().suppresses(&object())) && fire_make_sense() && object().good_shot(start_level_time())) {
 //		object().sound().play		(eStalkerSoundDetour,3000,3000,10000,10000);
 		if (object().agent_manager().member().can_cry_noninfo_phrase())
 			object().sound().play	(eStalkerSoundNeedBackup,0,0,10000,10000);
@@ -879,7 +940,9 @@ void CStalkerActionDetourEnemy::initialize		()
 	object().agent_manager().member().member(m_object).cover(0);
 
 //#ifndef SILENT_COMBAT
-	if ((m_movement_type == eMovementTypeRun) && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
+	CAgentPlanManager::EPlan const				plan = object().agent_manager().plan().current_plan();
+	bool const									aloud = (plan == CAgentPlanManager::ePlanPincer) || ((plan != CAgentPlanManager::ePlanRaid) && (m_movement_type == eMovementTypeRun));
+	if (aloud && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
 		if (object().agent_manager().member().can_cry_info_phrase())
 //			object().sound().play		(eStalkerSoundNeedBackup);
 			object().sound().play		(eStalkerSoundDetour);
@@ -907,26 +970,19 @@ void CStalkerActionDetourEnemy::execute			()
 	if (!mem_object.m_object)
 		return;
 
+	// he has been hit on the way, an ordinary fight begins anew
+	if (object().memory().hit().last_hit_time() > start_level_time()) {
+		m_storage->set_property				(eWorldPropertyLookedOut,false);
+		m_storage->set_property				(eWorldPropertyPositionHolded,false);
+		return;
+	}
+
 	if (object().movement().path_completed()) {
-		Fvector								position = mem_object.m_object_params.m_position;
-		
-		object().m_ce_angle->setup			(position,10.f,object().ffGetRange(),mem_object.m_object_params.m_level_vertex_id);
-		const CCoverPoint					*point = ai().cover_manager().best_cover(object().Position(),10.f,*object().m_ce_angle,CStalkerMovementRestrictor(m_object,true));
-		if (!point) {
-			object().m_ce_angle->setup		(position,10.f,object().ffGetRange(),mem_object.m_object_params.m_level_vertex_id);
-			point							= ai().cover_manager().best_cover(object().Position(),30.f,*object().m_ce_angle,CStalkerMovementRestrictor(m_object,true));
-		}
-
-		if (point) {
-			object().movement().set_level_dest_vertex	(point->level_vertex_id());
-			object().movement().set_desired_position	(&point->position());
-		}
-		else
-			object().movement().set_nearest_accessible_position	();
-
-		if (object().movement().path_completed()) {
+		if (detour(mem_object.m_object_params.m_position)) {
+			// in a raid they fire at once
+			bool const						strike = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanStrike;
 			m_storage->set_property			(eWorldPropertyEnemyDetoured,true);
-			m_storage->set_property			(eWorldPropertyUseSuddenness,m_movement_type == eMovementTypeWalk);
+			m_storage->set_property			(eWorldPropertyUseSuddenness,(m_movement_type == eMovementTypeWalk) && !strike);
 		}
 	}
 	else {
@@ -1163,8 +1219,14 @@ void CStalkerActionSuddenAttack::initialize					()
 	object().movement().set_mental_state		(eMentalStateDanger);
 
 	// the one who has gone round the enemy for that has chosen already
-	bool const									steal_up = m_storage->property(eWorldPropertyEnemyDetoured) || (::Random.randF() < object().rank_cover());
+	bool const									detoured = m_storage->property(eWorldPropertyEnemyDetoured);
+	bool const									steal_up = detoured || (::Random.randF() < object().rank_cover());
 	m_movement_type								= steal_up ? eMovementTypeWalk : eMovementTypeRun;
+	object().movement().set_movement_type		(m_movement_type);
+
+	// he does not go straight, the enemy must not meet his eyes. In a raid everybody goes round
+	bool const									raid = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRaid;
+	object().agent_manager().member().member	(&object()).detour	((steal_up || raid) && !detoured);
 
 	if (!object().memory().enemy().selected())
 		return;
@@ -1175,6 +1237,9 @@ void CStalkerActionSuddenAttack::initialize					()
 void CStalkerActionSuddenAttack::finalize					()
 {
 	inherited::finalize		();
+
+	if (object().g_Alive())
+		object().agent_manager().member().member(&object()).detour	(false);
 }
 
 void CStalkerActionSuddenAttack::execute					()
@@ -1185,8 +1250,9 @@ void CStalkerActionSuddenAttack::execute					()
 
 	inherited::execute		();
 
-	// comrades give him away, but not the one who has gone round the enemy : they draw the fire
-	if ((object().agent_manager().member().combat_members().size() > 1) && !m_storage->property(eWorldPropertyEnemyDetoured))
+	// comrades give him away, but not the one who has gone round the enemy : they draw the fire. In a raid nobody fires before the time
+	bool const							raid = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRaid;
+	if ((object().agent_manager().member().combat_members().size() > 1) && !m_storage->property(eWorldPropertyEnemyDetoured) && !raid)
 		m_storage->set_property	(eWorldPropertyUseSuddenness,false);
 
 	if (!object().memory().enemy().selected())
@@ -1203,13 +1269,23 @@ void CStalkerActionSuddenAttack::execute					()
 	else
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 
-	if (object().movement().accessible(mem_object.m_object_params.m_level_vertex_id))
-		object().movement().set_level_dest_vertex	(mem_object.m_object_params.m_level_vertex_id);
-	else
-		object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(mem_object.m_object_params.m_level_vertex_id),mem_object.m_object_params.m_level_vertex_id);
+	CMemberOrder						&order = object().agent_manager().member().member(&object());
+	if (order.detour() && detour(mem_object.m_object_params.m_position))
+		order.detour					(false);
+
+	if (!order.detour()) {
+		object().movement().set_desired_position	(0);
+		if (object().movement().accessible(mem_object.m_object_params.m_level_vertex_id))
+			object().movement().set_level_dest_vertex	(mem_object.m_object_params.m_level_vertex_id);
+		else
+			object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(mem_object.m_object_params.m_level_vertex_id),mem_object.m_object_params.m_level_vertex_id);
+	}
 
 	float								distance = object().Position().distance_to(mem_object.m_object_params.m_position);
-	if (distance >= RUN_TO_ENEMY_DISTANCE) {
+	if (order.detour() && object().agent_manager().plan().in_place(&object())) {
+		// he waits for the others
+	}
+	else if (distance >= (m_movement_type == eMovementTypeWalk ? 2.f*RUN_TO_ENEMY_DISTANCE : RUN_TO_ENEMY_DISTANCE)) {
 		object().movement().set_body_state				(eBodyStateStand);
 		object().movement().set_movement_type			(eMovementTypeRun);
 	}
@@ -1227,7 +1303,11 @@ void CStalkerActionSuddenAttack::execute					()
 				object().movement().set_body_state		(eBodyStateCrouch);
 				object().movement().set_movement_type	(eMovementTypeStand);
 
-				fire	();
+				// when the enemy is within reach he strikes instead, that is another action
+				if (object().should_attack_melee())
+					m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
+				else
+					fire					();
 			}
 		}
 	}
@@ -1242,7 +1322,7 @@ void CStalkerActionSuddenAttack::execute					()
 	}
 
 	// he can come no nearer
-	if (object().movement().path_completed())
+	if (!order.detour() && object().movement().path_completed())
 		m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
 }
 
@@ -1838,6 +1918,7 @@ void CStalkerCombatActionAttackMelee::hit_enemy		()
 		shove							(*enemy,direction);
 	else
 		hit								(*enemy,direction);
+	enemy->stun							(object().melee_stun_power(),object().Position());
 
 	if (!m_hit_sound._handle())
 		m_hit_sound.create				("affects\\hit_fist",st_Effect,sg_SourceType);
@@ -1884,6 +1965,126 @@ void CStalkerCombatActionAttackMelee::shove			(CEntityAlive &enemy, const Fvecto
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionStunned
+//////////////////////////////////////////////////////////////////////////
+
+// the times of the animations, the library has them for people under a psi emitter
+static const float	s_fall_crouched_start_time	= .6f;		// he is low already
+static const float	s_fall_finish_time			= 2.2f;		// he sits on his heels, both hands are at his head
+static const float	s_rise_start_time			= 3.5f;		// the seconds before it he looks at the ground
+static const float	s_rise_finish_time			= 6.6f;
+static const float	s_rise_speed				= 1.6f;
+static const u32	s_sway_count				= 3;
+
+CStalkerCombatActionStunned::CStalkerCombatActionStunned	(CAI_Stalker *object, LPCSTR action_name) :
+	inherited							(object,action_name),
+	m_state								(eStateFall),
+	m_slot								(0),
+	m_sway								(1),
+	m_fall_start_time					(0.f)
+{
+}
+
+void CStalkerCombatActionStunned::initialize		()
+{
+	inherited::initialize				();
+
+	m_state								= eStateFall;
+	m_slot								= object().melee_slot() ? 1 : 0;
+	m_sway								= 1 + object().ID()%s_sway_count;
+	m_fall_start_time					= object().movement().body_state() == eBodyStateCrouch ? s_fall_crouched_start_time : 0.f;
+
+	object().movement().set_desired_direction	(0);
+	object().movement().set_nearest_accessible_position	();
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().movement().set_body_state			(eBodyStateStand);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().sight().setup				(CSightAction(SightManager::eSightTypeCurrentDirection,true,true));
+	object().CObjectHandler::set_goal	(eObjectActionIdle,object().best_weapon());
+	object().sound().play				(eStalkerSoundInjuring);
+	object().brain().affect_cover		(false);
+
+	m_storage->set_property				(eWorldPropertyInCover,			false);
+	m_storage->set_property				(eWorldPropertyLookedOut,		false);
+	m_storage->set_property				(eWorldPropertyPositionHolded,	false);
+	m_storage->set_property				(eWorldPropertyEnemyDetoured,	false);
+	m_storage->set_property				(eWorldPropertyStartedToKneel,	true);
+
+	object().animation().remove_bone_callbacks	();
+	bind_global_selector				();
+	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionStunned::update_animation));
+}
+
+void CStalkerCombatActionStunned::finalize		()
+{
+	inherited::finalize					();
+
+	m_storage->set_property				(eWorldPropertyStartedToKneel,false);
+	unbind_global_selector				();
+}
+
+void CStalkerCombatActionStunned::execute		()
+{
+	inherited::execute					();
+
+	// his model has no such animation, or a scene plays its own
+	if (!object().stunned() && (!motion() || (object().awareness() >= 1.f)))
+		m_storage->set_property			(eWorldPropertyStartedToKneel,false);
+}
+
+MotionID CStalkerCombatActionStunned::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+	return								(motion());
+}
+
+MotionID CStalkerCombatActionStunned::motion		() const
+{
+	static LPCSTR const					names[] = { "idle_0_to_psy_%d_idle_0", "psy_%d_idle_%d", "psy_%d_idle_0_to_idle_0" };
+
+	string64							name;
+	sprintf_s							(name,names[m_state],m_slot,m_sway);
+	return								(smart_cast<IKinematicsAnimated*>(object().Visual())->ID_Cycle_Safe(name));
+}
+
+void CStalkerCombatActionStunned::update_animation	(CBlend *blend)
+{
+	if (!blend || (blend->motionID != motion()))
+		return;
+
+	// every part of the body has a blend of its own
+	struct tune : public IterateBlendsCallback {
+		MotionID						m_motion;
+		float							m_speed;
+		float							m_start_time;
+
+		virtual void operator()			(CBlend &blend)
+		{
+			if (blend.motionID != m_motion)
+				return;
+
+			blend.speed					= m_speed;
+			blend.timeCurrent			= _max(blend.timeCurrent,m_start_time);
+		}
+	}									tune;
+	tune.m_motion						= blend->motionID;
+	tune.m_speed						= m_state == eStateRise ? s_rise_speed : 1.f;
+	tune.m_start_time					= m_state == eStateFall ? m_fall_start_time : (m_state == eStateRise ? s_rise_start_time : 0.f);
+	smart_cast<IKinematicsAnimated*>(object().Visual())->LL_IterateBlends(tune);
+
+	if (m_state == eStateRise) {
+		if (blend->timeCurrent >= s_rise_finish_time)
+			m_storage->set_property		(eWorldPropertyStartedToKneel,false);
+		return;
+	}
+
+	if ((m_state == eStateFall) && (blend->timeCurrent < s_fall_finish_time))
+		return;
+
+	m_state								= object().stunned() ? eStateSway : eStateRise;
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionSmartCover
 //////////////////////////////////////////////////////////////////////////
 
@@ -1896,19 +2097,25 @@ static const u32	s_step_time							= 1500;		// something has stopped him
 static const float	s_step_speed						= 1.6f;
 static const float	s_step_precision					= .05f;
 static const u32	s_seen_time							= 700;		// he has not hidden at once
+static const float	s_open_side_distance				= 8.f;		// he does not wait when the one who sees him is so near
 static const u32	s_stand_up_time						= 500;		// without attack_in, attack_idle is mixed in that long
-static const float	s_detour_probability				= .35f;		// of the most experienced, every time when he could lean out
 
+static const float	s_suppress_idle_factor				= .3f;		// a machine gunner makes short pauses
+static const float	s_suppress_fire_factor				= 3.f;		// and long bursts
+static const u32	s_sniper_wait_time					= 4000;
+
+// a machine gun fires till the belt is nearly empty
 static bool need_reload								(const CWeapon &weapon)
 {
-	return								(weapon.GetAmmoElapsed() <= weapon.GetAmmoMagSize()/3);
+	return								(weapon.GetAmmoElapsed() <= weapon.GetAmmoMagSize()/(weapon.ef_weapon_type() == 10 ? 10 : 3));
 }
 
 CStalkerCombatActionSmartCover::CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited							(object,action_name),
 	m_state								(eStateEnter),
 	m_state_start_time					(0),
-	m_state_end_time					(0)
+	m_state_end_time					(0),
+	m_last_shot_count					(0)
 {
 }
 
@@ -1929,8 +2136,13 @@ void CStalkerCombatActionSmartCover::finalize		()
 	inherited::finalize					();
 
 	unbind_global_selector				();
-	if (object().g_Alive())
-		object().movement().set_nearest_accessible_position	();
+	if (!object().g_Alive())
+		return;
+
+	object().movement().set_nearest_accessible_position	();
+	// he gives the place up, or he would go into it again as soon as the enemy makes a step back
+	if (object().enemy_near())
+		object().best_cover_invalidate	();
 }
 
 void CStalkerCombatActionSmartCover::execute		()
@@ -1958,10 +2170,12 @@ void CStalkerCombatActionSmartCover::execute		()
 
 	// a wall that does not hide him is no cover, he must not stay with his back to the enemy or let him come close;
 	// and it is no use to lean out when the enemy has moved behind the edge of the same wall, or a friend is before the barrel
-	bool const							seen = ((m_state == eStateEnter) || (m_state == eStateIdle)) && (Device.dwTimeGlobal > m_state_start_time + s_seen_time) && enemy_see_me();
+	bool const							open_side = object().Position().distance_to_sqr(enemy->Position()) < _sqr(s_open_side_distance);
+	bool const							seen = ((m_state == eStateEnter) || (m_state == eStateIdle)) && (open_side || (Device.dwTimeGlobal > m_state_start_time + s_seen_time)) && enemy_see_me();
 	bool const							near_enemy = object().memory().visual().visible_now(enemy) && (object().Position().distance_to_sqr(enemy->Position()) < _sqr(MIN_SUITABLE_ENEMY_DISTANCE));
 	bool const							blocked = (m_state == eStateFire) && object().fire_blocked();
-	if (seen || near_enemy || blocked || ((m_state == eStateIdle) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object()))) {
+	bool const							known = (m_state == eStateIdle) && object().should_change_place();
+	if (seen || near_enemy || blocked || known || ((m_state == eStateIdle) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object()))) {
 		object().best_cover_invalidate	();
 		return;
 	}
@@ -1973,13 +2187,13 @@ void CStalkerCombatActionSmartCover::execute		()
 
 	CWeapon								*weapon = smart_cast<CWeapon*>(object().best_weapon());
 	// he fires where the enemy has hidden too, it keeps him there
-	if ((m_state == eStateFire) && fire_make_sense()) {
+	if ((m_state == eStateFire) && fire_make_sense() && object().good_shot(m_state_start_time)) {
 		CAgentMemberManager				&member = object().agent_manager().member();
 		if (member.cover_detouring() && member.can_cry_noninfo_phrase())
 			object().sound().play		(eStalkerSoundNeedBackup,0,0,10000,10000);
 		fire							();
 	}
-	else if ((m_state == eStateIdle) && weapon && need_reload(*weapon))
+	else if ((m_state == eStateIdle) && weapon && need_reload(*weapon) && (!weapon->GetAmmoElapsed() || object().agent_manager().plan().can_reload(&object())))
 		aim_ready_force_full			();
 	else
 		aim_ready						();
@@ -1992,10 +2206,16 @@ void CStalkerCombatActionSmartCover::execute		()
 		return;
 
 	u32									last_time_seen = object().memory().visual().visible_object_time_last_seen(enemy);
-	if (last_time_seen == u32(-1))
+	bool const							waits = object().waits_for_enemy();
+	if ((last_time_seen == u32(-1)) || (waits && (last_time_seen < start_level_time())))
 		last_time_seen					= start_level_time();
 	if ((m_state != eStateDetour) && (Device.dwTimeGlobal < last_time_seen + s_wait_enemy_in_smart_cover_time))
 		return;
+
+	if (waits) {
+		object().best_cover_invalidate	();
+		return;
+	}
 
 	// he goes round the enemy, or nobody comes and it is time to go and look for him
 	m_storage->set_property				(eWorldPropertyLookedOut,		true);
@@ -2109,14 +2329,19 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 	if (m_loophole.m_description->has_step())
 		object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionSmartCover::move));
 
+	bool const							suppresses = object().agent_manager().plan().suppresses(&object());
 	switch (state) {
 		case eStateIdle : {
 			// he has just come, the enemy is still there
-			m_state_end_time			+= iFloor(object().rank_delay()*(entered ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
+			m_state_end_time			+= iFloor(object().rank_delay()*(suppresses ? s_suppress_idle_factor : 1.f)*(entered ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
 			break;
 		}
 		case eStateFire : {
-			m_state_end_time			+= ::Random.randI(2500,6000);
+			m_state_end_time			+= iFloor((suppresses ? s_suppress_fire_factor : 1.f)*float(::Random.randI(2500,6000)));
+			// a sniper waits for a good shot, he seldom makes another one before he hides
+			if (object().sniper())
+				m_state_end_time		+= s_sniper_wait_time;
+			m_last_shot_count			= object().shot_count() + (::Random.randI(5) ? 1 : 2);
 			break;
 		}
 	}
@@ -2221,8 +2446,9 @@ void CStalkerCombatActionSmartCover::update_state	()
 	bool const							time_is_out = Device.dwTimeGlobal > m_state_end_time;
 
 	if (m_state == eStateFire) {
-		bool const						frightened = (last_hit_time > m_state_start_time) || (object().last_member_death_time() > m_state_start_time);
-		if (!enemy || time_is_out || frightened || !weapon || !weapon->GetAmmoElapsed()) {
+		bool const						frightened = object().suppressed() || (last_hit_time > m_state_start_time) || (object().last_member_death_time() > m_state_start_time);
+		bool const						has_fired = object().sniper() && (object().shot_count() >= m_last_shot_count);
+		if (!enemy || time_is_out || frightened || has_fired || !weapon || !weapon->GetAmmoElapsed()) {
 			play_hide_sound				();
 			set_state					(eStateFire2Idle);
 		}
@@ -2230,28 +2456,27 @@ void CStalkerCombatActionSmartCover::update_state	()
 	}
 
 	// nobody hides for long while a comrade goes round the enemy
-	CAgentMemberManager					&member = object().agent_manager().member();
-	if ((m_state != eStateIdle) || !enemy || (!time_is_out && !member.cover_detouring()))
+	CAgentPlanManager const				&plan = object().agent_manager().plan();
+	if ((m_state != eStateIdle) || !enemy || (!time_is_out && !plan.need_covering_fire()))
 		return;
 
 	if (!weapon || (weapon->GetState() == CWeapon::eReload) || need_reload(*weapon))
 		return;
 
-	if (hides_after_hit(object()))
+	if (hides_after_hit(object()) || object().suppressed())
 		return;
 
 	u32 const							last_member_death_time = object().last_member_death_time();
 	if (last_member_death_time && (Device.dwTimeGlobal < last_member_death_time + iFloor(object().rank_delay()*s_hide_after_member_death_time)))
 		return;
 
-	if ((member.combat_members().size() > 1) && member.can_detour() && object().ready_to_detour() && !object().memory().visual().visible_now(enemy))
-		if (::Random.randF() < s_detour_probability*object().rank_cover()) {
-			set_state					(eStateDetour);
-			return;
-		}
+	if ((plan.current_plan() != CAgentPlanManager::ePlanNone) && plan.can_detour(&object()) && object().ready_to_detour() && !object().memory().visual().visible_now(enemy)) {
+		set_state						(eStateDetour);
+		return;
+	}
 
-	// enough of them fire at this enemy, he waits for his turn
-	if (!member.can_look_out(enemy)) {
+	// enough of them fire at this enemy, he waits for his turn, but not a machine gunner
+	if (!plan.suppresses(&object()) && !object().agent_manager().member().can_look_out(enemy)) {
 		set_state						(eStateIdle);
 		return;
 	}

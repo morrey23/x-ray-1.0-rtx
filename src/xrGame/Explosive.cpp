@@ -38,6 +38,9 @@
 #include "../Include/xrRender/Kinematics.h"
 
 #define EFFECTOR_RADIUS 30.f
+const float	STUN_RADIUS_FACTOR=2.f;		// of the blast radius
+const float	STUN_WALL_FACTOR=.4f;		// what comes to him round a wall
+const float	MIN_STUN_POWER=.15f;
 const u16	TEST_RAYS_PER_OBJECT=5;
 const u16	BLASTED_OBJ_PROCESSED_PER_FRAME=3;
 const float	exp_dist_extinction_factor=3.f;//(>1.f, 1.f -means no dist change of exp effect)	on the dist of m_fBlastRadius exp. wave effect in exp_dist_extinction_factor times less than maximum
@@ -46,6 +49,7 @@ CExplosive::CExplosive(void)
 {
 	m_fBlastHit				= 50.f;
 	m_fBlastRadius			= 10.f;
+	m_fStunRadius			= 0.f;
 	m_iFragsNum				= 20;
 	m_fFragsRadius			= 30.f;
 	m_fFragHit				= 50;
@@ -100,6 +104,7 @@ void CExplosive::Load(CInifile *ini, LPCSTR section)
 	m_fBlastHit = ini->r_float(section, "blast");
 	m_fBlastRadius = ini->r_float(section, "blast_r");
 	m_fBlastHitImpulse = ini->r_float(section, "blast_impulse");
+	m_fStunRadius = READ_IF_EXISTS(ini, r_float, section, "stun_r", fis_zero(m_fBlastHit) ? 0.f : STUN_RADIUS_FACTOR*m_fBlastRadius);
 
 	m_iFragsNum = ini->r_s32(section, "frags");
 	m_fFragsRadius = ini->r_float(section, "frags_r");
@@ -436,6 +441,38 @@ STOP_PROFILE
 		float max_dist		= EFFECTOR_RADIUS;
 		if (dist_to_actor < max_dist)
 			AddEffector	(pActor, effExplodeHit, effector.effect_sect_name, (max_dist - dist_to_actor) / max_dist );
+	}
+
+	StunNearest();
+}
+
+// deafens and blinds those who are near, whether it harms them or not
+void CExplosive::StunNearest()
+{
+	if (fis_zero(m_fStunRadius))
+		return;
+
+	Fvector const source = Fvector().set(m_vExplodePos.x, m_vExplodePos.y + .3f, m_vExplodePos.z);	// it lies on the ground
+	xr_vector<ISpatial*> nearest;
+	g_SpatialSpace->q_sphere(nearest, 0, STYPE_REACTTOSOUND, source, m_fStunRadius);
+	for (ISpatial *spatial : nearest) {
+		CEntityAlive *entity = smart_cast<CEntityAlive*>(spatial->dcast_CObject());
+		if (!entity || !entity->g_Alive())
+			continue;
+
+		Fvector center;
+		entity->Center(center);
+		Fvector direction = Fvector().sub(center, source);
+		float const distance = direction.magnitude();
+		float power = 1.f - distance/m_fStunRadius;
+		if (distance > EPS_L) {
+			direction.div(distance);
+			if (Level().ObjectSpace.RayTest(source, direction, distance, collide::rqtStatic, NULL, NULL))
+				power *= STUN_WALL_FACTOR;
+		}
+
+		if (power >= MIN_STUN_POWER)
+			entity->stun(power, m_vExplodePos);
 	}
 }
 

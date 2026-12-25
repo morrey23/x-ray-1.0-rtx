@@ -405,6 +405,7 @@ void CCharacterPhysicsSupport::in_shedule_Update( u32 DT )
 BOOL  b_death_anim_velocity = TRUE;
 const float cmp_angle = M_PI/10.f;
 const float cmp_ldisp = 0.1f;
+const float min_motion_height = 0.7f;//of the pelvis, all the death motions begin with a standing man
 IC bool cmp( const Fmatrix &f0, const Fmatrix &f1 )
 {
 	Fmatrix if0; if0.invert( f0 );
@@ -461,10 +462,12 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 
 //	if(Type() == etStalker && xr_strcmp(dbg_stalker_death_anim, "none") != 0)
 	float hit_angle = 0;
-	MotionID m = m_death_anims.motion( m_EntityAlife, H, hit_angle );
+	const rnd_motion& motions = m_death_anims.motions( m_EntityAlife, H, hit_angle );
+	MotionID m = motions.motion();
 
 	CAI_Stalker* const	holder = m_EntityAlife.cast_stalker();
-	if (holder && (holder->wounded() || in_jump/* || holder->movement().current_params().cover())*/ ))
+	IKinematics* const	K = m_EntityAlife.Visual( )->dcast_PKinematics( );
+	if (holder && (holder->wounded() || in_jump || K->LL_GetTransform( K->LL_GetBoneRoot() ).c.y < min_motion_height/* || holder->movement().current_params().cover())*/ ))
 		m		= MotionID();
 	Msg("PROBE_DEATH %s kill: wounded %d motion %d hit type %d by %s", *m_EntityAlife.cName(), holder && holder->wounded(), m.valid(), H.type(), H.who ? *H.who->cName() : "-"); // PROBE
 
@@ -475,7 +478,7 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 			m_interactive_motion = xr_new<imotion_velocity>( );
 		else
 			m_interactive_motion = xr_new<imotion_position>( );
-		m_interactive_motion->setup( m ,m_pPhysicsShell, hit_angle );
+		m_interactive_motion->setup( m ,m_pPhysicsShell, hit_angle, &motions );
 	} else 
 		DestroyIKController( );
 	//KA->SetUpdateTracksCalback( 0 );

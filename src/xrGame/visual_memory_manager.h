@@ -65,17 +65,18 @@ protected:
 	bool	should_ignore_object(CObject const* object) const;
 	void	add_visible_object(const CVisibleObject visible_object);
 	float	object_visible_distance(const CGameObject *game_object, float &object_distance) const;
-	float	get_visible_value(float distance, float object_distance, float time_delta, float object_velocity, float luminocity, float crouch_factor) const;
+	float	get_visible_value(float distance, float object_distance, float time_delta, float object_velocity, float visibility_factor) const;
 	float	get_object_velocity(const CGameObject *game_object, const CNotYetVisibleObject &not_yet_visible_object) const;
 	float	get_crouch_factor(const CGameObject *game_object) const;
 	float	object_luminocity(const CGameObject *game_object) const;
-	float	object_transparency(const CGameObject *game_object) const;
-	bool	has_muzzle_flash(const CGameObject *game_object) const;
+	float	get_leaves_factor(const CGameObject *game_object) const;
+	float	get_smoke_factor(const CGameObject *game_object) const;
+	float	get_visibility_factor(const CGameObject *game_object, float &distance) const;
 	u32		get_prev_time(const CGameObject *game_object) const;
 
 public:
 	u32		visible_object_time_last_seen(const CObject *object) const;
-	// how well he is seen, 1 is best : the light on him and the smoke before him
+	// how well one can make out what is there, 1 is best : the light on him and the smoke before him
 	float	object_visibility(const CGameObject *game_object) const;
 
 protected:

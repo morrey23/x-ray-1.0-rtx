@@ -75,6 +75,7 @@ static		void				GetRaySourcePos			(CExplosive	*exp_obj,const Fvector &expl_centr
 
 			void				ExplodeWaveProcessObject(collide::rq_results& storage,CPhysicsShellHolder*sh);
 			void				ExplodeWaveProcess		();
+			void				StunNearest				();
 static		float				TestPassEffect			(const	Fvector	&source_p,	const	Fvector	&dir,float range,float ef_radius,collide::rq_results& storage, CObject* blasted_obj);
 			void				LightCreate				();
 			void				LightDestroy			();
@@ -93,6 +94,7 @@ protected:
 	float 						m_fBlastHit;
 	float 						m_fBlastHitImpulse;
 	float 						m_fBlastRadius;
+	float						m_fStunRadius;
 	
 	//параметры и количество осколков
 	float 						m_fFragsRadius; 

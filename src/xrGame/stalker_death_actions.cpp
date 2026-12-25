@@ -23,6 +23,10 @@
 
 using namespace StalkerDecisionSpace;
 
+// a clutched trigger lets go in a second or two, a magazine may be longer than that
+static int const MIN_DEAD_QUEUE_SIZE = 8;
+static int const MAX_DEAD_QUEUE_SIZE = 20;
+
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionDead
 //////////////////////////////////////////////////////////////////////////
@@ -74,7 +78,8 @@ void CStalkerActionDead::initialize		()
 		if (item) {
 			CWeaponMagazined*			weapon = smart_cast<CWeaponMagazined*>(item);
 			VERIFY(weapon);
-			weapon->SetQueueSize(weapon->GetAmmoElapsed());
+			int const					fired = weapon->GetState() == CWeapon::eFire ? weapon->ShotsFired() : 0;
+			weapon->SetQueueSize(fired + ::Random.randI(MIN_DEAD_QUEUE_SIZE, MAX_DEAD_QUEUE_SIZE + 1));
 		}
 	}
 

@@ -294,12 +294,12 @@ float CVisualMemoryManager::object_visible_distance(const CGameObject *game_obje
 	return								(distance);
 }
 
-// for a moment he shines with his shot
-bool CVisualMemoryManager::has_muzzle_flash(const CGameObject *game_object) const
+// a shot gives him away for a moment, but not with a silencer
+static bool has_just_fired(const CGameObject *game_object, u32 visible_time)
 {
 	CInventoryOwner const* const	owner = smart_cast<CInventoryOwner const*>(game_object);
 	CWeapon const* const			weapon = owner ? smart_cast<CWeapon*>(owner->inventory().ActiveItem()) : 0;
-	return							(weapon && !weapon->IsSilencerAttached() && (Device.fTimeGlobal < weapon->m_fPredBulletTime + float(current_state().m_shot_visible_time) / 1000.f));
+	return						(weapon && !weapon->IsSilencerAttached() && (Device.fTimeGlobal < weapon->m_fPredBulletTime + float(visible_time) / 1000.f));
 }
 
 float CVisualMemoryManager::object_luminocity(const CGameObject *game_object) const
@@ -311,7 +311,7 @@ float CVisualMemoryManager::object_luminocity(const CGameObject *game_object) co
 
 	float		luminocity = const_cast<CGameObject*>(game_object)->ROS()->get_luminocity();
 
-	// his torch shines too
+	// he shines himself: with his torch, and for a moment with his shot
 	if (CInventoryOwner const* const owner = smart_cast<CInventoryOwner const*>(game_object)) {
 		for (CAttachableItem *item : owner->attached_objects()) {
 			CTorch const* const		torch = smart_cast<CTorch*>(item);
@@ -319,8 +319,7 @@ float CVisualMemoryManager::object_luminocity(const CGameObject *game_object) co
 				luminocity = _max(luminocity, state.m_torch_luminocity);
 		}
 	}
-
-	if (has_muzzle_flash(game_object))
+	if (has_just_fired(game_object, state.m_shot_visible_time))
 		luminocity = state.m_full_luminocity;
 
 	luminocity /= state.m_full_luminocity;
@@ -329,26 +328,9 @@ float CVisualMemoryManager::object_luminocity(const CGameObject *game_object) co
 	return		(exp(power));
 }
 
-// How much of the sight gets to him through the smoke. A flash shines through it, and a beast smells.
-float CVisualMemoryManager::object_transparency(const CGameObject *game_object) const
-{
-	Fvector						eye_position, object_position;
-	if (m_object)
-		eye_position = m_object->eye_matrix.c;
-	else {
-		Fvector					direction, normal;
-		float					fov, aspect, _near, _far;
-		m_client->camera(eye_position, direction, normal, fov, aspect, _near, _far);
-	}
-	game_object->Center(object_position);
-	const float					clear = g_pGamePersistent->Environment().eff_Wind->GetClear(eye_position, object_position);
-	const bool					is_beast = m_object && !m_stalker;
-	return						(is_beast || has_muzzle_flash(game_object) ? _sqrt(clear) : clear);
-}
-
 float CVisualMemoryManager::object_visibility(const CGameObject *game_object) const
 {
-	return						(object_luminocity(game_object)*object_transparency(game_object));
+	return		(object_luminocity(game_object)*get_smoke_factor(game_object));
 }
 
 float CVisualMemoryManager::get_object_velocity(const CGameObject *game_object, const CNotYetVisibleObject &not_yet_visible_object) const
@@ -375,7 +357,59 @@ float CVisualMemoryManager::get_crouch_factor(const CGameObject *game_object) co
 	return					((entity && entity->g_State(state) && state.bCrouch) ? current_state().m_crouch_factor : 1.f);
 }
 
-float CVisualMemoryManager::get_visible_value(float distance, float object_distance, float time_delta, float object_velocity, float luminocity, float crouch_factor) const
+// the one who is seen through leaves is noticed later, the less of the sight comes through them, the later
+float CVisualMemoryManager::get_leaves_factor(const CGameObject *game_object) const
+{
+	static const float					min_factor = .1f;
+
+	if (has_just_fired(game_object, current_state().m_shot_visible_time))
+		return							(1.f);
+
+	Feel::Vision const					&vision = m_object ? static_cast<Feel::Vision const&>(*m_object) : *m_client;
+	float const							threshold = current_state().m_transparency_threshold;
+	for (Feel::Vision::feel_visible_Item const &item : vision.feel_visible)
+		if ((item.O == game_object) && item.Cache.result && (threshold < 1.f))
+			return						(clampr((item.Cache_vis - threshold) / (1.f - threshold), min_factor, 1.f));
+
+	return								(1.f);
+}
+
+// how much of the sight gets to him through the smoke. A shot shines through it, and a beast smells
+float CVisualMemoryManager::get_smoke_factor(const CGameObject *game_object) const
+{
+	Fvector								eye_position, object_position;
+	if (m_object)
+		eye_position = m_object->eye_matrix.c;
+	else {
+		Fvector							direction, normal;
+		float							fov, aspect, _near, _far;
+		m_client->camera(eye_position, direction, normal, fov, aspect, _near, _far);
+	}
+	game_object->Center(object_position);
+	float const							clear = g_pGamePersistent->Environment().eff_Wind->GetClear(eye_position, object_position);
+	bool const							is_beast = m_object && !m_stalker;
+	return								(is_beast || has_just_fired(game_object, current_state().m_shot_visible_time) ? _sqrt(clear) : clear);
+}
+
+// all that hides him : it takes its part of the distance at which he is seen, and tells how much slower he is noticed there
+float CVisualMemoryManager::get_visibility_factor(const CGameObject *game_object, float &distance) const
+{
+	CVisionParameters const				&state = current_state();
+	float const							luminocity = object_luminocity(game_object);
+	float const							leaves = get_leaves_factor(game_object);
+	float const							smoke = get_smoke_factor(game_object);
+
+	distance *= state.m_dark_view_distance + (1.f - state.m_dark_view_distance)*luminocity;
+	distance *= state.m_leaves_view_distance + (1.f - state.m_leaves_view_distance)*leaves;
+	distance *= smoke;
+	// after a stun he sees first what is near, the shorter distance alone makes him slower
+	if (m_object)
+		distance *= m_object->awareness();
+
+	return								(luminocity*leaves*smoke*get_crouch_factor(game_object));
+}
+
+float CVisualMemoryManager::get_visible_value(float distance, float object_distance, float time_delta, float object_velocity, float visibility_factor) const
 {
 	float								always_visible_distance = current_state().m_always_visible_distance;
 
@@ -385,8 +419,7 @@ float CVisualMemoryManager::get_visible_value(float distance, float object_dista
 	return								(
 		time_delta /
 		current_state().m_time_quant *
-		luminocity *
-		crouch_factor *
+		visibility_factor *
 		(1.f + current_state().m_velocity_factor*object_velocity) *
 		(distance - object_distance) /
 		(distance - always_visible_distance) *
@@ -434,15 +467,16 @@ bool CVisualMemoryManager::visible(const CGameObject *game_object, float time_de
 	if (game_object->getDestroy())
 		return					(false);
 
+	if (m_object && m_object->stunned())
+		return					(false);
+
 #ifndef USE_STALKER_VISION_FOR_MONSTERS
 	if (!m_stalker && !m_client)
 		return					(true);
 #endif
 
 	float						object_distance, distance = object_visible_distance(game_object, object_distance);
-	const float					luminocity = object_luminocity(game_object), dark = current_state().m_dark_view_distance;
-	const float					transparency = object_transparency(game_object);
-	distance					*= (dark + (1.f - dark)*luminocity)*transparency;
+	const float					visibility_factor = get_visibility_factor(game_object, distance);
 
 	CNotYetVisibleObject		*object = not_yet_visible_object(game_object);
 
@@ -462,7 +496,7 @@ bool CVisualMemoryManager::visible(const CGameObject *game_object, float time_de
 		CNotYetVisibleObject		new_object;
 		new_object.m_object = game_object;
 		new_object.m_prev_time = 0;
-		new_object.m_value = get_visible_value(distance, object_distance, time_delta, get_object_velocity(game_object, new_object), luminocity*transparency, get_crouch_factor(game_object));
+		new_object.m_value = get_visible_value(distance, object_distance, time_delta, get_object_velocity(game_object, new_object), visibility_factor);
 		clamp(new_object.m_value, 0.f, current_state().m_visibility_threshold + EPS_L);
 		new_object.m_update_time = Device.dwTimeGlobal;
 		new_object.m_prev_time = get_prev_time(game_object);
@@ -471,7 +505,7 @@ bool CVisualMemoryManager::visible(const CGameObject *game_object, float time_de
 	}
 
 	object->m_update_time = Device.dwTimeGlobal;
-	object->m_value += get_visible_value(distance, object_distance, time_delta, get_object_velocity(game_object, *object), luminocity*transparency, get_crouch_factor(game_object));
+	object->m_value += get_visible_value(distance, object_distance, time_delta, get_object_velocity(game_object, *object), visibility_factor);
 	clamp(object->m_value, 0.f, current_state().m_visibility_threshold + EPS_L);
 	object->m_prev_time = get_prev_time(game_object);
 
@@ -717,7 +751,7 @@ void CVisualMemoryManager::update(float time_delta)
 			xr_vector<CVisibleObject>::iterator	I = m_objects->begin();
 			xr_vector<CVisibleObject>::iterator	E = m_objects->end();
 			for (; I != E; ++I)
-				if ((*I).m_level_time + current_state().m_still_visible_time < Device.dwTimeGlobal)
+				if (((*I).m_level_time + current_state().m_still_visible_time < Device.dwTimeGlobal) || (m_object && m_object->stunned()))
 					(*I).visible(mask, false);
 		}
 		STOP_PROFILE

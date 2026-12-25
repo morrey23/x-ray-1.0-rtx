@@ -14,6 +14,7 @@
 #include "agent_location_manager.h"
 #include "agent_member_manager.h"
 #include "agent_memory_manager.h"
+#include "agent_plan_manager.h"
 #include "agent_manager_planner.h"
 #include "profiler.h"
 
@@ -52,6 +53,7 @@ void CAgentManager::init_components		()
 	m_location					= xr_new<CAgentLocationManager>	(this);
 	m_member					= xr_new<CAgentMemberManager>	(this);
 	m_memory					= xr_new<CAgentMemoryManager>	(this);
+	m_plan						= xr_new<CAgentPlanManager>		(this);
 	m_brain						= xr_new<CAgentManagerPlanner>	();
 	brain().setup				(this);
 }
@@ -71,6 +73,7 @@ void CAgentManager::remove_components	()
 	xr_delete					(m_location);
 	xr_delete					(m_member);
 	xr_delete					(m_memory);
+	xr_delete					(m_plan);
 	xr_delete					(m_brain);
 }
 
@@ -82,6 +85,7 @@ void CAgentManager::remove_links		(CObject *object)
 	location().remove_links		(object);
 	member().remove_links		(object);
 	memory().remove_links		(object);
+	plan().remove_links			(object);
 	brain().remove_links		(object);
 }
 

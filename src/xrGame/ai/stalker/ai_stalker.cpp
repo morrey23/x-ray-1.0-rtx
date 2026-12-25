@@ -154,6 +154,7 @@ void CAI_Stalker::reinit()
 	m_can_kill_enemy = false;
 	m_can_kill_member = false;
 	m_can_kill_member_time = 0;
+	m_shot_count = 0;
 	m_pick_distance = 0.f;
 	m_pick_frame_id = 0;
 
@@ -161,9 +162,13 @@ void CAI_Stalker::reinit()
 
 	m_best_cover = 0;
 	m_best_cover_actual = false;
+	m_left_cover_position.set(0.f, 0.f, 0.f);
+	m_left_cover_time = 0;
 	m_best_cover_value = flt_max;
 	m_best_loophole_cover = 0;
 	m_last_jump_time = 0;
+	m_suppression = 0.f;
+	m_suppression_time = 0;
 
 	m_throw_actual = false;
 	m_computed_object_position = Fvector().set(flt_max, flt_max, flt_max);
@@ -535,6 +540,10 @@ void CAI_Stalker::Load(LPCSTR section)
 	m_melee_interval = READ_IF_EXISTS(pSettings, r_u32, section, "melee_interval", 2000);
 	m_melee_hit_power = READ_IF_EXISTS(pSettings, r_float, section, "melee_hit_power", .2f);
 	m_melee_shove_impulse = READ_IF_EXISTS(pSettings, r_float, section, "melee_shove_impulse", 250.f);
+	m_melee_stun_power = READ_IF_EXISTS(pSettings, r_float, section, "melee_stun_power", .25f);
+
+	m_stun_kneel_time = READ_IF_EXISTS(pSettings, r_u32, section, "stun_kneel_time", 2000);
+	m_stun_armor_factor = READ_IF_EXISTS(pSettings, r_float, section, "stun_armor_factor", .6f);
 }
 
 BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
@@ -645,6 +654,9 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float expirienced_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_experienced_k", 0.f);
 	static LPCSTR fearless_communities = READ_IF_EXISTS(pSettings, r_string, "ranks_properties", "fearless_communities", "");
 
+	static float novice_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_novice_k", 1.f);
+	static float expirienced_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_experienced_k", 1.f);
+
 	// a master begins at 900, see the rating in game_relations.ltx; the original game took everybody over 100 for the best
 	float rank_k = float(Rank()) / 900.f;
 	clamp(rank_k, 0.f, 1.f);
@@ -665,6 +677,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankDelay = personal(novice_rank_delay, expirienced_rank_delay);
 	m_fRankCover = personal(novice_rank_cover, expirienced_rank_cover);
 	m_fRankPanic = personal(novice_rank_panic, expirienced_rank_panic);
+	m_fRankSuppression = personal(novice_rank_suppression, expirienced_rank_suppression);
 
 	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
 	if (SpecificCharacter().panic_threshold() >= 0.f) {
@@ -673,6 +686,8 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	}
 	if ((story_id() != INVALID_STORY_ID) || strstr(fearless_communities, *CharacterInfo().Community().id()))
 		m_fRankPanic = 0.f;
+	if (pSettings->section_exist("communities_suppression"))
+		m_fRankSuppression *= READ_IF_EXISTS(pSettings, r_float, "communities_suppression", *CharacterInfo().Community().id(), 1.f);
 
 	sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
 
@@ -985,6 +1000,21 @@ CPHDestroyable*		CAI_Stalker::ph_destroyable()
 #include "../../enemy_manager.h"
 #include "../../ai_object_location_impl.h"
 
+// who goes with his back to an enemy near by that sees him, once for every time that is longer than half a second // PROBE
+static void PROBE_back(CAI_Stalker &man) { // PROBE
+	static xr_map<u16,u32> since; u32 &start = since[man.ID()]; const CEntityAlive *enemy = 0; // PROBE
+	for (u32 i = 0, n = Level().Objects.o_count(); (i < n) && !enemy && man.g_Alive() && (man.movement().speed() > .3f); ++i) { // PROBE
+		CObject *object = Level().Objects.o_get_by_iterator(i); if (object->Position().distance_to_sqr(man.Position()) > _sqr(12.f)) continue; const CEntityAlive *other = smart_cast<const CEntityAlive*>(object); // PROBE
+		if (!other || (other == &man) || !other->g_Alive() || !man.is_relation_enemy(other) || !other->visual_memory() || !other->visual_memory()->visible_now(&man)) continue; // PROBE
+		float yaw, pitch; Fvector().sub(other->Position(),man.Position()).getHP(yaw,pitch); if (angle_difference(-yaw,man.movement().m_body.current.yaw) > 2.f*PI/3.f) enemy = other; } // PROBE
+	if (!enemy || (start == u32(-1))) { if (!enemy) start = 0; return; } // PROBE
+	if (!start) start = Device.dwTimeGlobal; if (Device.dwTimeGlobal < start + 500) return; // PROBE
+	start = u32(-1); LPCSTR action = "-"; // PROBE
+	if (man.brain().initialized()) { CScriptActionBase *current = &man.brain().current_action(); while (CScriptActionPlannerAction *planner = smart_cast<CScriptActionPlannerAction*>(current)) { if (!planner->initialized()) break; current = &planner->current_action(); } action = typeid(*current).name(); } // PROBE
+	const CWeapon *weapon = smart_cast<const CWeapon*>(man.best_weapon()); const xr_vector<const CEntityAlive*> &known = man.memory().enemy().objects(); // PROBE
+	Msg("PROBE_BACK %d rank %d %s enemy %d at %.1f m selected %d known %d seen %d ammo %d state %d mental %d run %d speed %.1f",man.ID(),man.Rank(),action,enemy->ID(),enemy->Position().distance_to(man.Position()),man.memory().enemy().selected() == enemy,std::find(known.begin(),known.end(),enemy) != known.end(),man.memory().visual().visible_now(enemy),weapon ? weapon->GetAmmoElapsed() : -1,weapon ? int(weapon->GetState()) : -1,int(man.movement().mental_state()),man.movement().movement_type() == eMovementTypeRun,man.movement().speed()); // PROBE
+} // PROBE
+
 void CAI_Stalker::shedule_Update(u32 DT)
 {
 	START_PROFILE("stalker")
@@ -1056,6 +1086,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 				if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
 #endif
 					Think();
+			PROBE_back(*this); // PROBE
 			m_dwLastUpdateTime = Device.dwTimeGlobal;
 			Device.Statistic->AI_Think.End();
 			VERIFY(_valid(Position()));

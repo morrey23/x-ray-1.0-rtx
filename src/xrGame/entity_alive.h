@@ -109,16 +109,28 @@ protected:
 	static float				m_fStopBurnWoundSize;
 
 
-	virtual void				BloodyWallmarks			(float P, const Fvector &dir, s16 element, const Fvector& position_in_object_space);
+	virtual void				BloodyWallmarks			(const SHit& hit);
 	static  void				LoadBloodyWallmarks		(LPCSTR section);
 public:	
 	static  void				UnloadBloodyWallmarks	();
 
 	void						ClearBloodWounds		() {m_BloodWounds.clear();};
 protected:
-	virtual void				PlaceBloodWallmark		(const Fvector& dir, const Fvector& start_pos, 
+	// false : the blood has met nothing within trace_dist and flies on. level : the least cosine between dir and the way into the surface
+	virtual bool				PlaceBloodWallmark		(const Fvector& dir, const Fvector& start_pos, 
 														float trace_dist, float wallmark_size,
-														IWallMarkArray *pwallmarks_vector);
+														IWallMarkArray *pwallmarks_vector,
+														float level = -1.f, collide::rq_target target = collide::rqtBoth);
+	void						BloodySplash			(const SHit& hit, const Fvector& start_pos);
+	bool						SpendBlood				(const Fvector& pos);
+	float						GetBloodScale			() const;	// 1 for a man
+
+	// how much blood there is : 1 - as in the original game, 0 - as little as possible, above 1 the splashes come too
+	static float				m_fBloodAmount;
+	// so many rays with a mark and bursts of particles in a second, from one and from everybody together
+	static u32					m_dwBloodLimit;
+	static u32					m_dwBloodLimitAll;
+	u32							m_dwBloodTime;			// what he has spent is paid for until then
 
 	//информация о кровавых отметках на стенах, общая для всех CEntityAlive
 	static FactoryPtr<IWallMarkArray>	*m_pBloodMarksVector;
@@ -126,6 +138,25 @@ protected:
 	static float						m_fBloodMarkSizeMin;
 	static float						m_fBloodMarkDistance;
 	static float						m_fNominalHit;
+
+	// what a hit of m_fNominalHit throws around him for each unit of m_fBloodAmount above 1
+	struct SBloodSplash
+	{
+		float			marks;
+		float			bursts;		// of particles
+		float			angle;		// of the cone along the shot
+		LPCSTR			particles;
+
+		void			load		(LPCSTR section, LPCSTR line, LPCSTR particles_line);
+	};
+	enum EBloodSplash {eSplashBody, eSplashHead, eSplashBlast, eSplashCount};
+	static SBloodSplash					m_BloodSplashes[eSplashCount];
+	static FactoryPtr<IWallMarkArray>	*m_pBloodSplashVector;
+	static u32							m_dwBloodSplashMarksMax;	// of one hit
+	static u32							m_dwBloodSplashBurstsMax;
+	static float						m_fBloodSplashDistance;
+	static Fvector2						m_BloodSplashNear;			// a shot from nearer than x is stronger y times
+	static float						m_fMaxHit;					// a stronger one splashes no more than this
 
 	//текстурки капель крови
 	static FactoryPtr<IWallMarkArray>	*m_pBloodDropsVector;
@@ -142,6 +173,26 @@ protected:
 	//обновление ран, и рисование отметок от капающей крови
 	virtual void				StartBloodDrops			(CWound* pWound);
 	virtual void				UpdateBloodDrops		();
+	void						UpdateBloodTrail		();
+
+	// drops and smears on the way of a wounded one
+	static FactoryPtr<IWallMarkArray>	*m_pBloodSmearsVector;			// their strokes lie along x = z
+	static FactoryPtr<IWallMarkArray>	*m_pBloodSmearsAcrossVector;	// along x = -z
+	static float				m_fBloodSmearSize;
+	static float				m_fBloodSmearShare;		// of the marks of the way, for a wound of 1
+	static float				m_fBloodTrailStep;		// from mark to mark, for a wound of 1 and each unit of m_fBloodAmount above 1
+	Fvector						m_vBloodPos;			// where the last of them is, of the dead - where his wound lies
+
+	// under the wound of one who has died and lies still
+	void						StartBloodPool			();
+	void						UpdateBloodPool			();
+
+	static FactoryPtr<IWallMarkArray>	*m_pBloodPoolVector;
+	static float				m_fBloodPoolSizeMax;	// for one unit of m_fBloodAmount above 1
+	static float				m_fBloodPoolGrowTime;
+	u16							m_BloodPoolBone;		// of the wound, BI_NONE - nothing flows
+	float						m_fBloodPoolSize;
+	float						m_fBloodPoolTime;		// of its next step
 
 
 	//отношения между существами и персонажами в зоне
@@ -190,6 +241,16 @@ public:
 	IC		void				is_agresive					(bool const &value);
 	IC		bool const			&is_start_attack			() const;
 	IC		void				is_start_attack				(bool const &value);
+
+private:
+	u32							m_stun_time;				// of an explosion at his feet, in milliseconds
+	u32							m_stun_recovery_time;		// then he comes to himself
+	u32							m_stun_end_time;
+
+public:
+	virtual	void				stun						(float power, const Fvector &position);
+	IC		bool				stunned						(u32 time = 0) const;	// for so long at least
+	IC		float				awareness					() const;	// what he sees and hears : nothing while he is stunned, and more and more after it
 };
 
 #include "entity_alive_inline.h"

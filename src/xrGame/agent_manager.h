@@ -14,6 +14,7 @@ class CAgentExplosiveManager;
 class CAgentLocationManager;
 class CAgentMemberManager;
 class CAgentMemoryManager;
+class CAgentPlanManager;
 class CAgentManagerPlanner;
 
 //#define USE_SCHEDULER_IN_AGENT_MANAGER
@@ -31,6 +32,7 @@ private:
 	CAgentLocationManager			*m_location;
 	CAgentMemberManager				*m_member;
 	CAgentMemoryManager				*m_memory;
+	CAgentPlanManager				*m_plan;
 	CAgentManagerPlanner			*m_brain;
 
 #ifndef USE_SCHEDULER_IN_AGENT_MANAGER
@@ -72,6 +74,7 @@ public:
 	IC		CAgentLocationManager	&location			() const;
 	IC		CAgentMemberManager		&member				() const;
 	IC		CAgentMemoryManager		&memory				() const;
+	IC		CAgentPlanManager		&plan				() const;
 	IC		CAgentManagerPlanner	&brain				() const;
 };
 

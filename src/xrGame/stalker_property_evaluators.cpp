@@ -29,6 +29,7 @@
 #include "agent_manager.h"
 #include "agent_enemy_manager.h"
 #include "agent_member_manager.h"
+#include "agent_plan_manager.h"
 #include "cover_point.h"
 #include "level_graph.h"
 #include "cover_point.h"
@@ -126,7 +127,8 @@ CStalkerPropertyEvaluatorSeeEnemy::CStalkerPropertyEvaluatorSeeEnemy	(CAI_Stalke
 
 _value_type CStalkerPropertyEvaluatorSeeEnemy::evaluate	()
 {
-	return				(m_object->memory().enemy().selected() ? m_object->memory().visual().visible_now(m_object->memory().enemy().selected()) : false);
+	const CEntityAlive	*enemy = m_object->memory().enemy().selected();
+	return				(enemy && m_object->memory().visual().visible_now(enemy) && !m_object->agent_manager().plan().holds_fire(m_object));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -140,6 +142,10 @@ CStalkerPropertyEvaluatorEnemySeeMe::CStalkerPropertyEvaluatorEnemySeeMe	(CAI_St
 
 _value_type CStalkerPropertyEvaluatorEnemySeeMe::evaluate	()
 {
+	// a sniper takes his place first and fires from there, also when nobody has noticed him
+	if (m_object->sniper() && !m_storage->property(eWorldPropertyInCover))
+		return				(true);
+
 	return					(m_object->enemies_see_me() || m_object->under_fire());
 }
 
@@ -312,10 +318,11 @@ CStalkerPropertyEvaluatorPanic::CStalkerPropertyEvaluatorPanic	(CAI_Stalker *obj
 _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 {
 	// a throw, a blow and a wound that has stopped him are played to the end, a smart cover is left at once
-	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_object->critically_wounded())
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_storage->property(eWorldPropertyStartedToKneel) || m_object->critically_wounded())
 		return			(false);
 
-	return				(m_object->panic());
+	// after a raid all the squad goes away
+	return				((m_object->agent_manager().plan().current_plan() == CAgentPlanManager::ePlanBreakAway) || m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -386,6 +393,34 @@ _value_type CStalkerPropertyEvaluatorPlayerOnThePath::evaluate	()
 		return					(false);
 
 	return						(object().movement().is_object_on_the_way(Actor(),2.f));
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorCriticallyWounded
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorCriticallyWounded::CStalkerPropertyEvaluatorCriticallyWounded	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited		(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorCriticallyWounded::evaluate	()
+{
+	return						(m_storage->property(eWorldPropertyStartedToKneel) || object().critically_wounded());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldKneel
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldKneel::CStalkerPropertyEvaluatorShouldKneel	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited		(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldKneel::evaluate	()
+{
+	return						(m_storage->property(eWorldPropertyStartedToKneel) || object().should_kneel());
 }
 
 //////////////////////////////////////////////////////////////////////////

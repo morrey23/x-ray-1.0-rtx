@@ -135,6 +135,12 @@ private:
 	float							m_fRankDelay;		// between his bursts, and while he hides
 	float							m_fRankCover;		// the part of a fight when he thinks of a cover
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
+	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
+
+	// the bullets that have passed near him
+private:
+	float							m_suppression;		// when the last of them passed
+	u32								m_suppression_time;
 
 	// hand to hand
 private:
@@ -143,7 +149,11 @@ private:
 	u32								m_melee_interval;
 	float							m_melee_hit_power;
 	float							m_melee_shove_impulse;
+	float							m_melee_stun_power;
 	u32								m_last_melee_time;
+
+	u32								m_stun_kneel_time;
+	float							m_stun_armor_factor;
 
 	// best item/ammo selection members
 public:
@@ -177,7 +187,7 @@ public:
 
 public:
 	virtual	CCharacterPhysicsSupport*	character_physics_support()						{ return m_pPhysics_support; }
-//	virtual	const CCharacterPhysicsSupport*	character_physics_support() const 			{ return m_pPhysics_support; }
+	virtual	CCharacterPhysicsSupport*	character_physics_support() const				{ return m_pPhysics_support; }
 	virtual CPHDestroyable*				ph_destroyable();
 	virtual CAttachmentOwner*			cast_attachment_owner()						{ return this; }
 	virtual CInventoryOwner*			cast_inventory_owner()						{ return this; }
@@ -290,7 +300,17 @@ public:
 	bool						panic();
 	bool						retreating() const;
 	bool						enemies_see_me() const;
+	bool						enemy_near() const;
+	bool						hit_lately() const;
 	bool						under_fire() const;
+	bool						sniper() const;
+	bool						waits_for_enemy() const;
+	bool						good_shot(u32 start_time) const;
+	bool						should_change_place() const;
+	IC		u32							shot_count() const;
+	float						suppression() const;
+	bool						suppressed() const;
+	void						on_bullet_near(float power);
 	void						update_best_item_info();
 	void						update_best_item_info_impl();
 	float						evaluate(const CInventoryItem *item) const;
@@ -311,6 +331,7 @@ public:
 private:
 	bool				m_can_kill_member;
 	u32					m_can_kill_member_time;		// since when a friend is in the way
+	u32					m_shot_count;				// from the place that he has now
 	bool				m_can_kill_enemy;
 	float				m_pick_distance;
 	u32					m_pick_frame_id;
@@ -343,8 +364,12 @@ public:
 	MotionID					melee_animation(StalkerSpace::EMeleeAnimation animation, u32 slot) const;
 	IC		float						melee_hit_power() const;
 	IC		float						melee_shove_impulse() const;
+	IC		float						melee_stun_power() const;
 	void						on_melee_completed();
 	void						on_shove(const Fvector &direction, float impulse);
+
+	virtual	void						stun(float power, const Fvector &position);
+	bool						should_kneel() const;
 
 	virtual LPCSTR						Name() const;
 	virtual BOOL						feel_touch_contact(CObject* O);
@@ -680,6 +705,8 @@ private:
 	const CCoverPoint					*m_best_cover;
 	float								m_best_cover_value;
 	bool								m_best_cover_actual;
+	Fvector								m_left_cover_position;		// the place that he has given up last
+	u32									m_left_cover_time;
 	bool								m_best_cover_can_try_advance;
 	const CCoverPoint					*m_best_cover_advance_cover;
 	smart_cover::loophole				m_best_loophole;
@@ -691,10 +718,12 @@ private:
 public:
 	const CCoverPoint			*find_best_cover(const Fvector &position_to_cover_from);
 	const CCoverPoint			*find_retreat_cover(const Fvector &position_to_retreat_from);
+	const CCoverPoint			*find_detour_cover(const Fvector &position_to_detour, const Fvector &direction);
 
 private:
 	bool						thinks_of_covers() const;
 	bool						can_use_smart_covers() const;
+	float						sniper_value(const Fvector &position, const Fvector &enemy_position) const;
 	const CCoverPoint			*find_best_smart_cover(const Fvector &position_to_cover_from);
 	bool						can_use_monster_covers(const Fvector &position_to_cover_from) const;
 	const CCoverPoint			*find_best_monster_cover(const Fvector &position_to_cover_from);
@@ -707,6 +736,7 @@ private:
 public:
 	void						best_cover_invalidate();
 	void						best_cover_can_try_advance();
+	bool						best_cover_exposed() const;
 	const CCoverPoint			*best_cover(const Fvector &position_to_cover_from);
 	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
 	CCoverPoint					target_cover() const;
@@ -845,6 +875,7 @@ public:
 	IC		float						rank_delay() const;
 	IC		float						rank_cover() const;
 	IC		float						rank_panic() const;
+	IC		float						rank_suppression() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

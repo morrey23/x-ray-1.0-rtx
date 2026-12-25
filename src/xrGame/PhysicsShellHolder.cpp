@@ -13,6 +13,7 @@
 #include "phworld.h"
 #include "phactivationshape.h"
 #include "phvalide.h"
+#include "CharacterPhysicsSupport.h"
 CPhysicsShellHolder::CPhysicsShellHolder()
 {
 	init();
@@ -87,9 +88,23 @@ void CPhysicsShellHolder::init			()
 	m_pPhysicsShell				=	NULL		;
 	b_sheduled					=	false		;
 }
+bool CPhysicsShellHolder::has_shell_collision_place( const CPhysicsShellHolder* obj ) const
+{
+	return character_physics_support() && character_physics_support()->has_shell_collision_place( obj );
+}
+void CPhysicsShellHolder::on_child_shell_activate( CPhysicsShellHolder* obj )
+{
+	if( character_physics_support() )
+		character_physics_support()->on_child_shell_activate( obj );
+}
 void CPhysicsShellHolder::correct_spawn_pos()
 {
 	VERIFY								(PPhysicsShell());
+
+	//its geometry is already placed in the ragdoll of the owner
+	CPhysicsShellHolder					*P = smart_cast<CPhysicsShellHolder*>(H_Parent());
+	if (P && P->has_shell_collision_place(this))
+		return;
 
 	Fvector								size;
 	Fvector								c;
@@ -169,6 +184,10 @@ m_pPhysicsShell->set_LinearVel(l_fw);
 		smart_cast<IKinematics*>(H_Parent()->Visual())->CalculateBones_Invalidate	();
 		smart_cast<IKinematics*>(H_Parent()->Visual())->CalculateBones	(TRUE);
 	}
+
+	CPhysicsShellHolder* P = smart_cast<CPhysicsShellHolder*>(H_Parent());
+	if(P)
+		P->on_child_shell_activate(this);
 }
 
 void CPhysicsShellHolder::setup_physic_shell	()

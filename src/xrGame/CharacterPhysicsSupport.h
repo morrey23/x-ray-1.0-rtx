@@ -160,6 +160,7 @@ public:
 //		void							on_active_weapon_shell_activate();
 		bool							has_shell_collision_place		( const CPhysicsShellHolder* obj ) const;
 		virtual void					on_child_shell_activate			( CPhysicsShellHolder* obj );
+		void							weapon_geoms_clear				();
 /////////////////////////////////////////////////////////////////
 		CCharacterPhysicsSupport& operator = ( CCharacterPhysicsSupport& /**asup/**/ ){ R_ASSERT2( false, "Can not assign it" ); }
 										CCharacterPhysicsSupport		( EType atype, CEntityAlive* aentity )																				;
@@ -171,7 +172,6 @@ private:
 		void							CreateShell						( CObject* who, Fvector& dp, Fvector & velocity  )																	;
 		void							AddActiveWeaponCollision		();
 		void							RemoveActiveWeaponCollision		();
-		void							weapon_geoms_clear				();
 		void							bone_chain_disable				(u16 bone, u16 r_bone, IKinematics &K);
 		void							bone_fix_clear					();
 		void							EndActivateFreeShell			( CObject* who, const Fvector& inital_entity_position, const Fvector& dp, const Fvector & velocity )				;

@@ -67,6 +67,9 @@ public:
 	virtual void		execute							();
 	virtual void		finalize						();
 	virtual _edge_value_type	weight					(const CSConditionState &condition0, const CSConditionState &condition1) const;
+
+private:
+			bool		in_order						() const;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -372,6 +375,41 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionStunned
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionStunned : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	enum EState {
+		eStateFall,				// on his knees, his head to the ground
+		eStateSway,				// sits so and holds his head
+		eStateRise,
+	};
+
+private:
+	EState				m_state;
+	u32					m_slot;				// 1 when there is something in his right hand
+	u32					m_sway;				// everybody has his own
+	float				m_fall_start_time;
+
+public:
+						CStalkerCombatActionStunned		(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+
+private:
+			MotionID	motion							() const;
+			void		update_animation				(CBlend *blend);
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionSmartCover
 //////////////////////////////////////////////////////////////////////////
 
@@ -395,6 +433,7 @@ private:
 	EState				m_state;
 	u32					m_state_start_time;
 	u32					m_state_end_time;	// of idle and fire, the others last as long as their animations or a step
+	u32					m_last_shot_count;	// of a sniper, then he hides
 
 public:
 						CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name = "");
