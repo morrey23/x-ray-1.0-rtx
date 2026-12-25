@@ -151,7 +151,7 @@ protected:
 	CParticlesObject*	m_pFlyParticles;
 
 	Fvector				m_vPrevVel;
-	float				m_time_to_explode;
+	float				m_time_to_explode;		// 0 - nobody has launched it
 #ifdef	DEBUG
 	float				gbg_rocket_speed1;
 	float				gbg_rocket_speed2;

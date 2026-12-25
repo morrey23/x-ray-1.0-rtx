@@ -176,9 +176,24 @@ IC	float CAI_Stalker::rank_fright								() const
 	return					(m_fRankFright);
 }
 
+IC	float CAI_Stalker::rank_strength								() const
+{
+	return					(m_fRankStrength);
+}
+
 IC	StalkerSpace::EFright CAI_Stalker::fright					() const
 {
 	return					(m_fright);
+}
+
+IC	float CAI_Stalker::enemy_danger								() const
+{
+	return					(m_enemy_danger);
+}
+
+IC	StalkerSpace::EStance CAI_Stalker::stance					() const
+{
+	return					(m_stance);
 }
 
 IC	float CAI_Stalker::rank_suppression							() const
@@ -239,6 +254,11 @@ IC	const MotionID &CAI_Stalker::seize_motion					() const
 IC	CAI_Stalker::CLaunch &CAI_Stalker::launch					()
 {
 	return					(m_launch);
+}
+
+IC	bool CAI_Stalker::prepares_launch							() const
+{
+	return					(!!m_launch.m_weapon);
 }
 
 IC	bool CAI_Stalker::launches									() const

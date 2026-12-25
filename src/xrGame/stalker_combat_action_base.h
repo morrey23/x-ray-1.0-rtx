@@ -33,6 +33,7 @@ public:
 			void		select_queue_params			(const float &enemy_distance, u32 &min_queue_size, u32 &max_queue_size, u32 &min_queue_interval, u32 &max_queue_interval) const;
 			bool		fire_make_sense				() const;
 			bool		enemy_see_me				() const;
+			bool		hears_monster				() const;	// that he does not see
 			void		fire						();
 			void		aim_ready					();
 			void		aim_ready_force_full		();

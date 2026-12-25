@@ -89,6 +89,11 @@ IC	const CAgentMemberManager::squad_mask_type &CAgentMemberManager::combat_mask(
 	return				(m_combat_mask);
 }
 
+IC	const u32 &CAgentMemberManager::last_throw_time() const
+{
+	return					(m_last_throw_time);
+}
+
 IC	const u32 &CAgentMemberManager::throw_time_interval() const
 {
 	return					(m_throw_time_interval);

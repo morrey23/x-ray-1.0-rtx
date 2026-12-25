@@ -36,6 +36,7 @@ public:
 	virtual	float	CurrentZoomFactor		();
 	virtual	u8		GetCurrentHudOffsetIdx	();
 	virtual void	FireEnd					();
+			void	UpdateGrenades			();
 			void	LaunchGrenade			();
 	
 	virtual void	OnStateSwitch	(u32 S);

@@ -176,6 +176,8 @@ void CAI_Stalker::reinit()
 	m_suppression_time = 0;
 	m_fright = eFrightDeath;
 	m_fright_end_time = 0;
+	m_enemy_danger = 0.f;
+	m_stance = eStanceHold;
 	m_recoil = 0.f;
 	m_recoil_time = 0;
 	m_wound_stage = StalkerSpace::eWoundStageNone;
@@ -206,6 +208,7 @@ void CAI_Stalker::reinit()
 	m_last_melee_time = 0;
 	m_launch.m_weapon = 0;
 	m_launch.m_fires = false;
+	m_launch.m_failed_time = 0;
 	m_next_launch_time = 0;
 
 	m_can_throw_grenades = true;
@@ -738,6 +741,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankGrenade = clampr(personal(novice_rank_grenade, expirienced_rank_grenade), 0.f, 1.f);
 	m_fRankRoll = clampr(personal(novice_rank_roll, expirienced_rank_roll), 0.f, 1.f);
 	m_fRankFright = _max(personal(novice_rank_fright, expirienced_rank_fright), 0.f);
+	m_fRankStrength = personal(rank_strength(0), rank_strength(900));
 
 	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
 	if (SpecificCharacter().panic_threshold() >= 0.f) {

@@ -101,6 +101,14 @@ namespace StalkerSpace {
 		eFrightWound,						// badly wounded
 		eFrightBullet,						// a burst has passed near him and he does not know where from
 		eFrightGrenade,
+		eFrightMonster,						// a beast that is too strong for him has appeared
+	};
+
+	enum EStance {							// against his enemies, by their danger for him, see CAI_Stalker::enemy_danger
+		eStanceHold = u32(0),				// lets them come and fires
+		eStanceAttack,						// comes near himself, round a beast
+		eStanceWithdraw,					// they are too strong : he backs away and fires, to his own people and to a wall
+		eStanceFlee,						// runs, turns round from time to time and fires
 	};
 
 	enum EMeleeAnimation {
@@ -113,7 +121,6 @@ namespace StalkerSpace {
 	struct SLaunchStyle {
 		float		m_min_distance;			// nearer the grenade is not armed yet, or he kills himself
 		float		m_max_distance;
-		float		m_danger_radius;		// nobody of his own may be so near to the target
 		float		m_miss;					// of a man of the middle rank
 		float		m_aim_time;				// the same, milliseconds
 		float		m_interval;				// the same, between two launches

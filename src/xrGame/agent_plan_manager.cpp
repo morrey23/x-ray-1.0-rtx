@@ -45,6 +45,7 @@ static const u32	s_max_rest_time			= 75000;		// the same, there are few of them 
 static const u32	s_death_time			= 20000;		// a comrade has fallen not long ago
 static const float	s_death_value			= .5f;			// so many times more enemies
 static const float	s_losing_odds			= 2.f;			// enemies for a man, for those who give ground neither easily nor hard
+static const float	s_too_strong_danger		= 2.f;			// nobody attacks such enemies
 static const u32	s_fall_back_time		= 25000;
 static const u32	s_lost_time				= 12000;		// nobody has seen or heard the enemy
 static const u32	s_unnoticed_time		= 8000;			// the enemy has not seen a man, he does not know any more where he is
@@ -82,6 +83,10 @@ static const u32	s_smoke_throw_time		= 4000;			// something has stopped the one 
 static const float	s_min_smoke_way			= 15.f;			// from the enemy, there is no room for a cloud before him
 static const float	s_smoke_way_factor		= .4f;			// of the way, the nearer to the enemy, the more is hidden from him
 static const float	s_max_smoke_distance	= 12.f;			// from him
+
+static const u32	s_launch_start_time		= 1500;			// after the beginning of an attack, nobody launches anything by then
+static const u32	s_max_launch_time		= 7000;			// the same, and they wait no longer
+static const u32	s_burst_time			= 3000;			// after the grenade has left the hand or the barrel
 
 static const u32	s_sign_times[]			= {0,3400,1900,1900,2600,1600};	// of ESign, nearly as long as the motions
 
@@ -126,7 +131,7 @@ static bool hit_lately					(const CAI_Stalker &stalker)
 static bool ready_to_go_round			(CAI_Stalker &stalker)
 {
 	const CEntityAlive					*enemy = stalker.memory().enemy().selected();
-	if (!enemy || stalker.memory().visual().visible_now(enemy) || !stalker.ready_to_detour() || stalker.critically_wounded() || stalker.limps())
+	if (!enemy || stalker.memory().visual().visible_now(enemy) || !stalker.ready_to_detour() || stalker.critically_wounded() || stalker.limps() || stalker.outmatched())
 		return							(false);
 
 	u32 const							weapon_type = stalker.best_weapon()->object().ef_weapon_type();
@@ -308,19 +313,37 @@ bool CAgentPlanManager::in_contact		(const MEMBER_STORAGE &fighters) const
 bool CAgentPlanManager::losing			(const MEMBER_STORAGE &fighters) const
 {
 	u32 const							death_time = last_death_time(fighters);
-	float								odds = float(object().enemy().enemies().size())/float(fighters.size());
+	float								odds = danger(fighters);
 	if (death_time && (Device.dwTimeGlobal < death_time + s_death_time))
 		odds							+= s_death_value;
 	return								(preference(fighters).m_fall_back*odds >= s_losing_odds);
 }
 
+float CAgentPlanManager::danger			(const MEMBER_STORAGE &fighters) const
+{
+	float								result = 0.f;
+	for (const CMemberOrder *order : fighters)
+		result							+= order->object().enemy_danger();
+	return								(result/float(fighters.size()));
+}
+
+CAgentPlanManager::CPreference CAgentPlanManager::preference	(const CAI_Stalker &stalker) const
+{
+	CPreference							result = {1.f,.5f,0.f,1.f,20.f,.7f,1.f};
+	LPCSTR								community = *stalker.CharacterInfo().Community().id();
+	if (pSettings->section_exist("communities_plans") && pSettings->line_exist("communities_plans",community))
+		sscanf							(pSettings->r_string("communities_plans",community)," %f , %f , %f , %f , %f , %f , %f",&result.m_press,&result.m_pincer,&result.m_raid,&result.m_fall_back,&result.m_distance,&result.m_help,&result.m_courage);
+	return								(result);
+}
+
 CAgentPlanManager::CPreference CAgentPlanManager::preference	(const MEMBER_STORAGE &fighters) const
 {
-	CPreference							result = {1.f,.5f,0.f,1.f,20.f,.7f};
-	LPCSTR								community = *fighters.front()->object().CharacterInfo().Community().id();
-	if (pSettings->section_exist("communities_plans") && pSettings->line_exist("communities_plans",community))
-		sscanf							(pSettings->r_string("communities_plans",community)," %f , %f , %f , %f , %f , %f",&result.m_press,&result.m_pincer,&result.m_raid,&result.m_fall_back,&result.m_distance,&result.m_help);
-	return								(result);
+	return								(preference(fighters.front()->object()));
+}
+
+float CAgentPlanManager::courage		(const CAI_Stalker *stalker) const
+{
+	return								(preference(*stalker).m_courage);
 }
 
 CAgentPlanManager::EPlan CAgentPlanManager::favourite_plan	(const MEMBER_STORAGE &fighters) const
@@ -328,6 +351,12 @@ CAgentPlanManager::EPlan CAgentPlanManager::favourite_plan	(const MEMBER_STORAGE
 	// novices seldom think of anything but the fire
 	CPreference							value = preference(fighters);
 	value.m_pincer						*= _min(quality(),1.f);
+	// the weak neither go to the strong nor steal up to them, they stay behind their covers; the strong are bolder
+	bool const							fearless = fis_zero(fighters.front()->object().rank_panic());
+	float const							confidence = fearless ? 1.f : clampr(s_too_strong_danger - danger(fighters),0.f,1.5f);
+	value.m_press						*= _min(2.f*confidence,1.f);
+	value.m_pincer						*= confidence;
+	value.m_raid						*= confidence;
 	float const							total_value = value.m_press + value.m_pincer + value.m_raid;
 	if (fis_zero(total_value))
 		return							(ePlanNone);
@@ -450,14 +479,16 @@ void CAgentPlanManager::choose_plan		()
 		choose_helper					(fighters);
 
 	u32 const							time = Device.dwTimeGlobal - m_start_time;
+	// they go in when the last grenade has burst
+	u32 const							attack_time = _min(time,Device.dwTimeGlobal - object().member().last_throw_time());
 	switch (m_plan) {
 		case ePlanNone : {
 			// they do not waste the time when nobody has noticed them
 			if (helper() || ((float(time) < delay(s_think_time)) && in_contact(fighters)))
 				break;
 
-			// alone against several of them he gives ground
-			if ((fighters.size() < 2) && losing(fighters) && (center(fighters).distance_to(enemy_position()) < s_near_distance)) {
+			// alone against several of them he gives ground, and so do several men before one who is too strong
+			if (losing(fighters) && (center(fighters).distance_to(enemy_position()) < s_near_distance)) {
 				set_plan				(ePlanFallBack,fighters);
 				break;
 			}
@@ -514,7 +545,7 @@ void CAgentPlanManager::choose_plan		()
 			break;
 		}
 		case ePlanStrike : {
-			if ((time >= s_strike_time) || (last_death_time(fighters) > m_start_time))
+			if ((attack_time >= s_strike_time) || (last_death_time(fighters) > m_start_time))
 				set_plan				(fighters.size() > 1 ? ePlanBreakAway : ePlanNone,fighters);
 			break;
 		}
@@ -527,12 +558,12 @@ void CAgentPlanManager::choose_plan		()
 		}
 		case ePlanRest : {
 			if ((time >= s_max_rest_time) || ((time >= s_rest_time) && !losing(fighters)))
-				start_plan				(fighters.size() > 1 ? ePlanRaid : ePlanNone,fighters);
+				start_plan				((fighters.size() > 1) && (danger(fighters) < s_too_strong_danger) ? ePlanRaid : ePlanNone,fighters);
 			break;
 		}
 		case ePlanAttack : {
 			// they look for the one whom they have not found there, everybody by himself
-			if ((time >= s_attack_time) && !enemy_lost())
+			if ((attack_time >= s_attack_time) && !enemy_lost())
 				set_plan				(fighters.size() > 1 ? ePlanPress : ePlanNone,fighters);
 			break;
 		}
@@ -670,7 +701,7 @@ void CAgentPlanManager::update_detour	(const MEMBER_STORAGE &fighters)
 void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 {
 	CPreference const					value = preference(fighters);
-	if (float(Device.dwTimeGlobal - m_run_time) < delay(s_run_time)/_max(value.m_press,EPS_L))
+	if (float(Device.dwTimeGlobal - m_run_time) < clampr(danger(fighters),.5f,1.f)*delay(s_run_time)/_max(value.m_press,EPS_L))
 		return;
 
 	Fvector const						position = enemy_position();
@@ -686,7 +717,7 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 		}
 
 		// it has just been his turn, or he has something else to do
-		if (can_run(&stalker) || order->detour() || !order->cover() || stalker.waits_for_enemy() || stalker.limps())
+		if (can_run(&stalker) || order->detour() || !order->cover() || stalker.waits_for_enemy() || stalker.limps() || stalker.outmatched())
 			continue;
 
 		float const						distance = stalker.Position().distance_to(position);
@@ -898,7 +929,7 @@ bool CAgentPlanManager::goes_round		(const CAI_Stalker *stalker) const
 
 bool CAgentPlanManager::can_detour		(const CAI_Stalker *stalker) const
 {
-	if (stalker->waits_for_enemy() || stalker->limps() || waits_for_sign())
+	if (stalker->waits_for_enemy() || stalker->limps() || stalker->outmatched() || waits_for_sign())
 		return							(false);
 
 	switch (m_plan) {
@@ -947,7 +978,7 @@ bool CAgentPlanManager::in_place		(const CAI_Stalker *stalker) const
 // novices do not wait for the others
 bool CAgentPlanManager::can_attack		() const
 {
-	return								(((m_plan != ePlanPincer) && (m_plan != ePlanSearch) && (m_plan != ePlanRaid) && !waits_for_sign()) || (quality() < s_order_quality));
+	return								(((m_plan != ePlanPincer) && (m_plan != ePlanSearch) && (m_plan != ePlanRaid) && !waits_for_sign() && !waits_for_grenade()) || (quality() < s_order_quality));
 }
 
 bool CAgentPlanManager::need_covering_fire	() const
@@ -1155,6 +1186,36 @@ bool CAgentPlanManager::waits_for_smoke	(const MEMBER_STORAGE &fighters) const
 		std::any_of(fighters.begin(),fighters.end(),[](const CMemberOrder *order) { return !!order->object().smoke_grenade(); }) &&
 		find_smoke_target(position)
 	);
+}
+
+bool CAgentPlanManager::waits_for_grenade	() const
+{
+	if (((m_plan != ePlanAttack) && (m_plan != ePlanStrike)) || (Device.dwTimeGlobal >= m_start_time + s_max_launch_time))
+		return							(false);
+
+	u32 const							last_throw_time = object().member().last_throw_time();
+	if ((last_throw_time >= m_start_time) && (Device.dwTimeGlobal < last_throw_time + s_burst_time))
+		return							(true);
+
+	bool const							just_started = Device.dwTimeGlobal < m_start_time + s_launch_start_time;
+	const MEMBER_STORAGE				&members = object().member().combat_members();
+	return								(std::any_of(members.begin(),members.end(),[just_started](const CMemberOrder *order) {
+		return							(order->object().prepares_launch() || (just_started && order->object().ready_to_launch()));
+	}));
+}
+
+// they come unseen to a raid, a burst would give them away
+bool CAgentPlanManager::can_launch_grenade	() const
+{
+	switch (m_plan) {
+		case ePlanRaid :
+			return						(false);
+		case ePlanAttack :
+		case ePlanStrike :
+			return						(waits_for_grenade());
+		default :
+			return						(true);
+	}
 }
 
 // two of them do not reload at once, novices do
