@@ -30,7 +30,7 @@ static const float max_collide_timedelta = 0.02f;//0.005f;
 static const float end_delta = 0.5f * max_collide_timedelta;
 static const float collide_adwance_delta = 2.f*max_collide_timedelta;
 static const float depth_resolve = 0.01f;
-static const float max_start_depth = 0.1f;
+static const float max_start_depth = 0.2f;
 
 imotion_position::imotion_position(): 
 interactive_motion(), 
@@ -264,7 +264,7 @@ static void restore_fixes( )
 void	imotion_position::state_end( )
 {
 	VERIFY( shell );
-	if( blend ) Msg("PROBE_DEATH %s end: played %.2f of %.2f s, depth %.3f with %s, normal end %d", *static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() )->cName(), blend->timeCurrent/blend->speed, blend->timeTotal/blend->speed, depth, PROBE_obj ? *PROBE_obj->cName() : "static", time_to_end < ( max_collide_timedelta + end_delta )); // PROBE
+	if( blend ) Msg("PROBE_DEATH %s end: played %.2f of %.2f s, depth %.3f (start %.3f) with %s, normal end %d", *static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() )->cName(), blend->timeCurrent/blend->speed, blend->timeTotal/blend->speed, depth, start_depth, PROBE_obj ? *PROBE_obj->cName() : "static", time_to_end < ( max_collide_timedelta + end_delta )); // PROBE
 	inherited::state_end( );
 	
 	CPhysicsShellHolder *obj= static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() );
