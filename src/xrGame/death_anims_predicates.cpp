@@ -107,7 +107,7 @@ class	type_motion0: public type_motion
 	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle )	const
 	{
 		m = MotionID();
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		if( !H.initiator())
 			return false;
 		
 		VERIFY( ea.Visual( ) );
@@ -160,7 +160,19 @@ class	type_motion1: public type_motion
 		if( death_anim_debug )
 			Msg( " type_motion1: 2.	Изрешетить пулями  " );
 //#endif
-		return false;
+		if( !H.initiator() || H.type() != ALife::eHitTypeFireWound )
+			return false;
+
+		CWeaponMagazined* WM = smart_cast<CWeaponMagazined*>( Level().Objects.net_Find( H.weaponID ) );
+		if( !WM || WM->SingleShotMode() || smart_cast<CWeaponShotgun*>( WM ) )
+			return false;
+
+		VERIFY( ea.Visual( ) );
+		if( is_bone_head( *ea.Visual()->dcast_PKinematics(), H.bone() ) )
+			return false;
+
+		m = motion( dir( ea, H, angle ) );
+		return true;
 	}
 };
 
@@ -170,7 +182,7 @@ class	type_motion2: public type_motion
 	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const	
 	{
 		m = MotionID();
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		if( !H.initiator())
 		return false;
 		
 		CObject* O = Level().Objects.net_Find( H.weaponID );
@@ -197,7 +209,7 @@ class	type_motion3: public type_motion
 	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const
 	{
 		m = MotionID();
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		if( !H.initiator())
 			return false;
 		VERIFY( ea.Visual( ) );
 		IKinematics *K = ea.Visual()->dcast_PKinematics();
@@ -236,7 +248,7 @@ class	type_motion4: public type_motion
 {
 	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const	
 	{
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		if( !H.initiator())
 			return false;
 		m = MotionID();
 		VERIFY( ea.Visual( ) );
@@ -261,7 +273,7 @@ class	type_motion5: public type_motion
 {
 	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const	
 	{
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		if( !H.initiator())
 			return false;
 		m = MotionID();
 		VERIFY( ea.Visual( ) );
@@ -285,7 +297,7 @@ class	type_motion6: public type_motion
 	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const	
 	{
 		
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		if( !H.initiator())
 			return false;
 
 		if(H.type() == ALife::eHitTypeExplosion)

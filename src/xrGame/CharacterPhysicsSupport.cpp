@@ -464,6 +464,7 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 	CAI_Stalker* const	holder = m_EntityAlife.cast_stalker();
 	if (holder && (holder->wounded()/* || holder->movement().current_params().cover())*/ ))
 		m		= MotionID();
+	Msg("PROBE_DEATH %s kill: wounded %d motion %d hit type %d by %s", *m_EntityAlife.cName(), holder && holder->wounded(), m.valid(), H.type(), H.who ? *H.who->cName() : "-"); // PROBE
 
 	if( m.valid( ) )//&& cmp( prev_pose, mXFORM ) 
 	{
