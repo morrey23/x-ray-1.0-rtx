@@ -119,14 +119,13 @@ void CAI_Stalker::update_wound_recovery(float time_delta)
 	conditions().ChangeHealth(rank_recovery()*time_delta);
 }
 
-// in a fight, a script leads its people as it likes
+// in a fight and on his way through the Zone, a scheme of a script that leads him sets his walk itself
 bool CAI_Stalker::limps() const
 {
 	if (((wound_stage() != eWoundStageLight) && (wound_stage() != eWoundStageHeavy)) || wounded() || !brain().initialized())
 		return				(false);
 
-	u32 const				action_id = brain().current_action_id();
-	return					((action_id == StalkerDecisionSpace::eWorldOperatorCombatPlanner) || (action_id == StalkerDecisionSpace::eWorldOperatorDangerPlanner));
+	return					(brain().current_action_id() < StalkerDecisionSpace::eWorldOperatorScript);
 }
 
 bool CAI_Stalker::hardly_stands() const
