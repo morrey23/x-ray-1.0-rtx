@@ -19,6 +19,10 @@ namespace MonsterSpace {
 	enum EMovementType;
 }
 
+namespace StalkerSpace {
+	enum EMeleeAnimation;
+}
+
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionGetItemToKill
 //////////////////////////////////////////////////////////////////////////
@@ -114,7 +118,7 @@ protected:
 
 private:
 	MonsterSpace::EBodyState		m_body_state;
-	MonsterSpace::EMovementType		m_movement_type;
+	float							m_min_run_value;	// of rank_cover, the one who has less walks
 
 public:
 						CStalkerActionTakeCover		(CAI_Stalker *object, LPCSTR action_name = "");
@@ -316,7 +320,7 @@ protected:
 
 private:
 	smart_cover::hurdle	m_hurdle;
-	float				m_start_time;		// in the animation
+	float				m_start_time;		// of the jump in the animation
 
 public:
 						CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name = "");
@@ -328,7 +332,46 @@ protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller);
 
 private:
+			Fvector		direction						() const;
+			void		set_destination					(const Fvector &position);
+			void		jump							();
 			void		move							(CBlend *blend);
+			void		complete						();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionAttackMelee
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionAttackMelee : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	StalkerSpace::EMeleeAnimation	m_animation;
+	u32					m_slot;				// the weapon in his hands may change before the end
+	bool				m_enemy_hit;		// or missed, this time
+	ref_sound			m_hit_sound;
+
+public:
+						CStalkerCombatActionAttackMelee	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		start_animation					();
+			void		stop_animation					();
+			void		update_animation				(CBlend *blend);
+
+			void		approach						();
+			void		hit_enemy						();
+			void		hit								(const CEntityAlive &enemy, const Fvector &direction);
+			void		shove							(CEntityAlive &enemy, const Fvector &direction);
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -354,7 +397,7 @@ private:
 	smart_cover::loophole	m_loophole;
 	EState				m_state;
 	u32					m_state_start_time;
-	u32					m_state_end_time;	// of idle and fire, the others last as long as their animations
+	u32					m_state_end_time;	// of idle and fire, the others last as long as their animations or a step
 
 public:
 						CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name = "");
@@ -370,6 +413,7 @@ protected:
 private:
 			void		set_state						(EState state);
 			void		enter							();
+			void		move							(CBlend *blend);
 			void		setup_sight						();
 			void		play_hide_sound					();
 

@@ -36,6 +36,7 @@ public:
 
 		void	on_hit				();
 		void	on_attack_success	();
+		void	on_leader_die		();
 
 		void	update_schedule		(u32 dt);
 

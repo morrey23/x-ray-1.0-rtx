@@ -192,12 +192,13 @@ void CCoverEvaluatorAngle::evaluate			(const CCoverPoint *cover_point, float wei
 	Fvector					direction;
 	direction.sub			(cover_point->position(),m_enemy_position);
 	direction.normalize_safe();
-	float					cos_a = direction.dotproduct(m_best_direction);
-	if (cos_a < m_best_alpha)
+	// a man does not go round the enemy where a comrade does, or where it is dangerous
+	float					alpha = (1.f + direction.dotproduct(m_best_direction))*weight;
+	if (alpha < m_best_alpha)
 		return;
 
 	m_selected				= cover_point;
-	m_best_alpha			= cos_a;
+	m_best_alpha			= alpha;
 }
 
 //////////////////////////////////////////////////////////////////////////

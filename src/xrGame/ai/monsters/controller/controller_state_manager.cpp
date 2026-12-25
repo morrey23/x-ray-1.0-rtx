@@ -34,6 +34,7 @@ CStateManagerController::CStateManagerController(CController *obj) : inherited(o
 	add_state(eStateHitted,					xr_new<CStateMonsterHitted<CController> >				(obj));
 	
 	add_state(eStateAttack,					xr_new<CStateMonsterAttackRun<CController> >			(obj));
+	add_state(eStateAttack_Melee,			xr_new<CStateMonsterAttackMelee<CController> >			(obj));
 
 	//add_state(
 	//	eStateAttack, 
@@ -70,7 +71,7 @@ void CStateManagerController::execute()
 	if (enemy) {
 		switch (object->EnemyMan.get_danger_type()) {
 			case eStrong:	state_id = eStatePanic; break;
-			case eWeak:		state_id = eStateAttack; break;
+			case eWeak:		state_id = check_state(eStateAttack_Melee) ? eStateAttack_Melee : eStateAttack; break;
 		}
 	} else if (object->HitMemory.is_hit()) {
 		state_id = eStateHitted;

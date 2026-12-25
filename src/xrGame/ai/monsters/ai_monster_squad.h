@@ -95,6 +95,8 @@ public:
 
 	void			SetLeader			(CEntity *pE) {leader = pE;}
 	CEntity			*GetLeader			() {return leader;}
+	// those who are near him lose heart
+	void			on_leader_die		();
 
 	// -----------------------------------------------------------------
 	

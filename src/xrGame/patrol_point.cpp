@@ -116,8 +116,12 @@ void CPatrolPoint::save										(IWriter &stream)
 }
 
 #ifdef XRGAME_EXPORTS
-const u32 &CPatrolPoint::level_vertex_id					() const
+u32 CPatrolPoint::level_vertex_id							() const
 {
+	// yan_st_zombie5_kamp_2 of the original game has no vertex, and with 64 bits an address counted from -1 leads nowhere
+	if ((m_level_vertex_id == u32(-1)) && ai().get_level_graph())
+		return			(ai().level_graph().vertex(m_level_vertex_id,m_position));
+
 	if (ai().game_graph().vertex(m_game_vertex_id)->level_id() == ai().level_graph().level_id())
 		return			(level_vertex_id(&ai().level_graph(),&ai().cross_table(),&ai().game_graph()));
 

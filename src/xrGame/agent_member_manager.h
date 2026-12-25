@@ -63,7 +63,7 @@ public:
 			bool					can_look_out			(const CEntityAlive *enemy) const;
 			bool					can_cry_info_phrase		() const;
 			bool					can_cry_noninfo_phrase	() const;
-			bool					can_throw_grenade		(const Fvector &location) const;
+			bool					can_throw_grenade		(const Fvector &location, float danger_radius) const;
 			void					on_throw_completed		();
 	IC		const u32				&throw_time_interval	() const;
 	IC		void					throw_time_interval		(const u32 &value);

@@ -42,6 +42,7 @@ using namespace StalkerDecisionSpace;
 typedef CStalkerPropertyEvaluator::_value_type _value_type;
 
 const float wounded_enemy_reached_distance	= 3.f;
+const float grenade_danger_radius			= 10.f;	// the blast, and it may miss by a few metres
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorALife
@@ -140,19 +141,7 @@ CStalkerPropertyEvaluatorEnemySeeMe::CStalkerPropertyEvaluatorEnemySeeMe	(CAI_St
 
 _value_type CStalkerPropertyEvaluatorEnemySeeMe::evaluate	()
 {
-	const CEntityAlive		*enemy = m_object->memory().enemy().selected();
-	if (!enemy)
-		return				(false);
-
-	const CCustomMonster	*enemy_monster = smart_cast<const CCustomMonster*>(enemy);
-	if (enemy_monster)
-		return				(enemy_monster->memory().visual().visible_now(m_object));
-
-	const CActor			*actor = smart_cast<const CActor*>(enemy);
-	if (actor)
-		return				(actor->memory().visual().visible_now(m_object));
-
-	return					(false);
+	return					(m_object->enemies_see_me() || m_object->under_fire());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -323,8 +312,8 @@ CStalkerPropertyEvaluatorPanic::CStalkerPropertyEvaluatorPanic	(CAI_Stalker *obj
 
 _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 {
-	// a throw, a jump and a wound that has stopped him are played to the end, a smart cover is left at once
-	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_object->critically_wounded())
+	// a throw, a blow and a wound that has stopped him are played to the end, a smart cover is left at once
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_object->critically_wounded())
 		return			(false);
 
 	// after a raid all the squad goes away
@@ -470,7 +459,10 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate	()
 	if (object().Position().distance_to_sqr(position) < _sqr(10.f))
 		return					(false);
 
-	if (!object().agent_manager().member().can_throw_grenade(position))
+	if (!object().agent_manager().member().can_throw_grenade(position,grenade_danger_radius))
+		return					(false);
+
+	if (object().can_kill_member(position,grenade_danger_radius))
 		return					(false);
 
 	// setup throw target
@@ -503,8 +495,27 @@ _value_type CStalkerPropertyEvaluatorShouldJumpOver::evaluate	()
 	if (m_storage->property(eWorldPropertyStartedToJumpOver))
 		return					(true);
 
-	smart_cover::hurdle			hurdle;
-	return						(object().find_hurdle(hurdle));
+	return						(object().find_hurdle());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldAttackMelee
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldAttackMelee::CStalkerPropertyEvaluatorShouldAttackMelee	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldAttackMelee::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToAttackMelee))
+		return					(true);
+
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || object().critically_wounded())
+		return					(false);
+
+	return						(object().should_attack_melee());
 }
 
 //////////////////////////////////////////////////////////////////////////

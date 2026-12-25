@@ -80,11 +80,7 @@ static bool fires						(const CAI_Stalker &stalker)
 // he has not reached his cover yet
 static bool runs						(const CMemberOrder &order)
 {
-	return								(
-		order.cover() &&
-		!order.object().movement().path_completed() &&
-		(order.object().Position().distance_to(order.cover()->position()) > s_run_distance)
-	);
+	return								(order.cover() && (order.object().Position().distance_to(order.object().target_cover().position()) > s_run_distance));
 }
 
 static bool hit_lately					(const CAI_Stalker &stalker)

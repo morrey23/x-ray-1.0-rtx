@@ -454,6 +454,8 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 	Fvector velocity;
 	Fvector death_position;
 
+	// he has no character while he jumps, and the motions of death begin on the floor
+	bool const in_jump = !m_PhysicMovementControl->CharacterExist( );
 	CreateShell( H.who, death_position, velocity );
 	//ActivateShell( H.who );
 
@@ -462,8 +464,9 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 	MotionID m = m_death_anims.motion( m_EntityAlife, H, hit_angle );
 
 	CAI_Stalker* const	holder = m_EntityAlife.cast_stalker();
-	if (holder && (holder->wounded()/* || holder->movement().current_params().cover())*/ ))
+	if (holder && (holder->wounded() || in_jump/* || holder->movement().current_params().cover())*/ ))
 		m		= MotionID();
+	Msg("PROBE_DEATH %s kill: wounded %d motion %d hit type %d by %s", *m_EntityAlife.cName(), holder && holder->wounded(), m.valid(), H.type(), H.who ? *H.who->cName() : "-"); // PROBE
 
 	if( m.valid( ) )//&& cmp( prev_pose, mXFORM ) 
 	{
@@ -891,9 +894,8 @@ void	CCharacterPhysicsSupport::	RemoveActiveWeaponCollision		()
 	VERIFY( m_pPhysicsShell );
 	VERIFY( m_weapon_attach_bone );
 	VERIFY( !m_weapon_geoms.empty() );
-	xr_vector<CODEGeom*>::iterator ii =m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
 	Fmatrix m0;
-	(*ii)->get_xform( m0 );
+	m_weapon_geoms.front()->get_xform( m0 );
 	CPhysicsElement* root = m_active_item_obj->PPhysicsShell()->get_ElementByStoreOrder( 0 );
 	CODEGeom *rg = root->geometry( 0 );
 	VERIFY( rg );
@@ -908,18 +910,6 @@ void	CCharacterPhysicsSupport::	RemoveActiveWeaponCollision		()
 	Fmatrix m0e = Fmatrix().mul_43( m0, m1_to_e );
 	root->SetTransform( m0e/*, mh_unspecified*/ );
 
-	for( ;ii!=ee; ++ii )
-	{
-		CODEGeom *g  =(*ii);
-
-		//g->dbg_draw( 0.01f, D3DCOLOR_XRGB( 0, 0, 255 ), Flags32() );
-
-		m_weapon_attach_bone->remove_geom( g );
-		g->destroy();
-		xr_delete(g);
-	}
-
-
 	//m_active_item_obj->PPhysicsShell()->dbg_draw_geometry( 0.2f, D3DCOLOR_XRGB( 255, 0, 100 ) );
 	
 	Fvector a_vel, l_vel;
@@ -931,6 +921,21 @@ void	CCharacterPhysicsSupport::	RemoveActiveWeaponCollision		()
 	root->set_AngularVel( a_vel );
 	root->set_LinearVel( l_vel );
 	
+	weapon_geoms_clear();
+}
+void CCharacterPhysicsSupport::weapon_geoms_clear()
+{
+	xr_vector<CODEGeom*>::iterator i = m_weapon_geoms.begin(), e = m_weapon_geoms.end();
+	for(; m_pPhysicsShell && i != e; ++i )//without the shell they are already deleted
+	{
+		CODEGeom *g  =(*i);
+
+		//g->dbg_draw( 0.01f, D3DCOLOR_XRGB( 0, 0, 255 ), Flags32() );
+
+		m_weapon_attach_bone->remove_geom( g );
+		g->destroy();
+		xr_delete(g);
+	}
 	m_weapon_geoms.clear();
 	m_weapon_attach_bone = 0;
 	m_active_item_obj	= 0;
@@ -1318,6 +1323,10 @@ void		 CCharacterPhysicsSupport::in_NetRelcase(CObject* O)
 
 	if( m_sv_hit.is_valide() && m_sv_hit.initiator() == O )
 		m_sv_hit = SHit();
+
+	//geometry of the weapon in the ragdoll refers to the weapon
+	if( m_active_item_obj == O )
+		weapon_geoms_clear();
 }
  
 bool CCharacterPhysicsSupport::set_collision_hit_callback(SCollisionHitCallback* cc)
@@ -1421,6 +1430,14 @@ void		CCharacterPhysicsSupport::in_Die( )
 	{
 		if( m_EntityAlife.use_simplified_visual( ) )
 			return;
+		if( Type( ) == etStalker && !m_pPhysicsShell )
+		{
+			//he dies of his wounds, nobody pushes him
+			Fvector zero = { 0.f, 0.f, 0.f };
+			SHit H( 0.f, zero, NULL, BI_NONE, zero, 0.f, ALife::eHitTypeWound, 0.f, false );
+			KillHit( H );
+			return;
+		}
 		ActivateShell( NULL );
 		m_PhysicMovementControl->DestroyCharacter( );
 		return;

@@ -55,6 +55,7 @@ void CStateManagerDog::execute()
 			}
 			// there are enough of them not to be afraid
 			if ((state_id == eStatePanic) && (squad->squad_alife_count() > 2)) state_id = eStateAttack;
+			if (is_despondent())	state_id = eStatePanic;
 		} else if (object->HitMemory.is_hit()) {
 			// the others get to know about a new hit only
 			if ((current_substate != eStateHitted) && (time() < object->HitMemory.get_last_hit_time() + 1000))

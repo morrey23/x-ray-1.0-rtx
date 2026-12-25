@@ -30,10 +30,13 @@ static const float max_collide_timedelta = 0.02f;//0.005f;
 static const float end_delta = 0.5f * max_collide_timedelta;
 static const float collide_adwance_delta = 2.f*max_collide_timedelta;
 static const float depth_resolve = 0.01f;
+static const float floor_depth = 0.1f;//the feet and the knees go into the floor by 5-9 cm while he falls, but a rag that begins inside a crate stays there
+static const float max_start_depth = 0.2f;
 
 imotion_position::imotion_position(): 
 interactive_motion(), 
 time_to_end(0.f), 
+start_depth(0.f), 
 saved_visual_callback( 0 ), 
 blend(0), 
 shell_motion_has_history( false )
@@ -71,9 +74,13 @@ CPhysicsShellHolder* collide_obj = 0;
 #endif
 
 static float depth = 0;
+static CPhysicsShellHolder* PROBE_obj = 0; static Fvector PROBE_normal = {0,0,0}, PROBE_pos = {0,0,0}; static float PROBE_floor = 0, PROBE_wall = 0; // PROBE
 static void  get_depth( bool& do_colide, bool bo1, dContact& c, SGameMtl * /*material_1*/, SGameMtl * /*material_2*/)
 {
-	save_max( depth, c.geom.depth );
+	if( c.geom.depth > depth ) { dxGeomUserData* u = bo1 ? retrieveGeomUserData( c.geom.g2 ) : retrieveGeomUserData( c.geom.g1 ); PROBE_obj = u ? static_cast<CPhysicsShellHolder*>(u->ph_ref_object) : 0; } // PROBE
+	if( c.geom.depth > depth ) { PROBE_normal = cast_fv(c.geom.normal); PROBE_pos = cast_fv(c.geom.pos); } // PROBE
+	save_max( _abs(c.geom.normal[1]) > .7f ? PROBE_floor : PROBE_wall, c.geom.depth ); // PROBE
+	save_max( depth, _abs( c.geom.normal[1] ) > M_SQRT1_2 ? c.geom.depth - floor_depth : c.geom.depth );
 #ifdef DEBUG
 	if( depth != c.geom.depth )
 		return;
@@ -188,6 +195,9 @@ void imotion_position::state_start( )
 	disable_update( true );
 	disable_bone_calculation( *K, true );
 	//K->CalculateBones_Invalidate();
+	//he may lean on a wall when he is killed, only going deeper stops the motion
+	collide_animation( 0.f, *KA );
+	start_depth = _min( depth, max_start_depth );
 	collide_not_move( *KA );
 	if(flags.test(fl_switch_dm_toragdoll))
 	{
@@ -257,6 +267,7 @@ static void restore_fixes( )
 void	imotion_position::state_end( )
 {
 	VERIFY( shell );
+	if( blend ) Msg("PROBE_DEATH %s end: played %.2f of %.2f s, depth %.3f (start %.3f) with %s, normal end %d", *static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() )->cName(), blend->timeCurrent/blend->speed, blend->timeTotal/blend->speed, depth, start_depth, PROBE_obj ? *PROBE_obj->cName() : "static", time_to_end < ( max_collide_timedelta + end_delta )); // PROBE
 	inherited::state_end( );
 	
 	CPhysicsShellHolder *obj= static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() );
@@ -393,11 +404,13 @@ float imotion_position::collide_animation	( float dt, IKinematicsAnimated& k )
 #endif
 	shell->ToAnimBonesPositions( shell_motion_has_history ? mh_not_clear : mh_unspecified );
 	depth = 0;
+	PROBE_floor = PROBE_wall = 0; // PROBE
 #ifdef DEBUG
 	if( dbg_imotion_collide_debug )
 		DBG_OpenCashedDraw();
 #endif
 	shell->CollideAll( );
+	if( blend ) Msg("PROBE_STEP %s t %.3f floor %.3f wall %.3f height %.2f with %s", *static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() )->cName(), blend->timeCurrent/blend->speed, PROBE_floor, PROBE_wall, PROBE_pos.y - shell->mXFORM.c.y, PROBE_obj ? *PROBE_obj->cName() : "static"); // PROBE
 #ifdef DEBUG
 	if( dbg_imotion_collide_debug )
 		DBG_ClosedCashedDraw(50000);
@@ -551,7 +564,7 @@ float imotion_position::motion_collide( float dt, IKinematicsAnimated& KA )
 		flags.set( fl_switch_dm_toragdoll, TRUE );			
 		return advance_time;
 	}
-	if( depth > depth_resolve )
+	if( depth > start_depth + depth_resolve )
 	{
 
 #ifdef DEBUG
@@ -599,7 +612,7 @@ float imotion_position::motion_collide( float dt, IKinematicsAnimated& KA )
 			DBG_ClosedCashedDraw( 50000 );
 		}
 #endif
-			if( depth > depth_resolve  )
+			if( depth > start_depth + depth_resolve  )
 			{
 				interactive_motion_diagnostic( make_string( "motion_collide 2: stoped: colide: %s, depth %f", collide_diag().c_str(), depth ).c_str() );
 				flags.set( fl_switch_dm_toragdoll, TRUE );
@@ -607,7 +620,7 @@ float imotion_position::motion_collide( float dt, IKinematicsAnimated& KA )
 		}
 		restore_blends( saved_blends );// rs1
 		//advance_time += advance_animation( dt-advance_time, KA );
-		time_to_end += (dt-advance_time);
+		time_to_end += (advance_time-dt);//the look ahead is taken back
 		advance_time += (dt-advance_time);
 		force_calculate_bones( KA );
 		shell->ToAnimBonesPositions( shell_motion_has_history ? mh_clear : mh_unspecified );
@@ -714,7 +727,12 @@ void	imotion_position::rootbone_callback	( CBoneInstance *BI )
 	}
 	if( key )
 	{
-		key->Q.rotation( Fvector().set( 0, 1, 0 ), im->angle );
+		//the root of our skeleton is the pelvis, it turns itself while he falls : the angle is added to that
+		Fmatrix turn, own;
+		turn.rotation( Fquaternion().rotation( Fvector().set( 0, 1, 0 ), im->angle ) );
+		own.rotation( key->Q );
+		key->Q.set( own.mulA_43( turn ) );
+		turn.transform_dir( key->T );
 	}
 	KA->LL_BoneMatrixBuild( *BI, &Fidentity, keys );
 

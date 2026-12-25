@@ -111,7 +111,7 @@ u32 CScriptGameObject::game_vertex_id		() const
 
 float CScriptGameObject::level_vertex_light	(const u32 &level_vertex_id) const
 {
-	return						((float)ai().level_graph().vertex(level_vertex_id)->light()/15.f);
+	return						(ai().level_graph().valid_vertex_id(level_vertex_id) ? (float)ai().level_graph().vertex(level_vertex_id)->light()/15.f : 0.f);
 }
 
 CScriptIniFile *CScriptGameObject::spawn_ini			() const
@@ -517,7 +517,7 @@ u32	CScriptGameObject::vertex_in_direction(u32 level_vertex_id, Fvector directio
 		return		(u32(-1));
 	}
 
-	if (!monster->movement().restrictions().accessible(level_vertex_id)) {
+	if (!ai().level_graph().valid_vertex_id(level_vertex_id) || !monster->movement().restrictions().accessible(level_vertex_id)) {
 		ai().script_engine().script_log			(ScriptStorage::eLuaMessageTypeError,"CCustomMonster::vertex_in_direction - start vertex id is not accessible!");
 		return		(u32(-1));
 	}

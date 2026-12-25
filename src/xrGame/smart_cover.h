@@ -19,15 +19,17 @@ struct description {
 	float				m_distance;	// from the wall to him
 	float				m_hidden;	// the head while he hides, metres to the right of the one who looks at the enemy
 	float				m_leaned;	// and when he fires
+	float				m_step;		// so far to the right he goes himself to fire, 0 if the animations lean him out
 	bool				m_crouch;
 	bool				m_facing;	// he is turned to the wall, not with his back to it
 
-						description	(CInifile& config, LPCSTR id);
+						description	(CInifile& config, LPCSTR id, u32 animation_slot);
 
 	// attack_in of norm_cover_2_left is norm_cover_2_left_attack_in_0 if the config does not name another one,
 	// a pose may have no animation for a transition
 	MotionID			motion		(IKinematicsAnimated& animated, LPCSTR action) const;
 	shared_str			motion_name	(LPCSTR action) const;
+	bool				has_step	() const	{ return !fis_zero(m_step); }
 };
 
 class storage {
@@ -43,12 +45,13 @@ public:
 
 // the place at a wall where a pose fits
 struct loophole {
-	description const*	m_description	= 0;	// 0 : there is no such place
+	description const*	m_description	= 0;	// 0 : no pose fits, he can only hide at the position
 	Fvector				m_position;
 	Fvector				m_direction;			// through the wall
 	u32					m_exposed_count	= 0;	// how many enemies saw the hidden one when the place was chosen
 
 	Fvector				body_direction	() const;	// where the one who hides here is turned
+	Fvector				fire_position	() const;	// where he stands when he fires
 	Fvector				point		(float offset, float height) const;
 	bool				in_fov		(Fvector const& position) const;
 
@@ -66,22 +69,34 @@ struct loophole {
 // looks for a loophole within a step or two of the position, fire goes to the enemy position from the weapon of the slot
 loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object);
 
-// how many enemies see the one who stands there
-u32						exposed_count	(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object);
+// the place without a pose
+loophole				blind_loophole	(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object);
+
+// is there nothing before the barrel of the one who crouches there
+bool					can_fire_crouched	(Fvector const& position, Fvector const& enemy_position, CObject* object);
 
 // which part of the way is under fire, from 0 to 1
 float					open_part		(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object);
 
+// which part of a bullet comes through all that stands on its way : 1 if nothing does, 0 if it is concrete
+float					shoot_factor	(Fvector const& start, Fvector const& finish, CObject* object);
+
 // a low wall or a thing to jump over
 struct hurdle {
-	Fvector				m_start;
+	Fvector				m_start;		// he runs from there
 	Fvector				m_finish;		// on the floor behind it
-	float				m_distance;		// from the start to it
-	float				m_height;
+	float				m_run_up;		// from the start to the place where he leans on it
+	float				m_lift;			// how much higher than in the animation he flies
+	bool				m_movable;		// it is no part of the level, the paths do not go round it
+
+	// of the jump over it, there are visuals without it
+	static MotionID		motion		(IKinematicsAnimated& animated);
 };
 
-// is there a hurdle in a few steps on the straight way to the target
+// is there a hurdle on the straight way to the target, he may have to run up to it first
 bool					find_hurdle		(Fvector const& position, Fvector const& target, CObject* object, hurdle& result);
+// the same for the one who stands right before it and jumps at once
+bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, CObject* object, hurdle& result);
 
 // the covers behind crates, barrels and other things that the level knows nothing about
 void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);

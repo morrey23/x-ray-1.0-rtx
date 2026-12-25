@@ -126,6 +126,16 @@ IC	float CAI_Stalker::rank_panic								() const
 	return					(m_fRankPanic);
 }
 
+IC	float CAI_Stalker::melee_hit_power							() const
+{
+	return					(m_melee_hit_power);
+}
+
+IC	float CAI_Stalker::melee_shove_impulse						() const
+{
+	return					(m_melee_shove_impulse);
+}
+
 IC	const u32 &CAI_Stalker::throw_time_interval					() const
 {
 	return					(m_throw_time_interval);
@@ -159,6 +169,11 @@ IC	void CAI_Stalker::hit_callback								(HitCallback const &hit_callback)
 IC	CCoverPoint const* const& CAI_Stalker::current_best_cover	() const
 {
 	return					(m_best_cover);
+}
+
+IC	const smart_cover::hurdle &CAI_Stalker::hurdle				() const
+{
+	return					(m_hurdle);
 }
 
 IC	void CAI_Stalker::sniper_fire_mode							(bool value)

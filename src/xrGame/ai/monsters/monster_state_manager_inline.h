@@ -56,6 +56,13 @@ bool CMonsterStateManagerAbstract::can_eat()
 	return check_state(eStateEat);
 }
 
+// has lost heart or can hardly walk
+TEMPLATE_SPECIALIZATION
+bool CMonsterStateManagerAbstract::is_despondent()
+{
+	return (object->m_bDamaged || object->Morale.is_despondent());
+}
+
 TEMPLATE_SPECIALIZATION
 bool CMonsterStateManagerAbstract::check_state(u32 state_id) 
 {

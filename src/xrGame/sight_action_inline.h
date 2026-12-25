@@ -95,6 +95,7 @@ IC	bool CSightAction::operator==		(const CSightAction &sight_action) const
 			return		(m_torso_look == sight_action.m_torso_look);
 		case SightManager::eSightTypeDirection :
 			return		((m_torso_look == sight_action.m_torso_look) && m_vector3d.similar(sight_action.m_vector3d));
+		case SightManager::eSightTypeFirePosition :
 		case SightManager::eSightTypePosition :
 			return		((m_torso_look == sight_action.m_torso_look) && m_vector3d.similar(sight_action.m_vector3d));
 		case SightManager::eSightTypeObject :
@@ -109,12 +110,9 @@ IC	bool CSightAction::operator==		(const CSightAction &sight_action) const
 			return		((m_torso_look == sight_action.m_torso_look) && (m_object_to_look == sight_action.m_object_to_look));
 		case SightManager::eSightTypeAnimationDirection :
 			return		(true);
-		default	: NODEFAULT;
+		default	:
+			return		(m_torso_look == sight_action.m_torso_look);
 	}
-
-#ifdef DEBUG
-	return				(true);
-#endif
 }
 
 IC	void CSightAction::set_vector3d			(const Fvector &vector3d)

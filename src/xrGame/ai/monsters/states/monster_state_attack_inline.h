@@ -304,6 +304,7 @@ bool CStateMonsterAttackAbstract::check_behinder()
 			// - check if object is not behind (break checker)
 			if (object->control().direction().is_face_target(object->EnemyMan.get_enemy(), ANGLE_CONTINUE_CHECK_BEHINDER)) {
 				m_time_start_check_behinder = 0;
+				return false;
 			} 
 
 			// check if time is not out

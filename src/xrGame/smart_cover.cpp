@@ -5,7 +5,10 @@
 #include "level_graph.h"
 #include "cover_manager.h"
 #include "cover_point.h"
+#include "entity_alive.h"
 #include "../xrEngine/gamemtllib.h"
+#include "../xrEngine/SkeletonMotions.h"
+#include "../xrEngine/SkeletonMotionDefs.h"
 #include "../Include/xrRender/Kinematics.h"
 #include "../Include/xrRender/KinematicsAnimated.h"
 
@@ -13,6 +16,7 @@ using namespace smart_cover;
 
 static const float	s_wall_distance		= 1.5f;		// from a cover point to its wall
 static const float	s_back_distance		= .35f;		// from the wall to the one who has his back to it, the floor is felt there for all the poses
+static const float	s_body_radius		= .35f;		// ph_box0_size of a stalker
 static const float	s_side_step			= .2f;
 static const int	s_side_step_count	= 5;		// in both directions
 static const float	s_floor_difference	= .4f;
@@ -20,6 +24,7 @@ static const float	s_fov_cos			= .8f;		// how far the barrel can be turned from 
 static const float	s_enemy_wall_distance	= 3.f;		// the enemy may hide too, his wall is not in the way
 static const float	s_eyes_height		= 1.6f;
 static const float	s_chest_height		= 1.2f;
+static const float	s_crouch_height		= .9f;		// the barrel of the one who crouches
 static const Fvector	s_down			= Fvector().set(0.f, -1.f, 0.f);
 
 //////////////////////////////////////////////////////////////////////////
@@ -34,11 +39,12 @@ static void read_heights(CInifile& config, LPCSTR id, LPCSTR line, xr_vector<flo
 		result.push_back(float(atof(_GetItem(heights, i, height))));
 }
 
-description::description(CInifile& config, LPCSTR id) :
-	m_animation_slot	(config.r_u32(id, "animation_slot")),
+description::description(CInifile& config, LPCSTR id, u32 animation_slot) :
+	m_animation_slot	(animation_slot),
 	m_distance			(config.r_float(id, "distance")),
 	m_hidden			(config.r_float(id, "hidden")),
 	m_leaned			(config.r_float(id, "leaned")),
+	m_step				(READ_IF_EXISTS(&config, r_float, id, "step", 0.f)),
 	m_crouch			(!!config.r_bool(id, "crouch")),
 	m_facing			(!!config.r_bool(id, "facing"))
 {
@@ -77,8 +83,13 @@ storage::storage()
 
 	CInifile			config(file_name);
 	CInifile::Sect const& section	= config.r_section("smart_covers");
-	for (CInifile::SectCIt i = section.Data.begin(); i != section.Data.end(); ++i)
-		m_descriptions.push_back(description(config, i->first.c_str()));
+	for (CInifile::SectCIt i = section.Data.begin(); i != section.Data.end(); ++i) {
+		LPCSTR			id			= i->first.c_str();
+		LPCSTR			slots		= config.r_string(id, "animation_slot");
+		string32		slot;
+		for (int j = 0, n = _GetItemCount(slots); j < n; ++j)
+			m_descriptions.push_back(description(config, id, u32(atoi(_GetItem(slots, j, slot)))));
+	}
 }
 
 storage const& storage::instance()
@@ -100,6 +111,29 @@ static SGameMtl const* get_material(collide::rq_result const& result)
 	return				kinematics ? GMLib.GetMaterialByIdx(kinematics->LL_GetData(u16(result.element)).game_mtl_idx) : 0;
 }
 
+static BOOL shoot_factor_callback(collide::rq_result& result, LPVOID params)
+{
+	SGameMtl const*		material	= (result.O && smart_cast<CEntityAlive*>(result.O)) ? 0 : get_material(result);
+	float&				factor		= *(float*)params;
+	if (material)
+		factor						*= material->fShootFactor;
+	return				!fis_zero(factor);
+}
+
+float smart_cover::shoot_factor(Fvector const& start, Fvector const& finish, CObject* object)
+{
+	Fvector				direction	= Fvector().sub(finish, start);
+	float const			distance	= direction.magnitude();
+	if (fis_zero(distance))
+		return			1.f;
+
+	float				result		= 1.f;
+	collide::rq_results	storage;
+	collide::ray_defs	ray(start, direction.div(distance), distance, CDB::OPT_CULL, collide::rqtBoth);
+	Level().ObjectSpace.RayQuery(storage, ray, shoot_factor_callback, &result, NULL, object);
+	return				result;
+}
+
 // people and what they carry are no walls, crates and barrels are
 static bool is_obstacle(CObject* object)
 {
@@ -113,18 +147,19 @@ static BOOL object_callback(collide::ray_defs const&, CObject* object, LPVOID)
 }
 
 // grass, bushes and wire nets are not solid
-static BOOL solid_callback(collide::rq_result& result, LPVOID range)
+static BOOL solid_callback(collide::rq_result& result, LPVOID nearest)
 {
 	SGameMtl const*		material	= get_material(result);
 	if (material && (material->Flags.is(SGameMtl::flPassable) || (material->fVisTransparencyFactor > .5f)))
 		return			TRUE;
 
-	*static_cast<float*>(range)	= result.range;
+	*static_cast<collide::rq_result*>(nearest)	= result;
 	return				FALSE;
 }
 
 class solid_picker {
 	collide::rq_results	m_results;
+	collide::rq_result	m_nearest;
 	CObject*			m_ignore_object;
 
 public:
@@ -133,11 +168,14 @@ public:
 	// the distance to the nearest solid thing, range if there is none
 	float				pick		(Fvector const& start, Fvector const& direction, float range)
 	{
-		float			result		= range;
 		m_results.r_clear();
-		Level().ObjectSpace.RayQuery(m_results, collide::ray_defs(start, direction, range, 0, collide::rqtBoth), solid_callback, &result, object_callback, m_ignore_object);
-		return			result;
+		m_nearest.set	(0, range, -1);
+		Level().ObjectSpace.RayQuery(m_results, collide::ray_defs(start, direction, range, 0, collide::rqtBoth), solid_callback, &m_nearest, object_callback, m_ignore_object);
+		return			m_nearest.range;
 	}
+
+	// that the last ray has met, 0 for the level
+	CObject*			object		() const	{ return m_nearest.O; }
 
 	bool				free		(Fvector const& start, Fvector const& finish, float gap = 0.f)
 	{
@@ -167,6 +205,11 @@ Fvector loophole::body_direction() const
 	return				m_description->m_facing ? m_direction : Fvector(m_direction).invert();
 }
 
+Fvector loophole::fire_position() const
+{
+	return				point(m_description->m_step, 0.f);
+}
+
 Fvector loophole::point(float offset, float height) const
 {
 	return				Fvector().mad(above(m_position, height), right_of(m_direction), offset);
@@ -188,8 +231,10 @@ static bool can_fire(solid_picker& picker, loophole const& place, Fvector const&
 
 static bool exposed(solid_picker& picker, loophole const& place, Fvector const& position)
 {
-	description const&	pose		= *place.m_description;
-	return				picker.free(place.point(pose.m_hidden, pose.m_closed.back() - .1f), above(position, s_eyes_height), .5f);
+	// without a pose he just stands there
+	description const*	pose		= place.m_description;
+	Fvector const		head		= pose ? place.point(pose->m_hidden, pose->m_closed.back() - .1f) : above(place.m_position, s_eyes_height);
+	return				picker.free(head, above(position, s_eyes_height), .5f);
 }
 
 static u32 exposed_count(solid_picker& picker, loophole const& place, xr_vector<Fvector> const& enemy_positions)
@@ -236,8 +281,14 @@ static bool fits(solid_picker& picker, loophole const& place, Fvector const& ene
 			return		false;
 
 	if (_abs(pose.m_leaned - pose.m_hidden) > .3f) {
+		Fvector const	side		= right_of(place.m_direction).mul(pose.m_leaned > 0.f ? 1.f : -1.f);
 		float const		range		= _abs(pose.m_leaned) + .25f;
-		if (picker.pick(place.point(0.f, .8f), right_of(place.m_direction).mul(pose.m_leaned > 0.f ? 1.f : -1.f), range) < range)
+		if (picker.pick(place.point(0.f, .8f), side, range) < range)
+			return		false;
+
+		// he goes there on his feet, nothing may lie on the way
+		float const		step_range	= _abs(pose.m_step) + s_body_radius;
+		if (pose.has_step() && (picker.pick(place.point(0.f, .3f), side, step_range) < step_range))
 			return		false;
 
 		if (_abs(picker.pick(place.point(pose.m_leaned, .7f), s_down, 1.3f) - .7f) > .3f)
@@ -277,7 +328,7 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 	Fvector				to_enemy	= Fvector().sub(enemy_position, position);
 	to_enemy.y			= 0.f;
 	if (!animated || (to_enemy.magnitude() < EPS_L))
-		return			loophole();
+		return			blind_loophole(position, enemy_positions, object);
 	to_enemy.normalize	();
 
 	// there are visuals whose animations know nothing about covers
@@ -286,7 +337,7 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 		if ((pose.m_animation_slot == animation_slot) && pose.motion(*animated, "idle"))
 			poses.push_back(&pose);
 	if (poses.empty())
-		return			loophole();
+		return			blind_loophole(position, enemy_positions, object);
 
 	solid_picker		picker(object);
 	Fvector const		start		= above(position, .7f);
@@ -329,7 +380,7 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 	}
 
 	if (places.empty())
-		return			loophole();
+		return			blind_loophole(position, enemy_positions, object);
 
 	// the poses that hide him from more enemies take turns
 	u32					least		= u32(-1);
@@ -345,11 +396,17 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 // the choice of a place
 //////////////////////////////////////////////////////////////////////////
 
-u32 smart_cover::exposed_count(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object)
+loophole smart_cover::blind_loophole(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object)
 {
-	solid_picker		picker(object);
-	Fvector const		eyes		= above(position, s_eyes_height);
-	return				u32(std::count_if(enemy_positions.begin(), enemy_positions.end(), [&](Fvector const& enemy) { return picker.free(eyes, above(enemy, s_eyes_height), .5f); }));
+	loophole			result;
+	result.m_position	= position;
+	result.m_exposed_count	= result.exposed_count(enemy_positions, object);
+	return				result;
+}
+
+bool smart_cover::can_fire_crouched(Fvector const& position, Fvector const& enemy_position, CObject* object)
+{
+	return				solid_picker(object).free(above(position, s_crouch_height), above(enemy_position, s_chest_height), s_enemy_wall_distance);
 }
 
 float smart_cover::open_part(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object)
@@ -409,56 +466,200 @@ void smart_cover::object_covers(Fvector const& position, float radius, Fvector c
 // hurdle
 //////////////////////////////////////////////////////////////////////////
 
-int PROBE_hurdle; float PROBE_value; // PROBE
-bool smart_cover::find_hurdle(Fvector const& position, Fvector const& target, CObject* object, hurdle& result)
-{
-	static const float	s_min_height = .6f, s_max_height = 1.15f, s_max_thickness = .9f;
-	static const float	s_landing_distance	= 1.3f;	// from the near side of the hurdle
-	static const float	s_look_height		= 1.35f;
+// the jump as it is in the animation
+static const float	s_reach				= .5f;		// from the thing to him when he leans on it
+static const float	s_flight			= 1.85f;	// from there to the place where he lands
+static const float	s_max_flight_factor	= 1.3f;		// he may fly so many times farther
+static const float	s_min_lift			= -.3f;		// a low thing needs less than the wall in the animation
+static const float	s_max_lift			= .25f;
 
-	Fvector				to_target	= Fvector().sub(target, position);
-	to_target.y			= 0.f;
-	if (to_target.magnitude() < s_wall_distance + s_landing_distance)
-		{ PROBE_hurdle = 1; return			false; }
-	to_target.normalize	();
+static const float	s_run_up			= 1.3f;		// to the thing, the best one
+static const float	s_min_run_up		= .9f;
+static const float	s_max_run_up		= 1.65f;
+static const float	s_knee_height		= .35f;		// what is lower is stepped over
+static const float	s_half_width		= .25f;		// of the one who jumps
+
+MotionID hurdle::motion(IKinematicsAnimated& animated)
+{
+	// jump_down_0 is a scene : a man runs six metres to his right over a ramp, leans on a wall with his left hand and jumps into a hole behind it.
+	// The part between the ramp and the hole is a jump over a wall one metre high.
+	static const float	s_floor_height		= .52f;
+
+	MotionID const		result		= animated.ID_Cycle_Safe("jump_down_0");
+	if (!result)
+		return			result;
+
+	CMotion&			root		= *animated.LL_GetRootMotion(result);
+	if (fis_zero(root._sizeT.x))	// the motions are common for all the visuals, it has been done
+		return			result;
+
+	// turns the root forward and leaves it over the place of the man, somebody else has to move him
+	Fmatrix				turn;
+	turn.identity		();
+	turn.i.set			(0.f, 0.f, -1.f);
+	turn.k.set			(1.f, 0.f, 0.f);
+	auto				quantize	= [](float value) { return s16(clampr(iFloor(value*KEY_Quant), -32767, 32767)); };
+	for (u32 i = 0, n = root._keysR.size(); i < n; ++i) {
+		CKeyQR&			key			= root._keysR[i];
+		Fquaternion		rotation;
+		rotation.set	(float(key.w)*KEY_QuantI, float(key.x)*KEY_QuantI, float(key.y)*KEY_QuantI, float(key.z)*KEY_QuantI);
+		Fmatrix			transform;
+		transform.rotation(rotation);
+		transform.mulA_43(turn);
+		rotation.set	(transform);
+		key.x			= quantize(rotation.x);
+		key.y			= quantize(rotation.y);
+		key.z			= quantize(rotation.z);
+		key.w			= quantize(rotation.w);
+	}
+
+	root._initT.set		(0.f, root._initT.y - s_floor_height, 0.f);
+	root._sizeT.set		(0.f, root._sizeT.y, 0.f);
+	return				result;
+}
+
+// the highest thing that fits under him, so far from its near side
+static float clearance(float offset, float flight_factor)
+{
+	static const float	s_apex_height = 1.11f, s_apex_offset = .35f, s_curvature = 2.2f;
+	return				s_apex_height - s_curvature*_sqr((offset + s_reach)/flight_factor - s_reach - s_apex_offset);
+}
+
+// is somebody alive on the way
+static bool occupied(Fvector const& start, Fvector const& direction, float length, CObject* object)
+{
+	static const float	s_distance	= .7f;
+	static const float	s_max_height_difference	= 2.f;
+
+	xr_vector<CObject*>	things;
+	Level().ObjectSpace.GetNearest(things, Fvector().mad(start, direction, .5f*length), .5f*length + s_distance, object);
+	return				std::any_of(things.begin(), things.end(), [&](CObject* thing) {
+		CEntityAlive const*	entity	= smart_cast<CEntityAlive const*>(thing);
+		if (!entity || !entity->g_Alive())
+			return		false;
+
+		Fvector			offset		= Fvector().sub(entity->Position(), start);
+		if (_abs(offset.y) > s_max_height_difference)
+			return		false;
+
+		// the one who runs beside him is not in the way
+		offset.y		= 0.f;
+		offset.mad		(direction, -clampr(offset.dotproduct(direction), s_distance, length));
+		return			offset.magnitude() < s_distance;
+	});
+}
+
+bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direction, CObject* object, hurdle& result)
+{
+	static const float	s_min_height = .45f;
+	static const float	s_look_height = 1.75f, s_head_height = 2.25f;	// of the one who flies
+	static const float	s_foot_tolerance = .1f;		// the legs are bent by the IK
+	static const float	s_landing_room = .3f;
+	static const float	s_profile_start = .05f, s_profile_step = .15f;
+	static const int	s_profile_size = 9;
 
 	solid_picker		picker(object);
-	Fvector				direction;
-	float				distance;
-	PROBE_hurdle = 0; PROBE_value = picker.pick(above(position, .4f), to_target, s_wall_distance);
-	if (!find_wall(picker, above(position, .4f), to_target, distance, direction) || (direction.dotproduct(to_target) < .8f))
-		{ PROBE_hurdle = 2; return			false; }
+	float const			distance	= picker.pick(above(position, s_knee_height), direction, s_max_run_up);
+	if ((distance < s_min_run_up) || (distance >= s_max_run_up))
+		return			false;
+	result.m_start		= position;
+	result.m_run_up		= distance - s_reach;
+	result.m_movable	= picker.object() != 0;
 
-	// he jumps straight across it
-	distance			= picker.pick(above(position, .4f), direction, s_wall_distance);
-	if (distance >= s_wall_distance)
-		{ PROBE_hurdle = 3; return			false; }
+	auto				height		= [&](float way, float offset) {
+		Fvector const	eyes		= Fvector().mad(above(position, s_look_height), direction, way).mad(right_of(direction), offset);
+		return			s_look_height - picker.pick(eyes, s_down, s_look_height + 1.f);
+	};
 
-	float const			length		= distance + s_landing_distance;
-	for (float height : { s_look_height, 1.8f, 2.2f })
-		if (picker.pick(above(position, height), direction, length + .3f) < length + .3f)
-			{ PROBE_hurdle = 4; return		false; }
-
-	auto				floor		= [&](float offset) { return s_look_height - picker.pick(Fvector().mad(above(position, s_look_height), direction, offset), s_down, 2.f); };
-	float				top			= 0.f;
-	for (float offset = .1f; offset < s_landing_distance - .2f; offset += .15f) {
-		float const		height		= floor(distance + offset);
-		if ((offset > s_max_thickness) && (height > .5f))
-			{ PROBE_hurdle = 5; return		false; }
-		top				= _max(top, height);
+	// what he has to fly over
+	float				profile[s_profile_size];
+	for (int i = 0; i < s_profile_size; ++i) {
+		float const		way			= distance + s_profile_start + float(i)*s_profile_step;
+		profile[i]		= _max(height(way, 0.f), _max(height(way, s_half_width), height(way, -s_half_width)));
 	}
-	if ((top < s_min_height) || (top > s_max_height))
-		{ PROBE_hurdle = 6; return			false; }
+	if (*std::max_element(profile, profile + s_profile_size) < s_min_height)
+		return			false;
 
-	PROBE_value = top;
-	float const			landing		= floor(length);
-	if ((_abs(landing) > s_floor_difference) || (_abs(floor(length + .3f) - landing) > .3f))
-		{ PROBE_hurdle = 7; return			false; }
+	float				flight_factor	= 1.f;
+	for (;;) {
+		result.m_lift	= s_min_lift;
+		for (int i = 0; i < s_profile_size; ++i)
+			if (profile[i] > s_knee_height)
+				result.m_lift	= _max(result.m_lift, profile[i] - clearance(s_profile_start + float(i)*s_profile_step, flight_factor) - s_foot_tolerance);
+		if (result.m_lift <= s_max_lift)
+			break;
+		if (flight_factor >= s_max_flight_factor)
+			return		false;
+		flight_factor	= _min(flight_factor + .15f, s_max_flight_factor);
+	}
+
+	// nothing hangs over the way
+	float const			length		= result.m_run_up + flight_factor*s_flight;
+	for (float look_height : { s_look_height, s_head_height })
+		for (float offset : { s_half_width, -s_half_width }) {
+			Fvector const	eyes	= Fvector().mad(above(position, look_height + result.m_lift), right_of(direction), offset);
+			if (picker.pick(eyes, direction, length + s_landing_room) < length + s_landing_room)
+				return	false;
+		}
+
+	// there is a floor behind it, not the edge of a roof
+	float const			landing		= height(length, 0.f);
+	if ((_abs(landing) > s_floor_difference) || (_abs(height(length + s_landing_room, 0.f) - landing) > s_landing_room))
+		return			false;
+	result.m_finish.mad	(above(position, landing), direction, length);
 
 	CLevelGraph const&	graph		= ai().level_graph();
-	result.m_start		= position;
-	result.m_finish		= Fvector().mad(above(position, landing), direction, length);
-	result.m_distance	= distance;
-	result.m_height		= top;
-	return				graph.valid_vertex_position(result.m_finish) && graph.valid_vertex_id(graph.vertex_id(result.m_finish));
+	if (!graph.valid_vertex_position(result.m_finish) || !graph.valid_vertex_id(graph.vertex_id(result.m_finish)))
+		return			false;
+
+	IKinematicsAnimated*	animated	= smart_cast<IKinematicsAnimated*>(object->Visual());
+	return				animated && hurdle::motion(*animated) && !occupied(position, direction, length, object);
+}
+
+bool smart_cover::find_hurdle(Fvector const& position, Fvector const& target, CObject* object, hurdle& result)
+{
+	static const float	s_look_distance = 6.f;
+	static const float	s_tall_height = 1.5f;		// nobody jumps over such a thing
+	static const float	s_min_side_cos = .65f;		// how askew it may stand
+
+	Fvector				ray			= Fvector().sub(target, position);
+	ray.y				= 0.f;
+	float const			range		= _min(ray.magnitude(), s_look_distance);
+	if (range < EPS_L)
+		return			false;
+	ray.normalize		();
+
+	solid_picker		picker(object);
+	Fvector const		knee		= above(position, s_knee_height);
+	float const			near_side	= picker.pick(knee, ray, range);
+	if (near_side >= range)
+		return			false;
+
+	// most often it is a real wall
+	if (picker.pick(above(position, s_tall_height), ray, near_side + s_body_radius) < near_side + s_body_radius)
+		return			false;
+
+	// he jumps straight across it if its side is flat
+	Fvector				direction	= ray;
+	Fvector const		side		= right_of(ray).mul(s_half_width);
+	float const			side_range	= near_side + 2.f*s_half_width;
+	float const			left_side	= picker.pick(Fvector().sub(knee, side), ray, side_range);
+	float const			right_side	= picker.pick(Fvector().add(knee, side), ray, side_range);
+	if (_max(left_side, right_side) < side_range) {
+		Fvector			across		= right_of(Fvector(side).mul(2.f).mad(ray, right_side - left_side)).normalize().invert();
+		if (across.dotproduct(ray) > s_min_side_cos)
+			direction	= across;
+	}
+
+	// he jumps from where he is if he can, otherwise he has to run up
+	if (find_near_hurdle(position, direction, object, result))
+		return			true;
+
+	Fvector				start		= Fvector().mad(position, ray, near_side).mad(direction, -s_run_up);
+	float const			floor		= .7f - picker.pick(above(start, .7f), s_down, 1.4f);
+	if (_abs(floor) > s_floor_difference)
+		return			false;
+
+	start.y				+= floor;
+	return				find_near_hurdle(start, direction, object, result);
 }

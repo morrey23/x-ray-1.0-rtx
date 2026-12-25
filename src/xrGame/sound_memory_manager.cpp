@@ -388,8 +388,7 @@ void CSoundMemoryManager::save	(NET_Packet &packet) const
 	SOUNDS::const_iterator		I = objects().begin();
 	SOUNDS::const_iterator		E = objects().end();
 	for ( ; I != E; ++I) {
-		VERIFY					((*I).m_object);
-		packet.w_u16			((*I).m_object->ID());
+		packet.w_u16			((*I).m_object ? (*I).m_object->ID() : ALife::_OBJECT_ID(-1));
 		// object params
 		packet.w_u32			((*I).m_object_params.m_level_vertex_id);
 		packet.w_vec3			((*I).m_object_params.m_position);
@@ -470,7 +469,7 @@ void CSoundMemoryManager::load	(IReader &packet)
 		object.m_sound_type			= (ESoundTypes)packet.r_u32();
 		object.m_power				= packet.r_float();
 
-		if (object.m_object) {
+		if (object.m_object || (delayed_object.m_object_id == ALife::_OBJECT_ID(-1))) {
 			add						(object,true);
 			continue;
 		}

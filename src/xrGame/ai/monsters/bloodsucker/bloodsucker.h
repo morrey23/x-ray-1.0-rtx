@@ -78,6 +78,7 @@ public:
 
 			
 			void			ActivateVampireEffector	();
+			void			DeactivateVampireEffector();
 	IC		bool			WantVampire				() {return (fsimilar(m_vampire_want_value,1.f) == TRUE);}
 	IC		void			SatisfyVampire			() {m_vampire_want_value = 0.f;}
 

@@ -19,6 +19,7 @@ public:
 
 protected:
 			bool	can_eat					();
+			bool	is_despondent			();
 			bool	check_state				(u32 state_id);
 };
 

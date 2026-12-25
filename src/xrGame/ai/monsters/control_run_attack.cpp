@@ -50,6 +50,8 @@ void CControlRunAttack::on_release()
 	m_man->release_pure	(this);
 	m_man->unsubscribe	(this, ControlCom::eventAnimationEnd);
 	m_man->unsubscribe	(this, ControlCom::eventAnimationStart);
+
+	m_time_next_attack	= time() + Random.randI(m_min_delay,m_max_delay);
 }
 
 bool CControlRunAttack::check_start_conditions()
@@ -79,7 +81,6 @@ void CControlRunAttack::on_event(ControlCom::EEventType type, ControlCom::IEvent
 {
 	switch (type) {
 	case ControlCom::eventAnimationEnd:
-			m_time_next_attack					= time() + Random.randI(m_min_delay,m_max_delay);
 			m_man->notify						(ControlCom::eventRunAttackEnd, 0);
 			break;
 	case ControlCom::eventAnimationStart: // handle blend params

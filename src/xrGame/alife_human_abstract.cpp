@@ -72,6 +72,7 @@ void CSE_ALifeHumanAbstract::on_register							()
 
 void CSE_ALifeHumanAbstract::on_unregister							()
 {
+	inherited2::on_unregister				();
 	brain().on_unregister					();
 	if (m_group_id != 0xffff)
 		ai().alife().groups().object(m_group_id).unregister_member	(ID);
