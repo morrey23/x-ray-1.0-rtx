@@ -56,6 +56,7 @@ float CEntityAlive::m_fStopBloodWoundSize = 0.1f;
 float CEntityAlive::m_fBloodDropSize = 0.03f;
 
 FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodSmearsVector = NULL;
+FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodSmearsAcrossVector = NULL;
 float CEntityAlive::m_fBloodSmearSize = 0.f;
 float CEntityAlive::m_fBloodSmearShare = 0.f;
 float CEntityAlive::m_fBloodTrailStep = 0.f;
@@ -186,6 +187,7 @@ void CEntityAlive::LoadBloodyWallmarks (LPCSTR section)
 	// smaller wounds bleed too
 	m_fStartBloodWoundSize	= _max(m_fStartBloodWoundSize/m_fBloodAmount, m_fStopBloodWoundSize);
 	load_wallmarks			(m_pBloodSmearsVector, section, "blood_smears");
+	load_wallmarks			(m_pBloodSmearsAcrossVector, section, "blood_smears_across");
 	m_fBloodSmearSize		= pSettings->r_float(section, "blood_smear_size");
 	m_fBloodSmearShare		= pSettings->r_float(section, "blood_smear_share");
 	m_fBloodTrailStep		= pSettings->r_float(section, "blood_trail_step");
@@ -207,6 +209,7 @@ void CEntityAlive::UnloadBloodyWallmarks	()
 	}
 	xr_delete						(m_pBloodSplashVector);
 	xr_delete						(m_pBloodSmearsVector);
+	xr_delete						(m_pBloodSmearsAcrossVector);
 	xr_delete						(m_pBloodPoolVector);
 }
 
@@ -770,15 +773,19 @@ void CEntityAlive::UpdateBloodTrail()
 			m_vBloodPos = Position();
 			break;
 		}
-		m_vBloodPos.mad(Fvector().sub(Position(), m_vBloodPos).normalize(), step);
+		Fvector way;
+		way.sub(Position(), m_vBloodPos).normalize();
+		m_vBloodPos.mad(way, step);
 
+		// the renderer does not turn a mark on a floor as it is asked : of two kinds the one that lies nearer to his way
+		FactoryPtr<IWallMarkArray>* smears = way.x*way.z > 0.f ? m_pBloodSmearsVector : m_pBloodSmearsAcrossVector;
 		const bool smear = ::Random.randF() < m_fBloodSmearShare*blood_size;
 		Fvector pos;
 		pos.random_dir().mul(0.15f).add(m_vBloodPos);
 		pos.y += 0.5f;
 		PlaceBloodWallmark(Fvector().set(0.f, -1.f, 0.f), pos, m_fBloodMarkDistance, 
 						(smear ? m_fBloodSmearSize : m_fBloodDropSize)*GetBloodScale()*::Random.randF(0.6f, 1.2f), 
-						smear ? &**m_pBloodSmearsVector : &**m_pBloodDropsVector);
+						&**(smear ? smears : m_pBloodDropsVector));
 	}
 }
 
