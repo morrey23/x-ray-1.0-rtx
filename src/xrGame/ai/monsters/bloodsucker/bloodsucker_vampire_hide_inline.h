@@ -43,7 +43,7 @@ void CStateBloodsuckerVampireHideAbstract::setup_substates()
 		data.action.action		= ACT_RUN;
 		data.action.sound_type	= MonsterSound::eMonsterSoundAggressive;
 		data.action.sound_delay = object->db().m_dwAttackSndDelay;
-		data.action.time_out	= 15000;
+		data.action.time_out	= 5000;
 
 		state->fill_data_with(&data, sizeof(SStateHideFromPoint));
 
