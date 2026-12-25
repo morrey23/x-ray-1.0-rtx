@@ -141,7 +141,7 @@ local new_clsids = {
 	mobs = {'rat_s','karlik_s','ghostboss_s','swampbeast_s','papakarlo_s'},
 	npc = {'script_trader'},
 	cars = {'car_s'},
-	anomalies = {'zone_radio_s','zone_torrid_s','zone_zharka_s','zone_electra_s','zone_buzz_s','zone_ice_s','zone_elec_s','zone_zhar_s'}
+	anomalies = {'zone_radio_s','zone_torrid_s','zone_zharka_s','zone_electra_s','zone_buzz_s','zone_ice_s','zone_elec_s','zone_zhar_s','zone_campfire'}
 }
 	
 

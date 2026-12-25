@@ -40,7 +40,7 @@
 #include "../../../xrserver.h"
 #include "../ai_monster_squad.h"
 #include "../../../actor.h"
-#include "../../../ai_object_location.h"
+#include "../../../ai_object_location_impl.h"
 #include "../../../ai_space.h"
 #include "../../../script_engine.h"
 #include "../../../level_graph.h"
