@@ -22,6 +22,8 @@ struct description {
 	float				m_leaned;	// and when he fires
 	float				m_step;		// so far to the right he goes himself to fire, 0 if the animations lean him out
 	Fvector				m_throw_point;	// his left hand when a grenade leaves it : to the right, over the floor, to the enemy
+	Fvector2			m_blind_point;	// the barrel when he fires blindly : to the right, over the floor
+	float				m_jump_height;	// of the thing that he can jump over right from the pose
 	float				m_entry;	// so far forward he goes while he lies down, 0 if he need not
 	bool				m_crouch;
 	bool				m_facing;	// he is turned to the wall, not with his back to it
@@ -37,8 +39,10 @@ struct description {
 	bool				suits		(CWeapon const* weapon) const;
 	bool				has_wall	() const	{ return !m_closed.empty(); }	// without it he lies in the open
 
-	// how much of the entry he has passed at this part of the animation "in", both from 0 to 1; somebody else has to move him
-	float				entry_part	(IKinematicsAnimated& animated, float time_part) const;
+	// The animations "in" and "jump" carry him, somebody else has to do it instead of them. They are changed for that, so ask before they are played.
+	float				way_length	(IKinematicsAnimated& animated, LPCSTR action) const;
+	// how much of the way he has passed at this part of the animation, both from 0 to 1
+	float				way_part	(IKinematicsAnimated& animated, LPCSTR action, float time_part) const;
 };
 
 class storage {
@@ -68,6 +72,9 @@ struct loophole {
 
 	// is there nothing before the barrel when he leans out to fire at the position
 	bool				can_fire		(Fvector const& position, CObject* object) const;
+
+	// the same for the one who does not lean out and lifts only the weapon
+	bool				can_fire_blindly	(Fvector const& position, CObject* object) const;
 
 	// is the one who hides here seen from the position
 	bool				exposed			(Fvector const& position, CObject* object) const;
@@ -112,6 +119,7 @@ struct hurdle {
 	};
 
 	EMotion				m_motion;
+	description const*	m_description	= 0;	// of the pose that he leaves by the jump, 0 if he runs up to the thing
 	Fvector				m_start;		// he runs from there
 	Fvector				m_finish;		// on the floor behind it
 	float				m_start_time;	// of the motion, the farther the wall, the longer he runs up to it
@@ -123,10 +131,8 @@ struct hurdle {
 	bool				m_movable;		// it is no part of the level, the paths do not go round it
 
 	// where he is at this time of the motion
-	Fvector				position	(float time) const;
-
-	// there are visuals without them
-	static MotionID		motion		(IKinematicsAnimated& animated, EMotion motion = eMotionJump);
+	Fvector				position	(IKinematicsAnimated& animated, float time) const;
+	MotionID			motion		(IKinematicsAnimated& animated) const;
 };
 
 // is there a hurdle on the straight way to the target, he may have to run up to it first; the faster he runs, the earlier he jumps and the farther he flies
@@ -138,6 +144,9 @@ bool					find_roll		(Fvector const& start, Fvector const& finish, float speed, C
 
 // is there room before him for the one who falls on his face
 bool					can_fall		(Fvector const& position, Fvector const& direction, CObject* object);
+
+// the same for the one who hides behind it in a pose, he need not run up
+bool					find_cover_hurdle	(loophole const& place, CObject* object, hurdle& result);
 
 // the covers behind crates, barrels and other things that the level knows nothing about
 void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);

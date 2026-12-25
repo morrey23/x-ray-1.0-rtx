@@ -340,9 +340,11 @@ protected:
 	virtual void		on_animation_end				();		// looped animations have no end
 
 protected:
-			void		bind_global_selector			();
+			void		bind_global_selector			(bool hand_usage = false);	// true if the left hand leaves the weapon
 			void		unbind_global_selector			();
+			void		stop_fighting					();		// he stands where he is and forgets what he was doing
 			void		tune_blends						(const CBlend &blend, float start_time, float finish_time, float accrue, float speed);
+			void		drop_former_blends				(const CBlend &blend);
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -487,6 +489,39 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionFrightened
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionFrightened : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	enum EState {
+		eStateCower,			// bends his knees, one arm over his head, the other before him
+		eStateHold,
+		eStateRise,
+	};
+
+private:
+	EState				m_state;
+	bool				m_squats;			// the most timid, and the one who was low already : both hands on his head
+
+public:
+						CStalkerCombatActionFrightened	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			MotionID	motion							() const;
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionHelpWounded
 //////////////////////////////////////////////////////////////////////////
 
@@ -563,6 +598,8 @@ public:
 			bool		can_throw_grenade				() const;	// and does not leave the pose
 			bool		can_give_sign					() const;
 			Fvector		throw_position					() const;
+			bool		destination						(Fvector &result) const;	// where he goes when he has given the pose up, false : he stays or nobody knows
+			bool		find_hurdle						(smart_cover::hurdle &result) const;	// his own cover, if he can leave the pose by a jump
 	virtual void		get_up							();
 
 protected:

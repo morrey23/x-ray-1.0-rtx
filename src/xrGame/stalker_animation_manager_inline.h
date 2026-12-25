@@ -115,6 +115,16 @@ IC	void CStalkerAnimationManager::global_modifier				(AnimationModifier const &m
 	m_global_modifier				= modifier;
 }
 
+IC	void CStalkerAnimationManager::global_hand_usage			(bool value)
+{
+	m_global_hand_usage				= value;
+}
+
+IC	bool CStalkerAnimationManager::hand_usage					() const
+{
+	return							(m_global_hand_usage || !!m_sign.animation() || (!m_script_animations.empty() && m_script_animations.front().hand_usage()));
+}
+
 IC CStalkerAnimationData const &CStalkerAnimationManager::data_storage	() const
 {
 	VERIFY							(m_data_storage);

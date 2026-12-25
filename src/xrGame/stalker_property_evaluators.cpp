@@ -322,6 +322,10 @@ _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_storage->property(eWorldPropertyStartedToKneel) || m_object->critically_wounded())
 		return			(false);
 
+	// at first he only cowers
+	if (m_storage->property(eWorldPropertyStartedToCower) || m_object->should_cower())
+		return			(false);
+
 	// the squad has broken away, its people go to far covers
 	return				((m_object->agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRest) || m_object->panic());
 }
@@ -407,7 +411,7 @@ CStalkerPropertyEvaluatorCriticallyWounded::CStalkerPropertyEvaluatorCriticallyW
 
 _value_type CStalkerPropertyEvaluatorCriticallyWounded::evaluate	()
 {
-	return						(m_storage->property(eWorldPropertyStartedToKneel) || object().critically_wounded());
+	return						(m_storage->property(eWorldPropertyStartedToKneel) || m_storage->property(eWorldPropertyStartedToCower) || object().critically_wounded() || object().should_cower());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -422,6 +426,20 @@ CStalkerPropertyEvaluatorShouldKneel::CStalkerPropertyEvaluatorShouldKneel	(CAI_
 _value_type CStalkerPropertyEvaluatorShouldKneel::evaluate	()
 {
 	return						(m_storage->property(eWorldPropertyStartedToKneel) || object().should_kneel());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldCower
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldCower::CStalkerPropertyEvaluatorShouldCower	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited		(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldCower::evaluate	()
+{
+	return						(m_storage->property(eWorldPropertyStartedToCower) || object().should_cower());
 }
 
 //////////////////////////////////////////////////////////////////////////

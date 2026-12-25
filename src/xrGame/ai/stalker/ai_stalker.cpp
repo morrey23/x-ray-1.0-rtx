@@ -174,6 +174,8 @@ void CAI_Stalker::reinit()
 	m_last_roll_time = 0;
 	m_suppression = 0.f;
 	m_suppression_time = 0;
+	m_fright = eFrightDeath;
+	m_fright_end_time = 0;
 	m_recoil = 0.f;
 	m_recoil_time = 0;
 	m_wound_stage = StalkerSpace::eWoundStageNone;
@@ -680,6 +682,8 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 
 	static float novice_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_novice_k", 0.f);
 	static float expirienced_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_experienced_k", 0.f);
+	static float novice_rank_fright = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "fright_novice_k", 0.f);
+	static float expirienced_rank_fright = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "fright_experienced_k", 0.f);
 	static LPCSTR fearless_communities = READ_IF_EXISTS(pSettings, r_string, "ranks_properties", "fearless_communities", "");
 
 	static float novice_rank_recovery = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "recovery_novice_k", 0.f);
@@ -726,6 +730,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankConfusion = _max(personal(novice_rank_confusion, expirienced_rank_confusion), 0.f);
 	m_fRankGrenade = clampr(personal(novice_rank_grenade, expirienced_rank_grenade), 0.f, 1.f);
 	m_fRankRoll = clampr(personal(novice_rank_roll, expirienced_rank_roll), 0.f, 1.f);
+	m_fRankFright = _max(personal(novice_rank_fright, expirienced_rank_fright), 0.f);
 
 	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
 	if (SpecificCharacter().panic_threshold() >= 0.f) {
@@ -733,7 +738,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 		m_fRankPanic = 0.f;
 	}
 	if ((story_id() != INVALID_STORY_ID) || strstr(fearless_communities, *CharacterInfo().Community().id()))
-		m_fRankPanic = 0.f;
+		m_fRankPanic = m_fRankFright = 0.f;
 	if (pSettings->section_exist("communities_suppression"))
 		m_fRankSuppression *= READ_IF_EXISTS(pSettings, r_float, "communities_suppression", *CharacterInfo().Community().id(), 1.f);
 
