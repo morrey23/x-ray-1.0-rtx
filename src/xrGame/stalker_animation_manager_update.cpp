@@ -13,6 +13,8 @@
 #include "script_callback_ex.h"
 #include "profiler.h"
 #include "stalker_movement_manager.h"
+#include "inventory.h"
+#include "weapon.h"
 
 void CStalkerAnimationManager::play_delayed_callbacks	()
 {
@@ -180,6 +182,11 @@ IC	void CStalkerAnimationManager::play_torso				()
 {
 	torso().animation		(assign_torso_animation());
 	torso().play			(m_skeleton_animated,torso_play_callback,false,false);
+
+	// the hands keep up with the weapon : CWeapon::GetMotionDelay
+	CWeapon const* const	weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
+	if (weapon && torso().blend() && (weapon->GetState() == CWeapon::eReload))
+		torso().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(torso().animation())->Speed()/weapon->GetMotionDelay(CWeapon::eReload);
 }
 
 void CStalkerAnimationManager::play_legs					()

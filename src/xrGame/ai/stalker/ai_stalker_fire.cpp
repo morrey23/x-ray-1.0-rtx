@@ -77,10 +77,36 @@ static float const DARK_DISPERSION_FACTOR = 2.f;
 static float const STUNNED_DISPERSION_FACTOR = 4.f;
 static float const SUPPRESSED_DISPERSION_FACTOR = 1.f;		// of the suppression, so much is added
 static float const HEAVY_HIP_DISPERSION_FACTOR = 2.5f;
+static float const RECOIL_DISPERSION_FACTOR = .1f;			// of every round, for the one who shoots twice as wide with this weapon
+static float const MAX_DISPERSION = 10.f;					// degrees : whatever has come together, he fires at the enemy and not at the sky
 
 static float const min_throw_distance = 10.f;
 static u32	 const machine_gun_type = 10;
 static u32	 const sniper_rifle_type = 11;		// a grenade launcher is 12
+
+// so many times wider he shoots with this weapon than with one that anybody can handle
+float CAI_Stalker::clumsiness(const CWeapon &weapon) const
+{
+	return					(1.f + (m_fRankClumsiness - 1.f)*weapon.GetDifficulty());
+}
+
+float CAI_Stalker::weapon_delay(const CWeapon &weapon) const
+{
+	return					(_sqrt(rank_delay()*clumsiness(weapon)));
+}
+
+float CAI_Stalker::recoil() const
+{
+	static float const		fall_speed = 2.f;			// rounds in a second
+
+	return					(_max(m_recoil - fall_speed*float(Device.dwTimeGlobal - m_recoil_time)/1000.f, 0.f));
+}
+
+// the burst of the one who cannot hold the weapon runs away
+float CAI_Stalker::weapon_dispersion_factor(const CWeapon &weapon, float recoil) const
+{
+	return					(clumsiness(weapon)*(1.f + RECOIL_DISPERSION_FACTOR*(clumsiness(weapon) - 1.f)*recoil));
+}
 
 float CAI_Stalker::GetWeaponAccuracy() const
 {
@@ -88,6 +114,8 @@ float CAI_Stalker::GetWeaponAccuracy() const
 
 	//влияние ранга на меткость
 	base *= m_fRankDisperison;
+	if (const CWeapon *weapon = smart_cast<const CWeapon*>(inventory().ActiveItem()))
+		base				*= weapon_dispersion_factor(*weapon, recoil());
 	base *= STUNNED_DISPERSION_FACTOR + (1.f - STUNNED_DISPERSION_FACTOR)*awareness();
 
 	if (const CEntityAlive *enemy = memory().enemy().selected())
@@ -100,33 +128,18 @@ float CAI_Stalker::GetWeaponAccuracy() const
 	if (in_hands && machine_gunner() && hip_fire_mode())
 		base			*= HEAVY_HIP_DISPERSION_FACTOR;
 
-	if (!movement().path_completed()) {
-		if (movement().movement_type() == eMovementTypeWalk)
-			if (movement().body_state() == eBodyStateStand)
-				return		(base*m_disp_walk_stand);
-			else
-				return		(base*m_disp_walk_crouch);
-		else
-			if (movement().movement_type() == eMovementTypeRun)
-				if (movement().body_state() == eBodyStateStand)
-					return	(base*m_disp_run_stand);
-				else
-					return	(base*m_disp_run_crouch);
-	}
-
-	if (hip_fire_mode())
-		return				(base*(movement().body_state() == eBodyStateStand ? m_disp_walk_stand : m_disp_walk_crouch));
-
-	if (movement().body_state() == eBodyStateStand)
-		if (zoom_state())
-			return			(base*m_disp_stand_stand);
-		else
-			return			(base*m_disp_stand_stand_zoom);
+	bool const			stands = movement().body_state() == eBodyStateStand;
+	bool const			moves = !movement().path_completed();
+	if (moves && (movement().movement_type() == eMovementTypeRun))
+		base			*= stands ? m_disp_run_stand : m_disp_run_crouch;
+	else if ((moves && (movement().movement_type() == eMovementTypeWalk)) || hip_fire_mode())
+		base			*= stands ? m_disp_walk_stand : m_disp_walk_crouch;
+	else if (zoom_state())
+		base			*= stands ? m_disp_stand_stand : m_disp_stand_crouch;
 	else
-		if (zoom_state())
-			return			(base*m_disp_stand_crouch);
-		else
-			return			(base*m_disp_stand_crouch_zoom);
+		base			*= stands ? m_disp_stand_stand_zoom : m_disp_stand_crouch_zoom;
+
+	return				(_min(base, deg2rad(MAX_DISPERSION)));
 }
 
 void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
@@ -380,6 +393,11 @@ void CAI_Stalker::OnItemTake(CInventoryItem *inventory_item)
 	CObjectHandler::OnItemTake(inventory_item);
 	m_item_actuality = false;
 	m_sell_info_actuality = false;
+	if (CWeapon *PROBE_weapon = smart_cast<CWeapon*>(inventory_item)) { // PROBE
+		float const PROBE_aimed = m_fRankDisperison*m_disp_stand_stand, PROBE_own = rad2deg(PROBE_weapon->GetBaseDispersion(1.f)); // PROBE
+		float const PROBE_recoil = _max(10.f - 2.f*9.f*60.f/pSettings->r_float(PROBE_weapon->cNameSect(), "rpm"), 1.f); // PROBE
+		Msg("PROBE_MASTERY %d rank %d %s: difficulty %.2f, clumsiness %.2f, spread of the 1st round %.2f, of the 10th %.2f degrees, %.2f of them its own, delay %.2f", ID(), Rank(), *PROBE_weapon->cNameSect(), PROBE_weapon->GetDifficulty(), clumsiness(*PROBE_weapon), PROBE_own + PROBE_aimed*weapon_dispersion_factor(*PROBE_weapon, 1.f), PROBE_own + PROBE_aimed*weapon_dispersion_factor(*PROBE_weapon, PROBE_recoil), PROBE_own, weapon_delay(*PROBE_weapon)); // PROBE
+	} // PROBE
 }
 
 void CAI_Stalker::OnItemDrop(CInventoryItem *inventory_item)
@@ -409,15 +427,22 @@ float CAI_Stalker::evaluate(const CInventoryItem *item) const
 	static float const	draw_distance = 10.f;		// a pistol is drawn when the enemy is so near
 	static float const	hold_distance = 15.f;		// and put away when he is so far
 	static float const	reload_factor = .01f;
+	static float const	max_clumsiness = 1.7f;		// with it he still trusts himself
 
 	ai().ef_storage().non_alife().member_item() = &item->object();
 	float const			result = ai().ef_storage().m_pfWeaponEffectiveness->ffGetValue();
 
-	// the experienced draw another weapon that is loaded, it is quicker than to reload, and these two are too long for one who is near
 	const CWeapon		*weapon = smart_cast<const CWeapon*>(item);
 	const CEntityAlive	*enemy = memory().enemy().selected();
-	bool const			long_weapon = weapon && ((weapon->ef_weapon_type() == sniper_rifle_type) || (weapon->ef_weapon_type() == machine_gun_type));
-	if (!enemy || !weapon || (weapon->GetAmmoElapsed() && !long_weapon) || (rank_delay() >= 1.f))
+	if (!enemy || !weapon)
+		return				(result);
+
+	// the experienced draw another weapon that is loaded, it is quicker than to reload. A sniper rifle is too long for one who is near,
+	// and the others put it or a machine gun away then because they cannot handle it
+	bool const			experienced = rank_delay() < 1.f;
+	bool const			sniper_rifle = weapon->ef_weapon_type() == sniper_rifle_type;
+	bool const			unwieldy = (sniper_rifle || (weapon->ef_weapon_type() == machine_gun_type)) && (clumsiness(*weapon) > max_clumsiness);
+	if (!unwieldy && (!experienced || (weapon->GetAmmoElapsed() && !sniper_rifle)))
 		return				(result);
 
 	float const			distance = inventory().ActiveItem() == item ? draw_distance : hold_distance;
@@ -1265,6 +1290,10 @@ void CAI_Stalker::on_weapon_shot_start(CWeapon *weapon)
 	weapon_shot_effector().SetRndSeed(m_weapon_shot_random_seed);
 	weapon_shot_effector().Shot(weapon);
 	++m_shot_count;
+
+	static float const		max_recoil = 10.f;
+	m_recoil				= _min(recoil() + 1.f, max_recoil);
+	m_recoil_time			= Device.dwTimeGlobal;
 }
 
 void CAI_Stalker::on_weapon_shot_update()
