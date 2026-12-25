@@ -106,6 +106,9 @@ public:
 	virtual void		initialize					();
 	virtual void		execute						();
 	virtual void		finalize					();
+
+private:
+			bool		approach					(const CEntityAlive &enemy);
 };
 
 //////////////////////////////////////////////////////////////////////////

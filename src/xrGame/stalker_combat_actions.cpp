@@ -62,6 +62,8 @@ const float	SURE_SHOT_DISTANCE		= 4.f;
 const u32	CROUCH_LOOK_OUT_DELTA	= 5000;
 const u32	SUPPRESSED_STAY_TIME	= 1000;		// under bullets that pass near him, before he looks for another place
 
+const float	STUNNED_ENEMY_DISTANCE	= 4.f;		// so near he comes to him
+const u32	STUNNED_ENEMY_TIME		= 1000;		// if he does not come to himself sooner
 const float	MIN_CROUCH_DISTANCE		= 8.f;		// an enemy who is nearer is met standing
 const float	UNDER_FIRE_RUN_FACTOR	= 2.f;		// so many times more often people run to a cover under fire
 const float	HIDE_AFTER_HIT_TIME		= 8000.f;	// behind a cover, of a man of the middle rank
@@ -486,7 +488,7 @@ void CStalkerActionKillEnemy::execute			()
 	fire								();
 
 	const CEntityAlive				*enemy = object().memory().enemy().selected();
-	if (!enemy)
+	if (!enemy || approach(*enemy))
 		return;
 
 	// bullets pass near him, he goes down on his knee
@@ -521,6 +523,40 @@ void CStalkerActionKillEnemy::execute			()
 			object().best_cover		(mem_object.m_object_params.m_position);
 		}
 	}
+}
+
+// a stunned man is an easy prey : he runs up to him and fires on the way, a novice, a machine gunner and a sniper fire from where they are
+bool CStalkerActionKillEnemy::approach			(const CEntityAlive &enemy)
+{
+	const CInventoryItem			*weapon = object().best_weapon();
+	CMemoryInfo						mem_object = object().memory().memory(&enemy);
+	u32 const						level_vertex_id = mem_object.m_object_params.m_level_vertex_id;
+	if	(
+			!enemy.stunned(STUNNED_ENEMY_TIME) || (object().rank_delay() > 1.f) || object().under_fire() ||
+			!weapon || (weapon->object().ef_weapon_type() >= 10) ||
+			!mem_object.m_object || !ai().level_graph().valid_vertex_id(level_vertex_id)
+		)
+	{
+		if (object().movement().movement_type() == eMovementTypeRun) {
+			object().movement().set_nearest_accessible_position	();
+			object().movement().set_movement_type	(eMovementTypeStand);
+		}
+		return						(false);
+	}
+
+	object().movement().set_body_state			(eBodyStateStand);
+	if (object().Position().distance_to(enemy.Position()) <= STUNNED_ENEMY_DISTANCE) {
+		object().movement().set_nearest_accessible_position	();
+		object().movement().set_movement_type	(eMovementTypeStand);
+		return						(true);
+	}
+
+	// he leaves his cover
+	m_storage->set_property			(eWorldPropertyInCover,false);
+	object().brain().affect_cover	(false);
+	object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(level_vertex_id),level_vertex_id);
+	object().movement().set_movement_type		(eMovementTypeRun);
+	return							(true);
 }
 
 //////////////////////////////////////////////////////////////////////////

@@ -661,6 +661,9 @@ bool CAgentPlanManager::need_covering_fire	() const
 // the actor does not say what he feels : he is held down when they fire and nobody sees him
 bool CAgentPlanManager::enemy_held_down	() const
 {
+	if (m_enemy && m_enemy->stunned())
+		return							(true);
+
 	if (const CAI_Stalker *stalker = smart_cast<const CAI_Stalker*>(m_enemy))
 		return							(stalker->suppressed());
 

@@ -434,6 +434,9 @@ _value_type CStalkerPropertyEvaluatorEnemyCriticallyWounded::evaluate	()
 	if (!enemy)
 		return					(false);
 
+	if (enemy->stunned())
+		return					(true);
+
 	const CAI_Stalker			*enemy_stalker = smart_cast<const CAI_Stalker*>(enemy);
 	if (!enemy_stalker)
 		return					(false);
