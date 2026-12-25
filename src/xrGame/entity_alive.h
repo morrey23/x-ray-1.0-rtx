@@ -170,6 +170,14 @@ protected:
 	//обновление ран, и рисование отметок от капающей крови
 	virtual void				StartBloodDrops			(CWound* pWound);
 	virtual void				UpdateBloodDrops		();
+	void						UpdateBloodTrail		();
+
+	// drops and smears on the way of a wounded one
+	static FactoryPtr<IWallMarkArray>	*m_pBloodSmearsVector;
+	static float				m_fBloodSmearSize;
+	static float				m_fBloodSmearShare;		// of the marks of the way, for a wound of 1
+	static float				m_fBloodTrailStep;		// from mark to mark, for a wound of 1 and each unit of m_fBloodAmount above 1
+	Fvector						m_vBloodPos;			// where the last of them is
 
 
 	//отношения между существами и персонажами в зоне

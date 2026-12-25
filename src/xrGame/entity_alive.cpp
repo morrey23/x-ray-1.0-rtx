@@ -51,6 +51,11 @@ float CEntityAlive::m_fStartBloodWoundSize = 0.3f;
 float CEntityAlive::m_fStopBloodWoundSize = 0.1f;
 float CEntityAlive::m_fBloodDropSize = 0.03f;
 
+FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodSmearsVector = NULL;
+float CEntityAlive::m_fBloodSmearSize = 0.f;
+float CEntityAlive::m_fBloodSmearShare = 0.f;
+float CEntityAlive::m_fBloodTrailStep = 0.f;
+
 
 //минимальный размер ожега, после которого горят партиклы
 //минимальное время горения
@@ -81,6 +86,7 @@ CEntityAlive::CEntityAlive()
 
 	m_material_manager		= 0;
 	m_dwBloodTime			= 0;
+	m_vBloodPos.set			(0.f, 0.f, 0.f);
 }
 
 CEntityAlive::~CEntityAlive()
@@ -163,6 +169,13 @@ void CEntityAlive::LoadBloodyWallmarks (LPCSTR section)
 	m_fBloodSplashDistance	= pSettings->r_float(section, "splash_dist");
 	m_BloodSplashNear		= pSettings->r_fvector2(section, "splash_near");
 	m_fMaxHit				= pSettings->r_float(section, "max_hit");
+
+	// smaller wounds bleed too
+	m_fStartBloodWoundSize	= _max(m_fStartBloodWoundSize/m_fBloodAmount, m_fStopBloodWoundSize);
+	load_wallmarks			(m_pBloodSmearsVector, section, "blood_smears");
+	m_fBloodSmearSize		= pSettings->r_float(section, "blood_smear_size");
+	m_fBloodSmearShare		= pSettings->r_float(section, "blood_smear_share");
+	m_fBloodTrailStep		= pSettings->r_float(section, "blood_trail_step");
 }
 
 void CEntityAlive::UnloadBloodyWallmarks	()
@@ -176,6 +189,7 @@ void CEntityAlive::UnloadBloodyWallmarks	()
 		xr_delete					(m_pBloodDropsVector);
 	}
 	xr_delete						(m_pBloodSplashVector);
+	xr_delete						(m_pBloodSmearsVector);
 }
 
 void CEntityAlive::LoadFireParticles(LPCSTR section)
@@ -239,6 +253,7 @@ void CEntityAlive::shedule_Update(u32 dt)
 	UpdateFireParticles	();
 	//капли крови
 	UpdateBloodDrops	();
+	UpdateBloodTrail	();
 	//обновить раны
 	conditions().UpdateWounds		();
 
@@ -627,6 +642,8 @@ void CEntityAlive::StartBloodDrops			(CWound* pWound)
 		if(std::find(m_BloodWounds.begin(), m_BloodWounds.end(),
 			  pWound) == m_BloodWounds.end())
 		{
+			if(m_BloodWounds.empty())
+				m_vBloodPos = Position();
 			m_BloodWounds.push_back(pWound);
 			pWound->m_fDropTime = 0.f;
 		}
@@ -680,6 +697,39 @@ void CEntityAlive::UpdateBloodDrops()
 			}
 		}
 		it++;
+	}
+}
+
+// whoever walks and bleeds marks his way, the more he bleeds the denser : he can be followed
+void CEntityAlive::UpdateBloodTrail()
+{
+	if(m_BloodWounds.empty() || (m_fBloodAmount <= 1.f))
+		return;
+
+	float blood_size = 0.f;
+	for(WOUND_VECTOR_IT it = m_BloodWounds.begin(); it != m_BloodWounds.end(); ++it)
+		blood_size += (*it)->BloodSize();
+	clamp(blood_size, m_fStopBloodWoundSize, 1.f);
+
+	const float step = _max(m_fBloodTrailStep/(blood_size*(m_fBloodAmount - 1.f)), 0.1f);
+
+	// a runner makes several steps between two updates, one who was moved by a script does not leave a line
+	for(u32 i = 0; m_vBloodPos.distance_to(Position()) >= step; ++i)
+	{
+		if(i == 4)
+		{
+			m_vBloodPos = Position();
+			break;
+		}
+		m_vBloodPos.mad(Fvector().sub(Position(), m_vBloodPos).normalize(), step);
+
+		const bool smear = ::Random.randF() < m_fBloodSmearShare*blood_size;
+		Fvector pos;
+		pos.random_dir().mul(0.15f).add(m_vBloodPos);
+		pos.y += 0.5f;
+		PlaceBloodWallmark(Fvector().set(0.f, -1.f, 0.f), pos, m_fBloodMarkDistance, 
+						(smear ? m_fBloodSmearSize : m_fBloodDropSize)*::Random.randF(0.6f, 1.2f), 
+						smear ? &**m_pBloodSmearsVector : &**m_pBloodDropsVector);
 	}
 }
 
