@@ -81,6 +81,12 @@ namespace StalkerSpace {
 		eStalkerSoundMaskDummy						= u32(-1),
 	};
 
+	enum EMeleeAnimation {
+		eMeleeAnimationBlow	= u32(0),
+		eMeleeAnimationRecover,				// after the blow
+		eMeleeAnimationShove,
+	};
+
 	enum EBodyAction {
 		eBodyActionNone		= u32(0),
 		eBodyActionHello,

@@ -19,6 +19,10 @@ namespace MonsterSpace {
 	enum EMovementType;
 }
 
+namespace StalkerSpace {
+	enum EMeleeAnimation;
+}
+
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionGetItemToKill
 //////////////////////////////////////////////////////////////////////////
@@ -326,6 +330,41 @@ protected:
 
 private:
 			void		move							(CBlend *blend);
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionAttackMelee
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionAttackMelee : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	StalkerSpace::EMeleeAnimation	m_animation;
+	u32					m_slot;				// the weapon in his hands may change before the end
+	bool				m_enemy_hit;		// or missed, this time
+	ref_sound			m_hit_sound;
+
+public:
+						CStalkerCombatActionAttackMelee	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		start_animation					();
+			void		stop_animation					();
+			void		update_animation				(CBlend *blend);
+
+			void		approach						();
+			void		hit_enemy						();
+			void		hit								(const CEntityAlive &enemy, const Fvector &direction);
+			void		shove							(CEntityAlive &enemy, const Fvector &direction);
 };
 
 //////////////////////////////////////////////////////////////////////////
