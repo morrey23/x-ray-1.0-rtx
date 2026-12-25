@@ -684,6 +684,7 @@ void CCC_Register()
 	CMD4(CCC_Integer,	"rs_fps_limit",			&ps_fps_limit,		0,		300					);
 	CMD3(CCC_Mask,		"rs_always_active",		&psDeviceFlags,		rsAlwaysActive			);
 	CMD4(CCC_Float,		"wind_speed",			&ps_wind_speed,			-1.f,	20.f			);
+	CMD4(CCC_Float,		"smoke_amount",			&ps_smoke_amount,		0.f,	3.f				);
 //	CMD3(CCC_Mask,		"rs_disable_objects_as_crows",&psDeviceFlags,	rsDisableObjectsAsCrows	);
 	CMD3(CCC_Mask,		"rs_fullscreen",		&psDeviceFlags,		rsFullscreen			);
 	CMD3(CCC_Mask,		"rs_refresh_60hz",		&psDeviceFlags,		rsRefresh60hz			);
