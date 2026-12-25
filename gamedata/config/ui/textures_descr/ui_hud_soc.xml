@@ -7,6 +7,7 @@
     <texture id="ui_hud_soc_health" x="456" y="256" width="224" height="18" />
     <texture id="ui_hud_soc_stamina" x="456" y="280" width="224" height="18" />
     <texture id="ui_hud_soc_key" x="456" y="320" width="80" height="56" />
+    <texture id="ui_hud_soc_compass" x="840" y="456" width="152" height="152" />
     <texture id="ui_hud_soc_cover" x="700" y="256" width="132" height="102" />
     <texture id="ui_hud_soc_needle" x="1000" y="0" width="18" height="194" />
     <texture id="ui_hud_soc_radiation" x="832" y="256" width="192" height="192" />

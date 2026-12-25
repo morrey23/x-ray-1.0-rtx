@@ -154,17 +154,17 @@
 	    	</progress_bar_stamina>
 
 
-		<static_wpn_icon x="863.6" y="738.6" width="22.5" height="30" align="c" alignment="c"/>
+		<static_wpn_icon x="863.6" y="738.6" width="21" height="28" align="c" alignment="c"/>
 
-		<static_cur_ammo x="866.7" y="721.1" width="50" height="37">
+		<static_cur_ammo x="875.1" y="721.1" width="50" height="37">
 			<text complex_mode="0" font="graffiti32" r="238" g="155" b="23" a="255" align="c" vert_align="c">ammo</text>
 		</static_cur_ammo>
 
-		<static_fmj_ammo x="905.6" y="723" width="30" height="15">
+		<static_fmj_ammo x="910.2" y="723" width="30" height="15">
 	        	<text align="c" complex_mode="0" font="graffiti19" color="ui_7">fmj</text>
 	    	</static_fmj_ammo>
 
-	    	<static_ap_ammo x="905.6" y="740.2" width="30" height="15">
+	    	<static_ap_ammo x="910.2" y="739.2" width="30" height="15">
 	        	<text align="c" complex_mode="0" font="graffiti19" r="238" g="155" b="23" a="120">ap</text>
 	    	</static_ap_ammo>
 

@@ -402,12 +402,14 @@ void CUIHudStatesWnd::SetAmmoIcon(const shared_str& sect_name)
 	m_ui_weapon_icon->GetUIStaticItem().SetTextureRect(texture_rect);
 	m_ui_weapon_icon->SetStretchTexture(true);
 
-	float h = texture_rect.height() * 0.8f;
-	float w = texture_rect.width() * 0.8f;
+	// the layout tells how high one cell of the inventory is here
+	const float scale = m_ui_weapon_icon_rect.height() / INV_GRID_HEIGHT;
+	float h = texture_rect.height() * scale;
+	float w = texture_rect.width() * scale;
 
 	// now perform only width scale for ammo, which (W)size >2
 	if (texture_rect.width() > 2.01f*INV_GRID_WIDTH)
-		w = INV_GRID_WIDTH * 1.5f;
+		w = INV_GRID_WIDTH * 1.875f * scale;
 
 	m_ui_weapon_icon->SetWidth(w*UI().get_current_kx());
 	m_ui_weapon_icon->SetHeight(h);

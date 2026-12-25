@@ -6,12 +6,12 @@
 			<texture>ui_hud_soc_map</texture>
 		</background>
 
-	    <clock_wnd x="0.147" y="0.06" width="0" height="0" alignment="c">
+	    <clock_wnd x="0.147" y="0.071" width="0" height="0" alignment="c">
 	        <text x="0" y="0" font="letterica16" color="ui_7" align="c" vert_align="c"/>
 	    </clock_wnd>
 
-		<compass x="0.5" y="0.5" width="150" height="150" heading="1" alignment="c">
-			<texture>ui_inGame2_Radar_compass</texture>
+		<compass x="0.5" y="0.5" width="132" height="132" heading="1" stretch="1" alignment="c">
+			<texture>ui_hud_soc_compass</texture>
 		</compass>
 
 		<center width="0" height="0" alignment="c" stretch="1">
