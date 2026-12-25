@@ -20,6 +20,7 @@ struct description {
 	float				m_hidden;	// the head while he hides, metres to the right of the one who looks at the enemy
 	float				m_leaned;	// and when he fires
 	float				m_step;		// so far to the right he goes himself to fire, 0 if the animations lean him out
+	float				m_entry;	// so far forward he goes while he lies down, 0 if he need not
 	bool				m_crouch;
 	bool				m_facing;	// he is turned to the wall, not with his back to it
 
@@ -30,6 +31,10 @@ struct description {
 	MotionID			motion		(IKinematicsAnimated& animated, LPCSTR action) const;
 	shared_str			motion_name	(LPCSTR action) const;
 	bool				has_step	() const	{ return !fis_zero(m_step); }
+	bool				has_wall	() const	{ return !m_closed.empty(); }	// without it he lies in the open
+
+	// how much of the entry he has passed at this part of the animation "in", both from 0 to 1; somebody else has to move him
+	float				entry_part	(IKinematicsAnimated& animated, float time_part) const;
 };
 
 class storage {
@@ -52,6 +57,7 @@ struct loophole {
 
 	Fvector				body_direction	() const;	// where the one who hides here is turned
 	Fvector				fire_position	() const;	// where he stands when he fires
+	Fvector				entry_position	() const;	// from where he takes the pose
 	Fvector				point		(float offset, float height) const;
 	bool				in_fov		(Fvector const& position) const;
 
@@ -69,17 +75,23 @@ struct loophole {
 // looks for a loophole within a step or two of the position, fire goes to the enemy position from the weapon of the slot
 loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object);
 
+// a level floor where he can lie and fire at an enemy who is far, he lies down from the position; without a pose if there is none
+loophole				lying_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object);
+
 // the place without a pose
 loophole				blind_loophole	(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object);
 
 // is there nothing before the barrel of the one who crouches there
 bool					can_fire_crouched	(Fvector const& position, Fvector const& enemy_position, CObject* object);
 
-// which part of the sight comes to the one who crouches there through the leaves before him, 1 if there are none
-float					leaves_factor	(Fvector const& position, Fvector const& enemy_position);
+// which part of the sight comes to the one who crouches or lies there through the leaves before him, 1 if there are none
+float					leaves_factor	(loophole const& place, Fvector const& enemy_position);
 
 // how much light of the sun and the sky there is, measured as the luminocity of an object is; nobody knows where the lamps are
 float					luminocity		(Fvector const& position, CObject* object);
+
+// how wide the one who lies there sees to both sides of the enemy, from 0 to 1
+float					view_part		(loophole const& place, CObject* object);
 
 // which part of the way is under fire, from 0 to 1
 float					open_part		(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object);

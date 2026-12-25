@@ -10,6 +10,8 @@
 ;	hidden		: where the head is while he hides
 ;	leaned		: where the head is when he fires
 ;	step		: he goes so far aside himself and comes back, attack_in and attack_out are played on the spot; without it the animations lean him out
+;	entry		: he goes so far forward while he lies down, in is the animation of it and out is that of getting up
+; A pose without closed needs no wall, but a level floor and an enemy who is far. Machine gunners and snipers take it, the others seldom.
 
 [smart_covers]
 norm_cover_2_left
@@ -29,6 +31,7 @@ norm_cover_8_left
 norm_cover_8_right
 norm_cover_9_left
 norm_cover_9_right
+loophole_9
 
 ; The left hand is 32 cm from the right one in the poses of the slot 2 and 24 cm in those of the slot 8. The guard of AKS-74U and MP5 is long enough,
 ; the hand is 5-7 cm before that of Groza.
@@ -215,3 +218,16 @@ animation_slot				= 9
 idle						= norm_torso_9_idle_0
 attack_idle					= norm_torso_9_aim_0
 attack_shoot				= norm_torso_9_attack_0
+
+; lies with his face to the enemy, the muzzle is 25 cm above the floor
+[loophole_9]
+animation_slot				= 2, 8
+in							= loophole_9_in_front_0
+out							= loophole_9_jump_1
+crouch						= on
+facing						= on
+entry						= 1.6
+distance					= 0
+open						= 0.25, 0.4
+hidden						= 0
+leaned						= 0

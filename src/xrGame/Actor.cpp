@@ -59,6 +59,7 @@
 #include "map_manager.h"
 #include "GameTaskManager.h"
 #include "actor_memory.h"
+#include "ai/stalker/ai_stalker.h"
 #include "Script_Game_Object.h"
 #include "Game_Object_Space.h"
 #include "script_callback_ex.h"
@@ -625,7 +626,12 @@ void CActor::HitMark(float P,
 	if ((hit_type_ == ALife::eHitTypeFireWound || hit_type_ == ALife::eHitTypeWound_2) &&
 		g_Alive() && Local() && (Level().CurrentEntity() == this))
 	{
-		HUD().HitMarked(0, P, dir);
+		// from where an experienced sniper fires the actor has to find out himself
+		static bool const hidden_hits = !READ_IF_EXISTS(pSettings, r_bool, "ranks_properties", "undiscovered_sniper_hit_mark", false);
+		CAI_Stalker const* const stalker = smart_cast<CAI_Stalker const*>(who_object);
+		bool const hidden = hidden_hits && stalker && stalker->undiscovered();
+		if (!hidden)
+			HUD().HitMarked(0, P, dir);
 
 		CEffectorCam* ce = Cameras().GetCamEffector((ECamEffectorType)effFireHit);
 		if (ce)					return;
@@ -674,6 +680,8 @@ void CActor::HitMark(float P,
 		{
 			VERIFY(0);
 		}
+		if (hidden)
+			id = ::Random.randI(8);
 
 		string64 sect_name;
 		sprintf_s(sect_name, "effector_fire_hit_%d", id);

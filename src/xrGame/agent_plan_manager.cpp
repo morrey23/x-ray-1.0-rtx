@@ -100,11 +100,6 @@ static bool runs						(const CMemberOrder &order)
 	return								(order.cover() && (order.object().Position().distance_to(order.object().target_cover().position()) > s_run_distance));
 }
 
-static bool machine_gunner				(const CAI_Stalker &stalker)
-{
-	return								(stalker.best_weapon() && (stalker.best_weapon()->object().ef_weapon_type() == 10));
-}
-
 static bool hit_lately					(const CAI_Stalker &stalker)
 {
 	u32 const							last_hit_time = stalker.memory().hit().last_hit_time();
@@ -125,7 +120,7 @@ static bool ready_to_go_round			(CAI_Stalker &stalker)
 // he leaves his place last, his weapon is good for that
 static bool goes_last					(const CAI_Stalker &stalker)
 {
-	return								(machine_gunner(stalker) || stalker.waits_for_enemy());
+	return								(stalker.machine_gunner() || stalker.waits_for_enemy());
 }
 
 // while another one runs. The one who hardly stands needs help himself
@@ -488,9 +483,9 @@ void CAgentPlanManager::choose_sides	(const MEMBER_STORAGE &fighters)
 {
 	typedef std::pair<float,const CAI_Stalker*>	MEMBER;
 	xr_vector<MEMBER>					members;
-	bool const							only_gunners = std::all_of(fighters.begin(),fighters.end(),[](const CMemberOrder *order) { return machine_gunner(order->object()); });
+	bool const							only_gunners = std::all_of(fighters.begin(),fighters.end(),[](const CMemberOrder *order) { return order->object().machine_gunner(); });
 	for (const CMemberOrder *order : fighters)
-		if (!order->object().waits_for_enemy() && (only_gunners || !machine_gunner(order->object())))
+		if (!order->object().waits_for_enemy() && (only_gunners || !order->object().machine_gunner()))
 			members.push_back			(MEMBER(detour_angle(order->object().Position()),&order->object()));
 	std::sort							(members.begin(),members.end());
 
@@ -508,7 +503,7 @@ void CAgentPlanManager::update_detour	(const MEMBER_STORAGE &fighters)
 	for (const CMemberOrder *order : fighters) {
 		const CAI_Stalker				&stalker = order->object();
 		if (!goes_round(&stalker)) {
-			if ((m_plan == ePlanPincer) || machine_gunner(stalker) || stalker.waits_for_enemy())
+			if ((m_plan == ePlanPincer) || stalker.machine_gunner() || stalker.waits_for_enemy())
 				continue;
 
 			// he has joined them later
@@ -710,7 +705,7 @@ bool CAgentPlanManager::can_detour		(const CAI_Stalker *stalker) const
 		}
 		case ePlanSearch :
 		case ePlanRaid :
-			return						(goes_round(stalker) || !machine_gunner(*stalker));
+			return						(goes_round(stalker) || !stalker->machine_gunner());
 		case ePlanAttack :
 			return						(enemy_lost());
 		default :
@@ -782,7 +777,7 @@ bool CAgentPlanManager::enemy_held_down	() const
 
 bool CAgentPlanManager::suppresses		(const CAI_Stalker *stalker) const
 {
-	return								((m_plan != ePlanNone) && (m_plan != ePlanRaid) && machine_gunner(*stalker));
+	return								((m_plan != ePlanNone) && (m_plan != ePlanRaid) && stalker->machine_gunner());
 }
 
 // until the attack begins, if he has not been noticed. Novices fire as soon as they see somebody

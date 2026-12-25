@@ -42,6 +42,18 @@ function arena.help()
 	local a, b = alive(arena.soldiers), alive(arena.stalkers)
 	if a == 0 then arena.soldiers = {} join(arena.soldiers, "arena_enemy", 1, "esc_soldier_respawn_1", 142, 4, 90, 4, arena.count, arena.rank, arena.gun) end
 	if b == 0 then arena.stalkers = {} join(arena.stalkers, arena.side2 or "stalker", 2, "esc_stalker_respawn_1", 163, -4, 122, -4, arena.count, arena.rank2, arena.gun2) end
+	if a > 0 and b > 0 then arena.wake() end
 	if a == 0 or b == 0 then log(string.format("ARENA soldiers %d stalkers %d, help has come", a, b)) end
+end
+-- who knows of no enemy feels a scratch from a man of the other team : behind the containers they may not see each other at the beginning
+function arena.wake()
+	local function live(ids) local r = {} for _, id in ipairs(ids) do local n = level.object_by_id(id) if n and n:alive() then table.insert(r, n) end end return r end
+	local a, b = live(arena.soldiers), live(arena.stalkers)
+	local function poke(own, foe) for i, n in ipairs(own) do local e = n:best_enemy() if #foe > 0 and (not e or e:id() == db.actor:id()) then
+		local by, h = foe[(i - 1) % #foe + 1], hit()
+		h.draftsman, h.type, h.power, h.impulse, h.direction = by, hit.fire_wound, 0.01, 1, n:position():sub(by:position()):normalize()
+		h:bone("bip01_spine1") n:hit(h)
+	end end end
+	poke(a, b) poke(b, a)
 end
 log("ARENA loaded")
