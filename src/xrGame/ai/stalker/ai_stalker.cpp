@@ -985,6 +985,21 @@ CPHDestroyable*		CAI_Stalker::ph_destroyable()
 #include "../../enemy_manager.h"
 #include "../../ai_object_location_impl.h"
 
+// who goes with his back to an enemy near by that sees him, once for every time that is longer than half a second // PROBE
+static void PROBE_back(CAI_Stalker &man) { // PROBE
+	static xr_map<u16,u32> since; u32 &start = since[man.ID()]; const CEntityAlive *enemy = 0; // PROBE
+	for (u32 i = 0, n = Level().Objects.o_count(); (i < n) && !enemy && man.g_Alive() && (man.movement().speed() > .3f); ++i) { // PROBE
+		CObject *object = Level().Objects.o_get_by_iterator(i); if (object->Position().distance_to_sqr(man.Position()) > _sqr(12.f)) continue; const CEntityAlive *other = smart_cast<const CEntityAlive*>(object); // PROBE
+		if (!other || (other == &man) || !other->g_Alive() || !man.is_relation_enemy(other) || !other->visual_memory() || !other->visual_memory()->visible_now(&man)) continue; // PROBE
+		float yaw, pitch; Fvector().sub(other->Position(),man.Position()).getHP(yaw,pitch); if (angle_difference(-yaw,man.movement().m_body.current.yaw) > 2.f*PI/3.f) enemy = other; } // PROBE
+	if (!enemy || (start == u32(-1))) { if (!enemy) start = 0; return; } // PROBE
+	if (!start) start = Device.dwTimeGlobal; if (Device.dwTimeGlobal < start + 500) return; // PROBE
+	start = u32(-1); LPCSTR action = "-"; // PROBE
+	if (man.brain().initialized()) { CScriptActionBase *current = &man.brain().current_action(); while (CScriptActionPlannerAction *planner = smart_cast<CScriptActionPlannerAction*>(current)) { if (!planner->initialized()) break; current = &planner->current_action(); } action = typeid(*current).name(); } // PROBE
+	const CWeapon *weapon = smart_cast<const CWeapon*>(man.best_weapon()); const xr_vector<const CEntityAlive*> &known = man.memory().enemy().objects(); // PROBE
+	Msg("PROBE_BACK %d rank %d %s enemy %d at %.1f m selected %d known %d seen %d ammo %d state %d mental %d run %d speed %.1f",man.ID(),man.Rank(),action,enemy->ID(),enemy->Position().distance_to(man.Position()),man.memory().enemy().selected() == enemy,std::find(known.begin(),known.end(),enemy) != known.end(),man.memory().visual().visible_now(enemy),weapon ? weapon->GetAmmoElapsed() : -1,weapon ? int(weapon->GetState()) : -1,int(man.movement().mental_state()),man.movement().movement_type() == eMovementTypeRun,man.movement().speed()); // PROBE
+} // PROBE
+
 void CAI_Stalker::shedule_Update(u32 DT)
 {
 	START_PROFILE("stalker")
@@ -1056,6 +1071,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 				if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
 #endif
 					Think();
+			PROBE_back(*this); // PROBE
 			m_dwLastUpdateTime = Device.dwTimeGlobal;
 			Device.Statistic->AI_Think.End();
 			VERIFY(_valid(Position()));
