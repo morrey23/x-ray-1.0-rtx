@@ -89,7 +89,7 @@ static bool hit_lately					(const CAI_Stalker &stalker)
 	return								(last_hit_time && (Device.dwTimeGlobal < last_hit_time + s_hit_time));
 }
 
-// the one who sees the enemy fires at him, a sniper and a man who has just been hit stay where they are
+// the one who sees the enemy fires at him; a machine gunner, a sniper and a man who has just been hit stay where they are
 static bool ready_to_go_round			(CAI_Stalker &stalker)
 {
 	const CEntityAlive					*enemy = stalker.memory().enemy().selected();
@@ -97,7 +97,7 @@ static bool ready_to_go_round			(CAI_Stalker &stalker)
 		return							(false);
 
 	u32 const							weapon_type = stalker.best_weapon()->object().ef_weapon_type();
-	return								((weapon_type != 11) && (weapon_type != 12) && !hit_lately(stalker));
+	return								((weapon_type < 10) && !hit_lately(stalker));
 }
 
 static bool sees						(const CEntityAlive &enemy, const CAI_Stalker &stalker)
@@ -530,7 +530,10 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 		if (press && ((distance <= value.m_distance) || !stalker.ready_to_detour() || hit_lately(stalker)))
 			continue;
 
-		if (!result || (press ? distance > result_distance : distance < result_distance)) {
+		// a machine gunner goes only when there is nobody else
+		bool const						result_suppresses = result && suppresses(&result->object());
+		bool const						better = press ? distance > result_distance : distance < result_distance;
+		if (!result || (suppresses(&stalker) == result_suppresses ? better : result_suppresses)) {
 			result						= order;
 			result_distance				= distance;
 		}
@@ -633,13 +636,19 @@ bool CAgentPlanManager::need_covering_fire	() const
 		// they come unseen, nobody fires before the time
 		case ePlanRaid :
 			return						(false);
+		// one of them runs, or the machine gun is silent
 		default : {
 			for (const CMemberOrder *order : object().member().combat_members())
-				if (can_run(&order->object()) && runs(*order))
+				if ((can_run(&order->object()) && runs(*order)) || (suppresses(&order->object()) && weapon_state(order->object(),CWeapon::eReload)))
 					return				(true);
 			return						(object().member().cover_detouring());
 		}
 	}
+}
+
+bool CAgentPlanManager::suppresses		(const CAI_Stalker *stalker) const
+{
+	return								((m_plan != ePlanNone) && (m_plan != ePlanRaid) && stalker->best_weapon() && (stalker->best_weapon()->object().ef_weapon_type() == 10));
 }
 
 bool CAgentPlanManager::can_run			(const CAI_Stalker *stalker) const

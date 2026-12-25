@@ -832,7 +832,7 @@ void CStalkerActionHoldPosition::execute		()
 			m_storage->set_property		(eWorldPropertyEnemyDetoured,true);
 	}
 
-	if (object().agent_manager().plan().need_covering_fire() && fire_make_sense()) {
+	if ((object().agent_manager().plan().need_covering_fire() || object().agent_manager().plan().suppresses(&object())) && fire_make_sense()) {
 //		object().sound().play		(eStalkerSoundDetour,3000,3000,10000,10000);
 		if (object().agent_manager().member().can_cry_noninfo_phrase())
 			object().sound().play	(eStalkerSoundNeedBackup,0,0,10000,10000);
@@ -1931,9 +1931,13 @@ static const float	s_step_precision					= .05f;
 static const u32	s_seen_time							= 700;		// he has not hidden at once
 static const u32	s_stand_up_time						= 500;		// without attack_in, attack_idle is mixed in that long
 
+static const float	s_suppress_idle_factor				= .3f;		// a machine gunner makes short pauses
+static const float	s_suppress_fire_factor				= 3.f;		// and long bursts
+
+// a machine gun fires till the belt is nearly empty
 static bool need_reload								(const CWeapon &weapon)
 {
-	return								(weapon.GetAmmoElapsed() <= weapon.GetAmmoMagSize()/3);
+	return								(weapon.GetAmmoElapsed() <= weapon.GetAmmoMagSize()/(weapon.ef_weapon_type() == 10 ? 10 : 3));
 }
 
 CStalkerCombatActionSmartCover::CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name) :
@@ -2141,14 +2145,15 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 	if (m_loophole.m_description->has_step())
 		object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionSmartCover::move));
 
+	bool const							suppresses = object().agent_manager().plan().suppresses(&object());
 	switch (state) {
 		case eStateIdle : {
 			// he has just come, the enemy is still there
-			m_state_end_time			+= iFloor(object().rank_delay()*(entered ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
+			m_state_end_time			+= iFloor(object().rank_delay()*(suppresses ? s_suppress_idle_factor : 1.f)*(entered ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
 			break;
 		}
 		case eStateFire : {
-			m_state_end_time			+= ::Random.randI(2500,6000);
+			m_state_end_time			+= iFloor((suppresses ? s_suppress_fire_factor : 1.f)*float(::Random.randI(2500,6000)));
 			break;
 		}
 	}
@@ -2281,8 +2286,8 @@ void CStalkerCombatActionSmartCover::update_state	()
 		return;
 	}
 
-	// enough of them fire at this enemy, he waits for his turn
-	if (!object().agent_manager().member().can_look_out(enemy)) {
+	// enough of them fire at this enemy, he waits for his turn, but not a machine gunner
+	if (!plan.suppresses(&object()) && !object().agent_manager().member().can_look_out(enemy)) {
 		set_state						(eStateIdle);
 		return;
 	}

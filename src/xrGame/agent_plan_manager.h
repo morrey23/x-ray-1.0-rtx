@@ -84,6 +84,7 @@ public:
 			bool			in_place			(const CAI_Stalker *stalker) const;	// he has gone round and waits
 			bool			can_attack			() const;
 			bool			need_covering_fire	() const;
+			bool			suppresses			(const CAI_Stalker *stalker) const;	// he has a machine gun and fires without a break
 
 			bool			can_run				(const CAI_Stalker *stalker) const;	// to the next cover
 			float			weight				(const CCoverPoint *cover, const CAI_Stalker *stalker) const;

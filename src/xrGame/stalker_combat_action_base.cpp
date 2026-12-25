@@ -227,9 +227,6 @@ void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance,
 			break;
 	}
 			 // machine guns
-	case 6:
-	case 7:
-	case 8:
 	case 10: {
 		if (distance > object().mchg_queue_fire_dist_far()) {
 			min_queue_size = object().mchg_min_queue_size_far();
@@ -253,6 +250,7 @@ void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance,
 
 			break;
 	}
+			 // automatic rifles
 	default: {
 		if (distance > object().auto_queue_fire_dist_far()) {
 			min_queue_size = object().auto_min_queue_size_far();
