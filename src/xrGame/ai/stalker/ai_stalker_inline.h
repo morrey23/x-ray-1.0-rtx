@@ -171,6 +171,11 @@ IC	CCoverPoint const* const& CAI_Stalker::current_best_cover	() const
 	return					(m_best_cover);
 }
 
+IC	const smart_cover::hurdle &CAI_Stalker::hurdle				() const
+{
+	return					(m_hurdle);
+}
+
 IC	void CAI_Stalker::sniper_fire_mode							(bool value)
 {
 	m_sniper_fire_mode		= value;

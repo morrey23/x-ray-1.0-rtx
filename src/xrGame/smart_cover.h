@@ -83,14 +83,20 @@ float					shoot_factor	(Fvector const& start, Fvector const& finish, CObject* ob
 
 // a low wall or a thing to jump over
 struct hurdle {
-	Fvector				m_start;
+	Fvector				m_start;		// he runs from there
 	Fvector				m_finish;		// on the floor behind it
-	float				m_distance;		// from the start to it
-	float				m_height;
+	float				m_run_up;		// from the start to the place where he leans on it
+	float				m_lift;			// how much higher than in the animation he flies
+	bool				m_movable;		// it is no part of the level, the paths do not go round it
+
+	// of the jump over it, there are visuals without it
+	static MotionID		motion		(IKinematicsAnimated& animated);
 };
 
-// is there a hurdle in a few steps on the straight way to the target
+// is there a hurdle on the straight way to the target, he may have to run up to it first
 bool					find_hurdle		(Fvector const& position, Fvector const& target, CObject* object, hurdle& result);
+// the same for the one who stands right before it and jumps at once
+bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, CObject* object, hurdle& result);
 
 // the covers behind crates, barrels and other things that the level knows nothing about
 void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);
