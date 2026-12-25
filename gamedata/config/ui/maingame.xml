@@ -14,13 +14,13 @@
 		<texture>ui_hud_icon_weapon</texture>
 	</weapon_jammed_static>
 
-    <indicator_starvation x="992" y="553.5" width="32" height="32" stretch="1"/>
-    <indicator_helmet_broken x="992" y="459" width="32" height="32" stretch="1"/>
-    <indicator_outfit_broken x="992" y="490.5" width="32" height="32" stretch="1"/>
-    <indicator_weapon_broken x="992" y="585" width="32" height="32" stretch="1"/>
-    <indicator_overweight x="992" y="427.5" width="32" height="32" stretch="1"/>
-    <indicator_radiation x="992" y="522" width="32" height="32" stretch="1"/>
-    <indicator_bleeding x="992" y="616.5" width="32" height="32" stretch="1"/>
+    <indicator_starvation x="990" y="675" width="32" height="32" stretch="1"/>
+    <indicator_helmet_broken x="990" y="588" width="32" height="32" stretch="1"/>
+    <indicator_outfit_broken x="990" y="559" width="32" height="32" stretch="1"/>
+    <indicator_weapon_broken x="990" y="704" width="32" height="32" stretch="1"/>
+    <indicator_overweight x="990" y="617" width="32" height="32" stretch="1"/>
+    <indicator_radiation x="990" y="646" width="32" height="32" stretch="1"/>
+    <indicator_bleeding x="990" y="733" width="32" height="32" stretch="1"/>
 
     <indicator_booster_psy x="20" y="660" width="31" height="41">
 		<texture>ui_inGame2_shield_Psy</texture>
@@ -171,53 +171,43 @@
 		<indik_psi x="120" y="230" width="37" height="33"/>
 		<indik_acid x="165" y="230" width="37" height="33"/>
 
-		<back x="758" y="518" width="266" height="250" stretch="1">
+		<back x="824" y="553" width="200" height="215" stretch="1">
 			<texture>ui_hud_soc_panel</texture>
 		</back>
-		<progress_bar_health x="793" y="702.2" width="113" height="9.5" horz="1" min="0" max="100" pos="0">
+		<progress_bar_health x="859" y="702.2" width="113" height="9.5" horz="1" min="0" max="100" pos="0">
 			<progress stretch="1"><!-- light_anim="ui_blinking_1" la_cyclic="0" la_texture="1" la_text="0" la_alpha="1"-->
 				<texture>ui_hud_soc_health</texture>
 			</progress>
 		</progress_bar_health>
 
-	    <progress_bar_stamina x="793" y="681.4" width="113" height="9.5" horz="1" min="0" max="100" pos="0">
+	    <progress_bar_stamina x="859" y="681.4" width="113" height="9.5" horz="1" min="0" max="100" pos="0">
 	        <progress stretch="1"><!-- light_anim="ui_blinking_1" la_cyclic="0" la_texture="1" la_text="0" la_alpha="1"-->
 		        <texture>ui_hud_soc_stamina</texture>
 	        </progress>
 	    </progress_bar_stamina>
 
-		<static_cur_ammo x="836" y="721.5" width="50" height="37">
+		<static_cur_ammo x="902" y="721.5" width="50" height="37">
 			<text complex_mode="0" font="graffiti32" r="238" g="155" b="23" a="255" align="c" vert_align="c">ammo</text>
 		</static_cur_ammo>
 
-	    <static_fmj_ammo x="879" y="723.5" width="30" height="15">
+	    <static_fmj_ammo x="945" y="723.5" width="30" height="15">
 	        <text align="c" complex_mode="0" font="graffiti19" color="ui_7">fmj</text>
 	    </static_fmj_ammo>
 
-	    <static_ap_ammo x="879" y="739.5" width="30" height="15">
+	    <static_ap_ammo x="945" y="739.5" width="30" height="15">
 	        <text align="c" complex_mode="0" font="graffiti19" r="238" g="155" b="23" a="150">ap</text>
 	    </static_ap_ammo>
 
-	    <static_grenade x="777" y="721.5" width="18" height="19">
+	    <static_grenade x="843" y="721.5" width="18" height="19">
 	        <text align="c" complex_mode="0" font="letterica16" color="ui_7" vert_align="c">gr</text>
 	    </static_grenade>
 
 
-		<static_wpn_icon x="813" y="739" width="28" height="28" align="c" alignment="c"/>
+		<static_wpn_icon x="879" y="739" width="28" height="28" align="c" alignment="c"/>
 
-	    <static_fire_mode x="777" y="738.5" width="18" height="19">
+	    <static_fire_mode x="843" y="738.5" width="18" height="19">
 	        <text font="letterica16" color="ui_7" align="c" vert_align="c"/>
 	    </static_fire_mode>
-
-		<progress x="923.5" y="664.6" width="96" height="96" stretch="1" sector_count="32" clockwise="1" begin_angle="0.7854" end_angle="7.0686" blend="1">
-			<texture>ui_hud_soc_radiation</texture>
-		</progress>
-		<arrow x="967" y="689.9" width="9" height="97" heading="1" stretch="1" begin_angle="0.8" end_angle="-0.8" ang_velocity="0.7" clockwise="1">
-			<texture>ui_hud_soc_needle</texture>
-		</arrow>
-		<back_over_arrow x="938.5" y="716.2" width="66" height="51" stretch="1">
-			<texture>ui_hud_soc_cover</texture>
-		</back_over_arrow>
 	</hud_states>
 
 </w>

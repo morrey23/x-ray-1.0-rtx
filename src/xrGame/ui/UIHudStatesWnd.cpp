@@ -22,15 +22,11 @@
 #include "../WeaponMagazinedWGrenade.h"
 
 CUIHudStatesWnd::CUIHudStatesWnd()
-	:m_back_over_arrow(NULL),
-	m_progress_self(NULL),
-	m_arrow(NULL),
-	m_b_force_update(true),
+	:m_b_force_update(true),
 	m_timer_1sec(0),
 	m_last_health(0.0f),
 	m_radia_self(0.0f),
-	m_radia_hit(0.0f),
-	m_radia_hit_max(1.0f)
+	m_radia_hit(0.0f)
 {
 
 	for (int i = 0; i < ALife::infl_max_count; ++i)
@@ -133,18 +129,18 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
 
 	//	m_ui_armor_bar    = UIHelper::CreateProgressBar( xml, "progress_bar_armor", this );
 
-	if (xml.NavigateToNode("arrow", 0))
-	{
-		m_progress_self = xr_new<CUIProgressShape>();
-		m_progress_self->SetAutoDelete(true);
-		AttachChild(m_progress_self);
-		CUIXmlInit::InitProgressShape(xml, "progress", 0, m_progress_self);
+	//	m_progress_self = xr_new<CUIProgressShape>();
+	//	m_progress_self->SetAutoDelete(true);
+	//	AttachChild( m_progress_self );
+	//	CUIXmlInit::InitProgressShape( xml, "progress", 0, m_progress_self );
 
-		m_arrow = xr_new<UI_Arrow>();
-		m_arrow->init_from_xml(xml, "arrow", this);
+	//	m_arrow				= xr_new<UI_Arrow>();
+	//	m_arrow_shadow		= xr_new<UI_Arrow>();
 
-		m_back_over_arrow = UIHelper::CreateStatic(xml, "back_over_arrow", this);
-	}
+	//	m_arrow->init_from_xml( xml, "arrow", this );
+	//	m_arrow_shadow->init_from_xml( xml, "arrow_shadow", this );
+
+	//	m_back_over_arrow = UIHelper::CreateStatic( xml, "back_over_arrow", this );
 
 	/*
 	m_bleeding_lev1 = UIHelper::CreateStatic( xml, "bleeding_level_1", this );
@@ -192,8 +188,6 @@ void CUIHudStatesWnd::Load_section()
 	Level().hud_zones_list->load("all_zone_detector", "zone");
 
 	Load_section_type(ALife::infl_rad, "radiation_zone_detector");
-	if (pSettings->line_exist("radiation_zone_detector", "max_power"))
-		m_radia_hit_max = pSettings->r_float("radiation_zone_detector", "max_power");
 	Load_section_type(ALife::infl_fire, "fire_zone_detector");
 	Load_section_type(ALife::infl_acid, "acid_zone_detector");
 	Load_section_type(ALife::infl_psi, "psi_zone_detector");
@@ -461,11 +455,8 @@ void CUIHudStatesWnd::UpdateZones()
 	Msg(" self = %.2f   hit = %.2f", m_radia_self, m_radia_hit );
 	}*/
 
-	if (m_arrow)
-	{
-		m_arrow->SetNewValue(m_radia_hit / m_radia_hit_max);
-		m_progress_self->SetPos(m_radia_self);
-	}
+	//	m_arrow->SetNewValue( m_radia_hit );
+	//	m_arrow_shadow->SetPos( m_arrow->GetPos() );
 	/*
 	power = actor->conditions().GetPsy();
 	clamp( power, 0.0f, 1.1f );
