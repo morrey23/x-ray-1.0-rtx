@@ -405,6 +405,7 @@ void CCharacterPhysicsSupport::in_shedule_Update( u32 DT )
 BOOL  b_death_anim_velocity = TRUE;
 const float cmp_angle = M_PI/10.f;
 const float cmp_ldisp = 0.1f;
+const float min_motion_height = 0.7f;//of the pelvis, all the death motions begin with a standing man
 IC bool cmp( const Fmatrix &f0, const Fmatrix &f1 )
 {
 	Fmatrix if0; if0.invert( f0 );
@@ -463,7 +464,8 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 	MotionID m = motions.motion();
 
 	CAI_Stalker* const	holder = m_EntityAlife.cast_stalker();
-	if (holder && (holder->wounded()/* || holder->movement().current_params().cover())*/ ))
+	IKinematics* const	K = m_EntityAlife.Visual( )->dcast_PKinematics( );
+	if (holder && (holder->wounded() || K->LL_GetTransform( K->LL_GetBoneRoot() ).c.y < min_motion_height/* || holder->movement().current_params().cover())*/ ))
 		m		= MotionID();
 	Msg("PROBE_DEATH %s kill: wounded %d motion %d hit type %d by %s", *m_EntityAlife.cName(), holder && holder->wounded(), m.valid(), H.type(), H.who ? *H.who->cName() : "-"); // PROBE
 
