@@ -609,6 +609,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
 	add_condition			(action,eWorldPropertyShouldThrowGrenade, false);
 	add_condition			(action,eWorldPropertyInSmartCover,		true);
+	add_condition			(action,eWorldPropertyShouldJumpOver,	false);
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);

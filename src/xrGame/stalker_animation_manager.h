@@ -93,6 +93,7 @@ private:
 	AnimationSelector				m_global_selector;
 	AnimationCallback				m_global_callback;
 	AnimationModifier				m_global_modifier;
+	bool							m_global_hand_usage;	// as of a script animation : the left hand is busy, the weapon is held by the right one
 
 public:
 	struct callback_params {
@@ -233,6 +234,8 @@ public:
 	IC		void					global_callback			(AnimationCallback const &callback);
 	IC		AnimationModifier const	&global_modifier		() const;
 	IC		void					global_modifier			(AnimationModifier const &modifier);
+	IC		bool					global_hand_usage		() const;
+	IC		void					global_hand_usage		(bool value);
 	IC	CStalkerAnimationData const &data_storage			() const;
 
 public:
