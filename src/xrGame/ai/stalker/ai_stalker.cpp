@@ -181,6 +181,7 @@ void CAI_Stalker::reinit()
 	m_wound_stage_time = 0;
 	m_wound_stagger_time = 0;
 	m_wound_recovery_enabled = false;
+	m_medkit_time = 0;
 	set_crawl_motion(eCrawlMotionNone);
 	m_crawl_distance = 0.f;
 	m_crawl_time = 0;
@@ -249,6 +250,8 @@ void CAI_Stalker::LoadSounds(LPCSTR section)
 	sound().add(pSettings->r_string(section, "sound_running_in_danger"), 100, SOUND_TYPE_MONSTER_TALKING, 6, u32(eStalkerSoundMaskMovingInDanger), eStalkerSoundRunningInDanger, head_bone_name, xr_new<CStalkerSoundData>(this));
 	//	sound().add						(pSettings->r_string(section,"sound_walking_in_danger"),			100, SOUND_TYPE_MONSTER_TALKING,	6, u32(eStalkerSoundMaskMovingInDanger),			eStalkerSoundWalkingInDanger,			head_bone_name, xr_new<CStalkerSoundData>(this));
 	sound().add(pSettings->r_string(section, "sound_kill_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 5, u32(eStalkerSoundMaskKillWounded), eStalkerSoundKillWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
+	sound().add(READ_IF_EXISTS(pSettings, r_string, section, "sound_help_wounded", ""), 100, SOUND_TYPE_MONSTER_TALKING, 4, u32(eStalkerSoundMaskWounded), eStalkerSoundHelpWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
+	sound().add(READ_IF_EXISTS(pSettings, r_string, section, "sound_thanks", ""), 100, SOUND_TYPE_MONSTER_TALKING, 4, u32(eStalkerSoundMaskWounded), eStalkerSoundThanks, head_bone_name, xr_new<CStalkerSoundData>(this));
 	sound().add(pSettings->r_string(section, "sound_enemy_critically_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 4, u32(eStalkerSoundMaskEnemyCriticallyWounded), eStalkerSoundEnemyCriticallyWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
 	sound().add(pSettings->r_string(section, "sound_enemy_killed_or_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 4, u32(eStalkerSoundMaskEnemyKilledOrWounded), eStalkerSoundEnemyKilledOrWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
 	sound().add(pSettings->r_string(section, "sound_throw_grenade"), 100, SOUND_TYPE_MONSTER_TALKING, 5, u32(eStalkerSoundMaskThrowGrenade), eStalkerSoundThrowGrenade, head_bone_name, xr_new<CStalkerSoundData>(this));

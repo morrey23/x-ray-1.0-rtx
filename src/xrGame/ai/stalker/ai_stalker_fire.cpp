@@ -58,6 +58,7 @@
 #include "../../phworld.h"
 #include "../../stalker_animation_names.h"
 #include "../../agent_corpse_manager.h"
+#include "../../clsid_game.h"
 #include "../../CharacterPhysicsSupport.h"
 #include "../../stalker_planner.h"
 #include "../../stalker_decision_space.h"
@@ -275,7 +276,7 @@ void CAI_Stalker::g_WeaponBones(int &L, int &R1, int &R2)
 	CObjectHandler::weapon_bones(r_hand, r_finger2, l_finger1);
 	R1 = r_hand;
 	R2 = r_finger2;
-	if (!animation().script_animations().empty() && animation().script_animations().front().hand_usage())
+	if (animation().hand_usage())
 		L = R2;
 	else
 		L = l_finger1;
@@ -2019,6 +2020,12 @@ void CAI_Stalker::on_throw_completed()
 {
 	agent_manager().member().on_throw_completed();
 	m_last_throw_time = Device.dwTimeGlobal;
+}
+
+// of any kind
+CInventoryItem *CAI_Stalker::medkit() const
+{
+	return					(inventory().Get(CLSID_IITEM_MEDKIT, true));
 }
 
 bool CAI_Stalker::critically_wounded()

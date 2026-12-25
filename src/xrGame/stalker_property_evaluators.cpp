@@ -558,6 +558,20 @@ _value_type CStalkerPropertyEvaluatorShouldLaunchGrenade::evaluate	()
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldHelpWounded
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldHelpWounded::CStalkerPropertyEvaluatorShouldHelpWounded	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldHelpWounded::evaluate	()
+{
+	return						(object().agent_manager().plan().helper() == &object());
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorInSmartCover
 //////////////////////////////////////////////////////////////////////////
 

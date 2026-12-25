@@ -350,7 +350,7 @@ protected:
 	virtual void		on_animation_end				();		// looped animations have no end
 
 protected:
-			void		bind_global_selector			();
+			void		bind_global_selector			(bool hand_usage = false);	// true if the left hand leaves the weapon
 			void		unbind_global_selector			();
 			void		stop_fighting					();		// he stands where he is and forgets what he was doing
 };
@@ -488,6 +488,35 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionHelpWounded
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionHelpWounded : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	u32					m_slot;				// the weapon in his hands may change before the end
+	Fvector				m_position;			// beside the wounded, he does not change it when the enemy moves
+
+public:
+						CStalkerCombatActionHelpWounded	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		approach						(const CAI_Stalker &wounded);
+			void		start_animation					();
+			void		update_animation				(CBlend *blend);
+			CInventoryItem	*medkit						() const;	// his own, or that of the wounded
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionSmartCover
 //////////////////////////////////////////////////////////////////////////
 
@@ -535,6 +564,8 @@ public:
 			bool		can_throw_grenade				() const;	// and does not leave the pose
 			bool		can_give_sign					() const;
 			Fvector		throw_position					() const;
+			bool		destination						(Fvector &result) const;	// where he goes when he has given the pose up, false : he stays or nobody knows
+			bool		find_hurdle						(smart_cover::hurdle &result) const;	// his own cover, if he can leave the pose by a jump
 			void		get_up							();
 
 protected:
