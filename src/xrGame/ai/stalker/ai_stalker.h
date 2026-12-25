@@ -208,6 +208,7 @@ public:
 
 	virtual void						g_WeaponBones(int &L, int &R1, int &R2);
 	virtual void						g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D);
+	virtual BOOL						g_State(SEntityState& state) const;
 	virtual void						HitSignal(float P, Fvector& vLocalDir, CObject* who, s16 element);
 	virtual void						Die(CObject* who);
 

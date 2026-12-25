@@ -9,6 +9,7 @@
 const	float				lt_inc			= 4.f	;
 const	float				lt_dec			= 2.f	;
 const	int					lt_hemisamples	= 26	;
+const	u32					lt_frames		= 10	;	// the game does not get an older light than that
 
 class	CROS_impl			: public IRender_ObjectSpecific
 {
@@ -65,15 +66,17 @@ private:
 	float					hemi_smooth			;
 	float					sun_value			;
 	float					sun_smooth			;
+	float					sky_value			;	// what part of the sky is seen, hemi_value has it scaled for the shaders
 
-	Fvector					approximate			;
+	IRenderable*			parent				;
+	Fvector					approximate			;	// the light that falls on it, for the game
 
 	Fvector					last_position;
 	s32						ticks_to_update;
 	s32						sky_rays_uptodate;
 public:
 	virtual	void			force_mode			(u32 mode)		{ MODE = mode;															};
-	virtual float			get_luminocity		()				{ float result = _max(approximate.x, _max(approximate.y, approximate.z)); clamp(result, 0.f, 1.f); return (result); };
+	virtual float			get_luminocity		();
 	virtual float			get_luminocity_hemi	()				{ return get_hemi();}
 	virtual float*			get_luminocity_hemi_cube		()				{ return hemi_cube_smooth;}
 
@@ -99,7 +102,7 @@ public:
 		return									hemi_cube_smooth;
 	}
 
-	CROS_impl				();
+	CROS_impl				(IRenderable*	O);
 	virtual ~CROS_impl	()	{};
 
 private:
@@ -113,6 +116,9 @@ private:
 
 	//Calculates sky part of ambient occlusion
 	void calc_sky_hemi_value(Fvector& position, CObject* _object);
+
+	//Sums up the lamps, torches and flashes that shine at it
+	Fvector calc_lamps_value(const Fvector& position);
 
 	//prepares static or hemisphere lights for ambient occlusion calculations
 	void prepare_lights(Fvector& position, IRenderable* O);

@@ -374,6 +374,21 @@ void	light::set_attenuation_params	(float a0, float a1, float a2, float fo)
 	falloff      = fo;
 }
 
+// What of its color comes to a place, if nothing stands between: as the shaders have it.
+float	light::get_falloff				(const Fvector& P) const
+{
+	Fvector	away;
+	const float	distance	= away.sub(P,position).magnitude();
+	if (distance>=range)								return 0.f;
+	if (flags.type==IRender_Light::SPOT && away.dotproduct(direction)<distance*_cos(cone*.5f))	return 0.f;
+	const float	share		= _sqr(distance/range);
+#ifdef USE_DXR
+	const float	beside		= .465f*core/_sqrt(_sqr(distance)+.01f);				// get_falloff of bounce.h
+	return	beside*(1.f+1.f/1.2f)/(1.f+beside/1.2f)*_sqr(1.f-_sqr(share));
+#else
+	return	1.f-share;
+#endif
+}
 
 extern float		r_ssaGLOD_start,	r_ssaGLOD_end;
 extern float		ps_r2_slight_fade;
