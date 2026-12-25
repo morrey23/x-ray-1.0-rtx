@@ -74,6 +74,12 @@ void CAI_Stalker::compute_enemy_distances			(float &minimum_enemy_distance, floa
 		return;
 	}
 
+	if (grenadier()) {
+		minimum_enemy_distance			= 25.f;
+		maximum_enemy_distance			= 45.f;
+		return;
+	}
+
 	if (!best_weapon())
 		return;
 
@@ -189,6 +195,10 @@ bool CAI_Stalker::can_use_smart_covers				() const
 
 	if (enemy_near())
 		return							(false);
+
+	// there is no pose with a launcher, but he looks for a place that hides him in the same way
+	if (best_weapon() && (best_weapon()->object().ef_weapon_type() == 12))
+		return							(true);
 
 	// there are weapons without poses
 	u32 const							animation_slot = get_animation_slot(*this);

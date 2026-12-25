@@ -13,7 +13,7 @@
 #include "inventory.h"
 #include "missile.h"
 #include "fooditem.h"
-#include "weaponmagazined.h"
+#include "weaponmagazinedwgrenade.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CObjectPropertyEvaluatorState
@@ -44,21 +44,64 @@ CObjectPropertyEvaluatorWeaponHidden::_value_type CObjectPropertyEvaluatorWeapon
 	return			((m_item !=  m_item->m_pCurrentInventory->ActiveItem()) || (m_item->GetState() == CWeapon::eShowing));
 }
 //////////////////////////////////////////////////////////////////////////
+// CObjectPropertyEvaluatorWeaponAmmo
+//////////////////////////////////////////////////////////////////////////
+
+CObjectPropertyEvaluatorWeaponAmmo::CObjectPropertyEvaluatorWeaponAmmo	(CWeapon *item, CAI_Stalker *owner, u32 ammo_type) :
+	inherited		(item,owner),
+	m_ammo_type		(ammo_type)
+{
+	m_launcher		= smart_cast<CWeaponMagazinedWGrenade*>(item);
+}
+
+bool CObjectPropertyEvaluatorWeaponAmmo::exists	() const
+{
+	return			(!m_ammo_type || (m_launcher && m_launcher->IsGrenadeLauncherAttached()));
+}
+
+int CObjectPropertyEvaluatorWeaponAmmo::elapsed	() const
+{
+	if (!m_launcher)
+		return		(m_item->GetAmmoElapsed());
+
+	return			(m_ammo_type ? m_launcher->GetGrenadeElapsed() : m_launcher->GetRifleAmmoElapsed());
+}
+
+int CObjectPropertyEvaluatorWeaponAmmo::total	() const
+{
+	if (!m_launcher)
+		return		(m_item->GetSuitableAmmoTotal());
+
+	return			(m_ammo_type ? m_launcher->GetGrenadeTotal() : m_launcher->GetRifleAmmoTotal());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CObjectPropertyEvaluatorSwitch
+//////////////////////////////////////////////////////////////////////////
+
+CObjectPropertyEvaluatorSwitch::CObjectPropertyEvaluatorSwitch	(CWeapon *item, CAI_Stalker *owner, u32 ammo_type) :
+	inherited		(item,owner,ammo_type)
+{
+}
+
+CObjectPropertyEvaluatorSwitch::_value_type CObjectPropertyEvaluatorSwitch::evaluate	()
+{
+	return			(_value_type((m_launcher && m_launcher->grenade_mode()) == !!m_ammo_type));
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CObjectPropertyEvaluatorAmmo
 //////////////////////////////////////////////////////////////////////////
 
 CObjectPropertyEvaluatorAmmo::CObjectPropertyEvaluatorAmmo	(CWeapon *item, CAI_Stalker *owner, u32 ammo_type) :
-	inherited		(item,owner),
-	m_ammo_type		(ammo_type)
+	inherited		(item,owner,ammo_type)
 {
 }
 
 CObjectPropertyEvaluatorAmmo::_value_type CObjectPropertyEvaluatorAmmo::evaluate	()
 {
-	if (!m_ammo_type)
-		return		(_value_type(!!m_item->GetSuitableAmmoTotal()));
-	else
-		return		(_value_type(false));
+	// he does not load the next grenade while he fires
+	return			(_value_type(exists() && total() && (!m_ammo_type || !object().launches())));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -66,17 +109,13 @@ CObjectPropertyEvaluatorAmmo::_value_type CObjectPropertyEvaluatorAmmo::evaluate
 //////////////////////////////////////////////////////////////////////////
 
 CObjectPropertyEvaluatorEmpty::CObjectPropertyEvaluatorEmpty(CWeapon *item, CAI_Stalker *owner, u32 ammo_type) :
-	inherited		(item,owner),
-	m_ammo_type		(ammo_type)
+	inherited		(item,owner,ammo_type)
 {
 }
 
 CObjectPropertyEvaluatorEmpty::_value_type CObjectPropertyEvaluatorEmpty::evaluate	()
 {
-	if (!m_ammo_type)
-		return		(_value_type(!m_item->GetAmmoElapsed()));
-	else
-		return		(_value_type(false));
+	return			(_value_type(exists() && !elapsed()));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -84,17 +123,13 @@ CObjectPropertyEvaluatorEmpty::_value_type CObjectPropertyEvaluatorEmpty::evalua
 //////////////////////////////////////////////////////////////////////////
 
 CObjectPropertyEvaluatorFull::CObjectPropertyEvaluatorFull	(CWeapon *item, CAI_Stalker *owner, u32 ammo_type) :
-	inherited		(item,owner),
-	m_ammo_type		(ammo_type)
+	inherited		(item,owner,ammo_type)
 {
 }
 
 CObjectPropertyEvaluatorFull::_value_type CObjectPropertyEvaluatorFull::evaluate	()
 {
-	if (!m_ammo_type)
-		return		(_value_type(m_item->GetAmmoElapsed() == m_item->GetAmmoMagSize()));
-	else
-		return		(_value_type(false));
+	return			(_value_type(exists() && (elapsed() == (m_ammo_type ? 1 : (m_launcher ? m_launcher->iMagazineSize2 : m_item->GetAmmoMagSize())))));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -102,18 +137,14 @@ CObjectPropertyEvaluatorFull::_value_type CObjectPropertyEvaluatorFull::evaluate
 //////////////////////////////////////////////////////////////////////////
 
 CObjectPropertyEvaluatorReady::CObjectPropertyEvaluatorReady(CWeapon *item, CAI_Stalker *owner, u32 ammo_type) :
-	inherited		(item,owner),
-	m_ammo_type		(ammo_type)
+	inherited		(item,owner,ammo_type)
 {
 }
 
 CObjectPropertyEvaluatorReady::_value_type CObjectPropertyEvaluatorReady::evaluate	()
 {
-	if (!m_ammo_type)
-//		return		(_value_type(!m_item->IsMisfire() && m_item->GetAmmoElapsed()));
-		return		(_value_type(!m_item->IsMisfire() && (m_item->GetAmmoElapsed() && (m_item->GetState() != CWeapon::eReload))));
-	else
-		return		(_value_type(false));
+//	return			(_value_type(!m_item->IsMisfire() && m_item->GetAmmoElapsed()));
+	return			(_value_type(exists() && !m_item->IsMisfire() && elapsed() && (m_item->GetState() != CWeapon::eReload)));
 }
 
 //////////////////////////////////////////////////////////////////////////

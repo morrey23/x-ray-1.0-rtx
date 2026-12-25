@@ -94,6 +94,18 @@ namespace StalkerSpace {
 		eMeleeAnimationShove,
 	};
 
+	// how a launcher is used, every kind has a style of its own
+	struct SLaunchStyle {
+		float		m_min_distance;			// nearer the grenade is not armed yet, or he kills himself
+		float		m_max_distance;
+		float		m_danger_radius;		// nobody of his own may be so near to the target
+		float		m_miss;					// of a man of the middle rank
+		float		m_aim_time;				// the same, milliseconds
+		float		m_interval;				// the same, between two launches
+		u32			m_max_count;			// one after another
+		bool		m_arc;					// over his cover, a rocket flies straight
+	};
+
 	enum EBodyAction {
 		eBodyActionNone		= u32(0),
 		eBodyActionHello,

@@ -17,6 +17,7 @@ class CWeapon;
 class CMissile;
 class CFoodItem;
 class CWeaponMagazined;
+class CWeaponMagazinedWGrenade;
 
 typedef CPropertyEvaluatorMember<CAI_Stalker> CObjectPropertyEvaluatorMember;
 
@@ -62,13 +63,45 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
-// CObjectPropertyEvaluatorAmmo
+// CObjectPropertyEvaluatorWeaponAmmo
 //////////////////////////////////////////////////////////////////////////
 
-class CObjectPropertyEvaluatorAmmo : public CObjectPropertyEvaluatorBase<CWeapon> {
+// the ammo type 0 is the rifle, 1 is the launcher under its barrel
+class CObjectPropertyEvaluatorWeaponAmmo : public CObjectPropertyEvaluatorBase<CWeapon> {
 protected:
 	typedef CObjectPropertyEvaluatorBase<CWeapon> inherited;
 	u32						m_ammo_type;
+	CWeaponMagazinedWGrenade	*m_launcher;		// 0 if there can be none
+
+public:
+							CObjectPropertyEvaluatorWeaponAmmo	(CWeapon *item, CAI_Stalker *owner, u32 ammo_type);
+
+protected:
+			bool			exists								() const;
+			int				elapsed								() const;
+			int				total								() const;
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CObjectPropertyEvaluatorSwitch
+//////////////////////////////////////////////////////////////////////////
+
+class CObjectPropertyEvaluatorSwitch : public CObjectPropertyEvaluatorWeaponAmmo {
+protected:
+	typedef CObjectPropertyEvaluatorWeaponAmmo inherited;
+
+public:
+							CObjectPropertyEvaluatorSwitch	(CWeapon *item, CAI_Stalker *owner, u32 ammo_type);
+	virtual _value_type		evaluate						();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CObjectPropertyEvaluatorAmmo
+//////////////////////////////////////////////////////////////////////////
+
+class CObjectPropertyEvaluatorAmmo : public CObjectPropertyEvaluatorWeaponAmmo {
+protected:
+	typedef CObjectPropertyEvaluatorWeaponAmmo inherited;
 
 public:
 							CObjectPropertyEvaluatorAmmo	(CWeapon *item, CAI_Stalker *owner, u32 ammo_type);
@@ -79,10 +112,9 @@ public:
 // CObjectPropertyEvaluatorEmpty
 //////////////////////////////////////////////////////////////////////////
 
-class CObjectPropertyEvaluatorEmpty : public CObjectPropertyEvaluatorBase<CWeapon> {
+class CObjectPropertyEvaluatorEmpty : public CObjectPropertyEvaluatorWeaponAmmo {
 protected:
-	typedef CObjectPropertyEvaluatorBase<CWeapon> inherited;
-	u32						m_ammo_type;
+	typedef CObjectPropertyEvaluatorWeaponAmmo inherited;
 
 public:
 							CObjectPropertyEvaluatorEmpty	(CWeapon *item, CAI_Stalker *owner, u32 ammo_type);
@@ -93,10 +125,9 @@ public:
 // CObjectPropertyEvaluatorFull
 //////////////////////////////////////////////////////////////////////////
 
-class CObjectPropertyEvaluatorFull : public CObjectPropertyEvaluatorBase<CWeapon> {
+class CObjectPropertyEvaluatorFull : public CObjectPropertyEvaluatorWeaponAmmo {
 protected:
-	typedef CObjectPropertyEvaluatorBase<CWeapon> inherited;
-	u32						m_ammo_type;
+	typedef CObjectPropertyEvaluatorWeaponAmmo inherited;
 
 public:
 							CObjectPropertyEvaluatorFull	(CWeapon *item, CAI_Stalker *owner, u32 ammo_type);
@@ -107,10 +138,9 @@ public:
 // CObjectPropertyEvaluatorReady
 //////////////////////////////////////////////////////////////////////////
 
-class CObjectPropertyEvaluatorReady : public CObjectPropertyEvaluatorBase<CWeapon> {
+class CObjectPropertyEvaluatorReady : public CObjectPropertyEvaluatorWeaponAmmo {
 protected:
-	typedef CObjectPropertyEvaluatorBase<CWeapon> inherited;
-	u32						m_ammo_type;
+	typedef CObjectPropertyEvaluatorWeaponAmmo inherited;
 
 public:
 							CObjectPropertyEvaluatorReady	(CWeapon *item, CAI_Stalker *owner, u32 ammo_type);

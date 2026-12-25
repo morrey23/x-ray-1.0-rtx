@@ -36,7 +36,7 @@
 #include "weapon.h"
 #include "danger_manager.h"
 #include "detail_path_manager.h"
-#include "weaponmagazined.h"
+#include "weaponmagazinedwgrenade.h"
 #include "stalker_animation_manager.h"
 #include "hit_memory_manager.h"
 #include "memory_space.h"
@@ -518,7 +518,7 @@ void CStalkerActionKillEnemy::execute			()
 
 	// they fire at each other, it is time to hide, for the one who has been hit here at once
 	bool const						hit = object().memory().hit().last_hit_time() > start_level_time();
-	bool const						can_leave = (completed() && !object().agent_manager().plan().covers(&object())) || (suppressed && (Device.dwTimeGlobal > start_level_time() + SUPPRESSED_STAY_TIME));
+	bool const						can_leave = object().grenadier() || (completed() && !object().agent_manager().plan().covers(&object())) || (suppressed && (Device.dwTimeGlobal > start_level_time() + SUPPRESSED_STAY_TIME));
 	if (enemy->human_being() && (hit || object().should_change_place() || (can_leave && object().enemies_see_me()))) {
 		object().best_cover_invalidate	();
 		return;
@@ -1548,6 +1548,194 @@ void CStalkerCombatActionThrowGrenade::execute()
 	float									distance = enemy->Position().distance_to(object().Position());
 	select_queue_params(distance, min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 	object().CObjectHandler::set_goal(eObjectActionFire1, &grenade->object(), min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionLaunchGrenade
+//////////////////////////////////////////////////////////////////////////
+
+static const u32	s_max_launch_time			= 20000;	// a rocket is loaded for long
+static const float	s_max_launch_pitch			= PI_DIV_4;	// he does not bend back more, the grenade flies as steep as it needs
+
+CStalkerCombatActionLaunchGrenade::CStalkerCombatActionLaunchGrenade	(CAI_Stalker *object, LPCSTR action_name) :
+	inherited							(object,action_name),
+	m_state								(eStatePrepare),
+	m_state_start_time					(0),
+	m_count								(0),
+	m_launched_count					(0),
+	m_ammo_elapsed						(0)
+{
+}
+
+void CStalkerCombatActionLaunchGrenade::initialize	()
+{
+	inherited::initialize				();
+
+	CWeapon								*weapon = object().grenade_launcher();
+	u32 const							max_count = weapon ? object().launch_style(*weapon).m_max_count : 0;
+	object().launch().m_weapon			= weapon;
+	m_count								= max_count > 1 ? ::Random.randI(2,max_count + 1) : max_count;
+	m_launched_count					= 0;
+	m_storage->set_property				(eWorldPropertyStartedToLaunchGrenade,true);
+
+	object().movement().set_desired_direction	(0);
+	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
+	object().movement().set_detail_path_type	(DetailPathManager::eDetailPathTypeSmooth);
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().brain().affect_cover		(true);
+	set_state							(eStatePrepare);
+}
+
+void CStalkerCombatActionLaunchGrenade::finalize		()
+{
+	inherited::finalize					();
+
+	// the shot has given him away, a rifleman goes on somewhere else
+	bool const							leaves = m_launched_count && object().launch().m_weapon && smart_cast<CWeaponMagazinedWGrenade*>(object().launch().m_weapon);
+	object().launch().m_weapon			= 0;
+	object().launch().m_fires			= false;
+	m_storage->set_property				(eWorldPropertyStartedToLaunchGrenade,	false);
+	m_storage->set_property				(eWorldPropertyInCover,					false);
+	m_storage->set_property				(eWorldPropertyLookedOut,				false);
+	m_storage->set_property				(eWorldPropertyPositionHolded,			false);
+	m_storage->set_property				(eWorldPropertyEnemyDetoured,			false);
+	if (!object().g_Alive())
+		return;
+
+	object().on_launch_completed		(m_launched_count);
+	if (leaves)
+		object().best_cover_invalidate	();
+	object().movement().set_nearest_accessible_position	();
+}
+
+void CStalkerCombatActionLaunchGrenade::set_state	(EState state)
+{
+	static LPCSTR const names[] = {"prepares","goes","aims","fires"}; CAI_Stalker::CLaunch const &launch = object().launch(); if (launch.m_weapon) Msg("PROBE_LAUNCHER %d %s with %s, target %.1f m off, %s, %s arc, place %.1f m off, loaded %d of %d",object().ID(),names[state],*launch.m_weapon->cNameSect(),launch.m_target.distance_to(object().Position()),launch.m_crouch ? "on a knee" : "standing",launch.m_steep ? "steep" : "flat",launch.m_place.distance_to(object().Position()),launch.m_weapon->GetAmmoElapsed(),m_count); // PROBE
+	m_state								= state;
+	m_state_start_time					= Device.dwTimeGlobal;
+	object().launch().m_fires			= (state == eStateFire);
+	if (state == eStateFire)
+		m_ammo_elapsed					= object().launch().m_weapon->GetAmmoElapsed();
+
+	bool const							go = (state == eStateGo);
+	bool const							arc = object().launch().m_weapon && object().launch_style(*object().launch().m_weapon).m_arc;
+	object().movement().set_body_state	((state == eStatePrepare) || (go && arc) || object().launch().m_crouch ? eBodyStateCrouch : eBodyStateStand);
+	object().movement().set_movement_type	(go ? eMovementTypeWalk : eMovementTypeStand);
+	if (go) {
+		object().movement().set_level_dest_vertex	(object().launch().m_level_vertex_id);
+		object().movement().set_desired_position	(&object().launch().m_place);
+	}
+	else
+		object().movement().set_nearest_accessible_position	();
+}
+
+void CStalkerCombatActionLaunchGrenade::finish		()
+{
+	object().launch().m_fires			= false;
+	m_storage->set_property				(eWorldPropertyStartedToLaunchGrenade,false);
+	if (object().memory().enemy().selected())
+		aim_ready						();
+}
+
+bool CStalkerCombatActionLaunchGrenade::loaded		() const
+{
+	const CWeapon						*weapon = object().launch().m_weapon;
+	if (!weapon || (object().inventory().ActiveItem() != weapon) || (weapon->GetState() != CWeapon::eIdle) || weapon->IsPending())
+		return							(false);
+
+	if (const CWeaponMagazinedWGrenade *launcher = smart_cast<const CWeaponMagazinedWGrenade*>(weapon))
+		return							(launcher->grenade_mode() && launcher->GetGrenadeElapsed());
+
+	// he does not begin with less than he means to launch
+	return								(weapon->GetAmmoElapsed() >= _min(int(m_count - m_launched_count),weapon->GetSuitableAmmoTotal()));
+}
+
+void CStalkerCombatActionLaunchGrenade::set_weapon_goal	()
+{
+	CInventoryItem						*weapon = object().launch().m_weapon;
+	bool const							fires = object().launch().m_fires;
+	if (smart_cast<CWeaponMagazinedWGrenade*>(weapon))
+		object().CObjectHandler::set_goal	(fires ? eObjectActionFire2 : eObjectActionAimReady2,weapon,1,1,300,300);
+	else
+		object().CObjectHandler::set_goal	(fires ? eObjectActionFire1 : ((m_state == eStatePrepare) && !loaded() ? eObjectActionAimForceFull1 : eObjectActionAimReady1),weapon,1,1,300,300);
+}
+
+bool CStalkerCombatActionLaunchGrenade::can_go_on	() const
+{
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	if (!enemy || !enemy->g_Alive() || (Device.dwTimeGlobal > start_level_time() + s_max_launch_time) || (object().grenade_launcher() != object().launch().m_weapon))
+		return							(false);
+
+	const SLaunchStyle					&style = object().launch_style(*object().launch().m_weapon);
+	if (object().memory().visual().visible_now(enemy) && (object().Position().distance_to_sqr(enemy->Position()) < _sqr(style.m_min_distance)))
+		return							(false);
+
+	// he is seen before he has begun, a rocket needs an open place
+	return								(!style.m_arc || !enemy->human_being() || m_launched_count || !object().enemies_see_me());
+}
+
+bool CStalkerCombatActionLaunchGrenade::aim			()
+{
+	float								yaw, pitch;
+	object().launch_direction(object().launch_position()).getHP	(yaw,pitch);
+	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,_min(pitch,s_max_launch_pitch)),true));
+	object().sight().turning_in_place	(true);
+
+	float const							aim_time = object().rank_delay()*object().launch_style(*object().launch().m_weapon).m_aim_time;
+	return								((Device.dwTimeGlobal > m_state_start_time + iFloor(aim_time)) && (angle_difference(object().movement().m_head.current.yaw,-yaw) < PI_DIV_8/2.f));
+}
+
+void CStalkerCombatActionLaunchGrenade::execute		()
+{
+	inherited::execute					();
+
+	CAI_Stalker::CLaunch				&launch = object().launch();
+	bool const							in_hands = launch.m_weapon && (object().inventory().ActiveItem() == launch.m_weapon);
+
+	if ((m_state == eStateFire) && in_hands && (launch.m_weapon->GetAmmoElapsed() < m_ammo_elapsed)) {
+		++m_launched_count;
+		Msg("PROBE_LAUNCHER %d has fired %d of %d at %.1f %.1f %.1f, %.1f m",object().ID(),m_launched_count,m_count,VPUSH(launch.m_target),launch.m_target.distance_to(object().Position())); // PROBE
+		const CEntityAlive				*enemy = object().memory().enemy().selected();
+		// the next one falls near by
+		if (!enemy || (m_launched_count == m_count) || !launch.m_weapon->GetAmmoElapsed() || !object().find_launch(*launch.m_weapon,object().memory().memory(enemy).m_object_params.m_position)) {
+			finish						();
+			return;
+		}
+		set_state						(eStateGo);
+	}
+
+	if (!can_go_on()) {
+		Msg("PROBE_LAUNCHER %d gives it up in the state %d",object().ID(),m_state); // PROBE
+		finish							();
+		return;
+	}
+
+	if ((m_state == eStateAim) || (m_state == eStateFire)) {
+		bool const						aimed = aim();
+		if (aimed && (m_state == eStateAim)) {
+			// a friend has come there, or something is before the barrel
+			if (object().launch_blocked() || object().can_kill_member(launch.m_target,object().launch_style(*launch.m_weapon).m_danger_radius)) {
+				Msg("PROBE_LAUNCHER %d : the way is not free, blocked %d",object().ID(),object().launch_blocked()); // PROBE
+				finish					();
+				return;
+			}
+			set_state					(eStateFire);
+		}
+	}
+	else {
+		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,launch.m_target,true));
+		if (m_state == eStatePrepare) {
+			if (loaded()) {
+				if (object().agent_manager().member().can_cry_noninfo_phrase())
+					object().sound().play	(eStalkerSoundThrowGrenade);
+				set_state				(eStateGo);
+			}
+		}
+		else if (object().movement().path_completed() && (object().Position().distance_to_sqr(launch.m_place) < _sqr(.5f)))
+			set_state					(eStateAim);
+	}
+
+	set_weapon_goal						();
 }
 
 //////////////////////////////////////////////////////////////////////////

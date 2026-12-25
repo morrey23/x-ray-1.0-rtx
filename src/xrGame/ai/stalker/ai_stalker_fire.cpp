@@ -38,6 +38,11 @@
 #include "../../visual_memory_manager.h"
 #include "../../detail_path_manager.h"
 #include "../../weapon.h"
+#include "../../WeaponMagazinedWGrenade.h"
+#include "../../WeaponRPG7.h"
+#include "../../MathUtils.h"
+#include "../../agent_plan_manager.h"
+#include "../../agent_enemy_manager.h"
 #include "../../level_graph.h"
 #include "../../actor.h"
 #include "../../actor_memory.h"
@@ -81,7 +86,8 @@ static float const HEAVY_HIP_DISPERSION_FACTOR = 2.5f;
 
 static float const min_throw_distance = 10.f;
 static u32	 const machine_gun_type = 10;
-static u32	 const sniper_rifle_type = 11;		// a grenade launcher is 12
+static u32	 const sniper_rifle_type = 11;
+static u32	 const launcher_type = 12;			// a whole one, not that under a barrel
 
 float CAI_Stalker::GetWeaponAccuracy() const
 {
@@ -167,6 +173,12 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 		P = weapon->get_LastFP();
 		D = weapon->get_LastFD();
 		VERIFY(!fis_zero(D.square_magnitude()));
+		return;
+	}
+
+	if (m_launch.m_weapon == weapon) {
+		P = launch_position();
+		D = launch_direction(P);
 		return;
 	}
 
@@ -410,6 +422,7 @@ float CAI_Stalker::evaluate(const CInventoryItem *item) const
 	static float const	draw_distance = 10.f;		// a pistol is drawn when the enemy is so near
 	static float const	hold_distance = 15.f;		// and put away when he is so far
 	static float const	reload_factor = .01f;
+	static float const	launcher_factor = 2.f;		// so much farther a grenade is of no use
 
 	ai().ef_storage().non_alife().member_item() = &item->object();
 	float const			result = ai().ef_storage().m_pfWeaponEffectiveness->ffGetValue();
@@ -417,6 +430,13 @@ float CAI_Stalker::evaluate(const CInventoryItem *item) const
 	// the experienced draw another weapon that is loaded, it is quicker than to reload, and these two are too long for one who is near
 	const CWeapon		*weapon = smart_cast<const CWeapon*>(item);
 	const CEntityAlive	*enemy = memory().enemy().selected();
+	// a rocket waits for a target that is worth it, a grenade is not for one who is near or for a beast
+	if (enemy && weapon && (weapon->ef_weapon_type() == launcher_type)) {
+		float const		distance = launcher_factor*(inventory().ActiveItem() == item ? draw_distance : hold_distance);
+		bool const		useless = !launch_style(*weapon).m_arc || !enemy->human_being() || (Position().distance_to_sqr(enemy->Position()) < _sqr(distance));
+		return			(useless ? reload_factor*result : result);
+	}
+
 	bool const			long_weapon = weapon && ((weapon->ef_weapon_type() == sniper_rifle_type) || (weapon->ef_weapon_type() == machine_gun_type));
 	if (!enemy || !weapon || (weapon->GetAmmoElapsed() && !long_weapon) || (rank_delay() >= 1.f))
 		return				(result);
@@ -1005,6 +1025,12 @@ bool CAI_Stalker::machine_gunner() const
 	return					(has_rifle(*this, machine_gun_type));
 }
 
+// the one who has nothing but a launcher for a main weapon : he keeps behind the others while there are grenades for it
+bool CAI_Stalker::grenadier() const
+{
+	return					(has_rifle(*this, launcher_type) && smart_cast<const CWeapon*>(inventory().ItemFromSlot(RIFLE_SLOT))->GetSuitableAmmoTotal());
+}
+
 // A sniper who has been aiming since then fires when the enemy stands still, or when he can wait no longer : the less experienced, the sooner.
 // A machine gun is fired on the move only in need
 bool CAI_Stalker::good_shot(u32 start_time) const
@@ -1032,7 +1058,7 @@ bool CAI_Stalker::waits_for_enemy() const
 	static const u32		max_wait_time = 90000;
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
-	if (!enemy || !enemy->human_being() || !sniper())
+	if (!enemy || !enemy->human_being() || (!sniper() && !grenadier()))
 		return				(false);
 
 	u32 const				last_time_seen = memory().visual().visible_object_time_last_seen(enemy);
@@ -1267,6 +1293,294 @@ void CAI_Stalker::stun(float power, const Fvector &position)
 bool CAI_Stalker::should_kneel() const
 {
 	return					(stunned(m_stun_kneel_time));
+}
+
+static const SLaunchStyle	s_barrel_launch = { 15.f, 60.f, 8.f, 2.2f, 400.f, 20000.f, 1, true };
+static const SLaunchStyle	s_grenadier_launch = { 20.f, 55.f, 8.f, 2.5f, 350.f, 9000.f, 3, true };
+static const SLaunchStyle	s_rocket_launch = { 25.f, 90.f, 14.f, 1.2f, 1000.f, 25000.f, 1, false };
+
+const SLaunchStyle &CAI_Stalker::launch_style(const CWeapon &launcher)
+{
+	if (smart_cast<const CWeaponRPG7*>(&launcher))
+		return				(s_rocket_launch);
+
+	return					(launcher.ef_weapon_type() == launcher_type ? s_grenadier_launch : s_barrel_launch);
+}
+
+CWeapon *CAI_Stalker::grenade_launcher() const
+{
+	CWeaponMagazinedWGrenade	*rifle = smart_cast<CWeaponMagazinedWGrenade*>(inventory().ItemFromSlot(RIFLE_SLOT));
+	if (rifle && rifle->IsGrenadeLauncherAttached() && rifle->GetGrenadeTotal())
+		return				(rifle);
+
+	for (CInventoryItem *item : inventory().m_all) {
+		CWeapon				*weapon = smart_cast<CWeapon*>(item);
+		if (weapon && (weapon->ef_weapon_type() == launcher_type) && weapon->GetSuitableAmmoTotal())
+			return			(weapon);
+	}
+
+	return					(0);
+}
+
+// what every kind of a launcher is for
+bool CAI_Stalker::worth_grenade(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &position) const
+{
+	static const float		group_radius = 6.f;
+	static const u32		group_count = 2, monster_group_count = 3;
+	static const float		strong_monster = 1.5f*.35f;	// as good as so many men, see get_monsters
+	static const u32		hide_time = 3000;			// so long he has been behind the wall
+
+	u32						count = 0;
+	for (const CEntityAlive *other : memory().enemy().objects()) {
+		MemorySpace::CMemoryInfo	mem_object = memory().memory(other);
+		if (other->g_Alive() && mem_object.m_object && (mem_object.m_object_params.m_position.distance_to_sqr(position) < _sqr(group_radius)))
+			++count;
+	}
+
+	bool const				human_being = enemy.human_being();
+	if (count >= (human_being ? group_count : monster_group_count))
+		return				(true);
+
+	if (!human_being)
+		return				(agent_manager().enemy().evaluate(&enemy, this) >= strong_monster);
+
+	if (!launch_style(launcher).m_arc) {
+		// a machine gunner in his nest, or there is nothing else to fire with
+		const CAI_Stalker	*stalker = smart_cast<const CAI_Stalker*>(&enemy);
+		return				((best_weapon() == &launcher) || (stalker && stalker->machine_gunner()));
+	}
+
+	if (launcher.ef_weapon_type() == launcher_type)
+		return				(true);
+
+	// a novice does not think of it for a long time
+	if (!thinks_of_covers())
+		return				(false);
+
+	// the one who has a launcher begins
+	const CAgentPlanManager	&plan = agent_manager().plan();
+	if ((plan.current_plan() == CAgentPlanManager::ePlanAttack) || (plan.current_plan() == CAgentPlanManager::ePlanStrike))
+		return				(true);
+
+	u32 const				last_time_seen = memory().visual().visible_object_time_last_seen(&enemy);
+	if ((last_time_seen != u32(-1)) && (Device.dwTimeGlobal < last_time_seen + hide_time))
+		return				(false);
+
+	// bullets do not help, or he will run right to a comrade who goes round him
+	return					(plan.enemy_held_down() || agent_manager().member().cover_detouring() || (smart_cover::shoot_factor(eye_matrix.c, position, const_cast<CAI_Stalker*>(this)) < PIERCED_SHOOT_FACTOR));
+}
+
+bool CAI_Stalker::should_launch_grenade()
+{
+	static const u32		known_time = 20000;			// so long he remembers where the enemy is
+	static const u32		search_interval = 1000;		// of a place, it costs rays
+
+	if (Device.dwTimeGlobal < m_next_launch_time)
+		return				(false);
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy || !enemy->g_Alive())
+		return				(false);
+
+	CWeapon					*launcher = grenade_launcher();
+	MemorySpace::CMemoryInfo	mem_object = memory().memory(enemy);
+	if (!launcher || !mem_object.m_object || (Device.dwTimeGlobal > mem_object.m_level_time + known_time))
+		return				(false);
+
+	const SLaunchStyle		&style = launch_style(*launcher);
+	Fvector const			&position = mem_object.m_object_params.m_position;
+	float const				distance = Position().distance_to(position);
+	if ((distance < style.m_min_distance) || (distance > style.m_max_distance))
+		return				(false);
+
+	// it is a slow business, nobody does it before the eyes of the enemy
+	if (enemy->human_being() && enemies_see_me())
+		return				(false);
+
+	m_next_launch_time = Device.dwTimeGlobal + search_interval;
+	if (!worth_grenade(*launcher, *enemy, position))
+		return				(false);
+
+	if (!agent_manager().member().can_throw_grenade(position, style.m_danger_radius) || can_kill_member(position, style.m_danger_radius))
+		return				(false);
+
+	bool const				result = find_launch(*launcher, position);
+	if (!result) Msg("PROBE_LAUNCHER %d has no way for %s to %d, %.1f m", ID(), *launcher->cNameSect(), enemy->ID(), distance); // PROBE
+	return					(result);
+}
+
+void CAI_Stalker::on_launch_completed(u32 count)
+{
+	static const float		failed_interval = 4000.f;	// of a man of the middle rank
+
+	CWeapon					*launcher = grenade_launcher();
+	float const				interval = count && launcher ? launch_style(*launcher).m_interval : failed_interval;
+	m_next_launch_time = Device.dwTimeGlobal + iFloor(rank_delay()*interval);
+	if (count)
+		agent_manager().member().on_throw_completed();
+}
+
+// the chest of the one who stands or sits there
+static Fvector launch_chest(const Fvector &place, bool crouch)
+{
+	return					(Fvector().set(place.x, place.y + (crouch ? 1.05f : 1.45f), place.z));
+}
+
+static float launch_speed(const CWeapon &launcher)
+{
+	const CRocketLauncher	*rocket_launcher = dynamic_cast<const CRocketLauncher*>(&launcher);
+	VERIFY(rocket_launcher);
+	return					(rocket_launcher->launch_speed());
+}
+
+// is there nothing before the barrel, with a margin : the edge of his own wall, a branch, a ceiling, the back of a friend
+static bool launch_way_free(const Fvector &position, const Fvector &direction, CObject *object)
+{
+	static const float		distance = 3.f, margin = .3f;
+
+	CObjectSpace			&space = Level().ObjectSpace;
+	if (space.RayTest(position, direction, distance, collide::rqtBoth, NULL, object))
+		return				(false);
+
+	Fvector					up, right;
+	Fvector::generate_orthonormal_basis(direction, up, right);
+	Fvector const			sides[] = { up, right, Fvector(up).invert(), Fvector(right).invert() };
+	for (const Fvector &side : sides)
+		if (space.RayTest(position, side, margin, collide::rqtBoth, NULL, object) || space.RayTest(Fvector().mad(position, side, margin), direction, distance, collide::rqtBoth, NULL, object))
+			return			(false);
+
+	return					(true);
+}
+
+// there are two arcs to every place, a flat one and a steep one
+static bool calc_launch_direction(const CWeapon &launcher, const Fvector &position, const Fvector &target, bool steep, Fvector &result)
+{
+	Fvector const			transference = Fvector().sub(target, position);
+	if (!CAI_Stalker::launch_style(launcher).m_arc) {
+		result.normalize(transference);
+		return				(true);
+	}
+
+	Fvector					directions[2];
+	u8 const				count = TransferenceAndThrowVelToThrowDir(transference, launch_speed(launcher), ph_world->Gravity(), directions);
+	if (count <= u8(steep))
+		return				(false);
+
+	result = directions[steep];
+	return					(true);
+}
+
+bool CAI_Stalker::launches_rocket() const
+{
+	return					(m_launch.m_weapon && !launch_style(*m_launch.m_weapon).m_arc);
+}
+
+Fvector CAI_Stalker::launch_direction(const Fvector &position) const
+{
+	Fvector					result;
+	if (!calc_launch_direction(*m_launch.m_weapon, position, m_launch.m_target, m_launch.m_steep, result))
+		// as far as it flies
+		result.set(m_launch.m_target.x - position.x, 0.f, m_launch.m_target.z - position.z).normalize_safe().add(Fvector().set(0.f, 1.f, 0.f)).normalize();
+	return					(result);
+}
+
+// the barrel may have come through the wall before him, then the grenade starts from this side of it
+Fvector CAI_Stalker::launch_position() const
+{
+	bool const				barrel = m_launch.m_weapon->ef_weapon_type() != launcher_type;
+	Fvector const			muzzle = barrel ? m_launch.m_weapon->get_LastFP2() : m_launch.m_weapon->get_LastFP();
+	Fvector const			chest = launch_chest(Position(), movement().body_state() == eBodyStateCrouch);
+	Fvector					direction = Fvector().sub(muzzle, chest);
+	float const				distance = direction.magnitude();
+	if (fis_zero(distance) || !Level().ObjectSpace.RayTest(chest, direction.div(distance), distance, collide::rqtStatic, NULL, const_cast<CAI_Stalker*>(this)))
+		return				(muzzle);
+
+	return					(chest);
+}
+
+bool CAI_Stalker::launch_blocked()
+{
+	Fvector const			position = launch_position();
+	return					(!launch_way_free(position, launch_direction(position), this));
+}
+
+// where he fires from : over his cover on a knee if he can, a step back when the wall is too near, a rocket beside the wall and standing
+bool CAI_Stalker::find_launch(CWeapon &launcher, const Fvector &position)
+{
+	static const Fvector2	arc_offsets[] = { {0.f, 0.f}, {0.f, -1.f}, {0.f, -2.f} };		// to the right and to the enemy
+	static const Fvector2	straight_offsets[] = { {0.f, 0.f}, {1.5f, 0.f}, {-1.5f, 0.f}, {2.5f, 0.f}, {-2.5f, 0.f}, {0.f, -1.f} };
+	static const float		max_error = 1.5f;		// it may burst so near to the target
+	static const float		flame_distance = 2.f, flame_radius = 1.2f, max_flame_distance = 5.f;	// behind the tube
+
+	const SLaunchStyle		&style = launch_style(launcher);
+	Fvector					target = Fvector().random_dir();
+	target.y = 0.f;
+	target.normalize_safe().mul(::Random.randF(rank_delay()*style.m_miss)).add(position);
+	target.y += .3f;
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	Fvector const			forward = Fvector().set(target.x - Position().x, 0.f, target.z - Position().z).normalize_safe();
+	Fvector const			right = Fvector().set(forward.z, 0.f, -forward.x);
+	const CLevelGraph		&graph = ai().level_graph();
+
+	auto					suitable = [&](const Fvector &place, bool crouch, bool steep) {
+		Fvector const		chest = launch_chest(place, crouch);
+		Fvector				direction;
+		if (!calc_launch_direction(launcher, chest, target, steep, direction) || !launch_way_free(chest, direction, this))
+			return			(false);
+
+		float const			distance = chest.distance_to(target);
+		if (!style.m_arc) {
+			collide::rq_result	result;
+			if (Level().ObjectSpace.RayPick(chest, direction, distance, collide::rqtBoth, result, this) && (result.range < distance - max_error))
+				return		(false);
+
+			// nobody and nothing in the flame behind him
+			Fvector const	back = Fvector(direction).invert();
+			return			(
+				!Level().ObjectSpace.RayTest(chest, back, flame_distance, collide::rqtStatic, NULL, this) &&
+				!has_friend(*this, [&](const CEntityAlive &entity) {
+					Fvector const	offset = Fvector().sub(entity.Position(), place);
+					float const		range = offset.dotproduct(back);
+					return			((range > 0.f) && (range < max_flame_distance) && (offset.square_magnitude() - _sqr(range) < _sqr(flame_radius)));
+				})
+			);
+		}
+
+		Fvector const		velocity = Fvector().mul(direction, launch_speed(launcher));
+		float const			speed = _sqrt(_sqr(velocity.x) + _sqr(velocity.z));
+		float const			time = _sqrt(_sqr(target.x - chest.x) + _sqr(target.z - chest.z))/speed;
+		Fvector				collide_position;
+		return				(
+			!trajectory_intersects_geometry(time, chest, target, velocity, collide_position, this, const_cast<CEntityAlive*>(enemy), rq_storage, 0, 0, Fvector().set(0.f, 0.f, 0.f)) ||
+			(collide_position.distance_to(target) < max_error)
+		);
+	};
+
+	const Fvector2			*offsets = style.m_arc ? arc_offsets : straight_offsets;
+	u32 const				offset_count = style.m_arc ? sizeof(arc_offsets)/sizeof(arc_offsets[0]) : sizeof(straight_offsets)/sizeof(straight_offsets[0]);
+	for (u32 i = 0; i < offset_count; ++i) {
+		Fvector				place = Fvector().mad(Position(), right, offsets[i].x).mad(forward, offsets[i].y);
+		u32 const			vertex_id = i ? graph.check_position_in_direction(ai_location().level_vertex_id(), Position(), place) : ai_location().level_vertex_id();
+		if (!graph.valid_vertex_id(vertex_id) || !movement().restrictions().accessible(vertex_id))
+			continue;
+
+		place.y = i ? graph.vertex_plane_y(vertex_id, place.x, place.z) : Position().y;
+		for (u32 pose = style.m_arc ? 0 : 2; pose < (style.m_arc ? 4u : 3u); ++pose) {
+			bool const		crouch = pose < 2, steep = (pose % 2) == 1;
+			if (!suitable(place, crouch, steep))
+				continue;
+
+			m_launch.m_place = place;
+			m_launch.m_level_vertex_id = vertex_id;
+			m_launch.m_target = target;
+			m_launch.m_crouch = crouch;
+			m_launch.m_steep = steep;
+			return			(true);
+		}
+	}
+
+	return					(false);
 }
 
 // shot effector stuff

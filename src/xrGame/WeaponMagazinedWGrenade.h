@@ -53,6 +53,18 @@ public:
 	//переключение в режим подствольника
 	virtual bool	SwitchMode		();
 	void			PerformSwitchGL	();
+
+	// of the barrel, whatever the mode is; the total is with what lies in the inventory
+	IC		bool	grenade_mode			() const	{return m_bGrenadeMode;}
+	IC		int		GetRifleAmmoElapsed		() const	{return int((m_bGrenadeMode ? m_magazine2 : m_magazine).size());}
+			int		GetRifleAmmoTotal		() const;
+	IC		int		GetGrenadeElapsed		() const	{return int((m_bGrenadeMode ? m_magazine : m_magazine2).size());}
+			int		GetGrenadeTotal			() const;
+
+	// they ask about the rifle
+	virtual bool	can_kill				() const;
+	virtual bool	ready_to_kill			() const;
+
 	void			OnAnimationEnd	(u32 state);
 	virtual void	OnMagazineEmpty	();
 	virtual bool	GetBriefInfo			(II_BriefInfo& info);
@@ -74,6 +86,7 @@ private:
 //	virtual	bool	install_upgrade_ammo_class	( LPCSTR section, bool test );
 	
 			int		GetAmmoCount2				( u8 ammo2_type ) const;
+			int		GetAmmoCount_forTypes		(const xr_vector<shared_str> &ammo_types) const;
 
 public:
 	//дополнительные параметры патронов 
