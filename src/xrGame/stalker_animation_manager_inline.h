@@ -102,6 +102,7 @@ IC	CStalkerAnimationManager::AnimationCallback const &CStalkerAnimationManager::
 IC	void CStalkerAnimationManager::global_callback	(AnimationCallback const &callback)
 {
 	m_global_callback				= callback;
+	m_call_global_callback			= false;		// it waits for the end of another animation now
 }
 
 IC	CStalkerAnimationManager::AnimationModifier const &CStalkerAnimationManager::global_modifier() const

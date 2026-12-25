@@ -107,6 +107,7 @@ public:
 
 	virtual void				OnAnimationEnd		(u32 state);
 	virtual void				OnMotionMark		(u32 state, const motion_marks&){};
+	IC		u32					MotionTimeLeft		()	const		{	return m_dwMotionEndTm > Device.dwTimeGlobal ? m_dwMotionEndTm - Device.dwTimeGlobal : 0;}
 
 	virtual void				PlayAnimIdle		();
 	virtual void				PlayAnimBore		();

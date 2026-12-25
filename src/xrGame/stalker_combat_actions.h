@@ -421,10 +421,16 @@ private:
 	enum EState {
 		eStateEnter,			// comes to the wall and turns as the pose needs
 		eStateIdle,
+		eStateReload,
+		eStateIdle2Look,		// from here to the end of a throw he shows himself, the rest of a burst comes while he hides
 		eStateLookout,
+		eStateLook2Idle,
 		eStateIdle2Fire,
 		eStateFire,
 		eStateFire2Idle,
+		eStateThrowStart,		// the hand goes to the belt
+		eStateThrow,			// the grenade flies at the end
+		eStateThrowEnd,
 		eStateDetour,			// leaves the cover to go round the enemy while the others fire
 	};
 
@@ -432,7 +438,7 @@ private:
 	smart_cover::loophole	m_loophole;
 	EState				m_state;
 	u32					m_state_start_time;
-	u32					m_state_end_time;	// of idle and fire, the others last as long as their animations or a step
+	u32					m_state_end_time;	// of idle, look, fire and reload, the others last as long as their animations or a step
 	u32					m_last_shot_count;	// of a sniper, then he hides
 
 public:
@@ -441,6 +447,8 @@ public:
 	virtual void		execute							();
 	virtual void		finalize						();
 			bool		looked_out						() const;
+			bool		can_throw_grenade				() const;	// and does not leave the pose
+			Fvector		throw_position					() const;
 
 protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller);
@@ -449,7 +457,9 @@ protected:
 private:
 			void		set_state						(EState state);
 			void		enter							();
-			void		move							(CBlend *blend);
+			void		move							();
+			void		update_animation				(CBlend *blend);
+			void		throw_grenade					();
 			void		setup_sight						();
 			void		play_hide_sound					();
 

@@ -20,6 +20,7 @@ struct description {
 	float				m_hidden;	// the head while he hides, metres to the right of the one who looks at the enemy
 	float				m_leaned;	// and when he fires
 	float				m_step;		// so far to the right he goes himself to fire, 0 if the animations lean him out
+	Fvector				m_throw_point;	// his left hand when a grenade leaves it : to the right, over the floor, to the enemy
 	bool				m_crouch;
 	bool				m_facing;	// he is turned to the wall, not with his back to it
 
@@ -52,6 +53,7 @@ struct loophole {
 
 	Fvector				body_direction	() const;	// where the one who hides here is turned
 	Fvector				fire_position	() const;	// where he stands when he fires
+	Fvector				throw_position	() const;	// where a grenade flies from
 	Fvector				point		(float offset, float height) const;
 	bool				in_fov		(Fvector const& position) const;
 

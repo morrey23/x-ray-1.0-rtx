@@ -48,13 +48,14 @@ description::description(CInifile& config, LPCSTR id, u32 animation_slot) :
 	m_hidden			(config.r_float(id, "hidden")),
 	m_leaned			(config.r_float(id, "leaned")),
 	m_step				(READ_IF_EXISTS(&config, r_float, id, "step", 0.f)),
+	m_throw_point		(READ_IF_EXISTS(&config, r_fvector3, id, "throw_point", Fvector().set(0.f, 0.f, 0.f))),
 	m_crouch			(!!config.r_bool(id, "crouch")),
 	m_facing			(!!config.r_bool(id, "facing"))
 {
 	read_heights		(config, id, "closed", m_closed);
 	read_heights		(config, id, "open", m_open);
 
-	for (LPCSTR action : { "idle", "look", "attack_in", "attack_idle", "attack_shoot", "attack_out" }) {
+	for (LPCSTR action : { "idle", "look", "look_in", "look_idle", "look_out", "attack_in", "attack_idle", "attack_shoot", "attack_out", "reload", "grenade_0", "grenade_1", "grenade_2" }) {
 		string128		name;
 		sprintf_s		(name, "%s_%s_0", id, action);
 		m_motion_names[action]	= READ_IF_EXISTS(&config, r_string, id, action, name);
@@ -211,6 +212,12 @@ Fvector loophole::body_direction() const
 Fvector loophole::fire_position() const
 {
 	return				point(m_description->m_step, 0.f);
+}
+
+Fvector loophole::throw_position() const
+{
+	Fvector const&		place		= m_description->m_throw_point;
+	return				point(place.x, place.y).mad(m_direction, place.z);
 }
 
 Fvector loophole::point(float offset, float height) const

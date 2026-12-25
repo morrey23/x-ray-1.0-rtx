@@ -123,6 +123,15 @@ float CAI_Stalker::GetWeaponAccuracy() const
 
 void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 {
+	// it may leave his left hand while there is a weapon in the right one
+	if (smart_cast<const CMissile*>(pHudItem)) {
+		update_throw_params();
+		P = m_throw_position;
+		D = Fvector().set(m_throw_velocity).normalize();
+		VERIFY(!fis_zero(D.square_magnitude()));
+		return;
+	}
+
 	//.	VERIFY				(inventory().ActiveItem());
 	if (!inventory().ActiveItem()) {
 #ifdef DEBUG
@@ -1009,23 +1018,30 @@ bool CAI_Stalker::should_change_place() const
 	return					(sniper() && (float(m_shot_count)*rank_cover() >= float(max_shot_count)));
 }
 
-// of a smart cover, at this very moment
-bool CAI_Stalker::looked_out() const
+// 0 if he does not fight from a pose now
+const CStalkerCombatActionSmartCover *CAI_Stalker::smart_cover_action() const
 {
 	if (!brain().initialized())
-		return				(false);
+		return				(0);
 
 	if (brain().current_action_id() != StalkerDecisionSpace::eWorldOperatorCombatPlanner)
-		return				(false);
+		return				(0);
 
 	typedef CActionPlannerActionScript<CAI_Stalker>	planner_type;
 	planner_type			*planner = smart_cast<planner_type*>(&brain().current_action());
 	VERIFY(planner);
 
 	if (planner->current_action_id() != StalkerDecisionSpace::eWorldOperatorInSmartCover)
-		return				(false);
+		return				(0);
 
-	return					(smart_cast<CStalkerCombatActionSmartCover*>(&planner->current_action())->looked_out());
+	return					(smart_cast<const CStalkerCombatActionSmartCover*>(&planner->current_action()));
+}
+
+// of a smart cover, at this very moment
+bool CAI_Stalker::looked_out() const
+{
+	const CStalkerCombatActionSmartCover	*action = smart_cover_action();
+	return					(action && action->looked_out());
 }
 
 // the enemy is before him and his hands reach him
@@ -1402,6 +1418,11 @@ void CAI_Stalker::update_throw_params()
 		else
 			m_throw_position.add(pSettings->r_fvector3(pMissile->cNameSect(), third_person_offset_id));
 	}
+	else {
+		const CStalkerCombatActionSmartCover	*action = smart_cover_action();
+		if (action && action->can_throw_grenade())
+			m_throw_position = action->throw_position();
+	}
 
 	static float const distances[] = {
 		30.f, 40.f, 50.f, 60.f
@@ -1427,6 +1448,57 @@ void CAI_Stalker::update_throw_params()
 	check_throw_trajectory(time);
 
 	m_throw_velocity.mul(::Random.randF(.99f, 1.01f));
+}
+
+bool CAI_Stalker::should_throw_grenade()
+{
+	static const float		danger_radius = 10.f;		// the blast, and it may miss by a few metres
+
+	// do not throw grenades too often
+	if (last_throw_time() + throw_time_interval() >= Device.dwTimeGlobal)
+		return				(false);
+
+	// throw grenades only in case when we have them
+	if (inventory().ItemFromSlot(GRENADE_SLOT) == 0)
+		return				(false);
+
+	// do not throw grenades when there is no enemies
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy)
+		return				(false);
+
+	if (!enemy->human_being())
+		return				(false);
+
+	if (memory().visual().visible_now(enemy))
+		return				(false);
+
+	// do not throw grenades when object is not in our memory (how this can be?)
+	CMemoryInfo				mem_object = memory().memory(enemy);
+	if (!mem_object.m_object)
+		return				(false);
+
+	Fvector const&			position = mem_object.m_object_params.m_position;
+	u32 const&				enemy_vertex_id = mem_object.m_object_params.m_level_vertex_id;
+	if (Position().distance_to_sqr(position) < _sqr(min_throw_distance))
+		return				(false);
+
+	if (!agent_manager().member().can_throw_grenade(position, danger_radius))
+		return				(false);
+
+	if (can_kill_member(position, danger_radius))
+		return				(false);
+
+	// setup throw target
+	throw_target			(position, enemy_vertex_id, const_cast<CEntityAlive*>(enemy));
+
+	// here we should check if we are unable to stop grenade throwing
+	// in this case we should return true
+	if (inventory().ItemFromSlot(GRENADE_SLOT) == inventory().ActiveItem())
+		return				(true);
+
+	// do not throw grenades when throw trajectory is obstructed
+	return					(throw_enabled());
 }
 
 void CAI_Stalker::on_throw_completed()

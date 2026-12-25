@@ -431,7 +431,8 @@ void CMissile::setup_throw_params()
 	Fmatrix					trans;
 	trans.identity();
 	Fvector					FirePos, FireDir;
-	if (this == inventory_owner->inventory().ActiveItem())
+	// a stalker may throw it from the slot
+	if ((this == inventory_owner->inventory().ActiveItem()) || !inventory_owner->use_default_throw_force())
 	{
 		CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
 		if (NULL == io->inventory().ActiveItem())

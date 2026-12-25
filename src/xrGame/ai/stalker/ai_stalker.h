@@ -83,6 +83,7 @@ class CStalkerSoundDataVisitor;
 class CWeaponShotEffector;
 struct SBoneProtections;
 class CDangerLocation;
+class CStalkerCombatActionSmartCover;
 class CRestrictedObject;
 
 class CAI_Stalker :
@@ -355,6 +356,7 @@ public:
 	bool						fire_make_sense();
 	bool						hip_fire_mode() const;
 	bool						looked_out() const;
+	const CStalkerCombatActionSmartCover	*smart_cover_action() const;
 
 	bool						can_start_melee();
 	bool						should_attack_melee();
@@ -817,6 +819,7 @@ public:
 	void						throw_target(const Fvector &position, u32 const vertex_id, CObject *throw_ignore_object);
 	IC		const Fvector				&throw_target() const;
 	void						update_throw_params();
+	bool						should_throw_grenade();
 	void						on_throw_completed();
 	IC		const u32					&last_throw_time() const;
 
