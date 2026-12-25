@@ -464,6 +464,9 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate	()
 	if (m_storage->property(eWorldPropertyStartedToThrowGrenade))
 		return					(true);
 
+	if (m_storage->property(eWorldPropertyStartedToLaunchGrenade))
+		return					(false);
+
 	if (!m_storage->property(eWorldPropertyInCover) && !m_storage->property(eWorldPropertyPositionHolded) && !m_storage->property(eWorldPropertyEnemyDetoured))
 		return					(false);
 
@@ -566,6 +569,30 @@ _value_type CStalkerPropertyEvaluatorShouldAttackMelee::evaluate	()
 		return					(false);
 
 	return						(object().should_attack_melee());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldLaunchGrenade
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldLaunchGrenade::CStalkerPropertyEvaluatorShouldLaunchGrenade	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldLaunchGrenade::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToLaunchGrenade))
+		return					(true);
+
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_storage->property(eWorldPropertyStartedToAttackMelee) || object().critically_wounded())
+		return					(false);
+
+	// it is not worth getting up
+	if (m_storage->property(eWorldPropertyStartedToLieDown))
+		return					(false);
+
+	return						(object().should_launch_grenade());
 }
 
 //////////////////////////////////////////////////////////////////////////

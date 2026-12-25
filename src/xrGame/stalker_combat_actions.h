@@ -296,6 +296,45 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionLaunchGrenade
+//////////////////////////////////////////////////////////////////////////
+
+// one deliberate act from the choice of the place to the shot
+class CStalkerCombatActionLaunchGrenade : public CStalkerActionCombatBase {
+protected:
+	typedef CStalkerActionCombatBase inherited;
+
+private:
+	enum EState {
+		eStatePrepare,			// hides, takes the launcher or switches to it and loads
+		eStateGo,				// a step or two to where the way is free
+		eStateAim,
+		eStateFire,
+	};
+
+private:
+	EState				m_state;
+	u32					m_state_start_time;
+	u32					m_count;			// of the grenades that he means to launch
+	u32					m_launched_count;
+	int					m_ammo_elapsed;		// before the shot
+
+public:
+						CStalkerCombatActionLaunchGrenade	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize							();
+	virtual void		execute								();
+	virtual void		finalize							();
+
+private:
+			void		set_state							(EState state);
+			void		finish								();
+			void		set_weapon_goal						();
+			bool		loaded								() const;
+			bool		can_go_on							() const;
+			bool		aim									();		// true when the barrel looks where it has to
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionGlobalAnimation
 //////////////////////////////////////////////////////////////////////////
 

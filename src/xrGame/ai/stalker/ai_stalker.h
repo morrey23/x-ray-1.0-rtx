@@ -50,6 +50,7 @@ namespace MonsterSpace {
 namespace StalkerSpace {
 	enum EBodyAction;
 	enum EMeleeAnimation;
+	struct SLaunchStyle;
 };
 
 namespace smart_cover {
@@ -159,6 +160,22 @@ private:
 	float							m_grenade_min_delay;
 	float							m_grenade_max_delay;
 	float							m_grenade_alarm_distance;
+
+	// launchers
+public:
+	struct CLaunch {
+		CWeapon						*m_weapon;			// 0 if he does not launch anything
+		Fvector						m_place;			// he fires from there
+		u32							m_level_vertex_id;
+		Fvector						m_target;
+		bool						m_crouch;
+		bool						m_steep;			// the higher of the two arcs
+		bool						m_fires;			// at this very moment
+	};
+
+private:
+	CLaunch							m_launch;
+	u32								m_next_launch_time;
 
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
@@ -314,6 +331,7 @@ public:
 	bool						under_fire() const;
 	bool						sniper() const;
 	bool						machine_gunner() const;
+	bool						grenadier() const;
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
 	bool						should_change_place() const;
@@ -354,6 +372,7 @@ private:
 
 private:
 	float						fear_value() const;
+	bool						worth_grenade(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &position) const;
 	void						can_kill_entity(const Fvector &position, const Fvector &direction, float distance, collide::rq_results& rq_storage);
 	void						can_kill_entity_from(const Fvector &position, Fvector direction, float distance);
 	bool						can_kill_member(const Fvector &position, const Fvector &direction, float distance) const;
@@ -386,6 +405,18 @@ public:
 	CGrenade					*splinter_grenade() const;
 	CGrenade					*smoke_grenade() const;
 	void						take_grenade(CGrenade &grenade);
+
+	static const StalkerSpace::SLaunchStyle	&launch_style(const CWeapon &launcher);
+	CWeapon						*grenade_launcher() const;	// that he can fire from, 0 if he has no grenades for it
+	bool						should_launch_grenade();
+	void						on_launch_completed(u32 count);
+	bool						find_launch(CWeapon &launcher, const Fvector &position);
+	bool						launch_blocked();
+	Fvector						launch_position() const;		// of the grenade, as he stands now
+	Fvector						launch_direction(const Fvector &position) const;
+	IC		CLaunch						&launch();
+	IC		bool						launches() const;
+	bool						launches_rocket() const;	// he stands in the open for it
 
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;

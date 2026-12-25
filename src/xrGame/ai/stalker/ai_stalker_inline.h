@@ -181,6 +181,16 @@ IC	float CAI_Stalker::melee_stun_power							() const
 	return					(m_melee_stun_power);
 }
 
+IC	CAI_Stalker::CLaunch &CAI_Stalker::launch					()
+{
+	return					(m_launch);
+}
+
+IC	bool CAI_Stalker::launches									() const
+{
+	return					(m_launch.m_fires);
+}
+
 IC	const u32 &CAI_Stalker::throw_time_interval					() const
 {
 	return					(m_throw_time_interval);

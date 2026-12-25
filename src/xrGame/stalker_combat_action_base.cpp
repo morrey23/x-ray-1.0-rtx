@@ -71,6 +71,12 @@ bool CStalkerActionCombatBase::enemy_see_me			() const
 
 void CStalkerActionCombatBase::fire					()
 {
+	// a launcher is no weapon for a duel, see CStalkerCombatActionLaunchGrenade
+	if (object().best_weapon() && (object().best_weapon()->object().ef_weapon_type() == 12)) {
+		aim_ready						();
+		return;
+	}
+
 	Fvector								enemy_position = object().memory().enemy().selected()->Position();
 	Fvector								object_position = object().Position();
 	Fvector								direction = Fvector().sub(enemy_position,object_position);
@@ -93,6 +99,12 @@ void CStalkerActionCombatBase::fire					()
 
 void CStalkerActionCombatBase::aim_ready			()
 {
+	// a grenadier loads all that he can while nobody sees him
+	if (object().best_weapon() && (object().best_weapon()->object().ef_weapon_type() == 12) && !object().enemies_see_me()) {
+		aim_ready_force_full			();
+		return;
+	}
+
 	u32									min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
 	float								distance = object().memory().enemy().selected()->Position().distance_to(object().Position());
 	select_queue_params					(distance,min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);

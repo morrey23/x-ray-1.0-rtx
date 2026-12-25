@@ -42,9 +42,8 @@ void CObjectHandlerPlanner::add_evaluators		(CWeapon *weapon)
 	add_evaluator		(uid(id,eWorldPropertyQueueWait1)		,xr_new<CObjectPropertyEvaluatorQueue>(weapon,m_object,0));
 	add_evaluator		(uid(id,eWorldPropertyQueueWait2)		,xr_new<CObjectPropertyEvaluatorQueue>(weapon,m_object,1));
 	
-	// temporary const properties
-	add_evaluator		(uid(id,eWorldPropertySwitch1)			,xr_new<CObjectPropertyEvaluatorConst>(true));
-	add_evaluator		(uid(id,eWorldPropertySwitch2)			,xr_new<CObjectPropertyEvaluatorConst>(false));
+	add_evaluator		(uid(id,eWorldPropertySwitch1)			,xr_new<CObjectPropertyEvaluatorSwitch>(weapon,m_object,0));
+	add_evaluator		(uid(id,eWorldPropertySwitch2)			,xr_new<CObjectPropertyEvaluatorSwitch>(weapon,m_object,1));
 	
 	// const properties
 	add_evaluator		(uid(id,eWorldPropertyFiring1)			,xr_new<CObjectPropertyEvaluatorConst>(false));
@@ -183,7 +182,7 @@ void CObjectHandlerPlanner::add_operators		(CWeapon *weapon)
 	// aim_queue2
 	action				= xr_new<CObjectActionQueueWait>(weapon,m_object,&m_storage,uid(id,eWorldPropertyQueueWait2),"aim_queue2");
 	add_condition		(action,id,eWorldPropertyHidden,	false);
-	add_condition		(action,id,eWorldPropertySwitch1,	true);
+	add_condition		(action,id,eWorldPropertySwitch2,	true);
 	add_condition		(action,id,eWorldPropertyQueueWait2,false);
 	add_condition		(action,id,eWorldPropertyStrapped,	false);
 	add_condition		(action,id,eWorldPropertyStrapped2Idle,	false);
@@ -232,6 +231,7 @@ void CObjectHandlerPlanner::add_operators		(CWeapon *weapon)
 	// reload1
 	action				= xr_new<CObjectActionReload>(weapon,m_object,&m_storage,0,"reload1");
 	add_condition		(action,id,eWorldPropertyHidden,	false);
+	add_condition		(action,id,eWorldPropertySwitch1,	true);
 	add_condition		(action,id,eWorldPropertyReady1,	false);
 	add_condition		(action,id,eWorldPropertyAmmo1,		true);
 	add_condition		(action,id,eWorldPropertyStrapped,	false);
@@ -245,6 +245,7 @@ void CObjectHandlerPlanner::add_operators		(CWeapon *weapon)
 	// reload2
 	action				= xr_new<CObjectActionReload>(weapon,m_object,&m_storage,1,"reload2");
 	add_condition		(action,id,eWorldPropertyHidden,	false);
+	add_condition		(action,id,eWorldPropertySwitch2,	true);
 	add_condition		(action,id,eWorldPropertyReady2,	false);
 	add_condition		(action,id,eWorldPropertyAmmo2,		true);
 	add_condition		(action,id,eWorldPropertyStrapped,	false);
@@ -258,6 +259,7 @@ void CObjectHandlerPlanner::add_operators		(CWeapon *weapon)
 	// force_reload1
 	action				= xr_new<CObjectActionReload>(weapon,m_object,&m_storage,0,"force_reload1");
 	add_condition		(action,id,eWorldPropertyHidden,	false);
+	add_condition		(action,id,eWorldPropertySwitch1,	true);
 	add_condition		(action,id,eWorldPropertyFull1,		false);
 	add_condition		(action,id,eWorldPropertyAmmo1,		true);
 	add_condition		(action,id,eWorldPropertyStrapped,	false);
@@ -272,6 +274,7 @@ void CObjectHandlerPlanner::add_operators		(CWeapon *weapon)
 	// force_reload2
 	action				= xr_new<CObjectActionReload>(weapon,m_object,&m_storage,0,"force_reload2");
 	add_condition		(action,id,eWorldPropertyHidden,	false);
+	add_condition		(action,id,eWorldPropertySwitch2,	true);
 	add_condition		(action,id,eWorldPropertyFull2,		false);
 	add_condition		(action,id,eWorldPropertyAmmo2,		true);
 	add_condition		(action,id,eWorldPropertyStrapped,	false);
@@ -285,6 +288,7 @@ void CObjectHandlerPlanner::add_operators		(CWeapon *weapon)
 
 	// switch1
 	action				= xr_new<CObjectActionSwitch>(weapon,m_object,&m_storage,0,"switch1");
+	add_condition		(action,id,eWorldPropertyHidden,	false);
 	add_condition		(action,id,eWorldPropertySwitch1,	false);
 	add_condition		(action,id,eWorldPropertySwitch2,	true);
 	add_condition		(action,id,eWorldPropertyStrapped,	false);
@@ -297,6 +301,7 @@ void CObjectHandlerPlanner::add_operators		(CWeapon *weapon)
 
 	// switch2
 	action				= xr_new<CObjectActionSwitch>(weapon,m_object,&m_storage,1,"switch2");
+	add_condition		(action,id,eWorldPropertyHidden,	false);
 	add_condition		(action,id,eWorldPropertySwitch1,	true);
 	add_condition		(action,id,eWorldPropertySwitch2,	false);
 	add_condition		(action,id,eWorldPropertyStrapped,	false);
@@ -323,6 +328,7 @@ void CObjectHandlerPlanner::add_operators		(CWeapon *weapon)
 	action				= xr_new<CObjectActionAim>(weapon,m_object,&m_storage,eWorldPropertyAimed2,true,"aim_ready2");
 	add_condition		(action,id,eWorldPropertyHidden,	false);
 	add_condition		(action,id,eWorldPropertySwitch2,	true);
+	add_condition		(action,id,eWorldPropertyReady2,	true);
 	add_condition		(action,id,eWorldPropertyStrapped,	false);
 	add_condition		(action,id,eWorldPropertyStrapped2Idle,	false);
 	add_effect			(action,id,eWorldPropertyAimed2,	true);

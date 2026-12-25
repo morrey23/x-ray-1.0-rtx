@@ -158,7 +158,9 @@ bool CWeaponMagazinedWGrenade::SwitchMode()
 	if(!IsGrenadeLauncherAttached()) 
 		return false;
 
-	OnZoomOut();
+	// it touches the camera of the player
+	if (ParentIsActor())
+		OnZoomOut();
 
 	SetPending				(TRUE);
 
@@ -204,10 +206,10 @@ bool CWeaponMagazinedWGrenade::Action(s32 cmd, u32 flags)
 		{
 			if(iAmmoElapsed)
 				LaunchGrenade		();
-			else
+			else if(ParentIsActor())	// the others are told when to do it
 				Reload				();
 
-			if(GetState() == eIdle) 
+			if((GetState() == eIdle) && ParentIsActor())
 				OnEmptyClick			();
 		}
 		return					true;
@@ -315,7 +317,8 @@ void  CWeaponMagazinedWGrenade::LaunchGrenade()
 			}
 			E->g_fireParams		(this, p1,d);
 		}
-		if (IsGameTypeSingle())
+		// an NPC knows better, the barrel may be in the wall before him
+		if (IsGameTypeSingle() && ParentIsActor())
 			p1.set						(get_LastFP2());
 		
 		Fmatrix							launch_matrix;
@@ -961,6 +964,35 @@ bool CWeaponMagazinedWGrenade::GetBriefInfo( II_BriefInfo& info )
 	info.grenade = int_str;
 
 	return true;
+}
+
+int CWeaponMagazinedWGrenade::GetAmmoCount_forTypes(const xr_vector<shared_str> &ammo_types) const
+{
+	int result = 0;
+	if (m_pCurrentInventory)
+		for (const shared_str &ammo_type : ammo_types)
+			result += GetAmmoCount_forType(ammo_type);
+	return result;
+}
+
+int CWeaponMagazinedWGrenade::GetRifleAmmoTotal() const
+{
+	return GetRifleAmmoElapsed() + GetAmmoCount_forTypes(m_bGrenadeMode ? m_ammoTypes2 : m_ammoTypes);
+}
+
+int CWeaponMagazinedWGrenade::GetGrenadeTotal() const
+{
+	return GetGrenadeElapsed() + GetAmmoCount_forTypes(m_bGrenadeMode ? m_ammoTypes : m_ammoTypes2);
+}
+
+bool CWeaponMagazinedWGrenade::can_kill() const
+{
+	return m_bGrenadeMode ? (GetRifleAmmoTotal() > 0) : inherited::can_kill();
+}
+
+bool CWeaponMagazinedWGrenade::ready_to_kill() const
+{
+	return !m_bGrenadeMode && inherited::ready_to_kill();
 }
 
 int CWeaponMagazinedWGrenade::GetAmmoCount2( u8 ammo2_type ) const
