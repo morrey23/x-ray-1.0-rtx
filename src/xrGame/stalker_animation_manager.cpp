@@ -30,7 +30,8 @@ CStalkerAnimationManager::CStalkerAnimationManager	(CAI_Stalker *object) :
 	m_sign						( object ),
 	m_legs						( object ),
 	m_script					( object ),
-	m_start_new_script_animation( false )
+	m_start_new_script_animation( false ),
+	m_global_hand_usage			( false )
 {
 }
 

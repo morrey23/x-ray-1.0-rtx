@@ -31,6 +31,8 @@
 #include "../../stalker_planner.h"
 #include "../../stalker_decision_space.h"
 #include "../../script_game_object.h"
+#include "../../stalker_combat_actions.h"
+#include "../../graph_engine.h"
 #include "../ai_monsters_misc.h"
 
 extern const float MIN_SUITABLE_ENEMY_DISTANCE = 3.f;
@@ -1054,14 +1056,83 @@ const smart_cover::loophole *CAI_Stalker::best_loophole	(const CCoverPoint &cove
 	return								(m_best_loophole.m_description ? &m_best_loophole : 0);
 }
 
+static const u32						s_jump_interval = 5000;
+
+// of the way that he would run, flt_max if there is none
+static float way_length								(u32 start_vertex_id, const Fvector &start, u32 finish_vertex_id, const Fvector &finish)
+{
+	static const float					max_length = 60.f;
+	static const u32					max_vertex_count = 4096;
+
+	CLevelGraph const					&graph = ai().level_graph();
+	xr_vector<u32>						path;
+	if (!graph.valid_vertex_id(start_vertex_id) || !graph.valid_vertex_id(finish_vertex_id) || !ai().graph_engine().search(graph,start_vertex_id,finish_vertex_id,&path,GraphEngineSpace::CBaseParameters(max_length,u32(-1),max_vertex_count)))
+		return							(flt_max);
+
+	// the path goes along the sides of the vertices, he cuts the corners
+	Fvector								corner = start, last = start;
+	u32									corner_id = start_vertex_id, last_id = start_vertex_id;
+	float								result = 0.f;
+	for (u32 vertex_id : path) {
+		Fvector const					position = graph.vertex_position(vertex_id);
+		if (!graph.valid_vertex_id(graph.check_position_in_direction(corner_id,corner,position))) {
+			result						+= corner.distance_to(last);
+			corner						= last;
+			corner_id					= last_id;
+		}
+		last							= position;
+		last_id							= vertex_id;
+	}
+	return								(result + corner.distance_to(last) + last.distance_to(finish));
+}
+
+// He leaves the pose by a jump over his own cover if he goes forwards and it is shorter so, or if a grenade lies on his side of it
+bool CAI_Stalker::find_cover_hurdle					(const CStalkerCombatActionSmartCover &action)
+{
+	static const float					min_gain = 1.f;			// metres of the way
+	static const float					min_grenade_gain = 2.f;	// so much farther from it
+	static const float					min_speed = .9f, max_speed = 1.25f;	// of the animation, by the rank
+
+	if (critically_wounded() || limps() || machine_gunner())
+		return							(false);
+
+	const CObject						*grenade = get_grenade(*this);
+	if (!grenade && ((Device.dwTimeGlobal < m_last_jump_time + s_jump_interval) || !thinks_of_covers()))
+		return							(false);
+
+	Fvector								target;
+	smart_cover::hurdle					hurdle;
+	if ((!grenade && !action.destination(target)) || !action.find_hurdle(hurdle) || !movement().restrictions().accessible(hurdle.m_finish))
+		return							(false);
+
+	if (grenade) {
+		if (hurdle.m_finish.distance_to(grenade->Position()) < Position().distance_to(grenade->Position()) + min_grenade_gain)
+			return						(false);
+	}
+	else {
+		CLevelGraph const				&graph = ai().level_graph();
+		u32 const						target_vertex_id = graph.vertex_id(target);
+		float const						jump_way = hurdle.m_start.distance_to(hurdle.m_finish);
+		float const						left_way = way_length(graph.vertex_id(hurdle.m_finish),hurdle.m_finish,target_vertex_id,target);
+		if ((left_way == flt_max) || (jump_way + left_way + min_gain > way_length(ai_location().level_vertex_id(),Position(),target_vertex_id,target)))
+			return						(false);
+	}
+
+	hurdle.m_animation_speed			= grenade ? max_speed : clampr(1.f/rank_delay(),min_speed,max_speed);
+	m_hurdle							= hurdle;
+	return								(true);
+}
+
 // the paths go round everything that is higher than a step, a jump may be shorter
 bool CAI_Stalker::find_hurdle						()
 {
-	static const u32					jump_interval = 5000;
 	static const float					max_way = 12.f, way_step = 1.5f;	// he looks so far along his path
 	static const float					movable_way = 4.5f;		// things that can be moved lie on the path itself
 	static const float					min_gain = .5f;			// metres of the way
 	static const float					same_distance = 2.f;	// between two hurdles
+
+	if (const CStalkerCombatActionSmartCover *action = smart_cover_action())
+		return							(find_cover_hurdle(*action));
 
 	if (critically_wounded() || limps() || (movement().target_movement_type() != eMovementTypeRun) || (movement().target_body_state() != eBodyStateStand))
 		return							(false);
@@ -1071,7 +1142,7 @@ bool CAI_Stalker::find_hurdle						()
 
 	// a novice does not think of it, but fear makes everybody jump, and the one who runs for his life jumps over everything
 	bool const							flees = movement().target_mental_state() == eMentalStatePanic;
-	bool const							jumped_lately = Device.dwTimeGlobal < m_last_jump_time + jump_interval;
+	bool const							jumped_lately = Device.dwTimeGlobal < m_last_jump_time + s_jump_interval;
 	if (!flees && (jumped_lately || (!retreating() && !thinks_of_covers())))
 		return							(false);
 
