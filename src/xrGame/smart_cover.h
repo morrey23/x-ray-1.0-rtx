@@ -12,16 +12,20 @@ namespace smart_cover {
 
 // a pose and the wall that it needs
 struct description {
-	shared_str			m_id;
+	xr_map<shared_str, shared_str>	m_motion_names;	// by the actions
+	u32					m_animation_slot;	// of the weapons that it is made for
 	xr_vector<float>	m_closed;	// the heights where the wall must be
 	xr_vector<float>	m_open;		// the heights where a bullet must fly
+	float				m_distance;	// from the wall to him
 	float				m_hidden;	// the head while he hides, metres to the right of the one who looks at the enemy
 	float				m_leaned;	// and when he fires
 	bool				m_crouch;
+	bool				m_facing;	// he is turned to the wall, not with his back to it
 
 						description	(CInifile& config, LPCSTR id);
 
-	// attack_in of norm_cover_2_left is norm_cover_2_left_attack_in_0
+	// attack_in of norm_cover_2_left is norm_cover_2_left_attack_in_0 if the config does not name another one,
+	// a pose may have no animation for a transition
 	MotionID			motion		(IKinematicsAnimated& animated, LPCSTR action) const;
 	shared_str			motion_name	(LPCSTR action) const;
 };
@@ -41,9 +45,10 @@ public:
 struct loophole {
 	description const*	m_description	= 0;	// 0 : there is no such place
 	Fvector				m_position;
-	Fvector				m_direction;			// through the wall, the stalker stands with his back to it
+	Fvector				m_direction;			// through the wall
 	u32					m_exposed_count	= 0;	// how many enemies saw the hidden one when the place was chosen
 
+	Fvector				body_direction	() const;	// where the one who hides here is turned
 	Fvector				point		(float offset, float height) const;
 	bool				in_fov		(Fvector const& position) const;
 
@@ -55,8 +60,8 @@ struct loophole {
 // The object is always the one who takes cover, the rays go through him.
 // Enemy positions are all the enemies that he knows, the one he fights with is among them.
 
-// looks for a loophole within a step or two of the position, fire goes to the enemy position
-loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CObject* object);
+// looks for a loophole within a step or two of the position, fire goes to the enemy position from the weapon of the slot
+loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object);
 
 // which part of the way is under fire, from 0 to 1
 float					open_part		(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object);

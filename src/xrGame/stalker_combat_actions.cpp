@@ -1508,6 +1508,7 @@ static const float	s_hide_after_member_death_time		= 4000.f;	// the same
 static const u32	s_enemy_lost_time					= 1000;		// nobody has seen him for so long
 static const u32	s_enter_time						= 2500;
 static const float	s_enter_speed						= 1.5f;
+static const u32	s_stand_up_time						= 500;		// without attack_in, attack_idle is mixed in that long
 static const float	s_detour_probability				= .35f;		// of the most experienced, every time when he could lean out
 
 static bool need_reload								(const CWeapon &weapon)
@@ -1616,7 +1617,11 @@ void CStalkerCombatActionSmartCover::enter			()
 
 	MonsterSpace::SBoneRotation const	&body = object().movement().body_orientation();
 	float								yaw, pitch;
-	Fvector(m_loophole.m_direction).invert().getHP	(yaw,pitch);
+	m_loophole.body_direction().getHP	(yaw,pitch);
+	// he has come with his face to the wall, the body does not follow the head when the turn is small
+	if (m_loophole.m_description->m_facing)
+		object().sight().turning_in_place	(true);
+
 	bool const							entered = (distance < .1f) && (angle_difference(body.current.yaw,-yaw) < PI_DIV_8/2.f);
 	if (entered || (Device.dwTimeGlobal > m_state_start_time + s_enter_time))
 		set_state						(eStateIdle);
@@ -1626,7 +1631,7 @@ void CStalkerCombatActionSmartCover::setup_sight	()
 {
 	const CEntityAlive					*enemy = object().memory().enemy().selected();
 	if (!enemy || ((m_state != eStateIdle2Fire) && (m_state != eStateFire))) {
-		object().sight().setup			(CSightAction(SightManager::eSightTypeDirection,Fvector(m_loophole.m_direction).invert(),true));
+		object().sight().setup			(CSightAction(SightManager::eSightTypeDirection,m_loophole.body_direction(),true));
 		return;
 	}
 
@@ -1700,6 +1705,13 @@ void CStalkerCombatActionSmartCover::assign_bone_callbacks	()
 	animation.remove_bone_callbacks		();
 	switch (m_state) {
 		case eStateIdle2Fire : {
+			// without attack_in he just stands up, the bones turn to aim from the pose that he will have then
+			if (!motion("attack_in")) {
+				animation.assign_bone_callbacks	();
+				object().sight().bone_aiming	(description.motion_name("attack_idle"),CSightManager::animation_frame_end,CSightManager::aiming_weapon);
+				break;
+			}
+
 			animation.assign_bone_blend_callbacks	(true);
 			object().sight().bone_aiming	(description.motion_name("attack_in"),CSightManager::animation_frame_end,CSightManager::aiming_weapon);
 			break;
@@ -1738,6 +1750,19 @@ MotionID CStalkerCombatActionSmartCover::select_animation	(bool &animation_movem
 			break;
 		}
 	}
+
+	MotionID const						result = motion(action);
+	if (result)
+		return							(result);
+
+	// the pose has no animation for this transition, the next state is mixed in instead
+	if ((m_state != eStateIdle2Fire) || (Device.dwTimeGlobal > m_state_start_time + s_stand_up_time))
+		on_animation_end				();
+	return								(motion((m_state == eStateIdle) ? "idle" : "attack_idle"));
+}
+
+MotionID CStalkerCombatActionSmartCover::motion		(LPCSTR action) const
+{
 	return								(m_loophole.m_description->motion(*smart_cast<IKinematicsAnimated*>(object().Visual()),action));
 }
 

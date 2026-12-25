@@ -1,6 +1,10 @@
 ; The poses of a fight from a cover. The walls for them are found by rays, nothing is marked on the levels (smart_cover.cpp).
 ; A section is named after its animations : <section>_idle_0, _look_0, _attack_in_0, _attack_idle_0, _attack_shoot_0, _attack_out_0.
+; An animation with another name is written in the section : idle = ..., attack_in = ... He may have no look and no attack_in, then he just stands up.
 ; Heights are in metres over the floor. Offsets are in metres to the right of the one who looks at the enemy through the wall.
+;	animation_slot	: the pose is for the weapons with this animation_slot
+;	facing		: he is turned to the wall, not with his back to it
+;	distance	: from the wall to him
 ;	closed		: the wall must be at these heights
 ;	open		: a bullet must fly to the enemy at these heights
 ;	hidden		: where the head is while he hides
@@ -12,38 +16,100 @@ norm_cover_2_right
 cr_cover_2_left
 cr_cover_2_right
 cr_cover_2_up
+cr_cover_1_up
+cr_cover_3_up
+cr_cover_9_up
 
 [norm_cover_2_left]
+animation_slot				= 2
 crouch						= off
+facing						= off
+distance					= 0.35
 closed						= 0.4, 1.0, 1.5, 1.7
 open						= 1.25, 1.45
 hidden						= -0.17
 leaned						= -0.89
 
 [norm_cover_2_right]
+animation_slot				= 2
 crouch						= off
+facing						= off
+distance					= 0.35
 closed						= 0.4, 1.0, 1.5, 1.7
 open						= 1.25, 1.45
 hidden						= 0.30
 leaned						= 0.80
 
 [cr_cover_2_left]
+animation_slot				= 2
 crouch						= on
+facing						= off
+distance					= 0.35
 closed						= 0.4, 0.7, 1.05
 open						= 0.75, 0.95
 hidden						= -0.16
 leaned						= -0.90
 
 [cr_cover_2_right]
+animation_slot				= 2
 crouch						= on
+facing						= off
+distance					= 0.35
 closed						= 0.4, 0.7, 1.05
 open						= 0.7, 0.9
 hidden						= 0.29
 leaned						= 0.67
 
 [cr_cover_2_up]
+animation_slot				= 2
 crouch						= on
+facing						= off
+distance					= 0.35
 closed						= 0.4, 0.7, 1.0
 open						= 1.2, 1.4
 hidden						= -0.07
 leaned						= -0.10
+
+; The other weapons have no animations for a cover, these poses are made of the ordinary ones : he sits, stands up to fire and sits down.
+
+[cr_cover_1_up]
+animation_slot				= 1
+idle						= cr_idle_1_1
+attack_idle					= norm_torso_1_aim_0
+attack_shoot				= norm_torso_1_attack_0
+attack_out					= cr_idle_1_in
+crouch						= on
+facing						= on
+distance					= 0.55
+closed						= 0.4, 0.7, 1.0
+open						= 1.4, 1.6
+hidden						= 0.04
+leaned						= 0.08
+
+[cr_cover_3_up]
+animation_slot				= 3
+idle						= cr_idle_3_1
+attack_idle					= norm_torso_3_aim_0
+attack_shoot				= norm_torso_3_attack_0
+attack_out					= cr_idle_3_in
+crouch						= on
+facing						= on
+distance					= 0.65
+closed						= 0.4, 0.7, 1.0
+open						= 1.4, 1.6
+hidden						= -0.04
+leaned						= 0.11
+
+[cr_cover_9_up]
+animation_slot				= 9
+idle						= cr_idle_9_1
+attack_idle					= norm_torso_9_aim_0
+attack_shoot				= norm_torso_9_attack_0
+attack_out					= cr_idle_9_in
+crouch						= on
+facing						= on
+distance					= 0.55
+closed						= 0.4, 0.7, 1.0
+open						= 1.4, 1.6
+hidden						= -0.02
+leaned						= 0.11

@@ -12,7 +12,7 @@
 using namespace smart_cover;
 
 static const float	s_wall_distance		= 1.5f;		// from a cover point to its wall
-static const float	s_back_distance		= .35f;		// from the wall to the one who has his back to it
+static const float	s_back_distance		= .35f;		// from the wall to the one who has his back to it, the floor is felt there for all the poses
 static const float	s_side_step			= .2f;
 static const int	s_side_step_count	= 5;		// in both directions
 static const float	s_floor_difference	= .4f;
@@ -34,20 +34,26 @@ static void read_heights(CInifile& config, LPCSTR id, LPCSTR line, xr_vector<flo
 }
 
 description::description(CInifile& config, LPCSTR id) :
-	m_id				(id),
+	m_animation_slot	(config.r_u32(id, "animation_slot")),
+	m_distance			(config.r_float(id, "distance")),
 	m_hidden			(config.r_float(id, "hidden")),
 	m_leaned			(config.r_float(id, "leaned")),
-	m_crouch			(!!config.r_bool(id, "crouch"))
+	m_crouch			(!!config.r_bool(id, "crouch")),
+	m_facing			(!!config.r_bool(id, "facing"))
 {
 	read_heights		(config, id, "closed", m_closed);
 	read_heights		(config, id, "open", m_open);
+
+	for (LPCSTR action : { "idle", "look", "attack_in", "attack_idle", "attack_shoot", "attack_out" }) {
+		string128		name;
+		sprintf_s		(name, "%s_%s_0", id, action);
+		m_motion_names[action]	= READ_IF_EXISTS(&config, r_string, id, action, name);
+	}
 }
 
 shared_str description::motion_name(LPCSTR action) const
 {
-	string128			name;
-	sprintf_s			(name, "%s_%s_0", m_id.c_str(), action);
-	return				name;
+	return				m_motion_names.find(action)->second;
 }
 
 MotionID description::motion(IKinematicsAnimated& animated, LPCSTR action) const
@@ -155,6 +161,11 @@ static Fvector right_of(Fvector const& direction)
 // loophole
 //////////////////////////////////////////////////////////////////////////
 
+Fvector loophole::body_direction() const
+{
+	return				m_description->m_facing ? m_direction : Fvector(m_direction).invert();
+}
+
 Fvector loophole::point(float offset, float height) const
 {
 	return				Fvector().mad(above(m_position, height), right_of(m_direction), offset);
@@ -205,8 +216,9 @@ static bool fits(solid_picker& picker, loophole const& place, Fvector const& ene
 	if (picker.pick(barrel, Fvector().sub(chest, barrel).normalize(), s_wall_distance) < s_wall_distance)
 		return			false;
 
+	float const			wall_range	= pose.m_distance + .45f;
 	for (float height : pose.m_closed)
-		if (picker.pick(place.point(pose.m_hidden, height), place.m_direction, .8f) >= .8f)
+		if (picker.pick(place.point(pose.m_hidden, height), place.m_direction, wall_range) >= wall_range)
 			return		false;
 
 	if (_abs(pose.m_leaned - pose.m_hidden) > .3f) {
@@ -249,7 +261,7 @@ static bool find_wall(solid_picker& picker, Fvector const& start, Fvector const&
 	return				false;
 }
 
-loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CObject* object)
+loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object)
 {
 	IKinematicsAnimated*	animated	= smart_cast<IKinematicsAnimated*>(object->Visual());
 	Fvector				to_enemy	= Fvector().sub(enemy_position, position);
@@ -261,7 +273,7 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 	// there are visuals whose animations know nothing about covers
 	xr_vector<description const*>	poses;
 	for (description const& pose : storage::instance().descriptions())
-		if (pose.motion(*animated, "attack_in"))
+		if ((pose.m_animation_slot == animation_slot) && pose.motion(*animated, "idle"))
 			poses.push_back(&pose);
 	if (poses.empty())
 		return			loophole();
@@ -294,8 +306,10 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 				continue;
 
 			place.m_position.y		+= floor - .7f;
+			Fvector const	back_position	= place.m_position;
 			left.erase	(std::remove_if(left.begin(), left.end(), [&](description const* pose) {
 				place.m_description	= pose;
+				place.m_position.mad(back_position, place.m_direction, s_back_distance - pose->m_distance);
 				if (!fits(picker, place, enemy_position) || !picker.free(start, place.point(0.f, .7f)))
 					return	false;
 				places.push_back(place);

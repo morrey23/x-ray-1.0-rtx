@@ -98,6 +98,7 @@ public:
 			void	setup								(const CSightAction &sight_action);
 	virtual void	update								();
 	IC		bool	turning_in_place					() const;
+	IC		void	turning_in_place					(bool value);
 	IC		bool	enabled								() const;
 			void	enable								(bool value);
 
