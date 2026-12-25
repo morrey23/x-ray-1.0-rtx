@@ -15,6 +15,7 @@
 #include "../../level_graph.h"
 #include "../../ai_object_location.h"
 #include "../../CharacterPhysicsSupport.h"
+#include "../../PHWorld.h"
 #ifdef DEBUG
 #include "../../level_debug.h"
 #endif
@@ -118,15 +119,7 @@ void CControlJump::start_jump(const Fvector &point)
 			// check nodes in direction
 			Fvector target_point;
 			target_point.mad(m_object->Position(), m_object->Direction(), dist);
-			if (m_man->path_builder().accessible(target_point)) {
-				// нода в прямой видимости?
-				m_man->path_builder().restrictions().add_border(m_object->Position(), target_point);
-				u32 node = ai().level_graph().check_position_in_direction(m_object->ai_location().level_vertex_id(),m_object->Position(),target_point);
-				m_man->path_builder().restrictions().remove_border();
-
-				if (ai().level_graph().valid_vertex_id(node) && m_man->path_builder().accessible(node)) 
-					prepared = true;
-			}
+			prepared = is_way_straight(target_point);
 
 			// node is checked, so try to build path
 			if (prepared) {
@@ -458,16 +451,7 @@ bool CControlJump::can_jump(CObject *target)
 			// check nodes in direction
 			Fvector target_point;
 			target_point.mad(m_object->Position(), m_object->Direction(), dist);
-
-			if (m_man->path_builder().accessible(target_point)) {
-				// нода в прямой видимости?
-				m_man->path_builder().restrictions().add_border(m_object->Position(), target_point);
-				u32 node = ai().level_graph().check_position_in_direction(m_object->ai_location().level_vertex_id(),m_object->Position(),target_point);
-				m_man->path_builder().restrictions().remove_border();
-				
-				if (ai().level_graph().valid_vertex_id(node) && m_man->path_builder().accessible(node)) 
-					good_trace_res = true;
-			}
+			good_trace_res = is_way_straight(target_point);
 
 			if (!good_trace_res) {
 				// cannot prepare in move, so check if can prepare in stand state
@@ -477,6 +461,55 @@ bool CControlJump::can_jump(CObject *target)
 	}
 
 	return true;
+}
+
+// neither a ceiling nor a wall, and he comes down where the level lets him go
+bool CControlJump::can_jump(const Fvector &position)
+{
+	static const u32	steps = 8;
+	static const float	feet_height = .5f;		// over a threshold or a stone
+
+	if (m_time_next_allowed > Device.dwTimeGlobal)	return false;
+	if (!is_way_straight(position))					return false;
+
+	const Fvector	start = m_object->Position(), way = Fvector().sub(position, start);
+	const float		time = m_object->character_physics_support()->movement()->JumpMinVelTime(position)/m_jump_factor;
+	const float		lift = .5f*ph_world->Gravity()*_sqr(time);
+
+	Fvector			center;
+	m_object->Center(center);
+	const float		heights[] = { feet_height, 2.f*(center.y - start.y) };
+
+	Fvector			point = start;
+	for (u32 i = 1; i <= steps; ++i) {
+		const float		part = float(i)/float(steps);
+		Fvector			next = Fvector().mad(start, way, part);
+		next.y			+= lift*part*(1.f - part);
+
+		Fvector			direction = Fvector().sub(next, point);
+		const float		distance = direction.magnitude();
+		if (distance > EPS_L) {
+			direction.div(distance);
+			for (float height : heights)
+				if (Level().ObjectSpace.RayTest(Fvector().set(point.x, point.y + height, point.z), direction, distance, collide::rqtStatic, NULL, m_object))
+					return false;
+		}
+		point			= next;
+	}
+
+	return true;
+}
+
+bool CControlJump::is_way_straight(const Fvector &position)
+{
+	if (!m_man->path_builder().accessible(position)) return false;
+
+	// нода в прямой видимости?
+	m_man->path_builder().restrictions().add_border(m_object->Position(), position);
+	u32 node = ai().level_graph().check_position_in_direction(m_object->ai_location().level_vertex_id(),m_object->Position(),position);
+	m_man->path_builder().restrictions().remove_border();
+
+	return (ai().level_graph().valid_vertex_id(node) && m_man->path_builder().accessible(node));
 }
 
 Fvector CControlJump::predict_position(CObject *obj, const Fvector &pos)

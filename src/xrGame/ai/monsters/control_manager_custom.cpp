@@ -369,6 +369,16 @@ void CControlManagerCustom::jump(const Fvector &position)
 }
 
 
+bool CControlManagerCustom::jump_is_active()
+{
+	return (m_jump && m_jump->is_active());
+}
+
+bool CControlManagerCustom::can_jump(const Fvector &position)
+{
+	return (m_jump && m_jump->can_jump(position));
+}
+
 void CControlManagerCustom::script_capture(ControlCom::EControlType type)
 {
 	if (!m_man->check_start_conditions(type)) return;

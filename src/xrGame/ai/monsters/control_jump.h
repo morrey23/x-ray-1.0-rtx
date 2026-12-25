@@ -91,6 +91,7 @@ public:
 
 	// check for distance and angle difference
 	virtual	bool	can_jump				(CObject *target);
+			bool	can_jump				(const Fvector &position);	// nothing is in his way
 
 	// stop/break jump and all of jumping states
 	virtual void	stop					();
@@ -108,6 +109,9 @@ private:
 
 			// check current jump state		
 			bool	is_on_the_ground	();
+
+			// check if he could run there straight
+			bool	is_way_straight		(const Fvector &position);
 
 			// position prediction
 			Fvector	predict_position	(CObject *obj, const Fvector &pos);
