@@ -351,7 +351,7 @@ private:
 	smart_cover::loophole	m_loophole;
 	EState				m_state;
 	u32					m_state_start_time;
-	u32					m_state_end_time;	// of idle and fire, the others last as long as their animations
+	u32					m_state_end_time;	// of idle and fire, the others last as long as their animations or a step
 
 public:
 						CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name = "");
@@ -367,6 +367,7 @@ protected:
 private:
 			void		set_state						(EState state);
 			void		enter							();
+			void		move							(CBlend *blend);
 			void		setup_sight						();
 			void		play_hide_sound					();
 

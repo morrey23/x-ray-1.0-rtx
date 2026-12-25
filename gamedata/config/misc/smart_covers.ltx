@@ -2,13 +2,14 @@
 ; A section is named after its animations : <section>_idle_0, _look_0, _attack_in_0, _attack_idle_0, _attack_shoot_0, _attack_out_0.
 ; An animation with another name is written in the section : idle = ..., attack_in = ... He may have no look and no attack_in, then he just stands up.
 ; Heights are in metres over the floor. Offsets are in metres to the right of the one who looks at the enemy through the wall.
-;	animation_slot	: the pose is for the weapons with this animation_slot
+;	animation_slot	: the pose is for the weapons with this animation_slot, there may be several
 ;	facing		: he is turned to the wall, not with his back to it
 ;	distance	: from the wall to him
 ;	closed		: the wall must be at these heights
 ;	open		: a bullet must fly to the enemy at these heights
 ;	hidden		: where the head is while he hides
 ;	leaned		: where the head is when he fires
+;	step		: he goes so far aside himself and comes back, attack_in and attack_out are played on the spot; without it the animations lean him out
 
 [smart_covers]
 norm_cover_2_left
@@ -18,10 +19,22 @@ cr_cover_2_right
 cr_cover_2_up
 cr_cover_1_up
 cr_cover_3_up
+cr_cover_8_up
 cr_cover_9_up
+norm_cover_1_left
+norm_cover_1_right
+norm_cover_3_left
+norm_cover_3_right
+norm_cover_8_left
+norm_cover_8_right
+norm_cover_9_left
+norm_cover_9_right
+
+; The left hand is 32 cm from the right one in the poses of the slot 2 and 24 cm in those of the slot 8. The guard of AKS-74U and MP5 is long enough,
+; the hand is 5-7 cm before that of Groza.
 
 [norm_cover_2_left]
-animation_slot				= 2
+animation_slot				= 2, 8
 crouch						= off
 facing						= off
 distance					= 0.35
@@ -31,7 +44,7 @@ hidden						= -0.17
 leaned						= -0.89
 
 [norm_cover_2_right]
-animation_slot				= 2
+animation_slot				= 2, 8
 crouch						= off
 facing						= off
 distance					= 0.35
@@ -41,7 +54,7 @@ hidden						= 0.30
 leaned						= 0.80
 
 [cr_cover_2_left]
-animation_slot				= 2
+animation_slot				= 2, 8
 crouch						= on
 facing						= off
 distance					= 0.35
@@ -51,7 +64,7 @@ hidden						= -0.16
 leaned						= -0.90
 
 [cr_cover_2_right]
-animation_slot				= 2
+animation_slot				= 2, 8
 crouch						= on
 facing						= off
 distance					= 0.35
@@ -100,6 +113,20 @@ open						= 1.4, 1.6
 hidden						= -0.04
 leaned						= 0.11
 
+[cr_cover_8_up]
+animation_slot				= 8
+idle						= cr_idle_8_1
+attack_idle					= norm_torso_8_aim_0
+attack_shoot				= norm_torso_8_attack_0
+attack_out					= cr_idle_8_in
+crouch						= on
+facing						= on
+distance					= 0.55
+closed						= 0.4, 0.7, 1.0
+open						= 1.4, 1.6
+hidden						= -0.02
+leaned						= 0.11
+
 [cr_cover_9_up]
 animation_slot				= 9
 idle						= cr_idle_9_1
@@ -113,3 +140,78 @@ closed						= 0.4, 0.7, 1.0
 open						= 1.4, 1.6
 hidden						= -0.02
 leaned						= 0.11
+
+; A corner without animations for it : he stands behind the wall, steps out aiming, fires and steps back.
+; The head is 0.1 m to the right of his middle when he aims, the barrel 0.15 m. The hidden one is measured at the shoulder that is nearer to the edge.
+
+[step_left]
+attack_in					= norm_walk_ls_0
+attack_out					= norm_walk_rs_0
+crouch						= off
+facing						= on
+distance					= 0.75
+step						= -0.9
+closed						= 0.4, 1.0, 1.5, 1.7
+open						= 1.4, 1.6
+hidden						= -0.25
+leaned						= -0.7
+
+[step_right]
+attack_in					= norm_walk_rs_0
+attack_out					= norm_walk_ls_0
+crouch						= off
+facing						= on
+distance					= 0.75
+step						= 0.7
+closed						= 0.4, 1.0, 1.5, 1.7
+open						= 1.4, 1.6
+hidden						= 0.35
+leaned						= 0.8
+
+[norm_cover_1_left]:step_left
+animation_slot				= 1
+idle						= norm_torso_1_idle_1
+attack_idle					= norm_torso_1_aim_0
+attack_shoot				= norm_torso_1_attack_0
+
+[norm_cover_1_right]:step_right
+animation_slot				= 1
+idle						= norm_torso_1_idle_1
+attack_idle					= norm_torso_1_aim_0
+attack_shoot				= norm_torso_1_attack_0
+
+[norm_cover_3_left]:step_left
+animation_slot				= 3
+idle						= norm_torso_3_idle_0
+attack_idle					= norm_torso_3_aim_0
+attack_shoot				= norm_torso_3_attack_0
+
+[norm_cover_3_right]:step_right
+animation_slot				= 3
+idle						= norm_torso_3_idle_0
+attack_idle					= norm_torso_3_aim_0
+attack_shoot				= norm_torso_3_attack_0
+
+[norm_cover_8_left]:step_left
+animation_slot				= 8
+idle						= norm_torso_8_idle_0
+attack_idle					= norm_torso_8_aim_0
+attack_shoot				= norm_torso_8_attack_0
+
+[norm_cover_8_right]:step_right
+animation_slot				= 8
+idle						= norm_torso_8_idle_0
+attack_idle					= norm_torso_8_aim_0
+attack_shoot				= norm_torso_8_attack_0
+
+[norm_cover_9_left]:step_left
+animation_slot				= 9
+idle						= norm_torso_9_idle_0
+attack_idle					= norm_torso_9_aim_0
+attack_shoot				= norm_torso_9_attack_0
+
+[norm_cover_9_right]:step_right
+animation_slot				= 9
+idle						= norm_torso_9_idle_0
+attack_idle					= norm_torso_9_aim_0
+attack_shoot				= norm_torso_9_attack_0
