@@ -11,6 +11,10 @@
 #include "xr_level_controller.h"
 #include "game_cl_base.h"
 #include "xrserver_objects_alife.h"
+#include "ai/stalker/ai_stalker.h" // PROBE
+#include "stalker_movement_manager.h" // PROBE
+#include "memory_manager.h" // PROBE
+#include "danger_manager.h" // PROBE
 
 #define GRENADE_REMOVE_TIME		30000
 const float default_grenade_detonation_threshold_hit = 100;
@@ -186,6 +190,24 @@ void CGrenade::Throw()
 	m_thrown = true;
 }
 
+// the one that flies comes from the server, not at once
+void CGrenade::PrepareThrow()
+{
+	if (!m_fake_missile)
+		spawn_fake_missile();
+}
+
+bool CGrenade::ThrowFromSlot()
+{
+	Throw();
+	if (!m_thrown)
+		return false;
+
+	PutNextToSlot();
+	DestroyObject();
+	return true;
+}
+
 
 
 void CGrenade::Destroy()
@@ -198,6 +220,11 @@ void CGrenade::Destroy()
 		m_destroy_callback(this);
 		m_destroy_callback = destroy_callback(NULL);
 	}
+
+	for (u32 i = 0, n = Level().Objects.o_count(); i < n; ++i) { // PROBE
+		CAI_Stalker *man = smart_cast<CAI_Stalker*>(Level().Objects.o_get_by_iterator(i)); if (!man || !man->g_Alive() || (man->Position().distance_to(Position()) > 25.f)) continue; // PROBE
+		Fvector eyes = Position(), chest; eyes.y += .2f; man->Center(chest); Fvector ray = Fvector().sub(chest,eyes); float range = ray.magnitude(); ray.normalize_safe(); collide::rq_result wall; const CDangerObject *danger = man->memory().danger().selected(); // PROBE
+		Msg("PROBE_ESCAPE %d, the grenade %d goes off at %.1f m, covered %d, knows %d, speed %.1f, mental %d, body %d, health %.2f",man->ID(),ID(),man->Position().distance_to(Position()),!!Level().ObjectSpace.RayPick(eyes,ray,range,collide::rqtStatic,wall,this),danger && (danger->dependent_object() == this),man->movement().speed(),int(man->movement().mental_state()),int(man->movement().body_state()),man->GetfHealth()); } // PROBE
 
 	FindNormal(normal);
 	CExplosive::GenExplodeEvent(Position(), normal);
@@ -226,6 +253,7 @@ void CGrenade::PutNextToSlot()
 	VERIFY(!getDestroy());
 	//выкинуть гранату из инвентаря
 	NET_Packet						P;
+	bool const						active = m_pCurrentInventory && (m_pCurrentInventory->ActiveItem() == this);
 	if (m_pCurrentInventory)
 	{
 		m_pCurrentInventory->Ruck(this);
@@ -250,7 +278,8 @@ void CGrenade::PutNextToSlot()
 			P.w_u16(pNext->ID());
 //			P.w_u16(pNext->BaseSlot());
 			pNext->u_EventSend(P);
-			m_pCurrentInventory->SetActiveSlot(pNext->GetSlot());
+			if (active)
+				m_pCurrentInventory->SetActiveSlot(pNext->GetSlot());
 		}
 		else
 		{

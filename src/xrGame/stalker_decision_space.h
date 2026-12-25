@@ -53,6 +53,7 @@ namespace StalkerDecisionSpace {
 		eWorldPropertyStartedToThrowGrenade,
 		eWorldPropertyStartedToJumpOver,
 		eWorldPropertyStartedToAttackMelee,
+		eWorldPropertyStartedToLaunchGrenade,
 		eWorldPropertyStartedToKneel,
 		eWorldPropertyStartedToLieDown,
 
@@ -72,6 +73,7 @@ namespace StalkerDecisionSpace {
 		eWorldPropertyShouldThrowGrenade,
 		eWorldPropertyShouldJumpOver,
 		eWorldPropertyShouldAttackMelee,
+		eWorldPropertyShouldLaunchGrenade,
 		eWorldPropertyShouldKneel,
 		eWorldPropertyShouldHelpWounded,
 
@@ -160,6 +162,7 @@ namespace StalkerDecisionSpace {
 		eWorldOperatorThrowGrenade,
 		eWorldOperatorJumpOver,
 		eWorldOperatorAttackMelee,
+		eWorldOperatorLaunchGrenade,
 		eWorldOperatorStunned,
 		eWorldOperatorHelpWounded,
 		eWorldOperatorRunToCover,

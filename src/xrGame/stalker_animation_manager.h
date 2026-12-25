@@ -39,6 +39,7 @@ private:
 	CStalkerAnimationPair			m_global;
 	CStalkerAnimationPair			m_head;
 	CStalkerAnimationPair			m_torso;
+	CStalkerAnimationPair			m_sign;		// of the leader to the others, only the torso plays it
 	CStalkerAnimationPair			m_legs;
 	CStalkerAnimationPair			m_script;
 
@@ -74,6 +75,7 @@ private:
 #ifdef USE_HEAD_BONE_PART_FAKE
 private:
 	u32								m_script_bone_part_mask;
+	u32								m_torso_bone_part_mask;
 #endif // USE_HEAD_BONE_PART_FAKE
 
 private:
@@ -126,6 +128,7 @@ public:
 
 private:
 	IC		void					fill_object_info		();
+	IC		bool					free_hands				();
 	IC		u32						object_slot				() const;
 	IC		EBodyState				body_state				() const;
 
@@ -134,6 +137,7 @@ private:
 
 private:
 			MotionID				aim_animation			(const u32 &slot, const xr_vector<CAniVector> &animation, const u32 &index) const;
+			MotionID				run_animation			(const u32 &slot, const xr_vector<CAniVector> &animation) const;
 			MotionID				no_object_animation		(const EBodyState &body_state) const;
 			MotionID				unknown_object_animation(u32 slot, const EBodyState &body_state) const;
 			MotionID				weapon_animation		(u32 slot, const EBodyState &body_state);
@@ -152,11 +156,13 @@ private:
 private:
 			MotionID				assign_head_animation	();
 			MotionID				assign_torso_animation	();
+			MotionID				assign_sign_animation	();
 			MotionID				assign_legs_animation	();
 	const CStalkerAnimationScript	&assign_script_animation();
 			void					clear_unsafe_callbacks	();
 
 public:
+			bool					can_sprint				();
 			MotionID				assign_global_animation	(bool &animation_movement_controller);
 	IC		bool					non_script_need_update	() const;
 
@@ -176,6 +182,7 @@ private:
 private:
 	IC		void 					play_head				();
 	IC		void 					play_torso				();
+			bool 					play_sign				();
 			void 					play_legs				();
 			void 					update_impl				();
 

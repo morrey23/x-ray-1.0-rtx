@@ -27,6 +27,7 @@
 #include "stalker_decision_space.h"
 #include "agent_manager.h"
 #include "agent_enemy_manager.h"
+#include "agent_member_manager.h"
 
 const u32 MIN_QUEUE		= 0;
 const u32 MAX_QUEUE		= 1;
@@ -229,7 +230,7 @@ void CStalkerActionPrepareWounded::initialize				()
 	object().movement().set_mental_state		(eMentalStateDanger);
 	object().movement().set_body_state			(eBodyStateStand);
 	object().movement().set_movement_type		(eMovementTypeStand);
-	object().sound().play						(eStalkerSoundKillWounded);
+	object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundKillWounded);
 	object().CObjectHandler::set_goal			(eObjectActionAimReady1,weapon_to_kill(&object()),MIN_QUEUE,MAX_QUEUE,MIN_INTERVAL,MAX_INTERVAL);
 }
 

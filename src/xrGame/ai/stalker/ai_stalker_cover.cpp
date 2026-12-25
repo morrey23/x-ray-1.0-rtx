@@ -22,6 +22,7 @@
 #include "../../visual_memory_manager.h"
 #include "../../hit_memory_manager.h"
 #include "../../enemy_manager.h"
+#include "../../danger_manager.h"
 #include "../../weapon.h"
 #include "../../ai_debug.h"
 #include "../../agent_member_manager.h"
@@ -71,6 +72,12 @@ void CAI_Stalker::compute_enemy_distances			(float &minimum_enemy_distance, floa
 	// he keeps away with a pistol in his hands too
 	if (sniper() || machine_gunner()) {
 		minimum_enemy_distance			= 30.f;
+		return;
+	}
+
+	if (grenadier()) {
+		minimum_enemy_distance			= 25.f;
+		maximum_enemy_distance			= 45.f;
 		return;
 	}
 
@@ -161,13 +168,6 @@ bool CAI_Stalker::thinks_of_covers					() const
 	return								(random.randF() < rank_cover());
 }
 
-// of the weapon that he fights with, every pose is made for one slot
-static u32 get_animation_slot						(const CAI_Stalker &stalker)
-{
-	CWeapon								*weapon = smart_cast<CWeapon*>(stalker.best_weapon());
-	return								(weapon ? weapon->animation_slot() : 0);
-}
-
 // it is too late to go into a pose or to run to a cover when the enemy is here
 bool CAI_Stalker::enemy_near						() const
 {
@@ -190,10 +190,14 @@ bool CAI_Stalker::can_use_smart_covers				() const
 	if (enemy_near())
 		return							(false);
 
+	// there is no pose with a launcher, but he looks for a place that hides him in the same way
+	if (best_weapon() && (best_weapon()->object().ef_weapon_type() == 12))
+		return							(true);
+
 	// there are weapons without poses
-	u32 const							animation_slot = get_animation_slot(*this);
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(best_weapon());
 	xr_vector<smart_cover::description> const	&poses = smart_cover::storage::instance().descriptions();
-	return								(std::any_of(poses.begin(),poses.end(),[animation_slot](smart_cover::description const &pose) { return pose.m_animation_slot == animation_slot; }));
+	return								(std::any_of(poses.begin(),poses.end(),[weapon](smart_cover::description const &pose) { return pose.suits(weapon); }));
 }
 
 bool CAI_Stalker::can_use_monster_covers			(const Fvector &position_to_cover_from) const
@@ -220,6 +224,13 @@ static xr_vector<Fvector> get_enemy_positions		(const CAI_Stalker &stalker)
 			result.push_back			(mem_object.m_object_params.m_position);
 	}
 	return								(result);
+}
+
+// that he knows of and that has not gone off yet
+static const CObject *get_grenade					(const CAI_Stalker &stalker)
+{
+	const CDangerObject					*danger = stalker.memory().danger().selected();
+	return								(danger ? danger->dependent_object() : 0);
 }
 
 // a beast, as far as he knows
@@ -394,11 +405,11 @@ bool CAI_Stalker::retreating						() const
 	if (!planner->initialized())
 		return							(false);
 
-	// a jump on the way does not calm him down
+	// a jump on the way does not calm him down, but the one who jumps away from a grenade is not frightened
 	u32 const							action_id = planner->current_action_id();
 	return								(
 		(action_id == StalkerDecisionSpace::eWorldOperatorRetreatFromEnemy) ||
-		((action_id == StalkerDecisionSpace::eWorldOperatorJumpOver) && (movement().target_mental_state() == eMentalStatePanic))
+		((action_id == StalkerDecisionSpace::eWorldOperatorJumpOver) && (movement().target_mental_state() == eMentalStatePanic) && !get_grenade(*this))
 	);
 }
 
@@ -426,6 +437,24 @@ bool CAI_Stalker::hit_lately						() const
 
 	u32 const							last_hit_time = memory().hit().last_hit_time();
 	return								(last_hit_time && (Device.dwTimeGlobal < last_hit_time + hit_time));
+}
+
+// an enemy who knows of him has a free line to him, whether he looks at him now or not
+bool CAI_Stalker::exposed							() const
+{
+	static const float					max_distance = 50.f;
+	static const u32					known_time = 10000;
+
+	xr_vector<Fvector>					positions;
+	for (const CEntityAlive *enemy : memory().enemy().objects()) {
+		if (!enemy->human_being() || !enemy->visual_memory() || (Position().distance_to_sqr(enemy->Position()) > _sqr(max_distance)))
+			continue;
+
+		u32 const						last_time_seen = enemy->visual_memory()->visible_object_time_last_seen(this);
+		if ((last_time_seen != u32(-1)) && (Device.dwTimeGlobal < last_time_seen + known_time))
+			positions.push_back			(enemy->Position());
+	}
+	return								(!positions.empty() && smart_cover::blind_loophole(Position(),positions,const_cast<CAI_Stalker*>(this)).m_exposed_count);
 }
 
 // one bullet after another passes near him, he comes to himself when they stop
@@ -639,11 +668,11 @@ bool CAI_Stalker::can_lie_down						() const
 // a pose at a wall, or on the floor for the one who can lie down
 smart_cover::loophole CAI_Stalker::find_loophole	(const Fvector &position, const Fvector &position_to_cover_from) const
 {
-	u32 const							animation_slot = get_animation_slot(*this);
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(best_weapon());
 	xr_vector<Fvector> const			enemy_positions = get_enemy_positions(*this);
 	CAI_Stalker							*object = const_cast<CAI_Stalker*>(this);
-	smart_cover::loophole const			result = smart_cover::best_loophole(position,position_to_cover_from,enemy_positions,animation_slot,object);
-	return								(result.m_description || !can_lie_down() ? result : smart_cover::lying_loophole(position,position_to_cover_from,enemy_positions,animation_slot,object));
+	smart_cover::loophole const			result = smart_cover::best_loophole(position,position_to_cover_from,enemy_positions,weapon,object);
+	return								(result.m_description || !can_lie_down() ? result : smart_cover::lying_loophole(position,position_to_cover_from,enemy_positions,weapon,object));
 }
 
 const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_to_cover_from)
@@ -677,7 +706,8 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	float const							max_floor_difference = sniper ? 8.f : 3.f;
 	float const							exposed_value = hurry ? 30.f : (sniper ? 25.f : 15.f);	// an enemy sees him there
 	float const							blind_value = hurry ? 0.f : 30.f;		// there is no pose for him
-	float const							open_value = sniper ? 4.f : 2.f;		// a metre under fire is worth so many more
+	// a metre under fire is worth so many more, the one who gives ground has time for a hidden way
+	float const							open_value = sniper || agent_manager().plan().withdraws(this) ? 4.f : 2.f;
 
 	float								minimum_enemy_distance, maximum_enemy_distance;
 	compute_enemy_distances				(minimum_enemy_distance,maximum_enemy_distance);
@@ -685,7 +715,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	CStalkerMovementRestrictor const	restrictor(this,true);
 	xr_vector<Fvector> const			enemy_positions = get_enemy_positions(*this);
 	bool const							smart = can_use_smart_covers();
-	u32 const							animation_slot = get_animation_slot(*this);
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(best_weapon());
 
 	auto								suitable = [&](const CCoverPoint *cover) {
 		return							(
@@ -770,7 +800,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	if (m_best_cover && suitable(m_best_cover)) {
 		bool const						same_pose =
 			smart && far_enough(m_best_cover) && (m_best_loophole_cover == m_best_cover) && m_best_loophole.m_description &&
-			(m_best_loophole.m_description->m_animation_slot == animation_slot) && m_best_loophole.in_fov(position_to_cover_from) && !m_best_loophole.exposed(position_to_cover_from,this);
+			m_best_loophole.m_description->suits(weapon) && m_best_loophole.in_fov(position_to_cover_from) && !m_best_loophole.exposed(position_to_cover_from,this);
 		smart_cover::loophole			loophole = same_pose ? m_best_loophole : find_loophole(m_best_cover);
 		if (same_pose)
 			loophole.m_exposed_count	= loophole.exposed_count(enemy_positions,this);
@@ -849,7 +879,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 		Fvector const					&position = candidate.second->position();
 		if (try_to_lie)
 			++lying_count;
-		try_cover						(candidate.second,candidate.first,try_to_lie ? smart_cover::lying_loophole(position,position_to_cover_from,enemy_positions,animation_slot,this) : smart_cover::blind_loophole(position,enemy_positions,this));
+		try_cover						(candidate.second,candidate.first,try_to_lie ? smart_cover::lying_loophole(position,position_to_cover_from,enemy_positions,weapon,this) : smart_cover::blind_loophole(position,enemy_positions,this));
 	}
 
 	bool const hidden_cover = best_cover && !best_loophole.m_description && !best_loophole.m_exposed_count; // PROBE
@@ -990,10 +1020,10 @@ const smart_cover::loophole *CAI_Stalker::best_loophole	(const CCoverPoint &cove
 		return							(0);
 
 	// he may have taken another weapon
-	u32 const							animation_slot = get_animation_slot(*this);
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(best_weapon());
 	bool								actual = m_best_loophole_cover == &cover;
 	if (actual && m_best_loophole.m_description)
-		actual							= (m_best_loophole.m_description->m_animation_slot == animation_slot) && m_best_loophole.in_fov(position_to_cover_from);
+		actual							= m_best_loophole.m_description->suits(weapon) && m_best_loophole.in_fov(position_to_cover_from);
 	else
 		actual							= actual && (m_best_loophole_enemy_position.distance_to_sqr(position_to_cover_from) < _sqr(2.f));
 
@@ -1019,6 +1049,7 @@ bool CAI_Stalker::find_hurdle						()
 	static const float					max_way = 12.f, way_step = 1.5f;	// he looks so far along his path
 	static const float					movable_way = 4.5f;		// things that can be moved lie on the path itself
 	static const float					min_gain = .5f;			// metres of the way
+	static const float					same_distance = 2.f;	// between two hurdles
 
 	if (critically_wounded() || limps() || (movement().target_movement_type() != eMovementTypeRun) || (movement().target_body_state() != eBodyStateStand))
 		return							(false);
@@ -1026,10 +1057,13 @@ bool CAI_Stalker::find_hurdle						()
 	if (!movement().actual() || movement().path_completed() || movement().path().empty())
 		return							(false);
 
-	// a novice does not think of it, but fear makes everybody jump
-	if ((Device.dwTimeGlobal < m_last_jump_time + jump_interval) || (!retreating() && !thinks_of_covers()))
+	// a novice does not think of it, but fear makes everybody jump, and the one who runs for his life jumps over everything
+	bool const							flees = movement().target_mental_state() == eMentalStatePanic;
+	bool const							jumped_lately = Device.dwTimeGlobal < m_last_jump_time + jump_interval;
+	if (!flees && (jumped_lately || (!retreating() && !thinks_of_covers())))
 		return							(false);
 
+	const CObject						*grenade = get_grenade(*this);
 	CLevelGraph const					&graph = ai().level_graph();
 	auto								straight = [&](u32 vertex_id, const Fvector &start, const Fvector &finish) {
 		return							(graph.valid_vertex_id(graph.check_position_in_direction(vertex_id,start,finish)));
@@ -1043,7 +1077,14 @@ bool CAI_Stalker::find_hurdle						()
 			return;
 
 		smart_cover::hurdle				hurdle;
-		if (!smart_cover::find_hurdle(Position(),point,this,hurdle) || (!around && !hurdle.m_movable))
+		if (!smart_cover::find_hurdle(Position(),point,jump_speed(),this,hurdle) || (!around && !hurdle.m_movable))
+			return;
+
+		// nobody jumps back at once, or tries again where he has given it up
+		if (jumped_lately && (Fvector().lerp(hurdle.m_start,hurdle.m_finish,.5f).distance_to(Fvector().lerp(m_hurdle.m_start,m_hurdle.m_finish,.5f)) < same_distance))
+			return;
+
+		if (grenade && (hurdle.m_finish.distance_to(grenade->Position()) < Position().distance_to(grenade->Position())))
 			return;
 
 		float const						jump_way = Position().distance_to(hurdle.m_start) + hurdle.m_start.distance_to(hurdle.m_finish) + hurdle.m_finish.distance_to(point);
@@ -1082,6 +1123,12 @@ bool CAI_Stalker::find_hurdle						()
 			try_point					(position,way);
 	}
 	return								(result);
+}
+
+// everybody slows down before a jump to the speed of the animation, but not the one who runs for his life
+float CAI_Stalker::jump_speed						() const
+{
+	return								(movement().target_mental_state() == eMentalStatePanic ? movement().speed() : 0.f);
 }
 
 void CAI_Stalker::on_jump_completed					()

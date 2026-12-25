@@ -12,7 +12,6 @@
 #include "stalker_decision_space.h"
 #include "script_game_object.h"
 #include "inventory.h"
-#include "grenade.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "memory_manager.h"
@@ -37,13 +36,13 @@
 #include "level_graph.h"
 #include "stalker_animation_manager.h"
 #include "weapon.h"
+#include "stalker_combat_actions.h"
 
 using namespace StalkerDecisionSpace;
 
 typedef CStalkerPropertyEvaluator::_value_type _value_type;
 
 const float wounded_enemy_reached_distance	= 3.f;
-const float grenade_danger_radius			= 10.f;	// the blast, and it may miss by a few metres
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorALife
@@ -147,7 +146,8 @@ _value_type CStalkerPropertyEvaluatorEnemySeeMe::evaluate	()
 	if (m_object->sniper() && !m_storage->property(eWorldPropertyInCover))
 		return				(true);
 
-	return					(m_object->enemies_see_me() || m_object->under_fire());
+	// the one whose turn to go back is does not stay for a good shot
+	return					(m_object->enemies_see_me() || m_object->under_fire() || m_object->agent_manager().plan().withdraws(m_object));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -322,8 +322,8 @@ _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_storage->property(eWorldPropertyStartedToKneel) || m_object->critically_wounded())
 		return			(false);
 
-	// after a raid all the squad goes away
-	return				((m_object->agent_manager().plan().current_plan() == CAgentPlanManager::ePlanBreakAway) || m_object->panic());
+	// the squad has broken away, its people go to far covers
+	return				((m_object->agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRest) || m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -464,71 +464,18 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate	()
 	if (m_storage->property(eWorldPropertyStartedToThrowGrenade))
 		return					(true);
 
+	if (m_storage->property(eWorldPropertyStartedToLaunchGrenade))
+		return					(false);
+
 	if (!m_storage->property(eWorldPropertyInCover) && !m_storage->property(eWorldPropertyPositionHolded) && !m_storage->property(eWorldPropertyEnemyDetoured))
 		return					(false);
 
-	// do not throw grenades too often
-	if (object().last_throw_time() + object().throw_time_interval() >= Device.dwTimeGlobal)
+	// he does it himself and does not leave the pose
+	const CStalkerCombatActionSmartCover	*action = object().smart_cover_action();
+	if (action && action->can_throw_grenade())
 		return					(false);
 
-	// do not throw grenades when there is no enemies
-	const CEntityAlive			*enemy = object().memory().enemy().selected();
-	if (!enemy)
-		return					(false);
-
-	if (!enemy->human_being())
-		return					(false);
-
-	// a smoke grenade has its own purpose, it does not matter whether he sees the enemy
-	CGrenade					*smoke_grenade = object().smoke_grenade();
-	Fvector						smoke_target;
-	if (smoke_grenade && object().agent_manager().plan().find_smoke_target(smoke_target)) {
-		object().throw_target	(smoke_target, 0);
-		if (object().throw_enabled()) {
-			object().take_grenade	(*smoke_grenade);
-			return				(true);
-		}
-	}
-
-	// throw grenades only in case when we have them
-	CGrenade					*grenade = object().splinter_grenade();
-	if (!grenade)
-		return					(false);
-
-	if (object().memory().visual().visible_now(enemy))
-		return					(false);
-
-	// do not throw grenades when object is not in our memory (how this can be?)
-	CMemoryInfo					mem_object = object().memory().memory(enemy);
-	if (!mem_object.m_object)
-		return					(false);
-
-	Fvector const&				position = mem_object.m_object_params.m_position;
-	u32 const&					enemy_vertex_id = mem_object.m_object_params.m_level_vertex_id;
-	if (object().Position().distance_to_sqr(position) < _sqr(10.f))
-		return					(false);
-
-	if (!object().agent_manager().member().can_throw_grenade(position,grenade_danger_radius))
-		return					(false);
-
-	if (object().can_kill_member(position,grenade_danger_radius))
-		return					(false);
-
-	// setup throw target
-	object().throw_target		(position, enemy_vertex_id , const_cast<CEntityAlive*>(enemy));
-
-	// here we should check if we are unable to stop grenade throwing
-	// in this case we should return true
-	if (object().inventory().ActiveItem() == grenade)
-		return					(true);
-
-	// do not throw grenades when throw trajectory is obstructed
-	if (!object().throw_enabled())
-		return					(false);
-
-	// do throw grenade
-	object().take_grenade		(*grenade);
-	return						(true);
+	return						(object().should_throw_grenade());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -566,6 +513,30 @@ _value_type CStalkerPropertyEvaluatorShouldAttackMelee::evaluate	()
 		return					(false);
 
 	return						(object().should_attack_melee());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldLaunchGrenade
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldLaunchGrenade::CStalkerPropertyEvaluatorShouldLaunchGrenade	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldLaunchGrenade::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToLaunchGrenade))
+		return					(true);
+
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_storage->property(eWorldPropertyStartedToAttackMelee) || object().critically_wounded())
+		return					(false);
+
+	// it is not worth getting up
+	if (m_storage->property(eWorldPropertyStartedToLieDown))
+		return					(false);
+
+	return						(object().should_launch_grenade());
 }
 
 //////////////////////////////////////////////////////////////////////////

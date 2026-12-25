@@ -31,6 +31,7 @@
 #include "../../agent_enemy_manager.h"
 
 const u32 TOLLS_INTERVAL					= 2000;
+const u32 TOLLS_MAX_INTERVAL				= 8000;
 const float MEMBER_DEATH_DISTANCE			= 10.f;
 const u32 GRENADE_INTERVAL					= 0*1000;
 const float FRIENDLY_GRENADE_ALARM_DIST		= 5.f;
@@ -160,11 +161,12 @@ void CAI_Stalker::react_on_grenades		()
 	if (missile && agent_manager().member().group_behaviour()) {
 //		Msg						("%6d : Stalker %s : grenade reaction",Device.dwTimeGlobal,*m_object->cName());
 		CEntityAlive			*initiator = smart_cast<CEntityAlive*>(Level().Objects.net_Find(reaction.m_grenade->CurrentParentID()));
-		if (is_relation_enemy(initiator))
+		// it saves their lives and does not wait for anybody's silence. Not every faction has words for a grenade of their own
+		bool const				enemy = is_relation_enemy(initiator);
+		bool const				near_friend = !enemy && (missile->Position().distance_to(Position()) < FRIENDLY_GRENADE_ALARM_DIST);
+		if (enemy || (near_friend && !sound().play(StalkerSpace::eStalkerSoundFriendlyGrenadeAlarm)))
 			sound().play		(StalkerSpace::eStalkerSoundGrenadeAlarm);
-		else
-			if (missile->Position().distance_to(Position()) < FRIENDLY_GRENADE_ALARM_DIST)
-				sound().play	(StalkerSpace::eStalkerSoundFriendlyGrenadeAlarm);
+		if (enemy || near_friend) Msg("PROBE_CRY %d (%s) rank %d : %s grenade, %.1f m off",ID(),*CharacterInfo().Community().id(),Rank(),enemy ? "enemy" : "friendly",missile->Position().distance_to(Position())); // PROBE
 	}
 
 	reaction.clear				();
@@ -179,12 +181,11 @@ void CAI_Stalker::react_on_member_death	()
 	if (Device.dwTimeGlobal < reaction.m_time + TOLLS_INTERVAL)
 		return;
 
-	if (agent_manager().member().group_behaviour()) {
-		if (!agent_manager().member().can_cry_info_phrase())
-			return;
-
-		sound().play			(StalkerSpace::eStalkerSoundTolls);
-	}
+	// he waits until the others are silent, but it is no news after some time
+	bool const					news = Device.dwTimeGlobal < reaction.m_time + TOLLS_MAX_INTERVAL;
+	bool const					wounded = reaction.m_member && reaction.m_member->g_Alive();
+	if (news && agent_manager().member().group_behaviour() && !agent_manager().member().cry_info_phrase(this,wounded ? StalkerSpace::eStalkerSoundWounded : StalkerSpace::eStalkerSoundTolls))
+		return;
 
 	reaction.clear				();
 }

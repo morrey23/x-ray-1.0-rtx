@@ -734,6 +734,12 @@ void CSightManager::compute_aiming					(float const time_delta, float const angu
 
 			break;
 		}
+		case aiming_eyes : {
+			m_current.m_head.m_rotation		= Fidentity;
+			m_current.m_shoulder.m_rotation	= Fidentity;
+			m_current.m_spine.m_rotation	= Fidentity;
+			break;
+		}
 		default : NODEFAULT;
 	}
 }

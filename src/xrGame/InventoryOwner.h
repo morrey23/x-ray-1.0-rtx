@@ -135,6 +135,8 @@ public:
 
 	//возвращает текуший разброс стрельбы (в радианах) с учетом движения
 	virtual float GetWeaponAccuracy			() const;
+	// so many times longer he aims with this weapon and reloads it
+	virtual float weapon_delay				(const CWeapon &weapon) const	{ return 1.f; }
 	//максимальный переносимы вес
 	virtual float MaxCarryWeight			() const;
 

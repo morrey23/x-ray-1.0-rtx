@@ -23,8 +23,18 @@ public:
 		ePlanAttack,						// all at once
 		ePlanRaid,							// they come near by both sides, unseen
 		ePlanStrike,						// all fire hard for a short time
-		ePlanBreakAway,						// they go to far covers all together and rest there, the fight is over until they come again
-		ePlanFallBack,						// they are losing and move back one after another
+		ePlanBreakAway,						// they have done enough and leave the fight by turns
+		ePlanFallBack,						// they are losing and give ground by turns
+		ePlanRest,							// they have broken away and sit in far covers until they come again
+	};
+
+	enum ESign {							// of the leader when the plan changes, those who have to go wait for the end of it
+		eSignNone				= u32(0),
+		eSignRound,							// a hand up, then to the left and to the right : they come by two sides
+		eSignForward,
+		eSignBack,
+		eSignStop,
+		eSignRadio,							// to those who have gone round and do not see him
 	};
 
 	typedef CAgentMemberManager::MEMBER_STORAGE		MEMBER_STORAGE;
@@ -53,20 +63,25 @@ private:
 	squad_mask_type			m_helper_mask;		// who gets a wounded comrade up
 	squad_mask_type			m_helped_mask;		// and whom
 	u32						m_help_time;		// when he has gone, or they have decided to leave the wounded where he is
+	ESign					m_sign;				// from the beginning of the plan
+	squad_mask_type			m_sign_mask;		// who gives it
 
 protected:
 	IC		CAgentManager	&object				() const;
-			MEMBER_STORAGE	fighters			() const;
+			MEMBER_STORAGE	fighters			() const;	// the leader is the first
 			float			quality				() const;	// of their work together, by the ranks : .25 of novices, 1.7 of masters
 			const CMemberEnemy	*find_enemy		(const MEMBER_STORAGE &fighters) const;
 			bool			can_change_enemy	() const;
 			Fvector			enemy_position		() const;
 			bool			enemy_lost			() const;
+			bool			enemy_runs			(const MEMBER_STORAGE &fighters) const;	// away from them, with his back to them
 			float			delay				(float time) const;	// of a squad of the quality 1, half of it is enough when the enemy is held down
 			bool			in_contact			(const MEMBER_STORAGE &fighters) const;
 			bool			losing				(const MEMBER_STORAGE &fighters) const;
 			CPreference		preference			(const MEMBER_STORAGE &fighters) const;
 			EPlan			favourite_plan		(const MEMBER_STORAGE &fighters) const;	// by chance, a squad does not do the same every time
+			ESign			choose_sign			(EPlan plan, const MEMBER_STORAGE &fighters) const;
+			bool			waits_for_sign		() const;
 			void			set_plan			(EPlan plan, const MEMBER_STORAGE &fighters);
 			void			start_plan			(EPlan plan, const MEMBER_STORAGE &fighters);
 			bool			choose_detour		(const MEMBER_STORAGE &fighters);
@@ -75,10 +90,13 @@ protected:
 			void			choose_runner		(const MEMBER_STORAGE &fighters);
 			void			choose_helper		(const MEMBER_STORAGE &fighters);
 			void			update_helper		();
+			void			choose_withdrawal	(const MEMBER_STORAGE &fighters);
+			bool			gone_far			(const MEMBER_STORAGE &fighters) const;
 			float			detour_angle		(const Fvector &position) const;
 			Fvector			side_direction		(u32 side) const;
 			bool			goes_round			(const CAI_Stalker *stalker) const;
 			bool			needs_smoke			(const CMemberOrder &order) const;	// he crosses an open place, or cannot defend himself
+			bool			waits_for_smoke		(const MEMBER_STORAGE &fighters) const;
 
 public:
 	IC						CAgentPlanManager	(CAgentManager *object);
@@ -87,6 +105,7 @@ public:
 			void			update_masks		(const squad_mask_type &mask);
 			void			remove_links		(CObject *object);
 	IC		EPlan			current_plan		() const;
+			ESign			sign				(const CAI_Stalker *stalker) const;	// that he gives at this moment
 
 			bool			can_detour			(const CAI_Stalker *stalker) const;
 			Fvector			detour_direction	(const CAI_Stalker *stalker) const;	// from the enemy to the place where he goes
@@ -98,6 +117,9 @@ public:
 			bool			holds_fire			(const CAI_Stalker *stalker) const;	// he has the enemy before him, but waits for the others
 
 			bool			can_run				(const CAI_Stalker *stalker) const;	// to the next cover
+			bool			withdraws			(const CAI_Stalker *stalker) const;	// and this cover is farther from the enemy
+			bool			covered				(const CAI_Stalker *stalker) const;	// he runs and somebody can fire for him
+			bool			covers				(const CAI_Stalker *stalker) const;	// he stays and fires while they go back
 			float			weight				(const CCoverPoint *cover, const CAI_Stalker *stalker) const;
 			bool			watches_back		(const CAI_Stalker *stalker) const;
 			bool			can_reload			(const CAI_Stalker *stalker) const;

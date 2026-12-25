@@ -3,6 +3,7 @@
 #include "../Include/xrRender/animation_motion.h"
 
 class CCoverPoint;
+class CWeapon;
 class IKinematicsAnimated;
 
 // A fight from a cover that nobody has marked on the level : the poses are read from misc\smart_covers.ltx,
@@ -20,9 +21,11 @@ struct description {
 	float				m_hidden;	// the head while he hides, metres to the right of the one who looks at the enemy
 	float				m_leaned;	// and when he fires
 	float				m_step;		// so far to the right he goes himself to fire, 0 if the animations lean him out
+	Fvector				m_throw_point;	// his left hand when a grenade leaves it : to the right, over the floor, to the enemy
 	float				m_entry;	// so far forward he goes while he lies down, 0 if he need not
 	bool				m_crouch;
 	bool				m_facing;	// he is turned to the wall, not with his back to it
+	bool				m_heavy;	// a machine gun can be held so, its barrel rests on something
 
 						description	(CInifile& config, LPCSTR id, u32 animation_slot);
 
@@ -31,6 +34,7 @@ struct description {
 	MotionID			motion		(IKinematicsAnimated& animated, LPCSTR action) const;
 	shared_str			motion_name	(LPCSTR action) const;
 	bool				has_step	() const	{ return !fis_zero(m_step); }
+	bool				suits		(CWeapon const* weapon) const;
 	bool				has_wall	() const	{ return !m_closed.empty(); }	// without it he lies in the open
 
 	// how much of the entry he has passed at this part of the animation "in", both from 0 to 1; somebody else has to move him
@@ -57,6 +61,7 @@ struct loophole {
 
 	Fvector				body_direction	() const;	// where the one who hides here is turned
 	Fvector				fire_position	() const;	// where he stands when he fires
+	Fvector				throw_position	() const;	// where a grenade flies from
 	Fvector				entry_position	() const;	// from where he takes the pose
 	Fvector				point		(float offset, float height) const;
 	bool				in_fov		(Fvector const& position) const;
@@ -72,11 +77,11 @@ struct loophole {
 // The object is always the one who takes cover, the rays go through him.
 // Enemy positions are all the enemies that he knows, the one he fights with is among them.
 
-// looks for a loophole within a step or two of the position, fire goes to the enemy position from the weapon of the slot
-loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object);
+// looks for a loophole within a step or two of the position, fire goes to the enemy position from the weapon
+loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CWeapon const* weapon, CObject* object);
 
 // a level floor where he can lie and fire at an enemy who is far, he lies down from the position; without a pose if there is none
-loophole				lying_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object);
+loophole				lying_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CWeapon const* weapon, CObject* object);
 
 // the place without a pose
 loophole				blind_loophole	(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object);
@@ -104,6 +109,8 @@ struct hurdle {
 	Fvector				m_start;		// he runs from there
 	Fvector				m_finish;		// on the floor behind it
 	float				m_run_up;		// from the start to the place where he leans on it
+	float				m_speed;		// of the run up
+	float				m_animation_speed;
 	float				m_lift;			// how much higher than in the animation he flies
 	bool				m_movable;		// it is no part of the level, the paths do not go round it
 
@@ -111,10 +118,10 @@ struct hurdle {
 	static MotionID		motion		(IKinematicsAnimated& animated);
 };
 
-// is there a hurdle on the straight way to the target, he may have to run up to it first
-bool					find_hurdle		(Fvector const& position, Fvector const& target, CObject* object, hurdle& result);
+// is there a hurdle on the straight way to the target, he may have to run up to it first; the faster he runs, the earlier he jumps and the farther he flies
+bool					find_hurdle		(Fvector const& position, Fvector const& target, float speed, CObject* object, hurdle& result);
 // the same for the one who stands right before it and jumps at once
-bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, CObject* object, hurdle& result);
+bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, float speed, CObject* object, hurdle& result);
 
 // the covers behind crates, barrels and other things that the level knows nothing about
 void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);

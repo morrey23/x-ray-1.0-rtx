@@ -21,8 +21,8 @@
 #include "cover_point.h" 
 #include "agent_manager.h"
 #include "agent_member_manager.h"
-#include "inventory.h"
-#include "weapon.h"
+#include "missile.h" // PROBE
+#include "stalker_animation_manager.h" // PROBE
 
 using namespace StalkerDecisionSpace;
 
@@ -46,6 +46,9 @@ void CStalkerActionDangerGrenadeTakeCover::initialize						()
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
 	object().movement().set_detail_path_type	(DetailPathManager::eDetailPathTypeSmooth);
 	object().movement().set_movement_type		(eMovementTypeRun);
+
+	const CDangerObject *danger = object().memory().danger().selected(); const CMissile *missile = danger ? smart_cast<const CMissile*>(danger->dependent_object()) : 0; const CCoverPoint *cover = object().agent_manager().member().member(&object()).cover(); // PROBE
+	Msg							("PROBE_ESCAPE %d starts, time left %.1f s, grenade noticed at %.1f m, now at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, calm",object().ID(),missile ? float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f : -1.f,danger ? danger->position().distance_to(object().Position()) : -1.f,missile ? missile->Position().distance_to(object().Position()) : -1.f,cover != 0,cover ? cover->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint()); // PROBE
 }
 
 void CStalkerActionDangerGrenadeTakeCover::execute							()
@@ -62,35 +65,11 @@ void CStalkerActionDangerGrenadeTakeCover::execute							()
 	else
 		object().movement().set_nearest_accessible_position	();
 
-	EMentalState				temp;
-	{
-		if (!object().inventory().ActiveItem()) {
-			object().CObjectHandler::set_goal			(eObjectActionIdle);
-			temp										= eMentalStatePanic;
-		}
-		else {
-			CWeapon					*weapon = smart_cast<CWeapon*>(&object().inventory().ActiveItem()->object());
-			if (weapon && weapon->can_be_strapped() && object().best_weapon() && (object().best_weapon()->object().ID() == weapon->ID())) {
-				object().CObjectHandler::set_goal			(eObjectActionStrapped,object().inventory().ActiveItem());
-				if (weapon->strapped_mode())
-					temp									= eMentalStatePanic;
-				else
-					temp									= eMentalStateDanger;
-			}
-			else {
-				object().CObjectHandler::set_goal			(eObjectActionIdle);
-				temp										= eMentalStateDanger;
-			}
-		}
-	}
-
 	if (!object().movement().path_completed()) {
-		object().movement().set_body_state			(eBodyStateStand);
-		if (object().movement().distance_to_destination_greater(2.f)) {
-			object().movement().set_mental_state	(temp);
-			object().sight().setup					(CSightAction(SightManager::eSightTypePathDirection,true,true));
-		}
+		if (object().movement().distance_to_destination_greater(2.f))
+			sprint									();
 		else {
+			object().movement().set_body_state		(eBodyStateStand);
 			object().movement().set_mental_state	(eMentalStateDanger);
 			object().sight().setup					(CSightAction(SightManager::eSightTypeCover,true,true));
 		}

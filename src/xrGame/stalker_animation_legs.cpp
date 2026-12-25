@@ -74,6 +74,9 @@ IC	float CStalkerAnimationManager::legs_switch_factor		() const
 
 bool CStalkerAnimationManager::need_look_back				() const
 {
+	if (eMentalStatePanic == object().movement().mental_state())
+		return					(false);
+
 	if (m_looking_back)
 		return					(true);
 
@@ -153,6 +156,9 @@ MotionID CStalkerAnimationManager::legs_move_animation		()
 	if (eMentalStateDanger != movement.mental_state()) {
 		m_target_speed			= movement.speed(eMovementDirectionForward);
 		m_last_non_zero_speed	= m_target_speed;
+
+		if (eMentalStatePanic == movement.mental_state())
+			return				(m_data_storage->m_part_animations.A[body_state()].m_global.A[23].A[0]);
 
 		return					(
 			m_data_storage->m_part_animations.A[

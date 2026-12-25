@@ -296,6 +296,45 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionLaunchGrenade
+//////////////////////////////////////////////////////////////////////////
+
+// one deliberate act from the choice of the place to the shot
+class CStalkerCombatActionLaunchGrenade : public CStalkerActionCombatBase {
+protected:
+	typedef CStalkerActionCombatBase inherited;
+
+private:
+	enum EState {
+		eStatePrepare,			// hides, takes the launcher or switches to it and loads
+		eStateGo,				// a step or two to where the way is free
+		eStateAim,
+		eStateFire,
+	};
+
+private:
+	EState				m_state;
+	u32					m_state_start_time;
+	u32					m_count;			// of the grenades that he means to launch
+	u32					m_launched_count;
+	int					m_ammo_elapsed;		// before the shot
+
+public:
+						CStalkerCombatActionLaunchGrenade	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize							();
+	virtual void		execute								();
+	virtual void		finalize							();
+
+private:
+			void		set_state							(EState state);
+			void		finish								();
+			void		set_weapon_goal						();
+			bool		loaded								() const;
+			bool		can_go_on							() const;
+			bool		aim									();		// true when the barrel looks where it has to
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionGlobalAnimation
 //////////////////////////////////////////////////////////////////////////
 
@@ -455,10 +494,19 @@ private:
 	enum EState {
 		eStateEnter,			// comes to the wall and turns as the pose needs
 		eStateIdle,
+		eStateReload,
+		eStateIdle2Look,		// from here to the end of a throw he shows himself, the rest of a burst comes while he hides
 		eStateLookout,
+		eStateLook2Idle,
 		eStateIdle2Fire,
 		eStateFire,
 		eStateFire2Idle,
+		eStateIdle2Blind,		// only the weapon comes out, he does not look where he fires
+		eStateBlind,
+		eStateBlind2Idle,
+		eStateThrowStart,		// the hand goes to the belt
+		eStateThrow,			// the grenade flies at the end
+		eStateThrowEnd,
 		eStateDetour,			// leaves the cover to go round the enemy while the others fire
 		eStateLieDown,			// after he has entered, if the pose needs no wall
 		eStateGetUp,			// before he leaves it
@@ -468,8 +516,9 @@ private:
 	smart_cover::loophole	m_loophole;
 	EState				m_state;
 	u32					m_state_start_time;
-	u32					m_state_end_time;	// of idle and fire, the others last as long as their animations or a step
+	u32					m_state_end_time;	// of idle, look, both kinds of fire and reload, the others last as long as their animations or a step
 	u32					m_last_shot_count;	// of a sniper, then he hides
+	u32					m_blind_fire_time;	// when he who does not dare to lean out thinks of it
 
 public:
 						CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name = "");
@@ -477,6 +526,10 @@ public:
 	virtual void		execute							();
 	virtual void		finalize						();
 			bool		looked_out						() const;
+			bool		fires_blindly					() const;
+			bool		can_throw_grenade				() const;	// and does not leave the pose
+			bool		can_give_sign					() const;
+			Fvector		throw_position					() const;
 			void		get_up							();
 
 protected:
@@ -487,6 +540,9 @@ private:
 			void		set_state						(EState state);
 			void		enter							();
 			void		move							(CBlend *blend);
+			void		update_animation				(CBlend *blend);
+			void		throw_grenade					();
+			bool		can_fire_blindly				() const;
 			void		setup_sight						();
 			void		play_hide_sound					();
 

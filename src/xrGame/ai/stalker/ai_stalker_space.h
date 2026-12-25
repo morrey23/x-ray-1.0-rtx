@@ -49,6 +49,7 @@ namespace StalkerSpace {
 		eStalkerSoundEnemyCriticallyWounded,
 		eStalkerSoundEnemyKilledOrWounded,
 		eStalkerSoundThrowGrenade,
+		eStalkerSoundPostCombat,
 
 		eStalkerSoundScript,
 		eStalkerSoundDummy = u32(-1),
@@ -81,6 +82,8 @@ namespace StalkerSpace {
 		eStalkerSoundMaskKillWounded				= (1 << 12) | eStalkerSoundMaskDanger,
 		eStalkerSoundMaskEnemyCriticallyWounded		= (1 << 13) | eStalkerSoundMaskDanger,
 		eStalkerSoundMaskEnemyKilledOrWounded		= (1 << 14) | eStalkerSoundMaskDanger,
+		eStalkerSoundMaskThrowGrenade				= (1 << 15) | eStalkerSoundMaskDanger,
+		eStalkerSoundMaskPostCombat					= (1 << 16) | eStalkerSoundMaskDanger,
 		eStalkerSoundMaskPanicHuman					= eStalkerSoundMaskDanger,
 		eStalkerSoundMaskPanicMonster				= eStalkerSoundMaskDanger,
 		eStalkerSoundMaskTolls						= eStalkerSoundMaskDanger,
@@ -94,6 +97,18 @@ namespace StalkerSpace {
 		eMeleeAnimationBlow	= u32(0),
 		eMeleeAnimationRecover,				// after the blow
 		eMeleeAnimationShove,
+	};
+
+	// how a launcher is used, every kind has a style of its own
+	struct SLaunchStyle {
+		float		m_min_distance;			// nearer the grenade is not armed yet, or he kills himself
+		float		m_max_distance;
+		float		m_danger_radius;		// nobody of his own may be so near to the target
+		float		m_miss;					// of a man of the middle rank
+		float		m_aim_time;				// the same, milliseconds
+		float		m_interval;				// the same, between two launches
+		u32			m_max_count;			// one after another
+		bool		m_arc;					// over his cover, a rocket flies straight
 	};
 
 	enum EBodyAction {

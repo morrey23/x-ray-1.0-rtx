@@ -352,6 +352,19 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldLaunchGrenade
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldLaunchGrenade : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+							CStalkerPropertyEvaluatorShouldLaunchGrenade	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type		evaluate										();
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorShouldHelpWounded
 //////////////////////////////////////////////////////////////////////////
 
