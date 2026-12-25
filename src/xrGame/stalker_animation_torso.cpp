@@ -202,6 +202,9 @@ MotionID CStalkerAnimationManager::weapon_animation(u32 slot, const EBodyState &
 		return					(animation[4].A[0]);
 #endif
 	}
+	// he busies himself with the launcher, there is no motion for it
+	case CWeapon::eSwitch:
+		return					(animation[4].A[0]);
 	case CWeapon::eShowing:
 		return					(torso().select(animation[0].A));
 	case CWeapon::eHiding:

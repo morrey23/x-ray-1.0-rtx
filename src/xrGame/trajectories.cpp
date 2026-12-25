@@ -210,7 +210,7 @@ bool trajectory_intersects_geometry	(float							trajectory_time,
 	const float				high = trajectory_time;
 	for (;;) {
 		float				time = 
-			trajectory_select_pick_time(low, high, trajectory_start, trajectory_start, gravity, epsilon);
+			trajectory_select_pick_time(low, high, trajectory_start, trajectory_velocity, gravity, epsilon);
 
 		if (!trajectory_check_collision(low, time, trajectory_start, trajectory_velocity, gravity, self_object, ignored_object, collide_position, temp_rq_results, box_size, out_trajectory_picks, out_collide_tris)) {
 			if (fsimilar(time,high) && collide_position.similar(trajectory_end,.2f))

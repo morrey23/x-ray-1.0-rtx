@@ -190,6 +190,24 @@ void CGrenade::Throw()
 	m_thrown = true;
 }
 
+// the one that flies comes from the server, not at once
+void CGrenade::PrepareThrow()
+{
+	if (!m_fake_missile)
+		spawn_fake_missile();
+}
+
+bool CGrenade::ThrowFromSlot()
+{
+	Throw();
+	if (!m_thrown)
+		return false;
+
+	PutNextToSlot();
+	DestroyObject();
+	return true;
+}
+
 
 
 void CGrenade::Destroy()
@@ -235,6 +253,7 @@ void CGrenade::PutNextToSlot()
 	VERIFY(!getDestroy());
 	//выкинуть гранату из инвентаря
 	NET_Packet						P;
+	bool const						active = m_pCurrentInventory && (m_pCurrentInventory->ActiveItem() == this);
 	if (m_pCurrentInventory)
 	{
 		m_pCurrentInventory->Ruck(this);
@@ -259,7 +278,8 @@ void CGrenade::PutNextToSlot()
 			P.w_u16(pNext->ID());
 //			P.w_u16(pNext->BaseSlot());
 			pNext->u_EventSend(P);
-			m_pCurrentInventory->SetActiveSlot(pNext->GetSlot());
+			if (active)
+				m_pCurrentInventory->SetActiveSlot(pNext->GetSlot());
 		}
 		else
 		{

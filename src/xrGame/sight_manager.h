@@ -27,6 +27,7 @@ public:
 		aiming_none				= u32(0),
 		aiming_weapon 			= u32(1),
 		aiming_head				= u32(2),
+		aiming_eyes				= u32(3),	// the bones stay as the animation has put them
 	}; // enum
 	enum animation_frame_type {
 		animation_frame_none	= u32(0),

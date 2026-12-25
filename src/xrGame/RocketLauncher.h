@@ -17,6 +17,8 @@ public:
 			void SpawnRocket	(const shared_str& rocket_section, CGameObject* parent_rocket_launcher);
 			void LaunchRocket	(const Fmatrix& xform,  const Fvector& vel, const Fvector& angular_vel);
 
+	IC		float launch_speed	() const	{return m_fLaunchSpeed;}
+
 protected:			   
 	DEFINE_VECTOR(CCustomRocket*, ROCKET_VECTOR, ROCKETIT);
 	ROCKET_VECTOR		m_rockets;
