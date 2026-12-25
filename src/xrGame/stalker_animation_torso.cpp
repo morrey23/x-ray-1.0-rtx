@@ -22,6 +22,12 @@
 
 const u32	need_look_back_time_interval = 2000;
 
+// 0 - the gun is at his eye, 1 - at his hip, some weapons have only the first one; the animations of the run are from the hip themselves
+static u32 get_aim_index(const CAI_Stalker &stalker, const CAniVector &animation)
+{
+	return							((stalker.hip_fire_mode() && (animation.A.size() > 1)) ? 1 : 0);
+}
+
 MotionID CStalkerAnimationManager::aim_animation(const u32 &slot, const xr_vector<CAniVector> &animation, const u32 &index) const
 {
 	if (!m_special_danger_move)
@@ -40,6 +46,7 @@ MotionID CStalkerAnimationManager::aim_animation(const u32 &slot, const xr_vecto
 
 	switch (index) {
 	case 0: return			(animation[6].A[4]);
+	case 1: return			(animation[6].A[1]);
 	case 2: return			(animation[6].A[5]);
 	case 3: return			(animation[6].A[6]);
 	default: NODEFAULT;
@@ -117,13 +124,13 @@ MotionID CStalkerAnimationManager::unknown_object_animation(u32 slot, const EBod
 	case ObjectHandlerSpace::eWorldOperatorQueueWait1:
 	case ObjectHandlerSpace::eWorldOperatorQueueWait2:	{
 		if (standing())
-			return				(aim_animation(slot, animation, 0));
+			return				(aim_animation(slot, animation, get_aim_index(stalker, animation[6])));
 
 		if (eMovementTypeWalk == movement.movement_type()) {
 			if ((body_state == eBodyStateStand) && (slot == 2) && need_look_back())
 				return			(animation[13 + m_looking_back - 1].A[1]);
 			else
-				return			(aim_animation(slot, animation, 0));
+				return			(aim_animation(slot, animation, get_aim_index(stalker, animation[6])));
 		}
 
 		if ((body_state == eBodyStateStand) && (slot == 2) && need_look_back())
@@ -201,13 +208,13 @@ MotionID CStalkerAnimationManager::weapon_animation(u32 slot, const EBodyState &
 		CAI_Stalker				&stalker = object();
 		CStalkerMovementManager	&movement = stalker.movement();
 		if (standing())
-			return				(animation[1].A[0]);
+			return				(animation[1].A[get_aim_index(stalker, animation[1])]);
 
 		if (eMovementTypeWalk == movement.movement_type()) {
 			if ((body_state == eBodyStateStand) && (slot == 2) && need_look_back())
 				return			(animation[13 + m_looking_back - 1].A[1/**1/**/]);
 			else
-				return			(animation[1].A[0/**2/**/]);
+				return			(animation[1].A[get_aim_index(stalker, animation[1])/**2/**/]);
 		}
 
 		if ((body_state == eBodyStateStand) && (slot == 2) && need_look_back())

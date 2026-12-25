@@ -21,10 +21,15 @@
 #include "agent_member_manager.h"
 #include "agent_enemy_manager.h"
 #include "inventory_item.h"
+#include "sight_manager.h"
+#include "ai_object_location.h"
+#include "ai_space.h"
+#include "level_graph.h"
 
 using namespace StalkerSpace;
 
 const float start_fire_angle_difference	= PI_DIV_8;
+const float hip_fire_angle_difference	= PI_DIV_4;		// from the hip he fires while he is still turning
 
 CStalkerActionCombatBase::CStalkerActionCombatBase	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited	(object,action_name)
@@ -67,7 +72,7 @@ void CStalkerActionCombatBase::fire					()
 	float								yaw,pitch;
 	direction.getHP						(yaw,pitch);
 	const MonsterSpace::SBoneRotation	&current_angles = object().movement().head_orientation();
-	if (angle_difference(-yaw,current_angles.current.yaw) > start_fire_angle_difference) {
+	if (angle_difference(-yaw,current_angles.current.yaw) > (object().hip_fire_mode() ? hip_fire_angle_difference : start_fire_angle_difference)) {
 		aim_ready						();
 		return;
 	}
@@ -94,8 +99,28 @@ void CStalkerActionCombatBase::aim_ready_force_full	()
 	object().CObjectHandler::set_goal	(eObjectActionAimForceFull1,object().best_weapon(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 }
 
-void CStalkerActionCombatBase::select_queue_params	(const float &distance, u32 &min_queue_size, u32 &max_queue_size, u32 &min_queue_interval, u32 &max_queue_interval) const
+// one look after another to the sides where nothing is in the way, the experienced are quicker
+void CStalkerActionCombatBase::look_around			(const Fvector &enemy_position)
 {
+	static const float					look_time = 1000.f;		// of a man of the middle rank
+	static const float					closed_value = .3f;		// a wall is so near that nobody comes from there
+	static const float					angles[] = { 0.f, PI_DIV_2, -PI_DIV_2, PI - PI_DIV_4, PI_DIV_4 - PI };
+
+	float								yaw,pitch;
+	Fvector().sub						(enemy_position,object().Position()).getHP(yaw,pitch);
+	// comrades do not look to the same side
+	u32 const							look = object().ID() + (Device.dwTimeGlobal - start_level_time())/iFloor(object().rank_delay()*look_time);
+	float const							angle = angle_normalize(yaw + angles[look % (sizeof(angles)/sizeof(angles[0]))]);
+	if (ai().level_graph().cover_in_direction(angle,object().ai_location().level_vertex_id()) > closed_value)
+		yaw								= angle;
+	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,0.f),true));
+}
+
+void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance, u32 &min_queue_size, u32 &max_queue_size, u32 &min_queue_interval, u32 &max_queue_interval) const
+{
+	// nobody aims on the run, the bursts are the same as at an enemy who is near
+	float const							distance = object().hip_fire_mode() ? 0.f : enemy_distance;
+
 	/**/
 	int									weapon_type = 6;
 	if (object().best_weapon())

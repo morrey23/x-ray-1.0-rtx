@@ -357,6 +357,10 @@ bool CEnemyManager::need_update				(const bool &only_wounded) const
 	if (stalker && stalker->wounded())
 		return					(true);
 
+	// a man watches the whole pack, the nearest beast is the most dangerous one
+	if (enable_enemy_change() && m_stalker && !selected()->human_being())
+		return					(true);
+
 	u32 const					last_hit_time = m_object->memory().hit().last_hit_time();
 	if (last_hit_time && (last_hit_time > m_last_enemy_change)) {
 		const CEntityAlive		*enemy = smart_cast<CEntityAlive*>(Level().Objects.net_Find(m_object->memory().hit().last_hit_object_id()));

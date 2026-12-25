@@ -312,6 +312,7 @@ public:
 	float						pick_distance();
 	IC		float						start_pick_distance() const;
 	bool						fire_make_sense();
+	bool						hip_fire_mode() const;
 	bool						looked_out() const;
 
 	virtual LPCSTR						Name() const;
@@ -657,8 +658,11 @@ public:
 	const CCoverPoint			*find_retreat_cover(const Fvector &position_to_retreat_from);
 
 private:
+	bool						thinks_of_covers() const;
 	bool						can_use_smart_covers() const;
 	const CCoverPoint			*find_best_smart_cover(const Fvector &position_to_cover_from);
+	bool						can_use_monster_covers(const Fvector &position_to_cover_from) const;
+	const CCoverPoint			*find_best_monster_cover(const Fvector &position_to_cover_from);
 	float						best_cover_value(const Fvector &position_to_cover_from);
 	void						compute_enemy_distances(float &minimum_enemy_distance, float &maximum_enemy_distance);
 	void						update_best_cover_actuality(const Fvector &position_to_cover_from);
