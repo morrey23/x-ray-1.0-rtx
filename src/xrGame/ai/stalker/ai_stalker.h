@@ -743,6 +743,7 @@ public:
 	xr_vector<const CAI_Stalker*>	comrades() const;
 	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const;
 	bool						find_hurdle();
+	float						jump_speed() const;
 	IC		const smart_cover::hurdle	&hurdle() const;
 	void						on_jump_completed();
 	IC		CCoverPoint const* const&	current_best_cover() const;

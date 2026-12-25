@@ -1544,10 +1544,10 @@ void CStalkerCombatActionGlobalAnimation::unbind_global_selector	()
 // the times of the animation, see smart_cover::hurdle::motion
 static const float	s_jump_hand_time			= 1.9f;		// his hand is on the wall
 static const float	s_jump_finish_time			= 2.77f;	// his feet are on the floor again
-static const float	s_jump_run_speed			= 2.05f;	// before the wall
 static const float	s_jump_blend_accrue			= 6.f;		// the run up is too short for the usual one
 
 static const u32	s_jump_run_up_time			= 2500;		// he gives it up if he has not jumped by then
+static const u32	s_jump_sprint_time			= 1200;		// the one who flees has no time to stand before it
 static const float	s_jump_max_turn				= PI_DIV_4;	// he turns the rest on the run
 
 CStalkerCombatActionJumpOver::CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name) :
@@ -1600,7 +1600,8 @@ void CStalkerCombatActionJumpOver::execute		()
 	inherited::execute					();
 
 	// he does not fire, and the one who flees does not aim
-	if (object().memory().enemy().selected() && (object().movement().target_mental_state() != eMentalStatePanic))
+	bool const							flees = object().movement().target_mental_state() == eMentalStatePanic;
+	if (object().memory().enemy().selected() && !flees)
 		aim_ready						();
 
 	// the body does not follow the head when the turn is small
@@ -1616,14 +1617,14 @@ void CStalkerCombatActionJumpOver::execute		()
 	direction().getHP					(yaw,pitch);
 	bool const							turned = angle_difference(object().movement().body_orientation().current.yaw,-yaw) <= s_jump_max_turn;
 	smart_cover::hurdle					hurdle;
-	if (turned && smart_cover::find_near_hurdle(object().Position(),direction(),&object(),hurdle)) {
+	if (turned && smart_cover::find_near_hurdle(object().Position(),direction(),object().jump_speed(),&object(),hurdle)) {
 		m_hurdle						= hurdle;
 		jump							();
 		return;
 	}
 
 	// somebody has come in the way or at him
-	if ((Device.dwTimeGlobal > start_level_time() + s_jump_run_up_time) || object().should_attack_melee())
+	if ((Device.dwTimeGlobal > start_level_time() + (flees ? s_jump_sprint_time : s_jump_run_up_time)) || object().should_attack_melee())
 		complete						();
 }
 
@@ -1653,8 +1654,8 @@ void CStalkerCombatActionJumpOver::set_destination	(const Fvector &position)
 void CStalkerCombatActionJumpOver::jump			()
 {
 	// the farther the wall, the longer he runs up to it
-	m_start_time						= s_jump_hand_time - m_hurdle.m_run_up/s_jump_run_speed;
-	Msg									("PROBE_JUMP %d starts at %.2f %.2f %.2f to %.2f %.2f %.2f run up %.2f lift %.2f movable %d",object().ID(),VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_run_up,m_hurdle.m_lift,m_hurdle.m_movable); // PROBE
+	m_start_time						= s_jump_hand_time - m_hurdle.m_run_up*m_hurdle.m_animation_speed/m_hurdle.m_speed;
+	Msg									("PROBE_JUMP %d starts at %.2f %.2f %.2f to %.2f %.2f %.2f run up %.2f lift %.2f movable %d speed %.1f animation %.2f",object().ID(),VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_run_up,m_hurdle.m_lift,m_hurdle.m_movable,m_hurdle.m_speed,m_hurdle.m_animation_speed); // PROBE
 
 	object().movement().set_movement_type		(eMovementTypeStand);
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,direction(),true));
@@ -1676,6 +1677,7 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 	struct cut_time : public IterateBlendsCallback {
 		MotionID						m_motion;
 		float							m_start_time;
+		float							m_speed;
 
 		virtual void operator()			(CBlend &blend)
 		{
@@ -1684,16 +1686,18 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 
 			clamp						(blend.timeCurrent,m_start_time,s_jump_finish_time);
 			blend.blendAccrue			= s_jump_blend_accrue;
+			blend.speed					= m_speed;
 		}
 	}									cut_time;
 	cut_time.m_motion					= blend->motionID;
 	cut_time.m_start_time				= m_start_time;
+	cut_time.m_speed					= m_hurdle.m_animation_speed;
 	smart_cast<IKinematicsAnimated*>(object().Visual())->LL_IterateBlends(cut_time);
 
 	float const							time = blend->timeCurrent;
 	float const							length = m_hurdle.m_start.distance_to_xz(m_hurdle.m_finish);
 	float const							flight = _max(time - s_jump_hand_time,0.f)/(s_jump_finish_time - s_jump_hand_time);
-	float const							way = time < s_jump_hand_time ? (time - m_start_time)*s_jump_run_speed : m_hurdle.m_run_up + (length - m_hurdle.m_run_up)*flight;
+	float const							way = time < s_jump_hand_time ? (time - m_start_time)*m_hurdle.m_speed/m_hurdle.m_animation_speed : m_hurdle.m_run_up + (length - m_hurdle.m_run_up)*flight;
 
 	Fvector								position = Fvector().lerp(m_hurdle.m_start,m_hurdle.m_finish,way/length);
 	position.y							= m_hurdle.m_start.y + (m_hurdle.m_finish.y - m_hurdle.m_start.y)*flight + m_hurdle.m_lift*_sin(PI*flight);

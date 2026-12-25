@@ -92,6 +92,8 @@ struct hurdle {
 	Fvector				m_start;		// he runs from there
 	Fvector				m_finish;		// on the floor behind it
 	float				m_run_up;		// from the start to the place where he leans on it
+	float				m_speed;		// of the run up
+	float				m_animation_speed;
 	float				m_lift;			// how much higher than in the animation he flies
 	bool				m_movable;		// it is no part of the level, the paths do not go round it
 
@@ -99,10 +101,10 @@ struct hurdle {
 	static MotionID		motion		(IKinematicsAnimated& animated);
 };
 
-// is there a hurdle on the straight way to the target, he may have to run up to it first
-bool					find_hurdle		(Fvector const& position, Fvector const& target, CObject* object, hurdle& result);
+// is there a hurdle on the straight way to the target, he may have to run up to it first; the faster he runs, the earlier he jumps and the farther he flies
+bool					find_hurdle		(Fvector const& position, Fvector const& target, float speed, CObject* object, hurdle& result);
 // the same for the one who stands right before it and jumps at once
-bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, CObject* object, hurdle& result);
+bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, float speed, CObject* object, hurdle& result);
 
 // the covers behind crates, barrels and other things that the level knows nothing about
 void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);
