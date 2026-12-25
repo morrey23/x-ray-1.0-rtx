@@ -206,6 +206,7 @@ void CPHCapture::Init( )
 	float 					pool_force_factor=4.f;
 	m_capture_distance		=ini->r_float("capture","distance");					//distance
 	m_capture_force			=ini->r_float("capture","capture_force");				//capture force
+	m_release_distance		=ini->line_exist("capture","release_distance") ? ini->r_float("capture","release_distance") : flt_max;
 	m_capture_time			=ini->r_u32("capture","time_limit")*1000;				//time;		
 	m_time_start			=Device.dwTimeGlobal;
 	float max_pull_force    =ini->r_float("capture","pull_force");					//pull force
