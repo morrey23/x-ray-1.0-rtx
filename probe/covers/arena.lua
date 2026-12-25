@@ -12,6 +12,7 @@ local function place(x, z)
 		if lv and lv < 4294967295 and math.abs(level.vertex_position(lv).y + 21) < 1 and free(level.vertex_position(lv)) then return level.vertex_position(lv), lv end
 	end end
 end
+arena.place = place		-- the nearest free point of the ai map, or nothing
 -- the actor stands on the top of a container in the middle
 function arena.watch() db.actor:set_actor_position(vector():set(152, -17.2, 112)) db.actor:set_actor_direction(math.atan2(-2, -10)) end
 -- the teams are of factions that leave the guards of the Bar alone, and each has a squad of its own

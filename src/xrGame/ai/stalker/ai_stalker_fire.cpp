@@ -1338,10 +1338,7 @@ void CAI_Stalker::stun(float power, const Fvector &position)
 
 	bool const				already_critically_wounded = critically_wounded();
 	inherited::stun(power, position);
-
-	// he has not heard what it was, but he remembers where
-	if (!memory().enemy().selected())
-		memory().danger().add(CDangerObject(0, position, Device.dwTimeGlobal, CDangerObject::eDangerTypeAttackSound, CDangerObject::eDangerPerceiveTypeSound));
+	remember_blow(position);
 
 	if (already_critically_wounded || should_kneel() || !critical_wound_external_conditions_suitable())
 		return;
@@ -1354,6 +1351,50 @@ void CAI_Stalker::stun(float power, const Fvector &position)
 bool CAI_Stalker::should_kneel() const
 {
 	return					(stunned(m_stun_kneel_time));
+}
+
+// he has not heard what it was, but he remembers where
+void CAI_Stalker::remember_blow(const Fvector &position)
+{
+	if (!memory().enemy().selected())
+		memory().danger().add(CDangerObject(0, position, Device.dwTimeGlobal, CDangerObject::eDangerTypeAttackSound, CDangerObject::eDangerPerceiveTypeSound));
+}
+
+// A beast at this position holds him and says so again and again, when it is silent he is free and only stunned, see CStalkerCombatActionStunned.
+// false : he does not play the motion, he has just been seized or something else leads him
+bool CAI_Stalker::seize(const Fvector &position, LPCSTR motion)
+{
+	static const u32		hold_time = 600;		// longer than from one update of a beast to another
+
+	if (!g_Alive() || wounded())
+		return				(false);
+
+	bool const				obeys = seized() && (animation().global().animation() == m_seize_motion);
+	if (!seized())
+		remember_blow(position);
+
+	inherited::stun(1.f, position);
+	m_seize_position		= position;
+	m_seize_motion			= smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(motion);
+	m_seize_end_time		= Device.dwTimeGlobal + hold_time;
+	return					(obeys);
+}
+
+// it turns him round to itself
+void CAI_Stalker::update_seize()
+{
+	static const float		turn_speed = 1.5f*PI;
+
+	if (!seized())
+		return;
+
+	float					yaw, pitch;
+	Fvector().sub(m_seize_position, Position()).getHP(yaw, pitch);
+	movement().m_body.current.yaw	= angle_normalize(movement().m_body.current.yaw);
+	angle_lerp(movement().m_body.current.yaw, angle_normalize(-yaw), turn_speed, client_update_fdelta());
+	movement().m_body.target	= movement().m_body.current;
+	movement().m_head.current	= movement().m_body.current;
+	movement().m_head.target	= movement().m_body.current;
 }
 
 static const SLaunchStyle	s_barrel_launch = { 15.f, 60.f, 8.f, 2.2f, 400.f, 20000.f, 1, true };

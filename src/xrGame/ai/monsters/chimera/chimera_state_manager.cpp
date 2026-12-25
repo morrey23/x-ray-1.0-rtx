@@ -41,10 +41,9 @@ void CStateManagerChimera::execute()
 	const CEntityAlive* enemy	= object->EnemyMan.get_enemy	();
 
 	if (enemy) {
-		//if (check_state(eStateThreaten)) state_id = eStateThreaten;
 		switch (object->EnemyMan.get_danger_type()) {
 			case eStrong:	state_id = eStatePanic; break;
-			case eWeak:		state_id = eStateAttack; break;
+			case eWeak:		state_id = check_state(eStateThreaten) ? eStateThreaten : eStateAttack; break;
 		}
 	} else if (object->HitMemory.is_hit()) {
 		state_id = eStateHitted;

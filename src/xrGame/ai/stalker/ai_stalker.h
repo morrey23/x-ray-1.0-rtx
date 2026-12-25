@@ -197,6 +197,11 @@ private:
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
 
+	// by a beast
+	Fvector							m_seize_position;
+	MotionID						m_seize_motion;
+	u32								m_seize_end_time;
+
 	// best item/ammo selection members
 public:
 	bool							m_item_actuality;
@@ -455,7 +460,14 @@ public:
 
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;
+	bool						seize(const Fvector &position, LPCSTR motion);
+	IC		bool						seized() const;
+	IC		const MotionID				&seize_motion() const;
+private:
+	void						update_seize();
+	void						remember_blow(const Fvector &position);
 
+public:
 	virtual LPCSTR						Name() const;
 	virtual BOOL						feel_touch_contact(CObject* O);
 	virtual BOOL						feel_touch_on_contact(CObject* O);

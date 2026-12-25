@@ -60,6 +60,8 @@ class CControlJump : public CControl_ComCustom<SControlJumpData> {
 	float			m_max_distance;
 	float			m_max_angle;
 	float			m_max_height;
+	float			m_target_offset;		// he comes down so far before the enemy
+	bool			m_check_way;			// he jumps only if nothing is in his way
 
 	// run-time params
 	u32				m_time_next_allowed;
@@ -91,6 +93,7 @@ public:
 
 	// check for distance and angle difference
 	virtual	bool	can_jump				(CObject *target);
+			bool	can_jump				(const Fvector &position);	// nothing is in his way
 
 	// stop/break jump and all of jumping states
 	virtual void	stop					();
@@ -108,6 +111,9 @@ private:
 
 			// check current jump state		
 			bool	is_on_the_ground	();
+
+			// check if he could run there straight
+			bool	is_way_straight		(const Fvector &position);
 
 			// position prediction
 			Fvector	predict_position	(CObject *obj, const Fvector &pos);

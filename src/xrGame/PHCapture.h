@@ -18,6 +18,7 @@ public:
 virtual				~CPHCapture	();
 
 bool				Failed		(){return e_state == cstFree;}
+bool				Captured	(){return e_state == cstCaptured;}
 
 void				Release		();
 void				RemoveConnection(CObject* O);
@@ -35,6 +36,7 @@ float				m_pull_force;
 float				m_capture_force;
 float				m_capture_distance;
 float				m_pull_distance;
+float				m_release_distance;
 u32					m_capture_time;
 u32					m_time_start;
 CBoneInstance		*m_capture_bone;

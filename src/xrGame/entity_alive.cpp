@@ -778,18 +778,24 @@ void CEntityAlive::UpdateBloodTrail()
 		blood_size += (*it)->BloodSize();
 	clamp(blood_size, m_fStopBloodWoundSize, 1.f);
 
+	// a runner makes several steps between two updates
+	PlaceBloodTrail(Position(), blood_size, 4);
+}
+
+// from the last mark to this place, one who was moved by a script does not leave a line
+void CEntityAlive::PlaceBloodTrail(const Fvector& to, float blood_size, u32 count_max)
+{
 	const float step = _max(m_fBloodTrailStep/(blood_size*(m_fBloodAmount - 1.f)), 0.1f);
 
-	// a runner makes several steps between two updates, one who was moved by a script does not leave a line
-	for(u32 i = 0; m_vBloodPos.distance_to(Position()) >= step; ++i)
+	for(u32 i = 0; m_vBloodPos.distance_to(to) >= step; ++i)
 	{
-		if(i == 4)
+		if(i == count_max)
 		{
-			m_vBloodPos = Position();
+			m_vBloodPos = to;
 			break;
 		}
 		Fvector way;
-		way.sub(Position(), m_vBloodPos).normalize();
+		way.sub(to, m_vBloodPos).normalize();
 		m_vBloodPos.mad(way, step);
 
 		// the renderer does not turn a mark on a floor as it is asked : of two kinds the one that lies nearer to his way
@@ -819,6 +825,7 @@ void CEntityAlive::StartBloodPool()
 		worst			= size;
 		m_BloodPoolBone	= (*it)->GetBoneNum();
 	}
+	m_vBloodPos = Position();
 }
 
 void CEntityAlive::UpdateBloodPool()
@@ -835,9 +842,10 @@ void CEntityAlive::UpdateBloodPool()
 	smart_cast<IKinematics*>(Visual())->CalculateBones();
 	CParticlesPlayer::GetBonePos(this, m_BloodPoolBone, Fvector().set(0.f, 0.f, 0.f), pos);
 
-	// he still falls or was moved, it begins where he comes to rest
+	// he still falls or is dragged away, it begins where he comes to rest
 	if(!pos.similar(m_vBloodPos, 0.05f))
 	{
+		PlaceBloodTrail		(pos, 1.f, 10);
 		m_vBloodPos			= pos;
 		m_fBloodPoolSize	= 0.f;
 		m_fBloodPoolTime	= Device.fTimeGlobal + BLOOD_POOL_REST_TIME;

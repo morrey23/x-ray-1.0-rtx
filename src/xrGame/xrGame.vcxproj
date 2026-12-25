@@ -565,6 +565,8 @@
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_execute_inline.h" />
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_hide.h" />
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_hide_inline.h" />
+    <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_abduct.h" />
+    <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_abduct_inline.h" />
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_inline.h" />
     <ClInclude Include="ai\Monsters\Boar\boar.h" />
     <ClInclude Include="ai\Monsters\Boar\boar_state_manager.h" />
