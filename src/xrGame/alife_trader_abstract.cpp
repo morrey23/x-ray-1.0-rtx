@@ -65,6 +65,16 @@ void CSE_ALifeTraderAbstract::spawn_supplies	()
 			CSpecificCharacter selected_char;
 			selected_char.Load(m_SpecificCharacter);
 			dynamic_object->spawn_supplies(selected_char.SupplySpawn());
+
+			// what the people of his faction carry besides it
+			LPCSTR						community = *selected_char.Community().id();
+			if (community && pSettings->section_exist("communities_supplies") && pSettings->line_exist("communities_supplies",community)) {
+				LPCSTR					supply = pSettings->r_string("communities_supplies",community);
+				string64				item, probability;
+				string256				supplies;
+				sprintf_s				(supplies,"[spawn]\n%s = 1, prob=%s\n",_GetItem(supply,0,item),_GetItem(supply,1,probability));
+				dynamic_object->spawn_supplies(supplies);
+			}
 		}
 	}
 }

@@ -49,6 +49,7 @@ private:
 	squad_mask_type			m_detour_masks[2];	// who goes round the enemy by the left and by the right side
 	squad_mask_type			m_run_mask;			// whose turn to run is
 	u32						m_run_time;
+	u32						m_smoke_time;		// when they have thrown a smoke grenade
 
 protected:
 	IC		CAgentManager	&object				() const;
@@ -74,6 +75,8 @@ protected:
 			float			detour_angle		(const Fvector &position) const;
 			Fvector			side_direction		(u32 side) const;
 			bool			goes_round			(const CAI_Stalker *stalker) const;
+			bool			needs_smoke			(const CMemberOrder &order) const;	// he crosses an open place, or cannot defend himself
+			bool			waits_for_smoke		(const MEMBER_STORAGE &fighters) const;
 
 public:
 	IC						CAgentPlanManager	(CAgentManager *object);
@@ -99,6 +102,9 @@ public:
 			float			weight				(const CCoverPoint *cover, const CAI_Stalker *stalker) const;
 			bool			watches_back		(const CAI_Stalker *stalker) const;
 			bool			can_reload			(const CAI_Stalker *stalker) const;
+
+			bool			find_smoke_target	(Fvector &position) const;	// between the enemy and the one who needs it
+	IC		void			on_smoke_thrown		();
 };
 
 #include "agent_plan_manager_inline.h"

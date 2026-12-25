@@ -67,6 +67,16 @@ IC	bool CAI_Stalker::wounded									() const
 	return					(m_wounded);
 }
 
+IC	StalkerSpace::EWoundStage CAI_Stalker::wound_stage			() const
+{
+	return					(m_wound_stage);
+}
+
+IC	bool CAI_Stalker::crawls									() const
+{
+	return					(m_crawl_motion != eCrawlMotionNone);
+}
+
 IC	const CAI_Stalker::CRITICAL_WOUND_WEIGHTS &CAI_Stalker::critical_wound_weights	() const
 {
 	VERIFY					(!m_critical_wound_weights.empty());
@@ -109,6 +119,11 @@ IC	float CAI_Stalker::rank_visibility							() const
 IC	float CAI_Stalker::rank_hearing								() const
 {
 	return					(m_fRankHearing);
+}
+
+IC	float CAI_Stalker::grenade_alarm_distance					() const
+{
+	return					(m_grenade_alarm_distance*m_fRankHearing);
 }
 
 IC	float CAI_Stalker::rank_speed								() const

@@ -181,8 +181,8 @@ CStalkerActionCombatBase::EWay CStalkerActionCombatBase::go_from_enemy	(const Fv
 	bool const							burst =
 		!near_enemy && !covered && !novice && object().ready_to_kill() &&
 		((Device.dwTimeGlobal - start_level_time())%(run_time + burst_time) >= run_time);
-	// nobody turns his back to a beast
-	bool const							run = !burst && (hurry || !near_enemy || !human_being);
+	// nobody turns his back to a beast. The one who limps cannot run, there is nothing to turn for
+	bool const							run = !burst && !object().limps() && (hurry || !near_enemy || !human_being);
 	bool const							turn = human_being && !arrived && !burst && (novice || (run && (way_cos >= behind_cos)));
 
 	object().movement().set_body_state	(eBodyStateStand);

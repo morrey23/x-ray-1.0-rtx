@@ -363,9 +363,8 @@ void CExplosive::Explode()
 	//включаем подсветку от взрыва
 	StartLight();
 
-	// what hurts nobody is a smoke grenade. A metre above the ground the smoke has room to go
-	const bool is_smoke = fis_zero(m_fBlastHit);
-	g_pGamePersistent->Environment().eff_Wind->AddSmoke(Fvector().mad(pos, dir, 1.f), is_smoke ? 600.f : m_fBlastRadius * 6.f, is_smoke ? 25.f : 0.f);
+	// a metre above the ground the smoke has room to go
+	g_pGamePersistent->Environment().eff_Wind->AddSmoke(Fvector().mad(pos, dir, 1.f), IsSmoke() ? 600.f : m_fBlastRadius * 6.f, IsSmoke() ? m_fExplodeDurationMax : 0.f);
 
 	//trace frags
 	Fvector frag_dir; 
@@ -435,7 +434,7 @@ STOP_PROFILE
 	// Explode Effector	//////////////
 	CGameObject* GO = smart_cast<CGameObject*>(Level().CurrentEntity());
 	CActor* pActor = smart_cast<CActor*>(GO);
-	if(pActor)
+	if(pActor && !IsSmoke())
 	{
 		float dist_to_actor = pActor->Position().distance_to(pos);
 		float max_dist		= EFFECTOR_RADIUS;
@@ -818,7 +817,10 @@ u16	CExplosive::Initiator()
 
 void CExplosive::UpdateExplosionParticles ()
 {
-	if (!m_bDynamicParticles || m_pExpParticle == NULL || !m_pExpParticle->IsPlaying()) return;
+	if (!m_bDynamicParticles || m_pExpParticle == NULL) return;
+	// a cloud lives longer than its particles
+	if (!m_pExpParticle->IsPlaying())
+		m_pExpParticle->Play(false);
 	CGameObject	*GO=cast_game_object();
 	if (!GO) return;
 

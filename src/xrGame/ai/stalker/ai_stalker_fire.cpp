@@ -47,7 +47,7 @@
 #include "../../RadioactiveZone.h"
 #include "../../restricted_object.h"
 #include "../../ai_object_location.h"
-#include "../../missile.h"
+#include "../../grenade.h"
 #include "../../phworld.h"
 #include "../../stalker_animation_names.h"
 #include "../../agent_corpse_manager.h"
@@ -964,7 +964,7 @@ bool CAI_Stalker::steps_back() const
 	return					((distance < max_distance) && (movement().detail().direction().dotproduct(to_enemy) < .5f*distance));
 }
 
-// he has no time to aim : he runs, steps back or aside, or the enemy is too near
+// he has no time to aim : he runs, steps back or aside, or the enemy is too near. Or he has no strength to hold it at his shoulder
 bool CAI_Stalker::hip_fire_mode() const
 {
 	static const float		max_distance = 6.f;
@@ -976,7 +976,7 @@ bool CAI_Stalker::hip_fire_mode() const
 	if (!movement().path_completed() && (movement().movement_type() == eMovementTypeRun))
 		return				(true);
 
-	return					(steps_back() || (memory().visual().visible_now(enemy) && (Position().distance_to_sqr(enemy->Position()) < _sqr(max_distance))));
+	return					(steps_back() || (memory().visual().visible_now(enemy) && (hardly_stands() || (Position().distance_to_sqr(enemy->Position()) < _sqr(max_distance)))));
 }
 
 // the one whose rifle is made for that, whatever he holds at the moment
@@ -1441,6 +1441,38 @@ void CAI_Stalker::update_throw_params()
 	check_throw_trajectory(time);
 
 	m_throw_velocity.mul(::Random.randF(.99f, 1.01f));
+}
+
+static CGrenade *find_grenade(const CInventory &inventory, bool smoke)
+{
+	for (CInventoryItem *item : inventory.m_all) {
+		CGrenade			*grenade = smart_cast<CGrenade*>(item);
+		if (grenade && (grenade->IsSmoke() == smoke))
+			return			(grenade);
+	}
+	return					(0);
+}
+
+CGrenade *CAI_Stalker::splinter_grenade() const
+{
+	return					(find_grenade(inventory(), false));
+}
+
+CGrenade *CAI_Stalker::smoke_grenade() const
+{
+	return					(find_grenade(inventory(), true));
+}
+
+// all of them have one slot
+void CAI_Stalker::take_grenade(CGrenade &grenade)
+{
+	CInventoryItem			*item = inventory().ItemFromSlot(GRENADE_SLOT);
+	if (item == &grenade)
+		return;
+
+	if (item)
+		inventory().Ruck(item);
+	inventory().Slot(&grenade, true);
 }
 
 void CAI_Stalker::on_throw_completed()
