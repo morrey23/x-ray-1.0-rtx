@@ -112,6 +112,9 @@ function action_wounded:execute ()
 		--' Использовать можно только если нам можно сейчас есть аптечку.
 		if self.a.use_medkit == true then
 			wound_manager:eat_medkit()
+		elseif self.object:wound_recovery_enabled() then
+			-- his health may come back by itself
+			wound_manager:hit_callback()
 		end
 		
 		local emerg = nil
@@ -370,6 +373,9 @@ function init_wounded(npc, ini, section, st, scheme)
 	end
 	
 	st.wounded_section = utils.to_str(section)
+
+	-- the one who has settings of his own is needed as they say, the others gather strength and get up
+	npc:wound_recovery_enabled(tostring(section) == "nil")
 	
 	local def = {}	
 	local npc_community = npc:character_community()

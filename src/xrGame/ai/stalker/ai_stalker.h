@@ -138,6 +138,7 @@ private:
 	float							m_fRankCover;		// the part of a fight when he thinks of a cover
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
+	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 
 	// the bullets that have passed near him
 private:
@@ -785,9 +786,13 @@ private:
 	float								m_wound_light_delay;
 	float								m_wound_heavy_delay;
 	u32									m_wound_stagger_interval;
+	u32									m_wound_recovery_time;
+	float								m_wound_recovery_bleeding;
 
 	StalkerSpace::EWoundStage			m_wound_stage;
+	u32									m_wound_stage_time;			// since when
 	u32									m_wound_stagger_time;
+	bool								m_wound_recovery_enabled;
 
 	// the one who lies crawls away from his enemies
 private:
@@ -825,6 +830,7 @@ private:
 	bool						leg_wounded() const;
 	StalkerSpace::EWoundStage	calc_wound_stage() const;
 	void						update_wound_stage();
+	void						update_wound_recovery(float time_delta);
 
 public:
 	IC		StalkerSpace::EWoundStage	wound_stage() const;
@@ -832,6 +838,8 @@ public:
 	bool						hardly_stands() const;
 	float						wound_speed() const;
 	float						wound_delay() const;
+	IC		void						wound_recovery_enabled(bool value);
+	IC		bool						wound_recovery_enabled() const;
 	IC		bool						crawls() const;
 
 	// throwing grenades
@@ -947,6 +955,7 @@ public:
 	IC		float						rank_cover() const;
 	IC		float						rank_panic() const;
 	IC		float						rank_suppression() const;
+	IC		float						rank_recovery() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 
