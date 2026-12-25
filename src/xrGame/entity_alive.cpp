@@ -21,6 +21,7 @@
 #include "material_manager.h"
 #include "game_base_space.h"
 #include "GamePersistent.h"
+#include "animation_utils.h"
 
 #define SMALL_ENTITY_RADIUS		0.6f
 #define BLOOD_VISIBLE_DISTANCE	100.f	// the renderer refuses marks that are farther
@@ -39,7 +40,7 @@ float CEntityAlive::m_fBloodAmount = 1.f;
 u32	  CEntityAlive::m_dwBloodLimit = 30;
 u32	  CEntityAlive::m_dwBloodLimitAll = 120;
 
-CEntityAlive::SBloodSplash CEntityAlive::m_BloodSplash;
+CEntityAlive::SBloodSplash CEntityAlive::m_BloodSplashes[eSplashCount];
 FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodSplashVector = NULL;
 u32	  CEntityAlive::m_dwBloodSplashMarksMax = 0;
 u32	  CEntityAlive::m_dwBloodSplashBurstsMax = 0;
@@ -141,7 +142,7 @@ void CEntityAlive::SBloodSplash::load	(LPCSTR section, LPCSTR line, LPCSTR parti
 	const Fvector values	= pSettings->r_fvector3(section, line);
 	marks					= values.x;
 	bursts					= values.y;
-	angle					= deg2rad(values.z);
+	angle					= deg2rad(_min(values.z, 85.f));	// it goes by the tangent
 	particles				= pSettings->r_string(section, particles_line);
 }
 
@@ -171,7 +172,9 @@ void CEntityAlive::LoadBloodyWallmarks (LPCSTR section)
 	m_dwBloodLimit			= _max(pSettings->r_u32(section, "blood_limit"), u32(1));
 	m_dwBloodLimitAll		= _max(pSettings->r_u32(section, "blood_limit_all"), u32(1));
 
-	m_BloodSplash.load		(section, "splash", "splash_particles");
+	m_BloodSplashes[eSplashBody].load	(section, "splash", "splash_particles");
+	m_BloodSplashes[eSplashHead].load	(section, "splash_head", "splash_head_particles");
+	m_BloodSplashes[eSplashBlast].load	(section, "splash_blast", "splash_blast_particles");
 	load_wallmarks			(m_pBloodSplashVector, section, "splash_wallmarks");
 	m_dwBloodSplashMarksMax	= pSettings->r_u32(section, "splash_marks_max");
 	m_dwBloodSplashBurstsMax= pSettings->r_u32(section, "splash_bursts_max");
@@ -438,6 +441,9 @@ void CEntityAlive::BloodyWallmarks (const SHit& hit)
 		m_bone.transform_tiny(start_pos);
 	}
 	XFORM().transform_tiny(start_pos);
+	// a blast tells its place in the world and not at the bone : CExplosive::ExplodeWaveProcessObject
+	if(ALife::eHitTypeExplosion == hit.type())
+		Center(start_pos);
 
 	float small_entity = 1.f;
 	if(Radius()<SMALL_ENTITY_RADIUS) small_entity = 0.5;
@@ -454,7 +460,7 @@ void CEntityAlive::BloodyWallmarks (const SHit& hit)
 						wallmark_size, &**m_pBloodMarksVector);
 
 	// a fire, a shock and a blow of a fist do not throw it around
-	if((ALife::eHitTypeFireWound == hit.type()) || (ALife::eHitTypeWound == hit.type()))
+	if((ALife::eHitTypeFireWound == hit.type()) || (ALife::eHitTypeWound == hit.type()) || (ALife::eHitTypeExplosion == hit.type()))
 		BloodySplash(hit, start_pos, wallmark_size);
 }
 
@@ -464,7 +470,17 @@ void CEntityAlive::BloodySplash (const SHit& hit, const Fvector& start_pos, floa
 	if(m_fBloodAmount <= 1.f)
 		return;
 
-	const SBloodSplash& splash = m_BloodSplash;
+	IKinematics* V = smart_cast<IKinematics*>(Visual());
+	EBloodSplash type = eSplashBody;
+	if(ALife::eHitTypeExplosion == hit.type())
+	{
+		// it tears those whom it kills and those who are dead already
+		if(conditions().GetHealthLost() >= conditions().GetHealth())
+			type = eSplashBlast;
+	}
+	else if(V && find_in_parents(V->LL_BoneID("bip01_head"), hit.bone(), *V))
+		type = eSplashHead;
+	const SBloodSplash& splash = m_BloodSplashes[type];
 
 	float power = _min(hit.damage(), m_fMaxHit)/m_fNominalHit*(m_fBloodAmount - 1.f);
 	if(hit.initiator() && (hit.initiator()->Position().distance_to(Position()) < m_BloodSplashNear.x))

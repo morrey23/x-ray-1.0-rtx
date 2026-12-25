@@ -148,7 +148,8 @@ protected:
 
 		void			load		(LPCSTR section, LPCSTR line, LPCSTR particles_line);
 	};
-	static SBloodSplash					m_BloodSplash;
+	enum EBloodSplash {eSplashBody, eSplashHead, eSplashBlast, eSplashCount};
+	static SBloodSplash					m_BloodSplashes[eSplashCount];
 	static FactoryPtr<IWallMarkArray>	*m_pBloodSplashVector;
 	static u32							m_dwBloodSplashMarksMax;	// of one hit
 	static u32							m_dwBloodSplashBurstsMax;
