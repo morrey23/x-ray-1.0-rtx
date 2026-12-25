@@ -109,7 +109,7 @@ IC	void CStalkerAnimationManager::play_script_impl			()
 
 bool CStalkerAnimationManager::play_script					()
 {
-	if (script_animations().empty()) {
+	if (script_animations().empty() || object().crawls()) {
 		m_start_new_script_animation	= false;
 		script().reset		();
 		return				(false);
@@ -207,7 +207,8 @@ void CStalkerAnimationManager::play_legs					()
 		return;
 
 	// the feet keep up with the body
-	legs().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(legs().animation())->Speed()*object().movement().speed_factor();
+	static const float		damaged_step = .49f;	// a wounded man makes a shorter step than the others
+	legs().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(legs().animation())->Speed()*object().movement().speed_factor()/(body_state() == eBodyStateStandDamaged ? damaged_step : 1.f);
 
 	object().movement().setup_speed_from_animation	(speed);
 }

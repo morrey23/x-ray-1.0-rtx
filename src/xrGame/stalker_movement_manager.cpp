@@ -522,6 +522,12 @@ void CStalkerMovementManager::update					(u32 time_delta)
 	VERIFY						((m_target.m_mental_state != eMentalStateFree) || (m_target.m_body_state != eBodyStateCrouch));
 	m_current					= m_target;
 
+	// a wounded man runs only when he flees, and the one who hardly stands does not run at all
+	if ((m_current.m_mental_state == eMentalStatePanic) && object().hardly_stands())
+		m_current.m_mental_state	= eMentalStateDanger;
+	if ((m_current.m_movement_type == eMovementTypeRun) && (m_current.m_mental_state != eMentalStatePanic) && object().limps())
+		m_current.m_movement_type	= eMovementTypeWalk;
+
 	if (m_force_update || (movement_type() != eMovementTypeStand))
 		setup_movement_params	();
 
@@ -566,10 +572,13 @@ float CStalkerMovementManager::speed					(const EMovementDirection &movement_dir
 	);
 }
 
-// people of different ranks walk side by side till there is a fight
+// people of different ranks walk side by side till there is a fight, and a machine gun is heavy
 float CStalkerMovementManager::speed_factor			() const
 {
-	return								(mental_state() == eMentalStateFree ? 1.f : object().rank_speed());
+	static const float					heavy_factor = .85f;
+
+	float const							speed = mental_state() == eMentalStateFree ? 1.f : object().rank_speed()*(object().machine_gunner() ? heavy_factor : 1.f);
+	return								(speed*object().wound_speed());
 }
 
 void CStalkerMovementManager::setup_speed_from_animation(const float &speed)

@@ -20,6 +20,7 @@ namespace MonsterSpace {
 	enum EBodyState {
 		eBodyStateCrouch = 0,
 		eBodyStateStand,
+		eBodyStateStandDamaged,		// only the animations have it
 	};
 
 	enum EMovementType {

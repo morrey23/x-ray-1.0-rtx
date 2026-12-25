@@ -18,6 +18,7 @@ public:
 	ANIM_VECTOR		A;
 
 			void	Load	(IKinematicsAnimated *tpKinematics, LPCSTR caBaseName);
+			void	Load	(IKinematicsAnimated *tpKinematics, LPCSTR caBaseName, LPCSTR caPreferredName);
 };
 
 template <LPCSTR caBaseNames[]> class CAniFVector {
@@ -41,6 +42,19 @@ public:
 #endif
 		}
 	}
+
+	// the motions of the other name where they are, the order is the same
+	IC	void		Load(IKinematicsAnimated *tpKinematics, LPCSTR caBaseName, LPCSTR caPreferredName)
+	{
+		Load			(tpKinematics,caBaseName);
+		string256		S;
+		for (int i=0, n=(int)A.size(); i<n; ++i)
+		{
+			MotionID const	motion = tpKinematics->ID_Cycle_Safe(strconcat(sizeof(S),S,caPreferredName,caBaseNames[i]));
+			if (motion.valid())
+				A[i]	= motion;
+		}
+	}
 };
 
 template <class TYPE_NAME, LPCSTR caBaseNames[]> class CAniCollection {
@@ -56,5 +70,16 @@ public:
 		A.resize	(j);
 		for (int i=0; i<j; ++i)
 			A[i].Load	(tpKinematics,strconcat(sizeof(S),S,caBaseName,caBaseNames[i]));
+	}
+
+	IC	void		Load(IKinematicsAnimated *tpKinematics, LPCSTR caBaseName, LPCSTR caPreferredName)
+	{
+		A.clear		();
+		string256	S,P;
+		int j = 0;
+		for (; caBaseNames[j]; ++j);
+		A.resize	(j);
+		for (int i=0; i<j; ++i)
+			A[i].Load	(tpKinematics,strconcat(sizeof(S),S,caBaseName,caBaseNames[i]),strconcat(sizeof(P),P,caPreferredName,caBaseNames[i]));
 	}
 };

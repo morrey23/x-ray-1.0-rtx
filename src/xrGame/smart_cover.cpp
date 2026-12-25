@@ -30,6 +30,7 @@ static const float	s_chest_height		= 1.2f;
 static const float	s_crouch_height		= .9f;		// the barrel of the one who crouches
 static const float	s_leaves_distance	= 1.f;		// from the leaves to the one who sits behind them
 static const u32	s_machine_gun_type	= 10;		// ef_weapon_type
+static const float	s_lying_height		= .4f;		// the head of the one who lies
 static const Fvector	s_down			= Fvector().set(0.f, -1.f, 0.f);
 
 //////////////////////////////////////////////////////////////////////////
@@ -51,17 +52,19 @@ description::description(CInifile& config, LPCSTR id, u32 animation_slot) :
 	m_leaned			(config.r_float(id, "leaned")),
 	m_step				(READ_IF_EXISTS(&config, r_float, id, "step", 0.f)),
 	m_throw_point		(READ_IF_EXISTS(&config, r_fvector3, id, "throw_point", Fvector().set(0.f, 0.f, 0.f))),
+	m_entry				(READ_IF_EXISTS(&config, r_float, id, "entry", 0.f)),
 	m_crouch			(!!config.r_bool(id, "crouch")),
 	m_facing			(!!config.r_bool(id, "facing")),
 	m_heavy				(!!READ_IF_EXISTS(&config, r_bool, id, "heavy", TRUE))
 {
-	read_heights		(config, id, "closed", m_closed);
+	if (config.line_exist(id, "closed"))
+		read_heights	(config, id, "closed", m_closed);
 	read_heights		(config, id, "open", m_open);
 
-	for (LPCSTR action : { "idle", "look", "look_in", "look_idle", "look_out", "attack_in", "attack_idle", "attack_shoot", "attack_out", "reload", "grenade_0", "grenade_1", "grenade_2", "no_look_in", "no_look_idle", "no_look_shoot", "no_look_out" }) {
+	for (LPCSTR action : { "in", "out", "idle", "look", "look_in", "look_idle", "look_out", "attack_in", "attack_idle", "attack_shoot", "attack_out", "reload", "grenade_0", "grenade_1", "grenade_2", "no_look_in", "no_look_idle", "no_look_shoot", "no_look_out" }) {
 		string128		name;
 		sprintf_s		(name, "%s_%s_0", id, action);
-		m_motion_names[action]	= READ_IF_EXISTS(&config, r_string, id, action, name);
+		m_motion_names[action]	= READ_IF_EXISTS(&config, r_string_wb, id, action, shared_str(name));
 	}
 }
 
@@ -78,6 +81,35 @@ MotionID description::motion(IKinematicsAnimated& animated, LPCSTR action) const
 bool description::suits(CWeapon const* weapon) const
 {
 	return				weapon && (weapon->animation_slot() == m_animation_slot) && (m_heavy || (weapon->ef_weapon_type() != s_machine_gun_type));
+}
+
+float description::entry_part(IKinematicsAnimated& animated, float time_part) const
+{
+	static xr_map<shared_str, xr_vector<float>>	s_parts;	// by the motions, they are common for all the visuals
+
+	MotionID const		id			= motion(animated, "in");
+	if (!id)
+		return			1.f;
+
+	// the way is taken out of the motion, or he would lie down behind himself and jump back
+	xr_vector<float>&	parts		= s_parts[motion_name("in")];
+	CMotion&			root		= *animated.LL_GetRootMotion(id);
+	if (!fis_zero(root._sizeT.z)) {
+		bool const		precise		= !!root.test_flag(flTKey16IsBit);
+		auto			key_z		= [&](u32 i) { return precise ? float(root._keysT16[i].z1) : float(root._keysT8[i].z1); };
+		u32 const		last		= root.get_count() - 1;
+		parts.clear		();
+		for (u32 i = 0; i <= last; ++i)
+			parts.push_back((key_z(i) - key_z(0))/(key_z(last) - key_z(0)));
+		root._sizeT.z	= 0.f;
+		root._initT.z	= 0.f;
+	}
+	if (parts.empty())
+		return			1.f;
+
+	float const			key			= clampr(time_part, 0.f, 1.f)*float(parts.size() - 1);
+	u32 const			index		= u32(iFloor(key));
+	return				index + 1 < parts.size() ? parts[index] + (parts[index + 1] - parts[index])*(key - float(index)) : parts.back();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -228,6 +260,11 @@ Fvector loophole::throw_position() const
 	return				point(place.x, place.y).mad(m_direction, place.z);
 }
 
+Fvector loophole::entry_position() const
+{
+	return				Fvector().mad(m_position, m_direction, -m_description->m_entry);
+}
+
 Fvector loophole::point(float offset, float height) const
 {
 	return				Fvector().mad(above(m_position, height), right_of(m_direction), offset);
@@ -251,7 +288,7 @@ static bool exposed(solid_picker& picker, loophole const& place, Fvector const& 
 {
 	// without a pose he just stands there
 	description const*	pose		= place.m_description;
-	Fvector const		head		= pose ? place.point(pose->m_hidden, pose->m_closed.back() - .1f) : above(place.m_position, s_eyes_height);
+	Fvector const		head		= pose ? place.point(pose->m_hidden, pose->has_wall() ? pose->m_closed.back() - .1f : s_lying_height) : above(place.m_position, s_eyes_height);
 	return				picker.free(head, above(position, s_eyes_height), .5f);
 }
 
@@ -352,7 +389,7 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 	// there are visuals whose animations know nothing about covers
 	xr_vector<description const*>	poses;
 	for (description const& pose : storage::instance().descriptions())
-		if (pose.suits(weapon) && pose.motion(*animated, "idle"))
+		if (pose.has_wall() && pose.suits(weapon) && pose.motion(*animated, "idle"))
 			poses.push_back(&pose);
 	if (poses.empty())
 		return			blind_loophole(position, enemy_positions, object);
@@ -411,6 +448,63 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 }
 
 //////////////////////////////////////////////////////////////////////////
+// lying_loophole
+//////////////////////////////////////////////////////////////////////////
+
+// is there room for the one who lies, for his legs behind the place and for the barrel before it, and for the one who lies down
+static bool fits_lying(solid_picker& picker, loophole const& place, Fvector const& enemy_position)
+{
+	static const float	s_max_difference = .1f;		// of the floor
+	static const float	s_look_height = .7f, s_body_height = .3f;
+	static const float	s_legs = 1.2f, s_barrel = 1.5f, s_half_width = .3f, s_floor_step = .4f;
+
+	description const&	pose		= *place.m_description;
+	float const			start		= -_max(pose.m_entry, s_legs) - s_floor_step;
+	for (float way = start; way <= s_barrel; way += s_floor_step)
+		for (float side : { -s_half_width, s_half_width }) {
+			Fvector const	from	= Fvector().mad(place.point(side, s_look_height), place.m_direction, way);
+			if (_abs(picker.pick(from, s_down, 1.3f) - s_look_height) > s_max_difference)
+				return	false;
+		}
+
+	for (float height : { s_body_height, s_crouch_height })
+		if (picker.pick(Fvector().mad(place.point(0.f, height), place.m_direction, start), place.m_direction, s_barrel - start) < s_barrel - start)
+			return		false;
+
+	return				can_fire(picker, place, enemy_position);
+}
+
+loophole smart_cover::lying_loophole(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CWeapon const* weapon, CObject* object)
+{
+	static const float	s_min_enemy_distance = 25.f;
+
+	IKinematicsAnimated*	animated	= smart_cast<IKinematicsAnimated*>(object->Visual());
+	loophole			place;
+	place.m_direction.sub(enemy_position, position);
+	place.m_direction.y	= 0.f;
+	bool const			far_enough	= std::all_of(enemy_positions.begin(), enemy_positions.end(), [&](Fvector const& enemy) { return position.distance_to_sqr(enemy) > _sqr(s_min_enemy_distance); });
+	if (!animated || !far_enough || (place.m_direction.magnitude() < s_min_enemy_distance))
+		return			blind_loophole(position, enemy_positions, object);
+	place.m_direction.normalize();
+
+	solid_picker		picker(object);
+	for (description const& pose : storage::instance().descriptions()) {
+		if (pose.has_wall() || !pose.suits(weapon) || !pose.motion(*animated, "idle"))
+			continue;
+
+		place.m_description			= &pose;
+		place.m_position.mad		(position, place.m_direction, pose.m_entry);
+		place.m_position.y			+= s_floor_difference - picker.pick(above(place.m_position, s_floor_difference), s_down, 2.f*s_floor_difference);
+		if (!fits_lying(picker, place, enemy_position))
+			continue;
+
+		place.m_exposed_count		= exposed_count(picker, place, enemy_positions);
+		return			place;
+	}
+	return				blind_loophole(position, enemy_positions, object);
+}
+
+//////////////////////////////////////////////////////////////////////////
 // the choice of a place
 //////////////////////////////////////////////////////////////////////////
 
@@ -435,11 +529,12 @@ static BOOL leaves_callback(collide::rq_result& result, LPVOID params)
 	return				!fis_zero(*(float*)params);
 }
 
-float smart_cover::leaves_factor(Fvector const& position, Fvector const& enemy_position)
+float smart_cover::leaves_factor(loophole const& place, Fvector const& enemy_position)
 {
 	static const float	s_look_distance = 4.f;		// leaves near the enemy hide him, not the one who looks
 
-	Fvector const		eyes		= above(position, s_crouch_height);
+	bool const			lies		= place.m_description && !place.m_description->has_wall();
+	Fvector const		eyes		= above(place.m_position, lies ? s_lying_height : s_crouch_height);
 	Fvector				direction	= Fvector().sub(above(enemy_position, s_eyes_height), eyes);
 	float const			distance	= direction.magnitude();
 	if (distance < s_look_distance)
@@ -470,6 +565,20 @@ float smart_cover::luminocity(Fvector const& position, CObject* object)
 	if (open(Fvector(environment.sun_dir).invert().normalize_safe(), s_sun_distance))
 		light.add		(environment.sun_color);
 	return				clampr(_max(light.x, _max(light.y, light.z)), 0.f, 1.f);
+}
+
+float smart_cover::view_part(loophole const& place, CObject* object)
+{
+	static const float	s_distance = 25.f;
+	static const float	s_angles[]	= { -PI_DIV_6, -PI_DIV_6/2.f, PI_DIV_6/2.f, PI_DIV_6 };
+
+	solid_picker		picker(object);
+	float				yaw, pitch;
+	place.m_direction.getHP(yaw, pitch);
+	float				result		= 0.f;
+	for (float angle : s_angles)
+		result			+= picker.pick(place.point(0.f, s_lying_height), Fvector().setHP(yaw + angle, 0.f), s_distance)/s_distance;
+	return				result/float(sizeof(s_angles)/sizeof(s_angles[0]));
 }
 
 float smart_cover::open_part(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object)

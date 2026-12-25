@@ -187,6 +187,8 @@ public:
 
 	virtual void						Die				(CObject* who);
 	virtual	void						Hit				(SHit* pHDS);
+	virtual	void						stun			(float power, const Fvector& position);
+			bool						IsInScene		();		// or talks, his senses are left alone then
 	virtual	void						PHHit(SHit &H);
 	virtual void						HitSignal		(float P, Fvector &vLocalDir,	CObject* who, s16 element);
 			void						HitSector		(CObject* who, CObject* weapon);
@@ -240,6 +242,7 @@ protected:
 
 	// media
 	SndShockEffector*		m_sndShockEffector;
+	void					StartSndShock			(float power);
 	xr_vector<ref_sound>	sndHit[ALife::eHitTypeMax];
 	ref_sound				sndDie[SND_DIE_COUNT];
 
