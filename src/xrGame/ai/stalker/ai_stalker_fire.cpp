@@ -594,7 +594,6 @@ public:
 	float					m_power;
 	float					m_power_threshold;
 	bool					m_can_kill_enemy;
-	bool					m_can_kill_member;
 	float					m_pick_distance;
 
 public:
@@ -604,7 +603,6 @@ public:
 		m_power_threshold = power_threshold;
 		m_power = 1.f;
 		m_can_kill_enemy = false;
-		m_can_kill_member = false;
 		m_pick_distance = distance;
 	}
 };
@@ -612,6 +610,12 @@ public:
 IC BOOL ray_query_callback(collide::rq_result& result, LPVOID params)
 {
 	ray_query_param						*param = (ray_query_param*)params;
+
+	// friends are looked for by where they are, see can_kill_member
+	CEntityAlive						*entity_alive = smart_cast<CEntityAlive*>(result.O);
+	if (entity_alive && !param->m_holder->is_relation_enemy(entity_alive))
+		return							(true);
+
 	float								power = param->m_holder->feel_vision_mtl_transp(result.O, result.element);
 	param->m_power *= power;
 
@@ -628,7 +632,6 @@ IC BOOL ray_query_callback(collide::rq_result& result, LPVOID params)
 		return							(false);
 	}
 
-	CEntityAlive						*entity_alive = smart_cast<CEntityAlive*>(result.O);
 	if (!entity_alive) {
 		if (param->m_power > param->m_power_threshold)
 			return						(true);
@@ -637,11 +640,7 @@ IC BOOL ray_query_callback(collide::rq_result& result, LPVOID params)
 		return							(false);
 	}
 
-	if (param->m_holder->is_relation_enemy(entity_alive))
-		param->m_can_kill_enemy = true;
-	else
-		param->m_can_kill_member = true;
-
+	param->m_can_kill_enemy = true;
 	param->m_pick_distance = result.range;
 	return								(false);
 }
@@ -657,8 +656,83 @@ void CAI_Stalker::can_kill_entity(const Fvector &position, const Fvector &direct
 
 	Level().ObjectSpace.RayQuery(rq_storage, ray_defs, ray_query_callback, &params, NULL, this);
 	m_can_kill_enemy = m_can_kill_enemy || params.m_can_kill_enemy;
-	m_can_kill_member = m_can_kill_member || params.m_can_kill_member;
 	m_pick_distance = _max(m_pick_distance, params.m_pick_distance);
+}
+
+// a man of his squad, or somebody else whom the squad has seen and who is no enemy : a neutral man, the actor
+template <typename _predicate>
+static bool has_friend(const CAI_Stalker &stalker, const _predicate &predicate)
+{
+	for (const CMemberOrder *order : stalker.agent_manager().member().members()) {
+		const CAI_Stalker	&member = order->object();
+		if ((&member != &stalker) && member.g_Alive() && predicate(member))
+			return			(true);
+	}
+
+	for (const MemorySpace::CVisibleObject &object : stalker.memory().visual().objects()) {
+		const CEntityAlive	*entity = smart_cast<const CEntityAlive*>(object.m_object);
+		// the relation costs more than all the rest
+		if (entity && (entity != &stalker) && entity->g_Alive() && predicate(*entity) && !stalker.is_relation_enemy(entity))
+			return			(true);
+	}
+
+	return					(false);
+}
+
+// is there a friend in the way of a bullet, or so near to it that he may be hit
+bool CAI_Stalker::can_kill_member(const Fvector &position, const Fvector &direction, float distance) const
+{
+	static const float		body_height = 1.8f;		// the one who sits may stand up at any moment
+	static const float		body_radius = .35f;
+	static const float		safe_distance = .2f;	// from the body to the bullet
+	static const float		lead_time = .5f;		// he runs and will be in the way so soon, seconds
+
+	CWeapon					*weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
+	float const				dispersion = weapon ? weapon->GetFireDispersion(true) : 0.f;
+	Fvector const			forward = Fvector().set(direction.x, 0.f, direction.z);
+	Fvector const			right = Fvector().set(direction.z, 0.f, -direction.x).normalize_safe();
+
+	return					(has_friend(*this, [&](const CEntityAlive &entity) {
+		Fvector				offset = Fvector().sub(entity.Position(), position);
+
+		// the moment when he is the nearest to the line
+		CCharacterPhysicsSupport	*physics_support = const_cast<CEntityAlive&>(entity).character_physics_support();
+		if (physics_support && physics_support->movement()->CharacterExist()) {
+			Fvector			velocity;
+			physics_support->movement()->GetCharacterVelocity(velocity);
+			float const		side_speed = velocity.dotproduct(right);
+			if (!fis_zero(side_speed))
+				offset.mad	(velocity, clampr(-offset.dotproduct(right)/side_speed, 0.f, lead_time));
+		}
+
+		float const			range = offset.dotproduct(forward)/_max(forward.square_magnitude(), EPS_L);
+		if ((range < 0.f) || (range > distance))
+			return			(false);
+
+		// the one who lies does not get up
+		const CAI_Stalker	*stalker = smart_cast<const CAI_Stalker*>(&entity);
+		float const			height = stalker && stalker->wounded() ? entity.BoundingBox().max.y : body_height;
+		float const			line_height = range*direction.y - offset.y;		// over his feet
+		float const			height_gap = _max(_max(line_height - height, -line_height), 0.f);
+		float const			side_gap = _max(_abs(offset.dotproduct(right)) - body_radius, 0.f);
+		return				(_sqr(side_gap) + _sqr(height_gap) < _sqr(safe_distance + range*tanf(dispersion)));
+	}));
+}
+
+// would a friend be in the way if he stood there
+bool CAI_Stalker::can_kill_member_from(const Fvector &position, const Fvector &enemy_position) const
+{
+	static const float		barrel_height = 1.5f, chest_height = 1.2f;
+
+	Fvector const			barrel = Fvector().set(position.x, position.y + barrel_height, position.z);
+	Fvector const			direction = Fvector().set(enemy_position.x, enemy_position.y + chest_height, enemy_position.z).sub(barrel);
+	return					(can_kill_member(barrel, Fvector(direction).normalize_safe(), direction.magnitude()));
+}
+
+// is there a friend near the place where a grenade falls
+bool CAI_Stalker::can_kill_member(const Fvector &position, float radius) const
+{
+	return					(has_friend(*this, [&](const CEntityAlive &entity) { return entity.Position().distance_to_sqr(position) < _sqr(radius); }));
 }
 
 void CAI_Stalker::can_kill_entity_from(const Fvector &position, Fvector direction, float distance)
@@ -666,6 +740,10 @@ void CAI_Stalker::can_kill_entity_from(const Fvector &position, Fvector directio
 	m_pick_distance = 0.f;
 	rq_storage.r_clear();
 	can_kill_entity(position, direction, distance, rq_storage);
+
+	// nobody is hit behind a wall or behind the enemy
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	m_can_kill_member = can_kill_member(position, direction, enemy ? _min(m_pick_distance, position.distance_to(enemy->Position())) : m_pick_distance);
 	if (m_can_kill_member && m_can_kill_enemy)
 		return;
 
@@ -725,6 +803,7 @@ void CAI_Stalker::update_can_kill_info()
 		return;
 
 	m_pick_frame_id = Device.dwFrame;
+	bool const				could_kill_member = m_can_kill_member;
 	m_can_kill_member = false;
 	m_can_kill_enemy = false;
 
@@ -732,6 +811,9 @@ void CAI_Stalker::update_can_kill_info()
 	VERIFY(inventory().ActiveItem());
 	g_fireParams(0, position, direction);
 	can_kill_entity_from(position, direction, start_pick_distance());
+
+	if (!could_kill_member || !m_can_kill_member)
+		m_can_kill_member_time = Device.dwTimeGlobal;
 }
 
 bool CAI_Stalker::undetected_anomaly()
@@ -1412,11 +1494,20 @@ void CAI_Stalker::on_enemy_wounded_or_killed(const CAI_Stalker *wounded_or_kille
 
 bool CAI_Stalker::can_kill_member()
 {
-	if (!animation().script_animations().empty())
+	// a scene has its own targets, but not when he fights
+	if (!animation().script_animations().empty() && !memory().enemy().selected())
 		return				(false);
 
 	update_can_kill_info();
 	return					(m_can_kill_member);
+}
+
+// a friend is in the way and does not go, it is time to take another place
+bool CAI_Stalker::fire_blocked()
+{
+	static const float		max_wait_time = 1000.f;		// of a man of the middle rank
+
+	return					(inventory().ActiveItem() && can_kill_member() && (Device.dwTimeGlobal >= m_can_kill_member_time + iFloor(rank_delay()*max_wait_time)));
 }
 
 bool CAI_Stalker::can_kill_enemy()

@@ -310,6 +310,7 @@ public:
 
 private:
 	bool				m_can_kill_member;
+	u32					m_can_kill_member_time;		// since when a friend is in the way
 	bool				m_can_kill_enemy;
 	float				m_pick_distance;
 	u32					m_pick_frame_id;
@@ -319,10 +320,14 @@ private:
 	float						fear_value() const;
 	void						can_kill_entity(const Fvector &position, const Fvector &direction, float distance, collide::rq_results& rq_storage);
 	void						can_kill_entity_from(const Fvector &position, Fvector direction, float distance);
+	bool						can_kill_member(const Fvector &position, const Fvector &direction, float distance) const;
+	bool						can_kill_member_from(const Fvector &position, const Fvector &enemy_position) const;
 	void						update_can_kill_info();
 
 public:
 	bool						can_kill_member();
+	bool						can_kill_member(const Fvector &position, float radius) const;
+	bool						fire_blocked();
 	bool						can_kill_enemy();
 	float						pick_distance();
 	IC		float						start_pick_distance() const;
@@ -702,6 +707,9 @@ public:
 	void						best_cover_can_try_advance();
 	const CCoverPoint			*best_cover(const Fvector &position_to_cover_from);
 	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
+	CCoverPoint					target_cover() const;
+	xr_vector<const CAI_Stalker*>	comrades() const;
+	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const;
 	bool						find_hurdle(smart_cover::hurdle &result) const;
 	IC		CCoverPoint const* const&	current_best_cover() const;
 

@@ -41,6 +41,7 @@ using namespace StalkerDecisionSpace;
 typedef CStalkerPropertyEvaluator::_value_type _value_type;
 
 const float wounded_enemy_reached_distance	= 3.f;
+const float grenade_danger_radius			= 10.f;	// the blast, and it may miss by a few metres
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorALife
@@ -456,7 +457,10 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate	()
 	if (object().Position().distance_to_sqr(position) < _sqr(10.f))
 		return					(false);
 
-	if (!object().agent_manager().member().can_throw_grenade(position))
+	if (!object().agent_manager().member().can_throw_grenade(position,grenade_danger_radius))
+		return					(false);
+
+	if (object().can_kill_member(position,grenade_danger_radius))
 		return					(false);
 
 	// setup throw target

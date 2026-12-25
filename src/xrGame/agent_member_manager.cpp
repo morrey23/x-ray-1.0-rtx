@@ -270,26 +270,18 @@ CMemberOrder *CAgentMemberManager::get_member	(const ALife::_OBJECT_ID &object_i
 	return				(&**I);
 }
 
-bool CAgentMemberManager::can_throw_grenade		(const Fvector &location) const
+// where they are now see can_kill_member, here is only where they go
+bool CAgentMemberManager::can_throw_grenade		(const Fvector &location, float danger_radius) const
 {
 	if (Device.dwTimeGlobal <= m_last_throw_time + m_throw_time_interval)
 		return			(false);
 
 	typedef CAgentMemberManager::MEMBER_STORAGE	MEMBER_STORAGE;
-	const float						member_danger_radius_sqr = _sqr(5.f);
-	const float						cover_danger_radius_sqr = _sqr(5.f);
 	MEMBER_STORAGE::const_iterator	I = members().begin();
 	MEMBER_STORAGE::const_iterator	E = members().end();
-	for ( ; I != E; ++I) {
-		if ((*I)->object().Position().distance_to_sqr(location) <= member_danger_radius_sqr)
+	for ( ; I != E; ++I)
+		if ((*I)->object().target_cover().position().distance_to_sqr(location) <= _sqr(danger_radius))
 			return					(false);
-
-		if (!(*I)->cover())
-			continue;
-
-		if ((*I)->cover()->m_position.distance_to_sqr(location) <= cover_danger_radius_sqr)
-			return					(false);
-	}
 
 	return							(true);
 }
