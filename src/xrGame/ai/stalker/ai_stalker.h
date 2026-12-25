@@ -50,6 +50,7 @@ namespace MonsterSpace {
 namespace StalkerSpace {
 	enum EBodyAction;
 	enum EMeleeAnimation;
+	struct SLaunchStyle;
 };
 
 namespace smart_cover {
@@ -158,6 +159,22 @@ private:
 	float							m_grenade_min_delay;
 	float							m_grenade_max_delay;
 	float							m_grenade_alarm_distance;
+
+	// launchers
+public:
+	struct CLaunch {
+		CWeapon						*m_weapon;			// 0 if he does not launch anything
+		Fvector						m_place;			// he fires from there
+		u32							m_level_vertex_id;
+		Fvector						m_target;
+		bool						m_crouch;
+		bool						m_steep;			// the higher of the two arcs
+		bool						m_fires;			// at this very moment
+	};
+
+private:
+	CLaunch							m_launch;
+	u32								m_next_launch_time;
 
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
@@ -385,6 +402,14 @@ public:
 	CGrenade					*splinter_grenade() const;
 	CGrenade					*smoke_grenade() const;
 	void						take_grenade(CGrenade &grenade);
+
+	static const StalkerSpace::SLaunchStyle	&launch_style(const CWeapon &launcher);
+	bool						find_launch(CWeapon &launcher, const Fvector &position);
+	bool						launch_blocked();
+	Fvector						launch_position() const;		// of the grenade, as he stands now
+	Fvector						launch_direction(const Fvector &position) const;
+	IC		CLaunch						&launch();
+	IC		bool						launches() const;
 
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;

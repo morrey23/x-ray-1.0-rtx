@@ -193,6 +193,9 @@ void CAI_Stalker::reinit()
 
 	m_last_throw_time = 0;
 	m_last_melee_time = 0;
+	m_launch.m_weapon = 0;
+	m_launch.m_fires = false;
+	m_next_launch_time = 0;
 
 	m_can_throw_grenades = true;
 	m_throw_time_interval = 20000;
