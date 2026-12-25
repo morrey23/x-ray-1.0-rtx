@@ -2281,7 +2281,7 @@ bool CRayTracer::DoFillBounce()
     bounce.has_motion = RImplementation.Deferred.HasMotion();
     bounce.to_sun.invert(sun.direction).normalize();
     bounce.sun_color.set(sun.color.r, sun.color.g, sun.color.b)
-        .mul(1.65f); // the rays bring more light into the shade than R4 has there: the sun keeps its distance
+        .mul(1.2f); // the rays bring more light into the shade than R4 has there: the sun keeps its distance
     // the weathers make the light of the sky warm and strong, for R4 it is most of the light there is. Under the rays the shade would be as
     // bright and as red as the sun beside it: while that shines the sky gets half of it (it is squared twice), and more of its own colour, in the rain all
     const Fvector hemi = { env.hemi_color.x, env.hemi_color.y, env.hemi_color.z };
