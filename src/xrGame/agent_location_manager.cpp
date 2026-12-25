@@ -15,6 +15,7 @@
 #include "cover_point.h"
 
 const float MIN_SUITABLE_ENEMY_DISTANCE = 3.f;//10.f;
+const float SAME_PLACE_DISTANCE			= 3.f;	// there is no room for two, farther than that a comrade only makes a place worse, see comrades_value
 
 struct CRemoveOldDangerCover {
 	typedef CAgentMemberManager::MEMBER_STORAGE MEMBER_STORAGE;
@@ -68,25 +69,23 @@ IC	CAgentLocationManager::CDangerLocationPtr CAgentLocationManager::location	(co
 
 bool CAgentLocationManager::suitable	(CAI_Stalker *object, const CCoverPoint *location, bool use_enemy_info) const
 {
+	float const							distance_sqr = object->Position().distance_to_sqr(location->position()) + 2.f;
+
 	CAgentMemberManager::const_iterator	I = this->object().member().members().begin();
 	CAgentMemberManager::const_iterator	E = this->object().member().members().end();
 	for ( ; I != E; ++I) {
-		if ((*I)->object().ID() == object->ID())
+		const CAI_Stalker				&member = (*I)->object();
+		if (member.ID() == object->ID())
 			continue;
 
-//		if ((*I)->object().Position().distance_to_sqr(location->position()) <= _sqr(5.f))
-//			return					(false);
+		// check if member cover is too close, and member to its cover is more close than we to our cover
+		const CCoverPoint				*cover = (*I)->cover();
+		if (cover && (cover->position().distance_to_sqr(location->position()) <= _sqr(SAME_PLACE_DISTANCE)) && (member.Position().distance_to_sqr(cover->position()) <= distance_sqr))
+			return						(false);
 
-		if (!(*I)->cover())
-			continue;
-
-		// check if member cover is too close
-		if ((*I)->cover()->m_position.distance_to_sqr(location->position()) <= _sqr(5.f))
-			// so member cover is too close
-//			if ((*I)->object().Position().distance_to_sqr(location->position()) <= object->Position().distance_to_sqr(location->position()))
-			// check if member to its cover is more close than we to our cover
-			if ((*I)->object().Position().distance_to_sqr((*I)->cover()->m_position) <= object->Position().distance_to_sqr(location->position()) + 2.f)
-				return				(false);
+		// he may stand or go there without a cover too
+		if ((member.target_cover().position().distance_to_sqr(location->position()) <= _sqr(SAME_PLACE_DISTANCE)) && (member.Position().distance_to_sqr(location->position()) <= distance_sqr))
+			return						(false);
 	}
 
 	if (use_enemy_info) {
@@ -117,7 +116,7 @@ void CAgentLocationManager::make_suitable	(CAI_Stalker *object, const CCoverPoin
 			continue;
 
 		// check if member cover is too close
-		if ((*I)->cover()->m_position.distance_to_sqr(location->position()) <= _sqr(5.f)) {
+		if ((*I)->cover()->m_position.distance_to_sqr(location->position()) <= _sqr(SAME_PLACE_DISTANCE)) {
 //			Msg						("%6d : object [%s] disabled cover for object [%s]",Device.dwFrame,*object->cName(),*(*I)->object().cName());
 			(*I)->object().on_cover_blocked	((*I)->cover());
 			(*I)->cover						(0);

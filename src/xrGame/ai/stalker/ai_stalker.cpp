@@ -153,6 +153,7 @@ void CAI_Stalker::reinit()
 
 	m_can_kill_enemy = false;
 	m_can_kill_member = false;
+	m_can_kill_member_time = 0;
 	m_pick_distance = 0.f;
 	m_pick_frame_id = 0;
 

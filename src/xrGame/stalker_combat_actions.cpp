@@ -479,9 +479,21 @@ void CStalkerActionKillEnemy::execute			()
 		return;
 	}
 
-	if (completed()) {
-		CMemoryInfo					mem_object = object().memory().memory(enemy);
+	CMemoryInfo						mem_object = object().memory().memory(enemy);
 
+	// a friend is in the way : he goes to another place himself, the enemy may not see him and then there is no need to hide
+	if ((object().movement().movement_type() == eMovementTypeStand) && object().fire_blocked()) {
+		object().best_cover_invalidate	();
+		const CCoverPoint			*point = mem_object.m_object ? object().best_cover(mem_object.m_object_params.m_position) : 0;
+		if (point) {
+			object().movement().set_level_dest_vertex	(point->level_vertex_id());
+			object().movement().set_desired_position	(&point->position());
+			object().movement().set_movement_type		(eMovementTypeWalk);
+		}
+		return;
+	}
+
+	if (completed()) {
 		if (mem_object.m_object) {
 			object().best_cover		(mem_object.m_object_params.m_position);
 		}
@@ -1675,9 +1687,10 @@ void CStalkerCombatActionSmartCover::execute		()
 	}
 
 	// a wall that does not hide him is no cover, he must not stay with his back to the enemy;
-	// and it is no use to lean out when the enemy has moved behind the edge of the same wall
+	// and it is no use to lean out when the enemy has moved behind the edge of the same wall, or a friend is before the barrel
 	bool const							seen = ((m_state == eStateEnter) || (m_state == eStateIdle)) && (Device.dwTimeGlobal > m_state_start_time + s_seen_time) && enemy_see_me();
-	if (seen || ((m_state == eStateIdle) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object()))) {
+	bool const							blocked = (m_state == eStateFire) && object().fire_blocked();
+	if (seen || blocked || ((m_state == eStateIdle) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object()))) {
 		object().best_cover_invalidate	();
 		return;
 	}
