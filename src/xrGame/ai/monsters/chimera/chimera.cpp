@@ -234,6 +234,17 @@ void CChimera::TranslateActionToPathParams()
 	}
 }
 
+bool CChimera::check_start_conditions(ControlCom::EControlType type)
+{
+	if (!inherited::check_start_conditions(type))	return false;
+
+	// first she threatens
+	if (type == ControlCom::eControlJump)
+		return (is_state(StateMan->get_state_type(), eStateAttack));
+
+	return true;
+}
+
 void CChimera::HitEntityInJump(const CEntity *pEntity)
 {
 	SAAParam &params	= anim().AA_GetParams("jump_attack_1");
