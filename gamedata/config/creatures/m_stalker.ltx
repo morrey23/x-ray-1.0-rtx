@@ -534,7 +534,7 @@ ph_character_have_wounded_state = true; имеет ли персонаж состояние раненый
 ;--					АНИМАЦИИ ДЛЯ СМЕРТИ
 ;--------------------------------------------------------------------------------------------------------------------
 ;cлучайные
-random_death_animations = norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_4,norm_2_reg_doll_5,norm_2_reg_doll_6,norm_death_0,norm_2_critical_hit_torso_0,norm_2_critical_hit_torso_1,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_head_0
+random_death_animations = norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_4,norm_2_reg_doll_5,norm_2_reg_doll_6,norm_death_0,norm_2_critical_hit_torso_0,norm_2_critical_hit_torso_1,norm_2_critical_hit_head_0
 
 ;по типам от 0 до 7
 ;порядок по направлениям - front/back/left/right
@@ -559,6 +559,11 @@ kill_sniper_body		= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_d
 ; Смерть от взрывной волны гранаты
 kill_grenade            = norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/norm_2_rag_doll_left_0/norm_2_rag_doll_right_0
 
+; a bullet in an arm or in a leg, a name that is written several times is chosen so much more often
+kill_left_leg			= norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_3/norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_4
+kill_right_leg			= norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_3/norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_4
+kill_left_arm			= norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_3/norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_4
+kill_right_arm			= norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_3/norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_4
 
 ;front-norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/back-norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/right-norm_2_rag_doll_right_0/left-norm_2_rag_doll_left_0
 

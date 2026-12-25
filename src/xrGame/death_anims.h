@@ -70,7 +70,7 @@ public:
 const rnd_motion	&motions	( CEntityAlive& ea, const SHit& H, float& angle )	const;
 	
 private:
-	static const u16		types_number	= 7;
+	static const u16		types_number	= 11;
 	xr_vector<type_motion*>	anims;
 	rnd_motion				rnd_anims;
 };

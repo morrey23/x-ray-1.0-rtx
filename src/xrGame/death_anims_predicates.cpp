@@ -327,6 +327,34 @@ class	type_motion6: public type_motion
 	}
 };
 
+//8.	a bullet in an arm or in a leg
+class	type_motion7: public type_motion
+{
+	const LPCSTR	limb;
+
+public:
+	type_motion7( LPCSTR _limb ): limb( _limb ) {}
+
+private:
+	bool predicate( CEntityAlive& ea, const SHit& H, const rnd_motion* &m, float &angle ) const	
+	{
+		m = 0;
+		if( H.type() != ALife::eHitTypeFireWound || H.bone() == BI_NONE )
+			return false;
+
+		VERIFY( ea.Visual( ) );
+		IKinematics *K = ea.Visual()->dcast_PKinematics();
+		VERIFY( K );
+		if( !find_in_parents( K->LL_BoneID( limb ), H.bone(), *K ) )
+			return false;
+
+		edirection dr = dir( ea, H, angle );
+		m = motions( dr );
+		type_motion_diagnostic( "type_motion7: 8. a bullet in an arm or in a leg", dr, ea, H, m );
+		return true;
+	}
+};
+
 void death_anims::setup		( IKinematicsAnimated* k, LPCSTR section, CInifile * ini )
 {
 	clear();
@@ -338,13 +366,17 @@ void death_anims::setup		( IKinematicsAnimated* k, LPCSTR section, CInifile * in
 	VERIFY( anims.empty() );
 	anims.resize( types_number );
 	anims[0] =	xr_new<type_motion0>()->setup( k, ini, section, "kill_enertion"			);	//1.	Инерционное движение вперед от попадания в голову 
-	anims[1] =	xr_new<type_motion1>()->setup( k, ini, section, "kill_burst"			);	//2.	Изрешетить пулями
-	anims[2] =	xr_new<type_motion2>()->setup( k, ini, section, "kill_shortgun"			);	//3.	Шотган 
+	anims[1] =	xr_new<type_motion2>()->setup( k, ini, section, "kill_shortgun"			);	//3.	Шотган 
+	anims[3] =	xr_new<type_motion7>( "bip01_l_thigh"		)->setup( k, ini, section, "kill_left_leg"		);	//8.	a bullet in an arm or in a leg
+	anims[4] =	xr_new<type_motion7>( "bip01_r_thigh"		)->setup( k, ini, section, "kill_right_leg"		);
+	anims[5] =	xr_new<type_motion7>( "bip01_l_upperarm"	)->setup( k, ini, section, "kill_left_arm"		);
+	anims[6] =	xr_new<type_motion7>( "bip01_r_upperarm"	)->setup( k, ini, section, "kill_right_arm"		);
+	anims[7] =	xr_new<type_motion1>()->setup( k, ini, section, "kill_burst"			);	//2.	Изрешетить пулями
 
-	anims[6] =	xr_new<type_motion3>()->setup( k, ini, section, "kill_headshot"			);	//4.	Хедшот (по вероятности), кроме 5 (4) 
-	anims[4] =	xr_new<type_motion4>()->setup( k, ini, section, "kill_sniper_headshot"	);	//5.	Снайперка в голову. 
-	anims[5] =	xr_new<type_motion5>()->setup( k, ini, section, "kill_sniper_body"		);	//6.	Снайперка в тело. 
-	anims[3] =	xr_new<type_motion6>()->setup( k, ini, section, "kill_grenade"			);	//7.	Гранта 
+	anims[10] =	xr_new<type_motion3>()->setup( k, ini, section, "kill_headshot"			);	//4.	Хедшот (по вероятности), кроме 5 (4) 
+	anims[8] =	xr_new<type_motion4>()->setup( k, ini, section, "kill_sniper_headshot"	);	//5.	Снайперка в голову. 
+	anims[9] =	xr_new<type_motion5>()->setup( k, ini, section, "kill_sniper_body"		);	//6.	Снайперка в тело. 
+	anims[2] =	xr_new<type_motion6>()->setup( k, ini, section, "kill_grenade"			);	//7.	Гранта 
 	if( ini->line_exist( section , "random_death_animations" )  )
 		rnd_anims.setup( k, ini->r_string( section , "random_death_animations" ) ); 
 }
