@@ -267,15 +267,12 @@ void CStalkerActionRetreatFromEnemy::execute		()
 	// the one who hardly stands needs his weapon on the way too
 	bool const							armed = in_order() || object().hardly_stands();
 	if (!object().movement().path_completed()) {
-		// a rifle is put on the back first, the animation needs both hands
-		CWeapon							*weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
-		bool const						free_hands = !weapon || weapon->strapped_mode() || !weapon->can_be_strapped();
 		object().movement().set_body_state			(eBodyStateStand);
 		object().movement().set_movement_type		(eMovementTypeRun);
-		object().movement().set_mental_state		(free_hands && !armed ? eMentalStatePanic : eMentalStateDanger);
+		object().movement().set_mental_state		(eMentalStateDanger);
 		EWay const						way = armed && point ? go_from_enemy(point->position()) : eWayFree;
 		if (!armed)
-			object().CObjectHandler::set_goal		(eObjectActionStrapped,object().best_weapon());
+			sprint									();
 		else if ((way == eWayFire) && fire_make_sense())
 			fire									();
 		else
@@ -1191,10 +1188,6 @@ void CStalkerActionHideFromGrenade::initialize				()
 
 void CStalkerActionHideFromGrenade::execute					()
 {
-#ifdef TEST_MENTAL_STATE
-	VERIFY					((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
 	inherited::execute		();
 
 	if (!object().memory().danger().selected())
@@ -1202,15 +1195,20 @@ void CStalkerActionHideFromGrenade::execute					()
 
 	Fvector								position = object().memory().danger().selected()->position();
 	const CCoverPoint					*point = object().best_cover(position);
+	if (start_level_time() == Device.dwTimeGlobal) { const CMissile *missile = smart_cast<const CMissile*>(object().memory().danger().selected()->dependent_object()); // PROBE
+		Msg("PROBE_ESCAPE %d starts, time left %.1f s, grenade noticed at %.1f m, now at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, in a fight",object().ID(),missile ? float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f : -1.f,position.distance_to(object().Position()),missile ? missile->Position().distance_to(object().Position()) : -1.f,point != 0,point ? point->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint()); } // PROBE
 	if (point) {
 		object().movement().set_level_dest_vertex	(point->level_vertex_id());
 		object().movement().set_desired_position	(&point->position());
-		object().movement().set_movement_type		(eMovementTypeRun);
+		if (!object().movement().path_completed()) {
+			sprint						();
+			return;
+		}
 	}
-	else {
-		object().movement().set_movement_type		(eMovementTypeStand);
-		object().movement().set_body_state			(eBodyStateCrouch);
-	}
+
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().movement().set_body_state			(eBodyStateCrouch);
 
 	if (!object().memory().enemy().selected())
 		object().sight().setup			(CSightAction(SightManager::eSightTypePathDirection,true,true));
@@ -1233,9 +1231,6 @@ void CStalkerActionHideFromGrenade::execute					()
 			}
 		}
 	}
-	
-	if (object().movement().path_completed())
-		object().movement().set_body_state			(eBodyStateCrouch);
 }
 
 void CStalkerActionHideFromGrenade::finalize				()
@@ -1439,6 +1434,7 @@ void CStalkerActionCriticalHit::initialize					()
 	
 	object().brain().affect_cover			(false);
 	object().movement().set_movement_type	(eMovementTypeStand);
+	object().movement().set_mental_state	(eMentalStateDanger);
 
 	if (object().memory().enemy().selected()) {
 		u32									min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
@@ -1787,10 +1783,10 @@ void CStalkerCombatActionGlobalAnimation::unbind_global_selector	()
 // the times of the animation, see smart_cover::hurdle::motion
 static const float	s_jump_hand_time			= 1.9f;		// his hand is on the wall
 static const float	s_jump_finish_time			= 2.77f;	// his feet are on the floor again
-static const float	s_jump_run_speed			= 2.05f;	// before the wall
 static const float	s_jump_blend_accrue			= 6.f;		// the run up is too short for the usual one
 
 static const u32	s_jump_run_up_time			= 2500;		// he gives it up if he has not jumped by then
+static const u32	s_jump_sprint_time			= 1200;		// the one who flees has no time to stand before it
 static const float	s_jump_max_turn				= PI_DIV_4;	// he turns the rest on the run
 
 CStalkerCombatActionJumpOver::CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name) :
@@ -1842,8 +1838,9 @@ void CStalkerCombatActionJumpOver::execute		()
 {
 	inherited::execute					();
 
-	// he does not fire, and the weapon of the one who flees stays on his back
-	if (object().memory().enemy().selected() && (object().movement().target_mental_state() != eMentalStatePanic))
+	// he does not fire, and the one who flees does not aim
+	bool const							flees = object().movement().target_mental_state() == eMentalStatePanic;
+	if (object().memory().enemy().selected() && !flees)
 		aim_ready						();
 
 	// the body does not follow the head when the turn is small
@@ -1859,14 +1856,14 @@ void CStalkerCombatActionJumpOver::execute		()
 	direction().getHP					(yaw,pitch);
 	bool const							turned = angle_difference(object().movement().body_orientation().current.yaw,-yaw) <= s_jump_max_turn;
 	smart_cover::hurdle					hurdle;
-	if (turned && smart_cover::find_near_hurdle(object().Position(),direction(),&object(),hurdle)) {
+	if (turned && smart_cover::find_near_hurdle(object().Position(),direction(),object().jump_speed(),&object(),hurdle)) {
 		m_hurdle						= hurdle;
 		jump							();
 		return;
 	}
 
 	// somebody has come in the way or at him
-	if ((Device.dwTimeGlobal > start_level_time() + s_jump_run_up_time) || object().should_attack_melee())
+	if ((Device.dwTimeGlobal > start_level_time() + (flees ? s_jump_sprint_time : s_jump_run_up_time)) || object().should_attack_melee())
 		complete						();
 }
 
@@ -1896,8 +1893,8 @@ void CStalkerCombatActionJumpOver::set_destination	(const Fvector &position)
 void CStalkerCombatActionJumpOver::jump			()
 {
 	// the farther the wall, the longer he runs up to it
-	m_start_time						= s_jump_hand_time - m_hurdle.m_run_up/s_jump_run_speed;
-	Msg									("PROBE_JUMP %d starts at %.2f %.2f %.2f to %.2f %.2f %.2f run up %.2f lift %.2f movable %d",object().ID(),VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_run_up,m_hurdle.m_lift,m_hurdle.m_movable); // PROBE
+	m_start_time						= s_jump_hand_time - m_hurdle.m_run_up*m_hurdle.m_animation_speed/m_hurdle.m_speed;
+	Msg									("PROBE_JUMP %d starts at %.2f %.2f %.2f to %.2f %.2f %.2f run up %.2f lift %.2f movable %d speed %.1f animation %.2f",object().ID(),VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_run_up,m_hurdle.m_lift,m_hurdle.m_movable,m_hurdle.m_speed,m_hurdle.m_animation_speed); // PROBE
 
 	object().movement().set_movement_type		(eMovementTypeStand);
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,direction(),true));
@@ -1919,6 +1916,7 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 	struct cut_time : public IterateBlendsCallback {
 		MotionID						m_motion;
 		float							m_start_time;
+		float							m_speed;
 
 		virtual void operator()			(CBlend &blend)
 		{
@@ -1927,16 +1925,18 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 
 			clamp						(blend.timeCurrent,m_start_time,s_jump_finish_time);
 			blend.blendAccrue			= s_jump_blend_accrue;
+			blend.speed					= m_speed;
 		}
 	}									cut_time;
 	cut_time.m_motion					= blend->motionID;
 	cut_time.m_start_time				= m_start_time;
+	cut_time.m_speed					= m_hurdle.m_animation_speed;
 	smart_cast<IKinematicsAnimated*>(object().Visual())->LL_IterateBlends(cut_time);
 
 	float const							time = blend->timeCurrent;
 	float const							length = m_hurdle.m_start.distance_to_xz(m_hurdle.m_finish);
 	float const							flight = _max(time - s_jump_hand_time,0.f)/(s_jump_finish_time - s_jump_hand_time);
-	float const							way = time < s_jump_hand_time ? (time - m_start_time)*s_jump_run_speed : m_hurdle.m_run_up + (length - m_hurdle.m_run_up)*flight;
+	float const							way = time < s_jump_hand_time ? (time - m_start_time)*m_hurdle.m_speed/m_hurdle.m_animation_speed : m_hurdle.m_run_up + (length - m_hurdle.m_run_up)*flight;
 
 	Fvector								position = Fvector().lerp(m_hurdle.m_start,m_hurdle.m_finish,way/length);
 	position.y							= m_hurdle.m_start.y + (m_hurdle.m_finish.y - m_hurdle.m_start.y)*flight + m_hurdle.m_lift*_sin(PI*flight);

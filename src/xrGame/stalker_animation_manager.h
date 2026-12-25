@@ -128,6 +128,7 @@ public:
 
 private:
 	IC		void					fill_object_info		();
+	IC		bool					free_hands				();
 	IC		u32						object_slot				() const;
 	IC		EBodyState				body_state				() const;
 
@@ -136,6 +137,7 @@ private:
 
 private:
 			MotionID				aim_animation			(const u32 &slot, const xr_vector<CAniVector> &animation, const u32 &index) const;
+			MotionID				run_animation			(const u32 &slot, const xr_vector<CAniVector> &animation) const;
 			MotionID				no_object_animation		(const EBodyState &body_state) const;
 			MotionID				unknown_object_animation(u32 slot, const EBodyState &body_state) const;
 			MotionID				weapon_animation		(u32 slot, const EBodyState &body_state);
@@ -160,6 +162,7 @@ private:
 			void					clear_unsafe_callbacks	();
 
 public:
+			bool					can_sprint				();
 			MotionID				assign_global_animation	(bool &animation_movement_controller);
 	IC		bool					non_script_need_update	() const;
 

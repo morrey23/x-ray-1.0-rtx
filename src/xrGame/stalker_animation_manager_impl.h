@@ -47,6 +47,15 @@ IC	bool CStalkerAnimationManager::strapped										() const
 	return					(object().CObjectHandler::weapon_strapped(m_weapon));
 }
 
+IC	bool CStalkerAnimationManager::free_hands									()
+{
+	if (!object().inventory().ActiveItem())
+		return				(true);
+
+	fill_object_info		();
+	return					(m_weapon && strapped());
+}
+
 IC	u32 CStalkerAnimationManager::object_slot									() const
 {
 	if (m_weapon)

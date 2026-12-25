@@ -127,6 +127,17 @@ void CWeaponPistol::PlayAnimShoot	()
 }
 
 
+// The actor fires one shot at a time, the others may be told to fire several
+void CWeaponPistol::switch2_Fire()
+{
+	const bool		is_queue	= !ParentIsActor() && IsWorking() && (m_iQueueSize > 1);
+	if (is_queue && (m_iShotNum > 0) && (m_iShotNum < m_iQueueSize))
+		return;
+
+	inherited::switch2_Fire();
+	bWorking		= is_queue;
+}
+
 void CWeaponPistol::switch2_Reload()
 {
 	inherited::switch2_Reload();

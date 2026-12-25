@@ -12,6 +12,7 @@
 #include "ai_space.h"
 #include "script_engine.h"
 #include "explosive.h"
+#include "missile.h" // PROBE
 #include "script_zone.h"
 #include "object_handler.h"
 #include "script_hit.h"
@@ -50,6 +51,7 @@ void CScriptGameObject::explode	(u32 level_time)
 
 	if (!explosive)
 		ai().script_engine().script_log			(ScriptStorage::eLuaMessageTypeError,"CExplosive : cannot access class member explode!");
+	else if (CMissile *missile = level_time ? smart_cast<CMissile*>(&object()) : 0) { explosive->SetInitiator(Actor()->ID()); missile->set_destroy_time(level_time); } // PROBE : as if the actor had thrown it, it goes off so many milliseconds later
 	else {
 		Fvector normal;
 		explosive->FindNormal(normal);
