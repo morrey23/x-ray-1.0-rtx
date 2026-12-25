@@ -669,13 +669,17 @@ void smart_cover::leaves_covers(Fvector const& position, float radius, Fvector c
 // the jump as it is in the animation
 static const float	s_reach				= .5f;		// from the thing to him when he leans on it
 static const float	s_flight			= 1.85f;	// from there to the place where he lands
+static const float	s_flight_time		= .87f;
+static const float	s_run_speed			= 2.05f;
+static const float	s_run_up_time		= .56f;		// the longest run up
 static const float	s_max_flight_factor	= 1.3f;		// he may fly so many times farther
+static const float	s_max_fast_flight_factor	= 2.f;	// the one who runs fast
+static const float	s_min_animation_speed	= 1.2f, s_max_animation_speed = 1.8f;
 static const float	s_min_lift			= -.3f;		// a low thing needs less than the wall in the animation
 static const float	s_max_lift			= .25f;
 
 static const float	s_run_up			= 1.3f;		// to the thing, the best one
 static const float	s_min_run_up		= .9f;
-static const float	s_max_run_up		= 1.65f;
 static const float	s_knee_height		= .35f;		// what is lower is stepped over
 static const float	s_half_width		= .25f;		// of the one who jumps
 
@@ -749,18 +753,23 @@ static bool occupied(Fvector const& start, Fvector const& direction, float lengt
 	});
 }
 
-bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direction, CObject* object, hurdle& result)
+bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direction, float speed, CObject* object, hurdle& result)
 {
 	static const float	s_min_height = .45f;
 	static const float	s_look_height = 1.75f, s_head_height = 2.25f;	// of the one who flies
 	static const float	s_foot_tolerance = .1f;		// the legs are bent by the IK
 	static const float	s_landing_room = .3f;
 	static const float	s_profile_start = .05f, s_profile_step = .15f;
-	static const int	s_profile_size = 9;
+	static const u32	s_min_profile_size = 9;
+	static const float	s_flight_step = .15f;
+
+	result.m_speed		= _max(speed, s_run_speed*s_min_animation_speed);
+	result.m_animation_speed	= _min(result.m_speed/s_run_speed, s_max_animation_speed);
+	float const			max_run_up	= s_reach + result.m_speed*s_run_up_time/result.m_animation_speed;
 
 	solid_picker		picker(object);
-	float const			distance	= picker.pick(above(position, s_knee_height), direction, s_max_run_up);
-	if ((distance < s_min_run_up) || (distance >= s_max_run_up))
+	float const			distance	= picker.pick(above(position, s_knee_height), direction, max_run_up);
+	if ((distance < s_min_run_up) || (distance >= max_run_up))
 		return			false;
 	result.m_start		= position;
 	result.m_run_up		= distance - s_reach;
@@ -771,52 +780,63 @@ bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direc
 		return			s_look_height - picker.pick(eyes, s_down, s_look_height + 1.f);
 	};
 
-	// what he has to fly over
-	float				profile[s_profile_size];
-	for (int i = 0; i < s_profile_size; ++i) {
-		float const		way			= distance + s_profile_start + float(i)*s_profile_step;
-		profile[i]		= _max(height(way, 0.f), _max(height(way, s_half_width), height(way, -s_half_width)));
-	}
-	if (*std::max_element(profile, profile + s_profile_size) < s_min_height)
+	// what he has to fly over, the longer the flight, the more of it
+	xr_vector<float>	profile;
+	auto				look_at_profile	= [&](u32 size) {
+		while (profile.size() < size) {
+			float const	way			= distance + s_profile_start + float(profile.size())*s_profile_step;
+			profile.push_back(_max(height(way, 0.f), _max(height(way, s_half_width), height(way, -s_half_width))));
+		}
+	};
+	look_at_profile		(s_min_profile_size);
+	if (*std::max_element(profile.begin(), profile.end()) < s_min_height)
 		return			false;
 
-	float				flight_factor	= 1.f;
-	for (;;) {
+	auto				fits		= [&](float flight_factor) {
+		// there is a floor behind it, not the edge of a roof
+		float const		length		= result.m_run_up + flight_factor*s_flight;
+		float const		landing		= height(length, 0.f);
+		if ((_abs(landing) > s_floor_difference) || (_abs(height(length + s_landing_room, 0.f) - landing) > s_landing_room))
+			return		false;
+		result.m_finish.mad	(above(position, landing), direction, length);
+
+		u32 const		size		= u32(iCeil((length - distance - s_profile_start)/s_profile_step));
+		look_at_profile	(size);
 		result.m_lift	= s_min_lift;
-		for (int i = 0; i < s_profile_size; ++i)
+		for (u32 i = 0; i < size; ++i)
 			if (profile[i] > s_knee_height)
 				result.m_lift	= _max(result.m_lift, profile[i] - clearance(s_profile_start + float(i)*s_profile_step, flight_factor) - s_foot_tolerance);
-		if (result.m_lift <= s_max_lift)
-			break;
-		if (flight_factor >= s_max_flight_factor)
+		if (result.m_lift > s_max_lift)
 			return		false;
-		flight_factor	= _min(flight_factor + .15f, s_max_flight_factor);
-	}
 
-	// nothing hangs over the way
-	float const			length		= result.m_run_up + flight_factor*s_flight;
-	for (float look_height : { s_look_height, s_head_height })
-		for (float offset : { s_half_width, -s_half_width }) {
-			Fvector const	eyes	= Fvector().mad(above(position, look_height + result.m_lift), right_of(direction), offset);
-			if (picker.pick(eyes, direction, length + s_landing_room) < length + s_landing_room)
-				return	false;
-		}
+		// nothing hangs over the way
+		for (float look_height : { s_look_height, s_head_height })
+			for (float offset : { s_half_width, -s_half_width }) {
+				Fvector const	eyes	= Fvector().mad(above(position, look_height + result.m_lift), right_of(direction), offset);
+				if (picker.pick(eyes, direction, length + s_landing_room) < length + s_landing_room)
+					return	false;
+			}
 
-	// there is a floor behind it, not the edge of a roof
-	float const			landing		= height(length, 0.f);
-	if ((_abs(landing) > s_floor_difference) || (_abs(height(length + s_landing_room, 0.f) - landing) > s_landing_room))
-		return			false;
-	result.m_finish.mad	(above(position, landing), direction, length);
-
-	CLevelGraph const&	graph		= ai().level_graph();
-	if (!graph.valid_vertex_position(result.m_finish) || !graph.valid_vertex_id(graph.vertex_id(result.m_finish)))
-		return			false;
+		CLevelGraph const&	graph	= ai().level_graph();
+		return			graph.valid_vertex_position(result.m_finish) && graph.valid_vertex_id(graph.vertex_id(result.m_finish)) && !occupied(position, direction, length, object);
+	};
 
 	IKinematicsAnimated*	animated	= smart_cast<IKinematicsAnimated*>(object->Visual());
-	return				animated && hurdle::motion(*animated) && !occupied(position, direction, length, object);
+	if (!animated || !hurdle::motion(*animated))
+		return			false;
+
+	// he keeps his speed if he can
+	float const			fast_factor	= _min(result.m_speed*s_flight_time/(result.m_animation_speed*s_flight), s_max_fast_flight_factor);
+	for (float flight_factor = fast_factor; flight_factor > 1.f; flight_factor -= s_flight_step)
+		if (fits(flight_factor))
+			return		true;
+	for (float flight_factor = 1.f; flight_factor < s_max_flight_factor + EPS_L; flight_factor += s_flight_step)
+		if (fits(flight_factor))
+			return		true;
+	return				false;
 }
 
-bool smart_cover::find_hurdle(Fvector const& position, Fvector const& target, CObject* object, hurdle& result)
+bool smart_cover::find_hurdle(Fvector const& position, Fvector const& target, float speed, CObject* object, hurdle& result)
 {
 	static const float	s_look_distance = 6.f;
 	static const float	s_tall_height = 1.5f;		// nobody jumps over such a thing
@@ -852,7 +872,7 @@ bool smart_cover::find_hurdle(Fvector const& position, Fvector const& target, CO
 	}
 
 	// he jumps from where he is if he can, otherwise he has to run up
-	if (find_near_hurdle(position, direction, object, result))
+	if (find_near_hurdle(position, direction, speed, object, result))
 		return			true;
 
 	Fvector				start		= Fvector().mad(position, ray, near_side).mad(direction, -s_run_up);
@@ -861,5 +881,5 @@ bool smart_cover::find_hurdle(Fvector const& position, Fvector const& target, CO
 		return			false;
 
 	start.y				+= floor;
-	return				find_near_hurdle(start, direction, object, result);
+	return				find_near_hurdle(start, direction, speed, object, result);
 }

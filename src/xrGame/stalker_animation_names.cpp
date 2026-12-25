@@ -47,6 +47,7 @@ LPCSTR weapon_action_names	[] = {
 	"unstrap_",			// 12
 	"look_beack_ls_",	// 13
 	"look_beack_rs_",	// 14
+	"escape_",			// 15
 	0
 };
 
@@ -105,7 +106,8 @@ LPCSTR global_names			[] = {
 	"3_critical_hit_legs_left_",	// 20
 	"3_critical_hit_legs_right_",	// 21
 
-	"panic_stand_",
+	"panic_stand_",					// 22
+	"escape_0",						// 23, of the legs only, the torso holds the weapon
 	0
 };
 
