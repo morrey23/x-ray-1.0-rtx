@@ -75,6 +75,7 @@ static float const PIERCED_SHOOT_FACTOR = .5f;
 static float const DARK_DISPERSION_FACTOR = 2.f;
 static float const STUNNED_DISPERSION_FACTOR = 4.f;
 static float const SUPPRESSED_DISPERSION_FACTOR = 1.f;		// of the suppression, so much is added
+static float const BLIND_DISPERSION_FACTOR = 5.f;			// he holds the weapon over his head and does not look
 
 static float const min_throw_distance = 10.f;
 static u32	 const sniper_rifle_type = 11;		// a grenade launcher is 12
@@ -91,6 +92,10 @@ float CAI_Stalker::GetWeaponAccuracy() const
 		base			*= DARK_DISPERSION_FACTOR + (1.f - DARK_DISPERSION_FACTOR)*memory().visual().object_visibility(enemy);
 
 	base				*= 1.f + SUPPRESSED_DISPERSION_FACTOR*suppression();
+
+	const CStalkerCombatActionSmartCover	*action = smart_cover_action();
+	if (action && action->fires_blindly())
+		base			*= BLIND_DISPERSION_FACTOR;
 
 	if (!movement().path_completed()) {
 		if (movement().movement_type() == eMovementTypeWalk)

@@ -2103,6 +2103,10 @@ static const u32	s_enemy_found_time					= 3000;		// he has seen him so long ago 
 static const u32	s_enemy_forgotten_time				= 10000;	// and does not fire where he was then
 static const float	s_look_chance						= .25f;		// or he comes out to fire at once
 static const float	s_look_for_lost_chance				= .75f;
+static const float	s_blind_fire_rank_factor			= .7f;		// a novice fires blindly in three cases of four, a master in one of three
+static const u32	s_blind_fire_known_time				= 10000;	// he has seen or heard the enemy so long ago
+static const float	s_blind_fire_friend_radius			= 5.f;		// round the enemy
+static const float	s_blind_fire_min_distance			= 2.5f;		// to a wall before the barrel
 static const float	s_reload_min_speed					= .7f;		// a shotgun is loaded by one cartridge, its time is short
 static const float	s_reload_max_speed					= 1.3f;
 static const float	s_throw_mix_time					= .05f;		// so long before its end one motion of a throw goes over to another, seconds
@@ -2129,7 +2133,8 @@ CStalkerCombatActionSmartCover::CStalkerCombatActionSmartCover	(CAI_Stalker *obj
 	m_state								(eStateEnter),
 	m_state_start_time					(0),
 	m_state_end_time					(0),
-	m_last_shot_count					(0)
+	m_last_shot_count					(0),
+	m_blind_fire_time					(0)
 {
 }
 
@@ -2213,6 +2218,9 @@ void CStalkerCombatActionSmartCover::execute		()
 			object().sound().play		(eStalkerSoundNeedBackup,0,0,10000,10000);
 		fire							();
 	}
+	// friends are thought of as in any fire, but the spread is several times wider now
+	else if (m_state == eStateBlind)
+		object().CObjectHandler::set_goal	(eObjectActionFire1,object().best_weapon(),4,8,300,600);
 	else if ((m_state == eStateReload) || ((m_state == eStateIdle) && weapon && need_reload(*weapon) && (!weapon->GetAmmoElapsed() || object().agent_manager().plan().can_reload(&object()))))
 		aim_ready_force_full			();
 	else
@@ -2345,10 +2353,35 @@ void CStalkerCombatActionSmartCover::throw_grenade	()
 	Msg									("PROBE_THROW %d throws a grenade from %s",object().ID(),m_loophole.m_description->motion_name("idle").c_str()); // PROBE
 }
 
+bool CStalkerCombatActionSmartCover::fires_blindly	() const
+{
+	return								((m_state >= eStateIdle2Blind) && (m_state <= eStateBlind2Idle));
+}
+
+// a burst towards the place where he knows the enemy to be, it does not let the enemy lean out either
+bool CStalkerCombatActionSmartCover::can_fire_blindly	() const
+{
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(object().best_weapon());
+	if (!enemy || !enemy->human_being() || !weapon || object().sniper() || !motion("no_look_in"))
+		return							(false);
+
+	// only with an automatic weapon
+	if ((weapon->ef_weapon_type() < 6) || (weapon->ef_weapon_type() > 8))
+		return							(false);
+
+	CMemoryInfo							mem_object = object().memory().memory(enemy);
+	if (!mem_object.m_object || (Device.dwTimeGlobal > mem_object.m_level_time + s_blind_fire_known_time))
+		return							(false);
+
+	Fvector const						&position = mem_object.m_object_params.m_position;
+	return								(!object().can_kill_member(position,s_blind_fire_friend_radius) && !object().can_kill_member_from(object().Position(),position));
+}
+
 void CStalkerCombatActionSmartCover::setup_sight	()
 {
 	const CEntityAlive					*enemy = object().memory().enemy().selected();
-	bool const							looks = (m_state == eStateIdle2Look) || (m_state == eStateLookout) || (m_state == eStateIdle2Fire) || (m_state == eStateFire);
+	bool const							looks = (m_state == eStateIdle2Look) || (m_state == eStateLookout) || (m_state == eStateIdle2Fire) || (m_state == eStateFire) || (m_state == eStateIdle2Blind) || (m_state == eStateBlind);
 	if (!enemy || !looks) {
 		object().sight().setup			(CSightAction(SightManager::eSightTypeDirection,m_loophole.body_direction(),true));
 		return;
@@ -2407,6 +2440,7 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 		case eStateIdle : {
 			// the enemy is still there
 			m_state_end_time			+= iFloor(object().rank_delay()*(suppresses ? s_suppress_idle_factor : 1.f)*(ready ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
+			m_blind_fire_time			= Device.dwTimeGlobal + ::Random.randI(500,1500);
 			break;
 		}
 		case eStateReload : {
@@ -2415,6 +2449,11 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 		}
 		case eStateLookout : {
 			m_state_end_time			+= ::Random.randI(1000,2500);
+			break;
+		}
+		case eStateBlind : {
+			m_state_end_time			+= iFloor(object().rank_delay()*::Random.randF(500.f,1200.f));
+			Msg							("PROBE_BLIND %d rank %d fires blindly from %s, suppression %.2f",object().ID(),object().Rank(),m_loophole.m_description->motion_name("idle").c_str(),object().suppression()); // PROBE
 			break;
 		}
 		case eStateThrow : {
@@ -2442,7 +2481,7 @@ void CStalkerCombatActionSmartCover::assign_bone_callbacks	()
 	CStalkerAnimationManager			&animation = object().animation();
 	smart_cover::description const		&description = *m_loophole.m_description;
 
-	object().sight().enable				((m_state != eStateFire2Idle) || description.has_step());
+	object().sight().enable				(((m_state != eStateFire2Idle) && (m_state != eStateBlind2Idle)) || description.has_step());
 	animation.remove_bone_callbacks		();
 
 	// the animations of a step have no aim at their ends, he walks with the barrel as it is when he fires
@@ -2478,7 +2517,18 @@ void CStalkerCombatActionSmartCover::assign_bone_callbacks	()
 			object().sight().bone_aiming	(description.motion_name("attack_idle"),CSightManager::animation_frame_start,CSightManager::aiming_weapon);
 			break;
 		}
-		case eStateFire2Idle : {
+		case eStateIdle2Blind : {
+			animation.assign_bone_blend_callbacks	(true);
+			object().sight().bone_aiming	(description.motion_name("no_look_in"),CSightManager::animation_frame_end,CSightManager::aiming_weapon);
+			break;
+		}
+		case eStateBlind : {
+			animation.assign_bone_callbacks	();
+			object().sight().bone_aiming	(description.motion_name("no_look_idle"),CSightManager::animation_frame_start,CSightManager::aiming_weapon);
+			break;
+		}
+		case eStateFire2Idle :
+		case eStateBlind2Idle : {
 			animation.assign_bone_blend_callbacks	(false);
 			break;
 		}
@@ -2496,6 +2546,8 @@ MotionID CStalkerCombatActionSmartCover::select_animation	(bool &animation_movem
 	animation_movement_controller		= false;
 	update_state						();
 
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(object().best_weapon());
+	bool const							shoots = weapon && (weapon->GetState() == CWeapon::eFire);
 	LPCSTR								action = "idle";
 	switch (m_state) {
 		case eStateReload		: action = "reload";			break;
@@ -2504,14 +2556,13 @@ MotionID CStalkerCombatActionSmartCover::select_animation	(bool &animation_movem
 		case eStateLook2Idle	: action = "look_out";		break;
 		case eStateIdle2Fire	: action = "attack_in";		break;
 		case eStateFire2Idle	: action = "attack_out";	break;
+		case eStateFire			: action = shoots ? "attack_shoot" : "attack_idle";	break;
+		case eStateIdle2Blind	: action = "no_look_in";	break;
+		case eStateBlind		: action = shoots ? "no_look_shoot" : "no_look_idle";	break;
+		case eStateBlind2Idle	: action = "no_look_out";	break;
 		case eStateThrowStart	: action = "grenade_0";		break;
 		case eStateThrow		: action = "grenade_1";		break;
 		case eStateThrowEnd		: action = "grenade_2";		break;
-		case eStateFire : {
-			CWeapon						*weapon = smart_cast<CWeapon*>(object().best_weapon());
-			action						= (weapon && (weapon->GetState() == CWeapon::eFire)) ? "attack_shoot" : "attack_idle";
-			break;
-		}
 	}
 
 	MotionID const						result = motion(action);
@@ -2534,10 +2585,12 @@ void CStalkerCombatActionSmartCover::on_animation_end	()
 	switch (m_state) {
 		case eStateIdle2Look	: set_state(eStateLookout);	break;
 		case eStateIdle2Fire	: set_state(eStateFire);	break;
+		case eStateIdle2Blind	: set_state(eStateBlind);	break;
 		case eStateThrowStart	: set_state(eStateThrow);	break;
 		case eStateThrow		: throw_grenade(); set_state(eStateThrowEnd);	break;
 		case eStateLook2Idle :
 		case eStateFire2Idle :
+		case eStateBlind2Idle :
 		case eStateThrowEnd		: set_state(eStateIdle);	break;
 		case eStateLookout : {
 			// it is repeated till he has looked enough, look is the whole way there and back
@@ -2580,15 +2633,31 @@ void CStalkerCombatActionSmartCover::update_state	()
 		}
 	}
 
-	// nobody hides for long while a comrade goes round the enemy
-	CAgentPlanManager const				&plan = object().agent_manager().plan();
-	if ((m_state != eStateIdle) || !enemy || (!time_is_out && !plan.need_covering_fire()))
+	if (m_state == eStateBlind) {
+		if (!enemy || time_is_out || !weapon || !weapon->GetAmmoElapsed() || object().can_kill_member() || (object().pick_distance() < s_blind_fire_min_distance))
+			set_state					(eStateBlind2Idle);
+		return;
+	}
+
+	if ((m_state != eStateIdle) || !enemy)
 		return;
 
 	if (!weapon || (weapon->GetState() == CWeapon::eReload) || need_reload(*weapon))
 		return;
 
-	if (hides_after_hit(object()) || object().suppressed())
+	if (hides_after_hit(object()) || object().suppressed()) {
+		if (Device.dwTimeGlobal < m_blind_fire_time)
+			return;
+
+		m_blind_fire_time				= Device.dwTimeGlobal + ::Random.randI(1500,3000);
+		if ((::Random.randF() > s_blind_fire_rank_factor*object().rank_cover()) && can_fire_blindly())
+			set_state					(eStateIdle2Blind);
+		return;
+	}
+
+	// nobody hides for long while a comrade goes round the enemy
+	CAgentPlanManager const				&plan = object().agent_manager().plan();
+	if (!time_is_out && !plan.need_covering_fire())
 		return;
 
 	u32 const							last_member_death_time = object().last_member_death_time();

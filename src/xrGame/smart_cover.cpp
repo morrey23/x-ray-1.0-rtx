@@ -55,7 +55,7 @@ description::description(CInifile& config, LPCSTR id, u32 animation_slot) :
 	read_heights		(config, id, "closed", m_closed);
 	read_heights		(config, id, "open", m_open);
 
-	for (LPCSTR action : { "idle", "look", "look_in", "look_idle", "look_out", "attack_in", "attack_idle", "attack_shoot", "attack_out", "reload", "grenade_0", "grenade_1", "grenade_2" }) {
+	for (LPCSTR action : { "idle", "look", "look_in", "look_idle", "look_out", "attack_in", "attack_idle", "attack_shoot", "attack_out", "reload", "grenade_0", "grenade_1", "grenade_2", "no_look_in", "no_look_idle", "no_look_shoot", "no_look_out" }) {
 		string128		name;
 		sprintf_s		(name, "%s_%s_0", id, action);
 		m_motion_names[action]	= READ_IF_EXISTS(&config, r_string, id, action, name);

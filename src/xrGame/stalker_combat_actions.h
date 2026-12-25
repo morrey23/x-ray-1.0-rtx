@@ -428,6 +428,9 @@ private:
 		eStateIdle2Fire,
 		eStateFire,
 		eStateFire2Idle,
+		eStateIdle2Blind,		// only the weapon comes out, he does not look where he fires
+		eStateBlind,
+		eStateBlind2Idle,
 		eStateThrowStart,		// the hand goes to the belt
 		eStateThrow,			// the grenade flies at the end
 		eStateThrowEnd,
@@ -438,8 +441,9 @@ private:
 	smart_cover::loophole	m_loophole;
 	EState				m_state;
 	u32					m_state_start_time;
-	u32					m_state_end_time;	// of idle, look, fire and reload, the others last as long as their animations or a step
+	u32					m_state_end_time;	// of idle, look, both kinds of fire and reload, the others last as long as their animations or a step
 	u32					m_last_shot_count;	// of a sniper, then he hides
+	u32					m_blind_fire_time;	// when he who does not dare to lean out thinks of it
 
 public:
 						CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name = "");
@@ -447,6 +451,7 @@ public:
 	virtual void		execute							();
 	virtual void		finalize						();
 			bool		looked_out						() const;
+			bool		fires_blindly					() const;
 			bool		can_throw_grenade				() const;	// and does not leave the pose
 			Fvector		throw_position					() const;
 
@@ -460,6 +465,7 @@ private:
 			void		move							();
 			void		update_animation				(CBlend *blend);
 			void		throw_grenade					();
+			bool		can_fire_blindly				() const;
 			void		setup_sight						();
 			void		play_hide_sound					();
 
