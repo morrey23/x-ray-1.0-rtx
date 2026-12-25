@@ -335,6 +335,13 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 // the choice of a place
 //////////////////////////////////////////////////////////////////////////
 
+u32 smart_cover::exposed_count(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object)
+{
+	solid_picker		picker(object);
+	Fvector const		eyes		= above(position, s_eyes_height);
+	return				u32(std::count_if(enemy_positions.begin(), enemy_positions.end(), [&](Fvector const& enemy) { return picker.free(eyes, above(enemy, s_eyes_height), .5f); }));
+}
+
 float smart_cover::open_part(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object)
 {
 	static const int	s_count		= 4;

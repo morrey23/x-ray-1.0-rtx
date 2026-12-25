@@ -338,8 +338,10 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 		if (suitable(cover))
 			candidates.push_back		(CANDIDATE(cover_value(cover),cover));
 
+	int P_y = 0, P_near = 0, P_acc = 0, P_restr = 0, P_dir = 0, P_pose = 0; for (const CCoverPoint *c : covers) { float yaw, pitch; Fvector().sub(position_to_cover_from,c->position()).getHP(yaw,pitch); if (ai().level_graph().cover_in_direction(yaw,c->level_vertex_id()) > max_cover_value) ++P_dir; else if (_abs(c->position().y - Position().y) > 3.f) ++P_y; else if (c->position().distance_to_sqr(position_to_cover_from) < _sqr(min_enemy_distance)) ++P_near; else if (!movement().restrictions().accessible(c->position())) ++P_acc; else if (!restrictor(c)) ++P_restr; } // PROBE
 	std::sort							(candidates.begin(),candidates.end());
 	xr_vector<Fvector>					looked;
+	const CCoverPoint					*hidden_cover = 0;
 	for (const CANDIDATE &candidate : candidates) {
 		// rays can only add to the value
 		if ((candidate.first >= best_value) || (looked.size() == max_count))
@@ -351,8 +353,12 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 		looked.push_back				(position);
 
 		smart_cover::loophole const		loophole = smart_cover::best_loophole(position,position_to_cover_from,enemy_positions,animation_slot,this);
-		if (!loophole.m_description)
+		if (!loophole.m_description) {
+			// there is no pose for it, but it may hide him
+			if (!hidden_cover && !smart_cover::exposed_count(position,enemy_positions,this))
+				hidden_cover			= candidate.second;
 			continue;
+		}
 
 		float const						open_distance = Position().distance_to(loophole.m_position)*smart_cover::open_part(Position(),loophole.m_position,enemy_positions,this);
 		float const						value = candidate.first + exposed_value*float(loophole.m_exposed_count) + open_value*open_distance;
@@ -363,6 +369,10 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 		best_loophole					= loophole;
 		best_value						= value;
 	}
+
+	Msg("PROBE_FIND %d rank %d covers %d : not from there %d, floor %d, near enemy %d, closed %d, taken %d | things %d candidates %d looked %d enemies %d (%.1f m) -> %s hidden %d value %.1f",ID(),Rank(),covers.size(),P_dir,P_y,P_near,P_acc,P_restr,object_covers.size(),candidates.size(),looked.size(),enemy_positions.size(),Position().distance_to(position_to_cover_from),best_cover ? "pose" : "none",hidden_cover != 0,best_value); // PROBE
+	if (!best_cover)
+		best_cover						= hidden_cover;
 
 	m_best_loophole						= best_loophole;
 	m_best_loophole_cover				= best_cover;

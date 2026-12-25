@@ -17,8 +17,8 @@ function fight.start(x, y, z, lv, count, gun, section, rank)
 		local n = level.object_by_id(id)
 		if n then
 			alife():create(gun or "wpn_ak74", n:position(), n:level_vertex_id(), n:game_vertex_id(), id)
-			alife():create_ammo("ammo_5.45x39_fmj", n:position(), n:level_vertex_id(), n:game_vertex_id(), id, 30)
-			alife():create_ammo("ammo_5.45x39_fmj", n:position(), n:level_vertex_id(), n:game_vertex_id(), id, 30)
+			for k = 1, 6 do alife():create_ammo("ammo_5.45x39_fmj", n:position(), n:level_vertex_id(), n:game_vertex_id(), id, 30) end
+			n:change_team(n:team(), section and 2 or 1, section and 2 or 1)	-- two squads, not one
 			n:set_relation(game_object.enemy, db.actor)
 		end
 	end

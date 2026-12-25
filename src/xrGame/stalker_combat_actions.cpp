@@ -410,6 +410,9 @@ void CStalkerActionKillEnemy::initialize		()
 	play_attack_sound							(0,0,6000,4000);
 #endif
 	object().brain().affect_cover				(true);
+
+	// how long he stands in the open, a novice does not think of it for a long time
+	set_inertia_time							(iFloor(::Random.randF(1500.f,3500.f)/object().rank_cover()));
 }
 
 void CStalkerActionKillEnemy::finalize			()
@@ -438,6 +441,12 @@ void CStalkerActionKillEnemy::execute			()
 
 		if (mem_object.m_object) {
 			object().best_cover		(mem_object.m_object_params.m_position);
+		}
+
+		// they fire at each other, it is time to hide
+		if (completed() && object().memory().enemy().selected()->human_being() && enemy_see_me()) {
+			object().best_cover_invalidate	();
+			m_storage->set_property	(eWorldPropertyInCover,false);
 		}
 	}
 }

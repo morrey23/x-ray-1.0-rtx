@@ -63,6 +63,9 @@ struct loophole {
 // looks for a loophole within a step or two of the position, fire goes to the enemy position from the weapon of the slot
 loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object);
 
+// how many enemies see the one who stands there
+u32						exposed_count	(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object);
+
 // which part of the way is under fire, from 0 to 1
 float					open_part		(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object);
 

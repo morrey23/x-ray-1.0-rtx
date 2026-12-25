@@ -517,6 +517,9 @@ void CAI_Stalker::Load(LPCSTR section)
 {
 	CCustomMonster::Load(section);
 	CObjectHandler::Load(section);
+	// the poses are read here and not in the middle of the first fight
+	smart_cover::storage::instance();
+
 	sight().Load(section);
 
 	// skeleton physics

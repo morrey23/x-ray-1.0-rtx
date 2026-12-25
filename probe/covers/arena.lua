@@ -1,22 +1,28 @@
 -- arena.lua : two teams on the arena of the Bar, after fight.lua. arena.start(count, rank, rank2, gun, gun2), the actor watches from above
 arena = arena or {}
+-- nobody is put on the head of another
+local function free(p)
+	for i = 1, 65534 do local o = level.object_by_id(i) if o and o:clsid() == clsid.script_stalker and o:alive() and o:position():distance_to(p) < 1.5 then return false end end
+	return true
+end
 local function place(x, z)
 	for r = 0, 6 do for k = 0, 7 do
 		local p = vector():set(x + r * math.sin(k * 0.785), -21, z + r * math.cos(k * 0.785))
 		local lv = level.vertex_id(p)
-		if lv and lv < 4294967295 and math.abs(level.vertex_position(lv).y + 21) < 1 then return level.vertex_position(lv), lv end
+		if lv and lv < 4294967295 and math.abs(level.vertex_position(lv).y + 21) < 1 and free(level.vertex_position(lv)) then return level.vertex_position(lv), lv end
 	end end
 end
 -- the actor stands on the top of a container in the middle
 function arena.watch() db.actor:set_actor_position(vector():set(152, -17.2, 112)) db.actor:set_actor_direction(math.atan2(-2, -10)) end
-local function join(team, section, x, dx, z, dz, count, rank, gun)
+-- the teams are of factions that leave the guards of the Bar alone, and each has a squad of its own
+local function join(team, community, squad, section, x, dx, z, dz, count, rank, gun)
 	for i = 1, count do
 		local p, lv = place(x + dx * ((i - 1) % 4), z + dz * math.floor((i - 1) / 4))
 		if p then
 			fight.start(p.x, p.y, p.z, lv, 1, gun, section, rank)
 			local id = fight.ids[#fight.ids]
 			local n = level.object_by_id(id)
-			if n then n:set_relation(game_object.friend, db.actor) n:add_restrictions("", "bar_arena_restrictor") end	-- the arena is closed for everybody else
+			if n then n:set_character_community(community, squad, squad) n:set_relation(game_object.friend, db.actor) n:add_restrictions("bar_restrictor,bar_arena_restrictor", "") end	-- the arena is closed for everybody else
 			table.insert(team, id)
 		end
 	end
@@ -34,8 +40,8 @@ function arena.start(count, rank, rank2, gun, gun2)
 end
 function arena.help()
 	local a, b = alive(arena.soldiers), alive(arena.stalkers)
-	if a == 0 then arena.soldiers = {} join(arena.soldiers, "esc_soldier_respawn_1", 142, 4, 90, 4, arena.count, arena.rank, arena.gun) end
-	if b == 0 then arena.stalkers = {} join(arena.stalkers, "esc_stalker_respawn_1", 163, -4, 122, -4, arena.count, arena.rank2, arena.gun2) end
+	if a == 0 then arena.soldiers = {} join(arena.soldiers, "arena_enemy", 1, "esc_soldier_respawn_1", 142, 4, 90, 4, arena.count, arena.rank, arena.gun) end
+	if b == 0 then arena.stalkers = {} join(arena.stalkers, "stalker", 2, "esc_stalker_respawn_1", 163, -4, 122, -4, arena.count, arena.rank2, arena.gun2) end
 	if a == 0 or b == 0 then log(string.format("ARENA soldiers %d stalkers %d, help has come", a, b)) end
 end
 log("ARENA loaded")
