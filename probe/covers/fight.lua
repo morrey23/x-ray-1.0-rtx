@@ -13,7 +13,8 @@ function fight.start(x, y, z, lv, count, gun, section, rank)
 		if level.object_by_id(fight.ids[#fight.ids]) then break end
 		wait(50)
 	end
-	for _, id in ipairs(fight.ids) do
+	for i = #fight.ids - (count or 1) + 1, #fight.ids do	-- only the new ones, the others have their weapons
+		local id = fight.ids[i]
 		local n = level.object_by_id(id)
 		if n then
 			alife():create(gun or "wpn_ak74", n:position(), n:level_vertex_id(), n:game_vertex_id(), id)
