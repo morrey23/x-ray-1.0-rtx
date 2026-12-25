@@ -109,16 +109,26 @@ protected:
 	static float				m_fStopBurnWoundSize;
 
 
-	virtual void				BloodyWallmarks			(float P, const Fvector &dir, s16 element, const Fvector& position_in_object_space);
+	virtual void				BloodyWallmarks			(const SHit& hit);
 	static  void				LoadBloodyWallmarks		(LPCSTR section);
 public:	
 	static  void				UnloadBloodyWallmarks	();
 
 	void						ClearBloodWounds		() {m_BloodWounds.clear();};
 protected:
-	virtual void				PlaceBloodWallmark		(const Fvector& dir, const Fvector& start_pos, 
+	// false : the blood has met nothing within trace_dist and flies on
+	virtual bool				PlaceBloodWallmark		(const Fvector& dir, const Fvector& start_pos, 
 														float trace_dist, float wallmark_size,
 														IWallMarkArray *pwallmarks_vector);
+	void						BloodySplash			(const SHit& hit, const Fvector& start_pos, float wallmark_size);
+	bool						SpendBlood				(const Fvector& pos);
+
+	// how much blood there is : 1 - as in the original game, 0 - as little as possible, above 1 the splashes come too
+	static float				m_fBloodAmount;
+	// so many rays with a mark and bursts of particles in a second, from one and from everybody together
+	static u32					m_dwBloodLimit;
+	static u32					m_dwBloodLimitAll;
+	u32							m_dwBloodTime;			// what he has spent is paid for until then
 
 	//информация о кровавых отметках на стенах, общая для всех CEntityAlive
 	static FactoryPtr<IWallMarkArray>	*m_pBloodMarksVector;
@@ -126,6 +136,24 @@ protected:
 	static float						m_fBloodMarkSizeMin;
 	static float						m_fBloodMarkDistance;
 	static float						m_fNominalHit;
+
+	// what a hit of m_fNominalHit throws around him for each unit of m_fBloodAmount above 1
+	struct SBloodSplash
+	{
+		float			marks;
+		float			bursts;		// of particles
+		float			angle;		// of the cone along the shot
+		LPCSTR			particles;
+
+		void			load		(LPCSTR section, LPCSTR line, LPCSTR particles_line);
+	};
+	static SBloodSplash					m_BloodSplash;
+	static FactoryPtr<IWallMarkArray>	*m_pBloodSplashVector;
+	static u32							m_dwBloodSplashMarksMax;	// of one hit
+	static u32							m_dwBloodSplashBurstsMax;
+	static float						m_fBloodSplashDistance;
+	static Fvector2						m_BloodSplashNear;			// a shot from nearer than x is stronger y times
+	static float						m_fMaxHit;					// a stronger one splashes no more than this
 
 	//текстурки капель крови
 	static FactoryPtr<IWallMarkArray>	*m_pBloodDropsVector;

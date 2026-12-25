@@ -20,8 +20,10 @@
 #include "game_object_space.h"
 #include "material_manager.h"
 #include "game_base_space.h"
+#include "GamePersistent.h"
 
 #define SMALL_ENTITY_RADIUS		0.6f
+#define BLOOD_VISIBLE_DISTANCE	100.f	// the renderer refuses marks that are farther
 #define BLOOD_MARKS_SECT		"bloody_marks"
 
 //отметки крови на стенах 
@@ -30,6 +32,18 @@ float CEntityAlive::m_fBloodMarkSizeMin = 0.f;
 float CEntityAlive::m_fBloodMarkSizeMax = 0.f;
 float CEntityAlive::m_fBloodMarkDistance = 0.f;
 float CEntityAlive::m_fNominalHit = 0.f;
+
+float CEntityAlive::m_fBloodAmount = 1.f;
+u32	  CEntityAlive::m_dwBloodLimit = 30;
+u32	  CEntityAlive::m_dwBloodLimitAll = 120;
+
+CEntityAlive::SBloodSplash CEntityAlive::m_BloodSplash;
+FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodSplashVector = NULL;
+u32	  CEntityAlive::m_dwBloodSplashMarksMax = 0;
+u32	  CEntityAlive::m_dwBloodSplashBurstsMax = 0;
+float CEntityAlive::m_fBloodSplashDistance = 0.f;
+Fvector2 CEntityAlive::m_BloodSplashNear = {0.f, 1.f};
+float CEntityAlive::m_fMaxHit = 0.f;
 
 //капание крови
 FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodDropsVector = NULL;
@@ -66,6 +80,7 @@ CEntityAlive::CEntityAlive()
 	m_squad_index			= u8(-1);
 
 	m_material_manager		= 0;
+	m_dwBloodTime			= 0;
 }
 
 CEntityAlive::~CEntityAlive()
@@ -94,31 +109,31 @@ void CEntityAlive::Load		(LPCSTR section)
 	monster_community->set	(pSettings->r_string(section, "species"));
 }
 
+static void load_wallmarks	(FactoryPtr<IWallMarkArray>*& wallmarks, LPCSTR section, LPCSTR line)
+{
+	VERIFY					(0==wallmarks);
+	wallmarks				= xr_new<FactoryPtr<IWallMarkArray> >();
+
+	string256	tmp;
+	LPCSTR wallmarks_name	= pSettings->r_string(section, line);
+	int cnt					= _GetItemCount(wallmarks_name);
+	for (int k=0; k<cnt; ++k)
+		(*wallmarks)->AppendMark(_GetItem(wallmarks_name,k,tmp));
+}
+
+void CEntityAlive::SBloodSplash::load	(LPCSTR section, LPCSTR line, LPCSTR particles_line)
+{
+	const Fvector values	= pSettings->r_fvector3(section, line);
+	marks					= values.x;
+	bursts					= values.y;
+	angle					= deg2rad(values.z);
+	particles				= pSettings->r_string(section, particles_line);
+}
+
 void CEntityAlive::LoadBloodyWallmarks (LPCSTR section)
 {
-	VERIFY					(0==m_pBloodMarksVector);
-	VERIFY					(0==m_pBloodDropsVector);
-	m_pBloodMarksVector		= xr_new<FactoryPtr<IWallMarkArray> >();
-	m_pBloodDropsVector		= xr_new<FactoryPtr<IWallMarkArray> >();
-	
 	//кровавые отметки на стенах
-	string256	tmp;
-	LPCSTR wallmarks_name = pSettings->r_string(section, "wallmarks"); 
-	
-	int cnt		=_GetItemCount(wallmarks_name);
-	
-	/*
-	ref_shader	s;
-	for (int k=0; k<cnt; ++k)
-	{
-		s.create ("effects\\wallmark",_GetItem(wallmarks_name,k,tmp));
-		m_pBloodMarksVector->push_back	(s);
-	}
-	*/
-
-	for (int k=0; k<cnt; ++k)	
-		(*m_pBloodMarksVector)->AppendMark(_GetItem(wallmarks_name,k,tmp));
-
+	load_wallmarks			(m_pBloodMarksVector, section, "wallmarks");
 	
 	m_fBloodMarkSizeMin = pSettings->r_float(section, "min_size"); 
 	m_fBloodMarkSizeMax = pSettings->r_float(section, "max_size"); 
@@ -128,24 +143,26 @@ void CEntityAlive::LoadBloodyWallmarks (LPCSTR section)
 
 
 	//капли крови с открытых ран
-	wallmarks_name = pSettings->r_string(section, "blood_drops");
-	cnt		=_GetItemCount(wallmarks_name);
-
-	for (int k=0; k<cnt; ++k)
-		(*m_pBloodDropsVector)->AppendMark(_GetItem(wallmarks_name,k,tmp));
-
-	/*
-	for (int k=0; k<cnt; ++k)
-	{
-		s.create ("effects\\wallmark",_GetItem(wallmarks_name,k,tmp));
-		m_pBloodDropsVector->push_back	(s);
-	}
-	*/
-
-
+	load_wallmarks			(m_pBloodDropsVector, section, "blood_drops");
 	m_fStartBloodWoundSize  = pSettings->r_float(section, "start_blood_size");
 	m_fStopBloodWoundSize   = pSettings->r_float(section, "stop_blood_size");
 	m_fBloodDropSize		= pSettings->r_float(section, "blood_drop_size");
+
+	// an older config has nothing of what follows, it bleeds as the original game
+	m_fBloodAmount			= READ_IF_EXISTS(pSettings, r_float, section, "blood_amount", 1.f);
+	if (m_fBloodAmount <= 1.f)
+		return;
+
+	m_dwBloodLimit			= _max(pSettings->r_u32(section, "blood_limit"), u32(1));
+	m_dwBloodLimitAll		= _max(pSettings->r_u32(section, "blood_limit_all"), u32(1));
+
+	m_BloodSplash.load		(section, "splash", "splash_particles");
+	load_wallmarks			(m_pBloodSplashVector, section, "splash_wallmarks");
+	m_dwBloodSplashMarksMax	= pSettings->r_u32(section, "splash_marks_max");
+	m_dwBloodSplashBurstsMax= pSettings->r_u32(section, "splash_bursts_max");
+	m_fBloodSplashDistance	= pSettings->r_float(section, "splash_dist");
+	m_BloodSplashNear		= pSettings->r_fvector2(section, "splash_near");
+	m_fMaxHit				= pSettings->r_float(section, "max_hit");
 }
 
 void CEntityAlive::UnloadBloodyWallmarks	()
@@ -158,6 +175,7 @@ void CEntityAlive::UnloadBloodyWallmarks	()
 //		m_pBloodDropsVector->clear	();
 		xr_delete					(m_pBloodDropsVector);
 	}
+	xr_delete						(m_pBloodSplashVector);
 }
 
 void CEntityAlive::LoadFireParticles(LPCSTR section)
@@ -298,7 +316,7 @@ void	CEntityAlive::Hit							(SHit* pHDS)
 	if (HDS.hit_type != ALife::eHitTypeTelepatic){
 		//добавить кровь на стены
 		if (!use_simplified_visual())
-			BloodyWallmarks (HDS.damage(), HDS.dir, HDS.bone(), HDS.p_in_bone_space);
+			BloodyWallmarks (HDS);
 	}
 
 	//-------------------------------------------
@@ -373,19 +391,18 @@ void CEntityAlive::PHFreeze()
 //////////////////////////////////////////////////////////////////////
 
 //добавление кровавых отметок на стенах, после получения хита
-void CEntityAlive::BloodyWallmarks (float P, const Fvector &dir, s16 element, 
-									const Fvector& position_in_object_space)
+void CEntityAlive::BloodyWallmarks (const SHit& hit)
 {
-	if(BI_NONE == (u16)element)
+	if(BI_NONE == hit.bone())
 		return;
 
 	//вычислить координаты попадания
 	IKinematics* V = smart_cast<IKinematics*>(Visual());
 		
-	Fvector start_pos = position_in_object_space;
+	Fvector start_pos = hit.bone_space_position();
 	if(V)
 	{
-		Fmatrix& m_bone = (V->LL_GetBoneInstance(u16(element))).mTransform;
+		Fmatrix& m_bone = (V->LL_GetBoneInstance(hit.bone())).mTransform;
 		m_bone.transform_tiny(start_pos);
 	}
 	XFORM().transform_tiny(start_pos);
@@ -395,22 +412,91 @@ void CEntityAlive::BloodyWallmarks (float P, const Fvector &dir, s16 element,
 
 
 	float wallmark_size = m_fBloodMarkSizeMax;
-	wallmark_size *= (P/m_fNominalHit);
+	wallmark_size *= (hit.damage()/m_fNominalHit);
 	wallmark_size *= small_entity;
 	clamp(wallmark_size, m_fBloodMarkSizeMin, m_fBloodMarkSizeMax);
 
 	VERIFY(m_pBloodMarksVector);
-	PlaceBloodWallmark(dir, start_pos, m_fBloodMarkDistance, 
+	if(::Random.randF() < m_fBloodAmount)
+		PlaceBloodWallmark(hit.dir, start_pos, m_fBloodMarkDistance, 
 						wallmark_size, &**m_pBloodMarksVector);
 
+	// a fire, a shock and a blow of a fist do not throw it around
+	if((ALife::eHitTypeFireWound == hit.type()) || (ALife::eHitTypeWound == hit.type()))
+		BloodySplash(hit, start_pos, wallmark_size);
 }
 
-void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_pos, 
+// drops of different size fly in a cone along the shot, onto a wall behind him or onto the floor
+void CEntityAlive::BloodySplash (const SHit& hit, const Fvector& start_pos, float wallmark_size)
+{
+	if(m_fBloodAmount <= 1.f)
+		return;
+
+	const SBloodSplash& splash = m_BloodSplash;
+
+	float power = _min(hit.damage(), m_fMaxHit)/m_fNominalHit*(m_fBloodAmount - 1.f);
+	if(hit.initiator() && (hit.initiator()->Position().distance_to(Position()) < m_BloodSplashNear.x))
+		power *= m_BloodSplashNear.y;
+
+	Fvector dir, down;
+	dir.normalize_safe(hit.dir);
+	down.set(0.f, -1.f, 0.f);
+
+	// they would stand before the eyes of the one who looks from this body
+	u32 bursts = IsMyCamera() ? 0 : _min(u32(splash.bursts*power + ::Random.randF()), m_dwBloodSplashBurstsMax);
+	for(; bursts && SpendBlood(start_pos); --bursts)
+	{
+		string256	tmp;
+		Fvector		back;
+		back.random_dir(Fvector().invert(dir), splash.angle*0.5f);
+
+		Fmatrix		pos;
+		CParticlesPlayer::MakeXFORM(this, hit.bone(), back, Fvector().set(0.f, 0.f, 0.f), pos);
+		pos.c.set	(start_pos);
+
+		CParticlesObject* ps = CParticlesObject::Create(_GetItem(splash.particles, ::Random.randI(_GetItemCount(splash.particles)), tmp), TRUE);
+		ps->UpdateParent(pos, zero_vel);
+		GamePersistent().ps_needtoplay.push_back(ps);
+	}
+
+	VERIFY(m_pBloodSplashVector);
+	u32 marks = _min(u32(splash.marks*power + ::Random.randF()), m_dwBloodSplashMarksMax);
+	for(; marks; --marks)
+	{
+		Fvector fly;
+		fly.random_dir(dir, splash.angle);
+		const float dist = m_fBloodSplashDistance*::Random.randF(0.1f, 1.f);
+		const float size = _max(wallmark_size*::Random.randF(0.3f, 1.f), m_fBloodMarkSizeMin);
+
+		if(!PlaceBloodWallmark(fly, start_pos, dist, size, &**m_pBloodSplashVector))
+			PlaceBloodWallmark(down, Fvector().mad(start_pos, fly, dist), m_fBloodSplashDistance, size, &**m_pBloodSplashVector);
+	}
+}
+
+// False : there is no blood for one more ray or burst now, or nobody would see it.
+// Each takes its part of a second, who has run ahead of the time by a second waits : there is nothing to count and to reset
+bool CEntityAlive::SpendBlood (const Fvector& pos)
+{
+	static u32 all_time = 0;	// of everybody together
+	const u32 now = Device.dwTimeGlobal;
+
+	if((_max(m_dwBloodTime, all_time) > now + 1000) || (Device.vCameraPosition.distance_to_sqr(pos) > _sqr(BLOOD_VISIBLE_DISTANCE)))
+		return false;
+
+	m_dwBloodTime	= _max(m_dwBloodTime, now) + 1000/m_dwBloodLimit;
+	all_time		= _max(all_time, now) + 1000/m_dwBloodLimitAll;
+	return true;
+}
+
+bool CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_pos, 
 									  float trace_dist, float wallmark_size,
 									  IWallMarkArray *pwallmarks_vector)
 {
+	if(!SpendBlood(start_pos))
+		return true;
+
 	collide::rq_result	result;
-	BOOL				reach_wall = 
+	const bool			reach = !!
 		Level().ObjectSpace.RayPick(
 			start_pos,
 			dir,
@@ -418,12 +504,10 @@ void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_p
 			collide::rqtBoth,
 			result,
 			this
-		)
-		&&
-		!result.O;
+		);
 
 	//если кровь долетела до статического объекта
-	if(reach_wall)
+	if(reach && !result.O)
 	{
 		CDB::TRI*	pTri	= Level().ObjectSpace.GetStaticTris()+result.element;
 		SGameMtl*	pMaterial = GMLib.GetMaterialByIdx(pTri->material);
@@ -448,6 +532,7 @@ void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_p
 			}
 		}
 	}
+	return reach;
 }
 
 
@@ -579,7 +664,7 @@ void CEntityAlive::UpdateBloodDrops()
 		{
 			float size_k = blood_size - m_fStopBloodWoundSize;
 			size_k = size_k<1.f?size_k:1.f;
-			pWound->m_fDropTime = Device.fTimeGlobal + (m_fBloodDropTimeMax - (m_fBloodDropTimeMax-m_fBloodDropTimeMin)*size_k)*Random.randF(0.8f, 1.2f);
+			pWound->m_fDropTime = Device.fTimeGlobal + (m_fBloodDropTimeMax - (m_fBloodDropTimeMax-m_fBloodDropTimeMin)*size_k)*Random.randF(0.8f, 1.2f)/_max(_min(m_fBloodAmount, 1.f), EPS);
 			VERIFY(m_pBloodDropsVector);
 			if(pWound->GetBoneNum() != BI_NONE)
 			{
