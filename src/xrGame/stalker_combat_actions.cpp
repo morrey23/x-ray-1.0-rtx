@@ -2438,7 +2438,7 @@ void CStalkerCombatActionHelpWounded::start_animation	()
 {
 	m_slot								= object().melee_slot();
 	object().animation().remove_bone_callbacks	();
-	bind_global_selector				();
+	bind_global_selector				(true);
 	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionHelpWounded::update_animation));
 
 	// he speaks about it
