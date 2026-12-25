@@ -3,10 +3,10 @@
 		<level_frame x="0.0936" y="0.124" width="0.167" height="0.167" stretch="1" alignment="c"/>
 
 		<background width="0.250" height="0.250" stretch="1" alignment="c">
-			<texture>ui_inGame2_Radar_main_window</texture>
+			<texture>ui_hud_soc_map</texture>
 		</background>
 
-	    <clock_wnd x="0.143" y="0.09" width="0" height="0" alignment="c">
+	    <clock_wnd x="0.147" y="0.108" width="0" height="0" alignment="c">
 	        <text x="0" y="0" font="letterica16" color="ui_7" align="c" vert_align="c"/>
 	    </clock_wnd>
 
@@ -18,7 +18,7 @@
 			<texture >ui_minimap_point</texture>
 		</center>
 
-		<static_counter x="0.014" y="0.16" width="0" height="0" alignment="c">
+		<static_counter x="0.014" y="0.18" width="0" height="0" alignment="c">
 			<text_static width="18" height="17">
 				<text  align="c" font="letterica16" color="ui_7"/>
 			</text_static>

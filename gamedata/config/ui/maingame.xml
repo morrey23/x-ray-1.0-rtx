@@ -96,9 +96,9 @@
 	        <texture a="200">ui_item_count_back</texture>
 	        <text font="letterica16" color="ui_2" align="c" vert_align="c"/>
 	    </counter>
-        <auto_frameline x="20" y="34" width="27" height="23">
-			<texture>ui_inGame2_Patroni_HUD_active_items_icon</texture>
-        </auto_frameline>
+        <auto_static x="19" y="33" width="28" height="18" stretch="1">
+			<texture>ui_hud_soc_key</texture>
+        </auto_static>
     </quick_slot0>
     <quick_slot1 x="70" y="710" width="41" height="41">
 	    <counter x="1" y="1" width="29" height="16">
@@ -106,9 +106,9 @@
 	        <texture a="200">ui_item_count_back</texture>
 	        <text font="letterica16" align="c" vert_align="c"/>
 	    </counter>
-        <auto_frameline x="20" y="34" width="27" height="23">
-			<texture>ui_inGame2_Patroni_HUD_active_items_icon</texture>
-        </auto_frameline>
+        <auto_static x="19" y="33" width="28" height="18" stretch="1">
+			<texture>ui_hud_soc_key</texture>
+        </auto_static>
     </quick_slot1>
     <quick_slot2 x="120" y="710" width="41" height="41">
 	    <counter x="1" y="1" width="29" height="16">
@@ -116,9 +116,9 @@
 	        <texture a="200">ui_item_count_back</texture>
 	        <text font="letterica16" align="c" vert_align="c"/>
 	    </counter>
-        <auto_frameline x="20" y="34" width="27" height="23">
-			<texture>ui_inGame2_Patroni_HUD_active_items_icon</texture>
-        </auto_frameline>
+        <auto_static x="19" y="33" width="28" height="18" stretch="1">
+			<texture>ui_hud_soc_key</texture>
+        </auto_static>
     </quick_slot2>
     <quick_slot3 x="170" y="710" width="41" height="41">
 	    <counter x="1" y="1" width="29" height="16">
@@ -126,9 +126,9 @@
 	        <texture a="200">ui_item_count_back</texture>
 	        <text font="letterica16" align="c" vert_align="c"/>
 	    </counter>
-        <auto_frameline x="20" y="34" width="27" height="23">
-			<texture>ui_inGame2_Patroni_HUD_active_items_icon</texture>
-        </auto_frameline>
+        <auto_static x="19" y="33" width="28" height="18" stretch="1">
+			<texture>ui_hud_soc_key</texture>
+        </auto_static>
     </quick_slot3>
     <quick_slot0_text x="42" y="746" width="21" height="13">
         <text align="c" vert_align="c" font="letterica16">quick_use_str_1</text>
@@ -171,41 +171,41 @@
 		<indik_psi x="120" y="230" width="37" height="33"/>
 		<indik_acid x="165" y="230" width="37" height="33"/>
 
-		<back x="795" y="635" width="266" height="121">
-			<texture>ui_inGame2_Patroni_HUD_main_window</texture>
+		<back x="816" y="654" width="200" height="108" stretch="1">
+			<texture>ui_hud_soc_panel</texture>
 		</back>
-		<progress_bar_health x="852" y="649" width="138" height="16" horz="1" min="0" max="100" pos="0">
-			<progress><!-- light_anim="ui_blinking_1" la_cyclic="0" la_texture="1" la_text="0" la_alpha="1"-->
-				<texture>ui_inGame2_Patroni_HUD_red_bar</texture>
+		<progress_bar_health x="848.7" y="660.2" width="146.9" height="10.2" horz="1" min="0" max="100" pos="0">
+			<progress stretch="1"><!-- light_anim="ui_blinking_1" la_cyclic="0" la_texture="1" la_text="0" la_alpha="1"-->
+				<texture>ui_hud_soc_health</texture>
 			</progress>
 		</progress_bar_health>
 
-	    <progress_bar_stamina x="852" y="672" width="138" height="10" horz="1" min="0" max="100" pos="0">
-	        <progress><!-- light_anim="ui_blinking_1" la_cyclic="0" la_texture="1" la_text="0" la_alpha="1"-->
-		        <texture>ui_inGame2_Patroni_HUD_blue_bar</texture>
+	    <progress_bar_stamina x="848.7" y="678.8" width="146.9" height="10.2" horz="1" min="0" max="100" pos="0">
+	        <progress stretch="1"><!-- light_anim="ui_blinking_1" la_cyclic="0" la_texture="1" la_text="0" la_alpha="1"-->
+		        <texture>ui_hud_soc_stamina</texture>
 	        </progress>
 	    </progress_bar_stamina>
 
-		<static_cur_ammo x="852" y="690" width="68" height="37">
-			<text complex_mode="0" font="graffiti32" color="ui_7" align="c" vert_align="c">ammo</text>
+		<static_cur_ammo x="869.7" y="715.2" width="66" height="37">
+			<text complex_mode="0" font="graffiti32" r="238" g="155" b="23" a="255" align="c" vert_align="c">ammo</text>
 		</static_cur_ammo>
 
-	    <static_fmj_ammo x="852" y="724" width="32" height="15">
+	    <static_fmj_ammo x="938.2" y="715.5" width="30" height="15">
 	        <text align="c" complex_mode="0" font="graffiti19" color="ui_7">fmj</text>
 	    </static_fmj_ammo>
 
-	    <static_ap_ammo x="888" y="724" width="32" height="15">
+	    <static_ap_ammo x="938.2" y="736.8" width="30" height="15">
 	        <text align="c" complex_mode="0" font="graffiti19" r="238" g="155" b="23" a="150">ap</text>
 	    </static_ap_ammo>
 
-	    <static_grenade x="824" y="690" width="18" height="19">
+	    <static_grenade x="830" y="713.5" width="18" height="19">
 	        <text align="c" complex_mode="0" font="letterica16" color="ui_7" vert_align="c">gr</text>
 	    </static_grenade>
 
 
-		<static_wpn_icon x="971" y="723" width="30" height="30" align="c" alignment="c"/>
+		<static_wpn_icon x="985.9" y="733.7" width="30" height="30" align="c" alignment="c"/>
 
-	    <static_fire_mode x="824" y="723" width="18" height="19">
+	    <static_fire_mode x="830" y="734.8" width="18" height="19">
 	        <text font="letterica16" color="ui_7" align="c" vert_align="c"/>
 	    </static_fire_mode>
 	</hud_states>

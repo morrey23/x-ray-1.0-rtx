@@ -1,0 +1,11 @@
+<w>
+    <file name="ui\ui_hud_soc">
+    <texture id="ui_hud_soc_map" x="0" y="0" width="452" height="452" />
+    <texture id="ui_hud_soc_panel" x="456" y="0" width="452" height="244" />
+    <texture id="ui_hud_soc_light" x="0" y="456" width="412" height="412" />
+    <texture id="ui_hud_soc_noise" x="416" y="456" width="412" height="412" />
+    <texture id="ui_hud_soc_key" x="456" y="320" width="80" height="56" />
+    <texture id="ui_hud_soc_health" x="456" y="256" width="336" height="24" />
+    <texture id="ui_hud_soc_stamina" x="456" y="288" width="336" height="24" />
+    </file>
+</w>
