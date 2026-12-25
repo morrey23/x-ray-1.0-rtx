@@ -60,6 +60,8 @@ class CControlJump : public CControl_ComCustom<SControlJumpData> {
 	float			m_max_distance;
 	float			m_max_angle;
 	float			m_max_height;
+	float			m_target_offset;		// he comes down so far before the enemy
+	bool			m_check_way;			// he jumps only if nothing is in his way
 
 	// run-time params
 	u32				m_time_next_allowed;

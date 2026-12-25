@@ -40,6 +40,8 @@ void CControlJump::load(LPCSTR section)
 	m_max_distance					= pSettings->r_float(section,"jump_max_distance");
 	m_max_angle						= pSettings->r_float(section,"jump_max_angle");
 	m_max_height					= pSettings->r_float(section,"jump_max_height");
+	m_target_offset					= READ_IF_EXISTS(pSettings,r_float,section,"jump_target_offset",0.f);
+	m_check_way						= !!READ_IF_EXISTS(pSettings,r_bool,section,"jump_check_way",FALSE);
 }
 
 bool CControlJump::check_start_conditions()
@@ -261,6 +263,8 @@ bool CControlJump::is_on_the_ground()
 
 void CControlJump::grounding()
 {
+	m_object->on_landing();
+
 	if ((m_data.state_ground.velocity_mask == u32(-1)) || is_flag(SControlJumpData::eGroundSkip) || !m_data.state_ground.motion.valid()) {
 		stop();
 		return;
@@ -295,6 +299,12 @@ void CControlJump::stop()
 // Get target point in world space
 Fvector CControlJump::get_target(CObject *obj)
 {
+	if (!fis_zero(m_target_offset)) {
+		Fvector direction	= Fvector().sub(m_object->Position(), obj->Position());
+		direction.y			= 0.f;
+		return	(Fvector().mad(obj->Position(), direction.normalize_safe(), m_target_offset));
+	}
+
 	u16 bone_id			= smart_cast<IKinematics*>(obj->Visual())->LL_GetBoneRoot			();
 	CBoneInstance &bone = smart_cast<IKinematics*>(obj->Visual())->LL_GetBoneInstance		(bone_id);
 
@@ -460,7 +470,7 @@ bool CControlJump::can_jump(CObject *target)
 		}
 	}
 
-	return true;
+	return (!m_check_way || can_jump(get_target(target)));
 }
 
 // neither a ceiling nor a wall, and he comes down where the level lets him go

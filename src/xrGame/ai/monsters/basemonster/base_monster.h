@@ -204,6 +204,7 @@ public:
 	
 	virtual void			event_on_step					() {}
 	virtual void			on_threaten_execute				() {}
+	virtual void			on_landing						() {}			// from a jump
 	// ---------------------------------------------------------------------------------
 	// Memory
 			void			UpdateMemory					();

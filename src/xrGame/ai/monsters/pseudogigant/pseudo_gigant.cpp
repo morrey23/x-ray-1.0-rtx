@@ -14,6 +14,7 @@
 #include "../../../detail_path_manager_space.h"
 #include "../../../detail_path_manager.h"
 #include "../../../CharacterPhysicsSupport.h"
+#include "../../../sound_player.h"
 #include "../control_path_builder_base.h"
 
 
@@ -25,7 +26,6 @@ CPseudoGigant::CPseudoGigant()
 	
 	com_man().add_ability(ControlCom::eControlRunAttack);
 	com_man().add_ability(ControlCom::eControlThreaten);
-	//com_man().add_ability(ControlCom::eControlJump);
 	com_man().add_ability(ControlCom::eControlRotationJump);
 }
 
@@ -37,6 +37,10 @@ CPseudoGigant::~CPseudoGigant()
 
 void CPseudoGigant::Load(LPCSTR section)
 {
+	// the config of the original game has not everything that a jump needs
+	if (pSettings->line_exist(section,"jump_max_height"))
+		com_man().add_ability(ControlCom::eControlJump);
+
 	inherited::Load	(section);
 
 	anim().AddReplacedAnim(&m_bDamaged,			eAnimRun,		eAnimRunDamaged);
@@ -177,7 +181,9 @@ void CPseudoGigant::reinit()
 	move().load_velocity(*cNameSect(), "Velocity_JumpPrepare",MonsterMovement::eGiantVelocityParameterJumpPrepare);
 	move().load_velocity(*cNameSect(), "Velocity_JumpGround",MonsterMovement::eGiantVelocityParameterJumpGround);
 	
-	//com_man().load_jump_data(0,"jump_attack_0", "jump_attack_1", "jump_attack_2", MonsterMovement::eGiantVelocityParameterJumpPrepare, MonsterMovement::eGiantVelocityParameterJumpGround,0);
+	// he crouches before it, there is time to run
+	if (pSettings->line_exist(*cNameSect(),"jump_max_height"))
+		com_man().load_jump_data("jump_attack_0",0, "jump_attack_1", "jump_attack_2", u32(-1), MonsterMovement::eGiantVelocityParameterJumpGround,0);
 	com_man().add_rotation_jump_data("1","2","3","4", PI_DIV_2);
 
 	com_man().set_threaten_data	("stand_kick_0", 0.43f);
@@ -222,6 +228,9 @@ bool CPseudoGigant::check_start_conditions(ControlCom::EControlType type)
 		if ((dist > m_threaten_dist_max) || (dist < m_threaten_dist_min)) return false;
 	}
 
+	if (type == ControlCom::eControlJump)
+		return (is_state(StateMan->get_state_type(), eStateAttack));
+
 	return true;
 }
 
@@ -231,6 +240,19 @@ void CPseudoGigant::on_activate_control(ControlCom::EControlType type)
 		m_sound_start_threaten.play_at_pos(this,get_head_position(this));
 		m_time_next_threaten = time() + Random.randI(m_threaten_delay_min,m_threaten_delay_max);
 	}
+
+	// he stamps when he comes down
+	if (type == ControlCom::eControlJump) {
+		sound().play		(MonsterSound::eMonsterSoundThreaten);
+		m_time_next_threaten = time() + Random.randI(m_threaten_delay_min,m_threaten_delay_max);
+		if (EnemyMan.get_enemy()) Msg("PROBE_BEAST %s jumps at %s, %.1f m", *cName(), *EnemyMan.get_enemy()->cName(), EnemyMan.get_enemy()->Position().distance_to(Position())); // PROBE
+	}
+}
+
+void CPseudoGigant::on_landing()
+{
+	event_on_step			();
+	on_threaten_execute		();
 }
 
 void CPseudoGigant::on_threaten_execute()
@@ -298,8 +320,11 @@ void CPseudoGigant::on_threaten_execute()
 	u_EventSend			(l_P);	
 }
 
+// the actor may still jump away from the wave
 void CPseudoGigant::HitEntityInJump		(const CEntity *pEntity) 
 {
+	if (pEntity == Actor()) return;
+
 	SAAParam &params	= anim().AA_GetParams("jump_attack_1");
 	HitEntity			(pEntity, params.hit_power, params.impulse, params.impulse_dir);
 }
