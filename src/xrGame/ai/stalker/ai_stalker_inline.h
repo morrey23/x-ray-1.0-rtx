@@ -131,6 +131,11 @@ IC	float CAI_Stalker::rank_panic								() const
 	return					(m_fRankPanic);
 }
 
+IC	float CAI_Stalker::rank_suppression							() const
+{
+	return					(m_fRankSuppression);
+}
+
 IC	float CAI_Stalker::melee_hit_power							() const
 {
 	return					(m_melee_hit_power);

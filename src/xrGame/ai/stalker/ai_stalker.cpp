@@ -162,9 +162,13 @@ void CAI_Stalker::reinit()
 
 	m_best_cover = 0;
 	m_best_cover_actual = false;
+	m_left_cover_position.set(0.f, 0.f, 0.f);
+	m_left_cover_time = 0;
 	m_best_cover_value = flt_max;
 	m_best_loophole_cover = 0;
 	m_last_jump_time = 0;
+	m_suppression = 0.f;
+	m_suppression_time = 0;
 
 	m_throw_actual = false;
 	m_computed_object_position = Fvector().set(flt_max, flt_max, flt_max);
@@ -646,6 +650,9 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float expirienced_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_experienced_k", 0.f);
 	static LPCSTR fearless_communities = READ_IF_EXISTS(pSettings, r_string, "ranks_properties", "fearless_communities", "");
 
+	static float novice_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_novice_k", 1.f);
+	static float expirienced_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_experienced_k", 1.f);
+
 	// a master begins at 900, see the rating in game_relations.ltx; the original game took everybody over 100 for the best
 	float rank_k = float(Rank()) / 900.f;
 	clamp(rank_k, 0.f, 1.f);
@@ -666,6 +673,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankDelay = personal(novice_rank_delay, expirienced_rank_delay);
 	m_fRankCover = personal(novice_rank_cover, expirienced_rank_cover);
 	m_fRankPanic = personal(novice_rank_panic, expirienced_rank_panic);
+	m_fRankSuppression = personal(novice_rank_suppression, expirienced_rank_suppression);
 
 	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
 	if (SpecificCharacter().panic_threshold() >= 0.f) {
@@ -674,6 +682,8 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	}
 	if ((story_id() != INVALID_STORY_ID) || strstr(fearless_communities, *CharacterInfo().Community().id()))
 		m_fRankPanic = 0.f;
+	if (pSettings->section_exist("communities_suppression"))
+		m_fRankSuppression *= READ_IF_EXISTS(pSettings, r_float, "communities_suppression", *CharacterInfo().Community().id(), 1.f);
 
 	sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
 
