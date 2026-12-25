@@ -467,6 +467,8 @@ public:
 	public:
 		virtual bool					can_be_seen() const { return true; }
 
+	void							update_pos							(const Fvector &offset);
+
 private:
 	void							update_pos_by_grouping_behaviour	();
 

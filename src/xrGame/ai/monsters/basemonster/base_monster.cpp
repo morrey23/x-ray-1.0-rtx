@@ -125,18 +125,23 @@ void CBaseMonster::update_pos_by_grouping_behaviour()
 	const float		dt			= _min(.001f*(Device.dwTimeGlobal - m_last_grouping_behaviour_update_tick), max_time_delta);
 	m_last_grouping_behaviour_update_tick	= Device.dwTimeGlobal;
 
-	CPHMovementControl	*movement_control	= character_physics_support()->movement();
-	if (!movement_control->CharacterExist() || animation_movement_controlled()) return;
-
 	Fvector			offs		= m_steer_manager->calc_acceleration();
 	offs.y						= 0.f;
 	const float		speed		= offs.magnitude();
 	if (speed < EPS_L) return;
 	offs.mul					(_min(speed, max_speed)*dt/speed);
 
+	update_pos					(offs);
+}
+
+void CBaseMonster::update_pos(const Fvector &offset)
+{
+	CPHMovementControl	*movement_control	= character_physics_support()->movement();
+	if (!movement_control->CharacterExist() || animation_movement_controlled()) return;
+
 	const Fvector	old_pos		= Position();
 	const u32		old_vertex	= ai_location().level_vertex_id();
-	Fvector			new_pos		= Fvector().add(old_pos, offs);
+	Fvector			new_pos		= Fvector().add(old_pos, offset);
 	if (!ai().level_graph().valid_vertex_id(ai().level_graph().check_position_in_direction(old_vertex, old_pos, new_pos))) return;
 
 	// physics makes it slide along the obstacles
