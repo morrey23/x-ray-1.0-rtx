@@ -397,12 +397,21 @@ bool CAI_Stalker::retreating						() const
 	);
 }
 
+// the actor has a sniper on the screen long before he makes him out
+bool CAI_Stalker::sees_me							(const CEntityAlive &enemy) const
+{
+	if ((&enemy == g_actor) && undiscovered())
+		return							(false);
+
+	return								(enemy.visual_memory() && enemy.visual_memory()->visible_now(this));
+}
+
 // any man of theirs will do, not only the one whom he fights with
 bool CAI_Stalker::enemies_see_me					() const
 {
 	const CEntityAlive					*selected = memory().enemy().selected();
 	return								(std::any_of(memory().enemy().objects().begin(),memory().enemy().objects().end(),[&](const CEntityAlive *enemy) {
-		return							((enemy->human_being() || (enemy == selected)) && enemy->visual_memory() && enemy->visual_memory()->visible_now(this));
+		return							((enemy->human_being() || (enemy == selected)) && sees_me(*enemy));
 	}));
 }
 

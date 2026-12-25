@@ -39,6 +39,7 @@
 #include "../../weapon.h"
 #include "../../level_graph.h"
 #include "../../actor.h"
+#include "../../actor_memory.h"
 #include "../../PHMovementControl.h"
 #include "ai_stalker_space.h"
 #include "../../effectorshot.h"
@@ -1024,11 +1025,59 @@ bool CAI_Stalker::waits_for_enemy() const
 	return					((last_time_seen != u32(-1)) && (Device.dwTimeGlobal < last_time_seen + max_wait_time));
 }
 
-// he has fired from here so many times that they know where he is, a novice does not think of it for a long time
+bool CAI_Stalker::experienced_sniper() const
+{
+	static int const		min_rank = READ_IF_EXISTS(pSettings, r_s32, "ranks_properties", "experienced_sniper_rank", 600);
+	return					(sniper() && (Rank() >= min_rank));
+}
+
+// the experienced goes away when he is discovered, the others count their shots, and a novice does not think of it for a long time
 bool CAI_Stalker::should_change_place() const
 {
+	static const float		min_enemy_distance = 15.f;
+
+	if (!sniper())
+		return				(false);
+
+	if (experienced_sniper()) {
+		const CEntityAlive	*enemy = memory().enemy().selected();
+		bool const			enemy_comes = enemy && memory().visual().visible_now(enemy) && (Position().distance_to_sqr(enemy->Position()) < _sqr(min_enemy_distance));
+		// from a new place he fires at least once
+		return				(enemy_comes || (m_shot_count && (enemies_see_me() || !undiscovered())));
+	}
+
 	u32 const				max_shot_count = 2 + ID() % 2;
-	return					(sniper() && (float(m_shot_count)*rank_cover() >= float(max_shot_count)));
+	return					(float(m_shot_count)*rank_cover() >= float(max_shot_count));
+}
+
+// the actor does not know where the experienced sniper is
+bool CAI_Stalker::undiscovered() const
+{
+	static const u32		known_time = 8000;
+	return					(experienced_sniper() && (!m_discovery_time || (Device.dwTimeGlobal > m_discovery_time + known_time)));
+}
+
+// the actor discovers him when he looks closely at him, when he fires at him or near him, or when he comes up; a shot helps to find him
+void CAI_Stalker::update_discovery()
+{
+	static const float		near_distance = 10.f;
+	static const float		forget_time = 10.f;			// seconds
+	static const float		shot_time = 1.f, shot_factor = 3.f;
+
+	if (!experienced_sniper() || !g_actor || !g_actor->g_Alive())
+		return;
+
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(inventory().ActiveItem());
+	bool const				flash = weapon && !weapon->IsSilencerAttached() && (Device.fTimeGlobal < weapon->m_fPredBulletTime + shot_time);
+	float const				attention = g_actor->memory().attention(*this)*(flash ? shot_factor : 1.f);
+	bool const				near_actor = (attention > 0.f) && (Position().distance_to_sqr(g_actor->Position()) < _sqr(near_distance));
+	bool const				fired_at = hit_lately() || !fis_zero(suppression());
+	m_discovery				= clampr(m_discovery + m_fTimeUpdateDelta*(attention > 0.f ? attention : -1.f/forget_time), 0.f, 1.f);
+	if ((m_discovery < 1.f) && !near_actor && !fired_at)
+		return;
+
+	if (undiscovered()) Msg("PROBE_DISCOVERED %d %.1f m off, sure %.2f, near %d fired at %d", ID(), Position().distance_to(g_actor->Position()), m_discovery, near_actor, fired_at); // PROBE
+	m_discovery_time		= Device.dwTimeGlobal;
 }
 
 // of a smart cover, at this very moment

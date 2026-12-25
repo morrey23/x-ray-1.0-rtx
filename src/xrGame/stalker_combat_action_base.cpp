@@ -66,9 +66,7 @@ bool CStalkerActionCombatBase::fire_make_sense		() const
 
 bool CStalkerActionCombatBase::enemy_see_me			() const
 {
-	CVisualMemoryManager	*visual_memory_manager = object().memory().enemy().selected()->visual_memory();
-	VERIFY					(visual_memory_manager);
-	return					(visual_memory_manager->visible_now(&object()));
+	return					(object().sees_me(*object().memory().enemy().selected()));
 }
 
 void CStalkerActionCombatBase::fire					()
