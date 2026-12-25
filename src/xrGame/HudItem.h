@@ -138,6 +138,7 @@ public:
 	IC BOOL						HudInertionAllowed		()	const			{ return m_huditem_flags.test(fl_inertion_allow);}
 	virtual float				GetInertionFactor		()					{ return 1.f; }; //--#SM+#--
 	virtual float				GetInertionPowerFactor	()					{ return 1.f; }; //--#SM+#--
+	virtual float				GetMotionDelay			(u32 state) const	{ return 1.f; }	// so many times longer it takes in that state
 	virtual void				render_hud_mode			()					{};
 	virtual bool				need_renderable			()					{return true;};
 	virtual void				render_item_3d_ui		()					{}

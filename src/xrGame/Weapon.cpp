@@ -71,6 +71,7 @@ CWeapon::CWeapon()
 	m_can_be_strapped = false;
 	m_ef_main_weapon_type = u32(-1);
 	m_ef_weapon_type = u32(-1);
+	m_fDifficulty = 0.f;
 	m_UIScope = NULL;
 	m_set_next_ammoType_on_reload = undefined_ammo_type;
 	m_crosshair_inertion = 0.f;
@@ -1585,6 +1586,11 @@ void CWeapon::reload(LPCSTR section)
 
 	m_ef_main_weapon_type = READ_IF_EXISTS(pSettings, r_u32, section, "ef_main_weapon_type", u32(-1));
 	m_ef_weapon_type = READ_IF_EXISTS(pSettings, r_u32, section, "ef_weapon_type", u32(-1));
+
+	// a heavy one sways, a strong one kicks, and with a slow bullet one has to aim ahead and above
+	float const				power = _max(m_fPowder, fvHitPower[egdMaster]);
+	float const				difficulty = .08f*m_weight + .25f*power + .3f*_min(60.f / m_fStartBulletSpeed, 1.f);
+	m_fDifficulty = clampr(READ_IF_EXISTS(pSettings, r_float, section, "difficulty", difficulty), 0.f, 1.f);
 }
 
 void CWeapon::create_physic_shell()
@@ -1969,6 +1975,13 @@ BOOL CWeapon::ParentMayHaveAimBullet()
 	CObject* O = H_Parent();
 	CEntityAlive* EA = smart_cast<CEntityAlive*>(O);
 	return EA->cast_actor() != 0;
+}
+
+// he who holds it may be slow or quick at reloading
+float CWeapon::GetMotionDelay(u32 state) const
+{
+	const CInventoryOwner	*owner = state == eReload ? smart_cast<const CInventoryOwner*>(H_Parent()) : 0;
+	return					(owner ? owner->weapon_delay(*this) : 1.f);
 }
 
 BOOL CWeapon::ParentIsActor()
