@@ -9,6 +9,9 @@
 #include "game_cl_base.h"
 
 #include "actor.h"
+#include "GametaskManager.h"
+#include "GameTask.h"
+#include "map_location.h"
 #include "ai_space.h"
 #include "game_graph.h"
 
@@ -19,7 +22,8 @@
 //////////////////////////////////////////////////////////////////////////
 
 CUIZoneMap::CUIZoneMap()
-	:m_current_map_idx(u8(-1)),
+	:m_dist_text(NULL),
+	m_current_map_idx(u8(-1)),
 	visible(true)
 {
 }
@@ -39,6 +43,9 @@ void CUIZoneMap::Init()
 	xml_init.InitStatic(uiXml, "minimap:center", 0, &m_center);
 
 	m_clock_wnd = UIHelper::CreateStatic(uiXml, "minimap:clock_wnd", &m_background);
+
+	if (uiXml.NavigateToNode("minimap:dist_text", 0))
+		m_dist_text = UIHelper::CreateTextWnd(uiXml, "minimap:dist_text", &m_background);
 
 	m_activeMap = xr_new<CUIMiniMap>();
 	m_clipFrame.AttachChild(m_activeMap);
@@ -89,6 +96,13 @@ void CUIZoneMap::Init()
 	rel_pos.mul(m_background.GetWndSize());
 	m_clock_wnd->SetWndPos(rel_pos);
 
+	if (m_dist_text)
+	{
+		rel_pos = m_dist_text->GetWndPos();
+		rel_pos.mul(m_background.GetWndSize());
+		m_dist_text->SetWndPos(rel_pos);
+	}
+
 	if (IsGameTypeSingle())
 	{
 		xml_init.InitStatic(uiXml, "minimap:static_counter", 0, &m_Counter);
@@ -132,6 +146,8 @@ void CUIZoneMap::Update()
 			}
 		}
 		m_Counter_text.SetText(text_str);
+		if (m_dist_text)
+			UpdateDistance(*pActor);
 	}
 
 	UpdateRadar(Device.vCameraPosition);
@@ -140,6 +156,16 @@ void CUIZoneMap::Update()
 	SetHeading(-h);
 
 	m_clock_wnd->TextItemControl()->SetText(InventoryUtilities::GetGameTimeAsString(InventoryUtilities::etpTimeToMinutes).c_str());
+}
+
+void CUIZoneMap::UpdateDistance(CActor& actor)
+{
+	string16		text = "";
+	SGameTaskObjective*	objective = actor.GameTaskManager().ActiveObjective();
+	CMapLocation*	target = objective ? objective->LinkedMapLocation() : NULL;
+	if (target && target->GetLevelName() == Level().name())
+		sprintf_s(text, "%.0f m", actor.Position().distance_to(target->GetLastPosition()));
+	m_dist_text->SetText(text);
 }
 
 void CUIZoneMap::SetHeading(float angle)

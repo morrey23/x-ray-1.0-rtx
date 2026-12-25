@@ -14,13 +14,13 @@
 		<texture>ui_hud_icon_weapon</texture>
 	</weapon_jammed_static>
 
-    <indicator_starvation x="980" y="350" width="33" height="35"/>
-    <indicator_helmet_broken x="980" y="390" width="33" height="35"/>
-    <indicator_outfit_broken x="980" y="430" width="33" height="35"/>
-    <indicator_weapon_broken x="980" y="470" width="33" height="35"/>
-    <indicator_overweight x="980" y="510" width="33" height="35"/>
-    <indicator_radiation x="980" y="550" width="33" height="35"/>
-    <indicator_bleeding x="980" y="590" width="33" height="35"/>
+    <indicator_starvation x="992" y="553.5" width="32" height="32" stretch="1"/>
+    <indicator_helmet_broken x="992" y="459" width="32" height="32" stretch="1"/>
+    <indicator_outfit_broken x="992" y="490.5" width="32" height="32" stretch="1"/>
+    <indicator_weapon_broken x="992" y="585" width="32" height="32" stretch="1"/>
+    <indicator_overweight x="992" y="427.5" width="32" height="32" stretch="1"/>
+    <indicator_radiation x="992" y="522" width="32" height="32" stretch="1"/>
+    <indicator_bleeding x="992" y="616.5" width="32" height="32" stretch="1"/>
 
     <indicator_booster_psy x="20" y="660" width="31" height="41">
 		<texture>ui_inGame2_shield_Psy</texture>
@@ -171,7 +171,7 @@
 		<indik_psi x="120" y="230" width="37" height="33"/>
 		<indik_acid x="165" y="230" width="37" height="33"/>
 
-		<back x="758" y="647" width="266" height="121" stretch="1">
+		<back x="758" y="518" width="266" height="250" stretch="1">
 			<texture>ui_hud_soc_panel</texture>
 		</back>
 		<progress_bar_health x="793" y="702.2" width="113" height="9.5" horz="1" min="0" max="100" pos="0">

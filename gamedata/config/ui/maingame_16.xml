@@ -19,13 +19,13 @@
 	</weapon_jammed_static>
 
 
-    <indicator_helmet_broken x="989" y="360" width="26" height="35" heading="1"/>
-    <indicator_outfit_broken x="989" y="400" width="26" height="35" heading="1"/>
-    <indicator_weapon_broken x="989" y="440" width="26" height="35" heading="1"/>
-    <indicator_overweight x="989" y="480" width="26" height="35" heading="1"/>
-    <indicator_starvation x="989" y="520" width="26" height="35" heading="1"/>
-    <indicator_bleeding x="989" y="560" width="26" height="35" heading_angle="1"/>
-    <indicator_radiation x="990" y="615" width="26" height="31" stretch="1"/>
+    <indicator_helmet_broken x="999.6" y="454.9" width="24.3" height="32.4" stretch="1"/>
+    <indicator_outfit_broken x="999.6" y="486.8" width="24.3" height="32.4" stretch="1"/>
+    <indicator_weapon_broken x="999.6" y="582.6" width="24.3" height="32.4" stretch="1"/>
+    <indicator_overweight x="999.6" y="423" width="24.3" height="32.4" stretch="1"/>
+    <indicator_starvation x="999.6" y="550.7" width="24.3" height="32.4" stretch="1"/>
+    <indicator_bleeding x="999.6" y="614.5" width="24.3" height="32.4" stretch="1"/>
+    <indicator_radiation x="999.6" y="518.7" width="24.3" height="32.4" stretch="1"/>
 
 
 
@@ -137,7 +137,7 @@
 		<indik_psi x="96" y="230" width="29" height="33" stretch="1"/>
 		<indik_acid x="132" y="230" width="29" height="33" stretch="1"/>
 
-		<back x="821.8" y="645.4" width="202.2" height="122.6" stretch="1">
+		<back x="821.8" y="514.7" width="202.2" height="253.3" stretch="1">
 			<texture>ui_hud_soc_panel</texture>
 		</back>
 
