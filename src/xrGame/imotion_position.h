@@ -26,7 +26,12 @@ private:
 	typedef			interactive_motion inherited;
 	virtual	void	move_update	(  );
 			float	motion_collide		( float dt, IKinematicsAnimated& k );
+			void	select_motion		( IKinematicsAnimated& KA );
+			u32		calc_free_moments	( const MotionID& m, IKinematicsAnimated& KA );
 			void	collide_not_move	( IKinematicsAnimated& KA );
+			void	collide_bones		( );
+			void	push_out			( );
+			void	leave_walls			( );
 			void	force_calculate_bones( IKinematicsAnimated& KA );
 			float	advance_animation	( float dt, IKinematicsAnimated& k );
 			float	collide_animation	( float dt, IKinematicsAnimated& k );

@@ -71,6 +71,7 @@ static u32	 const WALL_FIRE_INTERVAL = 700;
 static u32	 const DARK_WALL_FIRE_INTERVAL = 4000;
 static float const PIERCED_SHOOT_FACTOR = .5f;
 static float const DARK_DISPERSION_FACTOR = 2.f;
+static float const SUPPRESSED_DISPERSION_FACTOR = 1.f;		// of the suppression, so much is added
 
 static float const min_throw_distance = 10.f;
 
@@ -83,6 +84,8 @@ float CAI_Stalker::GetWeaponAccuracy() const
 
 	if (const CEntityAlive *enemy = memory().enemy().selected())
 		base			*= DARK_DISPERSION_FACTOR + (1.f - DARK_DISPERSION_FACTOR)*memory().visual().object_luminocity(enemy);
+
+	base				*= 1.f + SUPPRESSED_DISPERSION_FACTOR*suppression();
 
 	if (!movement().path_completed()) {
 		if (movement().movement_type() == eMovementTypeWalk)
@@ -947,6 +950,15 @@ bool CAI_Stalker::hip_fire_mode() const
 		return				(true);
 
 	return					(memory().visual().visible_now(enemy) && (Position().distance_to_sqr(enemy->Position()) < _sqr(max_distance)));
+}
+
+// the one whose rifle is made for that, whatever he holds at the moment; a grenade launcher is no such weapon
+bool CAI_Stalker::sniper() const
+{
+	static const u32		sniper_rifle_type = 11;
+
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(inventory().ItemFromSlot(RIFLE_SLOT));
+	return					(weapon && (weapon->ef_weapon_type() == sniper_rifle_type));
 }
 
 // of a smart cover, at this very moment

@@ -75,6 +75,12 @@ loophole				blind_loophole	(Fvector const& position, xr_vector<Fvector> const& e
 // is there nothing before the barrel of the one who crouches there
 bool					can_fire_crouched	(Fvector const& position, Fvector const& enemy_position, CObject* object);
 
+// which part of the sight comes to the one who crouches there through the leaves before him, 1 if there are none
+float					leaves_factor	(Fvector const& position, Fvector const& enemy_position);
+
+// how much light of the sun and the sky there is, measured as the luminocity of an object is; nobody knows where the lamps are
+float					luminocity		(Fvector const& position, CObject* object);
+
 // which part of the way is under fire, from 0 to 1
 float					open_part		(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object);
 
@@ -100,5 +106,8 @@ bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, CO
 
 // the covers behind crates, barrels and other things that the level knows nothing about
 void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);
+
+// the places behind bushes
+void					leaves_covers	(Fvector const& position, float radius, Fvector const& enemy_position, xr_vector<CCoverPoint const*>& result);
 
 } // namespace smart_cover

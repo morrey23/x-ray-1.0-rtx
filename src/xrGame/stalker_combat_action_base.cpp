@@ -20,6 +20,9 @@
 #include "agent_manager.h"
 #include "agent_member_manager.h"
 #include "agent_enemy_manager.h"
+#include "agent_location_manager.h"
+#include "agent_plan_manager.h"
+#include "cover_point.h"
 #include "inventory_item.h"
 #include "sight_manager.h"
 #include "ai_object_location.h"
@@ -80,7 +83,7 @@ void CStalkerActionCombatBase::fire					()
 	u32									min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
 	float								distance = enemy_position.distance_to(object_position);
 	// short bursts at one who has hidden, but a comrade who goes round needs all the fire
-	if (!object().memory().visual().visible_now(object().memory().enemy().selected()) && !object().agent_manager().member().cover_detouring())
+	if (!object().memory().visual().visible_now(object().memory().enemy().selected()) && !object().agent_manager().plan().need_covering_fire())
 		distance						= flt_max;
 	select_queue_params					(distance,min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 	object().CObjectHandler::set_goal	(eObjectActionFire1,object().best_weapon(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
@@ -117,6 +120,26 @@ void CStalkerActionCombatBase::look_around			(const Fvector &enemy_position)
 	if (ai().level_graph().cover_in_direction(angle,object().ai_location().level_vertex_id()) > closed_value)
 		yaw								= angle;
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,0.f),true));
+}
+
+// he goes round the enemy from one hidden place to another, true when he is there and the squad attacks
+bool CStalkerActionCombatBase::detour				(const Fvector &enemy_position)
+{
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (object().movement().path_completed() && !plan.in_place(&object())) {
+		const CCoverPoint				*point = object().find_detour_cover(enemy_position,plan.detour_direction(&object()));
+		if (point) {
+			object().agent_manager().location().make_suitable	(&object(),point);
+			object().movement().set_level_dest_vertex	(point->level_vertex_id());
+			object().movement().set_desired_position	(&point->position());
+		}
+		else {
+			object().movement().set_nearest_accessible_position	();
+			object().movement().set_body_state			(eBodyStateCrouch);
+			object().movement().set_movement_type		(eMovementTypeStand);
+		}
+	}
+	return								(plan.in_place(&object()) && plan.can_attack());
 }
 
 void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance, u32 &min_queue_size, u32 &max_queue_size, u32 &min_queue_interval, u32 &max_queue_interval) const
@@ -204,9 +227,6 @@ void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance,
 			break;
 	}
 			 // machine guns
-	case 6:
-	case 7:
-	case 8:
 	case 10: {
 		if (distance > object().mchg_queue_fire_dist_far()) {
 			min_queue_size = object().mchg_min_queue_size_far();
@@ -230,6 +250,7 @@ void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance,
 
 			break;
 	}
+			 // automatic rifles
 	default: {
 		if (distance > object().auto_queue_fire_dist_far()) {
 			min_queue_size = object().auto_min_queue_size_far();
@@ -251,6 +272,13 @@ void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance,
 				max_queue_interval = object().auto_max_queue_interval_close();
 			}
 	}
+	}
+
+	// a machine gunner sees that the enemy is held down, the belt is not endless
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (plan.suppresses(&object()) && plan.enemy_held_down()) {
+		min_queue_size					= _max(min_queue_size/2,u32(1));
+		max_queue_size					= _max(max_queue_size/2,u32(1));
 	}
 
 	min_queue_interval = iFloor(object().rank_delay()*float(min_queue_interval));

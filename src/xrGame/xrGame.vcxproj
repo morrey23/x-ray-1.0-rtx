@@ -521,6 +521,8 @@
     <ClInclude Include="agent_member_manager_inline.h" />
     <ClInclude Include="agent_memory_manager.h" />
     <ClInclude Include="agent_memory_manager_inline.h" />
+    <ClInclude Include="agent_plan_manager.h" />
+    <ClInclude Include="agent_plan_manager_inline.h" />
     <ClInclude Include="aimers_base.h" />
     <ClInclude Include="aimers_base_inline.h" />
     <ClInclude Include="aimers_bone.h" />
@@ -2171,6 +2173,7 @@
     </ClCompile>
     <ClCompile Include="agent_member_manager.cpp" />
     <ClCompile Include="agent_memory_manager.cpp" />
+    <ClCompile Include="agent_plan_manager.cpp" />
     <ClCompile Include="aimers_base.cpp" />
     <ClCompile Include="aimers_weapon.cpp" />
     <ClCompile Include="AI\ai_monsters_misc.cpp">

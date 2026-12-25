@@ -1,6 +1,7 @@
 #pragma once
 #include "../Include/xrRender/KinematicsAnimated.h"
 class CPhysicsShell;
+class rnd_motion;
 class interactive_motion
 {
 	MotionID motion;
@@ -10,6 +11,7 @@ protected:
 	Flags8			flags;
 	CPhysicsShell	*shell;
 	float			angle;
+	const rnd_motion	*others;//may be played instead when there is no room for this one
 	enum Flag
 	{
 		fl_use_death_motion			=1<<4,
@@ -24,7 +26,7 @@ public:
 	void	init				( );
 	void	destroy				( );
 	void	setup				( LPCSTR m, CPhysicsShell *s, float angle );
-	void	setup				( const MotionID &m, CPhysicsShell *s, float angle );
+	void	setup				( const MotionID &m, CPhysicsShell *s, float angle, const rnd_motion *others = 0 );
 	
 	void	update				( );
 IC	bool	is_enabled			( )	{ return !!flags.test( fl_use_death_motion ); }
