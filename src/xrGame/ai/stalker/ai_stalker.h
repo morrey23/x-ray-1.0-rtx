@@ -308,6 +308,7 @@ public:
 	float						pick_distance();
 	IC		float						start_pick_distance() const;
 	bool						fire_make_sense();
+	bool						looked_out() const;
 
 	virtual LPCSTR						Name() const;
 	virtual BOOL						feel_touch_contact(CObject* O);
@@ -410,6 +411,8 @@ public:
 	bool						zoom_state() const;
 	void						react_on_grenades();
 	void						react_on_member_death();
+	bool						member_death_noticed(const CAI_Stalker *member) const;
+	u32							last_member_death_time() const;
 private:
 	CWeaponShotEffector					*m_weapon_shot_effector;
 	s32									m_weapon_shot_random_seed;

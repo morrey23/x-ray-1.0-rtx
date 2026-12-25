@@ -13,6 +13,7 @@
  
 class CAgentManager;
 class CEntity;
+class CEntityAlive;
 
 class CAgentMemberManager {
 public:
@@ -32,6 +33,7 @@ private:
 
 protected:
 	IC		CAgentManager			&object					() const;
+			u32						active_sound_count		(bool only_playing) const;
 
 public:
 	IC								CAgentMemberManager		(CAgentManager *object);
@@ -57,6 +59,9 @@ public:
 			u32						in_detour				() const;
 			bool					can_detour				() const;
 			bool					cover_detouring			() const;
+			u32						looked_out				(const CEntityAlive *enemy) const;
+			bool					can_look_out			(const CEntityAlive *enemy) const;
+			bool					can_cry_info_phrase		() const;
 			bool					can_cry_noninfo_phrase	() const;
 			bool					can_throw_grenade		(const Fvector &location) const;
 			void					on_throw_completed		();

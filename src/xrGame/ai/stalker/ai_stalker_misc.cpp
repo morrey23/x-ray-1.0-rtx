@@ -31,6 +31,7 @@
 #include "../../agent_enemy_manager.h"
 
 const u32 TOLLS_INTERVAL					= 2000;
+const float MEMBER_DEATH_DISTANCE			= 10.f;
 const u32 GRENADE_INTERVAL					= 0*1000;
 const float FRIENDLY_GRENADE_ALARM_DIST		= 5.f;
 const u32 DANGER_INFINITE_INTERVAL			= 60000000;
@@ -139,10 +140,40 @@ void CAI_Stalker::react_on_member_death	()
 	if (Device.dwTimeGlobal < reaction.m_time + TOLLS_INTERVAL)
 		return;
 
-	if (agent_manager().member().group_behaviour())
+	if (agent_manager().member().group_behaviour()) {
+		if (!agent_manager().member().can_cry_info_phrase())
+			return;
+
 		sound().play			(StalkerSpace::eStalkerSoundTolls);
+	}
 
 	reaction.clear				();
+}
+
+// he need not look at a man who falls beside him
+bool CAI_Stalker::member_death_noticed	(const CAI_Stalker *member) const
+{
+	return						(
+		(member->Position().distance_to_sqr(Position()) <= _sqr(MEMBER_DEATH_DISTANCE)) ||
+		memory().visual().visible_now(member)
+	);
+}
+
+u32 CAI_Stalker::last_member_death_time	() const
+{
+	u32							result = 0;
+	for (const MemorySpace::CVisibleObject &object : memory().visual().objects()) {
+		const CAI_Stalker		*member = smart_cast<const CAI_Stalker*>(object.m_object);
+		if (!member || member->g_Alive())
+			continue;
+
+		if ((member->g_Team() != g_Team()) || (member->g_Squad() != g_Squad()) || (member->g_Group() != g_Group()))
+			continue;
+
+		if (member_death_noticed(member))
+			result				= _max(result,member->GetLevelDeathTime());
+	}
+	return						(result);
 }
 
 void CAI_Stalker::process_enemies		()

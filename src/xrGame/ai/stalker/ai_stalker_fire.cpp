@@ -52,6 +52,7 @@
 #include "../../inventory.h"
 
 #include "../../trajectories.h"
+#include "../../stalker_combat_actions.h"
 
 using namespace StalkerSpace;
 
@@ -793,6 +794,25 @@ bool CAI_Stalker::fire_make_sense()
 	return					(true);
 }
 
+// of a smart cover, at this very moment
+bool CAI_Stalker::looked_out() const
+{
+	if (!brain().initialized())
+		return				(false);
+
+	if (brain().current_action_id() != StalkerDecisionSpace::eWorldOperatorCombatPlanner)
+		return				(false);
+
+	typedef CActionPlannerActionScript<CAI_Stalker>	planner_type;
+	planner_type			*planner = smart_cast<planner_type*>(&brain().current_action());
+	VERIFY(planner);
+
+	if (planner->current_action_id() != StalkerDecisionSpace::eWorldOperatorInSmartCover)
+		return				(false);
+
+	return					(smart_cast<CStalkerCombatActionSmartCover*>(&planner->current_action())->looked_out());
+}
+
 // shot effector stuff
 void CAI_Stalker::on_weapon_shot_start(CWeapon *weapon)
 {
@@ -819,16 +839,12 @@ void CAI_Stalker::on_weapon_hide(CWeapon *weapon)
 void CAI_Stalker::notify_on_wounded_or_killed(CObject *object)
 {
 	CAI_Stalker							*stalker = smart_cast<CAI_Stalker*>(object);
-	if (!stalker)
-		return;
-
-	if (!stalker->g_Alive())
-		return;
-
-	stalker->on_enemy_wounded_or_killed(this);
+	if (stalker && stalker->g_Alive())
+		stalker->on_enemy_wounded_or_killed(this);
 
 	typedef CAgentCorpseManager::MEMBER_CORPSES	MEMBER_CORPSES;
 
+	// his comrades react whoever has done it, the actor too
 	const MEMBER_CORPSES				&corpses = agent_manager().corpse().corpses();
 	if (std::find(corpses.begin(), corpses.end(), this) != corpses.end())
 		return;

@@ -354,6 +354,7 @@ public:
 	virtual void		initialize						();
 	virtual void		execute							();
 	virtual void		finalize						();
+			bool		looked_out						() const;
 
 protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller);
@@ -363,6 +364,7 @@ private:
 			void		set_state						(EState state);
 			void		enter							();
 			void		setup_sight						();
+			void		play_hide_sound					();
 
 			void		update_state					();
 			void		assign_bone_callbacks			();
