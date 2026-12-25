@@ -1118,7 +1118,14 @@ bool CAI_Stalker::enemy_reached(const CEntityAlive &enemy) const
 
 	float					yaw, pitch;
 	direction.getHP(yaw, pitch);
-	return					(angle_difference(movement().m_body.current.yaw, -yaw) < PI_DIV_3);
+	if (angle_difference(movement().m_body.current.yaw, -yaw) >= PI_DIV_3)
+		return				(false);
+
+	// he may see a head over a crate, but his hands do not go through it
+	Fvector					center, enemy_center;
+	Center					(center);
+	enemy.Center			(enemy_center);
+	return					(smart_cover::shoot_factor(center, enemy_center, const_cast<CAI_Stalker*>(this)) >= 1.f);
 }
 
 // what he fires with, or what he has fired with till it was empty
