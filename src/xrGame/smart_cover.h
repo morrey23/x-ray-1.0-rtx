@@ -2,6 +2,7 @@
 
 #include "../Include/xrRender/animation_motion.h"
 
+class CCoverPoint;
 class IKinematicsAnimated;
 
 // A fight from a cover that nobody has marked on the level : the poses are read from misc\smart_covers.ltx,
@@ -41,12 +42,26 @@ struct loophole {
 	description const*	m_description	= 0;	// 0 : there is no such place
 	Fvector				m_position;
 	Fvector				m_direction;			// through the wall, the stalker stands with his back to it
+	u32					m_exposed_count	= 0;	// how many enemies saw the hidden one when the place was chosen
 
 	Fvector				point		(float offset, float height) const;
 	bool				in_fov		(Fvector const& position) const;
+
+	// is the one who hides here seen from the position
+	bool				exposed			(Fvector const& position, CObject* object) const;
+	u32					exposed_count	(xr_vector<Fvector> const& enemy_positions, CObject* object) const;
 };
 
-// looks for a loophole within a step or two of the position
-loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, CObject* ignore_object);
+// The object is always the one who takes cover, the rays go through him.
+// Enemy positions are all the enemies that he knows, the one he fights with is among them.
+
+// looks for a loophole within a step or two of the position, fire goes to the enemy position
+loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CObject* object);
+
+// which part of the way is under fire, from 0 to 1
+float					open_part		(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object);
+
+// the covers behind crates, barrels and other things that the level knows nothing about
+void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);
 
 } // namespace smart_cover

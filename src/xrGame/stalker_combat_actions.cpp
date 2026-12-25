@@ -1342,14 +1342,21 @@ void CStalkerCombatActionSmartCover::execute		()
 	if ((m_state == eStateFire) && object().can_kill_enemy())
 		fire							();
 	else if ((m_state == eStateIdle) && weapon && (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize()/3))
-		object().CObjectHandler::set_goal	(eObjectActionReload1,object().best_weapon());
+		aim_ready_force_full			();
 	else
 		aim_ready						();
+
+	if (m_state != eStateIdle)
+		return;
+
+	// while he hides he may find that there is a better place now
+	if (object().best_cover(mem_object.m_object_params.m_position) != cover)
+		return;
 
 	u32									last_time_seen = object().memory().visual().visible_object_time_last_seen(enemy);
 	if (last_time_seen == u32(-1))
 		last_time_seen					= start_level_time();
-	if ((m_state != eStateIdle) || (Device.dwTimeGlobal < last_time_seen + s_wait_enemy_in_smart_cover_time))
+	if (Device.dwTimeGlobal < last_time_seen + s_wait_enemy_in_smart_cover_time)
 		return;
 
 	// nobody comes, it is time to go and look for him
@@ -1388,13 +1395,6 @@ void CStalkerCombatActionSmartCover::setup_sight	()
 		object().sight().setup			(CSightAction(enemy,true,true));
 	else
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,object().memory().memory(enemy).m_object_params.m_position,true));
-}
-
-bool CStalkerCombatActionSmartCover::hit_after		(u32 time) const
-{
-	const CEntityAlive					*enemy = object().memory().enemy().selected();
-	const MemorySpace::CHitObject		*hit = enemy ? object().memory().hit().hit(enemy) : 0;
-	return								(hit && (hit->m_level_time > time));
 }
 
 void CStalkerCombatActionSmartCover::set_state		(EState state)
@@ -1515,10 +1515,11 @@ void CStalkerCombatActionSmartCover::update_state	()
 {
 	const CEntityAlive					*enemy = object().memory().enemy().selected();
 	CWeapon								*weapon = smart_cast<CWeapon*>(object().best_weapon());
+	u32 const							last_hit_time = object().memory().hit().last_hit_time();
 	bool const							time_is_out = Device.dwTimeGlobal > m_state_end_time;
 
 	if (m_state == eStateFire) {
-		if (!enemy || time_is_out || hit_after(m_state_start_time) || !weapon || !weapon->GetAmmoElapsed())
+		if (!enemy || time_is_out || (last_hit_time > m_state_start_time) || !weapon || !weapon->GetAmmoElapsed())
 			set_state					(eStateFire2Idle);
 		return;
 	}
@@ -1529,7 +1530,7 @@ void CStalkerCombatActionSmartCover::update_state	()
 	if (!weapon || (weapon->GetState() == CWeapon::eReload) || (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize()/3))
 		return;
 
-	if ((Device.dwTimeGlobal > s_hide_after_hit_time) && hit_after(Device.dwTimeGlobal - s_hide_after_hit_time))
+	if (last_hit_time && (Device.dwTimeGlobal < last_hit_time + s_hide_after_hit_time))
 		return;
 
 	set_state							(::Random.randI(4) ? eStateIdle2Fire : eStateLookout);

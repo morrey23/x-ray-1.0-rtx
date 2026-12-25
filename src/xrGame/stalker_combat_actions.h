@@ -313,7 +313,6 @@ private:
 			void		set_state						(EState state);
 			void		enter							();
 			void		setup_sight						();
-			bool		hit_after						(u32 time) const;
 
 private:
 			void		bind_global_selector			();

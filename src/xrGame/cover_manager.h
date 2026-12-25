@@ -25,7 +25,7 @@ protected:
 	CPointQuadTree					*m_covers;
 	xr_vector<bool>					m_temp;
 	mutable xr_vector<CCoverPoint*>	m_nearest;
-
+	mutable xr_map<u32,CCoverPoint*>	m_cover_points;		// where the level has no cover, but something that can be moved gives one
 
 protected:
 	IC		bool					edge_vertex			(u32 index);
@@ -43,6 +43,7 @@ public:
 			void					compute_static_cover();
 	IC		CPointQuadTree			&covers				() const;
 	IC		CPointQuadTree			*get_covers			();
+			const CCoverPoint		*cover_point		(u32 level_vertex_id) const;
 			void					clear				();
 	template <typename _evaluator_type, typename _restrictor_type>
 	IC		const CCoverPoint		*best_cover			(const Fvector &position, float radius, _evaluator_type &evaluator, const _restrictor_type &restrictor) const;

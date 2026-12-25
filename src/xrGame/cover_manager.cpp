@@ -88,8 +88,19 @@ void CCoverManager::compute_static_cover	()
 			m_covers->insert(xr_new<CCoverPoint>(ai().level_graph().vertex_position(ai().level_graph().vertex(i)),i));
 }
 
+const CCoverPoint *CCoverManager::cover_point	(u32 level_vertex_id) const
+{
+	CCoverPoint				*&result = m_cover_points[level_vertex_id];
+	if (!result)
+		result				= xr_new<CCoverPoint>(ai().level_graph().vertex_position(level_vertex_id),level_vertex_id);
+	return					(result);
+}
+
 void CCoverManager::clear					()
 {
+	delete_data				(m_cover_points);
+	m_cover_points.clear	();
+
 	if (!get_covers())
 		return;
 

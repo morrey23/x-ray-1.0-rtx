@@ -1,17 +1,25 @@
 #include "stdafx.h"
 #include "smart_cover.h"
 #include "level.h"
+#include "ai_space.h"
+#include "level_graph.h"
+#include "cover_manager.h"
+#include "cover_point.h"
 #include "../xrEngine/gamemtllib.h"
+#include "../Include/xrRender/Kinematics.h"
 #include "../Include/xrRender/KinematicsAnimated.h"
 
 using namespace smart_cover;
 
 static const float	s_wall_distance		= 1.5f;		// from a cover point to its wall
 static const float	s_back_distance		= .35f;		// from the wall to the one who has his back to it
-static const float	s_side_step			= .1f;
-static const int	s_side_step_count	= 10;		// in both directions
+static const float	s_side_step			= .2f;
+static const int	s_side_step_count	= 5;		// in both directions
 static const float	s_floor_difference	= .4f;
 static const float	s_fov_cos			= .8f;		// how far the barrel can be turned from the straight direction
+static const float	s_eyes_height		= 1.6f;
+static const float	s_chest_height		= 1.2f;
+static const Fvector	s_down			= Fvector().set(0.f, -1.f, 0.f);
 
 //////////////////////////////////////////////////////////////////////////
 // description
@@ -73,38 +81,38 @@ storage const& storage::instance()
 }
 
 //////////////////////////////////////////////////////////////////////////
-// loophole
+// solid_picker
 //////////////////////////////////////////////////////////////////////////
 
-Fvector loophole::point(float offset, float height) const
+static SGameMtl const* get_material(collide::rq_result const& result)
 {
-	return				Fvector().set(m_position.x + m_direction.z*offset, m_position.y + height, m_position.z - m_direction.x*offset);
+	if (!result.O)
+		return			GMLib.GetMaterialByIdx(Level().ObjectSpace.GetStaticTris()[result.element].material);
+
+	IKinematics*		kinematics	= smart_cast<IKinematics*>(result.O->Visual());
+	return				kinematics ? GMLib.GetMaterialByIdx(kinematics->LL_GetData(u16(result.element)).game_mtl_idx) : 0;
 }
 
-bool loophole::in_fov(Fvector const& position) const
+// people and what they carry are no walls, crates and barrels are
+static bool is_obstacle(CObject* object)
 {
-	Fvector				direction	= Fvector().sub(position, m_position);
-	direction.y			= 0.f;
-	return				direction.dotproduct(m_direction) > s_fov_cos*direction.magnitude();
+	CGameObject const*	game_object	= smart_cast<CGameObject const*>(object);
+	return				game_object && game_object->is_ai_obstacle();
 }
 
-// what is solid : grass, bushes and wire nets are not
-struct solid_params {
-	float				m_range;
-	CDB::TRI const*		m_triangle;
-};
-
-static BOOL solid_callback(collide::rq_result& result, LPVOID params)
+static BOOL object_callback(collide::ray_defs const&, CObject* object, LPVOID)
 {
-	solid_params&		solid		= *static_cast<solid_params*>(params);
-	solid.m_triangle	= 0;
-	if (!result.O) {
-		solid.m_triangle			= Level().ObjectSpace.GetStaticTris() + result.element;
-		SGameMtl const*	material	= GMLib.GetMaterialByIdx(solid.m_triangle->material);
-		if (material->Flags.is(SGameMtl::flPassable) || (material->fVisTransparencyFactor > .5f))
-			return		TRUE;
-	}
-	solid.m_range		= result.range;
+	return				is_obstacle(object);
+}
+
+// grass, bushes and wire nets are not solid
+static BOOL solid_callback(collide::rq_result& result, LPVOID range)
+{
+	SGameMtl const*		material	= get_material(result);
+	if (material && (material->Flags.is(SGameMtl::flPassable) || (material->fVisTransparencyFactor > .5f)))
+		return			TRUE;
+
+	*static_cast<float*>(range)	= result.range;
 	return				FALSE;
 }
 
@@ -116,109 +124,252 @@ public:
 	explicit			solid_picker(CObject* ignore_object) : m_ignore_object(ignore_object) {}
 
 	// the distance to the nearest solid thing, range if there is none
-	float				pick		(Fvector const& start, Fvector const& direction, float range, collide::rq_target target = collide::rqtStatic, CDB::TRI const** triangle = 0)
+	float				pick		(Fvector const& start, Fvector const& direction, float range)
 	{
-		solid_params	solid		= { range, 0 };
+		float			result		= range;
 		m_results.r_clear();
-		Level().ObjectSpace.RayQuery(m_results, collide::ray_defs(start, direction, range, 0, target), solid_callback, &solid, NULL, m_ignore_object);
-		if (triangle)
-			*triangle	= (solid.m_range < range) ? solid.m_triangle : 0;
-		return			solid.m_range;
+		Level().ObjectSpace.RayQuery(m_results, collide::ray_defs(start, direction, range, 0, collide::rqtBoth), solid_callback, &result, object_callback, m_ignore_object);
+		return			result;
 	}
 
-	bool				free		(Fvector const& start, Fvector const& finish, float gap = 0.f, collide::rq_target target = collide::rqtStatic)
+	bool				free		(Fvector const& start, Fvector const& finish, float gap = 0.f)
 	{
 		Fvector			direction	= Fvector().sub(finish, start);
 		float const		range		= direction.magnitude() - gap;
-		return			(range <= EPS_L) || (pick(start, direction.normalize(), range, target) >= range);
+		return			(range <= EPS_L) || (pick(start, direction.normalize(), range) >= range);
 	}
 };
+
+static Fvector above(Fvector const& position, float height)
+{
+	return				Fvector().set(position.x, position.y + height, position.z);
+}
+
+// horizontal, to the right of the one who looks in the direction
+static Fvector right_of(Fvector const& direction)
+{
+	return				Fvector().set(direction.z, 0.f, -direction.x);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// loophole
+//////////////////////////////////////////////////////////////////////////
+
+Fvector loophole::point(float offset, float height) const
+{
+	return				Fvector().mad(above(m_position, height), right_of(m_direction), offset);
+}
+
+bool loophole::in_fov(Fvector const& position) const
+{
+	Fvector				direction	= Fvector().sub(position, m_position);
+	direction.y			= 0.f;
+	return				direction.dotproduct(m_direction) > s_fov_cos*direction.magnitude();
+}
+
+static bool exposed(solid_picker& picker, loophole const& place, Fvector const& position)
+{
+	description const&	pose		= *place.m_description;
+	return				picker.free(place.point(pose.m_hidden, pose.m_closed.back() - .1f), above(position, s_eyes_height), .5f);
+}
+
+static u32 exposed_count(solid_picker& picker, loophole const& place, xr_vector<Fvector> const& enemy_positions)
+{
+	return				u32(std::count_if(enemy_positions.begin(), enemy_positions.end(), [&](Fvector const& position) { return exposed(picker, place, position); }));
+}
+
+bool loophole::exposed(Fvector const& position, CObject* object) const
+{
+	solid_picker		picker(object);
+	return				::exposed(picker, *this, position);
+}
+
+u32 loophole::exposed_count(xr_vector<Fvector> const& enemy_positions, CObject* object) const
+{
+	solid_picker		picker(object);
+	return				::exposed_count(picker, *this, enemy_positions);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// best_loophole
+//////////////////////////////////////////////////////////////////////////
 
 // does the pose fit where the loophole is : the wall covers him, the way to the enemy is free when he leans out
 static bool fits(solid_picker& picker, loophole const& place, Fvector const& enemy_position)
 {
 	description const&	pose		= *place.m_description;
+	Fvector const		chest		= above(enemy_position, s_chest_height);
+
+	// most often it is the wall itself that is in the way of a bullet, one short ray tells it
+	Fvector const		barrel		= place.point(pose.m_leaned, pose.m_open.front());
+	if (picker.pick(barrel, Fvector().sub(chest, barrel).normalize(), s_wall_distance) < s_wall_distance)
+		return			false;
+
 	for (float height : pose.m_closed)
 		if (picker.pick(place.point(pose.m_hidden, height), place.m_direction, .8f) >= .8f)
 			return		false;
 
 	if (_abs(pose.m_leaned - pose.m_hidden) > .3f) {
-		float const		side		= pose.m_leaned > 0.f ? 1.f : -1.f;
 		float const		range		= _abs(pose.m_leaned) + .25f;
-		if (picker.pick(place.point(0.f, .8f), Fvector().set(place.m_direction.z*side, 0.f, -place.m_direction.x*side), range, collide::rqtStatic) < range)
+		if (picker.pick(place.point(0.f, .8f), right_of(place.m_direction).mul(pose.m_leaned > 0.f ? 1.f : -1.f), range) < range)
 			return		false;
 
-		Fvector const	down		= Fvector().set(0.f, -1.f, 0.f);
-		if (_abs(picker.pick(place.point(pose.m_leaned, .7f), down, 1.3f) - .7f) > .3f)
+		if (_abs(picker.pick(place.point(pose.m_leaned, .7f), s_down, 1.3f) - .7f) > .3f)
 			return		false;
 	}
 
-	Fvector const		chest		= Fvector().add(enemy_position, Fvector().set(0.f, 1.2f, 0.f));
 	for (float height : pose.m_open)
 		if (!picker.free(place.point(pose.m_leaned, height), chest, .7f))
 			return		false;
 
-	Fvector const		eyes		= Fvector().add(enemy_position, Fvector().set(0.f, 1.6f, 0.f));
-	return				!picker.free(place.point(pose.m_hidden, pose.m_closed.back() - .1f), eyes, .5f);
+	return				!exposed(picker, place, enemy_position);
 }
 
-loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enemy_position, CObject* ignore_object)
+// the wall that the ray meets : two rays beside it tell how the wall is turned and that it does not lean back
+static bool find_wall(solid_picker& picker, Fvector const& start, Fvector const& ray, float& range, Fvector& direction)
 {
-	solid_picker		picker(ignore_object);
-	Fvector const		down		= Fvector().set(0.f, -1.f, 0.f);
+	range				= picker.pick(start, ray, s_wall_distance);
+	if (range >= s_wall_distance)
+		return			false;
+
+	if (_abs(picker.pick(above(start, .3f), ray, s_wall_distance) - range) > .17f)
+		return			false;
+
+	// the wall may end on one of the sides
+	for (float side : { .25f, -.25f }) {
+		Fvector const	step		= right_of(ray).mul(side);
+		float const		side_range	= picker.pick(Fvector().add(start, step), ray, s_wall_distance);
+		direction		= right_of(Fvector().mad(step, ray, side_range - range)).normalize();
+		if (direction.dotproduct(ray) < 0.f)
+			direction.invert();
+		if (direction.dotproduct(ray) > .7f)
+			return		true;
+	}
+
+	return				false;
+}
+
+loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CObject* object)
+{
+	IKinematicsAnimated*	animated	= smart_cast<IKinematicsAnimated*>(object->Visual());
 	Fvector				to_enemy	= Fvector().sub(enemy_position, position);
 	to_enemy.y			= 0.f;
-	if (to_enemy.magnitude() < EPS_L)
+	if (!animated || (to_enemy.magnitude() < EPS_L))
 		return			loophole();
 	to_enemy.normalize	();
 
+	// there are visuals whose animations know nothing about covers
+	xr_vector<description const*>	poses;
+	for (description const& pose : storage::instance().descriptions())
+		if (pose.motion(*animated, "attack_in"))
+			poses.push_back(&pose);
+	if (poses.empty())
+		return			loophole();
+
+	solid_picker		picker(object);
+	Fvector const		start		= above(position, .7f);
 	xr_vector<Fvector>	directions;
-	xr_vector<loophole>	places;		// a place for every pose that fits, the poses take turns
+	xr_vector<loophole>	places;		// a place for every pose that fits
 	for (int k = 0; k < 16; ++k) {
 		Fvector const	ray			= Fvector().setHP(k*PI/8.f, 0.f);
 		if (ray.dotproduct(to_enemy) < .1f)
 			continue;
 
-		CDB::TRI const*	triangle;
-		float const		range		= picker.pick(Fvector().set(position.x, position.y + .7f, position.z), ray, s_wall_distance, collide::rqtStatic, &triangle);
-		if (!triangle)
-			continue;
-
-		Fvector const*	vertices	= Level().ObjectSpace.GetStaticVerts();
-		Fvector			direction	= Fvector().mknormal(vertices[triangle->verts[0]], vertices[triangle->verts[1]], vertices[triangle->verts[2]]);
-		if (_abs(direction.y) > .5f)
-			continue;
-		direction.y		= 0.f;
-		direction.normalize();
-		if (direction.dotproduct(ray) < 0.f)
-			direction.invert();
-		if ((direction.dotproduct(ray) < .7f) || (direction.dotproduct(to_enemy) < s_fov_cos))
-			continue;
-		if (std::find_if(directions.begin(), directions.end(), [&direction](Fvector const& other) { return other.dotproduct(direction) > .95f; }) != directions.end())
-			continue;
-		directions.push_back(direction);
-
+		float			range;
 		loophole		place;
-		place.m_position			= Fvector().mad(position, ray, range).mad(direction, -s_back_distance);
-		place.m_direction			= direction;
+		if (!find_wall(picker, start, ray, range, place.m_direction) || (place.m_direction.dotproduct(to_enemy) < s_fov_cos))
+			continue;
+		if (std::find_if(directions.begin(), directions.end(), [&place](Fvector const& other) { return other.dotproduct(place.m_direction) > .95f; }) != directions.end())
+			continue;
+		directions.push_back(place.m_direction);
+
+		// along the wall from the middle to both sides, till every pose has its place
+		place.m_position			= Fvector().mad(position, ray, range).mad(place.m_direction, -s_back_distance);
 		loophole const	middle		= place;
-		for (description const& pose : storage::instance().descriptions()) {
-			place.m_description		= &pose;
-			for (int step = 0; step <= 2*s_side_step_count; ++step) {
-				float const	offset	= ((step & 1) ? 1.f : -1.f)*float((step + 1)/2)*s_side_step;
-				place.m_position	= middle.point(offset, .7f);
-				float const	floor	= .7f - picker.pick(place.m_position, down, 1.3f);
-				if (_abs(floor) > s_floor_difference)
-					continue;
-				place.m_position.y	+= floor - .7f;
-				if (!fits(picker, place, enemy_position))
-					continue;
-				if (picker.free(Fvector().set(position.x, position.y + .7f, position.z), place.point(0.f, .7f), 0.f, collide::rqtBoth))
-					places.push_back(place);
-				break;
-			}
+		xr_vector<description const*>	left	= poses;
+		for (int step = 0; (step <= 2*s_side_step_count) && !left.empty(); ++step) {
+			place.m_position		= middle.point(((step & 1) ? 1.f : -1.f)*float((step + 1)/2)*s_side_step, .7f);
+			float const	floor		= .7f - picker.pick(place.m_position, s_down, 1.3f);
+			if (_abs(floor) > s_floor_difference)
+				continue;
+
+			place.m_position.y		+= floor - .7f;
+			left.erase	(std::remove_if(left.begin(), left.end(), [&](description const* pose) {
+				place.m_description	= pose;
+				if (!fits(picker, place, enemy_position) || !picker.free(start, place.point(0.f, .7f)))
+					return	false;
+				places.push_back(place);
+				return	true;
+			}), left.end());
 		}
 	}
 
-	return				places.empty() ? loophole() : places[::Random.randI(places.size())];
+	if (places.empty())
+		return			loophole();
+
+	// the poses that hide him from more enemies take turns
+	u32					least		= u32(-1);
+	for (loophole& place : places) {
+		place.m_exposed_count		= exposed_count(picker, place, enemy_positions);
+		least			= _min(least, place.m_exposed_count);
+	}
+	places.erase		(std::remove_if(places.begin(), places.end(), [least](loophole const& place) { return place.m_exposed_count > least; }), places.end());
+	return				places[::Random.randI(places.size())];
+}
+
+//////////////////////////////////////////////////////////////////////////
+// the choice of a place
+//////////////////////////////////////////////////////////////////////////
+
+float smart_cover::open_part(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object)
+{
+	static const int	s_count		= 4;
+
+	solid_picker		picker(object);
+	int					open_count	= 0;
+	for (int i = 1; i <= s_count; ++i) {
+		Fvector const	point		= above(Fvector().lerp(start, finish, float(i)/float(s_count + 1)), s_chest_height);
+		if (std::any_of(enemy_positions.begin(), enemy_positions.end(), [&](Fvector const& position) { return picker.free(point, above(position, s_eyes_height), .5f); }))
+			++open_count;
+	}
+	return				float(open_count)/float(s_count);
+}
+
+void smart_cover::object_covers(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result)
+{
+	static const float	s_min_radius = .5f, s_max_radius = 5.f;
+	static const float	s_node_distance	= .8f;	// from the thing to the middle of the node behind it
+
+	CLevelGraph const&	graph		= ai().level_graph();
+	solid_picker		picker(object);
+	xr_vector<CObject*>	things;
+	Level().ObjectSpace.GetNearest(things, position, radius, object);
+	for (CObject* thing : things) {
+		Fsphere const&	sphere		= thing->spatial.sphere;
+		if ((sphere.R < s_min_radius) || (sphere.R > s_max_radius) || !is_obstacle(thing))
+			continue;
+
+		Fvector			away		= Fvector().sub(sphere.P, enemy_position);
+		away.y			= 0.f;
+		if (away.magnitude() < EPS_L)
+			continue;
+		away.normalize	();
+
+		// a long thing has room for several
+		for (float side : { 0.f, -.6f, .6f }) {
+			Fvector const	start	= Fvector().mad(sphere.P, away, sphere.R).mad(right_of(away), side*sphere.R);
+			float const		range	= picker.pick(start, Fvector(away).invert(), 2.f*sphere.R);
+			Fvector const	behind	= Fvector().mad(start, away, s_node_distance - range);
+			if ((range >= 2.f*sphere.R) || !graph.valid_vertex_position(behind))
+				continue;
+
+			u32 const		vertex	= graph.vertex_id(behind);
+			if (!graph.valid_vertex_id(vertex) || (_abs(graph.vertex_position(vertex).y - sphere.P.y) > sphere.R + s_floor_difference))
+				continue;
+
+			CCoverPoint const*	cover	= ai().cover_manager().cover_point(vertex);
+			if (std::find(result.begin(), result.end(), cover) == result.end())
+				result.push_back(cover);
+		}
+	}
 }
