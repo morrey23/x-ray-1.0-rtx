@@ -959,6 +959,10 @@ bool CAI_Stalker::hip_fire_mode() const
 	if (!movement().path_completed() && (movement().movement_type() == eMovementTypeRun))
 		return				(true);
 
+	// he has no strength to hold it at his shoulder
+	if (hardly_stands())
+		return				(memory().visual().visible_now(enemy));
+
 	Fvector const			to_enemy = Fvector().sub(enemy->Position(), Position());
 	float const				distance = to_enemy.magnitude();
 	bool const				walks_away = (movement().movement_type() == eMovementTypeWalk) && (movement().detail().direction().dotproduct(to_enemy) < .5f*distance);

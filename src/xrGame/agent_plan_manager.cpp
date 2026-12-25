@@ -107,7 +107,7 @@ static bool hit_lately					(const CAI_Stalker &stalker)
 static bool ready_to_go_round			(CAI_Stalker &stalker)
 {
 	const CEntityAlive					*enemy = stalker.memory().enemy().selected();
-	if (!enemy || stalker.memory().visual().visible_now(enemy) || !stalker.ready_to_detour() || stalker.critically_wounded())
+	if (!enemy || stalker.memory().visual().visible_now(enemy) || !stalker.ready_to_detour() || stalker.critically_wounded() || stalker.limps())
 		return							(false);
 
 	u32 const							weapon_type = stalker.best_weapon()->object().ef_weapon_type();
@@ -544,7 +544,7 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 		}
 
 		// it has just been his turn, or he has something else to do
-		if (can_run(&stalker) || order->detour() || !order->cover() || stalker.waits_for_enemy())
+		if (can_run(&stalker) || order->detour() || !order->cover() || stalker.waits_for_enemy() || stalker.limps())
 			continue;
 
 		float const						distance = stalker.Position().distance_to(position);
@@ -596,7 +596,7 @@ bool CAgentPlanManager::goes_round		(const CAI_Stalker *stalker) const
 
 bool CAgentPlanManager::can_detour		(const CAI_Stalker *stalker) const
 {
-	if (stalker->waits_for_enemy())
+	if (stalker->waits_for_enemy() || stalker->limps())
 		return							(false);
 
 	switch (m_plan) {

@@ -264,20 +264,22 @@ void CStalkerActionRetreatFromEnemy::execute		()
 		object().movement().set_desired_position	(&point->position());
 	}
 
+	// the one who hardly stands needs his weapon on the way too
+	bool const							armed = in_order() || object().hardly_stands();
 	if (!object().movement().path_completed()) {
 		// a rifle is put on the back first, the animation needs both hands
 		CWeapon							*weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
 		bool const						free_hands = !weapon || weapon->strapped_mode() || !weapon->can_be_strapped();
 		object().movement().set_body_state			(eBodyStateStand);
 		object().movement().set_movement_type		(eMovementTypeRun);
-		object().movement().set_mental_state		(free_hands && !in_order() ? eMentalStatePanic : eMentalStateDanger);
-		if (!in_order())
+		object().movement().set_mental_state		(free_hands && !armed ? eMentalStatePanic : eMentalStateDanger);
+		if (!armed)
 			object().CObjectHandler::set_goal		(eObjectActionStrapped,object().best_weapon());
 		else if (fire_make_sense())
 			fire									();
 		else
 			aim_ready								();
-		if (!in_order() || !point || !go_from_enemy(point->position()))
+		if (!armed || !point || !go_from_enemy(point->position()))
 			object().sight().setup					(CSightAction(SightManager::eSightTypePathDirection,false));
 	}
 	else {
@@ -755,7 +757,7 @@ float current_cover						(CAI_Stalker *object)
 static bool hides_after_hit				(const CAI_Stalker &object)
 {
 	u32 const							last_hit_time = object.memory().hit().last_hit_time();
-	return								(last_hit_time && (Device.dwTimeGlobal < last_hit_time + iFloor(object.rank_delay()*HIDE_AFTER_HIT_TIME)));
+	return								(last_hit_time && (Device.dwTimeGlobal < last_hit_time + iFloor(object.rank_delay()*object.wound_delay()*HIDE_AFTER_HIT_TIME)));
 }
 
 void CStalkerActionLookOut::finalize		()
@@ -2379,7 +2381,7 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 	switch (state) {
 		case eStateIdle : {
 			// he has just come, the enemy is still there
-			m_state_end_time			+= iFloor(object().rank_delay()*(suppresses ? s_suppress_idle_factor : 1.f)*(entered ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
+			m_state_end_time			+= iFloor(object().rank_delay()*object().wound_delay()*(suppresses ? s_suppress_idle_factor : 1.f)*(entered ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
 			break;
 		}
 		case eStateFire : {
