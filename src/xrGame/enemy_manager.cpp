@@ -95,7 +95,7 @@ float CEnemyManager::evaluate				(const CEntityAlive *object) const
 		m_ready_to_save		= false;
 
 	const CAI_Stalker		*stalker = smart_cast<const CAI_Stalker*>(object);
-	bool					wounded = stalker ? stalker->wounded(&m_object->movement().restrictions()) : false;
+	bool					wounded = stalker ? stalker->helpless(&m_object->movement().restrictions()) : false;
 	if (wounded) {
 		if (m_stalker && m_stalker->agent_manager().enemy().assigned_wounded(object,m_stalker))
 			return			(0.f);
@@ -241,14 +241,14 @@ bool CEnemyManager::change_from_wounded					(const CEntityAlive *current, const 
 	if (!current_stalker)
 		return					(false);
 
-	if (current_stalker->wounded())
+	if (current_stalker->helpless())
 		return					(false);
 
 	const CAI_Stalker			*previous_stalker = smart_cast<const CAI_Stalker*>(previous);
 	if (!previous_stalker)
 		return					(false);
 
-	if (!previous_stalker->wounded())
+	if (!previous_stalker->helpless())
 		return					(false);
 
 	return						(true);
@@ -307,7 +307,7 @@ void CEnemyManager::remove_wounded			()
 			if (!stalker)
 				return				(false);
 
-			if (!stalker->wounded())
+			if (!stalker->helpless())
 				return				(false);
 
 			return					(true);
@@ -331,7 +331,7 @@ void CEnemyManager::process_wounded			(bool &only_wounded)
 	ENEMIES::const_iterator		E = m_objects.end();
 	for ( ; I != E; ++I) {
 		const CAI_Stalker		*stalker = smart_cast<const CAI_Stalker*>(*I);
-		if (stalker && stalker->wounded())
+		if (stalker && stalker->helpless())
 			continue;
 
 		only_wounded			= false;
@@ -380,7 +380,7 @@ bool CEnemyManager::need_update				(const bool &only_wounded) const
 		return					(false);
 
 	const CAI_Stalker			*stalker = smart_cast<const CAI_Stalker*>(selected());
-	if (stalker && stalker->wounded())
+	if (stalker && stalker->helpless())
 		return					(true);
 
 	// a man watches the whole pack, the nearest beast is the most dangerous one

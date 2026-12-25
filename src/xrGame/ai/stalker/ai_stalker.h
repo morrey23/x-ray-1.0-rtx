@@ -49,6 +49,7 @@ namespace MonsterSpace {
 
 namespace StalkerSpace {
 	enum EBodyAction;
+	enum EFright;
 	enum EMeleeAnimation;
 	struct SLaunchStyle;
 };
@@ -139,9 +140,14 @@ private:
 	float							m_fRankDelay;		// between his bursts, and while he hides
 	float							m_fRankCover;		// the part of a fight when he thinks of a cover
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
+	float							m_fRankFright;		// how often he cowers, 0 - never
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
+	float							m_fRankLastStand;	// the probability that he fights on when he falls
 	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
+	float							m_fRankConfusion;	// so many seconds he is lost when a grenade falls near
+	float							m_fRankGrenade;		// how well he knows what to do then, from 0 to 1
+	float							m_fRankRoll;		// how often he throws himself behind a cover with a roll, 0 - he can not do it
 
 	// what his own shots have done to his aim
 private:
@@ -152,6 +158,11 @@ private:
 private:
 	float							m_suppression;		// when the last of them passed
 	u32								m_suppression_time;
+
+	// he does not know what to do for a moment
+private:
+	StalkerSpace::EFright			m_fright;			// the last one
+	u32								m_fright_end_time;
 
 	// hand to hand
 private:
@@ -189,6 +200,11 @@ private:
 
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
+
+	// by a beast
+	Fvector							m_seize_position;
+	MotionID						m_seize_motion;
+	u32								m_seize_end_time;
 
 	// best item/ammo selection members
 public:
@@ -287,6 +303,7 @@ public:
 	virtual bool						useful(const CItemManager *manager, const CGameObject *object) const;
 	virtual	float						evaluate(const CItemManager *manager, const CGameObject *object) const;
 	virtual bool						useful(const CEnemyManager *manager, const CEntityAlive *object) const;
+	virtual bool						useful(const CDangerManager *manager, const CDangerObject &object) const;
 
 	// PDA && Dialogs
 	//	virtual void						ReceivePdaMessage					(u16 who, EPdaMsg msg, shared_str info_id);
@@ -334,12 +351,18 @@ public:
 	bool						ready_to_detour();
 	bool						panic();
 	bool						retreating() const;
+	bool						frighten(StalkerSpace::EFright fright);	// true if he shows it, then for a second or two he does nothing else
+	void						calm_down();
+	bool						frightened() const;
+	bool						should_cower() const;	// the one who hides in a pose only stays there longer
+	IC		StalkerSpace::EFright		fright() const;
 	bool						enemies_see_me() const;
 	bool						sees_me(const CEntityAlive &enemy) const;
 	bool						enemy_near() const;
 	bool						hit_lately() const;
 	bool						exposed() const;
 	bool						under_fire() const;
+	xr_vector<Fvector>			flee_positions() const;
 	bool						sniper() const;
 	bool						machine_gunner() const;
 	bool						grenadier() const;
@@ -431,6 +454,7 @@ public:
 	CGrenade					*splinter_grenade() const;
 	CGrenade					*smoke_grenade() const;
 	void						take_grenade(CGrenade &grenade);
+	CInventoryItem				*medkit() const;
 
 	static const StalkerSpace::SLaunchStyle	&launch_style(const CWeapon &launcher);
 	static float				launch_min_distance(const CWeapon &launcher);	// nearer he kills himself, or the grenade is not armed yet
@@ -451,7 +475,14 @@ public:
 
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;
+	bool						seize(const Fvector &position, LPCSTR motion);
+	IC		bool						seized() const;
+	IC		const MotionID				&seize_motion() const;
+private:
+	void						update_seize();
+	void						remember_blow(const Fvector &position);
 
+public:
 	virtual LPCSTR						Name() const;
 	virtual BOOL						feel_touch_contact(CObject* O);
 	virtual BOOL						feel_touch_on_contact(CObject* O);
@@ -555,6 +586,13 @@ public:
 	IC		float						grenade_alarm_distance() const;	// so far he hears a comrade who cries of it
 	void						notice_grenade(const CEntityAlive *initiator, const CGameObject *grenade) const;
 	void						react_on_grenades();
+	const CObject				*grenade() const;
+	Fvector						grenade_position() const;
+	float						grenade_time() const;
+	float						grenade_radius() const;
+	bool						believes_in_grenade() const;
+	bool						thinks_of_escape_cover() const;
+	bool						hears_grenade_alarm() const;
 	void						react_on_member_death();
 	bool						member_death_noticed(const CAI_Stalker *member) const;
 	u32							last_member_death_time() const;
@@ -796,14 +834,18 @@ private:
 	Fvector								m_best_loophole_enemy_position;
 	smart_cover::hurdle					m_hurdle;
 	u32									m_last_jump_time;
+	u32									m_last_roll_time;
 
 public:
 	const CCoverPoint			*find_best_cover(const Fvector &position_to_cover_from);
 	const CCoverPoint			*find_retreat_cover(const Fvector &position_to_retreat_from);
 	const CCoverPoint			*find_detour_cover(const Fvector &position_to_detour, const Fvector &direction);
+	const CCoverPoint			*find_escape_cover(const Fvector &position_to_escape_from);
+	CCoverPoint					find_escape_place(const Fvector &position_to_escape_from);
 
 private:
 	bool						thinks_of_covers() const;
+	bool						can_roll() const;
 	bool						can_use_smart_covers() const;
 	float						sniper_value(const Fvector &position, const Fvector &enemy_position) const;
 	bool						can_lie_down() const;
@@ -824,9 +866,12 @@ public:
 	const CCoverPoint			*best_cover(const Fvector &position_to_cover_from);
 	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
 	CCoverPoint					target_cover() const;
+	float						open_part(const Fvector &position) const;
 	xr_vector<const CAI_Stalker*>	comrades() const;
 	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const;
 	bool						find_hurdle();
+	bool						find_roll();
+	bool						find_cover_hurdle(const CStalkerCombatActionSmartCover &action);
 	float						jump_speed() const;
 	IC		const smart_cover::hurdle	&hurdle() const;
 	void						on_jump_completed();
@@ -845,8 +890,19 @@ public:
 
 public:
 	void						wounded(bool value);
-	bool						wounded(const CRestrictedObject *object) const;
 	IC		bool						wounded() const;
+
+	// the one who has fallen may fight on from the ground, for his enemies he is no wounded man then
+private:
+	bool								m_fights_on;
+
+private:
+	bool						can_fight_on() const;
+
+public:
+	IC		bool						fights_on() const;
+	IC		bool						helpless() const;
+	bool						helpless(const CRestrictedObject *object) const;
 
 	// the stages of a wound
 private:
@@ -860,17 +916,25 @@ private:
 	u32									m_wound_stagger_interval;
 	u32									m_wound_recovery_time;
 	float								m_wound_recovery_bleeding;
+	float								m_wound_help_health;
 
 	StalkerSpace::EWoundStage			m_wound_stage;
 	u32									m_wound_stage_time;			// since when
 	u32									m_wound_stagger_time;
 	bool								m_wound_recovery_enabled;
+	u32									m_medkit_time;				// when a comrade has left him one
 
-	// the one who lies crawls away from his enemies
+	// the one who lies crawls away from his enemies, or turns to them and fires
 private:
 	enum ECrawlMotion {
 		eCrawlMotionIn = u32(0),	// he turns on his belly
 		eCrawlMotionMove,
+		eCrawlMotionTurn,			// to the enemy, on one place
+		eCrawlMotionAimIn,			// he takes the weapon in both hands
+		eCrawlMotionAim,
+		eCrawlMotionFire,
+		eCrawlMotionReload,
+		eCrawlMotionAimOut,
 		eCrawlMotionOut,			// he lies down as he lay
 		eCrawlMotionNone,
 	};
@@ -885,17 +949,23 @@ private:
 	Fvector								m_crawl_target;
 	float								m_crawl_distance;			// since he fell
 	float								m_crawl_yaw;
-	u32									m_crawl_time;				// when he goes on, or has to rest
+	u32									m_crawl_time;				// when he goes on, or has to rest. Behind his weapon : the end of a burst or of a pause
 
 private:
 	u32							lying_pose() const;
 	bool						can_crawl() const;
 	bool						find_crawl_target(Fvector &result) const;
+	bool						find_fight_target(Fvector &result, u32 max_time) const;
+	ECrawlMotion				choose_crawl_motion();
 	void						set_crawl_motion(ECrawlMotion motion);
 	MotionID					select_crawl_animation(bool &animation_movement_controller);
 	void						on_crawl_animation_end();
+	Fvector						crawl_direction() const;
+	float						turn_crawl(const Fvector &target, float angle);
 	bool						crawl(float time_delta);
+	void						update_fight(float time_delta);
 	void						update_crawl();
+	Fvector						fight_direction(const Fvector &position) const;
 
 private:
 	void						load_wound_stages(LPCSTR section);
@@ -906,12 +976,16 @@ private:
 
 public:
 	IC		StalkerSpace::EWoundStage	wound_stage() const;
+	IC		u32							wound_stage_time() const;
 	bool						limps() const;
 	bool						hardly_stands() const;
 	float						wound_speed() const;
 	float						wound_delay() const;
 	IC		void						wound_recovery_enabled(bool value);
 	IC		bool						wound_recovery_enabled() const;
+	bool						needs_help() const;
+	void						on_medkit_given();
+	void						recover();
 	IC		bool						crawls() const;
 
 	// throwing grenades
@@ -1028,8 +1102,13 @@ public:
 	IC		float						rank_delay() const;
 	IC		float						rank_cover() const;
 	IC		float						rank_panic() const;
+	IC		float						rank_fright() const;
 	IC		float						rank_suppression() const;
 	IC		float						rank_recovery() const;
+	IC		float						rank_last_stand() const;
+	IC		float						rank_confusion() const;
+	IC		float						rank_grenade() const;
+	IC		float						rank_roll() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

@@ -276,6 +276,16 @@ void CPHCapture::CapturedUpdate()
 	CObject* object=smart_cast<CObject*>(m_character->PhysicsRefObject());
 	capture_bone_position.set(m_capture_bone->mTransform.c);
 	object->XFORM().transform_tiny(capture_bone_position);
+
+	// a fence holds it back, he does not tear it through
+	Fvector taget_position;
+	m_taget_element->GetGlobalPositionDynamic(&taget_position);
+	if(taget_position.distance_to(capture_bone_position)>m_release_distance)
+	{
+		Release();
+		return;
+	}
+
 	dBodySetPosition(m_body,capture_bone_position.x,capture_bone_position.y,capture_bone_position.z);
 }
 

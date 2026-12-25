@@ -300,6 +300,19 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldCower
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldCower : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+						CStalkerPropertyEvaluatorShouldCower	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type	evaluate					();
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorEnemyCriticallyWounded
 //////////////////////////////////////////////////////////////////////////
 
@@ -362,6 +375,19 @@ protected:
 public:
 							CStalkerPropertyEvaluatorShouldLaunchGrenade	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
 	virtual _value_type		evaluate										();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldHelpWounded
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldHelpWounded : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+							CStalkerPropertyEvaluatorShouldHelpWounded	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type		evaluate									();
 };
 
 //////////////////////////////////////////////////////////////////////////

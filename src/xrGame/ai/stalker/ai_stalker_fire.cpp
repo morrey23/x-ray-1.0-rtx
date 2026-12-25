@@ -60,6 +60,7 @@
 #include "../../phworld.h"
 #include "../../stalker_animation_names.h"
 #include "../../agent_corpse_manager.h"
+#include "../../clsid_game.h"
 #include "../../CharacterPhysicsSupport.h"
 #include "../../stalker_planner.h"
 #include "../../stalker_decision_space.h"
@@ -85,6 +86,7 @@ static float const PIERCED_SHOOT_FACTOR = .5f;
 static float const DARK_DISPERSION_FACTOR = 2.f;
 static float const STUNNED_DISPERSION_FACTOR = 4.f;
 static float const SUPPRESSED_DISPERSION_FACTOR = 1.f;		// of the suppression, so much is added
+static float const LAST_STAND_DISPERSION_FACTOR = 2.5f;		// from the ground, with a wound
 static float const BLIND_DISPERSION_FACTOR = 5.f;			// he holds the weapon over his head and does not look
 static float const HEAVY_HIP_DISPERSION_FACTOR = 2.5f;
 static float const RECOIL_DISPERSION_FACTOR = .1f;			// of every round, for the one who shoots twice as wide with this weapon
@@ -137,6 +139,8 @@ float CAI_Stalker::GetWeaponAccuracy() const
 	const CStalkerCombatActionSmartCover	*action = smart_cover_action();
 	if (action && action->fires_blindly())
 		base			*= BLIND_DISPERSION_FACTOR;
+	if (fights_on())
+		base			*= LAST_STAND_DISPERSION_FACTOR;
 
 	// a machine gun is too heavy for the hip
 	bool const			in_hands = inventory().ActiveItem() && (inventory().ActiveItem() == inventory().ItemFromSlot(RIFLE_SLOT));
@@ -212,6 +216,12 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 		return;
 	}
 
+	if (m_crawl_motion == eCrawlMotionFire) {
+		P = weapon->get_LastFP();
+		D = fight_direction(P);
+		return;
+	}
+
 	if (!animation().script_animations().empty() || animation().global_selector()) {
 		P = weapon->get_LastFP();
 
@@ -277,7 +287,7 @@ void CAI_Stalker::g_WeaponBones(int &L, int &R1, int &R2)
 	CObjectHandler::weapon_bones(r_hand, r_finger2, l_finger1);
 	R1 = r_hand;
 	R2 = r_finger2;
-	if (!animation().script_animations().empty() && animation().script_animations().front().hand_usage())
+	if (animation().hand_usage())
 		L = R2;
 	else
 		L = l_finger1;
@@ -321,7 +331,7 @@ void CAI_Stalker::Hit(SHit* pHDS)
 			}
 		}
 
-		if (wounded()) //уже лежит => добивание
+		if (helpless()) //уже лежит => добивание
 		{
 			hit_power = 1000.f;
 		}
@@ -1246,7 +1256,7 @@ const CStalkerCombatActionSmartCover *CAI_Stalker::smart_cover_action() const
 	planner_type			*planner = smart_cast<planner_type*>(&brain().current_action());
 	VERIFY(planner);
 
-	if (planner->current_action_id() != StalkerDecisionSpace::eWorldOperatorInSmartCover)
+	if (!planner->initialized() || (planner->current_action_id() != StalkerDecisionSpace::eWorldOperatorInSmartCover))
 		return				(0);
 
 	return					(smart_cast<const CStalkerCombatActionSmartCover*>(&planner->current_action()));
@@ -1410,10 +1420,7 @@ void CAI_Stalker::stun(float power, const Fvector &position)
 
 	bool const				already_critically_wounded = critically_wounded();
 	inherited::stun(power, position);
-
-	// he has not heard what it was, but he remembers where
-	if (!memory().enemy().selected())
-		memory().danger().add(CDangerObject(0, position, Device.dwTimeGlobal, CDangerObject::eDangerTypeAttackSound, CDangerObject::eDangerPerceiveTypeSound));
+	remember_blow(position);
 
 	if (already_critically_wounded || should_kneel() || !critical_wound_external_conditions_suitable())
 		return;
@@ -1426,6 +1433,50 @@ void CAI_Stalker::stun(float power, const Fvector &position)
 bool CAI_Stalker::should_kneel() const
 {
 	return					(stunned(m_stun_kneel_time));
+}
+
+// he has not heard what it was, but he remembers where
+void CAI_Stalker::remember_blow(const Fvector &position)
+{
+	if (!memory().enemy().selected())
+		memory().danger().add(CDangerObject(0, position, Device.dwTimeGlobal, CDangerObject::eDangerTypeAttackSound, CDangerObject::eDangerPerceiveTypeSound));
+}
+
+// A beast at this position holds him and says so again and again, when it is silent he is free and only stunned, see CStalkerCombatActionStunned.
+// false : he does not play the motion, he has just been seized or something else leads him
+bool CAI_Stalker::seize(const Fvector &position, LPCSTR motion)
+{
+	static const u32		hold_time = 600;		// longer than from one update of a beast to another
+
+	if (!g_Alive() || wounded())
+		return				(false);
+
+	bool const				obeys = seized() && (animation().global().animation() == m_seize_motion);
+	if (!seized())
+		remember_blow(position);
+
+	inherited::stun(1.f, position);
+	m_seize_position		= position;
+	m_seize_motion			= smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(motion);
+	m_seize_end_time		= Device.dwTimeGlobal + hold_time;
+	return					(obeys);
+}
+
+// it turns him round to itself
+void CAI_Stalker::update_seize()
+{
+	static const float		turn_speed = 1.5f*PI;
+
+	if (!seized())
+		return;
+
+	float					yaw, pitch;
+	Fvector().sub(m_seize_position, Position()).getHP(yaw, pitch);
+	movement().m_body.current.yaw	= angle_normalize(movement().m_body.current.yaw);
+	angle_lerp(movement().m_body.current.yaw, angle_normalize(-yaw), turn_speed, client_update_fdelta());
+	movement().m_body.target	= movement().m_body.current;
+	movement().m_head.current	= movement().m_body.current;
+	movement().m_head.target	= movement().m_body.current;
 }
 
 static const SLaunchStyle	s_barrel_launch = { 60.f, 2.2f, 400.f, 20000.f, 1, true };
@@ -1932,6 +1983,11 @@ void CAI_Stalker::notify_on_wounded_or_killed(CObject *object)
 void CAI_Stalker::notify_comrades()
 {
 	typedef CAgentCorpseManager::MEMBER_CORPSES	MEMBER_CORPSES;
+	static const float					near_distance = 6.f;
+
+	for (const CMemberOrder *order : agent_manager().member().members())
+		if ((&order->object() != this) && (order->object().Position().distance_to_sqr(Position()) < _sqr(near_distance)))
+			order->object().frighten	(g_Alive() ? eFrightWound : eFrightDeath);
 
 	const MEMBER_CORPSES				&corpses = agent_manager().corpse().corpses();
 	if (std::find(corpses.begin(), corpses.end(), this) != corpses.end())
@@ -1964,7 +2020,10 @@ void CAI_Stalker::wounded(bool value)
 	if (value)
 		notify_on_wounded_or_killed();
 
+	if (fights_on() && !value) PROBE_last_stand(*this, "gets up"); // PROBE
 	m_wounded = value;
+	m_fights_on = value && can_fight_on() && (::Random.randF() < rank_last_stand());
+	if (value) PROBE_last_stand(*this, m_fights_on ? "falls and fights on" : "falls and lies"); // PROBE
 
 	if (!m_wounded && g_Alive())
 	//	character_physics_support()->CreateCharacterSafe();
@@ -1981,9 +2040,9 @@ void CAI_Stalker::wounded(bool value)
 	agent_manager().member().unregister_in_combat(this);
 }
 
-bool CAI_Stalker::wounded(const CRestrictedObject *object) const
+bool CAI_Stalker::helpless(const CRestrictedObject *object) const
 {
-	if (!wounded())
+	if (!helpless())
 		return				(false);
 
 	VERIFY(object);
@@ -2276,6 +2335,12 @@ void CAI_Stalker::on_throw_completed()
 {
 	agent_manager().member().on_throw_completed();
 	m_last_throw_time = Device.dwTimeGlobal;
+}
+
+// of any kind
+CInventoryItem *CAI_Stalker::medkit() const
+{
+	return					(inventory().Get(CLSID_IITEM_MEDKIT, true));
 }
 
 bool CAI_Stalker::critically_wounded()

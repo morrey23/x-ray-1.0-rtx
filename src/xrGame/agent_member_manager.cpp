@@ -30,6 +30,7 @@ const u32 MAX_LOOKED_OUT_COUNT				= 3;
 // of a squad of the middle rank, novices shout more often and masters seldom
 const float CRY_INTERVAL					= 6000.f;	// before a phrase that only makes a noise
 const float SAME_CRY_INTERVAL				= 10000.f;	// before another man says the same
+const float CALM_DISTANCE					= 15.f;		// so far the voice of an experienced man helps the frightened
 
 class CMemberPredicate2 {
 protected:
@@ -274,10 +275,15 @@ bool CAgentMemberManager::cry			(const CAI_Stalker *object, u32 internal_type)
 	if (repeated || keeps_silent(object) || !object->sound().play(internal_type))
 		return							(false);
 
-	static LPCSTR const names[] = {"die","anomaly","hit","humming","alarm","attack","attack one","attack many","cover me","detour","search","distant threat","lost","lost","friendly fire","panic","panic beast","tolls","comrade wounded","grenade","friendly grenade","i cover you","breath","kill wounded","enemy hit","enemy down","throw grenade","fight is over"}; const CEntityAlive *enemy = object->memory().enemy().selected(); // PROBE
+	static LPCSTR const names[] = {"die","anomaly","hit","humming","alarm","attack","attack one","attack many","cover me","detour","search","distant threat","lost","lost","friendly fire","panic","panic beast","tolls","comrade wounded","grenade","friendly grenade","i cover you","breath","kill wounded","help wounded","thanks","enemy hit","enemy down","throw grenade","fight is over"}; const CEntityAlive *enemy = object->memory().enemy().selected(); // PROBE
 	Msg("PROBE_CRY %d (%s) rank %d : %s, plan %d, %d men, enemy %d stunned %d, sees him %d, under fire %d, goes round %d, silent for %.1f s",object->ID(),*object->CharacterInfo().Community().id(),object->Rank(),names[internal_type],int(this->object().plan().current_plan()),combat_members().size(),enemy ? enemy->ID() : -1,enemy && enemy->stunned(),enemy && object->memory().visual().visible_now(enemy),object->under_fire(),member(object).detour(),float(Device.dwTimeGlobal - m_last_cry_time)/1000.f); // PROBE
 	m_last_cry_type						= internal_type;
 	m_last_cry_time						= Device.dwTimeGlobal;
+
+	if (fis_zero(object->rank_fright()) && !object->retreating())
+		for (const CMemberOrder *order : members())
+			if (order->object().Position().distance_to_sqr(object->Position()) < _sqr(CALM_DISTANCE))
+				order->object().calm_down	();
 	return								(true);
 }
 

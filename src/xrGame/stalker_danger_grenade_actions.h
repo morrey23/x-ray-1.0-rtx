@@ -11,36 +11,6 @@
 #include "stalker_combat_actions.h"
 
 //////////////////////////////////////////////////////////////////////////
-// CStalkerActionDangerGrenadeTakeCover
-////////////////////////////////////////////////////////////////////////// 
-
-class CStalkerActionDangerGrenadeTakeCover : public CStalkerActionCombatBase {
-protected:
-	typedef CStalkerActionCombatBase inherited;
-
-public:
-						CStalkerActionDangerGrenadeTakeCover	(CAI_Stalker *object, LPCSTR action_name = "");
-	virtual void		initialize									();
-	virtual void		execute										();
-	virtual void		finalize									();
-};
-
-//////////////////////////////////////////////////////////////////////////
-// CStalkerActionDangerGrenadeWaitForExplosion
-//////////////////////////////////////////////////////////////////////////
-
-class CStalkerActionDangerGrenadeWaitForExplosion : public CStalkerActionCombatBase {
-protected:
-	typedef CStalkerActionCombatBase inherited;
-
-public:
-						CStalkerActionDangerGrenadeWaitForExplosion		(CAI_Stalker *object, LPCSTR action_name = "");
-	virtual void		initialize									();
-	virtual void		execute										();
-	virtual void		finalize									();
-};
-
-//////////////////////////////////////////////////////////////////////////
 // CStalkerActionDangerGrenadeTakeCoverAfterExplosion
 //////////////////////////////////////////////////////////////////////////
 

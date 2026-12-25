@@ -1,6 +1,7 @@
 #pragma once
 #include "../state.h"
 
+// she rises and roars once before she attacks
 template<typename _Object>
 class	CStateChimeraThreaten : public CState<_Object> {
 protected:
@@ -8,10 +9,7 @@ protected:
 	typedef CState<_Object>* state_ptr;
 
 	enum {
-		eStateWalk			= u32(0),
-		eStateFaceEnemy,
-		eStateThreaten,
-		eStateSteal
+		eStateRoar			= u32(0),
 	};
 
 	u32					m_last_time_threaten;

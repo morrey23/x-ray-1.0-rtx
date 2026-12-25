@@ -55,6 +55,7 @@ namespace StalkerDecisionSpace {
 		eWorldPropertyStartedToAttackMelee,
 		eWorldPropertyStartedToLaunchGrenade,
 		eWorldPropertyStartedToKneel,
+		eWorldPropertyStartedToCower,
 		eWorldPropertyStartedToLieDown,
 
 		eWorldPropertyDangerUnknown,
@@ -75,6 +76,8 @@ namespace StalkerDecisionSpace {
 		eWorldPropertyShouldAttackMelee,
 		eWorldPropertyShouldLaunchGrenade,
 		eWorldPropertyShouldKneel,
+		eWorldPropertyShouldCower,
+		eWorldPropertyShouldHelpWounded,
 
 		eWorldPropertyLowCover,
 
@@ -163,6 +166,8 @@ namespace StalkerDecisionSpace {
 		eWorldOperatorAttackMelee,
 		eWorldOperatorLaunchGrenade,
 		eWorldOperatorStunned,
+		eWorldOperatorFrightened,
+		eWorldOperatorHelpWounded,
 		eWorldOperatorRunToCover,
 		eWorldOperatorWaitInCover,
 		eWorldOperatorReachEnemyLocation,

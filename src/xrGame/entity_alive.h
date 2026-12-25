@@ -174,6 +174,7 @@ protected:
 	virtual void				StartBloodDrops			(CWound* pWound);
 	virtual void				UpdateBloodDrops		();
 	void						UpdateBloodTrail		();
+	void						PlaceBloodTrail			(const Fvector& to, float blood_size, u32 count_max);
 
 	// drops and smears on the way of a wounded one
 	static FactoryPtr<IWallMarkArray>	*m_pBloodSmearsVector;			// their strokes lie along x = z

@@ -34,6 +34,10 @@ namespace MonsterMovement {
 		eVelocityParameterCustom		= u32(1) <<	 12,
 	};
 
+	enum EMovementParametersBloodsucker {
+		eBloodsuckerVelocityParameterJumpGround	= eVelocityParameterCustom << 2,
+	};
+
 	enum EMovementParametersChimera {
 		eChimeraVelocityParameterUpperWalkFwd		= eVelocityParameterCustom << 1,
 		eChimeraVelocityParameterJumpGround			= eVelocityParameterCustom << 2,

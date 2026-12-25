@@ -10,6 +10,9 @@
 
 #define	MAX_HEAD_TURN_ANGLE				(1.f*PI_DIV_4)
 
+class CAI_Stalker; // PROBE
+void PROBE_last_stand(CAI_Stalker &stalker, LPCSTR what); // PROBE
+
 namespace StalkerSpace {
 	enum EWoundStage {
 		eWoundStageNone = u32(0),
@@ -44,6 +47,8 @@ namespace StalkerSpace {
 		eStalkerSoundRunningInDanger,
 //		eStalkerSoundWalkingInDanger,
 		eStalkerSoundKillWounded,
+		eStalkerSoundHelpWounded,
+		eStalkerSoundThanks,
 		eStalkerSoundEnemyCriticallyWounded,
 		eStalkerSoundEnemyKilledOrWounded,
 		eStalkerSoundThrowGrenade,
@@ -89,6 +94,13 @@ namespace StalkerSpace {
 		eStalkerSoundMaskGrenadeAlarm				= eStalkerSoundMaskDanger,
 		eStalkerSoundMaskFriendlyGrenadeAlarm		= eStalkerSoundMaskDanger,
 		eStalkerSoundMaskDummy						= u32(-1),
+	};
+
+	enum EFright {							// what has frightened him
+		eFrightDeath = u32(0),				// a comrade has been killed beside him
+		eFrightWound,						// badly wounded
+		eFrightBullet,						// a burst has passed near him and he does not know where from
+		eFrightGrenade,
 	};
 
 	enum EMeleeAnimation {
