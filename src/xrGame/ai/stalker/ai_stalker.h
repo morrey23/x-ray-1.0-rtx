@@ -177,7 +177,7 @@ public:
 
 public:
 	virtual	CCharacterPhysicsSupport*	character_physics_support()						{ return m_pPhysics_support; }
-//	virtual	const CCharacterPhysicsSupport*	character_physics_support() const 			{ return m_pPhysics_support; }
+	virtual	CCharacterPhysicsSupport*	character_physics_support() const				{ return m_pPhysics_support; }
 	virtual CPHDestroyable*				ph_destroyable();
 	virtual CAttachmentOwner*			cast_attachment_owner()						{ return this; }
 	virtual CInventoryOwner*			cast_inventory_owner()						{ return this; }

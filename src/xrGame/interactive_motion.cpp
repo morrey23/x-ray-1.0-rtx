@@ -39,6 +39,7 @@ void interactive_motion::init( )
 
 	shell = 0;
 	angle = 0;
+	others = 0;
 }
 void	interactive_motion::destroy	( )
 {
@@ -56,7 +57,7 @@ void interactive_motion::setup( LPCSTR m, CPhysicsShell *s, float angle )
 	setup( K->LL_MotionID(m), s, angle );
 }
 
-void interactive_motion::setup( const MotionID &m, CPhysicsShell *s, float _angle )
+void interactive_motion::setup( const MotionID &m, CPhysicsShell *s, float _angle, const rnd_motion *_others )
 {
 	
 	VERIFY( s );
@@ -72,6 +73,7 @@ void interactive_motion::setup( const MotionID &m, CPhysicsShell *s, float _angl
 #endif
 	motion = m;
 	angle = _angle;
+	others = _others;
 	interactive_motion_diagnostic( "started", m, s );
 
 	shell = s;
