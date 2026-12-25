@@ -292,6 +292,7 @@ public:
 	bool						enemies_see_me() const;
 	bool						hit_lately() const;
 	bool						under_fire() const;
+	bool						sniper() const;
 	void						update_best_item_info();
 	void						update_best_item_info_impl();
 	float						evaluate(const CInventoryItem *item) const;
@@ -697,6 +698,7 @@ public:
 private:
 	bool						thinks_of_covers() const;
 	bool						can_use_smart_covers() const;
+	float						sniper_value(const Fvector &position, const Fvector &enemy_position) const;
 	const CCoverPoint			*find_best_smart_cover(const Fvector &position_to_cover_from);
 	bool						can_use_monster_covers(const Fvector &position_to_cover_from) const;
 	const CCoverPoint			*find_best_monster_cover(const Fvector &position_to_cover_from);

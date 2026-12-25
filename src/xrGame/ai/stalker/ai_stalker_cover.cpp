@@ -66,6 +66,12 @@ void CAI_Stalker::compute_enemy_distances			(float &minimum_enemy_distance, floa
 	minimum_enemy_distance				= MIN_SUITABLE_ENEMY_DISTANCE;
 	maximum_enemy_distance				= 170.f;
 
+	// he keeps away with a pistol in his hands too
+	if (sniper()) {
+		minimum_enemy_distance			= 30.f;
+		return;
+	}
+
 	if (!best_weapon())
 		return;
 
@@ -164,8 +170,9 @@ bool CAI_Stalker::can_use_smart_covers				() const
 	if (!psAI_Flags.test(aiUseSmartCovers))
 		return							(false);
 
+	// to choose a place is the craft of a sniper, a novice too does not forget about it
 	const CEntityAlive					*enemy = memory().enemy().selected();
-	if (!enemy || !enemy->human_being() || !thinks_of_covers())
+	if (!enemy || !enemy->human_being() || (!thinks_of_covers() && !sniper()))
 		return							(false);
 
 	// there are weapons without poses
@@ -540,9 +547,26 @@ float CAI_Stalker::comrades_value					(const Fvector &position, const xr_vector<
 	return								(crowd_value*crowd + (line ? line_value : 0.f) + .5f*(1.f + rank_cover())*side_value*side);
 }
 
+// what a place lacks for a sniper, in the metres that he would run for a better one
+float CAI_Stalker::sniper_value						(const Fvector &position, const Fvector &enemy_position) const
+{
+	static const float					near_distance = 30.f, near_value = 2.f;	// a metre nearer than that is worth so many
+	static const float					far_distance = 60.f, far_value = .5f;	// he wants to be still farther, but not so much
+	static const float					max_height = 5.f, height_value = 2.f;	// a metre higher than the enemy
+	static const float					stairs_value = 3.f;						// a way up is longer than it looks
+
+	float const							distance = position.distance_to(enemy_position);
+	return								(
+		near_value*_max(near_distance - distance,0.f) +
+		far_value*_max(far_distance - distance,0.f) +
+		height_value*clampr(max_height - (position.y - enemy_position.y),0.f,max_height) +
+		stairs_value*_abs(position.y - Position().y)
+	);
+}
+
 const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_to_cover_from)
 {
-	static const float					radius = 20.f, min_enemy_distance = 8.f, max_cover_value = .7f;
+	static const float					min_enemy_distance = 8.f, max_cover_value = .7f;
 	static const u32					max_count = 8;			// the search costs rays
 	static const float					same_place_distance = 1.5f;	// the same walls are seen from there
 	static const float					side_distance = 3.f;	// a few steps aside, or twice as many
@@ -550,9 +574,9 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 
 	// a place is worth the metres that he has to run, and these are added to them
 	static const float					danger_value = 30.f;	// a grenade or a corpse lies there, or he has been hit there
-	static const float					open_value = 2.f;		// a metre under fire is worth three
 	static const float					change_value = 6.f;		// it is not the place that he has or runs to
 	static const float					plan_value = 30.f;		// it is his turn to run, and this place does not serve the plan of the squad
+	static const float					light_value = 8.f;		// a sniper is seen there as in the sun
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if (!enemy || !enemy->human_being())
@@ -560,8 +584,12 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 
 	// the one who is fired at hides in the nearest place, the others come to where they can fire from
 	bool const							hurry = under_fire();
-	float const							exposed_value = hurry ? 30.f : 15.f;	// an enemy sees him there
+	bool const							sniper = !hurry && this->sniper();		// he goes far for a good place and by a hidden way
+	float const							radius = sniper ? 40.f : 20.f;
+	float const							max_floor_difference = sniper ? 8.f : 3.f;
+	float const							exposed_value = hurry ? 30.f : (sniper ? 25.f : 15.f);	// an enemy sees him there
 	float const							blind_value = hurry ? 0.f : 30.f;		// there is no pose for him
+	float const							open_value = sniper ? 4.f : 2.f;		// a metre under fire is worth so many more
 
 	float								minimum_enemy_distance, maximum_enemy_distance;
 	compute_enemy_distances				(minimum_enemy_distance,maximum_enemy_distance);
@@ -573,7 +601,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 
 	auto								suitable = [&](const CCoverPoint *cover) {
 		return							(
-			(_abs(cover->position().y - Position().y) <= 3.f) &&
+			(_abs(cover->position().y - Position().y) <= max_floor_difference) &&
 			movement().restrictions().accessible(cover->position()) &&
 			restrictor(cover)
 		);
@@ -591,6 +619,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 			danger_value*(1.f - agent_manager().location().danger(cover,this)) +
 			restrictor.comrades_value(cover) +
 			plan_value*(1.f - agent_manager().plan().weight(cover,this)) +
+			(sniper ? sniper_value(cover->position(),position_to_cover_from) : 0.f) +
 			(cover != m_best_cover ? change_value : 0.f)
 		);
 	};
@@ -599,9 +628,20 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	smart_cover::loophole				best_loophole;
 	float								best_value = flt_max;
 
+	// a sniper needs no wall if he sees the enemy, best of all through leaves : the thicker they are, the better, but he must see through them
+	float const							min_leaves_factor = memory().visual().transparency_threshold();
+	auto								open_place_value = [&](smart_cover::loophole const &loophole) {
+		float const						factor = smart_cover::leaves_factor(loophole.m_position,position_to_cover_from);
+		return							(factor < min_leaves_factor ? blind_value : (exposed_value*float(loophole.m_exposed_count) + .5f*blind_value)*(factor - min_leaves_factor)/(1.f - min_leaves_factor));
+	};
 	// rays can only add to the value
 	auto								try_cover = [&](const CCoverPoint *cover, float value, smart_cover::loophole const &loophole) {
-		value							+= exposed_value*float(loophole.m_exposed_count) + (loophole.m_description ? 0.f : blind_value);
+		if (sniper && !loophole.m_description && (value < best_value) && smart_cover::can_fire_crouched(loophole.m_position,position_to_cover_from,this))
+			value						+= open_place_value(loophole);
+		else
+			value						+= exposed_value*float(loophole.m_exposed_count) + (loophole.m_description ? 0.f : blind_value);
+		if (sniper && (value < best_value))
+			value						+= light_value*_min(smart_cover::luminocity(loophole.m_position,this)/memory().visual().current_state().m_full_luminocity,1.f);
 		if (value < best_value)
 			value						+= open_value*Position().distance_to(loophole.m_position)*smart_cover::open_part(Position(),loophole.m_position,enemy_positions,this);
 		if (value >= best_value)
@@ -631,7 +671,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	}
 
 	typedef std::pair<float,const CCoverPoint*>	CANDIDATE;
-	xr_vector<CANDIDATE>				candidates;
+	xr_vector<CANDIDATE>				candidates, leaves_candidates;
 
 	xr_vector<CCoverPoint*>				covers;
 	xr_vector<const CCoverPoint*>		object_covers;
@@ -651,6 +691,14 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 		if ((cover != m_best_cover) && far_enough(cover) && suitable(cover))
 			candidates.push_back		(CANDIDATE(cover_value(cover),cover));
 
+	if (sniper) {
+		object_covers.clear				();
+		smart_cover::leaves_covers		(Position(),radius,position_to_cover_from,object_covers);
+		for (const CCoverPoint *cover : object_covers)
+			if ((cover != m_best_cover) && far_enough(cover) && suitable(cover))
+				leaves_candidates.push_back	(CANDIDATE(cover_value(cover),cover));
+	}
+
 	int P_y = 0, P_near = 0, P_acc = 0, P_restr = 0, P_dir = 0, P_pose = 0; for (const CCoverPoint *c : covers) { float yaw, pitch; Fvector().sub(position_to_cover_from,c->position()).getHP(yaw,pitch); if (ai().level_graph().cover_in_direction(yaw,c->level_vertex_id()) > max_cover_value) ++P_dir; else if (_abs(c->position().y - Position().y) > 3.f) ++P_y; else if (c->position().distance_to_sqr(position_to_cover_from) < _sqr(min_enemy_distance)) ++P_near; else if (!movement().restrictions().accessible(c->position())) ++P_acc; else if (!restrictor(c)) ++P_restr; } // PROBE
 	std::sort							(candidates.begin(),candidates.end());
 	xr_vector<Fvector>					looked;
@@ -664,6 +712,15 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 		looked.push_back				(position);
 
 		try_cover						(candidate.second,candidate.first,find_loophole(candidate.second));
+	}
+
+	// there is no wall for a pose, these cost few rays
+	std::sort							(leaves_candidates.begin(),leaves_candidates.end());
+	for (const CANDIDATE &candidate : leaves_candidates) {
+		if (candidate.first >= best_value)
+			break;
+
+		try_cover						(candidate.second,candidate.first,smart_cover::blind_loophole(candidate.second->position(),enemy_positions,this));
 	}
 
 	// there may be nothing to hide behind, but he can always step aside
@@ -683,6 +740,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 
 	bool const hidden_cover = best_cover && !best_loophole.m_description && !best_loophole.m_exposed_count; // PROBE
 	Msg("PROBE_FIND %d rank %d covers %d : not from there %d, floor %d, near enemy %d, closed %d, taken %d | things %d candidates %d looked %d enemies %d (%.1f m) -> %s hidden %d value %.1f",ID(),Rank(),covers.size(),P_dir,P_y,P_near,P_acc,P_restr,object_covers.size(),candidates.size(),looked.size(),enemy_positions.size(),Position().distance_to(position_to_cover_from),best_cover ? "pose" : "none",hidden_cover != 0,best_value); // PROBE
+	if (sniper && best_cover) Msg("PROBE_SNIPER %d place %.1f m from the enemy, %.1f m higher, leaves %.2f, light %.2f, pose %d, exposed %d, bushes near %d",ID(),best_cover->position().distance_to(position_to_cover_from),best_cover->position().y - position_to_cover_from.y,smart_cover::leaves_factor(best_loophole.m_position,position_to_cover_from),smart_cover::luminocity(best_loophole.m_position,this),best_loophole.m_description != 0,best_loophole.m_exposed_count,leaves_candidates.size()); // PROBE
 	Msg("PROBE_PLACE %d hurry %d smart %d pose %d exposed %d same %d distance %.1f",ID(),hurry,smart,best_loophole.m_description != 0,best_loophole.m_exposed_count,best_cover == m_best_cover,best_cover ? best_cover->position().distance_to(Position()) : -1.f); // PROBE
 
 	m_best_loophole						= best_loophole;
