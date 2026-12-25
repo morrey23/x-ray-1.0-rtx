@@ -566,10 +566,15 @@ float CStalkerMovementManager::speed					(const EMovementDirection &movement_dir
 	);
 }
 
-// people of different ranks walk side by side till there is a fight
+// people of different ranks walk side by side till there is a fight, and a machine gun is heavy
 float CStalkerMovementManager::speed_factor			() const
 {
-	return								(mental_state() == eMentalStateFree ? 1.f : object().rank_speed());
+	static const float					heavy_factor = .85f;
+
+	if (mental_state() == eMentalStateFree)
+		return							(1.f);
+
+	return								(object().rank_speed()*(object().machine_gunner() ? heavy_factor : 1.f));
 }
 
 void CStalkerMovementManager::setup_speed_from_animation(const float &speed)

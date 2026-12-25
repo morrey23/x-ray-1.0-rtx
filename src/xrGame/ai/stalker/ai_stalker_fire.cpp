@@ -75,8 +75,10 @@ static float const PIERCED_SHOOT_FACTOR = .5f;
 static float const DARK_DISPERSION_FACTOR = 2.f;
 static float const STUNNED_DISPERSION_FACTOR = 4.f;
 static float const SUPPRESSED_DISPERSION_FACTOR = 1.f;		// of the suppression, so much is added
+static float const HEAVY_HIP_DISPERSION_FACTOR = 2.5f;
 
 static float const min_throw_distance = 10.f;
+static u32	 const machine_gun_type = 10;
 static u32	 const sniper_rifle_type = 11;		// a grenade launcher is 12
 
 float CAI_Stalker::GetWeaponAccuracy() const
@@ -91,6 +93,11 @@ float CAI_Stalker::GetWeaponAccuracy() const
 		base			*= DARK_DISPERSION_FACTOR + (1.f - DARK_DISPERSION_FACTOR)*memory().visual().object_luminocity(enemy);
 
 	base				*= 1.f + SUPPRESSED_DISPERSION_FACTOR*suppression();
+
+	// a machine gun is too heavy for the hip
+	bool const			in_hands = inventory().ActiveItem() && (inventory().ActiveItem() == inventory().ItemFromSlot(RIFLE_SLOT));
+	if (in_hands && machine_gunner() && hip_fire_mode())
+		base			*= HEAVY_HIP_DISPERSION_FACTOR;
 
 	if (!movement().path_completed()) {
 		if (movement().movement_type() == eMovementTypeWalk)
@@ -405,10 +412,11 @@ float CAI_Stalker::evaluate(const CInventoryItem *item) const
 	ai().ef_storage().non_alife().member_item() = &item->object();
 	float const			result = ai().ef_storage().m_pfWeaponEffectiveness->ffGetValue();
 
-	// the experienced draw another weapon that is loaded, it is quicker than to reload, and a sniper rifle is too long for one who is near
+	// the experienced draw another weapon that is loaded, it is quicker than to reload, and these two are too long for one who is near
 	const CWeapon		*weapon = smart_cast<const CWeapon*>(item);
 	const CEntityAlive	*enemy = memory().enemy().selected();
-	if (!enemy || !weapon || (weapon->GetAmmoElapsed() && (weapon->ef_weapon_type() != sniper_rifle_type)) || (rank_delay() >= 1.f))
+	bool const			long_weapon = weapon && ((weapon->ef_weapon_type() == sniper_rifle_type) || (weapon->ef_weapon_type() == machine_gun_type));
+	if (!enemy || !weapon || (weapon->GetAmmoElapsed() && !long_weapon) || (rank_delay() >= 1.f))
 		return				(result);
 
 	float const			distance = inventory().ActiveItem() == item ? draw_distance : hold_distance;
@@ -965,14 +973,25 @@ bool CAI_Stalker::hip_fire_mode() const
 	return					(memory().visual().visible_now(enemy) && (distance < (walks_away ? max_walk_distance : max_distance)));
 }
 
-// the one whose rifle is made for that, whatever he holds at the moment
-bool CAI_Stalker::sniper() const
+// what he carries, whatever he holds at the moment
+static bool has_rifle(const CAI_Stalker &stalker, u32 type)
 {
-	const CWeapon			*weapon = smart_cast<const CWeapon*>(inventory().ItemFromSlot(RIFLE_SLOT));
-	return					(weapon && (weapon->ef_weapon_type() == sniper_rifle_type));
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(stalker.inventory().ItemFromSlot(RIFLE_SLOT));
+	return					(weapon && (weapon->ef_weapon_type() == type));
 }
 
-// a sniper who has been aiming since then fires when the enemy stands still, or when he can wait no longer : the less experienced, the sooner
+bool CAI_Stalker::sniper() const
+{
+	return					(has_rifle(*this, sniper_rifle_type));
+}
+
+bool CAI_Stalker::machine_gunner() const
+{
+	return					(has_rifle(*this, machine_gun_type));
+}
+
+// A sniper who has been aiming since then fires when the enemy stands still, or when he can wait no longer : the less experienced, the sooner.
+// A machine gun is fired on the move only in need
 bool CAI_Stalker::good_shot(u32 start_time) const
 {
 	static const float		max_speed = 1.f;			// of the enemy
@@ -980,8 +999,11 @@ bool CAI_Stalker::good_shot(u32 start_time) const
 	static const float		max_wait_time = 6000.f;		// of the most experienced
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
-	if (!enemy || !enemy->human_being() || !sniper() || (best_weapon() != inventory().ItemFromSlot(RIFLE_SLOT)))
+	if (!enemy || !enemy->human_being() || (!sniper() && !machine_gunner()) || (best_weapon() != inventory().ItemFromSlot(RIFLE_SLOT)))
 		return				(true);
+
+	if (machine_gunner())
+		return				((movement().movement_type() == eMovementTypeStand) || enemy_near());
 
 	if (!memory().visual().visible_now(enemy) || (movement().movement_type() != eMovementTypeStand) || (Device.dwTimeGlobal < start_time + iFloor(rank_delay()*min_aim_time)))
 		return				(false);
