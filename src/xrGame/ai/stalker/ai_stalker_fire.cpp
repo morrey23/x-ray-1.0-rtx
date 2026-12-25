@@ -949,6 +949,15 @@ bool CAI_Stalker::hip_fire_mode() const
 	return					(memory().visual().visible_now(enemy) && (Position().distance_to_sqr(enemy->Position()) < _sqr(max_distance)));
 }
 
+// the one whose rifle is made for that, whatever he holds at the moment; a grenade launcher is no such weapon
+bool CAI_Stalker::sniper() const
+{
+	static const u32		sniper_rifle_type = 11;
+
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(inventory().ItemFromSlot(RIFLE_SLOT));
+	return					(weapon && (weapon->ef_weapon_type() == sniper_rifle_type));
+}
+
 // of a smart cover, at this very moment
 bool CAI_Stalker::looked_out() const
 {
