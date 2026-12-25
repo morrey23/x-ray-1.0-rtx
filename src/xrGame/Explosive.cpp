@@ -20,6 +20,9 @@
 #include "level_bullet_manager.h"
 #include "xrmessages.h"
 #include "../xrEngine/gamemtllib.h"
+#include "../xrEngine/IGame_Persistent.h"
+#include "../xrEngine/Environment.h"
+#include "../xrEngine/wind.h"
 #include "clsid_game.h"
 #ifdef DEBUG
 #include "../xrEngine/StatGraph.h"
@@ -354,6 +357,10 @@ void CExplosive::Explode()
 
 	//включаем подсветку от взрыва
 	StartLight();
+
+	// what hurts nobody is a smoke grenade. A metre above the ground the smoke has room to go
+	const bool is_smoke = fis_zero(m_fBlastHit);
+	g_pGamePersistent->Environment().eff_Wind->AddSmoke(Fvector().mad(pos, dir, 1.f), is_smoke ? 600.f : m_fBlastRadius * 6.f, is_smoke ? 25.f : 0.f);
 
 	//trace frags
 	Fvector frag_dir; 
