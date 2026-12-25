@@ -86,6 +86,7 @@ class CStalkerSoundDataVisitor;
 class CWeaponShotEffector;
 struct SBoneProtections;
 class CDangerLocation;
+class CStalkerCombatActionSmartCover;
 class CRestrictedObject;
 
 class CAI_Stalker :
@@ -377,12 +378,12 @@ private:
 	void						can_kill_entity(const Fvector &position, const Fvector &direction, float distance, collide::rq_results& rq_storage);
 	void						can_kill_entity_from(const Fvector &position, Fvector direction, float distance);
 	bool						can_kill_member(const Fvector &position, const Fvector &direction, float distance) const;
-	bool						can_kill_member_from(const Fvector &position, const Fvector &enemy_position) const;
 	void						update_can_kill_info();
 
 public:
 	bool						can_kill_member();
 	bool						can_kill_member(const Fvector &position, float radius) const;
+	bool						can_kill_member_from(const Fvector &position, const Fvector &enemy_position) const;
 	bool						fire_blocked();
 	bool						can_kill_enemy();
 	float						pick_distance();
@@ -391,6 +392,7 @@ public:
 	bool						steps_back() const;
 	bool						hip_fire_mode() const;
 	bool						looked_out() const;
+	const CStalkerCombatActionSmartCover	*smart_cover_action() const;
 
 	bool						can_start_melee();
 	bool						should_attack_melee();
@@ -938,6 +940,7 @@ public:
 	void						throw_target(const Fvector &position, u32 const vertex_id, CObject *throw_ignore_object);
 	IC		const Fvector				&throw_target() const;
 	void						update_throw_params();
+	bool						should_throw_grenade();
 	void						on_throw_completed();
 	IC		const u32					&last_throw_time() const;
 

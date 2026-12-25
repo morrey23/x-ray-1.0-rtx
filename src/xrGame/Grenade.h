@@ -33,6 +33,10 @@ public:
 	virtual void 			Throw();
 	virtual void 			Destroy();
 
+	// while there is a weapon in the right hand the left one throws it from the slot
+	void					PrepareThrow();
+	bool					ThrowFromSlot();
+
 
 	virtual bool			Action(s32 cmd, u32 flags);
 	virtual bool			Useful() const;
