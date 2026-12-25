@@ -29,6 +29,7 @@
 #include "agent_manager.h"
 #include "agent_enemy_manager.h"
 #include "agent_member_manager.h"
+#include "agent_plan_manager.h"
 #include "cover_point.h"
 #include "level_graph.h"
 #include "cover_point.h"
@@ -315,7 +316,8 @@ _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_object->critically_wounded())
 		return			(false);
 
-	return				(m_object->panic());
+	// after a raid all the squad goes away
+	return				((m_object->agent_manager().plan().current_plan() == CAgentPlanManager::ePlanBreakAway) || m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////

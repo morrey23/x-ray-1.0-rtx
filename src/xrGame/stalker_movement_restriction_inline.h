@@ -30,7 +30,7 @@ IC	float CStalkerMovementRestrictor::comrades_value		(const CCoverPoint *cover) 
 IC	float CStalkerMovementRestrictor::weight				(const CCoverPoint *cover) const
 {
 	static const float		half_value = 10.f;	// a place that is worse by so many metres is worth half as much
-	return					(m_agent_manager->location().danger(cover,m_object)*half_value/(half_value + comrades_value(cover)));
+	return					(m_agent_manager->location().danger(cover,m_object)*m_agent_manager->plan().weight(cover,m_object)*half_value/(half_value + comrades_value(cover)));
 }
 
 IC	void CStalkerMovementRestrictor::finalize				(const CCoverPoint *cover) const
