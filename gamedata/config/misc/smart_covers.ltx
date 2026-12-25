@@ -1,0 +1,49 @@
+; The poses of a fight from a cover. The walls for them are found by rays, nothing is marked on the levels (smart_cover.cpp).
+; A section is named after its animations : <section>_idle_0, _look_0, _attack_in_0, _attack_idle_0, _attack_shoot_0, _attack_out_0.
+; Heights are in metres over the floor. Offsets are in metres to the right of the one who looks at the enemy through the wall.
+;	closed		: the wall must be at these heights
+;	open		: a bullet must fly to the enemy at these heights
+;	hidden		: where the head is while he hides
+;	leaned		: where the head is when he fires
+
+[smart_covers]
+norm_cover_2_left
+norm_cover_2_right
+cr_cover_2_left
+cr_cover_2_right
+cr_cover_2_up
+
+[norm_cover_2_left]
+crouch						= off
+closed						= 0.4, 1.0, 1.5, 1.7
+open						= 1.25, 1.45
+hidden						= -0.17
+leaned						= -0.89
+
+[norm_cover_2_right]
+crouch						= off
+closed						= 0.4, 1.0, 1.5, 1.7
+open						= 1.25, 1.45
+hidden						= 0.30
+leaned						= 0.80
+
+[cr_cover_2_left]
+crouch						= on
+closed						= 0.4, 0.7, 1.05
+open						= 0.75, 0.95
+hidden						= -0.16
+leaned						= -0.90
+
+[cr_cover_2_right]
+crouch						= on
+closed						= 0.4, 0.7, 1.05
+open						= 0.7, 0.9
+hidden						= 0.29
+leaned						= 0.67
+
+[cr_cover_2_up]
+crouch						= on
+closed						= 0.4, 0.7, 1.0
+open						= 1.2, 1.4
+hidden						= -0.07
+leaned						= -0.10
