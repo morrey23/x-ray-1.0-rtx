@@ -35,7 +35,9 @@ private:
 			void		execute_vampire_hit				();
 
 			void		look_head						();
-			void		release_actor					();
+			void		hold_actor						();
+			void		release_actor						();
+			void		break_off						();
 };
 
 #include "bloodsucker_vampire_execute_inline.h"
