@@ -991,6 +991,13 @@ void CAI_Stalker::UpdateCL()
 		inherited::UpdateCL();
 	STOP_PROFILE
 
+	// he has just landed and goes on at once, not when his turn to think comes
+	if (g_Alive() && !GetScriptControl() && (m_last_jump_time == Device.dwTimeGlobal) && animation().global_selector()) {
+		validate_ai_locations();
+		movement().set_build_path_at_once();
+		Think();
+	}
+
 		START_PROFILE("stalker/client_update/physics")
 		m_pPhysics_support->in_UpdateCL();
 	STOP_PROFILE
