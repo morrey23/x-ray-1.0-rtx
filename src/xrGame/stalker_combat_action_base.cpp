@@ -14,6 +14,7 @@
 #include "ai/stalker/ai_stalker_space.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
+#include "visual_memory_manager.h"
 #include "stalker_movement_manager.h" 
 #include "object_handler.h"
 #include "agent_manager.h"
@@ -49,6 +50,13 @@ void CStalkerActionCombatBase::finalize				()
 bool CStalkerActionCombatBase::fire_make_sense		() const
 {
 	return					(object().fire_make_sense());
+}
+
+bool CStalkerActionCombatBase::enemy_see_me			() const
+{
+	CVisualMemoryManager	*visual_memory_manager = object().memory().enemy().selected()->visual_memory();
+	VERIFY					(visual_memory_manager);
+	return					(visual_memory_manager->visible_now(&object()));
 }
 
 void CStalkerActionCombatBase::fire					()
