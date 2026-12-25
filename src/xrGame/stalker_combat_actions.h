@@ -111,7 +111,7 @@ protected:
 
 private:
 	MonsterSpace::EBodyState		m_body_state;
-	MonsterSpace::EMovementType		m_movement_type;
+	float							m_min_run_value;	// of rank_cover, the one who has less walks
 
 public:
 						CStalkerActionTakeCover		(CAI_Stalker *object, LPCSTR action_name = "");

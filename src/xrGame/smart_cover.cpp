@@ -20,6 +20,7 @@ static const float	s_fov_cos			= .8f;		// how far the barrel can be turned from 
 static const float	s_enemy_wall_distance	= 3.f;		// the enemy may hide too, his wall is not in the way
 static const float	s_eyes_height		= 1.6f;
 static const float	s_chest_height		= 1.2f;
+static const float	s_crouch_height		= .9f;		// the barrel of the one who crouches
 static const Fvector	s_down			= Fvector().set(0.f, -1.f, 0.f);
 
 //////////////////////////////////////////////////////////////////////////
@@ -188,8 +189,10 @@ static bool can_fire(solid_picker& picker, loophole const& place, Fvector const&
 
 static bool exposed(solid_picker& picker, loophole const& place, Fvector const& position)
 {
-	description const&	pose		= *place.m_description;
-	return				picker.free(place.point(pose.m_hidden, pose.m_closed.back() - .1f), above(position, s_eyes_height), .5f);
+	// without a pose he just stands there
+	description const*	pose		= place.m_description;
+	Fvector const		head		= pose ? place.point(pose->m_hidden, pose->m_closed.back() - .1f) : above(place.m_position, s_eyes_height);
+	return				picker.free(head, above(position, s_eyes_height), .5f);
 }
 
 static u32 exposed_count(solid_picker& picker, loophole const& place, xr_vector<Fvector> const& enemy_positions)
@@ -277,7 +280,7 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 	Fvector				to_enemy	= Fvector().sub(enemy_position, position);
 	to_enemy.y			= 0.f;
 	if (!animated || (to_enemy.magnitude() < EPS_L))
-		return			loophole();
+		return			blind_loophole(position, enemy_positions, object);
 	to_enemy.normalize	();
 
 	// there are visuals whose animations know nothing about covers
@@ -286,7 +289,7 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 		if ((pose.m_animation_slot == animation_slot) && pose.motion(*animated, "idle"))
 			poses.push_back(&pose);
 	if (poses.empty())
-		return			loophole();
+		return			blind_loophole(position, enemy_positions, object);
 
 	solid_picker		picker(object);
 	Fvector const		start		= above(position, .7f);
@@ -329,7 +332,7 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 	}
 
 	if (places.empty())
-		return			loophole();
+		return			blind_loophole(position, enemy_positions, object);
 
 	// the poses that hide him from more enemies take turns
 	u32					least		= u32(-1);
@@ -345,11 +348,17 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 // the choice of a place
 //////////////////////////////////////////////////////////////////////////
 
-u32 smart_cover::exposed_count(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object)
+loophole smart_cover::blind_loophole(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object)
 {
-	solid_picker		picker(object);
-	Fvector const		eyes		= above(position, s_eyes_height);
-	return				u32(std::count_if(enemy_positions.begin(), enemy_positions.end(), [&](Fvector const& enemy) { return picker.free(eyes, above(enemy, s_eyes_height), .5f); }));
+	loophole			result;
+	result.m_position	= position;
+	result.m_exposed_count	= result.exposed_count(enemy_positions, object);
+	return				result;
+}
+
+bool smart_cover::can_fire_crouched(Fvector const& position, Fvector const& enemy_position, CObject* object)
+{
+	return				solid_picker(object).free(above(position, s_crouch_height), above(enemy_position, s_chest_height), s_enemy_wall_distance);
 }
 
 float smart_cover::open_part(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object)

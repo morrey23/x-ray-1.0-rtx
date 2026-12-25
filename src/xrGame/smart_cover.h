@@ -43,7 +43,7 @@ public:
 
 // the place at a wall where a pose fits
 struct loophole {
-	description const*	m_description	= 0;	// 0 : there is no such place
+	description const*	m_description	= 0;	// 0 : no pose fits, he can only hide at the position
 	Fvector				m_position;
 	Fvector				m_direction;			// through the wall
 	u32					m_exposed_count	= 0;	// how many enemies saw the hidden one when the place was chosen
@@ -66,8 +66,11 @@ struct loophole {
 // looks for a loophole within a step or two of the position, fire goes to the enemy position from the weapon of the slot
 loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object);
 
-// how many enemies see the one who stands there
-u32						exposed_count	(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object);
+// the place without a pose
+loophole				blind_loophole	(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object);
+
+// is there nothing before the barrel of the one who crouches there
+bool					can_fire_crouched	(Fvector const& position, Fvector const& enemy_position, CObject* object);
 
 // which part of the way is under fire, from 0 to 1
 float					open_part		(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object);

@@ -139,19 +139,7 @@ CStalkerPropertyEvaluatorEnemySeeMe::CStalkerPropertyEvaluatorEnemySeeMe	(CAI_St
 
 _value_type CStalkerPropertyEvaluatorEnemySeeMe::evaluate	()
 {
-	const CEntityAlive		*enemy = m_object->memory().enemy().selected();
-	if (!enemy)
-		return				(false);
-
-	const CCustomMonster	*enemy_monster = smart_cast<const CCustomMonster*>(enemy);
-	if (enemy_monster)
-		return				(enemy_monster->memory().visual().visible_now(m_object));
-
-	const CActor			*actor = smart_cast<const CActor*>(enemy);
-	if (actor)
-		return				(actor->memory().visual().visible_now(m_object));
-
-	return					(false);
+	return					(m_object->enemies_see_me() || m_object->under_fire());
 }
 
 //////////////////////////////////////////////////////////////////////////
