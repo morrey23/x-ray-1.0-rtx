@@ -40,6 +40,8 @@
 #include "../../WeaponMagazinedWGrenade.h"
 #include "../../WeaponRPG7.h"
 #include "../../MathUtils.h"
+#include "../../agent_plan_manager.h"
+#include "../../agent_enemy_manager.h"
 #include "../../level_graph.h"
 #include "../../actor.h"
 #include "../../actor_memory.h"
@@ -1279,6 +1281,119 @@ const SLaunchStyle &CAI_Stalker::launch_style(const CWeapon &launcher)
 		return				(s_rocket_launch);
 
 	return					(launcher.ef_weapon_type() == launcher_type ? s_grenadier_launch : s_barrel_launch);
+}
+
+CWeapon *CAI_Stalker::grenade_launcher() const
+{
+	CWeaponMagazinedWGrenade	*rifle = smart_cast<CWeaponMagazinedWGrenade*>(inventory().ItemFromSlot(RIFLE_SLOT));
+	if (rifle && rifle->IsGrenadeLauncherAttached() && rifle->GetGrenadeTotal())
+		return				(rifle);
+
+	for (CInventoryItem *item : inventory().m_all) {
+		CWeapon				*weapon = smart_cast<CWeapon*>(item);
+		if (weapon && (weapon->ef_weapon_type() == launcher_type) && weapon->GetSuitableAmmoTotal())
+			return			(weapon);
+	}
+
+	return					(0);
+}
+
+// what every kind of a launcher is for
+bool CAI_Stalker::worth_grenade(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &position) const
+{
+	static const float		group_radius = 6.f;
+	static const u32		group_count = 2, monster_group_count = 3;
+	static const float		strong_monster = 1.5f*.35f;	// as good as so many men, see get_monsters
+	static const u32		hide_time = 3000;			// so long he has been behind the wall
+
+	u32						count = 0;
+	for (const CEntityAlive *other : memory().enemy().objects()) {
+		MemorySpace::CMemoryInfo	mem_object = memory().memory(other);
+		if (other->g_Alive() && mem_object.m_object && (mem_object.m_object_params.m_position.distance_to_sqr(position) < _sqr(group_radius)))
+			++count;
+	}
+
+	bool const				human_being = enemy.human_being();
+	if (count >= (human_being ? group_count : monster_group_count))
+		return				(true);
+
+	if (!human_being)
+		return				(agent_manager().enemy().evaluate(&enemy, this) >= strong_monster);
+
+	if (!launch_style(launcher).m_arc) {
+		// a machine gunner in his nest, or there is nothing else to fire with
+		const CAI_Stalker	*stalker = smart_cast<const CAI_Stalker*>(&enemy);
+		return				((best_weapon() == &launcher) || (stalker && stalker->best_weapon() && (stalker->best_weapon()->object().ef_weapon_type() == 10)));
+	}
+
+	if (launcher.ef_weapon_type() == launcher_type)
+		return				(true);
+
+	// a novice does not think of it for a long time
+	if (!thinks_of_covers())
+		return				(false);
+
+	// the one who has a launcher begins
+	const CAgentPlanManager	&plan = agent_manager().plan();
+	if ((plan.current_plan() == CAgentPlanManager::ePlanAttack) || (plan.current_plan() == CAgentPlanManager::ePlanStrike))
+		return				(true);
+
+	u32 const				last_time_seen = memory().visual().visible_object_time_last_seen(&enemy);
+	if ((last_time_seen != u32(-1)) && (Device.dwTimeGlobal < last_time_seen + hide_time))
+		return				(false);
+
+	// bullets do not help, or he will run right to a comrade who goes round him
+	return					(plan.enemy_held_down() || agent_manager().member().cover_detouring() || (smart_cover::shoot_factor(eye_matrix.c, position, const_cast<CAI_Stalker*>(this)) < PIERCED_SHOOT_FACTOR));
+}
+
+bool CAI_Stalker::should_launch_grenade()
+{
+	static const u32		known_time = 20000;			// so long he remembers where the enemy is
+	static const u32		search_interval = 1000;		// of a place, it costs rays
+
+	if (Device.dwTimeGlobal < m_next_launch_time)
+		return				(false);
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy || !enemy->g_Alive())
+		return				(false);
+
+	CWeapon					*launcher = grenade_launcher();
+	MemorySpace::CMemoryInfo	mem_object = memory().memory(enemy);
+	if (!launcher || !mem_object.m_object || (Device.dwTimeGlobal > mem_object.m_level_time + known_time))
+		return				(false);
+
+	const SLaunchStyle		&style = launch_style(*launcher);
+	Fvector const			&position = mem_object.m_object_params.m_position;
+	float const				distance = Position().distance_to(position);
+	if ((distance < style.m_min_distance) || (distance > style.m_max_distance))
+		return				(false);
+
+	// it is a slow business, nobody does it before the eyes of the enemy
+	if (enemy->human_being() && enemies_see_me())
+		return				(false);
+
+	m_next_launch_time = Device.dwTimeGlobal + search_interval;
+	if (!worth_grenade(*launcher, *enemy, position))
+		return				(false);
+
+	if (!agent_manager().member().can_throw_grenade(position, style.m_danger_radius) || can_kill_member(position, style.m_danger_radius))
+		return				(false);
+
+	bool const				result = find_launch(*launcher, position);
+	if (!result) Msg("PROBE_LAUNCHER %d has no way for %s to %d, %.1f m", ID(), *launcher->cNameSect(), enemy->ID(), distance); // PROBE
+	return					(result);
+}
+
+void CAI_Stalker::on_launch_completed(u32 count)
+{
+	static const float		failed_interval = 4000.f;	// of a man of the middle rank
+
+	CWeapon					*launcher = grenade_launcher();
+	float const				interval = count && launcher ? launch_style(*launcher).m_interval : failed_interval;
+	m_next_launch_time = Device.dwTimeGlobal + iFloor(rank_delay()*interval);
+	if (count)
+		agent_manager().member().on_throw_completed();
 }
 
 // the chest of the one who stands or sits there

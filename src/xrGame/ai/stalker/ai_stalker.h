@@ -370,6 +370,7 @@ private:
 
 private:
 	float						fear_value() const;
+	bool						worth_grenade(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &position) const;
 	void						can_kill_entity(const Fvector &position, const Fvector &direction, float distance, collide::rq_results& rq_storage);
 	void						can_kill_entity_from(const Fvector &position, Fvector direction, float distance);
 	bool						can_kill_member(const Fvector &position, const Fvector &direction, float distance) const;
@@ -404,6 +405,9 @@ public:
 	void						take_grenade(CGrenade &grenade);
 
 	static const StalkerSpace::SLaunchStyle	&launch_style(const CWeapon &launcher);
+	CWeapon						*grenade_launcher() const;	// that he can fire from, 0 if he has no grenades for it
+	bool						should_launch_grenade();
+	void						on_launch_completed(u32 count);
 	bool						find_launch(CWeapon &launcher, const Fvector &position);
 	bool						launch_blocked();
 	Fvector						launch_position() const;		// of the grenade, as he stands now
