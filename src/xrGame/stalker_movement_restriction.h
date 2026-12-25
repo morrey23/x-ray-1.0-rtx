@@ -11,6 +11,7 @@
 #include "ai/stalker/ai_stalker_impl.h"
 #include "agent_manager.h"
 #include "agent_location_manager.h"
+#include "cover_point.h"
 
 class CAI_Stalker;
 
