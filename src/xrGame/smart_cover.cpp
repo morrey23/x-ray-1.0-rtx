@@ -118,7 +118,7 @@ static BOOL shoot_factor_callback(collide::rq_result& result, LPVOID params)
 	return				!fis_zero(factor);
 }
 
-float shoot_factor(Fvector const& start, Fvector const& finish, CObject* object)
+float smart_cover::shoot_factor(Fvector const& start, Fvector const& finish, CObject* object)
 {
 	Fvector				direction	= Fvector().sub(finish, start);
 	float const			distance	= direction.magnitude();
