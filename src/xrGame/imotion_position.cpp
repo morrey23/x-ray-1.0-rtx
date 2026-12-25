@@ -13,6 +13,9 @@
 
 #include "game_object_space.h"
 #include "animation_utils.h"
+#include "death_anims.h"
+#include "CharacterPhysicsSupport.h"
+#include "Geometry.h"
 #ifdef	DEBUG
 #include "phdebug.h"
 #endif
@@ -32,6 +35,8 @@ static const float collide_adwance_delta = 2.f*max_collide_timedelta;
 static const float depth_resolve = 0.01f;
 static const float floor_depth = 0.1f;//the feet and the knees go into the floor by 5-9 cm while he falls, but a rag that begins inside a crate stays there
 static const float max_start_depth = 0.2f;
+static const u32 choice_moments = 8;//a motion is looked at so many times, the fastest one flies 27 cm between them
+static const u32 push_out_steps = 4;
 
 imotion_position::imotion_position(): 
 interactive_motion(), 
@@ -74,13 +79,33 @@ CPhysicsShellHolder* collide_obj = 0;
 #endif
 
 static float depth = 0;
+static float wall_depth = 0;
+static Fvector wall_shift = {0,0,0};//the way out of the deepest wall
+static float weapon_depth = 0;
 static CPhysicsShellHolder* PROBE_obj = 0; static Fvector PROBE_normal = {0,0,0}, PROBE_pos = {0,0,0}; static float PROBE_floor = 0, PROBE_wall = 0; // PROBE
+static u32 PROBE_collides = 0; // PROBE
 static void  get_depth( bool& do_colide, bool bo1, dContact& c, SGameMtl * /*material_1*/, SGameMtl * /*material_2*/)
 {
 	if( c.geom.depth > depth ) { dxGeomUserData* u = bo1 ? retrieveGeomUserData( c.geom.g2 ) : retrieveGeomUserData( c.geom.g1 ); PROBE_obj = u ? static_cast<CPhysicsShellHolder*>(u->ph_ref_object) : 0; } // PROBE
 	if( c.geom.depth > depth ) { PROBE_normal = cast_fv(c.geom.normal); PROBE_pos = cast_fv(c.geom.pos); } // PROBE
 	save_max( _abs(c.geom.normal[1]) > .7f ? PROBE_floor : PROBE_wall, c.geom.depth ); // PROBE
-	save_max( depth, _abs( c.geom.normal[1] ) > M_SQRT1_2 ? c.geom.depth - floor_depth : c.geom.depth );
+	if( !do_colide )
+		return;//a bush
+	const bool	on_floor	= _abs( c.geom.normal[1] ) > M_SQRT1_2;
+	const float	d			= on_floor ? c.geom.depth - floor_depth : c.geom.depth;
+	//the gun in his hands goes through walls while he lives too
+	if( retrieveGeomUserData( bo1 ? c.geom.g1 : c.geom.g2 )->ph_ref_object->cast_inventory_item() )
+	{
+		save_max( weapon_depth, d );
+		return;
+	}
+	if( !on_floor && d > wall_depth )
+	{
+		wall_depth = d;
+		wall_shift.set( c.geom.normal[0], 0.f, c.geom.normal[2] );
+		wall_shift.mul( ( bo1 ? d : -d )/wall_shift.square_magnitude() );
+	}
+	save_max( depth, d );
 #ifdef DEBUG
 	if( depth != c.geom.depth )
 		return;
@@ -167,8 +192,6 @@ void imotion_position::state_start( )
 		make_string( "can not use cyclic anim in death animth motion: %s", 
 		KA->LL_MotionDefName_dbg( B.motionID ).first ) 
 	);
-	time_to_end = B.timeTotal - (SAMPLE_SPF+EPS) - B.timeCurrent;
-	time_to_end/=B.speed;
 	shell->add_ObjectContactCallback( get_depth );
 	/*
 	collide();
@@ -197,11 +220,16 @@ void imotion_position::state_start( )
 	//K->CalculateBones_Invalidate();
 	//he may lean on a wall when he is killed, only going deeper stops the motion
 	collide_animation( 0.f, *KA );
+	push_out( );
 	start_depth = _min( depth, max_start_depth );
+	select_motion( *KA );
+	time_to_end = B.timeTotal - (SAMPLE_SPF+EPS) - B.timeCurrent;
+	time_to_end/=B.speed;
 	collide_not_move( *KA );
 	if(flags.test(fl_switch_dm_toragdoll))
 	{
 		interactive_motion_diagnostic("stoped immediately");
+		leave_walls		( );
 		switch_to_free	( );
 		flags.set(fl_not_played,TRUE);
 		return;
@@ -402,14 +430,12 @@ float imotion_position::collide_animation	( float dt, IKinematicsAnimated& k )
 #ifdef	DEBUG
 	collide_anim_dbg_draw ( shell, dt );
 #endif
-	shell->ToAnimBonesPositions( shell_motion_has_history ? mh_not_clear : mh_unspecified );
-	depth = 0;
 	PROBE_floor = PROBE_wall = 0; // PROBE
 #ifdef DEBUG
 	if( dbg_imotion_collide_debug )
 		DBG_OpenCashedDraw();
 #endif
-	shell->CollideAll( );
+	collide_bones( );
 	if( blend ) Msg("PROBE_STEP %s t %.3f floor %.3f wall %.3f height %.2f with %s", *static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() )->cName(), blend->timeCurrent/blend->speed, PROBE_floor, PROBE_wall, PROBE_pos.y - shell->mXFORM.c.y, PROBE_obj ? *PROBE_obj->cName() : "static"); // PROBE
 #ifdef DEBUG
 	if( dbg_imotion_collide_debug )
@@ -420,6 +446,51 @@ float imotion_position::collide_animation	( float dt, IKinematicsAnimated& k )
 		interactive_motion_diagnostic( make_string( " collide_animation: deppth= %f", depth ).c_str() );
 #endif
 	return dt;
+}
+
+void imotion_position::collide_bones( )
+{
+	shell->ToAnimBonesPositions( shell_motion_has_history ? mh_not_clear : mh_unspecified );
+	depth = 0;
+	wall_depth = 0;
+	weapon_depth = 0;
+	++PROBE_collides; // PROBE
+	shell->CollideAll( );
+}
+
+//moves him out of the wall or the crate he stands in
+void imotion_position::push_out( )
+{
+	CPhysicsShellHolder *obj= static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() );
+	VERIFY( obj );
+	const Fvector	start = obj->XFORM().c;
+	for( u32 i = 0; i < push_out_steps && wall_depth > depth_resolve; ++i )
+	{
+		obj->XFORM().c.add( wall_shift );
+		if( obj->XFORM().c.distance_to( start ) > max_start_depth )
+			break;
+		shell->mXFORM.c.set( obj->XFORM().c );
+		collide_bones( );
+	}
+	if( wall_depth <= depth_resolve )
+		return;
+	//there is no better place so near
+	obj->XFORM().c.set( start );
+	shell->mXFORM.c.set( start );
+	collide_bones( );
+}
+
+//the last pose before the ragdoll : what begins in a wall hangs there
+void imotion_position::leave_walls( )
+{
+	CPhysicsShellHolder *obj= static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() );
+	VERIFY( obj );
+	const float PROBE_depth = depth; const Fvector PROBE_from = obj->XFORM().c; // PROBE
+	collide_bones( );
+	push_out( );
+	if( weapon_depth > depth_resolve )
+		obj->character_physics_support()->weapon_geoms_clear( );
+	Msg("PROBE_DEATH %s rag: looked at depth %.3f, moved out by %.3f m, left in a wall %.3f, gun %.3f", *obj->cName(), PROBE_depth, PROBE_from.distance_to( obj->XFORM().c ), wall_depth, weapon_depth); // PROBE
 }
 
 static u32	blends_num( IKinematicsAnimated& KA )
@@ -488,6 +559,131 @@ static void restore_blends( buffer_vector<sblend_save>& buffer )
 	buffer.clear();
 }
 
+//the same blends play another motion, nobody has seen the first one yet
+static void set_blends_motion( const MotionID& m, PlayCallback cb, IKinematicsAnimated& KA )
+{
+	struct smbl: public IterateBlendsCallback, private boost::noncopyable
+	{
+		const MotionID			motion;
+		const PlayCallback		cb;
+		IKinematicsAnimated		&KA;
+		smbl( const MotionID& m, PlayCallback _cb, IKinematicsAnimated& _KA ): motion( m ), cb( _cb ), KA( _KA ){}
+		virtual	void	operator () ( CBlend &B ) 
+		{
+			if( cb != B.Callback )
+				return;
+			CMotionDef& def = *KA.LL_GetMotionDef( motion );
+			B.motionID		= motion;
+			B.timeTotal		= KA.LL_GetRootMotion( motion )->GetLength();
+			B.speed			= def.Speed();
+			B.blendAccrue	= def.Accrue();
+			B.stop_at_end	= def.StopAtEnd();
+		}
+	} cbl( m, cb, KA );
+	KA.LL_IterateBlends( cbl );
+}
+
+//the pose after dt : unlike LL_UpdateTracks it calls nobody at the end of a motion and destroys nothing
+static void update_blends( float dt, IKinematicsAnimated& KA )
+{
+	struct upbl: public IterateBlendsCallback, private boost::noncopyable
+	{
+		const float	dt;
+		upbl( float _dt ): dt( _dt ){}
+		virtual	void	operator () ( CBlend &B ) 
+		{
+			B.update( dt, 0 );
+		}
+	} cbl( dt );
+	KA.LL_IterateBlends( cbl );
+}
+
+//he is not pushed along his way but put somewhere else, the side of a wall he came from is not known any more
+static void clear_pushing( CPhysicsShell& shell )
+{
+	for( u16 i = 0; i < shell.get_ElementsNumber( ); ++i )
+	{
+		CPhysicsElement& e = *shell.get_ElementByStoreOrder( i );
+		for( u16 j = 0; j < e.numberOfGeoms( ); ++j )
+		{
+			dxGeomUserData* ud = dGeomGetUserData( e.geometry( j )->geom( ) );
+			ud->pushing_neg		= false;
+			ud->pushing_b_neg	= false;
+		}
+	}
+}
+
+//how many of the moments pass before he goes into a wall
+u32 imotion_position::calc_free_moments( const MotionID& m, IKinematicsAnimated& KA )
+{
+	u32	sv_blends_num = blends_num( KA );
+	buffer_vector<sblend_save> saved_blends( _alloca( sv_blends_num*sizeof( sblend_save ) ), sv_blends_num );
+	save_blends( saved_blends, KA );
+	set_blends_motion( m, anim_callback, KA );
+
+	const float dt = KA.get_animation_length( m )/choice_moments;
+	u32 i = 0;
+	for( ; i < choice_moments; ++i )
+	{
+		update_blends( dt, KA );
+		force_calculate_bones( KA );
+		clear_pushing( *shell );
+		collide_bones( );
+		if( depth > start_depth + depth_resolve )
+			break;
+	}
+	clear_pushing( *shell );
+	restore_blends( saved_blends );
+	return i;
+}
+
+//plays the first motion that has room, or the one that goes on for the longest time
+void imotion_position::select_motion( IKinematicsAnimated& KA )
+{
+	CTimer PROBE_timer; PROBE_timer.Start(); PROBE_collides = 0; // PROBE
+	//the feet are not put on the ground while he only tries, but the root goes with the motion
+	const UpdateCallback	visual_callback	= saved_visual_callback;
+	const Fmatrix			root			= shell->PKinematics()->LL_GetTransform( 0 );
+	saved_visual_callback	= 0;
+	disable_update( false );
+
+	const u32			count = others ? others->count() : 0;
+	const u32			first = count ? ::Random.randI( count ) : 0;
+	xr_vector<MotionID>	tried;
+	MotionID			best = blend->motionID;
+	float				best_time = 0.f;
+	for( u32 i = 0; i <= count; ++i )
+	{
+		const MotionID m = i ? others->motion( ( first + i ) % count ) : blend->motionID;
+		if( std::find( tried.begin(), tried.end(), m ) != tried.end() )
+			continue;
+		tried.push_back( m );
+
+		const u32	moments	= calc_free_moments( m, KA );
+		const float	time	= moments*KA.get_animation_length( m );
+		if( time > best_time )
+		{
+			best		= m;
+			best_time	= time;
+		}
+		if( moments == choice_moments )
+		{
+			best		= m;
+			break;
+		}
+	}
+	set_blends_motion( best, anim_callback, KA );
+	if( best_time == 0.f )
+		flags.set( fl_switch_dm_toragdoll, TRUE );
+
+	saved_visual_callback	= visual_callback;
+	disable_update( true );
+	shell->PKinematics()->LL_GetTransform( 0 ).set( root );
+	force_calculate_bones( KA );
+	{ LPCSTR PROBE_name = "-"; accel_map* PROBE_map = const_cast<shared_motions&>( KA.LL_MotionsSlot( best.slot ) ).cycle(); for( accel_map::iterator I = PROBE_map->begin(); I != PROBE_map->end(); ++I ) if( I->second == best.idx ) PROBE_name = *I->first; // PROBE
+	Msg("PROBE_DEATH %s choice: %s, %.2f of %.2f s free, tried %d of %d motions, %d collisions, %.2f ms", *static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() )->cName(), PROBE_name, best_time/choice_moments, KA.get_animation_length( best ), (int)tried.size(), count, PROBE_collides, PROBE_timer.GetElapsed_sec()*1000.f); } // PROBE
+}
+
 void  imotion_position::collide_not_move( IKinematicsAnimated& KA )
 {
 		u32	sv_blends_num = blends_num( KA );
@@ -530,7 +726,7 @@ float imotion_position::move( float dt, IKinematicsAnimated& KA )
 			time_to_end -= ad;
 			force_calculate_bones( KA );
 			//advance_time += advance_animation( -( end_delta ), KA );//+ ad
-			shell->ToAnimBonesPositions( shell_motion_has_history ? mh_not_clear : mh_unspecified );
+			leave_walls( );
 			shell_motion_has_history = true;
 
 #ifdef DEBUG
