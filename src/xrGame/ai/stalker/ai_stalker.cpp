@@ -626,6 +626,10 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float novice_rank_cover = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "cover_novice_k", 1.f);
 	static float expirienced_rank_cover = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "cover_experienced_k", 1.f);
 
+	static float novice_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_novice_k", 0.f);
+	static float expirienced_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_experienced_k", 0.f);
+	static LPCSTR fearless_communities = READ_IF_EXISTS(pSettings, r_string, "ranks_properties", "fearless_communities", "");
+
 	// most of the profiles have ranks from 0 to 100, those of Kordon from 0 to 900 as the interface shows them
 	CHARACTER_RANK_VALUE rank = Rank();
 	float rank_k = float(rank) / (rank > 100 ? 900.f : 100.f);
@@ -637,8 +641,17 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankDelay = novice_rank_delay + (expirienced_rank_delay - novice_rank_delay) * rank_k;
 	m_fRankCover = novice_rank_cover + (expirienced_rank_cover - novice_rank_cover) * rank_k;
 
-	if (!fis_zero(SpecificCharacter().panic_threshold()))
+	// two men of one rank are not equally brave
+	CRandom random(s32(u32(ID()) * 73856093));
+	m_fRankPanic = (novice_rank_panic + (expirienced_rank_panic - novice_rank_panic) * rank_k) * random.randF(.7f, 1.3f);
+
+	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
+	if (SpecificCharacter().panic_threshold() >= 0.f) {
 		m_panic_threshold = SpecificCharacter().panic_threshold();
+		m_fRankPanic = 0.f;
+	}
+	if ((story_id() != INVALID_STORY_ID) || strstr(fearless_communities, *CharacterInfo().Community().id()))
+		m_fRankPanic = 0.f;
 
 	sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
 

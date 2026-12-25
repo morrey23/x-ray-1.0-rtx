@@ -23,7 +23,7 @@ SSpecificCharacterData::SSpecificCharacterData()
 
 	m_bNoRandom				= false;
 	m_bDefaultForCommunity	= false;
-	m_fPanic_threshold		= 0.0f;
+	m_fPanic_threshold		= -1.f;
 	m_fHitProbabilityFactor	= 1.f;
 	m_crouch_type			= 0;
 }
@@ -119,7 +119,7 @@ void CSpecificCharacter::load_shared	(LPCSTR)
 	data()->m_sBioText		= CStringTable().translate(pXML->Read("bio", 0, ""));
 
 
-	data()->m_fPanic_threshold		= pXML->ReadFlt("panic_threshold",0,0.f);
+	data()->m_fPanic_threshold		= pXML->ReadFlt("panic_threshold",0,-1.f);	// a negative one is not set
 	data()->m_fHitProbabilityFactor	= pXML->ReadFlt("hit_probability_factor",0,1.f);
 	data()->m_crouch_type			= pXML->ReadInt("crouch_type",0,0);
 

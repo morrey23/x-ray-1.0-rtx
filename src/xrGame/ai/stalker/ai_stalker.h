@@ -132,6 +132,7 @@ private:
 	float							m_fRankSpeed;		// of his legs in a fight
 	float							m_fRankDelay;		// between his bursts, and while he hides
 	float							m_fRankCover;		// the part of a fight when he thinks of a cover
+	float							m_fRankPanic;		// how easily he loses his head, 0 - never
 
 	// best item/ammo selection members
 public:
@@ -274,6 +275,8 @@ public:
 	bool						remember_ammo();
 	bool						ready_to_kill();
 	bool						ready_to_detour();
+	bool						panic();
+	bool						retreating() const;
 	void						update_best_item_info();
 	void						update_best_item_info_impl();
 	virtual float						GetWeaponAccuracy() const;
@@ -298,6 +301,7 @@ private:
 	collide::rq_results	rq_storage;
 
 private:
+	float						fear_value() const;
 	void						can_kill_entity(const Fvector &position, const Fvector &direction, float distance, collide::rq_results& rq_storage);
 	void						can_kill_entity_from(const Fvector &position, Fvector direction, float distance);
 	void						update_can_kill_info();
@@ -647,6 +651,7 @@ private:
 
 public:
 	const CCoverPoint			*find_best_cover(const Fvector &position_to_cover_from);
+	const CCoverPoint			*find_retreat_cover(const Fvector &position_to_retreat_from);
 
 private:
 	bool						can_use_smart_covers() const;
@@ -790,6 +795,7 @@ public:
 	IC		float						rank_speed() const;
 	IC		float						rank_delay() const;
 	IC		float						rank_cover() const;
+	IC		float						rank_panic() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

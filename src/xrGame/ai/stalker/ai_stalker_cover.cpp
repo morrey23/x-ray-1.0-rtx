@@ -18,10 +18,16 @@
 #include "../../level_graph.h"
 #include "../../stalker_movement_manager.h"
 #include "../../memory_manager.h"
+#include "../../visual_memory_manager.h"
+#include "../../hit_memory_manager.h"
 #include "../../enemy_manager.h"
 #include "../../weapon.h"
 #include "../../ai_debug.h"
 #include "../../agent_member_manager.h"
+#include "../../stalker_planner.h"
+#include "../../stalker_decision_space.h"
+#include "../../script_game_object.h"
+#include "../ai_monsters_misc.h"
 
 extern const float MIN_SUITABLE_ENEMY_DISTANCE = 3.f;
 
@@ -142,6 +148,115 @@ static xr_vector<Fvector> get_enemy_positions		(const CAI_Stalker &stalker)
 		if (mem_object.m_object)
 			result.push_back			(mem_object.m_object_params.m_position);
 	}
+	return								(result);
+}
+
+// those of his squad who hold their ground
+static xr_vector<const CAI_Stalker*> get_comrades	(const CAI_Stalker &stalker)
+{
+	xr_vector<const CAI_Stalker*>		result;
+	for (const CMemberOrder *order : stalker.agent_manager().member().members()) {
+		const CAI_Stalker				&member = order->object();
+		if ((&member != &stalker) && member.g_Alive() && !member.wounded() && !member.retreating())
+			result.push_back			(&member);
+	}
+	return								(result);
+}
+
+// what is left of the whole : 1 at zero, 0 at the maximum and farther
+static float fade									(float value, float max_value)
+{
+	return								(_max(1.f - value/max_value,0.f));
+}
+
+// comrades who fall near him, fresh wounds and too many enemies frighten him, comrades who hold their ground calm him down
+float CAI_Stalker::fear_value						() const
+{
+	static const float					death_value = 2.f, death_radius = 30.f, death_time = 15.f;	// seconds
+	static const float					wound_value = 2.f, wound_health = .5f, wound_time = 8.f;
+	static const float					enemy_radius = 50.f, comrade_radius = 30.f;
+	static const float					comrade_value = .35f;
+
+	const CEntityAlive					*enemy = memory().enemy().selected();
+	if (!enemy || !enemy->human_being())
+		return							(0.f);
+
+	float								result = 0.f;
+
+	for (const MemorySpace::CVisibleObject &object : memory().visual().objects()) {
+		const CAI_Stalker				*corpse = smart_cast<const CAI_Stalker*>(object.m_object);
+		if (!corpse || corpse->g_Alive() || !object.m_squad_mask.test(memory().visual().mask()) || is_relation_enemy(corpse))
+			continue;
+
+		// the time of the game is saved, a corpse of yesterday is not fresh after a load
+		float const						time = float(s64(Level().GetGameTime() - corpse->GetGameDeathTime()))/(1000.f*Level().GetGameTimeFactor());
+		result							+= death_value*fade(Position().distance_to(corpse->Position()),death_radius)*fade(time,death_time);
+	}
+
+	u32 const							last_hit_time = memory().hit().last_hit_time();
+	if (last_hit_time)
+		result							+= wound_value*fade(GetfHealth(),wound_health)*fade(float(Device.dwTimeGlobal - last_hit_time)/1000.f,wound_time);
+
+	float								enemy_count = 0.f, comrade_count = 0.f;	// the farther, the less he counts
+	for (const Fvector &position : get_enemy_positions(*this))
+		enemy_count						+= fade(Position().distance_to(position),enemy_radius);
+	for (const CAI_Stalker *comrade : get_comrades(*this))
+		comrade_count					+= fade(Position().distance_to(comrade->Position()),comrade_radius);
+	result								+= _max(enemy_count/(1.f + comrade_count) - 1.f,0.f);
+
+	return								(result/(1.f + comrade_value*comrade_count));
+}
+
+bool CAI_Stalker::panic								()
+{
+	// the one who runs already comes to himself only when a third of the fear is left
+	static const float					stop_value = .3f;
+
+	if (!fis_zero(rank_panic()) && (fear_value()*rank_panic() >= (retreating() ? stop_value : 1.f)))
+		return							(true);
+
+	return								(!!dwfChooseAction(2000,panic_threshold(),0.f,0.f,0.f,g_Team(),g_Squad(),g_Group(),0,1,2,3,4,this,300.f));
+}
+
+bool CAI_Stalker::retreating						() const
+{
+	if (!brain().initialized() || (brain().current_action_id() != StalkerDecisionSpace::eWorldOperatorCombatPlanner))
+		return							(false);
+
+	typedef CActionPlannerActionScript<CAI_Stalker>	planner_type;
+	planner_type						*planner = smart_cast<planner_type*>(&brain().current_action());
+	VERIFY								(planner);
+	return								(planner->initialized() && (planner->current_action_id() == StalkerDecisionSpace::eWorldOperatorRetreatFromEnemy));
+}
+
+const CCoverPoint *CAI_Stalker::find_retreat_cover	(const Fvector &position_to_retreat_from)
+{
+	static const float					comrade_radius = 40.f;
+	static const float					min_gain = 5.f;			// it makes no sense to run for less
+
+	auto								find_cover = [&](const Fvector &position, float radius) {
+		m_ce_far->setup					(position_to_retreat_from,0.f,300.f);
+		return							(ai().cover_manager().best_cover(position,radius,*m_ce_far,CStalkerMovementRestrictor(this,true)));
+	};
+
+	// he runs behind the nearest comrade who is farther from the enemy, but not on the other side of him
+	const CAI_Stalker					*nearest = 0;
+	float								nearest_distance = comrade_radius;
+	for (const CAI_Stalker *comrade : get_comrades(*this)) {
+		float const						distance = comrade->Position().distance_to(Position());
+		float const						enemy_distance = comrade->Position().distance_to(position_to_retreat_from);
+		if ((distance >= nearest_distance) || (distance >= enemy_distance) || (enemy_distance < Position().distance_to(position_to_retreat_from) + min_gain))
+			continue;
+
+		nearest							= comrade;
+		nearest_distance				= distance;
+	}
+
+	const CCoverPoint					*result = nearest ? find_cover(nearest->Position(),10.f) : 0;
+	if (!result)
+		result							= find_cover(Position(),30.f);
+	if (!result)
+		result							= find_cover(Position(),50.f);
 	return								(result);
 }
 
@@ -301,6 +416,16 @@ float CAI_Stalker::best_cover_value					(const Fvector &position_to_cover_from)
 	m_ce_best->initialize				(Position(),true);
 	m_ce_best->evaluate					(m_best_cover,CStalkerMovementRestrictor(this,true).weight(m_best_cover));
 	return								(m_ce_best->best_value());
+}
+
+// he forgets the cover, otherwise the evaluator takes the last one again even if it is far
+void CAI_Stalker::best_cover_invalidate				()
+{
+	m_best_cover						= 0;
+	m_best_cover_actual					= false;
+	m_ce_best->setup					(Position(),0.f,0.f);
+	m_ce_best->initialize				(Position(),true);
+	m_ce_best->invalidate				();
 }
 
 void CAI_Stalker::best_cover_can_try_advance		()
