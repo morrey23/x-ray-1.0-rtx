@@ -21,6 +21,11 @@ IC	bool CSightManager::turning_in_place			() const
 	return				(m_turning_in_place);
 }
 
+IC	void CSightManager::turning_in_place			(bool value)
+{
+	m_turning_in_place	= value;
+}
+
 IC	bool CSightManager::enabled						() const
 {
 	return				(m_enabled);

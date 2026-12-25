@@ -334,7 +334,7 @@ protected:
 
 private:
 	enum EState {
-		eStateEnter,			// comes to the wall and turns his back to it
+		eStateEnter,			// comes to the wall and turns as the pose needs
 		eStateIdle,
 		eStateLookout,
 		eStateIdle2Fire,
@@ -366,6 +366,7 @@ private:
 
 			void		update_state					();
 			void		assign_bone_callbacks			();
+			MotionID	motion							(LPCSTR action) const;	// of the pose, it may have none
 };
 
 #include "stalker_combat_actions_inline.h"
