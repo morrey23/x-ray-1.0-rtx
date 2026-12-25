@@ -588,15 +588,16 @@ void CController::tube_fire()
 
 bool CController::can_tube_fire()
 {
+	// only the actor feels it, and hears it wherever he is
+	if (EnemyMan.get_enemy() != Actor()) return false;
+
 	if (m_tube_at_once) {
-		if (EnemyMan.get_enemy() && 
-			EnemyMan.see_enemy_now() && 
+		if (EnemyMan.see_enemy_now() && 
 			m_psy_hit->check_start_conditions()) return true;
 
 		return false;
 	}
 
-	if (!EnemyMan.get_enemy()) return false;
 	if (m_time_last_tube + MIN_DELAY > time()) return false;
 	if (EnemyMan.see_enemy_duration() < SEE_ENEMY_DURATION) return false;
 	if (!m_psy_hit->check_start_conditions()) return false;
