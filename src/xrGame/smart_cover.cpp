@@ -11,6 +11,8 @@
 #include "../xrEngine/SkeletonMotionDefs.h"
 #include "../Include/xrRender/Kinematics.h"
 #include "../Include/xrRender/KinematicsAnimated.h"
+#include "GamePersistent.h"
+#include "../xrEngine/Environment.h"
 
 using namespace smart_cover;
 
@@ -25,6 +27,7 @@ static const float	s_enemy_wall_distance	= 3.f;		// the enemy may hide too, his 
 static const float	s_eyes_height		= 1.6f;
 static const float	s_chest_height		= 1.2f;
 static const float	s_crouch_height		= .9f;		// the barrel of the one who crouches
+static const float	s_leaves_distance	= 1.f;		// from the leaves to the one who sits behind them
 static const Fvector	s_down			= Fvector().set(0.f, -1.f, 0.f);
 
 //////////////////////////////////////////////////////////////////////////
@@ -409,6 +412,51 @@ bool smart_cover::can_fire_crouched(Fvector const& position, Fvector const& enem
 	return				solid_picker(object).free(above(position, s_crouch_height), above(enemy_position, s_chest_height), s_enemy_wall_distance);
 }
 
+static BOOL leaves_callback(collide::rq_result& result, LPVOID params)
+{
+	SGameMtl const*		material	= get_material(result);
+	if (material->Flags.is(SGameMtl::flPassable))
+		*(float*)params				*= material->fVisTransparencyFactor;
+	return				!fis_zero(*(float*)params);
+}
+
+float smart_cover::leaves_factor(Fvector const& position, Fvector const& enemy_position)
+{
+	static const float	s_look_distance = 4.f;		// leaves near the enemy hide him, not the one who looks
+
+	Fvector const		eyes		= above(position, s_crouch_height);
+	Fvector				direction	= Fvector().sub(above(enemy_position, s_eyes_height), eyes);
+	float const			distance	= direction.magnitude();
+	if (distance < s_look_distance)
+		return			1.f;
+
+	float				result		= 1.f;
+	collide::rq_results	storage;
+	// the eyes of people count one side of a leaf too
+	Level().ObjectSpace.RayQuery(storage, collide::ray_defs(eyes, direction.div(distance), s_look_distance, CDB::OPT_CULL, collide::rqtStatic), leaves_callback, &result, NULL, NULL);
+	return				result;
+}
+
+float smart_cover::luminocity(Fvector const& position, CObject* object)
+{
+	static const float	s_sky_distance = 50.f, s_sun_distance = 200.f;
+	static const Fvector	s_sky[]	= { { 0.f, 1.f, 0.f }, { .7f, .7f, 0.f }, { -.7f, .7f, 0.f }, { 0.f, .7f, .7f }, { 0.f, .7f, -.7f } };
+
+	CEnvDescriptor const&	environment	= *GamePersistent().Environment().CurrentEnv;
+	Fvector const		eyes		= above(position, s_crouch_height);
+	auto				open		= [&](Fvector const& direction, float distance) { return !Level().ObjectSpace.RayTest(eyes, direction, distance, collide::rqtStatic, NULL, object); };
+
+	float				sky			= 0.f;
+	for (Fvector const& direction : s_sky)
+		if (open(direction, s_sky_distance))
+			sky			+= 1.f/float(sizeof(s_sky)/sizeof(s_sky[0]));
+
+	Fvector				light		= Fvector(environment.ambient).mad(Fvector().set(environment.hemi_color.x, environment.hemi_color.y, environment.hemi_color.z), sky);
+	if (open(Fvector(environment.sun_dir).invert().normalize_safe(), s_sun_distance))
+		light.add		(environment.sun_color);
+	return				clampr(_max(light.x, _max(light.y, light.z)), 0.f, 1.f);
+}
+
 float smart_cover::open_part(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object)
 {
 	static const int	s_count		= 4;
@@ -459,6 +507,34 @@ void smart_cover::object_covers(Fvector const& position, float radius, Fvector c
 			if (std::find(result.begin(), result.end(), cover) == result.end())
 				result.push_back(cover);
 		}
+	}
+}
+
+void smart_cover::leaves_covers(Fvector const& position, float radius, Fvector const& enemy_position, xr_vector<CCoverPoint const*>& result)
+{
+	static const float	s_max_height_difference = 1.7f;
+
+	CLevelGraph const&	graph		= ai().level_graph();
+	for (Fvector const& leaves : ai().cover_manager().leaves()) {
+		if (leaves.distance_to_sqr(position) > _sqr(radius))
+			continue;
+
+		Fvector			away		= Fvector().sub(leaves, enemy_position);
+		away.y			= 0.f;
+		if (away.magnitude() < EPS_L)
+			continue;
+
+		Fvector const	behind		= Fvector().mad(leaves, away.normalize(), s_leaves_distance);
+		if (!graph.valid_vertex_position(behind))
+			continue;
+
+		u32 const		vertex		= graph.vertex_id(behind);
+		if (!graph.valid_vertex_id(vertex) || (_abs(graph.vertex_position(vertex).y - leaves.y) > s_max_height_difference))
+			continue;
+
+		CCoverPoint const*	cover	= ai().cover_manager().cover_point(vertex);
+		if (std::find(result.begin(), result.end(), cover) == result.end())
+			result.push_back(cover);
 	}
 }
 
