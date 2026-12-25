@@ -1,7 +1,7 @@
 #!/bin/bash
 # cover.sh [save|new] : a separate copy of the game for the cover probe, port 3739. It never touches the copy on 3738 nor the player's game:
 # it refuses to start while any other game runs, and its guard closes it when another one appears or the card gets hot.
-cd "$(dirname "$0")/../../../game"; export MCP_PORT=3739; SAVE=${1:-new}
+HERE=$(cd "$(dirname "$0")" && pwd -W); cd "$(dirname "$0")/../../../game"; export MCP_PORT=3739; SAVE=${1:-new}
 running() { tasklist 2>/dev/null | grep -ci xrEngine; }
 if node mcp.js statistic >/dev/null 2>&1; then node mcp.js console quit >/dev/null 2>&1; for i in $(seq 1 20); do [ "$(running)" = 0 ] && break; sleep 0.5; done; fi
 [ "$(running)" = 0 ] || { echo "another game runs, not started"; exit 1; }
@@ -15,10 +15,7 @@ E=${FROM:-../engine_covers};	# FROM=../engine : the common tree
 [ -f $E/binaries/Release/xrEngine.exe ] && cp $E/binaries/Release/xrEngine.exe bin_cover/	# and the engine itself
 # the configs and scripts of the branch lie in the common gamedata only while the probe copy starts : the player's game has an older library
 B=_cover_/common; [ -d $B ] && [ "$SAVE" != back ] && { echo "the common files were not given back, look into $B"; exit 1; }
-give() { mkdir -p $B/old; (cd $E/gamedata && find config scripts -type f) | while read -r x; do
-  cmp -s "$E/gamedata/$x" "gamedata/$x" && continue
-  if [ -f "gamedata/$x" ]; then mkdir -p "$B/old/$(dirname "$x")"; cp -p "gamedata/$x" "$B/old/$x"; else echo "$x" >> $B/new; mkdir -p "gamedata/$(dirname "$x")"; fi
-  cp "$E/gamedata/$x" "gamedata/$x"; done; }
+give() { mkdir -p $B/old; node "$HERE/give.js" "$E/gamedata" gamedata $B; }
 take_back() { [ -d $B ] || return; [ -f $B/new ] && while read -r x; do rm -f "gamedata/$x"; done < $B/new; cp -rp $B/old/. gamedata/ && rm -rf $B; }
 [ "$SAVE" = back ] && { take_back; exit 0; }
 [ "$KEEP" ] || trap take_back EXIT; give	# KEEP=1 : till bash cover.sh back, a change of the level reads the scripts again
