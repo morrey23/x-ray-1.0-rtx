@@ -39,7 +39,11 @@ IC	u32	CSpaceRestrictionBridge::accessible_nearest	(const T &restriction, const 
 			selected				= *I;
 		}
 	}
-	VERIFY2							(ai().level_graph().valid_vertex_id(selected),*name());
+	// the border is out of the graph, there is nowhere to go from the place
+	if (!ai().level_graph().valid_vertex_id(selected)) {
+		result						= position;
+		return						(ai().level_graph().vertex(selected,position));
+	}
 
 	{
 		min_dist_sqr = flt_max;
@@ -63,7 +67,8 @@ IC	u32	CSpaceRestrictionBridge::accessible_nearest	(const T &restriction, const 
 				new_selected = current;
 			}
 		}
-		selected	= new_selected;
+		if (ai().level_graph().valid_vertex_id(new_selected))
+			selected	= new_selected;
 	}
 	VERIFY	(ai().level_graph().valid_vertex_id(selected));
 
