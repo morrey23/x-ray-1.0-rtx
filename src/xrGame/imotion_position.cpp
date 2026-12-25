@@ -727,7 +727,12 @@ void	imotion_position::rootbone_callback	( CBoneInstance *BI )
 	}
 	if( key )
 	{
-		key->Q.rotation( Fvector().set( 0, 1, 0 ), im->angle );
+		//the root of our skeleton is the pelvis, it turns itself while he falls : the angle is added to that
+		Fmatrix turn, own;
+		turn.rotation( Fquaternion().rotation( Fvector().set( 0, 1, 0 ), im->angle ) );
+		own.rotation( key->Q );
+		key->Q.set( own.mulA_43( turn ) );
+		turn.transform_dir( key->T );
 	}
 	KA->LL_BoneMatrixBuild( *BI, &Fidentity, keys );
 
