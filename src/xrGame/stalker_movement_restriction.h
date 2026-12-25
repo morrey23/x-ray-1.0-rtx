@@ -9,6 +9,7 @@
 #pragma once
 
 #include "ai/stalker/ai_stalker_impl.h"
+#include "cover_point.h"
 #include "agent_manager.h"
 #include "agent_location_manager.h"
 #include "cover_point.h"

@@ -454,6 +454,8 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 	Fvector velocity;
 	Fvector death_position;
 
+	// he has no character while he jumps, and the motions of death begin on the floor
+	bool const in_jump = !m_PhysicMovementControl->CharacterExist( );
 	CreateShell( H.who, death_position, velocity );
 	//ActivateShell( H.who );
 
@@ -462,7 +464,7 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 	MotionID m = m_death_anims.motion( m_EntityAlife, H, hit_angle );
 
 	CAI_Stalker* const	holder = m_EntityAlife.cast_stalker();
-	if (holder && (holder->wounded()/* || holder->movement().current_params().cover())*/ ))
+	if (holder && (holder->wounded() || in_jump/* || holder->movement().current_params().cover())*/ ))
 		m		= MotionID();
 	Msg("PROBE_DEATH %s kill: wounded %d motion %d hit type %d by %s", *m_EntityAlife.cName(), holder && holder->wounded(), m.valid(), H.type(), H.who ? *H.who->cName() : "-"); // PROBE
 

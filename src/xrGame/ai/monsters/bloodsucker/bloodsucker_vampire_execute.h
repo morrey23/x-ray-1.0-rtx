@@ -27,12 +27,15 @@ public:
 	virtual bool		check_start_conditions			();
 	virtual bool		check_completion				();
 
+	virtual void		remove_links					(CObject *O);
+
 private:
 			void		execute_vampire_prepare			();
 			void		execute_vampire_continue		();
 			void		execute_vampire_hit				();
 
 			void		look_head						();
+			void		release_actor					();
 };
 
 #include "bloodsucker_vampire_execute_inline.h"

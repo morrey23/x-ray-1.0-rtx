@@ -86,10 +86,11 @@ void CStateBloodsuckerVampireExecuteAbstract::critical_finalize()
 {
 	inherited::critical_finalize();
 
-	if (object->CControlledActor::is_controlling())
-		object->CControlledActor::release		();
-	
-	object->start_invisible_predator	();
+	// the animation is looped, nobody else will stop it
+	if (object->com_man().ta_is_active())
+		object->com_man().ta_deactivate			();
+
+	release_actor						();
 }
 
 TEMPLATE_SPECIALIZATION
@@ -104,13 +105,23 @@ bool CStateBloodsuckerVampireExecuteAbstract::check_start_conditions()
 	// проверить направление на врага
 	if (!object->control().direction().is_face_target(enemy, PI_DIV_6)) return false;
 
-	return true;
+	// without the animation he would just hold the actor
+	return (object->control().check_start_conditions(ControlCom::eControlTripleAnimation));
 }
 
 TEMPLATE_SPECIALIZATION
 bool CStateBloodsuckerVampireExecuteAbstract::check_completion()
 {
 	return (m_action == eActionCompleted);
+}
+
+TEMPLATE_SPECIALIZATION
+void CStateBloodsuckerVampireExecuteAbstract::remove_links(CObject *O)
+{
+	inherited::remove_links	(O);
+
+	// a level is being unloaded, the actor is destroyed first
+	if (O == Actor())		release_actor();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -129,6 +140,7 @@ void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_continue()
 {
 	if (object->Position().distance_to(Actor()->Position()) > 2.f) {
 		object->com_man().ta_deactivate();
+		object->DeactivateVampireEffector();
 		m_action = eActionCompleted;
 		return;
 	}
@@ -162,6 +174,15 @@ void CStateBloodsuckerVampireExecuteAbstract::look_head()
 	global_transform.mul_43(object->XFORM(),bone_transform);
 
 	object->CControlledActor::look_point	(global_transform.c);
+}
+
+TEMPLATE_SPECIALIZATION
+void CStateBloodsuckerVampireExecuteAbstract::release_actor()
+{
+	if (!object->CControlledActor::is_controlling()) return;
+
+	object->DeactivateVampireEffector	();
+	object->CControlledActor::release	();
 }
 
 #undef TEMPLATE_SPECIALIZATION

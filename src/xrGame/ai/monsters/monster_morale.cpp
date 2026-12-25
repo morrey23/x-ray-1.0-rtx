@@ -31,6 +31,11 @@ void CMonsterMorale::on_attack_success()
 	change(m_attack_success_quant);
 }
 
+void CMonsterMorale::on_leader_die()
+{
+	m_morale	= _min(m_morale, m_despondent_threshold/2);
+}
+
 void CMonsterMorale::update_schedule(u32 dt)
 {
 	float cur_v = 1.f;

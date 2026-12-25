@@ -17,6 +17,7 @@
 #include "../../stalker_movement_restriction.h"
 #include "../../level_graph.h"
 #include "../../stalker_movement_manager.h"
+#include "../../detail_path_manager.h"
 #include "../../memory_manager.h"
 #include "../../visual_memory_manager.h"
 #include "../../hit_memory_manager.h"
@@ -363,7 +364,15 @@ bool CAI_Stalker::retreating						() const
 	typedef CActionPlannerActionScript<CAI_Stalker>	planner_type;
 	planner_type						*planner = smart_cast<planner_type*>(&brain().current_action());
 	VERIFY								(planner);
-	return								(planner->initialized() && (planner->current_action_id() == StalkerDecisionSpace::eWorldOperatorRetreatFromEnemy));
+	if (!planner->initialized())
+		return							(false);
+
+	// a jump on the way does not calm him down
+	u32 const							action_id = planner->current_action_id();
+	return								(
+		(action_id == StalkerDecisionSpace::eWorldOperatorRetreatFromEnemy) ||
+		((action_id == StalkerDecisionSpace::eWorldOperatorJumpOver) && (movement().target_mental_state() == eMentalStatePanic))
+	);
 }
 
 // any man of theirs will do, not only the one whom he fights with
@@ -761,26 +770,81 @@ const smart_cover::loophole *CAI_Stalker::best_loophole	(const CCoverPoint &cove
 	return								(m_best_loophole.m_description ? &m_best_loophole : 0);
 }
 
-bool CAI_Stalker::find_hurdle						(smart_cover::hurdle &result) const
+// the paths go round everything that is higher than a step, a jump may be shorter
+bool CAI_Stalker::find_hurdle						()
 {
-	if (!can_use_smart_covers() || (movement().movement_type() != eMovementTypeRun) || (movement().body_state() != eBodyStateStand))
+	static const u32					jump_interval = 5000;
+	static const float					max_way = 12.f, way_step = 1.5f;	// he looks so far along his path
+	static const float					movable_way = 4.5f;		// things that can be moved lie on the path itself
+	static const float					min_gain = .5f;			// metres of the way
+
+	if (critically_wounded() || (movement().target_movement_type() != eMovementTypeRun) || (movement().target_body_state() != eBodyStateStand))
 		return							(false);
 
-	// the one who goes round the enemy jumps over the wall that has covered him, the others only over what is on their way
-	Fvector								target;
-	u32 const							dest_vertex_id = movement().level_dest_vertex_id();
-	if (agent_manager().member().member(this).detour())
-		target							= memory().memory(memory().enemy().selected()).m_object_params.m_position;
-	else if (!movement().path_completed() && ai().level_graph().valid_vertex_id(dest_vertex_id))
-		target							= ai().level_graph().vertex_position(dest_vertex_id);
-	else
+	if (!movement().actual() || movement().path_completed() || movement().path().empty())
 		return							(false);
 
-	{ extern int PROBE_hurdle; extern float PROBE_value; smart_cover::hurdle h; bool r = smart_cover::find_hurdle(Position(),target,const_cast<CAI_Stalker*>(this),h); if (r || PROBE_value < 1.45f) Msg("PROBE_HURDLE %d detour %d result %d stage %d value %.2f body %d",ID(),agent_manager().member().member(this).detour(),r,PROBE_hurdle,PROBE_value,int(movement().body_state())); }
-	return								(
-		smart_cover::find_hurdle(Position(),target,const_cast<CAI_Stalker*>(this),result) &&
-		movement().restrictions().accessible(result.m_finish)
-	);
+	// a novice does not think of it, but fear makes everybody jump
+	if ((Device.dwTimeGlobal < m_last_jump_time + jump_interval) || (!retreating() && !thinks_of_covers()))
+		return							(false);
+
+	CLevelGraph const					&graph = ai().level_graph();
+	auto								straight = [&](u32 vertex_id, const Fvector &start, const Fvector &finish) {
+		return							(graph.valid_vertex_id(graph.check_position_in_direction(vertex_id,start,finish)));
+	};
+
+	float								best_gain = min_gain;
+	bool								result = false;
+	auto								try_point = [&](const Fvector &point, float way) {
+		bool const						around = way - Position().distance_to(point) >= min_gain;
+		if (!around && (way != movable_way))
+			return;
+
+		smart_cover::hurdle				hurdle;
+		if (!smart_cover::find_hurdle(Position(),point,this,hurdle) || (!around && !hurdle.m_movable))
+			return;
+
+		float const						jump_way = Position().distance_to(hurdle.m_start) + hurdle.m_start.distance_to(hurdle.m_finish) + hurdle.m_finish.distance_to(point);
+		float const						gain = around ? way - jump_way : way;
+		if ((gain < best_gain) || !movement().restrictions().accessible(hurdle.m_start) || !movement().restrictions().accessible(hurdle.m_finish))
+			return;
+
+		if (!hurdle.m_start.similar(Position()) && !straight(ai_location().level_vertex_id(),Position(),hurdle.m_start))
+			return;
+
+		if (!straight(graph.vertex_id(hurdle.m_finish),hurdle.m_finish,point))
+			return;
+
+		m_hurdle						= hurdle;
+		best_gain						= gain;
+		result							= true;
+	};
+
+	auto const							&path = movement().path();
+	Fvector								position = Position();
+	float								way = 0.f, next_way = way_step;
+	for (u32 i = movement().detail().curr_travel_point_index() + 1, n = path.size(); (i < n) && (way < max_way); ) {
+		Fvector const					&next = path[i].position;
+		float const						distance = position.distance_to(next);
+		if (way + distance >= next_way) {
+			position.mad				(Fvector().sub(next,position).normalize(),next_way - way);
+			way							= next_way;
+			next_way					+= way_step;
+			try_point					(position,way);
+			continue;
+		}
+
+		position						= next;
+		way								+= distance;
+		if (++i == n)
+			try_point					(position,way);
+	}
+	return								(result);
+}
+
+void CAI_Stalker::on_jump_completed					()
+{
+	m_last_jump_time					= Device.dwTimeGlobal;
 }
 
 float CAI_Stalker::best_cover_value					(const Fvector &position_to_cover_from)

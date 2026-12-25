@@ -274,8 +274,13 @@ void CAI_Bloodsucker::LookDirection(Fvector to_dir, float bone_turn_speed)
 
 void CAI_Bloodsucker::ActivateVampireEffector()
 {
-	Actor()->Cameras().AddCamEffector(xr_new<CVampireCameraEffector>(6.0f, get_head_position(this), get_head_position(Actor())));
+	Actor()->Cameras().AddCamEffector(xr_new<CVampireCameraEffector>(6.0f, get_head_position(Actor()), get_head_position(this)));
 	Actor()->Cameras().AddPPEffector(xr_new<CVampirePPEffector>(pp_vampire_effector, 6.0f));
+}
+
+void CAI_Bloodsucker::DeactivateVampireEffector()
+{
+	Actor()->Cameras().RemoveCamEffector(eCEVampire);
 }
 
 
@@ -433,8 +438,8 @@ bool CAI_Bloodsucker::in_solid_state()
 
 void CAI_Bloodsucker::start_invisible_predator()
 {
-	state_invisible				= true;
 	predator_start				();
+	state_invisible				= true;		// predator_start() makes him seen
 }
 void CAI_Bloodsucker::stop_invisible_predator()
 {
