@@ -53,6 +53,11 @@ const u32	TEMP_DANGER_INTERVAL	= 120000;
 const float	CLOSE_MOVE_DISTANCE		= -10.f;
 const float	RUN_TO_COVER_DISTANCE	= 3.f;		// nearer than that he walks
 
+// the sudden attack
+const float	RUN_TO_ENEMY_DISTANCE	= 15.f;		// nearer than that he walks
+const float	WALK_TO_ENEMY_DISTANCE	= 8.f;		// nearer than that he crouches
+const float	SURE_SHOT_DISTANCE		= 4.f;
+
 const u32	CROUCH_LOOK_OUT_DELTA	= 5000;
 
 using namespace StalkerSpace;
@@ -731,6 +736,10 @@ CStalkerActionDetourEnemy::CStalkerActionDetourEnemy(CAI_Stalker *object, LPCSTR
 void CStalkerActionDetourEnemy::initialize		()
 {
 	inherited::initialize						();
+
+	// an experienced man steals up to the enemy, a novice runs all the way
+	m_movement_type								= ::Random.randF() < object().rank_cover() ? eMovementTypeWalk : eMovementTypeRun;
+
 	object().agent_manager().member().member	(&object()).detour	(true);
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
@@ -757,7 +766,7 @@ void CStalkerActionDetourEnemy::initialize		()
 	object().agent_manager().member().member(m_object).cover(0);
 
 //#ifndef SILENT_COMBAT
-	if (object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
+	if ((m_movement_type == eMovementTypeRun) && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
 		if (object().agent_manager().member().can_cry_info_phrase())
 //			object().sound().play		(eStalkerSoundNeedBackup);
 			object().sound().play		(eStalkerSoundDetour);
@@ -802,8 +811,19 @@ void CStalkerActionDetourEnemy::execute			()
 		else
 			object().movement().set_nearest_accessible_position	();
 
-		if (object().movement().path_completed())
+		if (object().movement().path_completed()) {
 			m_storage->set_property			(eWorldPropertyEnemyDetoured,true);
+			m_storage->set_property			(eWorldPropertyUseSuddenness,m_movement_type == eMovementTypeWalk);
+		}
+	}
+	else {
+		// he stands until the first path is built
+		bool const							near_cover =
+			(object().movement().movement_type() != eMovementTypeStand) &&
+			(object().Position().distance_to(object().movement().desired_position()) < RUN_TO_COVER_DISTANCE);
+		bool const							steal_up = (m_movement_type == eMovementTypeWalk) && near_cover && !enemy_see_me();
+		object().movement().set_body_state		(steal_up ? eBodyStateCrouch : eBodyStateStand);
+		object().movement().set_movement_type	(steal_up ? eMovementTypeWalk : eMovementTypeRun);
 	}
 
 	object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
@@ -1022,6 +1042,10 @@ void CStalkerActionSuddenAttack::initialize					()
 	object().movement().set_detail_path_type	(DetailPathManager::eDetailPathTypeSmooth);
 	object().movement().set_mental_state		(eMentalStateDanger);
 
+	// the one who has gone round the enemy for that has chosen already
+	bool const									steal_up = m_storage->property(eWorldPropertyEnemyDetoured) || (::Random.randF() < object().rank_cover());
+	m_movement_type								= steal_up ? eMovementTypeWalk : eMovementTypeRun;
+
 	if (!object().memory().enemy().selected())
 		return;
 
@@ -1041,7 +1065,8 @@ void CStalkerActionSuddenAttack::execute					()
 
 	inherited::execute		();
 
-	if (object().agent_manager().member().combat_members().size() > 1)
+	// comrades give him away, but not the one who has gone round the enemy : they draw the fire
+	if ((object().agent_manager().member().combat_members().size() > 1) && !m_storage->property(eWorldPropertyEnemyDetoured))
 		m_storage->set_property	(eWorldPropertyUseSuddenness,false);
 
 	if (!object().memory().enemy().selected())
@@ -1064,41 +1089,41 @@ void CStalkerActionSuddenAttack::execute					()
 		object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(mem_object.m_object_params.m_level_vertex_id),mem_object.m_object_params.m_level_vertex_id);
 
 	float								distance = object().Position().distance_to(mem_object.m_object_params.m_position);
-	if (distance >= 15.f) {
+	if (distance >= RUN_TO_ENEMY_DISTANCE) {
 		object().movement().set_body_state				(eBodyStateStand);
 		object().movement().set_movement_type			(eMovementTypeRun);
 	}
 	else {
-		if (distance >= 8.f) {
+		if (distance >= WALK_TO_ENEMY_DISTANCE) {
 			object().movement().set_body_state			(eBodyStateStand);
 			object().movement().set_movement_type		(eMovementTypeWalk);
 		}
 		else {
-			if (distance >= 6.f) {
+			if ((distance >= SURE_SHOT_DISTANCE) || !visible_now) {
 				object().movement().set_body_state		(eBodyStateCrouch);
-				object().movement().set_movement_type	(eMovementTypeRun);
+				object().movement().set_movement_type	(m_movement_type);
 			}
 			else {
-				if ((distance >= 4.f) || !visible_now) {
-					object().movement().set_body_state		(eBodyStateCrouch);
-					object().movement().set_movement_type	(eMovementTypeRun);
-				}
-				else {
-					object().movement().set_body_state		(eBodyStateCrouch);
-					object().movement().set_movement_type	(eMovementTypeStand);
+				object().movement().set_body_state		(eBodyStateCrouch);
+				object().movement().set_movement_type	(eMovementTypeStand);
 
-					fire	();
-				}
+				fire	();
 			}
 		}
 	}
 
-	CVisualMemoryManager	*visual_memory_manager = object().memory().enemy().selected()->visual_memory();
-	VERIFY					(visual_memory_manager);
-	if (!visual_memory_manager->visible_now(&object()))
+	// he has been noticed, an ordinary fight begins anew
+	if (enemy_see_me() || (object().memory().hit().last_hit_time() > start_level_time())) {
+		m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
+		m_storage->set_property	(eWorldPropertyLookedOut,		false);
+		m_storage->set_property	(eWorldPropertyPositionHolded,	false);
+		m_storage->set_property	(eWorldPropertyEnemyDetoured,	false);
 		return;
+	}
 
-	m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
+	// he can come no nearer
+	if (object().movement().path_completed())
+		m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
 }
 
 //////////////////////////////////////////////////////////////////////////

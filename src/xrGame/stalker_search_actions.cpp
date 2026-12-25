@@ -14,6 +14,7 @@
 #include "movement_manager_space.h"
 #include "agent_manager.h"
 #include "agent_member_manager.h"
+#include "member_order.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
 #include "hit_memory_manager.h"
@@ -27,6 +28,10 @@
 #include "ai/stalker/ai_stalker_space.h"
 #include "stalker_decision_space.h"
 #include "memory_space.h"
+
+const float	MIN_AMBUSH_DISTANCE		= 4.f;		// from the place where the enemy has been lost
+const float	MIN_AMBUSH_TIME			= 40000.f;	// of the most experienced
+const float	MAX_AMBUSH_TIME			= 60000.f;
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
@@ -52,7 +57,7 @@ void CStalkerActionReachEnemyLocation::initialize		()
 	object().movement().set_path_type				(MovementManager::ePathTypeLevelPath);
 	object().movement().set_detail_path_type		(DetailPathManager::eDetailPathTypeSmooth);
 	object().movement().set_mental_state			(eMentalStateDanger);
-	object().movement().set_body_state				(eBodyStateStand);
+	object().movement().set_body_state				(object().movement().body_state());	// the one who has stolen up goes on like that
 	object().movement().set_movement_type			(eMovementTypeWalk);
 
 	aim_ready										();
@@ -115,7 +120,9 @@ void CStalkerActionReachEnemyLocation::execute			()
 			m_storage->set_property		(eWorldPropertyEnemyLocationReached, true);
 
 #ifndef SILENT_COMBAT
-			play_start_search_sound		(0,0,10000,10000);
+			// the one who has stolen up keeps silent
+			if (object().movement().body_state() == eBodyStateStand)
+				play_start_search_sound	(0,0,10000,10000);
 #endif // SILENT_COMBAT
 		}
 	}
@@ -173,10 +180,10 @@ void CStalkerActionReachAmbushLocation::execute						()
 		return;
 	}
 
-	object().m_ce_ambush->setup			(mem_object.m_object_params.m_position,mem_object.m_self_params.m_position,10.f);
+	object().m_ce_ambush->setup			(mem_object.m_object_params.m_position,mem_object.m_self_params.m_position,MIN_AMBUSH_DISTANCE);
 	const CCoverPoint					*point = ai().cover_manager().best_cover(mem_object.m_object_params.m_position,10.f,*object().m_ce_ambush,CStalkerMovementRestrictor(m_object,true));
 	if (!point) {
-		object().m_ce_ambush->setup		(mem_object.m_object_params.m_position,mem_object.m_self_params.m_position,10.f);
+		object().m_ce_ambush->setup		(mem_object.m_object_params.m_position,mem_object.m_self_params.m_position,MIN_AMBUSH_DISTANCE);
 		point							= ai().cover_manager().best_cover(mem_object.m_object_params.m_position,30.f,*object().m_ce_ambush,CStalkerMovementRestrictor(m_object,true));
 	}
 
@@ -214,7 +221,7 @@ void CStalkerActionHoldAmbushLocation::initialize					()
 		m_last_hit_time					= hit->m_level_time;
 
 	object().movement().set_body_state	(eBodyStateCrouch);
-	object().sight().setup				(CSightAction(SightManager::eSightTypeCoverLookOver,true));
+	set_inertia_time					(iFloor(object().rank_cover()*::Random.randF(MIN_AMBUSH_TIME,MAX_AMBUSH_TIME)));
 }
 
 void CStalkerActionHoldAmbushLocation::finalize						()
@@ -239,8 +246,22 @@ void CStalkerActionHoldAmbushLocation::execute						()
 		return;
 	}
 
+	// the enemy will come out from where he has been lost, or from where he is heard now
+	object().sight().setup				(
+		CSightAction(
+			SightManager::eSightTypePosition,
+			Fvector(mem_object.m_object_params.m_position).add(Fvector().set(0.f, .5f, 0.f)),
+			true
+		)
+	);
+
 	if (!completed())
 		return;
+
+	// the squad has one memory, the enemy is forgotten when the most experienced of those who fight gives up
+	for (const CMemberOrder *member : object().agent_manager().member().combat_members())
+		if (member->object().rank_cover() > object().rank_cover())
+			return;
 
 	object().memory().enable			(object().memory().enemy().selected(),false);
 }

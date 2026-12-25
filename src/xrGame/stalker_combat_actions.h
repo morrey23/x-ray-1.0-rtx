@@ -176,6 +176,7 @@ public:
 class CStalkerActionDetourEnemy : public CStalkerActionCombatBase {
 private:
 	const CCoverPoint	*m_enemy_cover;
+	MonsterSpace::EMovementType		m_movement_type;	// near a cover
 
 protected:
 	typedef CStalkerActionCombatBase inherited;
@@ -224,6 +225,9 @@ public:
 class CStalkerActionSuddenAttack : public CStalkerActionCombatBase {
 protected:
 	typedef CStalkerActionCombatBase inherited;
+
+private:
+	MonsterSpace::EMovementType		m_movement_type;	// near the enemy
 
 public:
 						CStalkerActionSuddenAttack	(CAI_Stalker *object, LPCSTR action_name = "");
