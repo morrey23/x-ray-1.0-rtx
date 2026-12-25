@@ -173,6 +173,7 @@ void CBaseMonster::reinit()
 	MeleeChecker.init_attack		();
 
 	time_berserk_start				= 0;
+	m_time_last_attack_success		= 0;
 
 	m_prev_sound_type				= MonsterSound::eMonsterSoundIdle;
 
