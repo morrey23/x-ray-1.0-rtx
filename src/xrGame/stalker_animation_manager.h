@@ -234,8 +234,8 @@ public:
 	IC		void					global_callback			(AnimationCallback const &callback);
 	IC		AnimationModifier const	&global_modifier		() const;
 	IC		void					global_modifier			(AnimationModifier const &modifier);
-	IC		bool					global_hand_usage		() const;
 	IC		void					global_hand_usage		(bool value);
+	IC		bool					hand_usage				() const;	// of whatever he plays now, a sign too
 	IC	CStalkerAnimationData const &data_storage			() const;
 
 public:

@@ -352,6 +352,7 @@ protected:
 protected:
 			void		bind_global_selector			(bool hand_usage = false);	// true if the left hand leaves the weapon
 			void		unbind_global_selector			();
+			void		stop_fighting					();		// he stands where he is and forgets what he was doing
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -451,6 +452,39 @@ protected:
 private:
 			MotionID	motion							() const;
 			void		update_animation				(CBlend *blend);
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionFrightened
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionFrightened : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	enum EState {
+		eStateCower,			// bends his knees, one arm over his head, the other before him
+		eStateHold,
+		eStateRise,
+	};
+
+private:
+	EState				m_state;
+	bool				m_squats;			// the most timid, and the one who was low already : both hands on his head
+
+public:
+						CStalkerCombatActionFrightened	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			MotionID	motion							() const;
 };
 
 //////////////////////////////////////////////////////////////////////////

@@ -93,6 +93,13 @@ namespace StalkerSpace {
 		eStalkerSoundMaskDummy						= u32(-1),
 	};
 
+	enum EFright {							// what has frightened him
+		eFrightDeath = u32(0),				// a comrade has been killed beside him
+		eFrightWound,						// badly wounded
+		eFrightBullet,						// a burst has passed near him and he does not know where from
+		eFrightGrenade,
+	};
+
 	enum EMeleeAnimation {
 		eMeleeAnimationBlow	= u32(0),
 		eMeleeAnimationRecover,				// after the blow
