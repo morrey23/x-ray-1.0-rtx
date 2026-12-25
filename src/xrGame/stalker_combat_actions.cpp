@@ -1820,9 +1820,6 @@ void CStalkerCombatActionGlobalAnimation::unbind_global_selector	()
 // CStalkerCombatActionJumpOver
 //////////////////////////////////////////////////////////////////////////
 
-// the times of the animation, see smart_cover::hurdle::motion
-static const float	s_jump_hand_time			= 1.9f;		// his hand is on the wall
-static const float	s_jump_finish_time			= 2.77f;	// his feet are on the floor again
 static const float	s_jump_blend_accrue			= 6.f;		// the run up is too short for the usual one
 
 static const u32	s_jump_run_up_time			= 2500;		// he gives it up if he has not jumped by then
@@ -1830,8 +1827,7 @@ static const u32	s_jump_sprint_time			= 1200;		// the one who flees has no time 
 static const float	s_jump_max_turn				= PI_DIV_4;	// he turns the rest on the run
 
 CStalkerCombatActionJumpOver::CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name) :
-	inherited							(object,action_name),
-	m_start_time						(0.f)
+	inherited							(object,action_name)
 {
 }
 
@@ -1842,7 +1838,8 @@ void CStalkerCombatActionJumpOver::initialize		()
 	m_hurdle							= object().hurdle();
 	m_storage->set_property				(eWorldPropertyStartedToJumpOver,true);
 
-	set_destination						(m_hurdle.m_start);
+	// he turns to a roll on the run
+	set_destination						(m_hurdle.m_motion == smart_cover::hurdle::eMotionRoll ? m_hurdle.m_finish : m_hurdle.m_start);
 	object().movement().set_desired_direction	(0);
 	object().movement().set_body_state			(eBodyStateStand);
 	object().movement().set_movement_type		(eMovementTypeRun);
@@ -1895,22 +1892,34 @@ void CStalkerCombatActionJumpOver::execute		()
 	float								yaw, pitch;
 	direction().getHP					(yaw,pitch);
 	bool const							turned = angle_difference(object().movement().body_orientation().current.yaw,-yaw) <= s_jump_max_turn;
-	smart_cover::hurdle					hurdle;
-	if (turned && smart_cover::find_near_hurdle(object().Position(),direction(),object().jump_speed(),&object(),hurdle)) {
-		m_hurdle						= hurdle;
+	if (turned && find_hurdle()) {
 		jump							();
 		return;
 	}
 
+	// it is too near for a roll now
+	bool const							late = (m_hurdle.m_motion == smart_cover::hurdle::eMotionRoll) && (turned || object().movement().path_completed());
 	// somebody has come in the way or at him
-	if ((Device.dwTimeGlobal > start_level_time() + (flees ? s_jump_sprint_time : s_jump_run_up_time)) || object().should_attack_melee())
+	if (late || (Device.dwTimeGlobal > start_level_time() + (flees ? s_jump_sprint_time : s_jump_run_up_time)) || object().should_attack_melee())
 		complete						();
 }
 
 MotionID CStalkerCombatActionJumpOver::select_animation	(bool &animation_movement_controller)
 {
 	animation_movement_controller		= false;
-	return								(smart_cover::hurdle::motion(*smart_cast<IKinematicsAnimated*>(object().Visual())));
+	return								(smart_cover::hurdle::motion(*smart_cast<IKinematicsAnimated*>(object().Visual()),m_hurdle.m_motion));
+}
+
+// from where he is now
+bool CStalkerCombatActionJumpOver::find_hurdle		()
+{
+	smart_cover::hurdle					hurdle;
+	bool const							found = m_hurdle.m_motion == smart_cover::hurdle::eMotionRoll ?
+		smart_cover::find_roll(object().Position(),m_hurdle.m_finish,object().movement().speed(),&object(),hurdle) :
+		smart_cover::find_near_hurdle(object().Position(),direction(),object().jump_speed(),&object(),hurdle);
+	if (found)
+		m_hurdle						= hurdle;
+	return								(found);
 }
 
 Fvector CStalkerCombatActionJumpOver::direction		() const
@@ -1932,9 +1941,7 @@ void CStalkerCombatActionJumpOver::set_destination	(const Fvector &position)
 
 void CStalkerCombatActionJumpOver::jump			()
 {
-	// the farther the wall, the longer he runs up to it
-	m_start_time						= s_jump_hand_time - m_hurdle.m_run_up*m_hurdle.m_animation_speed/m_hurdle.m_speed;
-	Msg									("PROBE_JUMP %d starts at %.2f %.2f %.2f to %.2f %.2f %.2f run up %.2f lift %.2f movable %d speed %.1f animation %.2f",object().ID(),VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_run_up,m_hurdle.m_lift,m_hurdle.m_movable,m_hurdle.m_speed,m_hurdle.m_animation_speed); // PROBE
+	Msg									("PROBE_JUMP %d rank %d %s starts at %.2f %.2f %.2f to %.2f %.2f %.2f run up %.2f lift %.2f movable %d speed %.1f animation %.2f",object().ID(),object().Rank(),m_hurdle.m_motion == smart_cover::hurdle::eMotionRoll ? "roll" : "jump",VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_run_up,m_hurdle.m_lift,m_hurdle.m_movable,m_hurdle.m_speed,m_hurdle.m_animation_speed); // PROBE
 
 	object().movement().set_movement_type		(eMovementTypeStand);
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,direction(),true));
@@ -1956,6 +1963,7 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 	struct cut_time : public IterateBlendsCallback {
 		MotionID						m_motion;
 		float							m_start_time;
+		float							m_finish_time;
 		float							m_speed;
 
 		virtual void operator()			(CBlend &blend)
@@ -1963,27 +1971,21 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 			if (blend.motionID != m_motion)
 				return;
 
-			clamp						(blend.timeCurrent,m_start_time,s_jump_finish_time);
+			clamp						(blend.timeCurrent,m_start_time,m_finish_time);
 			blend.blendAccrue			= s_jump_blend_accrue;
 			blend.speed					= m_speed;
 		}
 	}									cut_time;
 	cut_time.m_motion					= blend->motionID;
-	cut_time.m_start_time				= m_start_time;
+	cut_time.m_start_time				= m_hurdle.m_start_time;
+	cut_time.m_finish_time				= m_hurdle.m_finish_time;
 	cut_time.m_speed					= m_hurdle.m_animation_speed;
 	smart_cast<IKinematicsAnimated*>(object().Visual())->LL_IterateBlends(cut_time);
 
-	float const							time = blend->timeCurrent;
-	float const							length = m_hurdle.m_start.distance_to_xz(m_hurdle.m_finish);
-	float const							flight = _max(time - s_jump_hand_time,0.f)/(s_jump_finish_time - s_jump_hand_time);
-	float const							way = time < s_jump_hand_time ? (time - m_start_time)*m_hurdle.m_speed/m_hurdle.m_animation_speed : m_hurdle.m_run_up + (length - m_hurdle.m_run_up)*flight;
-
-	Fvector								position = Fvector().lerp(m_hurdle.m_start,m_hurdle.m_finish,way/length);
-	position.y							= m_hurdle.m_start.y + (m_hurdle.m_finish.y - m_hurdle.m_start.y)*flight + m_hurdle.m_lift*_sin(PI*flight);
 	// the frame ends with this position, whatever the movement manager has put there
-	object().NET_Last.p_pos				= position;
+	object().NET_Last.p_pos				= m_hurdle.position(blend->timeCurrent);
 
-	if (time >= s_jump_finish_time)
+	if (blend->timeCurrent >= m_hurdle.m_finish_time)
 		complete						();
 }
 

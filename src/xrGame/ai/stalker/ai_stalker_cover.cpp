@@ -168,6 +168,19 @@ bool CAI_Stalker::thinks_of_covers					() const
 	return								(random.randF() < rank_cover());
 }
 
+// it is a trick, nobody does it again and again
+bool CAI_Stalker::can_roll							() const
+{
+	static const u32					min_interval = 8000, max_interval = 10000;
+
+	u32 const							interval = min_interval + ID() % (max_interval - min_interval);
+	if (limps() || machine_gunner() || (m_last_roll_time && (Device.dwTimeGlobal < m_last_roll_time + interval)))
+		return							(false);
+
+	CRandom								random(s32(u32(ID())*19349663 ^ (Device.dwTimeGlobal/min_interval)*83492791));
+	return								(random.randF() < rank_roll());
+}
+
 // it is too late to go into a pose or to run to a cover when the enemy is here
 bool CAI_Stalker::enemy_near						() const
 {
@@ -1212,7 +1225,25 @@ bool CAI_Stalker::find_hurdle						()
 		if (++i == n)
 			try_point					(position,way);
 	}
-	return								(result);
+	return								(result || find_roll());
+}
+
+// the last metres to a cover, out of fire or away from a grenade
+bool CAI_Stalker::find_roll							()
+{
+	static const float					max_way_factor = 1.1f;	// of the straight one
+
+	const CCoverPoint					*cover = agent_manager().member().member(this).cover();
+	if (!cover || (cover->level_vertex_id() != movement().level_dest_vertex_id()) || !can_roll())
+		return							(false);
+
+	if (!grenade() && (!under_fire() || !enemies_see_me()))
+		return							(false);
+
+	return								(
+		(movement().detail().distance_to_target() <= max_way_factor*Position().distance_to(cover->position())) &&
+		smart_cover::find_roll(Position(),cover->position(),movement().speed(),this,m_hurdle)
+	);
 }
 
 // everybody slows down before a jump to the speed of the animation, but not the one who runs for his life
@@ -1224,6 +1255,8 @@ float CAI_Stalker::jump_speed						() const
 void CAI_Stalker::on_jump_completed					()
 {
 	m_last_jump_time					= Device.dwTimeGlobal;
+	if (m_hurdle.m_motion == smart_cover::hurdle::eMotionRoll)
+		m_last_roll_time				= Device.dwTimeGlobal;
 }
 
 float CAI_Stalker::best_cover_value					(const Fvector &position_to_cover_from)

@@ -176,6 +176,11 @@ IC	float CAI_Stalker::rank_grenade								() const
 	return					(m_fRankGrenade);
 }
 
+IC	float CAI_Stalker::rank_roll								() const
+{
+	return					(m_fRankRoll);
+}
+
 IC	float CAI_Stalker::melee_hit_power							() const
 {
 	return					(m_melee_hit_power);

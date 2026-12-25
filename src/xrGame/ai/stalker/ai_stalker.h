@@ -144,6 +144,7 @@ private:
 	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
 	float							m_fRankConfusion;	// so many seconds he is lost when a grenade falls near
 	float							m_fRankGrenade;		// how well he knows what to do then, from 0 to 1
+	float							m_fRankRoll;		// how often he throws himself behind a cover with a roll, 0 - he can not do it
 
 	// what his own shots have done to his aim
 private:
@@ -786,6 +787,7 @@ private:
 	Fvector								m_best_loophole_enemy_position;
 	smart_cover::hurdle					m_hurdle;
 	u32									m_last_jump_time;
+	u32									m_last_roll_time;
 
 public:
 	const CCoverPoint			*find_best_cover(const Fvector &position_to_cover_from);
@@ -796,6 +798,7 @@ public:
 
 private:
 	bool						thinks_of_covers() const;
+	bool						can_roll() const;
 	bool						can_use_smart_covers() const;
 	float						sniper_value(const Fvector &position, const Fvector &enemy_position) const;
 	bool						can_lie_down() const;
@@ -819,6 +822,7 @@ public:
 	xr_vector<const CAI_Stalker*>	comrades() const;
 	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const;
 	bool						find_hurdle();
+	bool						find_roll();
 	float						jump_speed() const;
 	IC		const smart_cover::hurdle	&hurdle() const;
 	void						on_jump_completed();
@@ -1023,6 +1027,7 @@ public:
 	IC		float						rank_recovery() const;
 	IC		float						rank_confusion() const;
 	IC		float						rank_grenade() const;
+	IC		float						rank_roll() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

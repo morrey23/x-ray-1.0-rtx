@@ -104,24 +104,37 @@ float					open_part		(Fvector const& start, Fvector const& finish, xr_vector<Fve
 // which part of a bullet comes through all that stands on its way : 1 if nothing does, 0 if it is concrete
 float					shoot_factor	(Fvector const& start, Fvector const& finish, CObject* object);
 
-// a low wall or a thing to jump over
+// a low wall or a thing to jump over, or the last metres before a cover that he passes with a roll
 struct hurdle {
+	enum EMotion {
+		eMotionJump,
+		eMotionRoll,
+	};
+
+	EMotion				m_motion;
 	Fvector				m_start;		// he runs from there
 	Fvector				m_finish;		// on the floor behind it
+	float				m_start_time;	// of the motion, the farther the wall, the longer he runs up to it
+	float				m_finish_time;
 	float				m_run_up;		// from the start to the place where he leans on it
 	float				m_speed;		// of the run up
 	float				m_animation_speed;
 	float				m_lift;			// how much higher than in the animation he flies
 	bool				m_movable;		// it is no part of the level, the paths do not go round it
 
-	// of the jump over it, there are visuals without it
-	static MotionID		motion		(IKinematicsAnimated& animated);
+	// where he is at this time of the motion
+	Fvector				position	(float time) const;
+
+	// there are visuals without them
+	static MotionID		motion		(IKinematicsAnimated& animated, EMotion motion = eMotionJump);
 };
 
 // is there a hurdle on the straight way to the target, he may have to run up to it first; the faster he runs, the earlier he jumps and the farther he flies
 bool					find_hurdle		(Fvector const& position, Fvector const& target, float speed, CObject* object, hurdle& result);
 // the same for the one who stands right before it and jumps at once
 bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, float speed, CObject* object, hurdle& result);
+// is there room for a roll from the start to the finish
+bool					find_roll		(Fvector const& start, Fvector const& finish, float speed, CObject* object, hurdle& result);
 
 // the covers behind crates, barrels and other things that the level knows nothing about
 void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);
