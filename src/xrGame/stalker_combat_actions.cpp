@@ -1562,6 +1562,7 @@ void CStalkerCombatActionThrowGrenade::execute()
 static const u32	s_max_launch_time			= 20000;	// a rocket is loaded for long
 static const float	s_max_launch_pitch			= PI_DIV_4;	// he does not bend back more, the grenade flies as steep as it needs
 static const u32	s_max_friend_wait_time		= 3000;		// till a friend goes out of the way
+static const u32	s_max_fire_time				= 1500;		// something has come before the barrel at the last moment
 static const u32	s_search_target_interval	= 500;
 
 CStalkerCombatActionLaunchGrenade::CStalkerCombatActionLaunchGrenade	(CAI_Stalker *object, LPCSTR action_name) :
@@ -1731,6 +1732,8 @@ void CStalkerCombatActionLaunchGrenade::execute		()
 			if (blocked) Msg("PROBE_LAUNCHER %d holds: a friend or a thing is in the way to the target %.1f m off",object().ID(),launch.m_target.distance_to(object().Position())); // PROBE
 			set_state					(blocked ? eStateWait : eStateFire);
 		}
+		else if ((m_state == eStateFire) && (Device.dwTimeGlobal >= m_state_start_time + s_max_fire_time))
+			set_state					(eStateWait);
 	}
 	else if (m_state == eStateWait) {
 		if (Device.dwTimeGlobal >= m_next_search_time) {

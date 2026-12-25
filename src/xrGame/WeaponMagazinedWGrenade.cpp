@@ -67,6 +67,14 @@ void CWeaponMagazinedWGrenade::Load	(LPCSTR section)
 void CWeaponMagazinedWGrenade::net_Destroy()
 {
 	inherited::net_Destroy();
+	ClearRockets();
+}
+
+// that of the launcher under the barrel, whatever the mode is
+void CWeaponMagazinedWGrenade::UpdateGrenades()
+{
+	const xr_vector<CCartridge>	&magazine = m_bGrenadeMode ? m_magazine : m_magazine2;
+	UpdateRockets(magazine.size(), magazine.empty() ? shared_str() : shared_str(pSettings->r_string(magazine.back().m_ammoSect, "fake_grenade_name")), this);
 }
 
 
@@ -92,32 +100,9 @@ BOOL CWeaponMagazinedWGrenade::net_Spawn(CSE_Abstract* DC)
 	if (!IsGameTypeSingle())
 	{
 		if (!m_bGrenadeMode && IsGrenadeLauncherAttached() && !getRocketCount() && iAmmoElapsed2)
-		{
 			m_magazine2.push_back(m_DefaultCartridge2);
-
-			shared_str grenade_name = m_DefaultCartridge2.m_ammoSect;
-			shared_str fake_grenade_name = pSettings->r_string(grenade_name, "fake_grenade_name");
-
-			CRocketLauncher::SpawnRocket(*fake_grenade_name, this);
-		}
-	}else
-	{
-		xr_vector<CCartridge>* pM = NULL;
-		bool b_if_grenade_mode	= (m_bGrenadeMode && iAmmoElapsed && !getRocketCount());
-		if(b_if_grenade_mode)
-			pM = &m_magazine;
-			
-		bool b_if_simple_mode	= (!m_bGrenadeMode && m_magazine2.size() && !getRocketCount());
-		if(b_if_simple_mode)
-			pM = &m_magazine2;
-
-		if(b_if_grenade_mode || b_if_simple_mode) 
-		{
-			shared_str fake_grenade_name = pSettings->r_string(pM->back().m_ammoSect, "fake_grenade_name");
-			
-			CRocketLauncher::SpawnRocket(*fake_grenade_name, this);
-		}
 	}
+	UpdateGrenades();
 	return l_res;
 }
 
@@ -298,8 +283,10 @@ void CWeaponMagazinedWGrenade::OnEvent(NET_Packet& P, u16 type)
 
 void  CWeaponMagazinedWGrenade::LaunchGrenade()
 {
-	if(!getRocketCount())	return;
 	R_ASSERT				(m_bGrenadeMode);
+	UpdateGrenades			();
+	// it has not come from the server yet
+	if(!getRocketCount())	return;
 	{
 		Fvector						p1, d; 
 		p1.set						(get_LastFP2());
@@ -370,9 +357,7 @@ void  CWeaponMagazinedWGrenade::LaunchGrenade()
 		d.normalize						();
 		d.mul							(CRocketLauncher::m_fLaunchSpeed);
 		VERIFY2							(_valid(launch_matrix),"CWeaponMagazinedWGrenade::SwitchState. Invalid launch_matrix!");
-		CRocketLauncher::LaunchRocket	(launch_matrix, d, zero_vel);
-
-		CExplosiveRocket* pGrenade		= smart_cast<CExplosiveRocket*>(getCurrentRocket());
+		CExplosiveRocket* pGrenade		= smart_cast<CExplosiveRocket*>(CRocketLauncher::LaunchRocket(launch_matrix, d, zero_vel));
 		VERIFY							(pGrenade);
 		pGrenade->SetInitiator			(H_Parent()->ID());
 
@@ -386,7 +371,7 @@ void  CWeaponMagazinedWGrenade::LaunchGrenade()
 
 			NET_Packet					P;
 			u_EventGen					(P,GE_LAUNCH_ROCKET,ID());
-			P.w_u16						(getCurrentRocket()->ID());
+			P.w_u16						(pGrenade->ID());
 			u_EventSend					(P);
 		};
 	}
@@ -414,12 +399,8 @@ void CWeaponMagazinedWGrenade::ReloadMagazine()
 	inherited::ReloadMagazine();
 
 	//перезарядка подствольного гранатомета
-	if(iAmmoElapsed && !getRocketCount() && m_bGrenadeMode) 
-	{
-		shared_str fake_grenade_name = pSettings->r_string(m_ammoTypes[m_ammoType].c_str(), "fake_grenade_name");
-		
-		CRocketLauncher::SpawnRocket(*fake_grenade_name, this);
-	}
+	if(m_bGrenadeMode) 
+		UpdateGrenades();
 }
 
 

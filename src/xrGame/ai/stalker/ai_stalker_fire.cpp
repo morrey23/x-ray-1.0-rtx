@@ -1642,7 +1642,7 @@ Fvector CAI_Stalker::launch_position() const
 	Fvector const			chest = launch_chest(Position(), movement().body_state() == eBodyStateCrouch);
 	Fvector					direction = Fvector().sub(muzzle, chest);
 	float const				distance = direction.magnitude();
-	if (fis_zero(distance) || !Level().ObjectSpace.RayTest(chest, direction.div(distance), distance, collide::rqtStatic, NULL, const_cast<CAI_Stalker*>(this)))
+	if (fis_zero(distance) || !Level().ObjectSpace.RayTest(chest, direction.div(distance), distance, collide::rqtBoth, NULL, const_cast<CAI_Stalker*>(this)))
 		return				(muzzle);
 
 	return					(chest);
@@ -2405,6 +2405,10 @@ bool CAI_Stalker::can_kill_member()
 	// a scene has its own targets, but not when he fights
 	if (!animation().script_animations().empty() && !memory().enemy().selected())
 		return				(false);
+
+	// till the very shot, a grenade that touches something before the barrel kills him and his comrades
+	if (m_launch.m_fires)
+		return				(launch_blocked());
 
 	update_can_kill_info();
 	return					(m_can_kill_member);
