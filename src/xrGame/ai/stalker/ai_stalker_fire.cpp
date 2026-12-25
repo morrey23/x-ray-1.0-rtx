@@ -87,6 +87,9 @@ float CAI_Stalker::GetWeaponAccuracy() const
 					return	(base*m_disp_run_crouch);
 	}
 
+	if (hip_fire_mode())
+		return				(base*(movement().body_state() == eBodyStateStand ? m_disp_walk_stand : m_disp_walk_crouch));
+
 	if (movement().body_state() == eBodyStateStand)
 		if (zoom_state())
 			return			(base*m_disp_stand_stand);
@@ -765,6 +768,10 @@ bool CAI_Stalker::fire_make_sense()
 	if (!enemy)
 		return				(false);
 
+	// a beast at his throat is nearer than a wall may be
+	if (inventory().ActiveItem() && can_kill_enemy())
+		return				(true);
+
 	if ((pick_distance() + PRECISE_DISTANCE) < Position().distance_to(enemy->Position()))
 		return				(false);
 
@@ -800,6 +807,21 @@ bool CAI_Stalker::fire_make_sense()
 	}
 
 	return					(true);
+}
+
+// he has no time to aim : he runs, or the enemy is too near
+bool CAI_Stalker::hip_fire_mode() const
+{
+	static const float		max_distance = 6.f;
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy)
+		return				(false);
+
+	if (!movement().path_completed() && (movement().movement_type() == eMovementTypeRun))
+		return				(true);
+
+	return					(memory().visual().visible_now(enemy) && (Position().distance_to_sqr(enemy->Position()) < _sqr(max_distance)));
 }
 
 // of a smart cover, at this very moment

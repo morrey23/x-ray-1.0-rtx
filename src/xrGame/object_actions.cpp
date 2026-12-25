@@ -882,6 +882,11 @@ void CObjectActionAim::execute				()
 
 	if (m_weapon && completed())
 		m_weapon->StopedAfterQueueFired(false);
+
+	// from the hip he fires almost at once
+	static const float			hip_aim_time = 150.f;	// of a man of the middle rank
+	if (object().hip_fire_mode() && (Device.dwTimeGlobal >= start_level_time() + iFloor(object().rank_delay()*hip_aim_time)))
+		set_property			(m_condition_id,m_value);
 }
 
 //////////////////////////////////////////////////////////////////////////

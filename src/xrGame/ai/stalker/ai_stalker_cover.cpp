@@ -24,6 +24,8 @@
 #include "../../weapon.h"
 #include "../../ai_debug.h"
 #include "../../agent_member_manager.h"
+#include "../../agent_enemy_manager.h"
+#include "../../ai_object_location.h"
 #include "../../stalker_planner.h"
 #include "../../stalker_decision_space.h"
 #include "../../script_game_object.h"
@@ -98,6 +100,9 @@ const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cov
 	if (const CCoverPoint *smart_cover = find_best_smart_cover(position_to_cover_from))
 		return							(smart_cover);
 
+	if (const CCoverPoint *monster_cover = find_best_monster_cover(position_to_cover_from))
+		return							(monster_cover);
+
 #ifdef _DEBUG
 	++g_near_cover_search_count;
 #endif
@@ -116,6 +121,14 @@ const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cov
 	return								(point);
 }
 
+// a novice forgets about covers for a while, everyone at his own time
+bool CAI_Stalker::thinks_of_covers					() const
+{
+	static const u32					period = 15000;
+	CRandom								random(s32(u32(ID())*73856093 ^ (Device.dwTimeGlobal/period)*19349663));
+	return								(random.randF() < rank_cover());
+}
+
 // of the weapon that he fights with, every pose is made for one slot
 static u32 get_animation_slot						(const CAI_Stalker &stalker)
 {
@@ -129,19 +142,24 @@ bool CAI_Stalker::can_use_smart_covers				() const
 		return							(false);
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
-	if (!enemy || !enemy->human_being())
-		return							(false);
-
-	// a novice forgets about covers for a while, everyone at his own time
-	static const u32					period = 15000;
-	CRandom								random(s32(u32(ID())*73856093 ^ (Device.dwTimeGlobal/period)*19349663));
-	if (random.randF() >= rank_cover())
+	if (!enemy || !enemy->human_being() || !thinks_of_covers())
 		return							(false);
 
 	// there are weapons without poses
 	u32 const							animation_slot = get_animation_slot(*this);
 	xr_vector<smart_cover::description> const	&poses = smart_cover::storage::instance().descriptions();
 	return								(std::any_of(poses.begin(),poses.end(),[animation_slot](smart_cover::description const &pose) { return pose.m_animation_slot == animation_slot; }));
+}
+
+bool CAI_Stalker::can_use_monster_covers			(const Fvector &position_to_cover_from) const
+{
+	const CEntityAlive					*enemy = memory().enemy().selected();
+	if (!enemy || enemy->human_being() || !thinks_of_covers())
+		return							(false);
+
+	// a grenade is another matter
+	MemorySpace::CMemoryInfo			mem_object = memory().memory(enemy);
+	return								(mem_object.m_object && mem_object.m_object_params.m_position.similar(position_to_cover_from));
 }
 
 // where the enemies are as far as he knows, a wall is no help against monsters
@@ -159,6 +177,28 @@ static xr_vector<Fvector> get_enemy_positions		(const CAI_Stalker &stalker)
 	return								(result);
 }
 
+// a beast, as far as he knows
+struct known_monster {
+	Fvector								m_position;
+	float								m_danger;	// for him, as so many men
+};
+
+static xr_vector<known_monster> get_monsters		(const CAI_Stalker &stalker)
+{
+	static const float					man_probability = .35f;	// of the victory of a man over a man
+
+	xr_vector<known_monster>			result;
+	for (const CEntityAlive *enemy : stalker.memory().enemy().objects()) {
+		if (enemy->human_being())
+			continue;
+
+		MemorySpace::CMemoryInfo		mem_object = stalker.memory().memory(enemy);
+		if (mem_object.m_object)
+			result.push_back			({mem_object.m_object_params.m_position,stalker.agent_manager().enemy().evaluate(enemy,&stalker)/man_probability});
+	}
+	return								(result);
+}
+
 // those of his squad who hold their ground
 static xr_vector<const CAI_Stalker*> get_comrades	(const CAI_Stalker &stalker)
 {
@@ -167,6 +207,26 @@ static xr_vector<const CAI_Stalker*> get_comrades	(const CAI_Stalker &stalker)
 		const CAI_Stalker				&member = order->object();
 		if ((&member != &stalker) && member.g_Alive() && !member.wounded() && !member.retreating())
 			result.push_back			(&member);
+	}
+	return								(result);
+}
+
+// the nearest comrade who is farther from the enemy, but not on the other side of him
+static const CAI_Stalker *get_retreat_comrade		(const CAI_Stalker &stalker, const Fvector &position_to_retreat_from)
+{
+	static const float					comrade_radius = 40.f;
+	static const float					min_gain = 5.f;			// it makes no sense to run for less
+
+	const CAI_Stalker					*result = 0;
+	float								result_distance = comrade_radius;
+	for (const CAI_Stalker *comrade : get_comrades(stalker)) {
+		float const						distance = comrade->Position().distance_to(stalker.Position());
+		float const						enemy_distance = comrade->Position().distance_to(position_to_retreat_from);
+		if ((distance >= result_distance) || (distance >= enemy_distance) || (enemy_distance < stalker.Position().distance_to(position_to_retreat_from) + min_gain))
+			continue;
+
+		result							= comrade;
+		result_distance					= distance;
 	}
 	return								(result);
 }
@@ -186,8 +246,15 @@ float CAI_Stalker::fear_value						() const
 	static const float					comrade_value = .35f;
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
-	if (!enemy || !enemy->human_being())
+	if (!enemy)
 		return							(0.f);
+
+	// nobody outruns a beast : he runs from it only to his own people
+	if (!enemy->human_being()) {
+		MemorySpace::CMemoryInfo		mem_object = memory().memory(enemy);
+		if (!mem_object.m_object || !get_retreat_comrade(*this,mem_object.m_object_params.m_position))
+			return						(0.f);
+	}
 
 	float								result = 0.f;
 
@@ -208,6 +275,8 @@ float CAI_Stalker::fear_value						() const
 	float								enemy_count = 0.f, comrade_count = 0.f;	// the farther, the less he counts
 	for (const Fvector &position : get_enemy_positions(*this))
 		enemy_count						+= fade(Position().distance_to(position),enemy_radius);
+	for (const known_monster &monster : get_monsters(*this))
+		enemy_count						+= monster.m_danger*fade(Position().distance_to(monster.m_position),enemy_radius);
 	for (const CAI_Stalker *comrade : get_comrades(*this))
 		comrade_count					+= fade(Position().distance_to(comrade->Position()),comrade_radius);
 	result								+= _max(enemy_count/(1.f + comrade_count) - 1.f,0.f);
@@ -239,28 +308,17 @@ bool CAI_Stalker::retreating						() const
 
 const CCoverPoint *CAI_Stalker::find_retreat_cover	(const Fvector &position_to_retreat_from)
 {
-	static const float					comrade_radius = 40.f;
-	static const float					min_gain = 5.f;			// it makes no sense to run for less
-
 	auto								find_cover = [&](const Fvector &position, float radius) {
 		m_ce_far->setup					(position_to_retreat_from,0.f,300.f);
 		return							(ai().cover_manager().best_cover(position,radius,*m_ce_far,CStalkerMovementRestrictor(this,true)));
 	};
 
-	// he runs behind the nearest comrade who is farther from the enemy, but not on the other side of him
-	const CAI_Stalker					*nearest = 0;
-	float								nearest_distance = comrade_radius;
-	for (const CAI_Stalker *comrade : get_comrades(*this)) {
-		float const						distance = comrade->Position().distance_to(Position());
-		float const						enemy_distance = comrade->Position().distance_to(position_to_retreat_from);
-		if ((distance >= nearest_distance) || (distance >= enemy_distance) || (enemy_distance < Position().distance_to(position_to_retreat_from) + min_gain))
-			continue;
-
-		nearest							= comrade;
-		nearest_distance				= distance;
-	}
-
-	const CCoverPoint					*result = nearest ? find_cover(nearest->Position(),10.f) : 0;
+	const CAI_Stalker					*comrade = get_retreat_comrade(*this,position_to_retreat_from);
+	const CCoverPoint					*result = comrade ? find_cover(comrade->Position(),10.f) : 0;
+	// a wall does not matter when there is a beast behind him, a comrade does
+	const CEntityAlive					*enemy = memory().enemy().selected();
+	if (!result && comrade && enemy && !enemy->human_being())
+		result							= ai().cover_manager().cover_point(comrade->ai_location().level_vertex_id());
 	if (!result)
 		result							= find_cover(Position(),30.f);
 	if (!result)
@@ -383,6 +441,134 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	return								(best_cover);
 }
 
+// a wall does not stop beasts : he keeps his distance from all of them, has a wall behind his back and his own people beside him
+const CCoverPoint *CAI_Stalker::find_best_monster_cover	(const Fvector &position_to_cover_from)
+{
+	static const float					monster_radius = 30.f;		// a beast that is farther is no danger yet
+	static const float					max_danger = 2.f;			// so many men
+	static const float					max_enemy_distance = 9.f;	// in this danger and alone, one dog may come at arm's length
+	static const float					comrade_radius = 40.f, comrade_distance = 3.f, min_comrade_distance = 2.f;
+	static const float					support_radius = 10.f;		// a comrade who is nearer lets him stand his ground
+	static const float					step_distance = 3.f, cover_radius = 10.f;
+	static const float					min_gain = 2.f;				// it makes no sense to step for less
+
+	// a place is worth the metres that he has to go, and these are added to them
+	static const float					enemy_value = 3.f;			// a metre too near to a beast is worth three
+	static const float					crowd_value = 10.f;			// a comrade stands there or in the line of fire
+	// the greater the danger, the more these matter
+	static const float					comrade_value = 3.f;		// a metre from a comrade
+	static const float					back_value = 4.f;			// there is no wall behind his back
+	static const float					unseen_back_value = 12.f;	// the same when he does not see the beast
+	static const float					front_value = 4.f;			// a wall is before him, not behind
+
+	if (!can_use_monster_covers(position_to_cover_from))
+		return							(0);
+
+	CLevelGraph const					&graph = ai().level_graph();
+	xr_vector<known_monster> const		monsters = get_monsters(*this);
+
+	float								danger = 0.f;
+	for (const known_monster &monster : monsters)
+		danger							+= monster.m_danger*fade(Position().distance_to(monster.m_position),monster_radius);
+	danger								= _min(danger/max_danger,1.f);
+
+	// where they stand or go
+	xr_vector<CCoverPoint>				comrades;
+	float								support = 0.f;
+	CAgentMemberManager					&member = agent_manager().member();
+	for (const CAI_Stalker *comrade : get_comrades(*this)) {
+		if (comrade->Position().distance_to_sqr(Position()) > _sqr(comrade_radius))
+			continue;
+
+		const CCoverPoint				*cover = member.registered_in_combat(comrade) ? member.member(comrade).cover() : 0;
+		comrades.push_back				(cover ? *cover : CCoverPoint(comrade->Position(),comrade->ai_location().level_vertex_id()));
+		support							+= fade(Position().distance_to(comrades.back().position()),support_radius);
+	}
+	float const							enemy_distance = max_enemy_distance*danger/(1.f + support);
+
+	auto								in_line = [&](const Fvector &position, const Fvector &other) {
+		Fvector const					to_enemy = Fvector().sub(position_to_cover_from,position);
+		Fvector const					to_other = Fvector().sub(other,position);
+		float const						distance = to_enemy.magnitude(), other_distance = to_other.magnitude();
+		return							((other_distance < distance) && (to_other.dotproduct(to_enemy) > _cos(PI_DIV_8)*distance*other_distance));
+	};
+	float const							exposed_back_value = memory().visual().visible_now(memory().enemy().selected()) ? back_value : unseen_back_value;
+	auto								cover_value = [&](const CCoverPoint &cover) {
+		Fvector const					&position = cover.position();
+		float							result = position.distance_to(Position());
+
+		// the one that he fights with counts twice
+		result							+= enemy_value*_max(enemy_distance - position.distance_to(position_to_cover_from),0.f);
+		for (const known_monster &monster : monsters)
+			result						+= enemy_value*_max(enemy_distance - position.distance_to(monster.m_position),0.f);
+
+		for (const CCoverPoint &comrade : comrades) {
+			float const					distance = position.distance_to(comrade.position());
+			result						+= danger*comrade_value*_max(distance - comrade_distance,0.f)/float(comrades.size());
+			if ((distance < min_comrade_distance) || in_line(position,comrade.position()) || in_line(comrade.position(),position))
+				result					+= crowd_value;
+		}
+
+		float							yaw, pitch;
+		Fvector().sub					(position_to_cover_from,position).getHP(yaw,pitch);
+		result							+= danger*exposed_back_value*graph.cover_in_direction(angle_normalize(yaw + PI),cover.level_vertex_id());
+		result							+= danger*front_value*(1.f - graph.cover_in_direction(angle_normalize(yaw),cover.level_vertex_id()));
+		return							(result);
+	};
+	auto								suitable = [&](const CCoverPoint &cover) {
+		// no beast can be there before him
+		float const						distance = cover.position().distance_to(Position());
+		return							(
+			(_abs(cover.position().y - Position().y) <= 3.f) &&
+			movement().restrictions().accessible(cover.level_vertex_id()) &&
+			std::none_of(monsters.begin(),monsters.end(),[&](const known_monster &monster) { return cover.position().distance_to(monster.m_position) < distance; })
+		);
+	};
+
+	CCoverPoint const					position(Position(),ai_location().level_vertex_id());
+	CCoverPoint							best_cover = m_best_cover && suitable(*m_best_cover) ? *m_best_cover : position;
+	float								best_value = cover_value(best_cover) - min_gain;
+
+	auto								try_cover = [&](const CCoverPoint &cover) {
+		if (!suitable(cover))
+			return;
+
+		float const						value = cover_value(cover);
+		if (value >= best_value)
+			return;
+
+		best_cover						= cover;
+		best_value						= value;
+	};
+	// the places that he sees around himself or a comrade, there may be no covers in a field
+	auto								try_covers_around = [&](const CCoverPoint &center, float distance) {
+		static const u32				direction_count = 16;
+		for (u32 i = 0; i < direction_count; ++i) {
+			Fvector const				direction = Fvector().setHP(PI_MUL_2*float(i)/float(direction_count),0.f);
+			u32 const					vertex_id = graph.check_position_in_direction(center.level_vertex_id(),center.position(),Fvector().mad(center.position(),direction,distance));
+			if (graph.valid_vertex_id(vertex_id))
+				try_cover				(CCoverPoint(graph.vertex_position(vertex_id),vertex_id));
+		}
+	};
+
+	try_covers_around					(position,step_distance);
+	try_covers_around					(position,2.f*step_distance);
+	if (!comrades.empty())
+		try_covers_around				(*std::min_element(comrades.begin(),comrades.end(),[&](const CCoverPoint &comrade0, const CCoverPoint &comrade1) {
+			return						(comrade0.position().distance_to_sqr(Position()) < comrade1.position().distance_to_sqr(Position()));
+		}),comrade_distance);
+
+	xr_vector<CCoverPoint*>				covers;
+	ai().cover_manager().covers().nearest	(Position(),cover_radius,covers);
+	for (const CCoverPoint *cover : covers)
+		try_cover						(*cover);
+
+	// they stand closer to each other than covers from people may be
+	const CCoverPoint					*result = m_best_cover && (*m_best_cover == best_cover) ? m_best_cover : ai().cover_manager().cover_point(best_cover.level_vertex_id());
+	member.member(this).cover			(result);
+	return								(result);
+}
+
 const smart_cover::loophole *CAI_Stalker::best_loophole	(const CCoverPoint &cover, const Fvector &position_to_cover_from)
 {
 	if (!can_use_smart_covers())
@@ -471,6 +657,13 @@ void CAI_Stalker::update_best_cover_actuality		(const Fvector &position_to_cover
 
 	if (m_best_cover->position().distance_to_sqr(position_to_cover_from) < _sqr(MIN_SUITABLE_ENEMY_DISTANCE)) {
 		m_best_cover_actual				= false;
+		return;
+	}
+
+	// beasts are somewhere else in a moment, he looks for a better place again as soon as he stands
+	if (can_use_monster_covers(position_to_cover_from)) {
+		if (brain().affect_cover())
+			m_best_cover_actual			= false;
 		return;
 	}
 

@@ -40,7 +40,6 @@ protected:
 			void			permutate_enemies	();
 			void			assign_wounded		();
 			void			assign_enemy_masks	();
-			float			evaluate			(const CEntityAlive *object0, const CEntityAlive *object1) const;
 			void			exchange_enemies	(CMemberOrder &member0, CMemberOrder &member1);
 	IC		CAgentManager	&object				() const;
 
@@ -49,6 +48,7 @@ public:
 			void			update				();
 			void			distribute_enemies	();
 	IC		ENEMIES			&enemies			();
+			float			evaluate			(const CEntityAlive *object0, const CEntityAlive *object1) const;	// the probability that the first one wins
 			void			remove_links		(CObject *object);
 
 private:
