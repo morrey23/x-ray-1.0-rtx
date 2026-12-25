@@ -274,6 +274,13 @@ void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance,
 	}
 	}
 
+	// a machine gunner sees that the enemy is held down, the belt is not endless
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (plan.suppresses(&object()) && plan.enemy_held_down()) {
+		min_queue_size					= _max(min_queue_size/2,u32(1));
+		max_queue_size					= _max(max_queue_size/2,u32(1));
+	}
+
 	min_queue_interval = iFloor(object().rank_delay()*float(min_queue_interval));
 	max_queue_interval = iFloor(object().rank_delay()*float(max_queue_interval));
 }
