@@ -102,6 +102,7 @@ public:
 	virtual bool	SingleShotMode			()			{return 1 == m_iQueueSize;}
 	virtual void	SetQueueSize			(int size);
 	IC		int		GetQueueSize			() const	{return m_iQueueSize;};
+	virtual	int		ShotsFired				()			{return m_iShotNum;}
 	virtual bool	StopedAfterQueueFired	()			{return m_bStopedAfterQueueFired; }
 	virtual void	StopedAfterQueueFired	(bool value){m_bStopedAfterQueueFired = value; }
 	virtual float	GetFireDispersion		(float cartridge_k, bool for_crosshair = false);
@@ -160,7 +161,6 @@ protected:
 	virtual void	PlayReloadSound		();
 	virtual void	PlayAnimAim			();
 
-	virtual	int		ShotsFired			() { return m_iShotNum; }
 	virtual float	GetWeaponDeterioration	();
 
 
