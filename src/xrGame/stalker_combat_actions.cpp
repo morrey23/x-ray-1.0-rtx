@@ -1175,7 +1175,7 @@ void CStalkerActionHideFromGrenade::initialize				()
 	object().movement().set_mental_state		(eMentalStateDanger);
 	object().movement().set_body_state			(eBodyStateStand);
 	object().movement().set_movement_type		(eMovementTypeRun);
-	object().m_ce_best->invalidate				();
+	m_grenade_position.set						(flt_max,flt_max,flt_max);
 
 	m_storage->set_property						(eWorldPropertyInCover,false);
 	m_storage->set_property						(eWorldPropertyLookedOut,false);
@@ -1185,54 +1185,64 @@ void CStalkerActionHideFromGrenade::initialize				()
 
 void CStalkerActionHideFromGrenade::execute					()
 {
+	static const float					same_distance = 1.5f;	// it has rolled a little
+
 	inherited::execute		();
 
-	if (!object().memory().danger().selected())
+	if (!object().grenade())
 		return;
 
-	Fvector								position = object().memory().danger().selected()->position();
-	const CCoverPoint					*point = object().best_cover(position);
-	if (start_level_time() == Device.dwTimeGlobal) { const CMissile *missile = smart_cast<const CMissile*>(object().memory().danger().selected()->dependent_object()); // PROBE
-		Msg("PROBE_ESCAPE %d starts, time left %.1f s, grenade noticed at %.1f m, now at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, in a fight",object().ID(),missile ? float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f : -1.f,position.distance_to(object().Position()),missile ? missile->Position().distance_to(object().Position()) : -1.f,point != 0,point ? point->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint()); } // PROBE
-	if (point) {
-		object().movement().set_level_dest_vertex	(point->level_vertex_id());
-		object().movement().set_desired_position	(&point->position());
-		if (!object().movement().path_completed()) {
-			sprint						();
-			return;
-		}
+	Fvector const						position = object().grenade_position();
+	bool const							moved = position.distance_to(m_grenade_position) > same_distance;
+	const CCoverPoint					*cover = object().agent_manager().member().member(&object()).cover();
+	if (moved || !cover) {
+		m_grenade_position				= position;
+		cover							= object().find_escape_cover(position);
+	}
+	if (start_level_time() == Device.dwTimeGlobal) // PROBE
+		Msg("PROBE_ESCAPE %d starts, time left %.1f s, grenade at %.1f m, will lie at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, enemy %d",object().ID(),object().grenade_time(),object().grenade()->Position().distance_to(object().Position()),position.distance_to(object().Position()),cover != 0,cover ? cover->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint(),object().memory().enemy().selected() != 0); // PROBE
+
+	if (cover || moved || object().movement().path_completed()) {
+		CCoverPoint const				place = cover ? *cover : object().find_escape_place(position);
+		object().movement().set_level_dest_vertex	(place.level_vertex_id());
+		object().movement().set_desired_position	(&place.position());
 	}
 
-	object().movement().set_mental_state		(eMentalStateDanger);
-	object().movement().set_movement_type		(eMovementTypeStand);
-	object().movement().set_body_state			(eBodyStateCrouch);
-
-	if (!object().memory().enemy().selected())
-		object().sight().setup			(CSightAction(SightManager::eSightTypePathDirection,true,true));
-	else {
-		CMemoryInfo						mem_object = object().memory().memory(object().memory().enemy().selected());
-
-		if (!mem_object.m_object) {// || (!m_object->memory().visual().visible_now(object().memory().enemy().selected()) && !object().movement().path_completed())) {
-			object().sight().setup				(CSightAction(SightManager::eSightTypePathDirection,true,true));
-			aim_ready					();
-		}
-		else {
-			if (!m_object->memory().visual().visible_now(object().memory().enemy().selected())) {
-//				object().sight().setup				(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
-				object().sight().setup				(CSightAction(SightManager::eSightTypePathDirection,true,true));
-				aim_ready							();
-			}
-			else {
-				object().sight().setup				(CSightAction(object().memory().enemy().selected(),true,true));
-				fire								();
-			}
-		}
-	}
+	if (!object().movement().path_completed())
+		sprint							();
+	else
+		hide							();
 }
 
 void CStalkerActionHideFromGrenade::finalize				()
 {
 	inherited::finalize		();
+
+	// the cover that he has left is near the grenade, he takes one where he is
+	if (object().g_Alive())
+		object().best_cover_invalidate	();
+}
+
+// he sits with his back to it and his head down till it goes off
+void CStalkerActionHideFromGrenade::hide					()
+{
+	static const float					head_angle = PI_DIV_6;
+
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().movement().set_body_state			(eBodyStateCrouch);
+
+	if (object().enemy_near()) {
+		object().sight().setup					(CSightAction(object().memory().enemy().selected(),true,true));
+		fire									();
+		return;
+	}
+
+	float								yaw, pitch;
+	Fvector().sub						(object().Position(),m_grenade_position).getHP(yaw,pitch);
+	object().sight().setup						(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,-head_angle),true));
+	object().sight().turning_in_place			(true);
+	object().CObjectHandler::set_goal			(eObjectActionIdle,object().best_weapon());
 }
 
 //////////////////////////////////////////////////////////////////////////

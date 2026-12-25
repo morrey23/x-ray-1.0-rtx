@@ -226,13 +226,6 @@ static xr_vector<Fvector> get_enemy_positions		(const CAI_Stalker &stalker)
 	return								(result);
 }
 
-// that he knows of and that has not gone off yet
-static const CObject *get_grenade					(const CAI_Stalker &stalker)
-{
-	const CDangerObject					*danger = stalker.memory().danger().selected();
-	return								(danger ? danger->dependent_object() : 0);
-}
-
 // a beast, as far as he knows
 struct known_monster {
 	Fvector								m_position;
@@ -409,7 +402,7 @@ bool CAI_Stalker::retreating						() const
 	u32 const							action_id = planner->current_action_id();
 	return								(
 		(action_id == StalkerDecisionSpace::eWorldOperatorRetreatFromEnemy) ||
-		((action_id == StalkerDecisionSpace::eWorldOperatorJumpOver) && (movement().target_mental_state() == eMentalStatePanic) && !get_grenade(*this))
+		((action_id == StalkerDecisionSpace::eWorldOperatorJumpOver) && (movement().target_mental_state() == eMentalStatePanic) && !grenade())
 	);
 }
 
@@ -574,6 +567,103 @@ const CCoverPoint *CAI_Stalker::find_detour_cover	(const Fvector &position_to_de
 		result							= candidate.second;
 		best_value						= value;
 	}
+	return								(result);
+}
+
+// does the way come nearer to the place than he is, so near that he would not go there
+static bool comes_near								(const Fvector &start, const Fvector &finish, const Fvector &place)
+{
+	static const float					near_distance = 3.f, min_gain = .5f;
+
+	Fvector const						way = Fvector().sub(finish,start);
+	float const							part = clampr(Fvector().sub(place,start).dotproduct(way)/_max(way.square_magnitude(),EPS_L),0.f,1.f);
+	return								(Fvector().mad(start,way,part).distance_to(place) < _min(start.distance_to(place) - min_gain,near_distance));
+}
+
+// The nearest place with something solid between him and the grenade, if he comes there before it goes off, 0 if there is none.
+// The blast goes through things as a bullet does
+const CCoverPoint *CAI_Stalker::find_escape_cover	(const Fvector &position_to_escape_from)
+{
+	static const float					max_distance = 20.f, max_floor_difference = 3.f;
+	static const float					turn_time = .6f;		// he turns to run and sits down at the end
+	static const float					detour_factor = 1.4f;	// of a way that is not straight
+	static const float					max_shoot_factor = .2f;	// thin boards do not help
+	static const float					min_distance = 5.f, near_value = 2.f;	// nobody likes a wall right behind which it lies
+	static const float					heights[] = { .3f, .9f };	// of the one who crouches
+
+	float const							reach = _min(movement().sprint_speed()*(grenade_time() - turn_time),max_distance);
+	Fvector const						blast = Fvector().set(position_to_escape_from.x,position_to_escape_from.y + .3f,position_to_escape_from.z);
+	CLevelGraph const					&graph = ai().level_graph();
+	CStalkerMovementRestrictor const	restrictor(this,true);
+
+	// he may be behind a wall already
+	xr_vector<const CCoverPoint*>		covers(1,ai().cover_manager().cover_point(ai_location().level_vertex_id()));
+	if (reach > 0.f) {
+		xr_vector<CCoverPoint*>			level_covers;
+		ai().cover_manager().covers().nearest	(Position(),reach,level_covers);
+		covers.insert					(covers.end(),level_covers.begin(),level_covers.end());
+		smart_cover::object_covers		(Position(),reach,position_to_escape_from,this,covers);
+	}
+
+	typedef std::pair<float,const CCoverPoint*>	CANDIDATE;
+	xr_vector<CANDIDATE>				candidates;
+	for (const CCoverPoint *cover : covers) {
+		Fvector const					&position = cover->position();
+		if ((_abs(position.y - Position().y) > max_floor_difference) || comes_near(Position(),position,position_to_escape_from) || !movement().restrictions().accessible(position) || !restrictor(cover))
+			continue;
+
+		candidates.push_back			(CANDIDATE(
+			position.distance_to(Position()) +
+			near_value*_max(min_distance - position.distance_to(position_to_escape_from),0.f) +
+			restrictor.comrades_value(cover),
+			cover
+		));
+	}
+	std::sort							(candidates.begin(),candidates.end());
+
+	const CCoverPoint					*result = 0;
+	float								best_value = flt_max;
+	for (const CANDIDATE &candidate : candidates) {
+		if (candidate.first >= best_value)
+			break;
+
+		Fvector const					&position = candidate.second->position();
+		float const						distance = position.distance_to(Position());
+		bool const						straight = graph.valid_vertex_id(graph.check_position_in_direction(ai_location().level_vertex_id(),Position(),position));
+		float const						detour = straight ? 0.f : (detour_factor - 1.f)*distance;
+		if ((candidate.first + detour >= best_value) || (distance + detour > _max(reach,1.f)))
+			continue;
+
+		if (std::any_of(std::begin(heights),std::end(heights),[&](float height) { return smart_cover::shoot_factor(blast,Fvector().set(position.x,position.y + height,position.z),this) > max_shoot_factor; }))
+			continue;
+
+		result							= candidate.second;
+		best_value						= candidate.first + detour;
+	}
+
+	// the others look for other places
+	agent_manager().location().make_suitable	(this,result);
+	return								(result);
+}
+
+// where nothing hides him : the farthest place that he can run to straight away, not side by side with a comrade
+CCoverPoint CAI_Stalker::find_escape_place			(const Fvector &position_to_escape_from) const
+{
+	static const float					distances[] = { 15.f, 8.f, 4.f };
+
+	CCoverPoint const					center(Position(),ai_location().level_vertex_id());
+	xr_vector<const CAI_Stalker*> const	comrades = this->comrades();
+	CCoverPoint							result = center;
+	float								best_value = Position().distance_to(position_to_escape_from);
+	for (float distance : distances)
+		for (const CCoverPoint &place : get_covers_around(center,distance)) {
+			float const					value = place.position().distance_to(position_to_escape_from) - comrades_value(place.position(),comrades);
+			if ((value <= best_value) || comes_near(Position(),place.position(),position_to_escape_from) || !movement().restrictions().accessible(place.position()))
+				continue;
+
+			result						= place;
+			best_value					= value;
+		}
 	return								(result);
 }
 
@@ -1057,7 +1147,7 @@ bool CAI_Stalker::find_hurdle						()
 	if (!flees && (jumped_lately || (!retreating() && !thinks_of_covers())))
 		return							(false);
 
-	const CObject						*grenade = get_grenade(*this);
+	Fvector const						grenade_position = grenade() ? this->grenade_position() : Position();
 	CLevelGraph const					&graph = ai().level_graph();
 	auto								straight = [&](u32 vertex_id, const Fvector &start, const Fvector &finish) {
 		return							(graph.valid_vertex_id(graph.check_position_in_direction(vertex_id,start,finish)));
@@ -1078,7 +1168,7 @@ bool CAI_Stalker::find_hurdle						()
 		if (jumped_lately && (Fvector().lerp(hurdle.m_start,hurdle.m_finish,.5f).distance_to(Fvector().lerp(m_hurdle.m_start,m_hurdle.m_finish,.5f)) < same_distance))
 			return;
 
-		if (grenade && (hurdle.m_finish.distance_to(grenade->Position()) < Position().distance_to(grenade->Position())))
+		if (hurdle.m_finish.distance_to(grenade_position) < Position().distance_to(grenade_position))
 			return;
 
 		float const						jump_way = Position().distance_to(hurdle.m_start) + hurdle.m_start.distance_to(hurdle.m_finish) + hurdle.m_finish.distance_to(point);

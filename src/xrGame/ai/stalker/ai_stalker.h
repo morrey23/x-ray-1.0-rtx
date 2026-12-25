@@ -538,6 +538,9 @@ public:
 	IC		float						grenade_alarm_distance() const;	// so far he hears a comrade who cries of it
 	void						notice_grenade(const CEntityAlive *initiator, const CGameObject *grenade) const;
 	void						react_on_grenades();
+	const CObject				*grenade() const;
+	Fvector						grenade_position() const;
+	float						grenade_time() const;
 	void						react_on_member_death();
 	bool						member_death_noticed(const CAI_Stalker *member) const;
 	u32							last_member_death_time() const;
@@ -784,6 +787,8 @@ public:
 	const CCoverPoint			*find_best_cover(const Fvector &position_to_cover_from);
 	const CCoverPoint			*find_retreat_cover(const Fvector &position_to_retreat_from);
 	const CCoverPoint			*find_detour_cover(const Fvector &position_to_detour, const Fvector &direction);
+	const CCoverPoint			*find_escape_cover(const Fvector &position_to_escape_from);
+	CCoverPoint					find_escape_place(const Fvector &position_to_escape_from) const;
 
 private:
 	bool						thinks_of_covers() const;

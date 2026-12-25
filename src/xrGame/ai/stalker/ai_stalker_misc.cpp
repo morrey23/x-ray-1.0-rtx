@@ -29,6 +29,9 @@
 #include "../../danger_manager.h"
 #include "../../visual_memory_manager.h"
 #include "../../agent_enemy_manager.h"
+#include "../../missile.h"
+#include "../../phworld.h"
+#include "../../trajectories.h"
 
 const u32 TOLLS_INTERVAL					= 2000;
 const float MEMBER_DEATH_DISTANCE			= 10.f;
@@ -36,6 +39,9 @@ const u32 GRENADE_INTERVAL					= 0*1000;
 const float FRIENDLY_GRENADE_ALARM_DIST		= 5.f;
 const u32 DANGER_INFINITE_INTERVAL			= 60000000;
 const float DANGER_EXPLOSIVE_DISTANCE		= 10.f;
+const float GRENADE_MIN_FLIGHT_SPEED		= 2.f;		// a slower one rolls and stops soon
+const float GRENADE_MAX_FLIGHT_TIME			= 3.f;
+const float GRENADE_UNKNOWN_TIME			= 1.5f;		// of one that goes off when it hits something
 
 // a grenade finds him all attention at 0 and dozing at 1, it is the same for the two of them all the time
 static float grenade_inattention	(const CAI_Stalker &stalker, const CGameObject *grenade)
@@ -127,6 +133,41 @@ void CAI_Stalker::notice_grenade		(const CEntityAlive *initiator, const CGameObj
 			time				= _min(time,_max(object.time(),Device.dwTimeGlobal));
 
 	memory().danger().add		(CDangerObject(initiator,grenade->Position(),time,CDangerObject::eDangerTypeGrenade,CDangerObject::eDangerPerceiveTypeVisual,grenade));
+}
+
+// that he knows of and that has not gone off yet
+const CObject *CAI_Stalker::grenade		() const
+{
+	const CDangerObject			*danger = memory().danger().selected();
+	return						(danger ? danger->dependent_object() : 0);
+}
+
+// where it lies or will fall
+Fvector CAI_Stalker::grenade_position	() const
+{
+	CPhysicsShellHolder			*object = smart_cast<CPhysicsShellHolder*>(const_cast<CObject*>(grenade()));
+	float const					time = _min(grenade_time(),GRENADE_MAX_FLIGHT_TIME);
+	Fvector						velocity;
+	object->PHGetLinearVell		(velocity);
+	if ((velocity.magnitude() < GRENADE_MIN_FLIGHT_SPEED) || (time <= EPS_L))
+		return					(object->Position());
+
+	Fvector						result = Fvector().mad(object->Position(),velocity,time);
+	result.y					-= .5f*ph_world->Gravity()*_sqr(time);
+	Fvector const				finish = result;
+	collide::rq_results			storage;
+	trajectory_intersects_geometry	(time,object->Position(),finish,velocity,result,object,0,storage,0,0,Fvector().set(0.f,0.f,0.f));
+	return						(result);
+}
+
+// seconds till it goes off
+float CAI_Stalker::grenade_time			() const
+{
+	const CMissile				*missile = smart_cast<const CMissile*>(grenade());
+	if (!missile || (missile->destroy_time() == u32(-1)))
+		return					(GRENADE_UNKNOWN_TIME);
+
+	return						(float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f);
 }
 
 void CAI_Stalker::react_on_grenades		()

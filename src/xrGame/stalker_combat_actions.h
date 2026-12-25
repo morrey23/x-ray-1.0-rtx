@@ -221,11 +221,17 @@ class CStalkerActionHideFromGrenade : public CStalkerActionCombatBase {
 protected:
 	typedef CStalkerActionCombatBase inherited;
 
+private:
+	Fvector				m_grenade_position;	// that he has chosen his place for
+
 public:
 						CStalkerActionHideFromGrenade(CAI_Stalker *object, LPCSTR action_name = "");
 	virtual void		initialize					();
 	virtual void		execute						();
 	virtual void		finalize					();
+
+private:
+			void		hide						();
 };
 
 //////////////////////////////////////////////////////////////////////////
