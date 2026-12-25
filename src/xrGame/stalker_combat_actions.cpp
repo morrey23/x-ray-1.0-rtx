@@ -198,6 +198,9 @@ void CStalkerActionRetreatFromEnemy::initialize	()
 {
 	inherited::initialize	();
 
+	if (in_order() && object().agent_manager().member().can_cry_info_phrase())
+		object().sound().play					(eStalkerSoundBackup);
+
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
 	object().movement().set_detail_path_type	(DetailPathManager::eDetailPathTypeSmooth);
@@ -223,6 +226,12 @@ void CStalkerActionRetreatFromEnemy::finalize	()
 	object().best_cover_invalidate	();
 }
 
+// he does not flee, the squad breaks away after a raid
+bool CStalkerActionRetreatFromEnemy::in_order		() const
+{
+	return								(object().agent_manager().plan().plan() == CAgentPlanManager::ePlanBreakAway);
+}
+
 void CStalkerActionRetreatFromEnemy::execute		()
 {
 	inherited::execute		();
@@ -246,8 +255,11 @@ void CStalkerActionRetreatFromEnemy::execute		()
 		CWeapon							*weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
 		bool const						free_hands = !weapon || weapon->strapped_mode() || !weapon->can_be_strapped();
 		object().movement().set_body_state			(eBodyStateStand);
-		object().movement().set_mental_state		(free_hands ? eMentalStatePanic : eMentalStateDanger);
-		object().CObjectHandler::set_goal			(eObjectActionStrapped,object().best_weapon());
+		object().movement().set_mental_state		(free_hands && !in_order() ? eMentalStatePanic : eMentalStateDanger);
+		if (in_order())
+			aim_ready								();
+		else
+			object().CObjectHandler::set_goal		(eObjectActionStrapped,object().best_weapon());
 		object().sight().setup						(CSightAction(SightManager::eSightTypePathDirection,false));
 	}
 	else {
@@ -265,7 +277,8 @@ void CStalkerActionRetreatFromEnemy::execute		()
 	}
 
 #ifndef SILENT_COMBAT
-	play_panic_sound						(0,0,10000);
+	if (!in_order())
+		play_panic_sound					(0,0,10000);
 #endif
 }
 
@@ -833,25 +846,12 @@ void CStalkerActionDetourEnemy::execute			()
 		return;
 	}
 
-	CAgentPlanManager const					&plan = object().agent_manager().plan();
 	if (object().movement().path_completed()) {
-		if (!plan.in_place(&object())) {
-			const CCoverPoint				*point = object().find_detour_cover(mem_object.m_object_params.m_position,plan.detour_direction(&object()));
-			if (point) {
-				object().agent_manager().location().make_suitable	(&object(),point);
-				object().movement().set_level_dest_vertex	(point->level_vertex_id());
-				object().movement().set_desired_position	(&point->position());
-			}
-			else {
-				object().movement().set_nearest_accessible_position	();
-				object().movement().set_body_state			(eBodyStateCrouch);
-				object().movement().set_movement_type		(eMovementTypeStand);
-			}
-		}
-
-		if (plan.in_place(&object()) && plan.can_attack()) {
+		if (detour(mem_object.m_object_params.m_position)) {
+			// in a raid they fire at once
+			bool const						strike = object().agent_manager().plan().plan() == CAgentPlanManager::ePlanStrike;
 			m_storage->set_property			(eWorldPropertyEnemyDetoured,true);
-			m_storage->set_property			(eWorldPropertyUseSuddenness,m_movement_type == eMovementTypeWalk);
+			m_storage->set_property			(eWorldPropertyUseSuddenness,(m_movement_type == eMovementTypeWalk) && !strike);
 		}
 	}
 	else {
@@ -1088,8 +1088,14 @@ void CStalkerActionSuddenAttack::initialize					()
 	object().movement().set_mental_state		(eMentalStateDanger);
 
 	// the one who has gone round the enemy for that has chosen already
-	bool const									steal_up = m_storage->property(eWorldPropertyEnemyDetoured) || (::Random.randF() < object().rank_cover());
+	bool const									detoured = m_storage->property(eWorldPropertyEnemyDetoured);
+	bool const									steal_up = detoured || (::Random.randF() < object().rank_cover());
 	m_movement_type								= steal_up ? eMovementTypeWalk : eMovementTypeRun;
+	object().movement().set_movement_type		(m_movement_type);
+
+	// he does not go straight, the enemy must not meet his eyes. In a raid everybody goes round
+	bool const									raid = object().agent_manager().plan().plan() == CAgentPlanManager::ePlanRaid;
+	object().agent_manager().member().member	(&object()).detour	((steal_up || raid) && !detoured);
 
 	if (!object().memory().enemy().selected())
 		return;
@@ -1100,6 +1106,9 @@ void CStalkerActionSuddenAttack::initialize					()
 void CStalkerActionSuddenAttack::finalize					()
 {
 	inherited::finalize		();
+
+	if (object().g_Alive())
+		object().agent_manager().member().member(&object()).detour	(false);
 }
 
 void CStalkerActionSuddenAttack::execute					()
@@ -1110,8 +1119,9 @@ void CStalkerActionSuddenAttack::execute					()
 
 	inherited::execute		();
 
-	// comrades give him away, but not the one who has gone round the enemy : they draw the fire
-	if ((object().agent_manager().member().combat_members().size() > 1) && !m_storage->property(eWorldPropertyEnemyDetoured))
+	// comrades give him away, but not the one who has gone round the enemy : they draw the fire. In a raid nobody fires before the time
+	bool const							raid = object().agent_manager().plan().plan() == CAgentPlanManager::ePlanRaid;
+	if ((object().agent_manager().member().combat_members().size() > 1) && !m_storage->property(eWorldPropertyEnemyDetoured) && !raid)
 		m_storage->set_property	(eWorldPropertyUseSuddenness,false);
 
 	if (!object().memory().enemy().selected())
@@ -1128,13 +1138,23 @@ void CStalkerActionSuddenAttack::execute					()
 	else
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 
-	if (object().movement().accessible(mem_object.m_object_params.m_level_vertex_id))
-		object().movement().set_level_dest_vertex	(mem_object.m_object_params.m_level_vertex_id);
-	else
-		object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(mem_object.m_object_params.m_level_vertex_id),mem_object.m_object_params.m_level_vertex_id);
+	CMemberOrder						&order = object().agent_manager().member().member(&object());
+	if (order.detour() && detour(mem_object.m_object_params.m_position))
+		order.detour					(false);
+
+	if (!order.detour()) {
+		object().movement().set_desired_position	(0);
+		if (object().movement().accessible(mem_object.m_object_params.m_level_vertex_id))
+			object().movement().set_level_dest_vertex	(mem_object.m_object_params.m_level_vertex_id);
+		else
+			object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(mem_object.m_object_params.m_level_vertex_id),mem_object.m_object_params.m_level_vertex_id);
+	}
 
 	float								distance = object().Position().distance_to(mem_object.m_object_params.m_position);
-	if (distance >= RUN_TO_ENEMY_DISTANCE) {
+	if (order.detour() && object().agent_manager().plan().in_place(&object())) {
+		// he waits for the others
+	}
+	else if (distance >= (m_movement_type == eMovementTypeWalk ? 2.f*RUN_TO_ENEMY_DISTANCE : RUN_TO_ENEMY_DISTANCE)) {
 		object().movement().set_body_state				(eBodyStateStand);
 		object().movement().set_movement_type			(eMovementTypeRun);
 	}
@@ -1152,6 +1172,7 @@ void CStalkerActionSuddenAttack::execute					()
 				object().movement().set_body_state		(eBodyStateCrouch);
 				object().movement().set_movement_type	(eMovementTypeStand);
 
+				// a blow has its place here, when the enemy is within reach
 				fire	();
 			}
 		}
@@ -1167,7 +1188,7 @@ void CStalkerActionSuddenAttack::execute					()
 	}
 
 	// he can come no nearer
-	if (object().movement().path_completed())
+	if (!order.detour() && object().movement().path_completed())
 		m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
 }
 

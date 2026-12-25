@@ -63,6 +63,9 @@ public:
 	virtual void		execute							();
 	virtual void		finalize						();
 	virtual _edge_value_type	weight					(const CSConditionState &condition0, const CSConditionState &condition1) const;
+
+private:
+			bool		in_order						() const;
 };
 
 //////////////////////////////////////////////////////////////////////////

@@ -28,6 +28,7 @@
 #include "explosive.h"
 #include "agent_manager.h"
 #include "agent_member_manager.h"
+#include "agent_plan_manager.h"
 #include "member_order.h"
 #include "ai/stalker/ai_stalker_space.h"
 #include "stalker_planner.h"
@@ -145,7 +146,7 @@ void CStalkerCombatPlanner::initialize			()
 
 	m_loaded				= false;
 
-	if (!object().agent_manager().member().combat_members().empty())
+	if (!object().agent_manager().member().combat_members().empty() && (object().agent_manager().plan().plan() != CAgentPlanManager::ePlanRaid))
 		CScriptActionPlanner::m_storage.set_property		(eWorldPropertyUseSuddenness,	false);
 
 //  this is possible when i enter combat when it is wait after combat stage

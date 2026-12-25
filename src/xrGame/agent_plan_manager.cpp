@@ -32,6 +32,12 @@ static const u32	s_cover_time			= 4000;			// he waits for the fire of the others
 static const u32	s_start_time			= 10000;		// nobody has gone in so long, there will be nothing of it
 static const u32	s_wait_time				= 30000;		// the others wait for those who go round
 static const u32	s_attack_time			= 10000;
+static const u32	s_strike_time			= 8000;
+static const u32	s_rest_time				= 25000;		// of those who have broken away
+static const u32	s_max_rest_time			= 75000;		// the same, there are few of them left
+static const u32	s_death_time			= 20000;		// a comrade has fallen not long ago
+static const float	s_death_value			= .5f;			// so many times more enemies
+static const float	s_losing_odds			= 2.f;			// enemies for a man, for those who give ground neither easily nor hard
 static const u32	s_lost_time				= 12000;		// nobody has seen or heard the enemy
 static const u32	s_unnoticed_time		= 8000;			// the enemy has not seen a man, he does not know any more where he is
 static const u32	s_hit_time				= 5000;			// a man who has been hit does not leave his cover
@@ -56,6 +62,12 @@ static bool fires						(const CAI_Stalker &stalker)
 	return								(weapon && (weapon->GetState() == CWeapon::eFire));
 }
 
+static bool hit_lately					(const CAI_Stalker &stalker)
+{
+	u32 const							last_hit_time = stalker.memory().hit().last_hit_time();
+	return								(last_hit_time && (Device.dwTimeGlobal < last_hit_time + s_hit_time));
+}
+
 // the one who sees the enemy fires at him, a sniper and a man who has just been hit stay where they are
 static bool ready_to_go_round			(CAI_Stalker &stalker)
 {
@@ -64,16 +76,20 @@ static bool ready_to_go_round			(CAI_Stalker &stalker)
 		return							(false);
 
 	u32 const							weapon_type = stalker.best_weapon()->object().ef_weapon_type();
-	if ((weapon_type == 11) || (weapon_type == 12))
-		return							(false);
-
-	u32 const							last_hit_time = stalker.memory().hit().last_hit_time();
-	return								(!last_hit_time || (Device.dwTimeGlobal > last_hit_time + s_hit_time));
+	return								((weapon_type != 11) && (weapon_type != 12) && !hit_lately(stalker));
 }
 
 static bool sees						(const CEntityAlive &enemy, const CAI_Stalker &stalker)
 {
 	return								(enemy.g_Alive() && enemy.visual_memory() && enemy.visual_memory()->visible_now(&stalker));
+}
+
+static u32 last_death_time				(const CAgentPlanManager::MEMBER_STORAGE &fighters)
+{
+	u32									result = 0;
+	for (const CMemberOrder *order : fighters)
+		result							= _max(result,order->object().last_member_death_time());
+	return								(result);
 }
 
 // the enemy does not know where he is
@@ -99,7 +115,7 @@ void CAgentPlanManager::clear			()
 // a member has gone, the masks of the others move. Without the one who was going round there is no plan any more
 void CAgentPlanManager::update_masks	(const squad_mask_type &mask)
 {
-	if ((m_detour_masks[0] | m_detour_masks[1]) & mask)
+	if (!can_change_enemy() && ((m_detour_masks[0] | m_detour_masks[1]) & mask))
 		clear							();
 
 	for (squad_mask_type &detour_mask : m_detour_masks)
@@ -117,7 +133,7 @@ CAgentPlanManager::MEMBER_STORAGE CAgentPlanManager::fighters	() const
 {
 	MEMBER_STORAGE						result;
 	for (CMemberOrder *order : object().member().combat_members())
-		if (order->object().g_Alive() && !order->object().wounded() && !order->object().retreating())
+		if (order->object().g_Alive() && !order->object().wounded() && (!order->object().retreating() || (m_plan == ePlanBreakAway)))
 			result.push_back			(order);
 	return								(result);
 }
@@ -137,6 +153,7 @@ const CMemberEnemy *CAgentPlanManager::find_enemy	(const MEMBER_STORAGE &fighter
 	if (fighters.empty())
 		return							(0);
 
+	bool const							on_the_way = !can_change_enemy();
 	Fvector const						position = center(fighters);
 	const CMemberEnemy					*result = 0;
 	for (const CMemberEnemy &enemy : object().enemy().enemies()) {
@@ -144,13 +161,18 @@ const CMemberEnemy *CAgentPlanManager::find_enemy	(const MEMBER_STORAGE &fighter
 		if (!enemy.m_object->human_being() || (stalker && stalker->wounded()))
 			continue;
 
-		if ((enemy.m_object == m_enemy) && (m_plan != ePlanNone) && (m_plan != ePlanPress))
+		if (on_the_way && (enemy.m_object == m_enemy))
 			return						(&enemy);
 
 		if (!result || (position.distance_to_sqr(enemy.m_enemy_position) < position.distance_to_sqr(result->m_enemy_position)))
 			result						= &enemy;
 	}
 	return								(result);
+}
+
+bool CAgentPlanManager::can_change_enemy	() const
+{
+	return								((m_plan != ePlanPincer) && (m_plan != ePlanSearch) && (m_plan != ePlanRaid));
 }
 
 Fvector CAgentPlanManager::enemy_position	() const
@@ -167,20 +189,82 @@ bool CAgentPlanManager::enemy_lost		() const
 	return								(members.empty() || (Device.dwTimeGlobal > members.front()->object().memory().memory_time(m_enemy) + s_lost_time));
 }
 
-void CAgentPlanManager::set_plan		(EPlan plan)
+// one of them fights already
+bool CAgentPlanManager::in_contact		(const MEMBER_STORAGE &fighters) const
+{
+	return								(std::any_of(fighters.begin(),fighters.end(),[this](const CMemberOrder *order) {
+		return							(sees(*m_enemy,order->object()) || fires(order->object()) || hit_lately(order->object()));
+	}));
+}
+
+bool CAgentPlanManager::losing			(const MEMBER_STORAGE &fighters) const
+{
+	u32 const							death_time = last_death_time(fighters);
+	float								odds = float(object().enemy().enemies().size())/float(fighters.size());
+	if (death_time && (Device.dwTimeGlobal < death_time + s_death_time))
+		odds							+= s_death_value;
+	return								(preference(fighters).m_fall_back*odds >= s_losing_odds);
+}
+
+CAgentPlanManager::CPreference CAgentPlanManager::preference	(const MEMBER_STORAGE &fighters) const
+{
+	CPreference							result = {1.f,.5f,0.f,1.f};
+	LPCSTR								community = *fighters.front()->object().CharacterInfo().Community().id();
+	if (pSettings->section_exist("communities_plans") && pSettings->line_exist("communities_plans",community))
+		sscanf							(pSettings->r_string("communities_plans",community)," %f , %f , %f , %f",&result.m_press,&result.m_pincer,&result.m_raid,&result.m_fall_back);
+	return								(result);
+}
+
+CAgentPlanManager::EPlan CAgentPlanManager::favourite_plan	(const MEMBER_STORAGE &fighters) const
+{
+	// novices seldom think of anything but the fire
+	CPreference							value = preference(fighters);
+	value.m_pincer						*= _min(quality(),1.f);
+	float const							total_value = value.m_press + value.m_pincer + value.m_raid;
+	if (fis_zero(total_value))
+		return							(ePlanNone);
+
+	float const							random = ::Random.randF(total_value);
+	if (random < value.m_raid)
+		return							(ePlanRaid);
+	return								(random < value.m_raid + value.m_pincer ? ePlanPincer : ePlanPress);
+}
+
+void CAgentPlanManager::set_plan		(EPlan plan, const MEMBER_STORAGE &fighters)
 {
 	m_plan								= plan;
 	m_start_time						= Device.dwTimeGlobal;
 
 	// it is the end of what those who go round have begun
-	if (plan == ePlanAttack)
+	if ((plan == ePlanAttack) || (plan == ePlanStrike))
 		return;
 
 	m_detour_masks[0]					= 0;
 	m_detour_masks[1]					= 0;
-	m_direction.sub						(center(fighters()),enemy_position());
+	m_direction.sub						(center(fighters),enemy_position());
 	m_direction.y						= 0.f;
 	m_direction.normalize_safe			();
+}
+
+// a plan that cannot be carried out gives place to a simpler one
+void CAgentPlanManager::start_plan		(EPlan plan, const MEMBER_STORAGE &fighters)
+{
+	if ((plan == ePlanRaid) && in_contact(fighters))
+		plan							= ePlanStrike;
+
+	set_plan							(plan,fighters);
+	switch (plan) {
+		case ePlanPincer : {
+			if (!choose_detour(fighters))
+				set_plan				(fighters.size() > 1 ? ePlanPress : ePlanNone,fighters);
+			break;
+		}
+		case ePlanSearch :
+		case ePlanRaid : {
+			choose_sides				(fighters);
+			break;
+		}
+	}
 }
 
 void CAgentPlanManager::choose_plan		()
@@ -193,48 +277,34 @@ void CAgentPlanManager::choose_plan		()
 	}
 
 	EPlan const							previous = m_plan; // PROBE
-	bool const							enemy_changed = (m_enemy != enemy->m_object);
+	bool const							same_enemy = (m_enemy == enemy->m_object);
 	m_enemy								= enemy->m_object;
-	if (enemy_changed && (m_plan != ePlanNone) && (m_plan != ePlanPress))
-		set_plan						(ePlanPress);
+	// the one whom they were going round is gone, now the next one
+	if (!same_enemy && !can_change_enemy())
+		start_plan						(m_plan,fighters);
 
 	u32 const							time = Device.dwTimeGlobal - m_start_time;
 	switch (m_plan) {
 		case ePlanNone : {
-			if (float(time) < s_think_time/quality())
+			// they do not waste the time when nobody has noticed them
+			if ((float(time) < s_think_time/quality()) && in_contact(fighters))
 				break;
 
-			if (fighters.size() > 1) {
-				set_plan				(ePlanPress);
-				break;
-			}
-
-			// he is alone and has a chance to come from behind
-			if (unnoticed(*m_enemy,fighters.front()->object())) {
-				set_plan				(ePlanPincer);
-				if (!choose_detour(fighters))
-					set_plan			(ePlanNone);
-			}
+			// the others will join a raid, but the one who is alone has a chance only from behind
+			EPlan const					plan = favourite_plan(fighters);
+			if ((fighters.size() > 1) || ((plan == ePlanRaid) && object().member().group_behaviour()))
+				start_plan				(plan,fighters);
+			else if ((plan != ePlanNone) && unnoticed(*m_enemy,fighters.front()->object()))
+				start_plan				(ePlanPincer,fighters);
 			break;
 		}
 		case ePlanPress : {
-			if (fighters.size() < 2) {
-				set_plan				(ePlanNone);
-				break;
-			}
-
-			if (enemy_lost()) {
-				set_plan				(ePlanSearch);
-				choose_sides			(fighters);
-				break;
-			}
-
-			if (float(time) < s_press_time/quality())
-				break;
-
-			set_plan					(ePlanPincer);
-			if (!choose_detour(fighters))
-				set_plan				(ePlanPress);
+			if (fighters.size() < 2)
+				set_plan				(ePlanNone,fighters);
+			else if (enemy_lost())
+				start_plan				(ePlanSearch,fighters);
+			else if (float(time) >= s_press_time/quality())
+				start_plan				(favourite_plan(fighters),fighters);
 			break;
 		}
 		case ePlanPincer :
@@ -242,18 +312,36 @@ void CAgentPlanManager::choose_plan		()
 			update_detour				(fighters);
 			break;
 		}
+		case ePlanRaid : {
+			// it is no secret any more
+			if (in_contact(fighters))
+				set_plan				(ePlanStrike,fighters);
+			else
+				update_detour			(fighters);
+			break;
+		}
+		case ePlanStrike : {
+			if ((time >= s_strike_time) || (last_death_time(fighters) > m_start_time))
+				set_plan				(fighters.size() > 1 ? ePlanBreakAway : ePlanNone,fighters);
+			break;
+		}
+		case ePlanBreakAway : {
+			if ((time >= s_max_rest_time) || ((time >= s_rest_time) && !losing(fighters)))
+				start_plan				(fighters.size() > 1 ? ePlanRaid : ePlanNone,fighters);
+			break;
+		}
 		case ePlanAttack : {
 			// they look for the one whom they have not found there, everybody by himself
 			if ((time >= s_attack_time) && !enemy_lost())
-				set_plan				(fighters.size() > 1 ? ePlanPress : ePlanNone);
+				set_plan				(fighters.size() > 1 ? ePlanPress : ePlanNone,fighters);
 			break;
 		}
 	}
 
 	if (m_plan != previous) { // PROBE
-		static LPCSTR const names[] = {"none","press","pincer","search","attack"}; const CAI_Stalker &first = fighters.front()->object(); // PROBE
-		Msg("PROBE_PLAN squad %d.%d.%d %s -> %s : %d men of the quality %.2f against %d, enemy %d %.1f m off, lost %d",first.g_Team(),first.g_Squad(),first.g_Group(),names[previous],names[m_plan],fighters.size(),quality(),object().enemy().enemies().size(),m_enemy->ID(),center(fighters).distance_to(enemy_position()),enemy_lost()); // PROBE
-		for (const CMemberOrder *order : fighters) if (m_plan != ePlanAttack) for (u32 side = 0; side < 2; ++side) if (m_detour_masks[side] & object().member().mask(&order->object())) Msg("PROBE_PLAN squad %d.%d.%d %d goes round by the %s",first.g_Team(),first.g_Squad(),first.g_Group(),order->object().ID(),side ? "right" : "left"); } // PROBE
+		static LPCSTR const names[] = {"none","press","pincer","search","attack","raid","strike","break away"}; const CAI_Stalker &first = fighters.front()->object(); // PROBE
+		Msg("PROBE_PLAN squad %d.%d.%d (%s) %s -> %s : %d men of the quality %.2f against %d, enemy %d %.1f m off, lost %d losing %d",first.g_Team(),first.g_Squad(),first.g_Group(),*first.CharacterInfo().Community().id(),names[previous],names[m_plan],fighters.size(),quality(),object().enemy().enemies().size(),m_enemy->ID(),center(fighters).distance_to(enemy_position()),enemy_lost(),losing(fighters)); // PROBE
+		for (const CMemberOrder *order : fighters) if (!can_change_enemy()) for (u32 side = 0; side < 2; ++side) if (m_detour_masks[side] & object().member().mask(&order->object())) Msg("PROBE_PLAN squad %d.%d.%d %d goes round by the %s",first.g_Team(),first.g_Squad(),first.g_Group(),order->object().ID(),side ? "right" : "left"); } // PROBE
 }
 
 // who has the shortest hidden way round, the two do not take the same side
@@ -320,8 +408,13 @@ void CAgentPlanManager::update_detour	(const MEMBER_STORAGE &fighters)
 	bool								hit = false, seen = false;
 	for (const CMemberOrder *order : fighters) {
 		const CAI_Stalker				&stalker = order->object();
-		if (!goes_round(&stalker))
-			continue;
+		if (!goes_round(&stalker)) {
+			if (m_plan == ePlanPincer)
+				continue;
+
+			// he has joined them later
+			m_detour_masks[detour_angle(stalker.Position()) < 0.f ? 0 : 1]	|= object().member().mask(&stalker);
+		}
 
 		hit								= hit || (stalker.memory().hit().last_hit_time() > m_start_time);
 		if (!order->detour()) {
@@ -341,8 +434,9 @@ void CAgentPlanManager::update_detour	(const MEMBER_STORAGE &fighters)
 		}
 	}
 
+	bool const							raid = m_plan == ePlanRaid;
 	if (hit || ((m_plan == ePlanSearch) && !enemy_lost()) || (!detour_count && !seen && (!not_started_count || !can_start))) {
-		set_plan						(ePlanPress);
+		set_plan						(raid ? ePlanStrike : ePlanPress,fighters);
 		return;
 	}
 
@@ -350,7 +444,7 @@ void CAgentPlanManager::update_detour	(const MEMBER_STORAGE &fighters)
 	if (!ready && !seen && (time < s_wait_time))
 		return;
 
-	set_plan							(ePlanAttack);
+	set_plan							(raid ? ePlanStrike : ePlanAttack,fighters);
 	if ((fighters.size() < 2) || !object().member().can_cry_info_phrase())
 		return;
 
@@ -402,6 +496,7 @@ bool CAgentPlanManager::can_detour		(const CAI_Stalker *stalker) const
 			return						(object().member().combat_members().size() < 2);
 		}
 		case ePlanSearch :
+		case ePlanRaid :
 			return						(true);
 		case ePlanAttack :
 			return						(enemy_lost());
@@ -431,10 +526,21 @@ bool CAgentPlanManager::in_place		(const CAI_Stalker *stalker) const
 // novices do not wait for the others
 bool CAgentPlanManager::can_attack		() const
 {
-	return								(((m_plan != ePlanPincer) && (m_plan != ePlanSearch)) || (quality() < s_order_quality));
+	return								(((m_plan != ePlanPincer) && (m_plan != ePlanSearch) && (m_plan != ePlanRaid)) || (quality() < s_order_quality));
 }
 
 bool CAgentPlanManager::need_covering_fire	() const
 {
-	return								((m_plan == ePlanPincer) || ((m_plan == ePlanAttack) && !enemy_lost()) || object().member().cover_detouring());
+	switch (m_plan) {
+		case ePlanPincer :
+		case ePlanStrike :
+			return						(true);
+		case ePlanAttack :
+			return						(!enemy_lost() || object().member().cover_detouring());
+		// they come unseen, nobody fires before the time
+		case ePlanRaid :
+			return						(false);
+		default :
+			return						(object().member().cover_detouring());
+	}
 }

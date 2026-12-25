@@ -217,6 +217,26 @@ panic_novice_k				= 1.0		;how easily he loses his head when comrades fall, he is
 panic_experienced_k			= 0.15
 fearless_communities		= monolith, zombied, arena_enemy
 
+;what a squad likes to do with its enemy, by the community of its first man. The greater the number, the more often, 0 is never.
+;Numbers, losses, distance and ranks decide too, a community that is not here has 1, 0.5, 0, 1
+[communities_plans]
+;				press		- they fire from their covers
+;				pincer		- one or two go round the enemy while the others fire
+;				raid		- they come near unseen, fire hard for a short time, break away and come again
+;				fall_back	- how easily they give ground, 2 : when the enemies are as many as they are, 1 : twice as many, 0 : never
+;			  	press,	pincer,	raid,	fall_back
+;================================================================
+stalker		=	1,		0.3,	0,		1.5
+monolith	=	1,		1,		0,		0
+military	=	1,		1,		0,		0.5
+killer		=	0.5,	1.5,	0.2,	1
+ecolog		=	1,		0.2,	0,		2
+dolg		=	1,		1,		0,		0.6
+freedom		=	0.5,	1.5,	0,		1
+bandit		=	0.3,	0.4,	2,		1.5
+zombied		=	0,		0,		0,		0
+arena_enemy =	1,		1,		0,		0.5
+
 
 ; диапазон изменения рангов при регистрации в новом смарт террейне
 [smart_terrain_rank_change]

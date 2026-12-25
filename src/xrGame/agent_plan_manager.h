@@ -20,10 +20,21 @@ public:
 		ePlanPincer,						// one or two go round the enemy, the others keep his head down until they are in place
 		ePlanSearch,						// the enemy is lost, they come to the place from two sides
 		ePlanAttack,						// all at once
+		ePlanRaid,							// they come near by both sides, unseen
+		ePlanStrike,						// all fire hard for a short time
+		ePlanBreakAway,						// they go to far covers all together and rest there, the fight is over until they come again
 	};
 
 	typedef CAgentMemberManager::MEMBER_STORAGE		MEMBER_STORAGE;
 	typedef CAgentMemberManager::squad_mask_type	squad_mask_type;
+
+private:
+	struct CPreference {					// of a faction, from communities_plans
+		float				m_press;
+		float				m_pincer;
+		float				m_raid;
+		float				m_fall_back;
+	};
 
 private:
 	CAgentManager			*m_object;
@@ -38,9 +49,15 @@ protected:
 			MEMBER_STORAGE	fighters			() const;
 			float			quality				() const;	// of their work together, by the ranks : .25 of novices, 1.7 of masters
 			const CMemberEnemy	*find_enemy		(const MEMBER_STORAGE &fighters) const;
+			bool			can_change_enemy	() const;
 			Fvector			enemy_position		() const;
 			bool			enemy_lost			() const;
-			void			set_plan			(EPlan plan);
+			bool			in_contact			(const MEMBER_STORAGE &fighters) const;
+			bool			losing				(const MEMBER_STORAGE &fighters) const;
+			CPreference		preference			(const MEMBER_STORAGE &fighters) const;
+			EPlan			favourite_plan		(const MEMBER_STORAGE &fighters) const;	// by chance, a squad does not do the same every time
+			void			set_plan			(EPlan plan, const MEMBER_STORAGE &fighters);
+			void			start_plan			(EPlan plan, const MEMBER_STORAGE &fighters);
 			bool			choose_detour		(const MEMBER_STORAGE &fighters);
 			void			choose_sides		(const MEMBER_STORAGE &fighters);
 			void			update_detour		(const MEMBER_STORAGE &fighters);

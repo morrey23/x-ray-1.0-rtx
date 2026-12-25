@@ -20,6 +20,9 @@
 #include "agent_manager.h"
 #include "agent_member_manager.h"
 #include "agent_enemy_manager.h"
+#include "agent_location_manager.h"
+#include "agent_plan_manager.h"
+#include "cover_point.h"
 #include "inventory_item.h"
 #include "sight_manager.h"
 #include "ai_object_location.h"
@@ -114,6 +117,26 @@ void CStalkerActionCombatBase::look_around			(const Fvector &enemy_position)
 	if (ai().level_graph().cover_in_direction(angle,object().ai_location().level_vertex_id()) > closed_value)
 		yaw								= angle;
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,0.f),true));
+}
+
+// he goes round the enemy from one hidden place to another, true when he is there and the squad attacks
+bool CStalkerActionCombatBase::detour				(const Fvector &enemy_position)
+{
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (object().movement().path_completed() && !plan.in_place(&object())) {
+		const CCoverPoint				*point = object().find_detour_cover(enemy_position,plan.detour_direction(&object()));
+		if (point) {
+			object().agent_manager().location().make_suitable	(&object(),point);
+			object().movement().set_level_dest_vertex	(point->level_vertex_id());
+			object().movement().set_desired_position	(&point->position());
+		}
+		else {
+			object().movement().set_nearest_accessible_position	();
+			object().movement().set_body_state			(eBodyStateCrouch);
+			object().movement().set_movement_type		(eMovementTypeStand);
+		}
+	}
+	return								(plan.in_place(&object()) && plan.can_attack());
 }
 
 void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance, u32 &min_queue_size, u32 &max_queue_size, u32 &min_queue_interval, u32 &max_queue_interval) const
