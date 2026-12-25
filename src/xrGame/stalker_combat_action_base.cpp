@@ -228,13 +228,14 @@ bool CStalkerActionCombatBase::detour				(const Fvector &enemy_position)
 
 void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance, u32 &min_queue_size, u32 &max_queue_size, u32 &min_queue_interval, u32 &max_queue_interval) const
 {
-	// nobody aims on the run, the bursts are the same as at an enemy who is near
-	float const							distance = object().hip_fire_mode() ? 0.f : enemy_distance;
-
-	/**/
 	int									weapon_type = 6;
 	if (object().best_weapon())
 		weapon_type = object().best_weapon()->object().ef_weapon_type();
+
+	// nobody aims on the run, the bursts are the same as at an enemy who is near, and for an experienced one with a pistol 30 metres are near
+	static const float					quick_pistol_factor = .5f;
+	bool const							quick_pistol = (weapon_type == 5) && (object().rank_delay() < 1.f);
+	float const							distance = object().hip_fire_mode() ? 0.f : (quick_pistol ? quick_pistol_factor : 1.f)*enemy_distance;
 
 	switch (weapon_type) {
 		// pistols
@@ -358,8 +359,20 @@ void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance,
 	}
 	}
 
-	// a machine gunner sees that the enemy is held down, the belt is not endless
 	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(object().best_weapon());
+	if (quick_pistol)
+		min_queue_size = max_queue_size	= 2;
+	else if (weapon && (max_queue_size > 2)) {
+		// a few rounds are enough to a master, the one who cannot hold the weapon does not take the finger off the trigger. Fire that holds
+		// the enemy down is long in any case
+		float const						factor = .6f*object().clumsiness(*weapon) - .2f;
+		float const						queue_factor = plan.suppresses(&object()) ? _max(factor,1.f) : factor;
+		min_queue_size					= _max(iFloor(queue_factor*float(min_queue_size)),2);
+		max_queue_size					= _max(iFloor(queue_factor*float(max_queue_size)),3);
+	}
+
+	// a machine gunner sees that the enemy is held down, the belt is not endless
 	if (plan.suppresses(&object()) && plan.enemy_held_down()) {
 		min_queue_size					= _max(min_queue_size/2,u32(1));
 		max_queue_size					= _max(max_queue_size/2,u32(1));

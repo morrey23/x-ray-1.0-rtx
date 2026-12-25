@@ -294,7 +294,7 @@ void CHudItem::on_a_hud_attach()
 
 u32 CHudItem::PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem*  W, u32 state)
 {
-	u32 anim_time					= PlayHUDMotion_noCB(M, bMixIn);
+	u32 anim_time					= iFloor(float(PlayHUDMotion_noCB(M, bMixIn))*GetMotionDelay(state));
 	if (anim_time>0)
 	{
 		m_bStopAtEndAnimIsRunning	= true;
