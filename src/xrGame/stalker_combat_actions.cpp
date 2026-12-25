@@ -1730,6 +1730,8 @@ void CStalkerCombatActionSmartCover::enter			()
 	float const							max_distance = s_enter_speed*object().m_fTimeUpdateDelta;
 	if (distance > max_distance)
 		step.mul						(max_distance/distance);
+	// a body that has come to rest does not carry him
+	object().character_physics_support()->movement()->EnableCharacter	();
 	object().character_physics_support()->movement()->SetPosition	(position.add(step));
 
 	MonsterSpace::SBoneRotation const	&body = object().movement().body_orientation();
