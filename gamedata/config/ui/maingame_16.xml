@@ -177,7 +177,7 @@
 	    	</static_fire_mode>
 
 
-		<progress x="947.6" y="663.2" width="73" height="97.3" stretch="1" sector_count="32" clockwise="1" begin_angle="0" end_angle="6.2832" blend="1">
+		<progress x="947.6" y="663.2" width="73" height="97.3" stretch="1" sector_count="32" clockwise="1" begin_angle="0.7854" end_angle="7.0686" blend="1">
 			<texture>ui_hud_soc_radiation</texture>
 		</progress>
 		<arrow x="979.5" y="688.9" width="9.1" height="98.3" heading="1" stretch="1" begin_angle="0.8" end_angle="-0.8" ang_velocity="0.7" clockwise="1">

@@ -209,7 +209,7 @@
 	        <text font="letterica16" color="ui_7" align="c" vert_align="c"/>
 	    </static_fire_mode>
 
-		<progress x="923.5" y="664.6" width="96" height="96" stretch="1" sector_count="32" clockwise="1" begin_angle="0" end_angle="6.2832" blend="1">
+		<progress x="923.5" y="664.6" width="96" height="96" stretch="1" sector_count="32" clockwise="1" begin_angle="0.7854" end_angle="7.0686" blend="1">
 			<texture>ui_hud_soc_radiation</texture>
 		</progress>
 		<arrow x="967" y="689.9" width="9" height="97" heading="1" stretch="1" begin_angle="0.8" end_angle="-0.8" ang_velocity="0.7" clockwise="1">
