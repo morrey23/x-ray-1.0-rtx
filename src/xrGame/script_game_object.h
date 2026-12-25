@@ -198,6 +198,7 @@ public:
 	// CCustomMonster
 			bool				CheckObjectVisibility(const CScriptGameObject *tpLuaGameObject);
 			bool				CheckTypeVisibility	(const char *section_name);
+			float				GetLuminocity		() const;
 			LPCSTR				WhoHitName			();
 			LPCSTR				WhoHitSectionName	();
 

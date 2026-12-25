@@ -28,6 +28,9 @@
 #include "client_spawn_manager.h"
 #include "memory_manager.h"
 #include "ai/monsters/basemonster/base_monster.h"
+#include "inventory.h"
+#include "weapon.h"
+#include "torch.h"
 
 #ifndef MASTER_GOLD
 #	include "actor.h"
@@ -291,10 +294,29 @@ float CVisualMemoryManager::object_visible_distance(const CGameObject *game_obje
 
 float CVisualMemoryManager::object_luminocity(const CGameObject *game_object) const
 {
-	if (!smart_cast<CActor const*>(game_object))
+	const CVisionParameters	&state = current_state();
+	const float	factor = smart_cast<CActor const*>(game_object) ? state.m_luminocity_factor : state.m_npc_luminocity_factor;
+	if (fis_zero(factor) || !smart_cast<CEntityAlive const*>(game_object))
 		return	(1.f);
+
 	float		luminocity = const_cast<CGameObject*>(game_object)->ROS()->get_luminocity();
-	float		power = log(luminocity > .001f ? luminocity : .001f)*current_state().m_luminocity_factor;
+
+	// he shines himself: with his torch, and for a moment with his shot
+	if (CInventoryOwner const* const owner = smart_cast<CInventoryOwner const*>(game_object)) {
+		for (CAttachableItem *item : owner->attached_objects()) {
+			CTorch const* const		torch = smart_cast<CTorch*>(item);
+			if (torch && torch->torch_active())
+				luminocity = _max(luminocity, state.m_torch_luminocity);
+		}
+
+		CWeapon const* const		weapon = smart_cast<CWeapon*>(owner->inventory().ActiveItem());
+		if (weapon && !weapon->IsSilencerAttached() && (Device.fTimeGlobal < weapon->m_fPredBulletTime + float(state.m_shot_visible_time) / 1000.f))
+			luminocity = state.m_full_luminocity;
+	}
+
+	luminocity /= state.m_full_luminocity;
+	clamp(luminocity, .001f, 1.f);
+	float		power = log(luminocity)*factor;
 	return		(exp(power));
 }
 
@@ -315,7 +337,14 @@ float CVisualMemoryManager::get_object_velocity(const CGameObject *game_object, 
 		);
 }
 
-float CVisualMemoryManager::get_visible_value(float distance, float object_distance, float time_delta, float object_velocity, float luminocity) const
+float CVisualMemoryManager::get_crouch_factor(const CGameObject *game_object) const
+{
+	CEntity const* const	entity = smart_cast<CEntity const*>(game_object);
+	CEntity::SEntityState	state;
+	return					((entity && entity->g_State(state) && state.bCrouch) ? current_state().m_crouch_factor : 1.f);
+}
+
+float CVisualMemoryManager::get_visible_value(float distance, float object_distance, float time_delta, float object_velocity, float luminocity, float crouch_factor) const
 {
 	float								always_visible_distance = current_state().m_always_visible_distance;
 
@@ -326,6 +355,7 @@ float CVisualMemoryManager::get_visible_value(float distance, float object_dista
 		time_delta /
 		current_state().m_time_quant *
 		luminocity *
+		crouch_factor *
 		(1.f + current_state().m_velocity_factor*object_velocity) *
 		(distance - object_distance) /
 		(distance - always_visible_distance) *
@@ -379,6 +409,8 @@ bool CVisualMemoryManager::visible(const CGameObject *game_object, float time_de
 #endif
 
 	float						object_distance, distance = object_visible_distance(game_object, object_distance);
+	const float					luminocity = object_luminocity(game_object), dark = current_state().m_dark_view_distance;
+	distance					*= dark + (1.f - dark)*luminocity;
 
 	CNotYetVisibleObject		*object = not_yet_visible_object(game_object);
 
@@ -398,7 +430,7 @@ bool CVisualMemoryManager::visible(const CGameObject *game_object, float time_de
 		CNotYetVisibleObject		new_object;
 		new_object.m_object = game_object;
 		new_object.m_prev_time = 0;
-		new_object.m_value = get_visible_value(distance, object_distance, time_delta, get_object_velocity(game_object, new_object), object_luminocity(game_object));
+		new_object.m_value = get_visible_value(distance, object_distance, time_delta, get_object_velocity(game_object, new_object), luminocity, get_crouch_factor(game_object));
 		clamp(new_object.m_value, 0.f, current_state().m_visibility_threshold + EPS_L);
 		new_object.m_update_time = Device.dwTimeGlobal;
 		new_object.m_prev_time = get_prev_time(game_object);
@@ -407,7 +439,7 @@ bool CVisualMemoryManager::visible(const CGameObject *game_object, float time_de
 	}
 
 	object->m_update_time = Device.dwTimeGlobal;
-	object->m_value += get_visible_value(distance, object_distance, time_delta, get_object_velocity(game_object, *object), object_luminocity(game_object));
+	object->m_value += get_visible_value(distance, object_distance, time_delta, get_object_velocity(game_object, *object), luminocity, get_crouch_factor(game_object));
 	clamp(object->m_value, 0.f, current_state().m_visibility_threshold + EPS_L);
 	object->m_prev_time = get_prev_time(game_object);
 

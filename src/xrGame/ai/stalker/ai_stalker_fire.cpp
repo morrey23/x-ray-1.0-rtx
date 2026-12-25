@@ -210,6 +210,14 @@ void CAI_Stalker::g_WeaponBones(int &L, int &R1, int &R2)
 		L = l_finger1;
 }
 
+BOOL CAI_Stalker::g_State(SEntityState& state) const
+{
+	state = SEntityState();
+	state.bCrouch = (movement().body_state() == eBodyStateCrouch);
+	state.fVelocity = m_pPhysics_support->movement()->GetVelocityActual();
+	return TRUE;
+}
+
 void CAI_Stalker::Hit(SHit* pHDS)
 {
 	//хит может меняться в зависимости от ранга (новички получают больше хита, чем ветераны)

@@ -142,6 +142,7 @@ public:
 	void			Export 					(light_Package& dest);
 #endif
 	void			set_attenuation_params	(float a0, float a1, float a2, float fo);
+	float			get_falloff				(const Fvector& P) const;
 
 	float			get_LOD					();
 
