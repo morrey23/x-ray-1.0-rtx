@@ -135,6 +135,12 @@ private:
 	float							m_fRankDelay;		// between his bursts, and while he hides
 	float							m_fRankCover;		// the part of a fight when he thinks of a cover
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
+	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
+
+	// the bullets that have passed near him
+private:
+	float							m_suppression;		// when the last of them passed
+	u32								m_suppression_time;
 
 	// hand to hand
 private:
@@ -292,6 +298,9 @@ public:
 	bool						enemies_see_me() const;
 	bool						under_fire() const;
 	bool						sniper() const;
+	float						suppression() const;
+	bool						suppressed() const;
+	void						on_bullet_near(float power);
 	void						update_best_item_info();
 	void						update_best_item_info_impl();
 	float						evaluate(const CInventoryItem *item) const;
@@ -848,6 +857,7 @@ public:
 	IC		float						rank_delay() const;
 	IC		float						rank_cover() const;
 	IC		float						rank_panic() const;
+	IC		float						rank_suppression() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

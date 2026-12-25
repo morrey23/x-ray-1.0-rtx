@@ -312,6 +312,7 @@ float CAI_Stalker::fear_value						() const
 	static const float					wound_value = 2.f, wound_health = .5f, wound_time = 8.f;
 	static const float					enemy_radius = 50.f, comrade_radius = 30.f;
 	static const float					comrade_value = .35f;
+	static const float					suppression_value = .3f;
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if (!enemy)
@@ -324,7 +325,7 @@ float CAI_Stalker::fear_value						() const
 			return						(0.f);
 	}
 
-	float								result = 0.f;
+	float								result = suppression_value*suppression();
 
 	for (const MemorySpace::CVisibleObject &object : memory().visual().objects()) {
 		const CAI_Stalker				*corpse = smart_cast<const CAI_Stalker*>(object.m_object);
@@ -391,7 +392,31 @@ bool CAI_Stalker::enemies_see_me					() const
 	}));
 }
 
-// he has just been hit, or the enemy is too near to miss
+// one bullet after another passes near him, he comes to himself when they stop
+float CAI_Stalker::suppression						() const
+{
+	static const float					fade_time = 3000.f;		// of 1, of a man of the middle rank
+
+	return								(_max(m_suppression - float(Device.dwTimeGlobal - m_suppression_time)/(rank_delay()*fade_time),0.f));
+}
+
+bool CAI_Stalker::suppressed						() const
+{
+	return								(suppression() >= 1.f);
+}
+
+void CAI_Stalker::on_bullet_near					(float power)
+{
+	static const float					power_value = .5f;		// a burst of a rifle at a man of the middle rank is not enough, two of them or a machine gun are
+	static const float					max_value = 2.5f;
+
+	bool const							was_suppressed = suppressed(); // PROBE
+	m_suppression						= _min(suppression() + rank_suppression()*power_value*power,max_value);
+	m_suppression_time					= Device.dwTimeGlobal;
+	if (!was_suppressed && suppressed()) Msg("PROBE_SUPPRESSED %d (%s) rank %d goes down, bears %.2f, the last bullet %.2f, looked out %d",ID(),*CharacterInfo().Community().id(),Rank(),rank_suppression(),power,looked_out()); // PROBE
+}
+
+// he has just been hit, bullets pass near him, or the enemy is too near to miss
 bool CAI_Stalker::under_fire						() const
 {
 	static const u32					hit_time = 3000;
@@ -402,7 +427,7 @@ bool CAI_Stalker::under_fire						() const
 		return							(false);
 
 	u32 const							last_hit_time = memory().hit().last_hit_time();
-	if (last_hit_time && (Device.dwTimeGlobal < last_hit_time + hit_time))
+	if (suppressed() || (last_hit_time && (Device.dwTimeGlobal < last_hit_time + hit_time)))
 		return							(true);
 
 	return								((Position().distance_to_sqr(enemy->Position()) < _sqr(point_blank_distance)) && enemies_see_me());
