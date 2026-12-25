@@ -373,6 +373,10 @@ bool CAI_Stalker::panic								()
 	// the one who runs already comes to himself only when a third of the fear is left
 	static const float					stop_value = .3f;
 
+	// the one who hardly stands leaves the fight, but he does not come out of a cover before their eyes. The fearless stay
+	if (!fis_zero(rank_panic()) && hardly_stands() && (retreating() || !brain().affect_cover() || !enemies_see_me()))
+		return							(true);
+
 	if (!fis_zero(rank_panic()) && (fear_value()*rank_panic() >= (retreating() ? stop_value : 1.f)))
 		return							(true);
 

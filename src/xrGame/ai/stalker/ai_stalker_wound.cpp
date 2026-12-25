@@ -74,6 +74,17 @@ void CAI_Stalker::update_wound_stage()
 		m_wound_stage		= stage;
 		m_wound_stagger_time	= Device.dwTimeGlobal + m_wound_stagger_interval;
 	}
+
+	if (!hardly_stands() || !m_wound_stagger_interval || (Device.dwTimeGlobal < m_wound_stagger_time))
+		return;
+
+	m_wound_stagger_time	= Device.dwTimeGlobal + ::Random.randI(m_wound_stagger_interval/2, 3*m_wound_stagger_interval/2);
+	if (critically_wounded() || !critical_wound_external_conditions_suitable())
+		return;
+
+	// he stops, holds the wound or goes down on a knee, and gets up again
+	m_critical_wound_type	= ::Random.randI(critical_wound_type_torso, critical_wound_type_leg_right + 1);
+	critical_wounded_state_start();
 }
 
 // in a fight, a script leads its people as it likes

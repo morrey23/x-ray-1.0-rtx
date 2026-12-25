@@ -261,20 +261,22 @@ void CStalkerActionRetreatFromEnemy::execute		()
 		object().movement().set_desired_position	(&point->position());
 	}
 
+	// the one who hardly stands needs his weapon on the way too
+	bool const							armed = in_order() || object().hardly_stands();
 	if (!object().movement().path_completed()) {
 		// a rifle is put on the back first, the animation needs both hands
 		CWeapon							*weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
 		bool const						free_hands = !weapon || weapon->strapped_mode() || !weapon->can_be_strapped();
 		object().movement().set_body_state			(eBodyStateStand);
 		object().movement().set_movement_type		(eMovementTypeRun);
-		object().movement().set_mental_state		(free_hands && !in_order() ? eMentalStatePanic : eMentalStateDanger);
-		if (!in_order())
+		object().movement().set_mental_state		(free_hands && !armed ? eMentalStatePanic : eMentalStateDanger);
+		if (!armed)
 			object().CObjectHandler::set_goal		(eObjectActionStrapped,object().best_weapon());
 		else if (fire_make_sense())
 			fire									();
 		else
 			aim_ready								();
-		if (!in_order() || !point || !go_from_enemy(point->position()))
+		if (!armed || !point || !go_from_enemy(point->position()))
 			object().sight().setup					(CSightAction(SightManager::eSightTypePathDirection,false));
 	}
 	else {
