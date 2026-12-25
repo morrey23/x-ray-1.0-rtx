@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "Interface.h"
+#include "Film.h"
 #include "TextureFile.h"
-#include "../../xrEngine/xrTheora_Surface.h"
 
 // draw in interface.h
 struct CInterface::SDraw
@@ -40,9 +40,9 @@ void CInterface::Create()
     bool is_ready = SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
     for (u32 i = 0; is_ready && i < PASS_LINES; ++i)
         is_ready =
-            HW12.CreatePass("interface", NULL, CHW12::GetBlend(BLENDS[i][0], BLENDS[i][1]), format, m_root, m_passes[i]);
+            HW12.CreatePass("interface", nullptr, CHW12::GetBlend(BLENDS[i][0], BLENDS[i][1]), format, m_root, m_passes[i]);
     is_ready = is_ready &&
-        HW12.CreatePass("interface", NULL, CHW12::GetBlend(BLENDS[PASS_OVER][0], BLENDS[PASS_OVER][1]), format, m_root,
+        HW12.CreatePass("interface", nullptr, CHW12::GetBlend(BLENDS[PASS_OVER][0], BLENDS[PASS_OVER][1]), format, m_root,
             m_passes[PASS_LINES], DXGI_FORMAT_UNKNOWN, D3D12_CULL_MODE_NONE, D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE) &&
         HW12.CreatePass("interface", "MENU", CHW12::GetBlend(BLENDS[PASS_SET][0], BLENDS[PASS_SET][1]), format, m_root,
             m_passes[PASS_MENU]);
@@ -62,26 +62,26 @@ void CInterface::Destroy()
 
 CTexture* CInterface::GetTexture(const Shader* shader)
 {
-    const ShaderElement* element = shader ? shader->E[0]._get() : NULL;
+    const ShaderElement* element = shader ? shader->E[0]._get() : nullptr;
     CTexture* texture =
-        element && !element->passes.empty() ? CTextureFile::GetTexture(*element->passes[0], "s_base") : NULL;
+        element && !element->passes.empty() ? CTextureFile::GetTexture(*element->passes[0], "s_base") : nullptr;
     if (texture && !texture->flags.bLoaded)
         texture->Load();
     return texture;
 }
 
-bool CInterface::FindLook(const Shader* shader, bool is_lines, SBatch& batch)
+bool CInterface::FindLook(const Shader* shader, bool is_lines, bool is_flat, SBatch& batch)
 {
-    const ShaderElement* element = shader ? shader->E[0]._get() : NULL;
+    const ShaderElement* element = shader ? shader->E[0]._get() : nullptr;
     if (!element || element->passes.size() != 1 || !element->passes[0]->ps || !element->passes[0]->vs)
         return false;
     const SPass& pass = *element->passes[0];
     const struct
     {
-        LPCSTR name;
+        pcstr name;
         u32 mode;
     }					pixels[]	= { { "stub_default", 0 }, { "stub_default_ma", FADED }, { "hud_font", LETTERS }, { "font2", INVERTED }, { "simple_color", PLAIN }, { "yuv2rgb", FILM } },
-						corners[]	= { { "stub_notransform_t", 0 }, { "stub_notransform_t_m2", DOUBLED }, { "stub_notransform_t_m4", FOURFOLD }, { "hud_crosshair", 0 }, { "stub_default", IN_WORLD } };
+						corners[]	= { { "stub_notransform_t", 0 }, { "stub_notransform_t_m2", DOUBLED }, { "stub_notransform_t_m4", FOURFOLD }, { "hud_crosshair", 0 }, { "stub_default", IN_WORLD }, { "editor", IN_WORLD } };
     const u32 pixels_count = sizeof(pixels) / sizeof(pixels[0]), corners_count = sizeof(corners) / sizeof(corners[0]);
     u32 p = 0, c = 0;
     while (p < pixels_count && xr_strcmp(pass.ps->cName, pixels[p].name))
@@ -94,19 +94,24 @@ bool CInterface::FindLook(const Shader* shader, bool is_lines, SBatch& batch)
     while (blend.BlendEnable && batch.pass < PASS_LINES &&
         (blend.SrcBlend != D3D_BLEND(BLENDS[batch.pass][0]) || blend.DestBlend != D3D_BLEND(BLENDS[batch.pass][1])))
         ++batch.pass;
-    if (p == pixels_count || c == corners_count || batch.pass == PASS_LINES || (is_lines && batch.pass != PASS_OVER))
+    CTexture* texture = GetTexture(shader);
+    const bool is_known = p < pixels_count && c < corners_count;
+    // lines that mix with nothing, as those of a DEBUG build, have a full alpha: it is the same as PASS_OVER
+    if ((!is_known && !texture) || batch.pass == PASS_LINES || (is_lines && batch.pass > PASS_OVER))
     {
-        RImplementation.Deferred.LeaveOut(element);
+        RImplementation.Deferred.LeaveOut(&pass);
         return false;
     }
+    if (!is_known)
+        RImplementation.Deferred.Replace(&pass, "a usual picture");
     if (is_lines)
         batch.pass = PASS_LINES;
-    batch.mode = pixels[p].mode | corners[c].mode;
+    batch.mode = p < pixels_count ? pixels[p].mode : 0;
+    batch.mode |= c < corners_count ? corners[c].mode : is_flat ? 0 : u32(IN_WORLD);
     batch.base = 0;
     if (batch.mode & PLAIN)
         return true;
 
-    CTexture* texture = GetTexture(shader);
     if (!texture)
         return false;
     const ref_constant sampler = pass.constants->get("smp_base");
@@ -115,30 +120,47 @@ bool CInterface::FindLook(const Shader* shader, bool is_lines, SBatch& batch)
     pass.state->state_code.UpdateDesc(samplers, is_used, 0);
     if (sampler && samplers[sampler->samp.index].AddressU == D3D_TEXTURE_ADDRESS_CLAMP)
         batch.mode |= CLAMPED;
-    if (batch.mode & FILM)
-    {
-        if (!texture->pTheora)
-            return false;
-        batch.base = GetFilm(*texture);
-        return true;
-    }
-    if (!m_pictures.IsLoaded(texture->cName))
-    {
-        HW12.BeginPass();
-        m_pictures.Load(texture->cName);
-        HW12.EndPass();
-    }
-    batch.base = m_pictures.Get(texture->cName);
-    if (batch.base != u32(-1))
-        batch.base += FIRST_PICTURE;
+    batch.base = GetPicture(*texture);
     return batch.base != u32(-1);
 }
 
-// As CTexture::apply_theora.
+u32 CInterface::GetPicture(CTexture& texture)
+{
+    if (texture.GetFilm())
+        return GetFilm(texture);
+    const shared_str& name = texture.cName;
+    if (!m_pictures.IsLoaded(name))
+    {
+        HW12.BeginPass();
+        m_pictures.Load(name);
+        HW12.EndPass();
+    }
+    const u32 picture = m_pictures.Get(name);
+    return picture != u32(-1) ? FIRST_PICTURE + picture : u32(-1);
+}
+
+u32 CInterface::GetPicture(const SFilm& film) const
+{
+    return film.shown ? film.first + film.shown % FILM_VIEWS : u32(-1);
+}
+
 u32 CInterface::GetFilm(CTexture& texture)
 {
+    HW12.BeginPass();
+    ID3D12Resource* picture = texture.GetFilm()->Update();
+    HW12.EndPass();
+    if (!picture)
+        return u32(-1);
+    SFilm& film = ReserveFilm(&texture);
+    if (film.picture.Get() != picture)
+        SetPicture(film, picture);
+    return GetPicture(film);
+}
+
+CInterface::SFilm& CInterface::ReserveFilm(const CTexture* texture)
+{
     typedef xr_map<const CTexture*, SFilm> films;
-    films::iterator known = m_films.find(&texture);
+    films::iterator known = m_films.find(texture);
     if (known == m_films.end())
     {
         SFilm film;
@@ -154,39 +176,22 @@ u32 CInterface::GetFilm(CTexture& texture)
             m_films.erase(oldest);
         }
         film.shown = 0;
-        known = m_films.insert(std::make_pair(&texture, film)).first;
+        known = m_films.insert(std::make_pair(texture, film)).first;
     }
-    SFilm& film = known->second;
-    film.frame = Device.dwFrame;
-    CTheoraSurface& player = *texture.pTheora;
-    if (player.Update(texture.m_play_time != u32(-1) ? texture.m_play_time : Device.dwTimeContinual))
-    {
-        DirectX::Image image = {};
-        image.width = player.Width(false);
-        image.height = player.Height(false);
-        image.format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        image.rowPitch = image.width * sizeof(u32);
-        image.slicePitch = image.rowPitch * image.height;
-        xr_vector<u32> pixels(image.width * image.height);
-        image.pixels = (u8*)&pixels.front();
-        int end = 0;
-        player.DecompressFrame(&pixels.front(), u32(image.width) - player.Width(true), end);
+    known->second.frame = Device.dwFrame;
+    return known->second;
+}
 
-        ComPtr<ID3D12Resource> picture;
-        HW12.BeginPass();
-        if (HW12.CreateTexture(&image, 1, 1, HW12.GetTemporary(), picture))
-        {
-            D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_descriptors->GetCPUDescriptorHandleForHeapStart();
-            descriptor.ptr += (film.first + ++film.shown % FILM_VIEWS) *
-                HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-            HW12.pDevice->CreateShaderResourceView(picture.Get(), NULL, descriptor);
-            if (film.picture)
-                HW12.GetTemporary().push_back(film.picture);
-            film.picture = picture;
-        }
-        HW12.EndPass();
-    }
-    return film.shown ? film.first + film.shown % FILM_VIEWS : u32(-1);
+void CInterface::SetPicture(SFilm& film, ID3D12Resource* picture)
+{
+    ++film.shown;
+    D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_descriptors->GetCPUDescriptorHandleForHeapStart();
+    descriptor.ptr +=
+        GetPicture(film) * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+    HW12.pDevice->CreateShaderResourceView(picture, nullptr, descriptor);
+    if (film.picture)
+        HW12.GetTemporary().push_back(film.picture);
+    film.picture = picture;
 }
 
 void CInterface::AddCorners(const FVF::TL* corners, u32 count, EKind kind)
@@ -220,7 +225,7 @@ void CInterface::AddCorners(const FVF::TL* corners, u32 count, EKind kind)
 void CInterface::Add(Shader* shader, const FVF::TL* corners, u32 count, EKind kind)
 {
     SBatch batch;
-    if (!FindLook(shader, kind == LINES || kind == LINE_STRIP, batch) || (batch.mode & IN_WORLD) ||
+    if (!FindLook(shader, kind == LINES || kind == LINE_STRIP, true, batch) || (batch.mode & IN_WORLD) ||
         (m_target != SCREEN && !CreateWindows()))
         return;
     const u32 first = m_corners.size();
@@ -232,7 +237,7 @@ void CInterface::Add(Shader* shader, const FVF::TL* corners, u32 count, EKind ki
 void CInterface::Add(Shader* shader, const Fmatrix& transform, const FVF::LIT* corners, u32 count, EKind kind)
 {
     SBatch batch;
-    if (m_target != SCREEN || !FindLook(shader, kind == LINES || kind == LINE_STRIP, batch) || !(batch.mode & IN_WORLD))
+    if (m_target != SCREEN || !FindLook(shader, kind == LINES || kind == LINE_STRIP, false, batch) || !(batch.mode & IN_WORLD))
         return;
     Fmatrix full;
     full.mul(Device.mFullTransform, transform);
@@ -262,7 +267,7 @@ void CInterface::AddBatch(SBatch& batch, u32 first)
         m_corners.resize(first);
         return;
     }
-    SBatch* last = m_batches.empty() ? NULL : &m_batches.back();
+    SBatch* last = m_batches.empty() ? nullptr : &m_batches.back();
     if (last && last->target == batch.target && last->pass == batch.pass && last->base == batch.base &&
         last->mode == batch.mode && last->scissor.cmp(batch.scissor) && last->first + last->count == first)
         last->count += batch.count;
@@ -312,9 +317,9 @@ bool CInterface::CreateWindows()
             m_windows[i]->GetDesc().Height == Device.dwHeight)
             continue;
         if (!HW12.CreateTarget(DXGI_FORMAT_R8G8B8A8_UNORM, Device.dwWidth, Device.dwHeight, m_windows[i],
-                i == BEND - MENU ? CHW12::EVEN : NULL))
+                i == BEND - MENU ? CHW12::EVEN : nullptr))
             return false;
-        HW12.pDevice->CreateShaderResourceView(m_windows[i].Get(), NULL, descriptor);
+        HW12.pDevice->CreateShaderResourceView(m_windows[i].Get(), nullptr, descriptor);
     }
     return true;
 }
@@ -356,7 +361,7 @@ void CInterface::Render()
                                {
                                    return !!(batch.mode & IN_WORLD);
                                }) != m_batches.end();
-    ID3D12Resource* depth = has_world ? RImplementation.Deferred.GetDepth() : NULL;
+    ID3D12Resource* depth = has_world ? RImplementation.Deferred.GetDepth() : nullptr;
     ComPtr<ID3D12Resource> corners;
     HW12.BeginPass();
     if (m_corners.empty() || HW12.CreateUpload(&m_corners.front(), m_corners.size() * sizeof(FVF::TL), corners))
@@ -375,7 +380,7 @@ void CInterface::Render()
             D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_descriptors->GetCPUDescriptorHandleForHeapStart();
             descriptor.ptr += (FIRST_DEPTH + HW12.GetFrame()) *
                 HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-            HW12.pDevice->CreateShaderResourceView(depth, NULL, descriptor);
+            HW12.pDevice->CreateShaderResourceView(depth, nullptr, descriptor);
             const D3D12_RESOURCE_BARRIER begin = CHW12::GetTransition(depth, D3D12_RESOURCE_STATE_COMMON, read);
             HW12.pList->ResourceBarrier(1, &begin);
         }
@@ -391,7 +396,7 @@ void CInterface::Render()
                 if (target == MENU)
                     HW12.ClearTarget();
                 if (target == BEND)
-                    HW12.ClearTarget(0, CHW12::EVEN);
+                    HW12.ClearTarget(CHW12::EVEN);
             }
             const D3D12_RESOURCE_BARRIER before[2] = { CHW12::GetTransition(m_windows[0].Get(), idle[MENU], read),
                 CHW12::GetTransition(m_windows[1].Get(), idle[BEND], read) };

@@ -1,24 +1,27 @@
 #include "stdafx.h"
 #include "RayTracer.h"
+#include "Film.h"
 #include "TextureFile.h"
 #include "LevelTriangles.h"
-#include "../xrRender/FVisual.h"
-#include "../xrRender/FProgressive.h"
-#include "../xrRender/FTreeVisual.h"
-#include "../xrRender/DetailManager.h"
-#include "../xrRender/SkeletonX.h"
-#include "../xrRender/ParticleEffect.h"
-#include "../xrRender/ParticleGroup.h"
-#include "../xrRender/dxEnvironmentRender.h"
-#include "../../xrEngine/rain.h"
-#include "../../xrEngine/thunderbolt.h"
-#include "../../xrEngine/wind.h"
+#include "Layers/xrRender/FVisual.h"
+#include "Layers/xrRender/FProgressive.h"
+#include "Layers/xrRender/FTreeVisual.h"
+#include "Layers/xrRender/DetailManager.h"
+#include "Layers/xrRender/SkeletonX.h"
+#include "Layers/xrRender/ParticleEffect.h"
+#include "Layers/xrRender/ParticleGroup.h"
+#include "Layers/xrRender/dxEnvironmentRender.h"
+#include "xrEngine/rain.h"
+#include "xrEngine/thunderbolt.h"
+#include "xrEngine/wind.h"
+#include "xrEngine/xr_object.h"
+#include "xrEngine/CustomHUD.h"
 
 float ps_r5_sun_size = 0.27f;   // the real sun
 float ps_r5_light_size = 0.04f; // a bulb
 float ps_r5_bounce_lumscale = 1.3f;
 float ps_r5_air_haze = 1.f;
-float ps_r5_cloud_shade = 0.85f;
+float ps_r5_cloud_shade = 0.65f;
 int ps_r5_scene_height = 720;
 
 // params in rays.h
@@ -52,6 +55,18 @@ struct CRayTracer::SBounce
         float core;
         Fvector right;
         u32 pattern;
+        Fvector arm;
+        float unused;
+
+        // Its shape and where it shines to, from its panes.
+        void SetBody(const SGlow& glow)
+        {
+            const float much = glow.axis.magnitude(); // half a tube has two thirds, a ball nothing
+            if (much > .05f)
+                axis.div(glow.axis, much);
+            arm = glow.arm;
+            right.set(_max(glow.radius, ps_r5_light_size), _min(much * 2.f, 1.f), glow.is_model ? 1.f : .5f);
+        }
     };
     struct SSmoke
     {
@@ -154,6 +169,8 @@ static void SetPlace(D3D12_RAYTRACING_INSTANCE_DESC& instance, const Fmatrix& pl
 
 static const u32 GRASS = 0x80;          // InstanceMask of the grass, as in rays.h: only some of the rays see it
 static const u32 MODELS = 0x40;         // and of what moves: it keeps no rain off
+static const u32 SHINING = 0x20;        // of what shines by itself and casts no shadow
+static const u32 PLAYER = 0x10;         // of the player while he looks out of his own eyes
 static const float FLOOD_STEP = 0.15f;  // metres, of the map of the water, as in bounce.h
 static const float FACE_QUANT = 2048.f; // of the places on the texture of a model, as in rays.h
 static const u32 NO_FACES = u32(-1);    // as in bounce.h
@@ -162,7 +179,7 @@ static const u32 NOT_BENT = u32(-1);
 static D3D12_RAYTRACING_INSTANCE_DESC GetInstance(ID3D12Resource* structure, const Fmatrix& place)
 {
     D3D12_RAYTRACING_INSTANCE_DESC instance = {};
-    instance.InstanceMask = 0xff & ~GRASS;
+    instance.InstanceMask = 0xff & ~(GRASS | SHINING | PLAYER);
     instance.AccelerationStructure = structure->GetGPUVirtualAddress();
     SetPlace(instance, place);
     return instance;
@@ -186,13 +203,14 @@ CRayTracer::CRayTracer()
 {
     m_static_instances = 0;
     m_first_grass = 0;
+    ZeroMemory(m_bent_ends, sizeof(m_bent_ends));
     m_bent_count = 0;
     m_face_count = 0;
     m_most_models = 0;
-    m_collecting = false;
+    m_collecting = 0;
     m_width = 0;
     m_height = 0;
-    m_scene_frame = u32(-1);
+    m_water_frame = u32(-1);
     m_bounce_frame = u32(-1);
     m_lamps_frame = u32(-1);
     m_air_frame = u32(-1);
@@ -232,8 +250,8 @@ bool CRayTracer::CreatePasses()
     CHECK_DX12(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
     const struct
     {
-        LPCSTR name;
-        LPCSTR variant;
+        pcstr name;
+        pcstr variant;
     } passes[PASSES] = {
         { "sun_rays" },
         { "sun_rays", "MORE" },
@@ -260,7 +278,7 @@ bool CRayTracer::CreatePasses()
     for (u32 i = 0; i < PASSES; ++i)
         if (!HW12.CreatePass(passes[i].name, passes[i].variant, m_root, m_passes[i]))
             return false;
-    if (!HW12.CreatePass("skinning", NULL, m_skinning_root, m_skinning))
+    if (!HW12.CreatePass("skinning", nullptr, m_skinning_root, m_skinning))
         return false;
     return true;
 }
@@ -344,9 +362,9 @@ void CRayTracer::CreateViews()
     ID3D12Resource* read[3] = { m_depth.Get(), m_between[0].Get(), m_between[1].Get() };
     ID3D12Resource* written[3] = { m_between[0].Get(), m_between[1].Get(), m_shadow.Get() };
     for (u32 i = 0; i < 3; ++i, descriptor.ptr += step)
-        HW12.pDevice->CreateShaderResourceView(read[i], NULL, descriptor);
+        HW12.pDevice->CreateShaderResourceView(read[i], nullptr, descriptor);
     for (u32 i = 0; i < 3; ++i, descriptor.ptr += step)
-        HW12.pDevice->CreateUnorderedAccessView(written[i], NULL, NULL, descriptor);
+        HW12.pDevice->CreateUnorderedAccessView(written[i], nullptr, nullptr, descriptor);
 
     // for the bounce twice: what one frame writes as its history is read by the next one
     for (u32 now = 0; now < 2; ++now)
@@ -361,14 +379,14 @@ void CRayTracer::CreateViews()
         ID3D12Resource* bounce_written[BOUNCE_WRITTEN] = { m_gathered[0].Get(), m_gathered[1].Get(),
             m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(), m_seen.Get(),
             m_mirror_history[now].Get(), m_mirror.Get(), m_air.Get(), m_air_history[now].Get(),
-            RImplementation.Post.GetImage(), RImplementation.Post.GetBright(), m_lamp_sum.Get(), m_lamp_share.Get(),
+            RImplementation.Post.GetImage(), m_surface.Get(), m_lamp_sum.Get(), m_lamp_share.Get(),
             m_lamp_history[now].Get(), m_smoke_history[now].Get(), m_smoke.Get(), m_ways[0].Get(), m_ways[1].Get(),
-            m_ways_history[now].Get(), m_ground.Get(), m_flood.Get(), m_surface.Get() };
+            m_ways_history[now].Get(), m_ground.Get(), m_flood.Get() };
         for (u32 i = 0; i < BOUNCE_READ; ++i, descriptor.ptr += step)
-            HW12.pDevice->CreateShaderResourceView(bounce_read[i], bounce_read[i] == m_light.Get() ? &shine : NULL,
+            HW12.pDevice->CreateShaderResourceView(bounce_read[i], bounce_read[i] == m_light.Get() ? &shine : nullptr,
                 descriptor);
         for (u32 i = 0; i < BOUNCE_WRITTEN; ++i, descriptor.ptr += step)
-            HW12.pDevice->CreateUnorderedAccessView(bounce_written[i], NULL, NULL, descriptor);
+            HW12.pDevice->CreateUnorderedAccessView(bounce_written[i], nullptr, nullptr, descriptor);
     }
 }
 
@@ -415,7 +433,7 @@ u32 CRayTracer::GetTexture(const shared_str& name, SLoading& loading)
     DirectX::ScratchImage file, plain;
     IReader* reader = FS.r_open(path);
     const HRESULT loaded =
-        DirectX::LoadFromDDSMemory((const u8*)reader->pointer(), reader->length(), DirectX::DDS_FLAGS_NONE, NULL, file);
+        DirectX::LoadFromDDSMemory((const u8*)reader->pointer(), reader->length(), DirectX::DDS_FLAGS_NONE, nullptr, file);
     FS.r_close(reader);
     if (FAILED(loaded))
         return u32(-1);
@@ -443,7 +461,7 @@ u32 CRayTracer::GetTexture(const shared_str& name, SLoading& loading)
     D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_descriptors->GetCPUDescriptorHandleForHeapStart();
     descriptor.ptr +=
         (FIRST_TEXTURE + index) * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-    HW12.pDevice->CreateShaderResourceView(texture.Get(), NULL, descriptor);
+    HW12.pDevice->CreateShaderResourceView(texture.Get(), nullptr, descriptor);
     loading.textures.push_back(name);
     m_textures.push_back(texture);
     loading.memory += u32(alpha.GetPixelsSize());
@@ -454,7 +472,7 @@ u32 CRayTracer::GetTexture(const shared_str& name, SLoading& loading)
 // more than 256 pixels wide: that is enough for what is seen in a mirror.
 u32 CRayTracer::GetColor(const dxRender_Visual* visual, resources& temporary)
 {
-    const ShaderElement* element = visual->shader ? visual->shader->E[SE_R2_NORMAL_HQ]._get() : NULL;
+    const ShaderElement* element = visual->shader ? visual->shader->E[SE_R2_NORMAL_HQ]._get() : nullptr;
     if (!element || element->passes.empty())
         return 0;
     const shared_str name = CTextureFile::GetName(*element->passes[0], "s_base");
@@ -470,12 +488,13 @@ u32 CRayTracer::LoadColor(const shared_str& name, resources& temporary)
         m_colors.push_back(ComPtr<ID3D12Resource>());
         m_albedos.push_back(Fvector().set(grey[0] / 255.f, grey[1] / 255.f, grey[2] / 255.f));
         m_opacities.push_back(SOpacity());
+        m_films.push_back(ref_texture());
         if (HW12.CreateTexture(&image, 1, 1, temporary, m_colors.back()))
         {
             D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_descriptors->GetCPUDescriptorHandleForHeapStart();
             descriptor.ptr +=
                 FIRST_COLOR * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-            HW12.pDevice->CreateShaderResourceView(m_colors.back().Get(), NULL, descriptor);
+            HW12.pDevice->CreateShaderResourceView(m_colors.back().Get(), nullptr, descriptor);
         }
     }
 
@@ -484,28 +503,20 @@ u32 CRayTracer::LoadColor(const shared_str& name, resources& temporary)
         return known->second;
     m_color_indices[name] = 0;
 
+    // a film has only one picture, so a mirror shows what the wall shows
+    const ref_texture film = CFilm::Find(name);
     CTextureFile file;
-    if (m_colors.size() == MAX_COLORS || !file.Open(name, 256))
+    if (m_colors.size() == MAX_COLORS || (!film && !file.Open(name, 256)))
         return 0;
     ComPtr<ID3D12Resource> texture;
     Fvector albedo = m_albedos.front();
     SOpacity opacity = SOpacity();
-    const bool taken = HW12.CreateTexture(file.levels, file.count, 1, temporary, texture);
-    if (taken)
+    if (film)
+        texture = film->GetFilm()->Update();
+    else if (HW12.CreateTexture(file.levels, file.count, 1, temporary, texture))
     {
+        CTextureFile::GetColor(file.levels[file.count - 1], albedo);
         DirectX::ScratchImage smallest;
-        if (SUCCEEDED(CTextureFile::Unpack(file.levels[file.count - 1], smallest)))
-        {
-            const DirectX::Image& pixels = *smallest.GetImage(0, 0, 0);
-            albedo.set(0.f, 0.f, 0.f);
-            for (size_t y = 0; y < pixels.height; ++y)
-                for (size_t x = 0; x < pixels.width; ++x)
-                {
-                    const u8* pixel = pixels.pixels + y * pixels.rowPitch + x * 4;
-                    albedo.add(Fvector().set(pixel[0], pixel[1], pixel[2]));
-                }
-            albedo.div(255.f * float(pixels.width * pixels.height));
-        }
         size_t level = 0;
         while (level + 1 < file.count && file.levels[level].width > 64)
             ++level;
@@ -518,19 +529,25 @@ u32 CRayTracer::LoadColor(const shared_str& name, resources& temporary)
                     opacity.pixels.push_back(pixels.pixels[y * pixels.rowPitch + x * 4 + 3]);
         }
     }
-    if (!taken)
+    if (!texture)
         return 0;
 
     const u32 index = m_colors.size();
     D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_descriptors->GetCPUDescriptorHandleForHeapStart();
     descriptor.ptr +=
         (FIRST_COLOR + index) * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-    HW12.pDevice->CreateShaderResourceView(texture.Get(), NULL, descriptor);
+    HW12.pDevice->CreateShaderResourceView(texture.Get(), nullptr, descriptor);
     m_colors.push_back(texture);
     m_albedos.push_back(albedo);
     m_opacities.push_back(opacity);
+    m_films.push_back(film);
     m_color_indices[name] = index;
     return index;
+}
+
+const Fvector& CRayTracer::GetAlbedo(u32 color) const
+{
+    return m_films[color] ? m_films[color]->GetFilm()->GetColor() : m_albedos[color];
 }
 
 float CRayTracer::GetOpacity(u32 color, const Fvector2& from, const Fvector2& to) const
@@ -564,7 +581,7 @@ u32 CRayTracer::GetSky(const shared_str& name)
     DirectX::ScratchImage file;
     IReader* reader = FS.r_open(path);
     const HRESULT loaded =
-        DirectX::LoadFromDDSMemory((const u8*)reader->pointer(), reader->length(), DirectX::DDS_FLAGS_NONE, NULL, file);
+        DirectX::LoadFromDDSMemory((const u8*)reader->pointer(), reader->length(), DirectX::DDS_FLAGS_NONE, nullptr, file);
     FS.r_close(reader);
     if (FAILED(loaded) || file.GetMetadata().arraySize != 6)
     {
@@ -629,7 +646,7 @@ bool CRayTracer::GetMesh(const dxRender_Visual* visual, SLoading& loading, D3D12
     if (!vertices || !indices)
         return false;
 
-    const D3DVERTEXELEMENT9* uv = NULL;
+    const D3DVERTEXELEMENT9* uv = nullptr;
     bool position = false;
     for (const D3DVERTEXELEMENT9* e = t.format; e->Stream != 0xff; ++e)
     {
@@ -658,7 +675,7 @@ bool CRayTracer::GetMesh(const dxRender_Visual* visual, SLoading& loading, D3D12
     }
 
     surface.color = uv ? GetColor(visual, loading.temporary) : 0;
-    surface.albedo = m_albedos[surface.color];
+    surface.albedo = GetAlbedo(surface.color);
     surface.first_uv = loading.uvs.size();
     surface.uv_scale = dynamic_cast<const FTreeVisual*>(visual) ? 1.f / float(FTreeVisual_quant) : 32.f / 32768.f;
     surface.first_normal = loading.normals.size();
@@ -680,7 +697,7 @@ bool CRayTracer::GetMesh(const dxRender_Visual* visual, SLoading& loading, D3D12
 
 bool CRayTracer::GetMesh(const CDetail& grass, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface)
 {
-    const ShaderElement* drawn = grass.shader ? grass.shader->E[SE_R2_NORMAL_HQ]._get() : NULL;
+    const ShaderElement* drawn = grass.shader ? grass.shader->E[SE_R2_NORMAL_HQ]._get() : nullptr;
     if (!drawn || drawn->passes.empty() || !drawn->passes[0]->T || drawn->passes[0]->T->empty() || !grass.number_indices)
         return false;
     const shared_str& name = drawn->passes[0]->T->front().second->cName;
@@ -701,7 +718,7 @@ bool CRayTracer::GetMesh(const CDetail& grass, SLoading& loading, D3D12_RAYTRACI
 
     const float quant = 16384.f;
     surface.color = LoadColor(name, loading.temporary);
-    surface.albedo = m_albedos[surface.color];
+    surface.albedo = GetAlbedo(surface.color);
     surface.first_uv = loading.uvs.size();
     surface.uv_scale = 1.f / quant;
     surface.first_normal = loading.normals.size();
@@ -737,7 +754,7 @@ bool CRayTracer::BuildStructure(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCT
     build.DestAccelerationStructureData = structure.resource->GetGPUVirtualAddress();
     build.Inputs = inputs;
     build.ScratchAccelerationStructureData = structure.scratch->GetGPUVirtualAddress();
-    HW12.pList->BuildRaytracingAccelerationStructure(&build, 0, NULL);
+    HW12.pList->BuildRaytracingAccelerationStructure(&build, 0, nullptr);
 
     D3D12_RESOURCE_BARRIER barrier = {};
     barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
@@ -764,6 +781,48 @@ bool CRayTracer::BuildMeshes(const D3D12_RAYTRACING_GEOMETRY_DESC* meshes, u32 c
     return true;
 }
 
+// The panes of the lamps that are a part of the level. A mesh may hold several: what does not touch is another lamp.
+void CRayTracer::LoadGlows(const SLevelTriangles& triangles)
+{
+    const u8* vertices = &m_vertices[triangles.vb].front() + triangles.first_vertex * triangles.stride;
+    const u16* indices = (const u16*)&m_indices[triangles.ib].front() + triangles.first;
+    xr_vector<vertRender> corners(triangles.vertex_count);
+    for (u32 i = 0; i < corners.size(); ++i)
+    {
+        // all the formats of a level begin alike: the point, then the normal
+        const u8* vertex = vertices + i * triangles.stride;
+        corners[i].P = *(const Fvector*)vertex;
+        corners[i].N = GetNormal(*(const u32*)(vertex + sizeof(Fvector)));
+    }
+    xr_vector<u16> rest;
+    rest.assign(indices, indices + triangles.count);
+    while (!rest.empty())
+    {
+        xr_vector<u16> lamp;
+        lamp.assign(rest.end() - 3, rest.end());
+        rest.erase(rest.end() - 3, rest.end());
+        for (u32 i = 0; i < lamp.size(); ++i)
+        {
+            const Fvector place = corners[lamp[i]].P;
+            for (u32 k = 0; k < rest.size();)
+            {
+                const xr_vector<u16>::iterator face = rest.begin() + k;
+                if (place.similar(corners[face[0]].P) || place.similar(corners[face[1]].P) ||
+                    place.similar(corners[face[2]].P))
+                {
+                    lamp.insert(lamp.end(), face, face + 3);
+                    rest.erase(face, face + 3);
+                }
+                else
+                    k += 3;
+            }
+        }
+        SGlow glow = {};
+        if (glow.SetBody(corners, &lamp.front(), lamp.size()) > 0.f)
+            m_level_glows.push_back(glow);
+    }
+}
+
 bool CRayTracer::BuildScene(SLoading& loading)
 {
     // a tree is a mesh put into many places, everything else stands where it was modelled
@@ -777,12 +836,18 @@ bool CRayTracer::BuildScene(SLoading& loading)
     for (u32 i = 0; i < RImplementation.Visuals.size(); ++i)
     {
         dxRender_Visual* visual = RImplementation.Visuals[i];
-        SLevelTriangles late;
-        if (CForward::IsLate(*visual) && late.Find(visual))
-            RImplementation.Forward.LoadMesh(visual, late.format, late.stride,
-                &m_vertices[late.vb].front() + late.first_vertex * late.stride,
-                (const u16*)&m_indices[late.ib].front() + late.first, late.count);
-        if (const FTreeVisual* tree = dynamic_cast<const FTreeVisual*>(visual))
+        SLevelTriangles triangles;
+        const bool is_found = triangles.Find(visual);
+        // CForward gets what CDeferred has not taken, but it could not put a tree in its place
+        const FTreeVisual* tree = dynamic_cast<const FTreeVisual*>(visual);
+        if (is_found && visual->shader &&
+            (CForward::IsLate(*visual) || (!tree && !RImplementation.Deferred.HasMesh(visual))))
+            RImplementation.Forward.LoadMesh(visual, triangles.format, triangles.stride,
+                &m_vertices[triangles.vb].front() + triangles.first_vertex * triangles.stride,
+                (const u16*)&m_indices[triangles.ib].front() + triangles.first, triangles.count);
+        if (is_found && CForward::IsNothing(*visual))
+            LoadGlows(triangles);
+        if (tree)
         {
             const tree_kind kind(std::make_pair(tree->vb, tree->vBase), std::make_pair(tree->shader._get(), tree->iBase));
             xr_map<tree_kind, u32>::iterator known = kinds.find(kind);
@@ -864,8 +929,9 @@ bool CRayTracer::BuildScene(SLoading& loading)
         loading.memory += u32(m_structures[i]->GetDesc().Width);
     loading.memory +=
         u32(m_uvs->GetDesc().Width + m_normals->GetDesc().Width + m_surfaces->GetDesc().Width + m_faces->GetDesc().Width);
-    Msg("* rays: %d solid meshes, %d with holes, %d trees of %d kinds, %d textures with holes, %d colours",
-        solid.size(), holes.size(), places.size(), trees.size(), loading.textures.size(), m_colors.size());
+    Msg("* rays: %d solid meshes, %d with holes, %d trees of %d kinds, %d textures with holes, %d colours, %d lamps",
+        solid.size(), holes.size(), places.size(), trees.size(), loading.textures.size(), m_colors.size(),
+        m_level_glows.size());
     return true;
 }
 
@@ -902,7 +968,8 @@ void CRayTracer::Unload()
         Msg("* rays: %d meshes of models came near, %d triangles of %d; in one frame %d meshes at most, of %d",
             m_models.size(), m_face_count, MAX_FACES, m_most_models, MAX_MODELS);
     m_models.clear();
-    m_bent_structure = SStructure();
+    for (SStructure& structure : m_bent_structures)
+        structure = SStructure();
     m_bent_vertices.Reset();
     m_faces.Reset();
     m_face_count = 0;
@@ -910,7 +977,6 @@ void CRayTracer::Unload()
     m_most_models = 0;
 
     m_scene = SStructure();
-    m_scene_frame = u32(-1);
     m_instances.clear();
     m_swaying.clear();
     m_grass.clear();
@@ -924,9 +990,11 @@ void CRayTracer::Unload()
     m_colors.clear();
     m_albedos.clear();
     m_opacities.clear();
+    m_films.clear();
     m_color_indices.clear();
     m_sky_indices.clear();
     m_horizons.clear();
+    m_level_glows.clear();
     m_history_frame = u32(-1);
     m_flood_made.set(flt_max, flt_max);
     m_vertices.clear();
@@ -964,6 +1032,14 @@ bool CRayTracer::LoadModel(const SModelTriangles& triangles, SModel& model)
         temporary.push_back(model.indices);
         model.vertices.Reset();
         model.indices.Reset();
+
+        xr_vector<vertRender> straight(corners.size());
+        for (u32 i = 0; i < straight.size(); ++i)
+        {
+            straight[i].P = corners[i].P;
+            straight[i].N = GetNormal(corners[i].N);
+        }
+        model.area = model.body.SetBody(straight, triangles.indices + triangles.first, count);
     }
     model.vertex_count = vertices.size();
     model.index_count = count;
@@ -1010,19 +1086,28 @@ void CRayTracer::AddModel(dxRender_Visual* visual, const Fmatrix& transform)
     if (visual->m_bRayTraced || !triangles.Find(visual))
         return;
 
-    // what the shadow map would not draw either
-    const ShaderElement* shader = visual->shader ? visual->shader->E[SE_R2_SHADOW]._get() : NULL;
-    if (!shader || shader->passes.empty() || shader->flags.iPriority / 2 || shader->flags.bStrictB2F)
+    // what the shadow map would not draw either, but for what shines
+    if (!visual->shader)
+        return;
+    const ShaderElement* drawn = visual->shader->E[SE_R2_NORMAL_HQ]._get();
+    const ShaderElement* shader = visual->shader->E[SE_R2_SHADOW]._get();
+    const float shine = drawn ? CDeferred::GetShine(visual, drawn) : 0.f;
+    const bool has_shadow =
+        shader && !shader->passes.empty() && !(shader->flags.iPriority / 2) && !shader->flags.bStrictB2F;
+    if (!has_shadow && shine <= 0.f)
         return;
     // the holes of a model are the edges of feathers and teeth, it is taken as solid; but the glow around a lamp is nothing but a hole
-    const SPass& pass = *shader->passes[0];
-    if (pass.ps && strstr(*pass.ps->cName, "aref") && pass.T && !pass.T->empty() &&
-        !strncmp(*pass.T->front().second->cName, "glow\\", 5))
+    const SPass* pass = has_shadow ? shader->passes[0]._get() : nullptr;
+    if (pass && pass->ps && strstr(pass->ps->cName.c_str(), "aref") && pass->T && !pass->T->empty() &&
+        !strncmp(pass->T->front().second->cName.c_str(), "glow\\", 5))
         return;
 
     const SModel& model = GetModel(triangles);
     if (!model.index_count)
         return;
+    const u32 color = GetColor(visual, HW12.GetTemporary());
+    if (shine > 0.f)
+        AddGlow(model, triangles, transform, color, shine);
     if (model.structure)
     {
         const Fmatrix place = triangles.GetBone(0, transform);
@@ -1030,17 +1115,21 @@ void CRayTracer::AddModel(dxRender_Visual* visual, const Fmatrix& transform)
             return; // a hidden bone is shrunk to a point
         m_instances.push_back(GetInstance(model.structure.Get(), place));
         m_instances.back().InstanceID = MODEL + m_rigid_surfaces.size();
-        m_instances.back().InstanceMask = MODELS;
-        const SModelSurface surface = { GetColor(visual, HW12.GetTemporary()), model.first_face, NOT_BENT, 0 };
+        m_instances.back().InstanceMask = has_shadow ? m_collecting : SHINING;
+        const SModelSurface surface = { color, model.first_face, NOT_BENT, shine };
         m_rigid_surfaces.push_back(surface);
     }
     else
     {
         const SBentModel bent = { &model, m_bones.size(), m_bent_count };
         triangles.GetBones(transform, m_bones);
-        m_bent.push_back(bent);
-        const SModelSurface surface = { GetColor(visual, HW12.GetTemporary()), model.first_face, m_bent_count, 0 };
-        m_bent_surfaces.push_back(surface);
+        const SModelSurface surface = { color, model.first_face, m_bent_count, shine };
+        const u32 structure = !has_shadow ? BENT_SHINING : m_collecting == PLAYER ? BENT_PLAYER : BENT_MODELS;
+        const u32 at = m_bent_ends[structure];
+        m_bent.insert(m_bent.begin() + at, bent);
+        m_bent_surfaces.insert(m_bent_surfaces.begin() + at, surface);
+        for (u32 i = structure; i < BENT_STRUCTURES; ++i)
+            ++m_bent_ends[i];
         m_bent_count += model.vertex_count;
     }
     visual->m_bRayTraced = true;
@@ -1054,6 +1143,7 @@ void CRayTracer::ReleaseModels()
     m_taken.clear();
     m_instances.resize(m_static_instances);
     m_bent.clear();
+    ZeroMemory(m_bent_ends, sizeof(m_bent_ends));
     m_rigid_surfaces.clear();
     m_bent_surfaces.clear();
     m_bones.clear();
@@ -1082,20 +1172,22 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
     for (u32 i = 0; i < effects.size(); ++i)
     {
         PS::CParticleEffect* effect = (PS::CParticleEffect*)effects[i];
-        const PS::CPEDef* about = effect ? effect->GetDefinition() : NULL;
+        const PS::CPEDef* about = effect ? effect->GetDefinition() : nullptr;
         if (!about || !about->m_ShaderName.size())
             continue;
         m_has_smoke = m_has_smoke || effect->ParticlesCount();
         // as in CBlender_Particle: smoke does not shine even where it is added to the picture
-        const bool is_smoke = strstr(*about->m_TextureName, "smoke") || strstr(*about->m_TextureName, "puff") ||
-            strstr(*about->m_TextureName, "explosion");
-        const bool covers = IsSmokeEnabled() && is_smoke && strstr(*about->m_ShaderName, "blend");
-        const bool shines = strstr(*about->m_ShaderName, "add") && !strstr(*about->m_TextureName, "smoke");
+        string_path texture; // some name a second one, for the distortion
+        _GetItem(about->m_TextureName.c_str(), 0, texture);
+        const bool is_smoke = strstr(texture, "smoke") || strstr(texture, "puff") || strstr(texture, "explosion");
+        const bool covers = IsSmokeEnabled() && is_smoke && strstr(about->m_ShaderName.c_str(), "blend");
+        const bool shines = strstr(about->m_ShaderName.c_str(), "add") && !strstr(texture, "smoke") &&
+            !strstr(texture, "distort") && !strstr(effect->Name().c_str(), "smoke");
         if (!covers && !shines)
             continue;
-        const u32 color = LoadColor(about->m_TextureName, HW12.GetTemporary());
-        const Fvector picture = m_albedos[color];
-        PAPI::Particle* particles = NULL;
+        const u32 color = LoadColor(texture, HW12.GetTemporary());
+        const Fvector picture = GetAlbedo(color);
+        PAPI::Particle* particles = nullptr;
         u32 count = 0;
         PAPI::ParticleManager()->GetParticles(effect->GetHandleEffect(), particles, count);
         for (u32 k = 0; k < count; ++k)
@@ -1131,12 +1223,8 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
         return;
     centre.div(sum);
     centre.y += 0.25f; // what creeps over the ground must not light it from below
-    const lamps& around = GetLampsAround();
-    bool lit = false; // a fire of the game that has its lamp already: only the water shows it then
-    for (u32 i = 0; !lit && i < around.size(); ++i)
-        lit = around[i].second->position.distance_to(centre) < 1.5f && !IsFill(*around[i].second);
 
-    SGlow glow;
+    SGlow glow = {};
     glow.name = effects.empty() ? shared_str() : ((PS::CParticleEffect*)effects.front())->Name();
     glow.position = centre;
     // the mean of a texture is paler than what the eye sees burn in it
@@ -1144,16 +1232,114 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
     glow.color.set(_max(0.f, grey + (light.x - grey) * 2.2f), _max(0.f, grey + (light.y - grey) * 2.2f),
         _max(0.f, grey + (light.z - grey) * 2.2f));
     glow.color.mul(_min(1.5f, 0.9f * _sqrt(bright)) / _max(glow.color.x, _max(glow.color.y, glow.color.z)));
-    glow.core = lit ? 0.f : clampr(1.2f + 1.2f * _sqrt(bright), 1.f, 6.f);
+    glow.core = clampr(1.2f + 1.2f * _sqrt(bright), 1.f, 6.f);
     glow.radius = clampr(0.3f * _sqrt(area), 0.05f, 0.6f);
+    AddGlow(glow);
+}
+
+float CRayTracer::SGlow::SetBody(const xr_vector<vertRender>& corners, const u16* indices, u32 count)
+{
+    const Fvector first = corners[indices[0]].P; // far from the middle of the level the squares would be too coarse
+    float area = 0.f;
+    Fvector squares[3] = {}; // how far its parts lie from there, each way by each way
+    position.set(0.f, 0.f, 0.f);
+    axis.set(0.f, 0.f, 0.f);
+    for (const u16 *index = indices, *end = index + count; index != end; index += 3)
+    {
+        Fvector p[4], normal = {};
+        for (u32 i = 0; i < 3; ++i)
+        {
+            p[i].sub(corners[index[i]].P, first);
+            normal.add(corners[index[i]].N);
+        }
+        p[3].add(p[0], p[1]).add(p[2]);
+        const float part = .5f * Fvector().crossproduct(Fvector().sub(p[1], p[0]), Fvector().sub(p[2], p[0])).magnitude();
+        position.mad(p[3], part / 3.f);
+        axis.mad(normal, part / 3.f);
+        area += part;
+        for (const Fvector& it : p)
+        {
+            squares[0].mad(it, it.x * part / 12.f);
+            squares[1].mad(it, it.y * part / 12.f);
+            squares[2].mad(it, it.z * part / 12.f);
+        }
+    }
+    if (area < EPS_S)
+        return 0.f;
+    position.div(area);
+    axis.div(area);
+    float all = 0.f;
+    for (u32 i = 0; i < 3; ++i)
+    {
+        squares[i].div(area).mad(position, -position[i]);
+        all += squares[i][i];
+    }
+    // the way that it is the longest: whatever is multiplied by them turns to it
+    Fvector along = { 1.f, .9f, .8f };
+    float most = 0.f;
+    for (u32 i = 0; i < 16; ++i)
+    {
+        const Fvector next = { squares[0].dotproduct(along), squares[1].dotproduct(along), squares[2].dotproduct(along) };
+        most = next.magnitude();
+        if (most < EPS_S)
+            break;
+        along.div(next, most);
+    }
+    arm.mul(along, _sqrt(3.f * most));
+    radius = clampr(_sqrt(3.f * _max(all - most, 0.f)), .02f, .6f);
+    if (arm.magnitude() < 2.f * radius)
+        arm.set(0.f, 0.f, 0.f);
+    position.add(first);
+    return area;
+}
+
+// The panes of a lamp, a screen: they shine by as much as they are large. The small light on a device is seen, but it lights nothing.
+void CRayTracer::AddGlow(const SModel& model, const SModelTriangles& triangles, const Fmatrix& transform, u32 color,
+    float shine)
+{
+    SGlow glow = model.body;
+    float area = model.area;
+    if (model.structure)
+    {
+        const Fmatrix place = triangles.GetBone(0, transform);
+        place.transform_tiny(glow.position);
+        place.transform_dir(glow.arm);
+        place.transform_dir(glow.axis);
+        area *= place.i.square_magnitude(); // a hidden bone is shrunk to a point
+    }
+    else
+    {
+        xr_vector<vertRender> corners;
+        triangles.GetBent(transform, corners);
+        area = glow.SetBody(corners, triangles.indices + triangles.first, triangles.count);
+    }
+    glow.name = "shine";
+    glow.is_model = true;
+    glow.core = _min(_sqrt(area * shine), 4.f);
+    if (glow.core < .3f)
+        return;
+    const Fvector& picture = GetAlbedo(color);
+    const float least = m_films[color] ? .25f : .01f; // a film goes dark at times, and its light with it
+    glow.color.div(picture, _max(_max(picture.x, _max(picture.y, picture.z)), least));
+    AddGlow(glow);
+}
+
+void CRayTracer::AddGlow(SGlow glow)
+{
+    const lamps& around = GetLampsAround();
+    for (u32 i = 0; i < around.size(); ++i)
+        if (around[i].second->position.distance_to(glow.position) < 1.5f && !IsFill(*around[i].second))
+            glow.core = 0.f; // the game has a lamp for it already: only the water shows it then
     m_glows.push_back(glow);
 }
 
 // The grass around the camera, seen or not, as high and as bent as the picture has it. Farther away its shadow is too small to see.
+// A task, while CollectModels runs: it writes nothing but m_tufts.
 void CRayTracer::AddGrass()
 {
     const float distance = 25.f;
     const CDetailManager& details = *RImplementation.Details;
+    m_tufts.clear();
     if (!details.dtFS || !psDeviceFlags.is(rsDetails))
         return;
     for (u32 i = 0; i < dm_cache_line * dm_cache_line; ++i)
@@ -1179,10 +1365,10 @@ void CRayTracer::AddGrass()
                 place.i.mul(tuft.scale * size);
                 place.j.mul(tuft.scale * size);
                 place.k.mul(tuft.scale * size);
-                m_instances.push_back(GetInstance(m_grass[tufts.id].Get(),
+                m_tufts.push_back(GetInstance(m_grass[tufts.id].Get(),
                     tuft.vis_ID ? GetLeaningPlace(place, lean, place.c.y) : place));
-                m_instances.back().InstanceID = m_first_grass + tufts.id;
-                m_instances.back().InstanceMask = GRASS;
+                m_tufts.back().InstanceID = m_first_grass + tufts.id;
+                m_tufts.back().InstanceMask = GRASS;
             }
         }
     }
@@ -1196,8 +1382,8 @@ void CRayTracer::CollectModels(const Fvector* sun_direction)
     const CFrustum& view = RImplementation.ViewBase;
     const lamps lights = GetLampsAround();
 
-    m_collecting = true;
-    RImplementation.set_Object(NULL);
+    m_collecting = MODELS;
+    RImplementation.set_Object(nullptr);
     g_SpatialSpace->q_sphere(m_objects, 0, STYPE_RENDERABLE, Device.vCameraPosition, distance);
     m_glows.clear();
     m_has_smoke = false;
@@ -1210,32 +1396,61 @@ void CRayTracer::CollectModels(const Fvector* sun_direction)
             continue;
 
         IRenderable* shown = object.dcast_Renderable();
-        dxRender_Visual* visual = shown ? (dxRender_Visual*)shown->renderable.visual : NULL;
+        dxRender_Visual* visual = shown ? (dxRender_Visual*)shown->renderable.visual : nullptr;
         if (visual && (visual->Type == MT_PARTICLE_GROUP || visual->Type == MT_PARTICLE_EFFECT))
         {
             AddGlow(visual);
             continue;
         }
 
-        bool needed = sun_direction != NULL;
-        if (needed)
+        const float away = sphere.P.distance_to(Device.vCameraPosition);
+        bool needed = away < 12.f; // behind the back as well: it may shine
+        if (!needed && sun_direction)
         {
+            needed = true;
             Fvector end;
             end.mad(sphere.P, *sun_direction, shadow_length);
             for (int plane = 0; needed && plane < view.p_count; ++plane)
                 needed = _min(view.planes[plane].classify(sphere.P), view.planes[plane].classify(end)) <= sphere.R;
         }
         for (u32 k = 0; !needed && k < lights.size(); ++k)
-            needed = lights[k].second->position.distance_to_sqr(sphere.P) < _sqr(lights[k].second->range + sphere.R);
-        IRenderable* renderable = needed ? object.dcast_Renderable() : NULL;
-        if (renderable)
-            renderable->renderable_Render();
+            needed = lights[k].second->position.distance_to_sqr(sphere.P) <
+                _sqr(lights[k].second->range + sphere.R);
+        IRenderable* renderable = needed ? object.dcast_Renderable() : nullptr;
+        if (!renderable)
+            continue;
+        renderable->renderable_Render();
     }
-    m_collecting = false;
+    // the player is not among them while he looks out of his own eyes: Render_First draws him then, and only then
+    if (ps_r2_ls_flags_ext.test(R2FLAGEXT_ACTOR_SHADOW))
+    {
+        m_collecting = PLAYER;
+        g_hud->Render_First();
+    }
+    m_collecting = 0;
+}
+
+// In a pass of its own: nothing in it waits for the surfaces of CDeferred.
+void CRayTracer::BuildModels(const Fvector* sun_direction)
+{
+    if (!m_static_instances)
+        return;
+    HW12.BeginPass();
+    HW12.BeginTime(CHW12::TIME_SCENE);
+    const std::future<void> grass = std::async(std::launch::async, [this] { AddGrass(); });
+    CollectModels(sun_direction);
+    const bool built = DoBuildModels(grass);
+    HW12.EndTime();
+    HW12.EndPass();
+    if (built)
+        return;
+    Msg("! rays: no scene for this frame, the level stays without light");
+    grass.wait(); // DoBuildModels may have left before it did, and Unload takes away what it reads
+    Unload();
 }
 
 // Bends the collected models and builds the scene of the frame: the level and the models in it.
-bool CRayTracer::BuildModels()
+bool CRayTracer::DoBuildModels(const std::future<void>& grass)
 {
     SFrame& frame = m_frames[HW12.GetFrame()];
     D3D12_RESOURCE_BARRIER barrier = {};
@@ -1290,13 +1505,20 @@ bool CRayTracer::BuildModels()
 
         inputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
         inputs.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_BUILD;
-        inputs.NumDescs = meshes.size();
-        inputs.pGeometryDescs = &meshes.front();
-        if (!BuildStructure(inputs, HW12.GetTemporary(), m_bent_structure))
-            return false;
-        m_instances.push_back(GetInstance(m_bent_structure.resource.Get(), Fidentity));
-        m_instances.back().InstanceID = MODEL + m_rigid_surfaces.size();
-        m_instances.back().InstanceMask = MODELS;
+        const u32 masks[BENT_STRUCTURES] = { MODELS, PLAYER, SHINING };
+        for (u32 i = 0; i < BENT_STRUCTURES; ++i)
+        {
+            const u32 first = i ? m_bent_ends[i - 1] : 0;
+            if (first == m_bent_ends[i])
+                continue;
+            inputs.NumDescs = m_bent_ends[i] - first;
+            inputs.pGeometryDescs = &meshes[first];
+            if (!BuildStructure(inputs, HW12.GetTemporary(), m_bent_structures[i]))
+                return false;
+            m_instances.push_back(GetInstance(m_bent_structures[i].resource.Get(), Fidentity));
+            m_instances.back().InstanceID = MODEL + m_rigid_surfaces.size() + first;
+            m_instances.back().InstanceMask = masks[i];
+        }
     }
 
     for (u32 i = 0; i < m_swaying.size(); ++i)
@@ -1304,7 +1526,8 @@ bool CRayTracer::BuildModels()
         const FTreeVisual& tree = *m_swaying[i].second;
         SetPlace(m_instances[m_swaying[i].first], GetLeaningPlace(tree.xform, tree.GetLean(), tree.m_base));
     }
-    AddGrass();
+    grass.wait();
+    m_instances.insert(m_instances.end(), m_tufts.begin(), m_tufts.end());
     if (!HW12.FillUpload(&m_instances.front(), m_instances.size() * sizeof(m_instances.front()), HW12.GetTemporary(),
             frame.instances))
         return false;
@@ -1343,28 +1566,16 @@ bool CRayTracer::HasAir() const
     return m_air_frame == Device.dwFrame;
 }
 
-// Opens the list for a pass and binds what all of them read. The first pass in a frame also builds the scene.
-bool CRayTracer::BeginPass(const Fvector* sun_direction)
+// Opens the list for a pass and binds what all of them read. The first pass in a frame also draws the waves.
+bool CRayTracer::BeginPass()
 {
     if (!m_static_instances)
         return false;
     HW12.BeginPass();
-    if (m_scene_frame != Device.dwFrame)
+    if (m_water_frame != Device.dwFrame)
     {
-        HW12.BeginTime(CHW12::TIME_SCENE);
-        CollectModels(sun_direction);
-        const bool built = BuildModels();
-        HW12.EndTime();
-        if (!built)
-        {
-            Msg("! rays: no scene for this frame, the level stays without light");
-            HW12.EndPass();
-            Unload();
-            return false;
-        }
-
         RImplementation.Forward.RenderWaves(m_water.Get(), m_depth.Get());
-        m_scene_frame = Device.dwFrame;
+        m_water_frame = Device.dwFrame;
     }
 
     ID3D12DescriptorHeap* heap = m_descriptors.Get();
@@ -1447,7 +1658,7 @@ void CRayTracer::Trace(const SRays& rays, u32 pass, u32 last_filter)
 void CRayTracer::RenderSun(const Fvector& direction)
 {
     PIX_EVENT(RAYS_SUN);
-    if (!BeginPass(&direction))
+    if (!BeginPass())
         return;
     if (!FillBounce())
     {
@@ -1477,7 +1688,7 @@ void CRayTracer::RenderSun(const Fvector& direction)
 void CRayTracer::RenderLamps()
 {
     PIX_EVENT(RAYS_LAMPS);
-    if (!BeginPass(NULL))
+    if (!BeginPass())
         return;
     if (!FillBounce())
     {
@@ -1573,9 +1784,47 @@ bool CRayTracer::IsHanging(const light& lamp)
     if (lamp.flags.type != IRender_Light::POINT || Device.fTimeGlobal < lamp.time_start + A_WHILE)
         return false;
     CDB::COLLIDER ray;
+    const CDB::MODEL* level = g_pGameLevel->ObjectSpace.GetStaticModel();
+    ray.ray_options(CDB::OPT_ONLYNEAREST);
+    ray.ray_query(level, lamp.position, Fvector().set(0.f, 1.f, 0.f), 1.5f);
+    if (!ray.r_count())
+        return false;
+    // a bulb on a wall has the wall nearer than the ceiling, it shines all around
+    const float above = ray.r_begin()->range;
     ray.ray_options(CDB::OPT_ONLYFIRST);
-    ray.ray_query(g_pGameLevel->ObjectSpace.GetStaticModel(), lamp.position, Fvector().set(0.f, 1.f, 0.f), 1.5f);
-    return ray.r_count() > 0;
+    for (u32 i = 0; i < 8; ++i)
+    {
+        const float angle = PI_DIV_4 * i;
+        ray.ray_query(level, lamp.position, Fvector().set(_cos(angle), 0.f, _sin(angle)), above);
+        if (ray.r_count())
+            return false;
+    }
+    return true;
+}
+
+const CRayTracer::SGlow* CRayTracer::FindBody(const light& lamp) const
+{
+    // the game makes a tube under a ceiling out of a very wide beam
+    if (lamp.flags.type != IRender_Light::POINT && lamp.cone <= deg2rad(100.f))
+        return nullptr;
+    const SGlow* body = nullptr;
+    float nearest = 1.5f;
+    const auto compare = [&](const SGlow& glow)
+    {
+        const float away = glow.position.distance_to(lamp.position);
+        if (away > nearest)
+            return;
+        nearest = away;
+        body = &glow;
+    };
+    for (const SGlow& glow : m_glows)
+        if (glow.is_model)
+            compare(glow);
+    // most of the lamps have the same panes in the model and in the level, but only those of the model are seen
+    if (!body)
+        for (const SGlow& glow : m_level_glows)
+            compare(glow);
+    return body;
 }
 
 void CRayTracer::GetLamps(SBounce& bounce)
@@ -1599,13 +1848,27 @@ void CRayTracer::GetLamps(SBounce& bounce)
         bounce.lamps[i].cone = -2.f;
         bounce.lamps[i].pattern = u32(-1);
         bounce.lamps[i].right.set(ps_r5_light_size, 0.f, 0.f); // without a pattern it holds the radius
-        if (IsHanging(lamp))
+        const SGlow* body = FindBody(lamp);
+        if (body)
         {
-            bounce.lamps[i].axis.set(0.f, -1.f, 0.f);
-            bounce.lamps[i].cone = 0.1f;
+            bounce.lamps[i].SetBody(*body);
+            // the game has it a little before the pane, only along a tube its middle counts
+            if (body->arm.square_magnitude() > EPS)
+                bounce.lamps[i].position.mad(body->arm,
+                    Fvector().sub(body->position, lamp.position).dotproduct(body->arm) / body->arm.square_magnitude());
+        }
+        // a tube shines all around, but it lies in a case: the most goes where the game points it to, or down from the ceiling
+        if (body && !round)
+        {
+            bounce.lamps[i].axis.set(lamp.direction).normalize();
             bounce.lamps[i].right.y = 1.f;
         }
-        if (!round)
+        else if (bounce.lamps[i].right.y < .5f && IsHanging(lamp))
+        {
+            bounce.lamps[i].axis.set(0.f, -1.f, 0.f);
+            bounce.lamps[i].right.y = 1.f;
+        }
+        if (!round && !body)
         {
             // the cone goes round the corners of the square that carries the pattern: compute_xf_spot
             const float half = _min(lamp.cone * 0.5f + deg2rad(2.5f), deg2rad(80.f));
@@ -1620,6 +1883,8 @@ void CRayTracer::GetLamps(SBounce& bounce)
     }
     for (u32 i = 0; i < m_glows.size() && bounce.lamp_count < MAX_LAMPS; ++i)
     {
+        if (m_glows[i].is_model && m_glows[i].core <= 0.f)
+            continue;
         SBounce::SLamp& lamp = bounce.lamps[bounce.lamp_count++];
         lamp.position = m_glows[i].position;
         lamp.color = m_glows[i].color;
@@ -1629,6 +1894,8 @@ void CRayTracer::GetLamps(SBounce& bounce)
         lamp.axis.set(0.f, 1.f, 0.f);
         lamp.right.set(m_glows[i].radius, 0.f, 0.f);
         lamp.pattern = u32(-1);
+        if (m_glows[i].is_model)
+            lamp.SetBody(m_glows[i]);
     }
 }
 
@@ -1681,7 +1948,7 @@ void CRayTracer::RenderBounce()
     if (!IsBounceEnabled())
         return;
     PIX_EVENT(RAYS_BOUNCE);
-    if (!BeginPass(NULL))
+    if (!BeginPass())
         return;
     if (!FillBounce())
     {
@@ -1778,7 +2045,7 @@ void CRayTracer::Flood()
 void CRayTracer::RenderMirror()
 {
     PIX_EVENT(RAYS_MIRROR);
-    if (!BeginPass(NULL))
+    if (!BeginPass())
         return;
     if (!FillBounce())
     {
@@ -1820,7 +2087,7 @@ void CRayTracer::RenderMirror()
 void CRayTracer::Combine()
 {
     PIX_EVENT(RAYS_COMBINE);
-    if (!BeginPass(NULL))
+    if (!BeginPass())
         return;
     if (!FillBounce())
     {
@@ -1832,22 +2099,19 @@ void CRayTracer::Combine()
     const D3D12_RESOURCE_STATES write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
     ID3D12Resource* exposure = RImplementation.Post.GetExposure();
     ID3D12Resource* image = RImplementation.Post.GetImage();
-    ID3D12Resource* bright = RImplementation.Post.GetBright();
-    const D3D12_RESOURCE_BARRIER before[6] = {
+    const D3D12_RESOURCE_BARRIER before[5] = {
         CHW12::GetTransition(m_albedo.Get(), idle, read),
         CHW12::GetTransition(m_position.Get(), idle, read),
         CHW12::GetTransition(m_light.Get(), idle, read),
         CHW12::GetTransition(exposure, idle, read),
         CHW12::GetTransition(image, idle, write),
-        CHW12::GetTransition(bright, idle, write),
     };
-    const D3D12_RESOURCE_BARRIER after[6] = {
+    const D3D12_RESOURCE_BARRIER after[5] = {
         CHW12::GetTransition(m_albedo.Get(), read, idle),
         CHW12::GetTransition(m_position.Get(), read, idle),
         CHW12::GetTransition(m_light.Get(), read, idle),
         CHW12::GetTransition(exposure, read, idle),
         CHW12::GetTransition(image, write, idle),
-        CHW12::GetTransition(bright, write, idle),
     };
     SRays rays;
     FillRays(rays);
@@ -1855,10 +2119,10 @@ void CRayTracer::Combine()
         (m_history_frame == Device.dwFrame ? 4 : 0); // LAMPS, SUN and BOUNCE of combine.cs
     HW12.BeginTime(CHW12::TIME_COMBINE);
     HW12.pList->SetComputeRoot32BitConstants(0, sizeof(rays) / 4, &rays, 0);
-    HW12.pList->ResourceBarrier(6, before);
+    HW12.pList->ResourceBarrier(5, before);
     HW12.pList->SetPipelineState(m_passes[PASS_COMBINE].Get());
     HW12.pList->Dispatch((m_width + 7) / 8, (m_height + 7) / 8, 1);
-    HW12.pList->ResourceBarrier(6, after);
+    HW12.pList->ResourceBarrier(5, after);
     HW12.EndTime();
     EndPass();
 }
@@ -1868,7 +2132,7 @@ void CRayTracer::RenderAir()
     if (!IsAirEnabled())
         return;
     PIX_EVENT(RAYS_AIR);
-    if (!BeginPass(NULL))
+    if (!BeginPass())
         return;
     if (!FillBounce())
     {
@@ -1903,10 +2167,12 @@ void CRayTracer::RenderAir()
 
 void CRayTracer::RenderSmoke()
 {
-    if (!IsSmokeEnabled() || !(m_has_smoke || RImplementation.Forward.HasMeshes()))
+    const CEnvironment& environment = g_pGamePersistent->Environment();
+    if (!IsSmokeEnabled() ||
+        !(m_has_smoke || RImplementation.Forward.HasMeshes() || environment.CurrentEnv->rain_density > 0.f))
         return;
     PIX_EVENT(RAYS_SMOKE);
-    if (!BeginPass(NULL))
+    if (!BeginPass())
         return;
     if (!FillBounce())
     {
@@ -1924,7 +2190,10 @@ void CRayTracer::RenderSmoke()
     const D3D12_RESOURCE_BARRIER after[3] = { CHW12::GetTransition(history, write, read),
         CHW12::GetTransition(m_smoke.Get(), write, read), CHW12::GetTransition(exposure, read, idle) };
     const D3D12_RESOURCE_DESC size = m_smoke->GetDesc();
-    // a shot is over before the frames that the smoke gathers could tell of it
+    // a shot or a lightning is over before the frames that the smoke gathers could tell of it
+    Fvector to_lightning;
+    if (environment.eff_Thunderbolt->GetLightning(to_lightning))
+        m_flash_time = Device.fTimeGlobal;
     const lamps& around = GetLampsAround();
     for (u32 i = 0; i < around.size(); ++i)
         if (around[i].first < 5.f && around[i].second->time_start > 0.f &&
@@ -1943,6 +2212,22 @@ void CRayTracer::RenderSmoke()
     HW12.EndTime();
     EndPass();
     m_smoke_frame = Device.dwFrame;
+}
+
+Fvector CRayTracer::GetHorizon()
+{
+    const CEnvDescriptorMixer& env = *g_pGamePersistent->Environment().CurrentEnv;
+    const dxEnvDescriptorMixerRender& mixed = *(dxEnvDescriptorMixerRender*)&*env.m_pDescriptorMixer;
+    u32 skies[2]; // in the first frames of a level there may be none
+    for (u32 i = 0; i < 2; ++i)
+    {
+        const ref_texture& sky = mixed.sky_r_textures_env[i].second;
+        skies[i] = sky ? GetSky(sky->cName) : 0;
+    }
+    Fvector horizon = { 0.f, 0.f, 0.f };
+    if (!m_horizons.empty())
+        horizon.lerp(m_horizons[skies[0]], m_horizons[skies[1]], env.weight);
+    return horizon;
 }
 
 // The constants that the bounce and the mirrors share, once in a frame, and binds them with their textures.
@@ -1995,9 +2280,15 @@ bool CRayTracer::DoFillBounce()
     bounce.is_fresh = m_history_frame + 1 != Device.dwFrame;
     bounce.has_motion = RImplementation.Deferred.HasMotion();
     bounce.to_sun.invert(sun.direction).normalize();
-    bounce.sun_color.set(sun.color.r, sun.color.g, sun.color.b);
-    bounce.sky_color.set(env.hemi_color.x, env.hemi_color.y, env.hemi_color.z)
-        .mul(4.f * ps_r2_sun_lumscale_hemi); // env_color of phase_combine
+    bounce.sun_color.set(sun.color.r, sun.color.g, sun.color.b)
+        .mul(1.65f); // the rays bring more light into the shade than R4 has there: the sun keeps its distance
+    // the weathers make the light of the sky warm and strong, for R4 it is most of the light there is. Under the rays the shade would be as
+    // bright and as red as the sun beside it: while that shines the sky gets half of it (it is squared twice), and more of its own colour, in the rain all
+    const Fvector hemi = { env.hemi_color.x, env.hemi_color.y, env.hemi_color.z };
+    const float grey = (hemi.x + hemi.y + hemi.z) / 3.f;
+    const float sunny = _min(_max(env.sun_color.x, _max(env.sun_color.y, env.sun_color.z)) * 1.3f, 1.f);
+    bounce.sky_color.lerp(hemi, Fvector().set(grey, grey, grey), _max(.6f, _min(env.rain_density * 3.f, 1.f)))
+        .mul(4.f * ps_r2_sun_lumscale_hemi * (1.f - .16f * sunny)); // env_color of phase_combine
     bounce.sky_weight = env.weight;
     bounce.ground.set(env.fog_color).mul(0.5f);
     bounce.lumscale = ps_r5_bounce_lumscale;
@@ -2017,13 +2308,12 @@ bool CRayTracer::DoFillBounce()
     }
     bounce.sky_turn = rest[0] + (rest[1] - rest[0]) * env.weight;
     bounce.clouds_turn = env.sky_rotation;
-    if (!m_horizons.empty())
-        bounce.horizon.lerp(m_horizons[bounce.sky[0]], m_horizons[bounce.sky[1]], env.weight);
+    bounce.horizon = GetHorizon();
     bounce.clouds_color = env.clouds_color;
     bounce.clouds_way = environment.eff_Wind->GetTravelled();
     bounce.cloud_shade = ps_r5_cloud_shade;
     bounce.cloud_cover =
-        _min(0.3f + 0.45f * environment.wind_strength_factor + env.rain_density, 1.f); // a storm brings more of them
+        _min(0.15f + 0.4f * environment.wind_strength_factor + env.rain_density, 1.f); // a storm brings more of them
     bounce.fog.set(env.fog_color);
     bounce.fog_near = env.fog_near;
     bounce.fog_far = env.fog_far;
@@ -2045,7 +2335,7 @@ bool CRayTracer::DoFillBounce()
     bounce.is_lightning = environment.eff_Thunderbolt->GetLightning(bounce.to_lightning) ? 1.f : 0.f;
     bounce.to_lightning.sub(Device.vCameraPosition).normalize_safe();
     bounce.haze =
-        1.5f * ps_r5_air_haze / _max(env.fog_far, 10.f); // where the fog of the weather is near, the air is thick
+        1.05f * ps_r5_air_haze * (1.f + 4.f * env.m_fSunShaftsIntensity) / _max(env.fog_far, 10.f); // where the fog of the weather is near, the air is thick
     bounce.gloss_factor = ps_r2_gloss_factor;
     for (u32 i = 0; i < MAX_MODELS && i < m_rigid_surfaces.size() + m_bent_surfaces.size(); ++i)
         bounce.models[i] =

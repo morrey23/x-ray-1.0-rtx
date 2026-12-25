@@ -1,8 +1,9 @@
 #include "stdafx.h"
 #include "ModelTriangles.h"
-#include "../xrRender/FVisual.h"
-#include "../xrRender/FProgressive.h"
-#include "../xrRender/SkeletonX.h"
+#include "LevelTriangles.h"
+#include "Layers/xrRender/FVisual.h"
+#include "Layers/xrRender/FProgressive.h"
+#include "Layers/xrRender/SkeletonX.h"
 
 bool SModelTriangles::Find(const dxRender_Visual* visual)
 {
@@ -19,14 +20,14 @@ bool SModelTriangles::Find(const dxRender_Visual* visual)
     index_count = usual->iCount;
     first = 0;
     count = usual->dwPrimitives * 3;
-    details = NULL;
+    details = nullptr;
     if (const FProgressive* progressive = dynamic_cast<const FProgressive*>(usual))
     {
         details = &progressive->nSWI;
         first = details->sw[0].offset;
         count = details->sw[0].num_tris * 3;
     }
-    return indices != NULL;
+    return indices != nullptr;
 }
 
 template <class T>
@@ -88,6 +89,40 @@ void SModelTriangles::GetCorners(xr_vector<SCorner>& corners) const
         }
         }
 #undef WEIGHT
+    }
+}
+
+void SModelTriangles::GetBent(const Fmatrix& transform, xr_vector<vertRender>& corners) const
+{
+    xr_vector<SCorner> straight;
+    xr_vector<Fmatrix> bones(bone_count);
+    GetCorners(straight);
+    for (u32 i = 0; i < bone_count; ++i)
+        bones[i] = GetBone(i, transform);
+    corners.resize(corner_count);
+    for (u32 i = 0; i < corner_count; ++i)
+    {
+        const SCorner& from = straight[i];
+        const Fvector normal = GetNormal(from.N);
+        vertRender& to = corners[i];
+        to.P.set(0.f, 0.f, 0.f);
+        to.N.set(0.f, 0.f, 0.f);
+        to.u = from.place.x;
+        to.v = from.place.y;
+        u32 rest = 255;
+        for (u32 k = 0; k < 4; ++k)
+        {
+            const u32 weight = k < 3 ? from.weights >> k * 8 & 0xff : rest;
+            if (!weight)
+                continue;
+            const Fmatrix& bone = bones[from.bones >> k * 8 & 0xff];
+            Fvector moved;
+            bone.transform_tiny(moved, from.P);
+            to.P.mad(moved, weight / 255.f);
+            bone.transform_dir(moved, normal);
+            to.N.mad(moved, weight / 255.f);
+            rest -= _min(weight, rest);
+        }
     }
 }
 

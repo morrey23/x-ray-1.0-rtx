@@ -1,18 +1,18 @@
 #include "stdafx.h"
 #include "Forward.h"
 #include "TextureFile.h"
-#include "../xrRender/FBasicVisual.h"
-#include "../xrRender/FVisual.h"
-#include "../xrRender/FProgressive.h"
-#include "../xrRender/ParticleEffect.h"
-#include "../xrRender/SkeletonX.h"
-#include "../xrRender/skinw.h"
+#include "Layers/xrRender/FBasicVisual.h"
+#include "Layers/xrRender/FVisual.h"
+#include "Layers/xrRender/FProgressive.h"
+#include "Layers/xrRender/ParticleEffect.h"
+#include "Layers/xrRender/SkeletonX.h"
+#include "Layers/xrRender/skinw.h"
 #include "../xrRenderDX10/dx10StateUtils.h"
-#include "../../xrEngine/igame_persistent.h"
-#include "../../xrEngine/Environment.h"
-#include "../../xrEngine/wind.h"
+#include "xrEngine/igame_persistent.h"
+#include "xrEngine/Environment.h"
+#include "xrEngine/wind.h"
 
-void fix_texture_name(LPSTR fn);
+void fix_texture_name(pstr fn);
 
 // frame in forward.h
 struct CForward::SParams
@@ -32,6 +32,7 @@ struct CForward::SParams
     Fvector4 hemi_color;
     Fvector4 sun_color;
     Fvector4 sun_way;
+    Fvector4 horizon;
 };
 
 // draw in forward.h
@@ -72,6 +73,8 @@ void CForward::Destroy()
     *this = CForward();
 }
 
+static const DXGI_FORMAT IMAGE = DXGI_FORMAT_R16G16B16A16_FLOAT; // of the frame that all of it goes into
+
 // How a pass of DX11 mixes with what is there. DX12 has the same numbers for it.
 D3D11_RENDER_TARGET_BLEND_DESC CForward::GetBlend(const SPass& pass)
 {
@@ -83,36 +86,56 @@ D3D11_RENDER_TARGET_BLEND_DESC CForward::GetBlend(const SPass& pass)
 
 bool CForward::CreatePasses()
 {
-    const DXGI_FORMAT image = DXGI_FORMAT_R16G16B16A16_FLOAT;
     const DXGI_FORMAT distortion = DXGI_FORMAT_R8G8B8A8_UNORM;
     const D3D12_RENDER_TARGET_BLEND_DESC over = CHW12::GetBlend(D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_INV_SRC_ALPHA);
     D3D12_RENDER_TARGET_BLEND_DESC alone = over;
     alone.BlendEnable = FALSE;
     alone.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+    // what is laid over the picture later: how much it covers gathers in alpha
+    D3D12_RENDER_TARGET_BLEND_DESC layer = CHW12::GetBlend(D3D12_BLEND_ONE, D3D12_BLEND_INV_SRC_ALPHA);
+    layer.DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
+    layer.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
     const struct
     {
-        LPCSTR name;
-        LPCSTR variant;
+        pcstr name;
+        pcstr variant;
         DXGI_FORMAT format;
         D3D12_RENDER_TARGET_BLEND_DESC blend;
     } passes[PASSES] = {
-        { "particle", NULL, image, over },
-        { "particle", NULL, image, CHW12::GetBlend(D3D12_BLEND_ONE, D3D12_BLEND_ONE) },
-        { "particle", NULL, image, CHW12::GetBlend(D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_ONE) },
+        { "particle", nullptr, IMAGE, over },
+        { "particle", nullptr, IMAGE, CHW12::GetBlend(D3D12_BLEND_ONE, D3D12_BLEND_ONE) },
+        { "particle", nullptr, IMAGE, CHW12::GetBlend(D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_ONE) },
         { "particle", "DISTORT", distortion, over },
-        { "water", NULL, image, over },
+        { "particle", "DROPS", IMAGE, layer },
+        { "water", nullptr, IMAGE, over },
         { "water", "DISTORT", distortion, over },
-        { "water", "WAVES", image, alone },
-        { "particle", "WAVES", image, alone },
+        { "water", "WAVES", IMAGE, alone },
+        { "particle", "WAVES", IMAGE, alone },
     };
+    m_passes.resize(PASSES);
     for (u32 i = 0; i < PASSES; ++i)
         if (!HW12.CreatePass(passes[i].name, passes[i].variant, passes[i].blend, passes[i].format, m_root, m_passes[i]))
             return false;
+    for (u32 i = 0; i <= PASS_ALPHA_ADD; ++i)
+        m_mixes[{ passes[i].blend.SrcBlend, passes[i].blend.DestBlend }] = i;
     const D3D12_DESCRIPTOR_HEAP_DESC heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, VIEWS + MAX_PICTURES,
         D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
     CHECK_DX12(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors)));
     m_pictures.Create(m_descriptors.Get(), VIEWS, MAX_PICTURES);
     return true;
+}
+
+u32 CForward::FindPass(D3D12_BLEND from, D3D12_BLEND to)
+{
+    const std::pair<D3D12_BLEND, D3D12_BLEND> mix(from, to);
+    const auto known = m_mixes.find(mix);
+    if (known != m_mixes.end())
+        return known->second;
+    ComPtr<ID3D12PipelineState> pass;
+    const bool is_ready = HW12.CreatePass("particle", nullptr, CHW12::GetBlend(from, to), IMAGE, m_root, pass);
+    if (is_ready)
+        m_passes.push_back(pass);
+    return m_mixes[mix] = is_ready ? u32(m_passes.size() - 1) : NO_PASS;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -159,12 +182,12 @@ void CForward::LoadWater(dxRender_Visual* visual, const u8* vertices, const u16*
 
 bool CForward::IsLate(const dxRender_Visual& visual)
 {
-    const ShaderElement* drawn = visual.shader ? visual.shader->E[SE_R2_NORMAL_HQ]._get() : NULL;
-    const ShaderElement* bent = visual.shader ? visual.shader->E[4]._get() : NULL;
-    return (drawn && drawn->flags.iPriority / 2 == 1) || (bent && bent->flags.bDistort);
+    const ShaderElement* drawn = visual.shader ? visual.shader->E[SE_R2_NORMAL_HQ]._get() : nullptr;
+    const ShaderElement* bent = visual.shader ? visual.shader->E[4]._get() : nullptr;
+    return (drawn && (drawn->flags.iPriority / 2 == 1 || drawn->flags.bStrictB2F)) || (bent && bent->flags.bDistort);
 }
 
-static LPCSTR GetShaderName(const ref_shader& shader, u32 element, bool of_vertices)
+static pcstr GetShaderName(const ref_shader& shader, u32 element, bool of_vertices)
 {
     const ShaderElement* drawn = shader->E[element]._get();
     if (!drawn || drawn->passes.empty() || !drawn->passes[0]->ps || !drawn->passes[0]->vs)
@@ -173,31 +196,47 @@ static LPCSTR GetShaderName(const ref_shader& shader, u32 element, bool of_verti
     return of_vertices ? *pass.vs->cName : *pass.ps->cName;
 }
 
-// By the name of the shader of the pixels. False if there is nothing like it here. The game draws wire and nets as it
-// draws glass, only the texture tells them apart.
-static bool GetMeshMode(LPCSTR name, const shared_str& texture, u32& mode)
+bool CForward::IsNothing(const dxRender_Visual& visual)
 {
-    mode = CForward::HARD | CForward::TRIANGLES;
-    if (!xr_strcmp(name, "lmapE") || !xr_strcmp(name, "model_env_lq"))
-        mode |= CForward::LIT | CForward::FOGGED | (strstr(*texture, "glas") ? CForward::GLASS : 0);
-    else if (!xr_strcmp(name, "vert") || !xr_strcmp(name, "model_def_lq"))
-        mode |= CForward::LIT | CForward::FOGGED;
-    else if (xr_strcmp(name, "base_lplanes") && xr_strcmp(name, "particle_hard"))
-        return false;
-    return true;
+    return visual.shader && !xr_strcmp(GetShaderName(visual.shader, SE_R2_NORMAL_HQ, false), "dumb");
+}
+
+// If it hides what is behind it: such a one belongs to CDeferred.
+static bool IsSolid(const ref_shader& shader)
+{
+    const ShaderElement* drawn = shader->E[SE_R2_NORMAL_HQ]._get();
+    return drawn && !drawn->passes.empty() && !(drawn->flags.iPriority / 2) && !drawn->flags.bStrictB2F &&
+        !CForward::GetBlend(*drawn->passes[0]).BlendEnable;
+}
+
+// By the name of the shader of the pixels. The game draws wire and nets as it draws glass, only the texture tells them
+// apart. With a name that is not known it is glass if it covers what is behind it, or else it shines.
+static u32 GetMeshMode(const ref_shader& shader, const shared_str& texture, bool covers)
+{
+    const pcstr name = GetShaderName(shader, SE_R2_NORMAL_HQ, false);
+    const bool is_glass = !xr_strcmp(name, "lmapE") || !xr_strcmp(name, "model_env_lq") || !xr_strcmp(name, "vert") ||
+        !xr_strcmp(name, "model_def_lq");
+    const bool is_colorless = !xr_strcmp(name, "particle_alphaonly");
+    const bool shines = is_colorless || !xr_strcmp(name, "base_lplanes") || !xr_strcmp(name, "particle_hard");
+    if (!is_glass && !shines)
+        RImplementation.Deferred.Replace(shader->E[SE_R2_NORMAL_HQ]->passes[0]._get(), covers ? "glass" : "what shines");
+    u32 mode = CForward::HARD | CForward::TRIANGLES | (is_colorless ? CForward::COLORLESS : 0);
+    if (is_glass || (!shines && covers))
+        mode |= CForward::LIT | CForward::FOGGED | (strstr(texture.c_str(), "glas") ? CForward::GLASS : 0);
+    return mode;
 }
 
 void CForward::LoadMesh(dxRender_Visual* visual, const D3DVERTEXELEMENT9* format, u32 stride, const u8* vertices,
     const u16* corners, u32 count)
 {
-    const LPCSTR name = GetShaderName(visual->shader, SE_R2_NORMAL_HQ, false);
+    const pcstr name = GetShaderName(visual->shader, SE_R2_NORMAL_HQ, false);
     if (strstr(name, "water") && stride == WATER_CORNER)
     {
         LoadWater(visual, vertices, corners, count);
         return;
     }
 
-    const D3DVERTEXELEMENT9 *uv = NULL, *tangent = NULL, *binormal = NULL;
+    const D3DVERTEXELEMENT9 *uv = nullptr, *tangent = nullptr, *binormal = nullptr;
     for (const D3DVERTEXELEMENT9* e = format; e->Stream != 0xff; ++e)
     {
         if (e->Usage == D3DDECLUSAGE_TEXCOORD && !e->UsageIndex &&
@@ -208,13 +247,11 @@ void CForward::LoadMesh(dxRender_Visual* visual, const D3DVERTEXELEMENT9* format
         if (e->Usage == D3DDECLUSAGE_BINORMAL && e->Type == D3DDECLTYPE_D3DCOLOR)
             binormal = e;
     }
-    SBatch mesh;
-    const bool is_nothing = !xr_strcmp(name, "dumb");
-    if (!is_nothing &&
-        (!uv || !tangent || !binormal || !FindLook(visual->shader, mesh) || mesh.bend.size() ||
-            !GetMeshMode(name, mesh.base, mesh.mode)))
+    SBatch mesh = SBatch();
+    const bool is_nothing = IsNothing(*visual);
+    if (!is_nothing && (!uv || !tangent || !binormal || !FindLook(*visual, mesh)))
     {
-        RImplementation.Deferred.LeaveOut(visual->shader->E[SE_R2_NORMAL_HQ]._get());
+        LeaveOut(visual->shader);
         return;
     }
     if (!xr_strcmp(name, "base_lplanes"))
@@ -233,7 +270,7 @@ void CForward::LoadMesh(dxRender_Visual* visual, const D3DVERTEXELEMENT9* format
             (place[1] + rest_v) * 32.f / 32768.f);
         m_level_corners.push_back(corner);
     }
-    if (mesh.count)
+    if (mesh.count && mesh.pass != NO_PASS)
         m_pictures.Load(mesh.base);
     m_meshes[visual] = mesh;
 }
@@ -256,6 +293,13 @@ void CForward::Unload()
 //////////////////////////////////////////////////////////////////////////
 // What is seen in this frame
 
+void CForward::LeaveOut(const ref_shader& shader)
+{
+    const ShaderElement* drawn = shader ? shader->E[SE_R2_NORMAL_HQ]._get() : nullptr;
+    if (drawn && !drawn->passes.empty())
+        RImplementation.Deferred.LeaveOut(drawn->passes[0]._get());
+}
+
 bool CForward::AddMesh(dxRender_Visual* visual, float distance)
 {
     const xr_map<const dxRender_Visual*, u32>::const_iterator water = m_water_indices.find(visual);
@@ -276,41 +320,50 @@ bool CForward::AddMesh(dxRender_Visual* visual, float distance)
     return true;
 }
 
-bool CForward::FindLook(const ref_shader& shader, SBatch& batch)
+bool CForward::FindLook(const SPass& pass, SBatch& batch)
 {
-    const ShaderElement* drawn = shader ? shader->E[SE_R2_NORMAL_HQ]._get() : NULL;
-    const ShaderElement* bent = shader ? shader->E[4]._get() : NULL;
-    batch.pass = PASSES;
+    batch.pass = NO_PASS;
     batch.order = ORDER_FIRST;
     batch.mode = 0;
     batch.is_level = false;
     batch.distance = 0.f;
-    if (drawn && !drawn->passes.empty())
-    {
-        const SPass& pass = *drawn->passes[0];
-        const D3D11_RENDER_TARGET_BLEND_DESC blend = GetBlend(pass);
-        const D3D_BLEND from = blend.SrcBlend, to = blend.DestBlend;
-        if (from == D3D_BLEND_SRC_ALPHA && to == D3D_BLEND_INV_SRC_ALPHA)
-            batch.pass = PASS_OVER;
-        else if (from == D3D_BLEND_ONE && to == D3D_BLEND_ONE)
-            batch.pass = PASS_ADD;
-        else if (from == D3D_BLEND_SRC_ALPHA && to == D3D_BLEND_ONE)
-            batch.pass = PASS_ALPHA_ADD;
-        batch.base = CTextureFile::GetName(pass, "s_base");
-        if (pass.ps && !xr_strcmp(pass.ps->cName, "portal"))
-            batch.mode = PLAIN;
-        if (batch.pass == PASSES || !blend.BlendEnable || (!batch.base.size() && !(batch.mode & PLAIN)))
-            return false;
-        if (drawn->flags.bStrictB2F)
-            batch.order = ORDER_STRICT;
-    }
+    batch.base = CTextureFile::GetName(pass, "s_base");
+    if (pass.ps && !xr_strcmp(pass.ps->cName, "portal"))
+        batch.mode = PLAIN;
+    const D3D11_RENDER_TARGET_BLEND_DESC blend = GetBlend(pass);
+    if (batch.base.size() || batch.mode & PLAIN) // what does not mix has holes instead, its alpha tells where
+        batch.pass =
+            blend.BlendEnable ? FindPass(D3D12_BLEND(blend.SrcBlend), D3D12_BLEND(blend.DestBlend)) : PASS_OVER;
+    return batch.pass != NO_PASS;
+}
+
+bool CForward::FindLook(const ref_shader& shader, SBatch& batch)
+{
+    const ShaderElement* drawn = shader ? shader->E[SE_R2_NORMAL_HQ]._get() : nullptr;
+    const ShaderElement* bent = shader ? shader->E[4]._get() : nullptr;
+    batch = SBatch();
+    batch.pass = NO_PASS;
+    batch.order = ORDER_FIRST;
+    if (drawn && !drawn->passes.empty() && FindLook(*drawn->passes[0], batch) && drawn->flags.bStrictB2F)
+        batch.order = ORDER_STRICT;
     if (bent && bent->flags.bDistort && !bent->passes.empty())
         batch.bend = CTextureFile::GetName(*bent->passes[0], "s_distort");
-    return batch.pass != PASSES || batch.bend.size();
+    return batch.pass != NO_PASS || batch.bend.size();
+}
+
+bool CForward::FindLook(const dxRender_Visual& visual, SBatch& batch)
+{
+    if (!FindLook(visual.shader, batch))
+        return false;
+    if (IsSolid(visual.shader))
+        batch.pass = NO_PASS;
+    batch.mode |= batch.pass != NO_PASS ? GetMeshMode(visual.shader, batch.base, batch.pass == PASS_OVER) :
+                                          u32(HARD | TRIANGLES);
+    return batch.pass != NO_PASS || batch.bend.size();
 }
 
 // How a model gets lost by its shader, from the side or in the middle: this and that much of how it faces the eye.
-static Fvector2 GetFade(LPCSTR name)
+static Fvector2 GetFade(pcstr name)
 {
     const Fvector2 facing = { 0.f, 1.f }, glass = { 0.f, 0.9f }, ghost = { 1.3f, -1.3f }, edge = { 1.f, -1.f },
                    none = { 1.f, 0.f };
@@ -323,14 +376,12 @@ static Fvector2 GetFade(LPCSTR name)
 
 bool CForward::AddModel(dxRender_Visual* visual, const Fmatrix& transform, float distance, bool in_hands)
 {
-    if (!IsLate(*visual))
-        return false;
+    if (IsNothing(*visual))
+        return true;
     const CSkeletonX* skeleton = dynamic_cast<const CSkeletonX*>(visual);
     const Fvisual* usual = dynamic_cast<const Fvisual*>(visual);
     SBatch batch;
-    u32 mode = HARD | TRIANGLES;
-    if (!skeleton || !usual || !usual->vCount || !FindLook(visual->shader, batch) ||
-        (batch.pass != PASSES && !GetMeshMode(GetShaderName(visual->shader, SE_R2_NORMAL_HQ, false), batch.base, mode)))
+    if (!skeleton || !usual || !usual->vCount || !FindLook(*visual, batch))
         return false;
 
     m_bent.resize(usual->vCount);
@@ -355,7 +406,7 @@ bool CForward::AddModel(dxRender_Visual* visual, const Fmatrix& transform, float
     const SBatch look = batch;
     for (u32 bends = 0; bends < 2; ++bends)
     {
-        if (bends ? !look.bend.size() : look.pass == PASSES)
+        if (bends ? !look.bend.size() : look.pass == NO_PASS)
             continue;
         const Fvector2 fade = GetFade(GetShaderName(visual->shader, bends ? 4 : SE_R2_NORMAL_HQ, true));
         const bool only_alpha =
@@ -364,9 +415,9 @@ bool CForward::AddModel(dxRender_Visual* visual, const Fmatrix& transform, float
         batch.distance = distance;
         batch.first = m_corners.size();
         batch.count = count;
-        batch.mode = (bends ? HARD | TRIANGLES : mode) | (in_hands ? IN_HANDS : 0);
+        batch.mode = (bends ? HARD | TRIANGLES : look.mode) | (in_hands ? IN_HANDS : 0);
         if (bends)
-            batch.pass = PASSES;
+            batch.pass = NO_PASS;
         else
             batch.bend = shared_str();
         for (u32 i = 0; i < count; ++i)
@@ -391,8 +442,10 @@ bool CForward::AddParticles(PS::CParticleEffect& effect, float distance)
 {
     const PS::CPEDef* kind = effect.GetDefinition();
     SBatch batch;
-    if (!kind || !IsLate(effect) || !FindLook(effect.shader, batch))
+    if (!kind || !FindLook(effect.shader, batch))
         return false;
+    if (batch.pass != NO_PASS && !strstr(GetShaderName(effect.shader, SE_R2_NORMAL_HQ, false), "particle"))
+        RImplementation.Deferred.Replace(effect.shader->E[SE_R2_NORMAL_HQ]->passes[0]._get(), "a particle");
 
     batch.distance = distance;
     batch.first = m_corners.size();
@@ -403,7 +456,8 @@ bool CForward::AddParticles(PS::CParticleEffect& effect, float distance)
         return true;
 
     // what does not shine by itself is lit by the rays. Of what is added to the picture only the smoke is such
-    if (batch.pass == PASS_OVER || (batch.pass == PASS_ALPHA_ADD && strstr(*batch.base, "smoke")))
+    if (batch.pass == PASS_OVER ||
+        (batch.pass == PASS_ALPHA_ADD && (strstr(*batch.base, "smoke") || strstr(effect.Name().c_str(), "smoke"))))
         batch.mode |= LIT;
     if (effect.GetHudMode())
         batch.mode |= IN_HANDS;
@@ -420,7 +474,7 @@ void CForward::AddSprites(const ref_shader& shader, const FVF::LIT* corners, u32
         return;
     if (!FindLook(shader, batch))
     {
-        RImplementation.Deferred.LeaveOut(shader->E[0]._get());
+        LeaveOut(shader);
         return;
     }
     batch.first = m_corners.size();
@@ -439,7 +493,7 @@ void CForward::AddTriangles(const ref_shader& shader, const FVF::LIT* vertices, 
         return;
     if (!FindLook(shader, batch))
     {
-        RImplementation.Deferred.LeaveOut(shader->E[0]._get());
+        LeaveOut(shader);
         return;
     }
     batch.first = m_corners.size();
@@ -462,6 +516,14 @@ bool CForward::HasDistortion() const
     return false;
 }
 
+bool CForward::HasDrops() const
+{
+    for (u32 i = 0; i < m_batches.size(); ++i)
+        if (m_batches[i].order == ORDER_DROPS)
+            return true;
+    return false;
+}
+
 //////////////////////////////////////////////////////////////////////////
 // The drawing
 
@@ -473,6 +535,7 @@ bool CForward::BeginDraw(ID3D12Resource* depth, ID3D12Resource* position, ID3D12
         const CEnvironment& environment = g_pGamePersistent->Environment();
         const CEnvDescriptorMixer& env = *environment.CurrentEnv;
         const Fvector& wind = environment.eff_Wind->GetDirection();
+        const Fvector horizon = RImplementation.Rays.GetHorizon();
         const float time = Device.fTimeGlobal;
         SParams params;
         params.view_project = RImplementation.Post.GetJittered(Device.mFullTransform);
@@ -487,10 +550,14 @@ bool CForward::BeginDraw(ID3D12Resource* depth, ID3D12Resource* position, ID3D12
         params.water_light = env.m_fWaterIntensity;
         params.timers.set(time, time * 10.f, time / 10.f, _sin(time));
         params.water_wind.set(wind.x, wind.z, environment.wind_strength_factor, time);
-        params.ambient.set(env.ambient.x, env.ambient.y, env.ambient.z, 0.f);
+        params.ambient.set(env.ambient.x, env.ambient.y, env.ambient.z,
+            RImplementation.Post.IsSmoothEnabled() ? float(Device.dwFrame % 64) : 0.f);
         params.hemi_color.set(env.hemi_color.x, env.hemi_color.y, env.hemi_color.z, 0.f);
         params.sun_color.set(env.sun_color.x, env.sun_color.y, env.sun_color.z, 0.f);
         params.sun_way.set(env.sun_dir.x, env.sun_dir.y, env.sun_dir.z, 0.f);
+        params.horizon.set(env.sky_color.x * _sqrt(horizon.x), env.sky_color.y * _sqrt(horizon.y),
+            env.sky_color.z * _sqrt(horizon.z), 0.f);
+        params.horizon.mul(0.66f); // sky2.vs and sky2.ps
         if (!HW12.FillUpload(&params, sizeof(params), HW12.GetTemporary(), constants))
             return false;
         m_params_frame = Device.dwFrame;
@@ -515,7 +582,7 @@ bool CForward::BeginDraw(ID3D12Resource* depth, ID3D12Resource* position, ID3D12
     D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_descriptors->GetCPUDescriptorHandleForHeapStart();
     descriptor.ptr += first * step;
     for (u32 i = 0; i < INPUTS; ++i, descriptor.ptr += step)
-        HW12.pDevice->CreateShaderResourceView(inputs[i], inputs[i] ? NULL : &nothing, descriptor);
+        HW12.pDevice->CreateShaderResourceView(inputs[i], inputs[i] ? nullptr : &nothing, descriptor);
 
     ID3D12DescriptorHeap* heap = m_descriptors.Get();
     D3D12_GPU_DESCRIPTOR_HANDLE views = m_descriptors->GetGPUDescriptorHandleForHeapStart();
@@ -571,7 +638,7 @@ void CForward::RenderWaves(ID3D12Resource* waves, ID3D12Resource* depth)
     HW12.pList->ResourceBarrier(2, before);
     HW12.SetTarget(waves);
     HW12.ClearTarget();
-    if ((!m_waters.empty() || !m_meshes.empty()) && BeginDraw(depth, NULL, NULL, NULL))
+    if ((!m_waters.empty() || !m_meshes.empty()) && BeginDraw(depth, nullptr, nullptr, nullptr))
     {
         for (u32 i = 0; i < m_waters.size(); ++i)
         {
@@ -592,7 +659,8 @@ void CForward::RenderWaves(ID3D12Resource* waves, ID3D12Resource* depth)
     HW12.EndTime();
 }
 
-void CForward::Render(ID3D12Resource* image, ID3D12Resource* distortion, ID3D12Resource* position, ID3D12Resource* depth)
+void CForward::Render(ID3D12Resource* image, ID3D12Resource* distortion, ID3D12Resource* drops,
+    ID3D12Resource* position, ID3D12Resource* depth)
 {
     xr_vector<const SWater*> waters;
     for (u32 i = 0; i < m_waters.size(); ++i)
@@ -644,12 +712,12 @@ void CForward::Render(ID3D12Resource* image, ID3D12Resource* distortion, ID3D12R
         HW12.pList->ResourceBarrier(distortion ? 7 : 6, before);
         HW12.SetTarget(image);
         // the fire is among the first and the smoke comes over it, or they would change places as one walks around them
-        for (u32 order = 0; order < ORDERS; ++order)
+        for (u32 order = 0; order < ORDER_DROPS; ++order)
         {
             for (u32 i = 0; order == ORDER_FIRST && i < waters.size(); ++i)
                 Draw(*waters[i], PASS_WATER);
             for (u32 i = 0; i < m_batches.size(); ++i)
-                if (m_batches[i].pass != PASSES && m_batches[i].order == order)
+                if (m_batches[i].pass != NO_PASS && m_batches[i].order == order)
                     Draw(m_batches[i], m_batches[i].pass);
         }
         if (distortion)
@@ -660,6 +728,18 @@ void CForward::Render(ID3D12Resource* image, ID3D12Resource* distortion, ID3D12R
             for (u32 i = 0; i < m_batches.size(); ++i)
                 if (m_batches[i].bend.size())
                     Draw(m_batches[i], PASS_DISTORT);
+        }
+        if (drops)
+        {
+            const D3D12_RESOURCE_BARRIER begin = CHW12::GetTransition(drops, idle, target);
+            const D3D12_RESOURCE_BARRIER end = CHW12::GetTransition(drops, target, idle);
+            HW12.pList->ResourceBarrier(1, &begin);
+            HW12.SetTarget(drops);
+            HW12.ClearTarget();
+            for (u32 i = 0; i < m_batches.size(); ++i)
+                if (m_batches[i].order == ORDER_DROPS)
+                    Draw(m_batches[i], PASS_DROPS);
+            HW12.pList->ResourceBarrier(1, &end);
         }
         HW12.pList->ResourceBarrier(distortion ? 7 : 6, after);
         HW12.EndTime();

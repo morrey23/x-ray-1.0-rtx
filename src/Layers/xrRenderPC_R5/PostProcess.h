@@ -41,6 +41,8 @@ public:
         Fvector2 window;
         float contrast;
         float glow_share;
+        u32 has_drops;
+        float mblur;
     };
 
     CPostProcess();
@@ -62,7 +64,6 @@ public:
 
     // The picture of the scene, and the same divided by HDR for the glow: the rays put it together there. Both are common between the passes.
     ID3D12Resource* GetImage() const { return m_image.Get(); }
-    ID3D12Resource* GetBright() const { return m_bright.Get(); }
 
     // What CForward has collected is drawn into the picture, then it goes to the screen.
     void Render(SParams& params);
@@ -121,7 +122,7 @@ private:
 
     // shared with the rays and with CForward
     ComPtr<ID3D12Resource> m_image;
-    ComPtr<ID3D12Resource> m_bright;
     ComPtr<ID3D12Resource> m_distortion;
+    ComPtr<ID3D12Resource> m_drops; // the rain alone, as it comes over the smooth picture
     ComPtr<ID3D12Resource> m_exposure;
 };

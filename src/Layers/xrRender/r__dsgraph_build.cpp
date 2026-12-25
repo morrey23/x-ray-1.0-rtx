@@ -61,15 +61,16 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fv
 	float SSA				=	CalcSSA		(distSQ,Center,pVisual);
 	if (SSA<=r_ssaDISCARD)		return;
 
-	if (pmask[1] && !RI.val_bInvisible && CForward::IsLate(*pVisual))
-	{
-		const bool	is_taken	= pVisual->Type==MT_PARTICLE_EFFECT ? RI.Forward.AddParticles(*(PS::CParticleEffect*)pVisual,distSQ) : RI.Forward.AddModel(pVisual,*RI.val_pTransform,distSQ,!!RI.val_bHUD);
-		if (!is_taken)			RI.Deferred.LeaveOut	(pVisual->shader->E[SE_R2_NORMAL_HQ]._get());
-	}
-
 	ShaderElement*	sh		=	RI.rimp_select_sh_dynamic	(pVisual,distSQ);
-	if (pmask[0] && sh && !(sh->flags.iPriority/2) && (RI.val_bHUD || !RI.val_bInvisible))
-		RI.Deferred.AddModel	(pVisual,*RI.val_pTransform,SSA,sh,!!RI.val_bHUD);
+	const bool	is_early	=	pmask[0] && sh && !(sh->flags.iPriority/2);
+	const bool	is_taken	=	is_early && (RI.val_bHUD || !RI.val_bInvisible) && RI.Deferred.AddModel(pVisual,*RI.val_pTransform,SSA,sh,!!RI.val_bHUD);
+	// what mixes with the picture behind it comes after the light, even if its shader does not say so
+	if (pmask[1] && !RI.val_bInvisible && (CForward::IsLate(*pVisual) || (is_early && !is_taken)))
+	{
+		const bool	is_taken_late	= pVisual->Type==MT_PARTICLE_EFFECT ? RI.Forward.AddParticles(*(PS::CParticleEffect*)pVisual,distSQ) : RI.Forward.AddModel(pVisual,*RI.val_pTransform,distSQ,!!RI.val_bHUD);
+		if (!is_taken && !is_taken_late)
+			RI.Forward.LeaveOut	(pVisual->shader);
+	}
 }
 
 void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
@@ -83,12 +84,12 @@ void R_dsgraph_structure::r_dsgraph_insert_static	(dxRender_Visual *pVisual)
 	float SSA					=	CalcSSA		(distSQ,pVisual->vis.sphere.P,pVisual);
 	if (SSA<=r_ssaDISCARD)		return;
 
-	// what it does not know CForward::LoadMesh has told
-	if (pmask[1])				RI.Forward.AddMesh	(pVisual,distSQ);
+	// what is late and unknown CForward::LoadMesh has told
+	const bool			is_late	= pmask[1] && RI.Forward.AddMesh(pVisual,distSQ);
 
 	ShaderElement*		sh		= RI.rimp_select_sh_static	(pVisual,distSQ);
-	if (pmask[0] && sh && !(sh->flags.iPriority/2))
-		RI.Deferred.AddMesh		(pVisual,SSA,sh==pVisual->shader->E[SE_R2_NORMAL_HQ]._get());
+	if (pmask[0] && sh && !(sh->flags.iPriority/2) && !RI.Deferred.AddMesh(pVisual,SSA,sh==pVisual->shader->E[SE_R2_NORMAL_HQ]._get()) && !is_late)
+		RI.Forward.LeaveOut		(pVisual->shader);
 }
 #else
 void R_dsgraph_structure::r_dsgraph_insert_dynamic	(dxRender_Visual *pVisual, Fvector& Center)

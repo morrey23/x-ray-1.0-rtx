@@ -1,8 +1,8 @@
 #include "stdafx.h"
 #include "LevelTriangles.h"
-#include "../xrRender/FVisual.h"
-#include "../xrRender/FProgressive.h"
-#include "../xrRender/FTreeVisual.h"
+#include "Layers/xrRender/FVisual.h"
+#include "Layers/xrRender/FProgressive.h"
+#include "Layers/xrRender/FTreeVisual.h"
 
 bool SLevelTriangles::Find(const dxRender_Visual* visual)
 {
@@ -23,7 +23,7 @@ bool SLevelTriangles::Find(const dxRender_Visual* visual)
     vertex_count = source->vCount;
     first = source->iBase;
     count = source->iCount;
-    details = NULL;
+    details = nullptr;
     if (const FProgressive* progressive = dynamic_cast<const FProgressive*>(visual))
         details = &progressive->nSWI;
     else if (const FTreeVisual_PM* progressive = dynamic_cast<const FTreeVisual_PM*>(visual))

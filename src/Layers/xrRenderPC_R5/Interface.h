@@ -2,13 +2,13 @@
 
 #include "HW12.h"
 #include "Pictures.h"
-#include "../xrRender/FVF.h"
+#include "Layers/xrRender/FVF.h"
 
 class CTexture;
 
 // What lies over the picture, drawn by HW12 straight into the screen: the menu, the indicators, the letters, the
-// console, the loading screen. It is collected in the order that the game draws it in, until somebody needs the screen:
-// the end of the frame, or a screenshot.
+// console, the loading screen. It is collected in the order that the game draws it in, until
+// somebody needs the screen: the end of the frame, or a screenshot.
 class CInterface
 {
 public:
@@ -43,10 +43,10 @@ public:
     void AddMenu();
     // Of all that is added from now on.
     void SetTarget(ETarget target);
-    void SetScissor(const Irect* rect); // NULL lets all of it through
+    void SetScissor(const Irect* rect); // nullptr lets all of it through
     void Render();
 
-    // What a shader of the interface draws, NULL if it draws only colours. It is loaded, so its size is known, and a film can be started.
+    // What a shader of the interface draws, nullptr if it draws only colours. It is loaded, so its size is known, and a film can be started.
     static CTexture* GetTexture(const Shader* shader);
 
 private:
@@ -82,7 +82,7 @@ private:
     enum
     {
         WINDOWS = 2,
-        FILMS = 16,
+        FILMS = 32,
         FILM_VIEWS = CHW12::FRAMES + 1,
         FIRST_DEPTH = WINDOWS + FILMS * FILM_VIEWS,
         FIRST_PICTURE = FIRST_DEPTH + CHW12::FRAMES,
@@ -100,7 +100,8 @@ private:
         u32 first; // corner
         u32 count;
     };
-    // A film that plays in this texture.
+    // A texture that something plays in: CFilm. They come and go, so the last ones take the descriptors of those that have
+    // ended.
     struct SFilm
     {
         ComPtr<ID3D12Resource> picture; // the last one
@@ -110,8 +111,14 @@ private:
     };
 
     ID3D12Resource* GetTarget(ETarget target) const;
-    bool FindLook(const Shader* shader, bool is_lines, SBatch& batch); // false if HW12 cannot draw it
-    u32 GetFilm(CTexture& texture); // the picture to show now, u32(-1) if there is none yet
+    // False if HW12 cannot draw it. is_flat: its corners lie on the screen already.
+    bool FindLook(const Shader* shader, bool is_lines, bool is_flat, SBatch& batch);
+    // The descriptor of the picture to show now, u32(-1) if there is none yet.
+    u32 GetPicture(CTexture& texture);
+    u32 GetPicture(const SFilm& film) const;
+    u32 GetFilm(CTexture& texture);
+    SFilm& ReserveFilm(const CTexture* texture); // keeps the one of this texture if there is one
+    void SetPicture(SFilm& film, ID3D12Resource* picture);
     bool CreateWindows();
     void AddCorners(const FVF::TL* corners, u32 count, EKind kind);
     void AddBatch(SBatch& batch, u32 first); // with the corners from there on
@@ -121,7 +128,7 @@ private:
     ComPtr<ID3D12PipelineState> m_passes[PASSES];
     ComPtr<ID3D12DescriptorHeap> m_descriptors;
     CPictures m_pictures;
-    xr_map<const CTexture*, SFilm> m_films;
+    xr_map<const CTexture*, SFilm> m_films; // by the texture
     ComPtr<ID3D12Resource> m_windows[WINDOWS]; // MENU and BEND
 
     ETarget m_target;

@@ -205,7 +205,7 @@ surface main(surface_point p)
 		else if (mode & BUMP)
 			gloss	*= fine.w * 2;
 	}
-	if (material > POLISHED && (mode & BUMP))
+	if (material > POLISHED)
 	{
 		// the grain lies under the glaze, that is nearly even; only the seams between the tiles have none
 		const float glaze	= (mode & RELIEF) ? smoothstep(0.3, 0.6, get_height(place, textures[NonUniformResourceIndex(bump_rest)].CalculateLevelOfDetail(smooth_wrap, place) + mip_bias)) : 0.8;

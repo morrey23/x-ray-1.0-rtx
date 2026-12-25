@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "Pictures.h"
+#include "Film.h"
 #include "TextureFile.h"
 
 CPictures::CPictures()
@@ -35,59 +36,34 @@ void CPictures::Load(const shared_str& name)
     if (IsLoaded(name))
         return;
 
-    STexture texture = { m_pictures.size(), 0, 1, GetAge(name), false };
-    xr_vector<shared_str> names;
-    string_path path;
-    if (FS.exist(path, "$game_textures$", *name, ".seq"))
+    STexture& texture = m_textures[name];
+    texture = { u32(-1), GetAge(name), CFilm::Find(name) };
+    CTextureFile file;
+    CHW12::ComPtr<ID3D12Resource> picture;
+    if (texture.film)
+        picture = texture.film->GetFilm()->Update();
+    else if (file.Open(name, D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION))
+        HW12.CreateTexture(file.levels, file.count, 1, HW12.GetTemporary(), picture);
+    if (!picture || m_pictures.size() == m_room)
     {
-        // as CTexture::Load: how many in a second, then their names
-        string256 line;
-        IReader* reader = FS.r_open(path);
-        reader->r_string(line, sizeof(line));
-        texture.cycles = !stricmp(line, "cycled");
-        if (texture.cycles)
-            reader->r_string(line, sizeof(line));
-        texture.milliseconds = 1000 / _max(atoi(line), 1);
-        while (!reader->eof())
-        {
-            reader->r_string(line, sizeof(line));
-            _Trim(line);
-            if (line[0])
-                names.push_back(line);
-        }
-        FS.r_close(reader);
+        Msg("! DX12: the texture %s cannot be read", name.c_str());
+        return;
     }
-    else
-        names.push_back(name);
-
-    const u32 step = HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-    for (u32 i = 0; i < names.size(); ++i)
-    {
-        CTextureFile file;
-        CHW12::ComPtr<ID3D12Resource> picture;
-        if (m_pictures.size() == m_room || !file.Open(names[i], D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION) ||
-            !HW12.CreateTexture(file.levels, file.count, 1, HW12.GetTemporary(), picture))
-        {
-            Msg("! DX12: the texture %s cannot be read", *names[i]);
-            continue;
-        }
-        D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_heap->GetCPUDescriptorHandleForHeapStart();
-        descriptor.ptr += (m_first + m_pictures.size()) * step;
-        HW12.pDevice->CreateShaderResourceView(picture.Get(), NULL, descriptor);
-        m_pictures.push_back(picture);
-        ++texture.count;
-    }
-    m_textures[name] = texture;
+    D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_heap->GetCPUDescriptorHandleForHeapStart();
+    descriptor.ptr += (m_first + m_pictures.size()) *
+        HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+    HW12.pDevice->CreateShaderResourceView(picture.Get(), nullptr, descriptor);
+    texture.number = u32(m_pictures.size());
+    m_pictures.push_back(picture);
 }
 
 u32 CPictures::Get(const shared_str& name)
 {
     Load(name);
     const STexture& texture = m_textures[name];
-    if (!texture.count)
-        return u32(-1);
-    const u32 frame = Device.dwTimeContinual / texture.milliseconds % (texture.count * (texture.cycles ? 2 : 1));
-    return texture.first + (frame < texture.count ? frame : texture.count * 2 - 1 - frame);
+    if (texture.film)
+        texture.film->GetFilm()->Update();
+    return texture.number;
 }
 
 u64 CPictures::GetSize() const

@@ -3,12 +3,14 @@
 #include "Forward.h"
 #include "LevelTriangles.h"
 #include "ModelTriangles.h"
+#include "Film.h"
 #include "TextureFile.h"
-#include "../xrRender/FBasicVisual.h"
-#include "../xrRender/dxRenderDeviceRender.h"
-#include "../xrRender/FTreeVisual.h"
-#include "../xrRender/FLOD.h"
-#include "../../xrEngine/fmesh.h"
+#include "Layers/xrRender/FBasicVisual.h"
+#include "Layers/xrRender/dxRenderDeviceRender.h"
+#include "Layers/xrRender/FTreeVisual.h"
+#include "Layers/xrRender/FLOD.h"
+#include "xrEngine/fmesh.h"
+#include <future>
 
 static const float HANDS_DEPTH = .02f; // the hands lie before it, all the rest behind: HUD in the shaders
 
@@ -88,6 +90,8 @@ void CDeferred::Create()
         DXGI_FORMAT_R16G16B16A16_FLOAT }; // rt_Position, rt_Color, the depth, the motion
     const D3D12_DESCRIPTOR_HEAP_DESC heap = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, MAX_PICTURES,
         D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
+    const D3D12_DESCRIPTOR_HEAP_DESC targets = { D3D12_DESCRIPTOR_HEAP_TYPE_RTV, TARGETS };
+    const D3D12_DESCRIPTOR_HEAP_DESC nearest = { D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1 };
     const D3D12_RENDER_TARGET_BLEND_DESC doubled = CHW12::GetBlend(D3D12_BLEND_DEST_COLOR, D3D12_BLEND_SRC_COLOR),
                                          over = CHW12::GetBlend(D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_INV_SRC_ALPHA);
     D3D12_RENDER_TARGET_BLEND_DESC covers =
@@ -96,7 +100,7 @@ void CDeferred::Create()
     covers.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
     D3D12_RENDER_TARGET_BLEND_DESC alone = covers;
     alone.BlendEnable = FALSE;
-    const bool created = HW12.CreatePass("deferred", NULL, formats, 4, m_root, m_passes[PASS_SOLID]) &&
+    const bool created = HW12.CreatePass("deferred", nullptr, formats, 4, m_root, m_passes[PASS_SOLID]) &&
         HW12.CreatePass("deferred", "GROUND", formats, 4, m_root, m_passes[PASS_GROUND]) &&
         HW12.CreatePass("deferred", "HOLES", formats, 4, m_root, m_passes[PASS_HOLES]) &&
         HW12.CreatePass("deferred", "TREE", formats, 4, m_root, m_passes[PASS_TREE]) &&
@@ -110,9 +114,9 @@ void CDeferred::Create()
             D3D12_CULL_MODE_BACK) &&
         HW12.CreatePass("marks", "LEVEL", over, formats[1], m_root, m_passes[PASS_LEVEL_MARK_OVER],
             DXGI_FORMAT_D32_FLOAT, D3D12_CULL_MODE_BACK) &&
-        HW12.CreatePass("marks", NULL, doubled, formats[1], m_root, m_passes[PASS_MARK], DXGI_FORMAT_D32_FLOAT,
+        HW12.CreatePass("marks", nullptr, doubled, formats[1], m_root, m_passes[PASS_MARK], DXGI_FORMAT_D32_FLOAT,
             D3D12_CULL_MODE_BACK) &&
-        HW12.CreatePass("marks", NULL, doubled, formats[1], m_root, m_passes[PASS_BODY_MARK], DXGI_FORMAT_D32_FLOAT) &&
+        HW12.CreatePass("marks", nullptr, doubled, formats[1], m_root, m_passes[PASS_BODY_MARK], DXGI_FORMAT_D32_FLOAT) &&
         HW12.CreatePass("marks", "BLOOD", covers, formats[1], m_root, m_passes[PASS_BLOOD], DXGI_FORMAT_D32_FLOAT,
             D3D12_CULL_MODE_BACK) &&
         HW12.CreatePass("marks", "BLOOD", covers, formats[1], m_root, m_passes[PASS_BODY_BLOOD], DXGI_FORMAT_D32_FLOAT) &&
@@ -121,7 +125,10 @@ void CDeferred::Create()
             DXGI_FORMAT_D32_FLOAT, D3D12_CULL_MODE_BACK) &&
         HW12.CreatePass("deferred", "MODEL_SHINE", alone, DXGI_FORMAT_R16_FLOAT, m_root, m_passes[PASS_MODEL_SHINE],
             DXGI_FORMAT_D32_FLOAT, D3D12_CULL_MODE_BACK) &&
-        SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors))) && CreateTargets();
+        SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&m_descriptors))) &&
+        SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&targets, IID_PPV_ARGS(&m_target_views))) &&
+        SUCCEEDED(HW12.pDevice->CreateDescriptorHeap(&nearest, IID_PPV_ARGS(&m_depth_view))) &&
+        HW12.CreateCommandList(m_list) && CreateTargets();
     CHECK_OR_EXIT(created, "DirectX 12 could not prepare the surfaces of the level, see the log.");
 }
 
@@ -141,12 +148,32 @@ void CDeferred::Reset()
 bool CDeferred::CreateTargets()
 {
     const u32 width = HW.m_SceneWidth, height = HW.m_SceneHeight;
-    return HW12.CreateShared(DXGI_FORMAT_R16_FLOAT, width, height, m_shine) &&
-        HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_position) &&
-        HW12.CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, m_color) &&
-        HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, width, height, m_depth, FAR_AWAY) &&
-        HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_motion) &&
-        HW12.CreateTarget(DXGI_FORMAT_D32_FLOAT, width, height, m_depth_buffer);
+    if (!HW12.CreateShared(DXGI_FORMAT_R16_FLOAT, width, height, m_shine) ||
+        !HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_position) ||
+        !HW12.CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, m_color) ||
+        !HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, width, height, m_depth, FAR_AWAY) ||
+        !HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_motion) ||
+        !HW12.CreateTarget(DXGI_FORMAT_D32_FLOAT, width, height, m_depth_buffer))
+        return false;
+    CreateViews();
+    return true;
+}
+
+void CDeferred::CreateViews()
+{
+    ID3D12Resource* targets[TARGETS] = { m_position.Get(), m_color.Get(), m_depth.Get(), m_motion.Get(),
+        m_shine.Get() };
+    for (u32 i = 0; i < TARGETS; ++i)
+        HW12.pDevice->CreateRenderTargetView(targets[i], nullptr, GetTargetView(i));
+    HW12.pDevice->CreateDepthStencilView(m_depth_buffer.Get(), nullptr,
+        m_depth_view->GetCPUDescriptorHandleForHeapStart());
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE CDeferred::GetTargetView(u32 target) const
+{
+    D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_target_views->GetCPUDescriptorHandleForHeapStart();
+    descriptor.ptr += target * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+    return descriptor;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -180,8 +207,11 @@ void CDeferred::AddIndices(const void* data, u32 size)
     m_indices.push_back(buffer);
 }
 
-u32 CDeferred::LoadTexture(const shared_str& name)
+u32 CDeferred::LoadTexture(CTexture* texture)
 {
+    if (!texture)
+        return u32(-1);
+    const shared_str& name = texture->cName;
     const xr_map<shared_str, u32>::const_iterator known = m_textures.find(name);
     if (known != m_textures.end())
         return known->second;
@@ -189,13 +219,16 @@ u32 CDeferred::LoadTexture(const shared_str& name)
     u32 index = u32(-1);
     CTextureFile file;
     ComPtr<ID3D12Resource> picture;
-    if (name.size() && m_pictures.size() < MAX_PICTURES && file.Open(name, D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION) &&
-        HW12.CreateTexture(file.levels, file.count, 1, HW12.GetTemporary(), picture))
+    if (CFilm* film = texture->GetFilm())
+        picture = film->Update();
+    else if (file.Open(name, D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION))
+        HW12.CreateTexture(file.levels, file.count, 1, HW12.GetTemporary(), picture);
+    if (picture && m_pictures.size() < MAX_PICTURES)
     {
         D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_descriptors->GetCPUDescriptorHandleForHeapStart();
         descriptor.ptr +=
             m_pictures.size() * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-        HW12.pDevice->CreateShaderResourceView(picture.Get(), NULL, descriptor);
+        HW12.pDevice->CreateShaderResourceView(picture.Get(), nullptr, descriptor);
         index = m_pictures.size();
         m_pictures.push_back(picture);
         for (u32 i = 0; i < file.count; ++i)
@@ -245,53 +278,128 @@ const Fvector2& CDeferred::GetHeights(const shared_str& name, u32 mode)
     return m_heights.insert(std::make_pair(name, heights)).first->second;
 }
 
-bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
+// As the game has it, but for what is polished: is_polished in surface.h.
+static float GetMaterial(const shared_str& texture)
+{
+    // tiles, marble, linoleum, panes, visors, screens; but not what is left where the tiles have come off, nor a wall of
+    // rough stones
+    static constexpr pcstr polished[] = { "plitk", "plitc", "tile\\", "floor_tile_01", "floor_tile_02", "floor_tile_04",
+        "floor_tile_09", "mramor", "marble", "linol", "glas", "steklo", "wind_transp", "monitor", "prop_komp", "prop_tv" };
+    const bool is_rough = strstr(texture.c_str(), "mortar") || strstr(texture.c_str(), "walls_white_02");
+    for (const pcstr name : polished)
+        if (!is_rough && strstr(texture.c_str(), name))
+            return 4.9f;
+    return dxRenderDeviceRender::Instance().Resources->m_textures_description.GetMaterial(texture);
+}
+
+const SPass* CDeferred::GetPass(const ShaderElement* element)
+{
+    const bool is_solid =
+        element && !element->passes.empty() && !(element->flags.iPriority / 2) && !element->flags.bStrictB2F;
+    return is_solid ? element->passes[0]._get() : nullptr;
+}
+
+// What Blender_BmmD.cpp calls the four that the ground is mixed of, and their bumps.
+static constexpr pcstr GROUNDS[4] = { "s_dt_r", "s_dt_g", "s_dt_b", "s_dt_a" };
+static constexpr pcstr GROUND_BUMPS[4] = { "s_dn_r", "s_dn_g", "s_dn_b", "s_dn_a" };
+
+bool CDeferred::FindLook(const SPass* drawn, u32 shape, SLook& look)
 {
     look.pass = PASSES;
-    if (!element || element->passes.size() != 1 || element->flags.iPriority / 2 || element->flags.bStrictB2F ||
-        element->flags.bDistort)
+    look.film = nullptr;
+    if (!drawn || !drawn->ps || !drawn->vs)
         return false;
+    const SPass& pass = *drawn;
+    const pcstr name = pass.ps->cName.c_str(), corners = pass.vs->cName.c_str();
+    const auto has = [&pass](pcstr constant) { return CTextureFile::GetTexture(pass, constant) != nullptr; };
+    const D3D11_RENDER_TARGET_BLEND_DESC blend = CForward::GetBlend(pass);
+    const bool mixes = !!blend.BlendEnable;
+    const bool is_doubled = mixes && blend.SrcBlend == D3D_BLEND_DEST_COLOR && blend.DestBlend == D3D_BLEND_SRC_COLOR;
+    const bool is_over = mixes && blend.SrcBlend == D3D_BLEND_SRC_ALPHA && blend.DestBlend == D3D_BLEND_INV_SRC_ALPHA;
+
     // deffer_base[_lmh][_aref]_flat|_bump|_steep[_d|_db][-hq], as uber_deffer puts it together; of the ground
     // deffer_impl_flat[_d]; and some that stand alone
-    const SPass& pass = *element->passes[0];
-    const LPCSTR name = pass.ps ? *pass.ps->cName : NULL;
-    const bool is_ground = name && !strncmp(name, "deffer_impl_flat", 16);
-    const bool is_lod = name && !strcmp(name, "lod"), is_sprite = name && !strcmp(name, "deffer_wind");
-    const bool is_level_mark = name && element->flags.bWmark && !strcmp(name, "simple");
-    const bool is_mark = name && !strcmp(name, "stub_default_ma"), is_blood = name && !strcmp(name, "wallmark_blood"),
-               is_screen = name && !strcmp(name, "hud3d");
-    if (!name || !!element->flags.bWmark != is_level_mark ||
-        (strncmp(name, "deffer_base_", 12) && !is_ground && !is_lod && !is_sprite && !is_level_mark && !is_mark &&
-            !is_blood && !is_screen) ||
-        strstr(name, "_steep") || strstr(name, "_atoc") || strchr(name, '('))
+    const bool on_level = shape == PASS_SOLID, is_loose = shape == PASSES;
+    const bool is_usual =
+        !is_loose && !strncmp(name, "deffer_base_", 12) && !strstr(name, "_atoc") && !strchr(name, '(');
+    const bool is_lod = is_loose && !strcmp(name, "lod"), is_sprite = is_loose && !strcmp(name, "deffer_wind");
+    const bool is_screen = is_loose && !strcmp(name, "hud3d");
+    const bool is_blood = is_loose && !strcmp(name, "wallmark_blood"); // as the hole of a bullet, but it is wet
+    bool is_ground = on_level && !strncmp(name, "deffer_impl_flat", 16);
+    bool is_mark = is_blood || (is_loose && !strcmp(name, "stub_default_ma")), is_level_mark = on_level && !strcmp(name, "simple");
+    const bool is_known = is_usual || is_lod || is_sprite || is_screen || is_ground || is_mark || is_level_mark;
+    if (!is_known)
+    {
+        // a mod has brought it: how it mixes and what textures it reads tell what it stands for
+        is_mark = is_loose && mixes;
+        is_level_mark = on_level && mixes;
+        is_ground = on_level && !mixes && has("s_mask") && std::all_of(GROUNDS, GROUNDS + 4, has) &&
+            std::all_of(GROUND_BUMPS, GROUND_BUMPS + 4, has);
+    }
+    if ((is_mark && !is_doubled && !is_blood) || (is_level_mark && !is_doubled && !is_over) || (is_screen && !is_over) ||
+        (!is_known && !is_mark && !is_level_mark && (is_loose || mixes)))
         return false;
-    const LPCSTR corners = *pass.vs->cName;
-    const bool is_model = !strncmp(corners, "deffer_model_", 13), has_holes = !!strstr(name, "_aref");
-    const LPCSTR detail = strstr(name, "_d");
-    const bool has_detail = detail && (detail[2] == 0 || detail[2] == '-' || detail[2] == 'b');
+
+    const bool has_holes = !!strstr(name, "aref");
     SDraw& draw = look.draw;
     ZeroMemory(&draw, sizeof(draw));
-    draw.mode = (strstr(name, "_bump") ? BUMP : 0) | (has_detail ? DETAIL : 0) |
-        (has_detail && detail[2] == 'b' ? DETAIL_BUMP : 0) | (strstr(name, "_lmh") ? LIGHT_MAP : 0);
-    if (draw.mode & BUMP && strstr(name, "-hq"))
+    if (is_known)
     {
-        draw.mode |= PARALLAX;
+        const pcstr detail = strstr(name, "_d");
+        const bool has_detail = detail && (detail[2] == 0 || detail[2] == '-' || detail[2] == 'b');
+        // the relief of _steep is that of every wall here
+        const bool is_steep = !!strstr(name, "_steep"), has_bump = is_steep || strstr(name, "_bump");
+        draw.mode = (has_bump ? BUMP : 0) | (is_steep || (has_bump && strstr(name, "-hq")) ? PARALLAX : 0) |
+            (has_detail ? DETAIL : 0) | (has_detail && detail[2] == 'b' ? DETAIL_BUMP : 0) |
+            (strstr(name, "_lmh") ? LIGHT_MAP : 0);
+    }
+    else if (is_ground)
+        draw.mode = DETAIL;
+    else if (!mixes && shape != PASS_GRASS)
+        draw.mode = (has("s_bump") && has("s_bumpX") ? BUMP | PARALLAX : 0) | (has("s_detail") ? DETAIL : 0) |
+            (has("s_detail") && has("s_detailBump") && has("s_detailBumpX") ? DETAIL_BUMP : 0) |
+            (on_level && has("s_hemi") ? LIGHT_MAP : 0);
+
+    CTexture* painted = CTextureFile::GetTexture(pass, "s_base");
+    if (!painted)
+        return false;
+    const shared_str& base = painted->cName;
+    look.film = painted->GetFilm();
+    draw.base = LoadTexture(painted);
+    draw.bump = is_lod ? LoadTexture(CTextureFile::GetTexture(pass, "s_hemi")) : 0;
+    if (draw.base == u32(-1) || draw.bump == u32(-1))
+        return false;
+    // the rest can still be seen if one of these is missing
+    const auto load = [&](pcstr constant, u32 asks, u32 rest = 0) -> u32
+    {
+        const u32 texture = draw.mode & asks ? LoadTexture(CTextureFile::GetTexture(pass, constant)) : 0;
+        if (texture != u32(-1))
+            return texture;
+        draw.mode &= ~(asks | rest);
+        return 0;
+    };
+    if (draw.mode & BUMP)
+        draw.bump = load("s_bump", BUMP, PARALLAX);
+    draw.bump_rest = load("s_bumpX", BUMP, PARALLAX);
+    draw.detail = load(is_ground ? "s_mask" : "s_detail", DETAIL, DETAIL_BUMP);
+    draw.detail_bump = load("s_detailBump", DETAIL_BUMP);
+    draw.detail_bump_rest = load("s_detailBumpX", DETAIL_BUMP);
+    draw.light_map = load("s_hemi", LIGHT_MAP);
+    for (u32 i = 0; is_ground && i < 4; ++i)
+    {
+        draw.grounds[i] = load(GROUNDS[i], DETAIL);
+        draw.ground_bumps[i] = load(GROUND_BUMPS[i], DETAIL);
+    }
+    if (draw.mode & PARALLAX)
+    {
         // on a body it would swim, and every new one would stop the game for a moment; and what has holes is a thin
         // sheet: the look would catch a bar of a grate in one frame and miss it in the next one
-        if (!is_model && !has_holes)
+        if (shape != PASS_MODEL && !has_holes)
             draw.heights = GetHeights(CTextureFile::GetName(pass, "s_bumpX"), draw.mode);
         if (draw.heights.y - draw.heights.x > 0.08f) // else it is flat, and only the packing trembles
             draw.mode |= RELIEF;
     }
-
-    const shared_str base = CTextureFile::GetName(pass, "s_base");
-    draw.base = LoadTexture(base);
-    draw.bump = draw.mode & BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_bump")) :
-        is_lod                   ? LoadTexture(CTextureFile::GetName(pass, "s_hemi")) :
-                                   0;
-    draw.bump_rest = draw.mode & BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_bumpX")) : 0;
-    if (!strncmp(name, "deffer_base_", 12) && !(draw.mode & BUMP) && !strstr(name, "_aref") &&
-        !strncmp(corners, "deffer_base_", 12))
+    if (is_usual && !(draw.mode & BUMP) && !has_holes && !strncmp(corners, "deffer_base_", 12) && !look.film)
     {
         // a house that is only a picture: large walls, windows and all
         draw.heights = GetHeights(base, PAINTED);
@@ -301,58 +409,39 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
             draw.bump_rest = draw.base;
         }
     }
-    draw.detail = draw.mode & DETAIL ? LoadTexture(CTextureFile::GetName(pass, is_ground ? "s_mask" : "s_detail")) : 0;
-    draw.detail_bump = draw.mode & DETAIL_BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_detailBump")) : 0;
-    draw.detail_bump_rest = draw.mode & DETAIL_BUMP ? LoadTexture(CTextureFile::GetName(pass, "s_detailBumpX")) : 0;
-    draw.light_map = draw.mode & LIGHT_MAP ? LoadTexture(CTextureFile::GetName(pass, "s_hemi")) : 0;
-    for (u32 i = 0; is_ground && draw.mode & DETAIL && i < 4; ++i)
-    {
-        const char channel = "rgba"[i];
-        const char picture[] = { 's', '_', 'd', 't', '_', channel, 0 }, bump[] = { 's', '_', 'd', 'n', '_', channel, 0 };
-        draw.grounds[i] = LoadTexture(CTextureFile::GetName(pass, picture));
-        draw.ground_bumps[i] = LoadTexture(CTextureFile::GetName(pass, bump));
-        if (draw.grounds[i] == u32(-1) || draw.ground_bumps[i] == u32(-1))
-            return false;
-    }
-    if (draw.base == u32(-1) || draw.bump == u32(-1) || draw.bump_rest == u32(-1) || draw.detail == u32(-1) ||
-        draw.detail_bump == u32(-1) || draw.detail_bump_rest == u32(-1) || draw.light_map == u32(-1))
-        return false;
     const CTextureDescrMngr& about = dxRenderDeviceRender::Instance().Resources->m_textures_description;
-    draw.material = is_lod ? 0.f : (about.GetMaterial(base) + .5f) / 4.f; // lod.ps, CRender::apply_lmaterial
+    // lod.ps, CRender::apply_lmaterial. Grass is of leaves, textures.ltx has it as earth
+    draw.material = is_lod ? 0.f : ((shape == PASS_GRASS ? 1.8f : GetMaterial(base)) + .5f) / 4.f;
     draw.detail_scale = draw.mode & DETAIL ? about.GetDetailScale(base) : 1.f;
-    const bool is_tree = !strncmp(corners, "deffer_tree_", 12), is_grass = !strncmp(corners, "deffer_detail_", 14);
-    if (is_tree && strncmp(corners, "deffer_tree_s_", 14))
+    if (shape == PASS_TREE && strncmp(corners, "deffer_tree_s_", 14))
         draw.mode |= SWAYS;
-    if (is_lod || is_sprite || is_mark || is_blood || is_screen)
+    if (is_loose)
         draw.stride = is_lod ? sizeof(FLOD::_hw) : sizeof(FVF::LIT);
-    if (is_level_mark || is_mark || is_blood || is_screen)
-    {
-        const D3D11_RENDER_TARGET_BLEND_DESC blend = CForward::GetBlend(pass);
-        const bool is_doubled = blend.SrcBlend == D3D_BLEND_DEST_COLOR && blend.DestBlend == D3D_BLEND_SRC_COLOR;
-        const bool is_over = blend.SrcBlend == D3D_BLEND_SRC_ALPHA && blend.DestBlend == D3D_BLEND_INV_SRC_ALPHA;
-        if (!blend.BlendEnable || (is_mark && !is_doubled) || (is_level_mark && !is_doubled && !is_over) ||
-            (is_screen && !is_over))
-            return false;
-        look.pass = is_screen ? PASS_SCREEN :
-            is_blood          ? PASS_BLOOD :
-            is_mark           ? PASS_MARK :
-            is_over           ? PASS_LEVEL_MARK_OVER :
-                                PASS_LEVEL_MARK;
-        return true;
-    }
-    if (is_model)
+    if (shape == PASS_MODEL)
     {
         draw.stride = sizeof(SModelTriangles::SCorner);
         draw.place_offset = offsetof(SModelTriangles::SCorner, place);
     }
+    const u32 with_holes = on_level ? PASS_HOLES :
+        shape == PASS_MODEL         ? PASS_MODEL_HOLES :
+        shape == PASS_TREE          ? PASS_TREE_HOLES :
+                                      shape;
     look.pass = is_lod ? PASS_LOD :
         is_sprite      ? PASS_SPRITES :
+        is_screen      ? PASS_SCREEN :
+        is_blood       ? PASS_BLOOD :
+        is_mark        ? PASS_MARK :
+        is_level_mark  ? (is_over ? PASS_LEVEL_MARK_OVER : PASS_LEVEL_MARK) :
         is_ground      ? PASS_GROUND :
-        is_grass       ? PASS_GRASS :
-        is_model       ? (has_holes ? PASS_MODEL_HOLES : PASS_MODEL) :
-        is_tree        ? (has_holes ? PASS_TREE_HOLES : PASS_TREE) :
-        has_holes      ? PASS_HOLES :
-                         PASS_SOLID;
+        has_holes      ? with_holes :
+                         shape;
+    if (!is_known)
+        Replace(&pass, is_mark || is_level_mark ? "a mark" :
+                is_ground                       ? "the ground" :
+                shape == PASS_MODEL             ? "a model" :
+                shape == PASS_TREE              ? "a tree" :
+                shape == PASS_GRASS             ? "grass" :
+                                                  "a wall");
     return true;
 }
 
@@ -377,7 +466,7 @@ void CDeferred::LoadMesh(const dxRender_Visual* visual)
         return;
 
     // float3 P; D3DCOLOR N, T, B: only what lies as deferred.vs reads it
-    const D3DVERTEXELEMENT9* places[2] = { NULL, NULL };
+    const D3DVERTEXELEMENT9* places[2] = { nullptr, nullptr };
     u32 found = 0;
     for (const D3DVERTEXELEMENT9* e = triangles.format; e->Stream != 0xff; ++e)
     {
@@ -390,20 +479,21 @@ void CDeferred::LoadMesh(const dxRender_Visual* visual)
             places[e->UsageIndex] = e;
     }
     SMesh mesh;
-    if (found != 4 || !places[0] || !FindLook(visual->shader->E[SE_R2_NORMAL_HQ]._get(), mesh.looks[0]) ||
-        !FindLook(visual->shader->E[SE_R2_NORMAL_LQ]._get(), mesh.looks[1]))
+    if (found != 4 || !places[0])
         return;
     for (u32 i = 0; i < 2; ++i)
     {
-        SDraw& draw = mesh.looks[i].draw;
-        u32& pass = mesh.looks[i].pass;
-        if (!tree && pass == PASS_TREE) // two garages of Pripyat have the shader of a tree, but the corners of a wall
-            pass = PASS_SOLID;
-        const bool fits = tree ? pass == PASS_TREE || pass == PASS_TREE_HOLES :
-                                 pass == PASS_SOLID || pass == PASS_GROUND || pass == PASS_HOLES ||
-                pass == PASS_LEVEL_MARK || pass == PASS_LEVEL_MARK_OVER;
-        if (!fits || (draw.mode & LIGHT_MAP && !places[1]))
+        // two garages of Pripyat have the shader of a tree, but the corners of a wall: it is what its corners are
+        const ShaderElement* element = visual->shader->E[i ? SE_R2_NORMAL_LQ : SE_R2_NORMAL_HQ]._get();
+        if (!FindLook(GetPass(element), tree ? PASS_TREE : PASS_SOLID, mesh.looks[i]))
             return;
+        SDraw& draw = mesh.looks[i].draw;
+        const u32 pass = mesh.looks[i].pass;
+        const bool is_mark = pass == PASS_LEVEL_MARK || pass == PASS_LEVEL_MARK_OVER;
+        if (is_mark != !!element->flags.bWmark)
+            return;
+        if (!places[1])
+            draw.mode &= ~LIGHT_MAP;
         draw.first = triangles.first_vertex * triangles.stride;
         draw.stride = triangles.stride;
         draw.place_offset = places[0]->Offset;
@@ -430,11 +520,10 @@ void CDeferred::LoadGrass()
     {
         const CDetail& kind = *details.objects[i];
         SGrass& grass = m_grass[i];
-        if (!FindLook(kind.shader->E[SE_R2_NORMAL_HQ]._get(), grass.look) || grass.look.pass != PASS_GRASS ||
-            grass.look.draw.mode)
+        const SPass* pass = GetPass(kind.shader->E[SE_R2_NORMAL_HQ]._get());
+        if (!FindLook(pass, PASS_GRASS, grass.look))
         {
-            grass.look.pass = PASSES;
-            LeaveOut(kind.shader->E[SE_R2_NORMAL_HQ]._get());
+            LeaveOut(pass);
             continue;
         }
         grass.look.draw.first = blades.size() * sizeof(SBlade);
@@ -518,33 +607,42 @@ void CDeferred::Unload()
 extern float r_ssaGLOD_start, r_ssaGLOD_end;
 float ps_r5_relief = 0.03f;
 
-void CDeferred::LeaveOut(const ShaderElement* element)
+bool CDeferred::IsNew(const SPass* pass)
 {
-    if (!element || element->passes.empty() || !element->passes[0]->vs || !element->passes[0]->ps)
-        return;
-    const SPass& pass = *element->passes[0];
-    if (std::find(m_left_out.begin(), m_left_out.end(), pass.ps->cName) != m_left_out.end())
-        return;
-    const D3D11_RENDER_TARGET_BLEND_DESC blend = CForward::GetBlend(pass);
-    Msg("! DX12: nobody knows how to draw with %s and %s, blending %d and %d: it is left out", *pass.vs->cName,
-        *pass.ps->cName, blend.SrcBlend, blend.DestBlend);
-    m_left_out.push_back(pass.ps->cName);
+    if (!pass || !pass->vs || !pass->ps || std::find(m_told.begin(), m_told.end(), pass->ps->cName) != m_told.end())
+        return false;
+    m_told.push_back(pass->ps->cName);
+    return true;
 }
 
-void CDeferred::AddMesh(const dxRender_Visual* visual, float area, bool is_near)
+void CDeferred::LeaveOut(const SPass* pass)
+{
+    if (!IsNew(pass))
+        return;
+    const D3D11_RENDER_TARGET_BLEND_DESC blend = CForward::GetBlend(*pass);
+    Msg("! DX12: nobody knows how to draw with %s and %s, blending %d and %d: it is left out", pass->vs->cName.c_str(),
+        pass->ps->cName.c_str(), blend.SrcBlend, blend.DestBlend);
+}
+
+void CDeferred::Replace(const SPass* pass, pcstr kind)
+{
+    if (IsNew(pass))
+        Msg("* DX12: nobody knows %s and %s: what has them is drawn as %s", pass->vs->cName.c_str(),
+            pass->ps->cName.c_str(), kind);
+}
+
+bool CDeferred::AddMesh(const dxRender_Visual* visual, float area, bool is_near)
 {
     const xr_map<const dxRender_Visual*, SMesh>::const_iterator found = m_meshes.find(visual);
     if (found == m_meshes.end())
-    {
-        LeaveOut(visual->shader->E[is_near ? SE_R2_NORMAL_HQ : SE_R2_NORMAL_LQ]._get());
-        return;
-    }
+        return false;
     const SMesh& mesh = found->second;
     SBatch batch = { &mesh.looks[is_near ? 0 : 1], m_vertices[mesh.vb].Get(), m_indices[mesh.ib].Get(), area,
         visual->vis.sphere.R, mesh.first, mesh.count, mesh.tree, 0, false, mesh.shine };
     SetDetail(mesh.details, batch);
     const bool is_mark = batch.look->pass == PASS_LEVEL_MARK || batch.look->pass == PASS_LEVEL_MARK_OVER;
     (is_mark ? m_level_marks : m_batches).push_back(batch);
+    return true;
 }
 
 void CDeferred::SetDetail(const FSlideWindowItem* details, SBatch& batch)
@@ -560,15 +658,14 @@ void CDeferred::SetDetail(const FSlideWindowItem* details, SBatch& batch)
 //////////////////////////////////////////////////////////////////////////
 // The models
 
-const CDeferred::SLook& CDeferred::GetLook(ShaderElement* element)
+const CDeferred::SLook& CDeferred::GetLook(const SPass* pass, u32 shape)
 {
-    SElement& known = m_elements[element];
-    if (!known.held)
+    SElement& known = m_elements[std::make_pair(pass, shape)];
+    if (!known.held && pass)
     {
-        known.held = element;
+        known.held = const_cast<SPass*>(pass);
         HW12.BeginPass();
-        if (!FindLook(element, known.look))
-            known.look.pass = PASSES;
+        FindLook(pass, shape, known.look);
         HW12.EndPass();
     }
     return known.look;
@@ -582,16 +679,16 @@ bool CDeferred::LoadModel(const SModelTriangles& triangles, SModel& model)
         CreateIndices(triangles.indices, triangles.index_count * sizeof(u16), model.indices);
 }
 
-void CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element,
-    bool in_hands)
+bool CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform, float area,
+    const ShaderElement* element, bool in_hands)
 {
+    const SPass* pass = GetPass(element);
     SModelTriangles triangles;
-    const SLook& look = GetLook(element);
-    if ((look.pass != PASS_MODEL && look.pass != PASS_MODEL_HOLES) || !triangles.Find(visual))
-    {
-        LeaveOut(element);
-        return;
-    }
+    if (!pass || !triangles.Find(visual))
+        return false;
+    const SLook& look = GetLook(pass, PASS_MODEL);
+    if (look.pass == PASSES)
+        return false;
     xr_map<u32, SModel>::iterator known = m_models.find(triangles.key);
     if (known == m_models.end())
     {
@@ -603,10 +700,10 @@ void CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
     }
     const SModel& model = known->second;
     if (!model.indices)
-        return;
+        return true;
 
     SBatch batch = { &look, model.vertices.Get(), model.indices.Get(), area, 0.f, triangles.first, triangles.count,
-        NULL, m_bodies.size(), in_hands, GetShine(visual, element) };
+        nullptr, m_bodies.size(), in_hands, GetShine(visual, element) };
     SetDetail(triangles.details, batch);
     m_batches.push_back(batch);
 
@@ -629,6 +726,7 @@ void CDeferred::AddModel(const dxRender_Visual* visual, const Fmatrix& transform
     }
     m_now.places[visual] = body.first_bone;
     m_bodies.push_back(body);
+    return true;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -649,13 +747,11 @@ void CDeferred::AddQuads(const SLook& look, const void* corners, u32 count)
 
 void CDeferred::AddLod(const FLOD& lod, float ssa)
 {
-    if (!lod.shader)
-        return;
-    ShaderElement* element = lod.shader->E[SE_R1_LMODELS]._get();
-    const SLook& look = GetLook(element);
+    const SPass* pass = lod.shader ? GetPass(lod.shader->E[SE_R1_LMODELS]._get()) : nullptr;
+    const SLook& look = GetLook(pass, PASSES);
     if (look.pass != PASS_LOD)
     {
-        LeaveOut(element);
+        LeaveOut(pass);
         return;
     }
     FLOD::_hw corners[4];
@@ -667,21 +763,23 @@ void CDeferred::AddSprites(const ref_shader& shader, const FVF::LIT* corners, u3
 {
     if (!shader)
         return;
-    const SLook& look = GetLook(shader->E[0]._get());
+    const SPass* pass = GetPass(shader->E[0]._get());
+    const SLook& look = GetLook(pass, PASSES);
     if (look.pass == PASS_SPRITES)
         AddQuads(look, corners, count / 4);
     else
-        LeaveOut(shader->E[0]._get());
+        LeaveOut(pass);
 }
 
 void CDeferred::AddMarks(const ref_shader& shader, const FVF::LIT* corners, u32 count, bool on_body)
 {
     if (!shader)
         return;
-    const SLook& look = GetLook(shader->E[0]._get());
+    const SPass* drawn = GetPass(shader->E[0]._get());
+    const SLook& look = GetLook(drawn, PASSES);
     if (look.pass != PASS_MARK && look.pass != PASS_BLOOD)
     {
-        LeaveOut(shader->E[0]._get());
+        LeaveOut(drawn);
         return;
     }
     const u32 pass = !on_body ? look.pass : look.pass == PASS_MARK ? PASS_BODY_MARK : PASS_BODY_BLOOD;
@@ -694,7 +792,7 @@ bool CDeferred::AddScreen(Shader* shader, const Fmatrix& transform, const FVF::L
 {
     if (!shader)
         return false;
-    const SLook& look = GetLook(shader->E[0]._get());
+    const SLook& look = GetLook(GetPass(shader->E[0]._get()), PASSES);
     if (look.pass != PASS_SCREEN)
         return false;
     const SMarks marks = { &look, look.pass, m_mark_corners.size() * sizeof(FVF::LIT), count };
@@ -720,13 +818,31 @@ void CDeferred::SetView(ID3D12Resource* params, u32 view)
 {
     const D3D12_VIEWPORT area = { 0.f, 0.f, float(HW.m_SceneWidth), float(HW.m_SceneHeight), 0.f,
         view == VIEW_HANDS ? HANDS_DEPTH : 1.f };
-    HW12.pList->RSSetViewports(1, &area);
-    HW12.pList->SetGraphicsRootConstantBufferView(1, params->GetGPUVirtualAddress() + view * sizeof(SParams));
+    m_list.pList->RSSetViewports(1, &area);
+    m_list.pList->SetGraphicsRootConstantBufferView(1, params->GetGPUVirtualAddress() + view * sizeof(SParams));
 }
 
-void CDeferred::Draw()
+void CDeferred::SetTargets(u32 first, u32 count)
 {
-    ComPtr<ID3D12Resource>& constants = m_params[HW12.GetFrame()];
+    const D3D12_CPU_DESCRIPTOR_HANDLE targets = GetTargetView(first),
+                                      nearest = m_depth_view->GetCPUDescriptorHandleForHeapStart();
+    m_list.pList->OMSetRenderTargets(count, &targets, TRUE, &nearest);
+}
+
+void CDeferred::BeginRender()
+{
+    PIX_EVENT(DEFERRED_DX12);
+    // the thread loads nothing, so the films that are seen go on before it; the rays see them move as well
+    const auto has_film = [](const SBatch& batch) { return batch.look->film != nullptr; };
+    if (std::any_of(m_batches.begin(), m_batches.end(), has_film))
+    {
+        HW12.BeginPass();
+        for (const SBatch& batch : m_batches)
+            if (has_film(batch))
+                batch.look->film->Update();
+        HW12.EndPass();
+    }
+
     SParams params[VIEWS]; // SetView
     params[0].view_project = RImplementation.Post.GetJittered(Device.mFullTransform);
     params[0].view = Device.mView;
@@ -757,11 +873,21 @@ void CDeferred::Draw()
     both.mul(project, view);
     params[VIEW_MARKS] = params[0];
     params[VIEW_MARKS].view_project = RImplementation.Post.GetJittered(both);
+
+    if (!m_grass.empty() && psDeviceFlags.is(rsDetails))
+        RImplementation.Details->MT_SYNC(); // the rays read the grass while the thread draws it
+    HW12.BeginPass(m_list, CHW12::TIME_DEFERRED);
+    const bool filled = HW12.FillUpload(params, sizeof(params), m_list.temporary, m_params[HW12.GetFrame()]);
+    if (filled)
+        m_drawing = std::async(std::launch::async, [this] { Draw(); });
+}
+
+void CDeferred::Draw()
+{
+    ID3D12Resource* constants = m_params[HW12.GetFrame()].Get();
     ComPtr<ID3D12Resource>& bones = m_bones_upload[HW12.GetFrame()];
-    if (!HW12.FillUpload(params, sizeof(params), HW12.GetTemporary(), constants) ||
-        (!m_now.bones.empty() &&
-            !HW12.FillUpload(&m_now.bones.front(), m_now.bones.size() * sizeof(m_now.bones[0]), HW12.GetTemporary(),
-                bones)))
+    if (!m_now.bones.empty() &&
+        !HW12.FillUpload(&m_now.bones.front(), m_now.bones.size() * sizeof(m_now.bones[0]), m_list.temporary, bones))
         return;
 
     const D3D12_RESOURCE_STATES target = D3D12_RESOURCE_STATE_RENDER_TARGET;
@@ -774,21 +900,21 @@ void CDeferred::Draw()
         before[i] = CHW12::GetTransition(targets[i], idle, target);
         after[i] = CHW12::GetTransition(targets[i], target, idle);
     }
+    const D3D12_RECT all = { 0, 0, LONG(HW.m_SceneWidth), LONG(HW.m_SceneHeight) };
     ID3D12DescriptorHeap* heap = m_descriptors.Get();
-    HW12.BeginTime(CHW12::TIME_DEFERRED);
-    HW12.pList->ResourceBarrier(4, before);
-    HW12.SetTarget(targets, 4, m_depth_buffer.Get());
-    HW12.ClearDepth();
-    HW12.ClearTarget(0, NONE);
-    HW12.ClearTarget(1, NONE);
-    HW12.ClearTarget(2, FAR_AWAY);
-    HW12.ClearTarget(3, NONE);
-    HW12.pList->SetDescriptorHeaps(1, &heap);
-    HW12.pList->SetGraphicsRootSignature(m_root.Get());
-    HW12.pList->SetGraphicsRootDescriptorTable(3, m_descriptors->GetGPUDescriptorHandleForHeapStart());
+    m_list.pList->ResourceBarrier(4, before);
+    SetTargets(TARGET_POSITION, 4);
+    m_list.pList->RSSetScissorRects(1, &all);
+    m_list.pList->ClearDepthStencilView(m_depth_view->GetCPUDescriptorHandleForHeapStart(), D3D12_CLEAR_FLAG_DEPTH, 1.f,
+        0, 0, nullptr);
+    for (u32 i = 0; i < 4; ++i)
+        m_list.pList->ClearRenderTargetView(GetTargetView(i), i == TARGET_DEPTH ? FAR_AWAY : NONE, 0, nullptr);
+    m_list.pList->SetDescriptorHeaps(1, &heap);
+    m_list.pList->SetGraphicsRootSignature(m_root.Get());
+    m_list.pList->SetGraphicsRootDescriptorTable(3, m_descriptors->GetGPUDescriptorHandleForHeapStart());
     if (!m_now.bones.empty())
-        HW12.pList->SetGraphicsRootShaderResourceView(5, bones->GetGPUVirtualAddress());
-    HW12.pList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        m_list.pList->SetGraphicsRootShaderResourceView(5, bones->GetGPUVirtualAddress());
+    m_list.pList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
     // What is large hides the rest; what has holes hides little and comes last. In the level a window may lie right in
     // its wall, and the last of them stays: this must not depend on the place of the eye, or it would flicker with every step.
@@ -802,26 +928,26 @@ void CDeferred::Draw()
                                                a.area > b.area;
         });
     u32 pass = PASSES;
-    ID3D12Resource *vertices = NULL, *indices = NULL;
+    ID3D12Resource *vertices = nullptr, *indices = nullptr;
     for (u32 i = 0; i < m_batches.size(); ++i)
     {
         const SBatch& batch = m_batches[i];
         if (!i || batch.in_hands != m_batches[i - 1].in_hands)
-            SetView(constants.Get(), batch.in_hands ? VIEW_HANDS : VIEW_WORLD);
+            SetView(constants, batch.in_hands ? VIEW_HANDS : VIEW_WORLD);
         if (pass != batch.look->pass)
-            HW12.pList->SetPipelineState(m_passes[pass = batch.look->pass].Get());
+            m_list.pList->SetPipelineState(m_passes[pass = batch.look->pass].Get());
         if (vertices != batch.vertices)
-            HW12.pList->SetGraphicsRootShaderResourceView(2, (vertices = batch.vertices)->GetGPUVirtualAddress());
+            m_list.pList->SetGraphicsRootShaderResourceView(2, (vertices = batch.vertices)->GetGPUVirtualAddress());
         if (indices != batch.indices)
         {
             indices = batch.indices;
             const D3D12_INDEX_BUFFER_VIEW view = { indices->GetGPUVirtualAddress(), UINT(indices->GetDesc().Width),
                 DXGI_FORMAT_R16_UINT };
-            HW12.pList->IASetIndexBuffer(&view);
+            m_list.pList->IASetIndexBuffer(&view);
         }
-        HW12.pList->SetGraphicsRoot32BitConstants(0, sizeof(SDraw) / 4, &batch.look->draw, 0);
+        m_list.pList->SetGraphicsRoot32BitConstants(0, sizeof(SDraw) / 4, &batch.look->draw, 0);
         if (pass == PASS_MODEL || pass == PASS_MODEL_HOLES)
-            HW12.pList->SetGraphicsRoot32BitConstants(4, sizeof(SBody) / 4, &m_bodies[batch.body], 0);
+            m_list.pList->SetGraphicsRoot32BitConstants(4, sizeof(SBody) / 4, &m_bodies[batch.body], 0);
         if (const FTreeVisual* tree = batch.tree)
         {
             const Fmatrix& m = tree->xform;
@@ -832,17 +958,16 @@ void CDeferred::Draw()
             constants.hemi = tree->GetHemi();
             constants.lean = tree->GetLean();
             constants.ground = tree->m_base;
-            HW12.pList->SetGraphicsRoot32BitConstants(4, sizeof(constants) / 4, &constants, 0);
+            m_list.pList->SetGraphicsRoot32BitConstants(4, sizeof(constants) / 4, &constants, 0);
         }
-        HW12.pList->DrawIndexedInstanced(batch.count, 1, batch.first, 0, 0);
+        m_list.pList->DrawIndexedInstanced(batch.count, 1, batch.first, 0, 0);
     }
-    SetView(constants.Get(), VIEW_WORLD);
+    SetView(constants, VIEW_WORLD);
     DrawGrass();
     DrawQuads();
-    DrawMarks(constants.Get());
-    DrawShine(constants.Get());
-    HW12.pList->ResourceBarrier(4, after);
-    HW12.EndTime();
+    DrawMarks(constants);
+    DrawShine(constants);
+    m_list.pList->ResourceBarrier(4, after);
     m_motion_frame = Device.dwFrame;
 }
 
@@ -859,7 +984,6 @@ void CDeferred::DrawGrass()
     if (m_grass.empty() || !psDeviceFlags.is(rsDetails))
         return;
     CDetailManager& details = *RImplementation.Details;
-    details.MT_SYNC();
     xr_vector<SPart> parts;
     m_tufts.clear();
     for (u32 wave = 0; wave < 3; ++wave)
@@ -879,7 +1003,7 @@ void CDeferred::DrawGrass()
     details.m_frame_rendered = Device.dwFrame; // else CDetailManager::MT_CALC would not look for those of the next one
     ComPtr<ID3D12Resource>& upload = m_tufts_upload[HW12.GetFrame()];
     if (parts.empty() ||
-        !HW12.FillUpload(&m_tufts.front(), m_tufts.size() * sizeof(m_tufts[0]), HW12.GetTemporary(), upload))
+        !HW12.FillUpload(&m_tufts.front(), m_tufts.size() * sizeof(m_tufts[0]), m_list.temporary, upload))
         return;
 
     CDetailManager::SWave waves[2];
@@ -887,10 +1011,10 @@ void CDeferred::DrawGrass()
     ID3D12Resource* indices = m_indices.back().Get();
     const D3D12_INDEX_BUFFER_VIEW view = { indices->GetGPUVirtualAddress(), UINT(indices->GetDesc().Width),
         DXGI_FORMAT_R16_UINT };
-    HW12.pList->SetPipelineState(m_passes[PASS_GRASS].Get());
-    HW12.pList->IASetIndexBuffer(&view);
-    HW12.pList->SetGraphicsRootShaderResourceView(2, m_vertices.back()->GetGPUVirtualAddress());
-    HW12.pList->SetGraphicsRootShaderResourceView(5, upload->GetGPUVirtualAddress());
+    m_list.pList->SetPipelineState(m_passes[PASS_GRASS].Get());
+    m_list.pList->IASetIndexBuffer(&view);
+    m_list.pList->SetGraphicsRootShaderResourceView(2, m_vertices.back()->GetGPUVirtualAddress());
+    m_list.pList->SetGraphicsRootShaderResourceView(5, upload->GetGPUVirtualAddress());
     for (u32 i = 0; i < parts.size(); ++i)
     {
         const SPart& part = parts[i];
@@ -905,9 +1029,9 @@ void CDeferred::DrawGrass()
             tufts.wind.set(wave.wind.x, wave.wind.z);
         }
         tufts.first = part.first;
-        HW12.pList->SetGraphicsRoot32BitConstants(0, sizeof(draw) / 4, &draw, 0);
-        HW12.pList->SetGraphicsRoot32BitConstants(4, sizeof(tufts) / 4, &tufts, 0);
-        HW12.pList->DrawIndexedInstanced(grass.count, part.count, grass.first, 0, 0);
+        m_list.pList->SetGraphicsRoot32BitConstants(0, sizeof(draw) / 4, &draw, 0);
+        m_list.pList->SetGraphicsRoot32BitConstants(4, sizeof(tufts) / 4, &tufts, 0);
+        m_list.pList->DrawIndexedInstanced(grass.count, part.count, grass.first, 0, 0);
     }
 }
 
@@ -915,17 +1039,17 @@ void CDeferred::DrawGrass()
 void CDeferred::DrawQuads()
 {
     ComPtr<ID3D12Resource>& upload = m_quads_upload[HW12.GetFrame()];
-    if (m_quads.empty() || !HW12.FillUpload(&m_quad_corners.front(), m_quad_corners.size(), HW12.GetTemporary(), upload))
+    if (m_quads.empty() || !HW12.FillUpload(&m_quad_corners.front(), m_quad_corners.size(), m_list.temporary, upload))
         return;
-    HW12.pList->SetGraphicsRootShaderResourceView(2, upload->GetGPUVirtualAddress());
+    m_list.pList->SetGraphicsRootShaderResourceView(2, upload->GetGPUVirtualAddress());
     for (u32 i = 0; i < m_quads.size(); ++i)
     {
         const SQuads& quads = m_quads[i];
         SDraw draw = quads.look->draw;
         draw.first = quads.first;
-        HW12.pList->SetPipelineState(m_passes[quads.look->pass].Get());
-        HW12.pList->SetGraphicsRoot32BitConstants(0, sizeof(draw) / 4, &draw, 0);
-        HW12.pList->DrawInstanced(6, quads.count, 0, 0);
+        m_list.pList->SetPipelineState(m_passes[quads.look->pass].Get());
+        m_list.pList->SetGraphicsRoot32BitConstants(0, sizeof(draw) / 4, &draw, 0);
+        m_list.pList->DrawInstanced(6, quads.count, 0, 0);
     }
 }
 
@@ -934,27 +1058,26 @@ void CDeferred::DrawMarks(ID3D12Resource* params)
 {
     ComPtr<ID3D12Resource>& upload = m_marks_upload[HW12.GetFrame()];
     if (!m_mark_corners.empty() &&
-        !HW12.FillUpload(&m_mark_corners.front(), m_mark_corners.size() * sizeof(FVF::LIT), HW12.GetTemporary(), upload))
+        !HW12.FillUpload(&m_mark_corners.front(), m_mark_corners.size() * sizeof(FVF::LIT), m_list.temporary, upload))
         m_marks.clear();
     if (m_marks.empty() && m_level_marks.empty())
         return;
-    ID3D12Resource* color = m_color.Get();
-    HW12.SetTarget(&color, 1, m_depth_buffer.Get());
+    SetTargets(TARGET_COLOR, 1);
     SetView(params, VIEW_MARKS);
     for (u32 i = 0; i < m_level_marks.size(); ++i)
     {
         const SBatch& batch = m_level_marks[i];
         const D3D12_INDEX_BUFFER_VIEW view = { batch.indices->GetGPUVirtualAddress(),
             UINT(batch.indices->GetDesc().Width), DXGI_FORMAT_R16_UINT };
-        HW12.pList->SetPipelineState(m_passes[batch.look->pass].Get());
-        HW12.pList->SetGraphicsRootShaderResourceView(2, batch.vertices->GetGPUVirtualAddress());
-        HW12.pList->IASetIndexBuffer(&view);
-        HW12.pList->SetGraphicsRoot32BitConstants(0, sizeof(SDraw) / 4, &batch.look->draw, 0);
-        HW12.pList->DrawIndexedInstanced(batch.count, 1, batch.first, 0, 0);
+        m_list.pList->SetPipelineState(m_passes[batch.look->pass].Get());
+        m_list.pList->SetGraphicsRootShaderResourceView(2, batch.vertices->GetGPUVirtualAddress());
+        m_list.pList->IASetIndexBuffer(&view);
+        m_list.pList->SetGraphicsRoot32BitConstants(0, sizeof(SDraw) / 4, &batch.look->draw, 0);
+        m_list.pList->DrawIndexedInstanced(batch.count, 1, batch.first, 0, 0);
     }
     if (m_marks.empty())
         return;
-    HW12.pList->SetGraphicsRootShaderResourceView(2, upload->GetGPUVirtualAddress());
+    m_list.pList->SetGraphicsRootShaderResourceView(2, upload->GetGPUVirtualAddress());
     for (u32 i = 0; i < m_marks.size(); ++i)
     {
         const SMarks& marks = m_marks[i];
@@ -962,9 +1085,9 @@ void CDeferred::DrawMarks(ID3D12Resource* params)
             SetView(params, marks.pass == PASS_SCREEN ? VIEW_HANDS : VIEW_MARKS);
         SDraw draw = marks.look->draw;
         draw.first = marks.first;
-        HW12.pList->SetPipelineState(m_passes[marks.pass].Get());
-        HW12.pList->SetGraphicsRoot32BitConstants(0, sizeof(draw) / 4, &draw, 0);
-        HW12.pList->DrawInstanced(marks.count, 1, 0, 0);
+        m_list.pList->SetPipelineState(m_passes[marks.pass].Get());
+        m_list.pList->SetGraphicsRoot32BitConstants(0, sizeof(draw) / 4, &draw, 0);
+        m_list.pList->DrawInstanced(marks.count, 1, 0, 0);
     }
 }
 
@@ -976,11 +1099,11 @@ void CDeferred::DrawShine(ID3D12Resource* params)
         CHW12::GetTransition(shine, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_RENDER_TARGET);
     const D3D12_RESOURCE_BARRIER after =
         CHW12::GetTransition(shine, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COMMON);
-    HW12.pList->ResourceBarrier(1, &before);
-    HW12.SetTarget(&shine, 1, m_depth_buffer.Get());
-    HW12.ClearTarget();
+    m_list.pList->ResourceBarrier(1, &before);
+    SetTargets(TARGET_SHINE, 1);
+    m_list.pList->ClearRenderTargetView(GetTargetView(TARGET_SHINE), NONE, 0, nullptr);
     if (!m_now.bones.empty())
-        HW12.pList->SetGraphicsRootShaderResourceView(5, m_bones_upload[HW12.GetFrame()]->GetGPUVirtualAddress());
+        m_list.pList->SetGraphicsRootShaderResourceView(5, m_bones_upload[HW12.GetFrame()]->GetGPUVirtualAddress());
     for (u32 i = 0; i < m_batches.size(); ++i)
     {
         const SBatch& batch = m_batches[i];
@@ -992,23 +1115,22 @@ void CDeferred::DrawShine(ID3D12Resource* params)
         SDraw draw = batch.look->draw;
         draw.material = batch.shine;
         SetView(params, batch.in_hands ? VIEW_HANDS : VIEW_WORLD);
-        HW12.pList->SetPipelineState(m_passes[is_model ? PASS_MODEL_SHINE : PASS_SHINE].Get());
-        HW12.pList->SetGraphicsRootShaderResourceView(2, batch.vertices->GetGPUVirtualAddress());
-        HW12.pList->IASetIndexBuffer(&view);
-        HW12.pList->SetGraphicsRoot32BitConstants(0, sizeof(draw) / 4, &draw, 0);
+        m_list.pList->SetPipelineState(m_passes[is_model ? PASS_MODEL_SHINE : PASS_SHINE].Get());
+        m_list.pList->SetGraphicsRootShaderResourceView(2, batch.vertices->GetGPUVirtualAddress());
+        m_list.pList->IASetIndexBuffer(&view);
+        m_list.pList->SetGraphicsRoot32BitConstants(0, sizeof(draw) / 4, &draw, 0);
         if (is_model)
-            HW12.pList->SetGraphicsRoot32BitConstants(4, sizeof(SBody) / 4, &m_bodies[batch.body], 0);
-        HW12.pList->DrawIndexedInstanced(batch.count, 1, batch.first, 0, 0);
+            m_list.pList->SetGraphicsRoot32BitConstants(4, sizeof(SBody) / 4, &m_bodies[batch.body], 0);
+        m_list.pList->DrawIndexedInstanced(batch.count, 1, batch.first, 0, 0);
     }
-    HW12.pList->ResourceBarrier(1, &after);
+    m_list.pList->ResourceBarrier(1, &after);
 }
 
-void CDeferred::Render()
+void CDeferred::EndRender()
 {
-    PIX_EVENT(DEFERRED_DX12);
-    HW12.BeginPass();
-    Draw();
-    HW12.EndPass();
+    if (m_drawing.valid())
+        m_drawing.get();
+    HW12.EndPass(m_list);
     m_batches.clear();
     m_bodies.clear();
     m_quads.clear();

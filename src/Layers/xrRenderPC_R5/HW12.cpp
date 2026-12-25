@@ -14,13 +14,17 @@ CHW12::CHW12()
     {
         m_frames[i].used = 0;
         m_frames[i].span_count = 0;
+        ZeroMemory(m_frames[i].host_sums, sizeof(m_frames[i].host_sums));
     }
     for (u32 i = 0; i < TIMES; ++i)
-        m_time[i] = 0.f;
+        m_time[i] = m_host_time[i] = 0.f;
     m_frame = 0;
     m_opened = u32(-1);
     m_fence_value = 0;
     m_frame_value = 0;
+    m_span = 0;
+    m_host_part = m_host_outer = TIME_IDLE;
+    m_host_timer.Start();
 }
 
 bool CHW12::CreateDevice()
@@ -40,7 +44,7 @@ bool CHW12::CreateDevice()
     CHECK_DX12(device->CreateCommandQueue(&queue, IID_PPV_ARGS(&m_queue)));
     for (u32 i = 0; i < FRAMES; ++i)
         CHECK_DX12(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&m_frames[i].allocator)));
-    CHECK_DX12(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, m_frames[0].allocator.Get(), NULL,
+    CHECK_DX12(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, m_frames[0].allocator.Get(), nullptr,
         IID_PPV_ARGS(&pList)));
     CHECK_DX12(pList->Close());
 
@@ -50,10 +54,8 @@ bool CHW12::CreateDevice()
 
     pDevice = device;
 
-    const D3D12_DESCRIPTOR_HEAP_DESC target = { D3D12_DESCRIPTOR_HEAP_TYPE_RTV, MAX_TARGETS };
+    const D3D12_DESCRIPTOR_HEAP_DESC target = { D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1 };
     CHECK_DX12(pDevice->CreateDescriptorHeap(&target, IID_PPV_ARGS(&m_target)));
-    const D3D12_DESCRIPTOR_HEAP_DESC nearest = { D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1 };
-    CHECK_DX12(pDevice->CreateDescriptorHeap(&nearest, IID_PPV_ARGS(&m_target_depth)));
 
     // two moments for every span, the start and the end
     D3D12_QUERY_HEAP_DESC times = { D3D12_QUERY_HEAP_TYPE_TIMESTAMP, FRAMES * MAX_SPANS * 2 };
@@ -78,7 +80,6 @@ void CHW12::DestroyDevice()
     m_gamma.Reset();
     m_compiler.Reset();
     m_target.Reset();
-    m_target_depth.Reset();
     m_times_read.Reset();
     m_times.Reset();
     m_fence.Reset();
@@ -111,7 +112,7 @@ bool CHW12::CreateSwapChain(const DXGI_SWAP_CHAIN_DESC& description)
     ComPtr<IDXGIFactory2> factory;
     ComPtr<IDXGISwapChain1> created;
     CHECK_DX12(HW.m_pAdapter->GetParent(IID_PPV_ARGS(&factory)));
-    CHECK_DX12(factory->CreateSwapChainForHwnd(m_queue.Get(), description.OutputWindow, &chain, NULL, NULL, &created));
+    CHECK_DX12(factory->CreateSwapChainForHwnd(m_queue.Get(), description.OutputWindow, &chain, nullptr, nullptr, &created));
     CHECK_DX12(created.As(&m_swap_chain));
     // the console of the game changes the size of the window, not the keys of the system
     factory->MakeWindowAssociation(description.OutputWindow, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
@@ -119,7 +120,7 @@ bool CHW12::CreateSwapChain(const DXGI_SWAP_CHAIN_DESC& description)
     const D3D12_DESCRIPTOR_HEAP_DESC view = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1,
         D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE };
     CHECK_DX12(pDevice->CreateDescriptorHeap(&view, IID_PPV_ARGS(&m_screen_view)));
-    return CreatePass("screen", NULL, GetBlend(D3D12_BLEND_ONE, D3D12_BLEND_ZERO), chain.Format, m_screen_root,
+    return CreatePass("screen", nullptr, GetBlend(D3D12_BLEND_ONE, D3D12_BLEND_ZERO), chain.Format, m_screen_root,
         m_screen_pass);
 }
 
@@ -135,7 +136,7 @@ bool CHW12::CreateScreen(u32 width, u32 height)
     WaitIdle();
     if (!CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, m_screen))
         return false;
-    pDevice->CreateShaderResourceView(m_screen.Get(), NULL, m_screen_view->GetCPUDescriptorHandleForHeapStart());
+    pDevice->CreateShaderResourceView(m_screen.Get(), nullptr, m_screen_view->GetCPUDescriptorHandleForHeapStart());
     return true;
 }
 
@@ -197,34 +198,74 @@ void CHW12::Present()
 //////////////////////////////////////////////////////////////////////////
 // The passes
 
+void CHW12::BeginFrame()
+{
+    if (m_opened == Device.dwFrame)
+        return;
+    m_opened = Device.dwFrame;
+    SFrame& frame = m_frames[++m_frame % FRAMES];
+    Wait(frame.used);
+    ReadTime();
+    frame.span_count = 0;
+    ZeroMemory(frame.host_sums, sizeof(frame.host_sums));
+    frame.temporary.clear();
+    frame.allocator->Reset();
+}
+
 void CHW12::BeginPass()
 {
-    if (m_opened != Device.dwFrame)
-    {
-        m_opened = Device.dwFrame;
-        SFrame& frame = m_frames[++m_frame % FRAMES];
-        Wait(frame.used);
-        ReadTime();
-        frame.span_count = 0;
-        frame.temporary.clear();
-        frame.allocator->Reset();
-    }
-    pList->Reset(m_frames[GetFrame()].allocator.Get(), NULL);
+    BeginFrame();
+    pList->Reset(m_frames[GetFrame()].allocator.Get(), nullptr);
 }
 
 void CHW12::EndPass()
 {
-    pList->Close();
-    ID3D12CommandList* list = pList.Get();
-    m_queue->ExecuteCommandLists(1, &list);
+    ExecuteCommandList(pList.Get());
+}
+
+bool CHW12::CreateCommandList(SCommandList& list)
+{
+    for (u32 i = 0; i < FRAMES; ++i)
+        CHECK_DX12(pDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&list.allocators[i])));
+    CHECK_DX12(pDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, list.allocators[0].Get(), nullptr,
+        IID_PPV_ARGS(&list.pList)));
+    CHECK_DX12(list.pList->Close());
+    return true;
+}
+
+void CHW12::BeginPass(SCommandList& list, ETime part)
+{
+    BeginFrame();
+    ID3D12CommandAllocator* allocator = list.allocators[GetFrame()].Get();
+    allocator->Reset(); // the GPU is done with the last pass that had it, as with all of that frame
+    list.pList->Reset(allocator, nullptr);
+    list.span = BeginSpan(list.pList.Get(), part);
+}
+
+void CHW12::EndPass(SCommandList& list)
+{
+    EndSpan(list.pList.Get(), list.span);
+    ExecuteCommandList(list.pList.Get());
+    resources& temporary = GetTemporary();
+    temporary.insert(temporary.end(), list.temporary.begin(), list.temporary.end());
+    list.temporary.clear();
+}
+
+void CHW12::ExecuteCommandList(ID3D12GraphicsCommandList4* list)
+{
+    list->Close();
+    ID3D12CommandList* lists[1] = { list };
+    m_queue->ExecuteCommandLists(1, lists);
     m_queue->Signal(m_fence.Get(), ++m_fence_value);
     m_frames[GetFrame()].used = m_fence_value;
 }
 
 void CHW12::Wait(u64 value)
 {
+    const ETime outer = SetHostPart(TIME_WAIT);
     while (m_fence->GetCompletedValue() < value)
         SwitchToThread();
+    SetHostPart(outer);
 }
 
 void CHW12::WaitIdle()
@@ -242,13 +283,13 @@ void CHW12::WaitFrame()
 //////////////////////////////////////////////////////////////////////////
 // The buffers and the textures
 
-HRESULT CHW12::CompileShader(ID3DBlob* text, LPCSTR entry, LPCSTR target, ID3DBlob** code, ID3DBlob** errors)
+HRESULT CHW12::CompileShader(ID3DBlob* text, pcstr entry, pcstr target, ID3DBlob** code, ID3DBlob** errors)
 {
     if (!m_compiler)
     {
         const HMODULE library = LoadLibraryA("dxcompiler.dll");
         const DxcCreateInstanceProc create =
-            library ? DxcCreateInstanceProc(GetProcAddress(library, "DxcCreateInstance")) : NULL;
+            library ? DxcCreateInstanceProc(GetProcAddress(library, "DxcCreateInstance")) : nullptr;
         if (!create)
         {
             Msg("! DX12: no dxcompiler.dll beside the game");
@@ -260,22 +301,22 @@ HRESULT CHW12::CompileShader(ID3DBlob* text, LPCSTR entry, LPCSTR target, ID3DBl
     }
 
     wchar_t entry_wide[64], target_wide[16];
-    mbstowcs_s(NULL, entry_wide, entry, _TRUNCATE);
-    mbstowcs_s(NULL, target_wide, target, _TRUNCATE);
+    mbstowcs_s(nullptr, entry_wide, entry, _TRUNCATE);
+    mbstowcs_s(nullptr, target_wide, target, _TRUNCATE);
     LPCWSTR arguments[] = { L"-E", entry_wide, L"-T", target_wide };
     const DxcBuffer source = { text->GetBufferPointer(), text->GetBufferSize(), DXC_CP_ACP };
     ComPtr<IDxcResult> compiled;
-    HRESULT result = m_compiler->Compile(&source, arguments, 4, NULL, IID_PPV_ARGS(&compiled));
+    HRESULT result = m_compiler->Compile(&source, arguments, 4, nullptr, IID_PPV_ARGS(&compiled));
     if (FAILED(result))
         return result;
     compiled->GetStatus(&result);
-    compiled->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(errors), NULL);
+    compiled->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(errors), nullptr);
     if (SUCCEEDED(result))
-        result = compiled->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(code), NULL);
+        result = compiled->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(code), nullptr);
     return result;
 }
 
-bool CHW12::LoadShader(LPCSTR name, LPCSTR extension, LPCSTR variant, ComPtr<ID3DBlob>& code)
+bool CHW12::LoadShader(pcstr name, pcstr extension, pcstr variant, ComPtr<ID3DBlob>& code)
 {
     string_path path, file_name;
     sprintf_s(path, "r5\\%s.%s", name, extension);
@@ -292,16 +333,16 @@ bool CHW12::LoadShader(LPCSTR name, LPCSTR extension, LPCSTR variant, ComPtr<ID3
     sprintf_s(target, "%s_6_5", extension);
     const D3D_SHADER_MACRO defines[] = {
         { variant,  "1" },
-        {    NULL, NULL }
+        {    nullptr, nullptr }
     };
-    const HRESULT loaded = RImplementation.shader_load(file_name, (LPCSTR)text->pointer(), text->length(), defines,
+    const HRESULT loaded = RImplementation.shader_load(file_name, (pcstr)text->pointer(), text->length(), defines,
         "main", target, 0, &code);
     FS.r_close(text);
     CHECK_DX12(loaded);
     return true;
 }
 
-bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
+bool CHW12::CreatePass(pcstr name, pcstr variant, ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
 {
     ComPtr<ID3DBlob> code;
     if (!LoadShader(name, "cs", variant, code))
@@ -317,7 +358,7 @@ bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, ComPtr<ID3D12RootSignature>&
 }
 
 // Fills in what is the same for all that draw.
-bool CHW12::DoCreatePass(LPCSTR name, LPCSTR variant, D3D12_GRAPHICS_PIPELINE_STATE_DESC& pipeline,
+bool CHW12::DoCreatePass(pcstr name, pcstr variant, D3D12_GRAPHICS_PIPELINE_STATE_DESC& pipeline,
     ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass)
 {
     ComPtr<ID3DBlob> corners, pixels;
@@ -348,7 +389,7 @@ D3D12_RENDER_TARGET_BLEND_DESC CHW12::GetBlend(D3D12_BLEND from, D3D12_BLEND to)
     return blend;
 }
 
-bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format,
+bool CHW12::CreatePass(pcstr name, pcstr variant, const D3D12_RENDER_TARGET_BLEND_DESC& blend, DXGI_FORMAT format,
     ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, DXGI_FORMAT depth, D3D12_CULL_MODE cull,
     D3D12_PRIMITIVE_TOPOLOGY_TYPE topology)
 {
@@ -364,10 +405,10 @@ bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const D3D12_RENDER_TARGET_BL
     return DoCreatePass(name, variant, pipeline, root, pass);
 }
 
-bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const DXGI_FORMAT* formats, u32 count,
+bool CHW12::CreatePass(pcstr name, pcstr variant, const DXGI_FORMAT* formats, u32 count,
     ComPtr<ID3D12RootSignature>& root, ComPtr<ID3D12PipelineState>& pass, D3D12_CULL_MODE cull)
 {
-    VERIFY(count <= MAX_TARGETS);
+    VERIFY(count <= D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT);
     D3D12_GRAPHICS_PIPELINE_STATE_DESC pipeline = {};
     pipeline.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
     pipeline.RasterizerState.CullMode = cull;
@@ -386,45 +427,25 @@ bool CHW12::CreatePass(LPCSTR name, LPCSTR variant, const DXGI_FORMAT* formats, 
 // The list takes the descriptor over when it is told of it, so one is enough for all.
 void CHW12::SetTarget(ID3D12Resource* target)
 {
-    SetTarget(&target, 1, NULL);
-}
-
-void CHW12::SetTarget(ID3D12Resource* const* targets, u32 count, ID3D12Resource* depth)
-{
-    VERIFY(count && count <= MAX_TARGETS);
-    const D3D12_RESOURCE_DESC desc = targets[0]->GetDesc();
-    const D3D12_CPU_DESCRIPTOR_HANDLE first = m_target->GetCPUDescriptorHandleForHeapStart(),
-                                      nearest = m_target_depth->GetCPUDescriptorHandleForHeapStart();
+    const D3D12_RESOURCE_DESC desc = target->GetDesc();
+    const D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_target->GetCPUDescriptorHandleForHeapStart();
     const D3D12_VIEWPORT viewport = { 0.f, 0.f, float(desc.Width), float(desc.Height), 0.f, 1.f };
     const D3D12_RECT all = { 0, 0, LONG(desc.Width), LONG(desc.Height) };
-    D3D12_CPU_DESCRIPTOR_HANDLE descriptor = first;
-    for (u32 i = 0; i < count;
-        ++i, descriptor.ptr += pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV))
-        pDevice->CreateRenderTargetView(targets[i], NULL, descriptor);
-    if (depth)
-        pDevice->CreateDepthStencilView(depth, NULL, nearest);
-    pList->OMSetRenderTargets(count, &first, TRUE, depth ? &nearest : NULL);
+    pDevice->CreateRenderTargetView(target, nullptr, descriptor);
+    pList->OMSetRenderTargets(1, &descriptor, TRUE, nullptr);
     pList->RSSetViewports(1, &viewport);
     pList->RSSetScissorRects(1, &all);
-}
-
-void CHW12::ClearDepth()
-{
-    pList->ClearDepthStencilView(m_target_depth->GetCPUDescriptorHandleForHeapStart(), D3D12_CLEAR_FLAG_DEPTH, 1.f, 0,
-        0, NULL);
 }
 
 void CHW12::ClearTarget()
 {
     const float none[4] = { 0.f, 0.f, 0.f, 0.f };
-    ClearTarget(0, none);
+    ClearTarget(none);
 }
 
-void CHW12::ClearTarget(u32 number, const float (&color)[4])
+void CHW12::ClearTarget(const float (&color)[4])
 {
-    D3D12_CPU_DESCRIPTOR_HANDLE descriptor = m_target->GetCPUDescriptorHandleForHeapStart();
-    descriptor.ptr += number * pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-    pList->ClearRenderTargetView(descriptor, color, 0, NULL);
+    pList->ClearRenderTargetView(m_target->GetCPUDescriptorHandleForHeapStart(), color, 0, nullptr);
 }
 
 void CHW12::ClearShared(ID3D12Resource* texture, const float (&color)[4])
@@ -435,8 +456,8 @@ void CHW12::ClearShared(ID3D12Resource* texture, const float (&color)[4])
         GetTransition(texture, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COMMON);
     pList->ResourceBarrier(1, &before);
     SetTarget(texture);
-    ClearTarget(0, color);
-    pList->OMSetRenderTargets(0, NULL, FALSE, NULL);
+    ClearTarget(color);
+    pList->OMSetRenderTargets(0, nullptr, FALSE, nullptr);
     pList->ResourceBarrier(1, &after);
 }
 
@@ -454,7 +475,7 @@ bool CHW12::CreateBuffer(u64 size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS fl
     desc.SampleDesc.Count = 1;
     desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
     desc.Flags = flags;
-    CHECK_DX12(pDevice->CreateCommittedResource(&properties, D3D12_HEAP_FLAG_NONE, &desc, state, NULL,
+    CHECK_DX12(pDevice->CreateCommittedResource(&properties, D3D12_HEAP_FLAG_NONE, &desc, state, nullptr,
         IID_PPV_ARGS(buffer.ReleaseAndGetAddressOf())));
     return true;
 }
@@ -463,10 +484,10 @@ bool CHW12::CreateUpload(const void* data, u64 size, ComPtr<ID3D12Resource>& buf
 {
     if (!CreateBuffer(size, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_GENERIC_READ, buffer))
         return false;
-    void* mapped = NULL;
-    CHECK_DX12(buffer->Map(0, NULL, &mapped));
+    void* mapped = nullptr;
+    CHECK_DX12(buffer->Map(0, nullptr, &mapped));
     CopyMemory(mapped, data, (size_t)size);
-    buffer->Unmap(0, NULL);
+    buffer->Unmap(0, nullptr);
     return true;
 }
 
@@ -502,12 +523,16 @@ bool CHW12::FillUpload(const void* data, u64 size, resources& temporary, ComPtr<
     if (!ReserveBuffer(size, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_GENERIC_READ,
             temporary, buffer))
         return false;
-    void* mapped = NULL;
-    CHECK_DX12(buffer->Map(0, NULL, &mapped));
+    void* mapped = nullptr;
+    CHECK_DX12(buffer->Map(0, nullptr, &mapped));
     CopyMemory(mapped, data, (size_t)size);
-    buffer->Unmap(0, NULL);
+    buffer->Unmap(0, nullptr);
     return true;
 }
+
+// The state of a texture that the shaders only read.
+static const D3D12_RESOURCE_STATES READABLE =
+    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 
 bool CHW12::CreateTexture(const DirectX::Image* images, u32 count, u32 layers, resources& temporary,
     ComPtr<ID3D12Resource>& texture)
@@ -522,13 +547,18 @@ bool CHW12::CreateTexture(const DirectX::Image* images, u32 count, u32 layers, r
     desc.MipLevels = UINT16(count / layers);
     desc.Format = images->format;
     desc.SampleDesc.Count = 1;
-    CHECK_DX12(pDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST,
-        NULL, IID_PPV_ARGS(texture.ReleaseAndGetAddressOf())));
+    CHECK_DX12(pDevice->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, READABLE, nullptr,
+        IID_PPV_ARGS(texture.ReleaseAndGetAddressOf())));
+    return FillTexture(images, count, temporary, texture.Get());
+}
 
+bool CHW12::FillTexture(const DirectX::Image* images, u32 count, resources& temporary, ID3D12Resource* texture)
+{
     enum
     {
         MAX_IMAGES = 16
     };
+    const D3D12_RESOURCE_DESC desc = texture->GetDesc();
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT places[MAX_IMAGES];
     UINT rows[MAX_IMAGES];
     UINT64 row_sizes[MAX_IMAGES], size = 0;
@@ -536,30 +566,31 @@ bool CHW12::CreateTexture(const DirectX::Image* images, u32 count, u32 layers, r
     pDevice->GetCopyableFootprints(&desc, 0, count, 0, places, rows, row_sizes, &size);
 
     ComPtr<ID3D12Resource> upload;
-    u8* mapped = NULL;
+    u8* mapped = nullptr;
     if (!CreateBuffer(size, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_GENERIC_READ, upload))
         return false;
-    CHECK_DX12(upload->Map(0, NULL, (void**)&mapped));
+    CHECK_DX12(upload->Map(0, nullptr, (void**)&mapped));
     for (u32 i = 0; i < count; ++i)
         for (u32 y = 0; y < rows[i]; ++y)
             CopyMemory(mapped + places[i].Offset + y * places[i].Footprint.RowPitch,
                 images[i].pixels + y * images[i].rowPitch, (size_t)row_sizes[i]);
-    upload->Unmap(0, NULL);
+    upload->Unmap(0, nullptr);
 
+    const D3D12_RESOURCE_BARRIER before = GetTransition(texture, READABLE, D3D12_RESOURCE_STATE_COPY_DEST);
+    const D3D12_RESOURCE_BARRIER after = GetTransition(texture, D3D12_RESOURCE_STATE_COPY_DEST, READABLE);
+    pList->ResourceBarrier(1, &before);
     for (u32 i = 0; i < count; ++i)
     {
         D3D12_TEXTURE_COPY_LOCATION from = {}, to = {};
         from.pResource = upload.Get();
         from.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
         from.PlacedFootprint = places[i];
-        to.pResource = texture.Get();
+        to.pResource = texture;
         to.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
         to.SubresourceIndex = i;
-        pList->CopyTextureRegion(&to, 0, 0, 0, &from, NULL);
+        pList->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
     }
-    const D3D12_RESOURCE_BARRIER readable = GetTransition(texture.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
-        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-    pList->ResourceBarrier(1, &readable);
+    pList->ResourceBarrier(1, &after);
     temporary.push_back(upload);
     return true;
 }
@@ -609,7 +640,7 @@ bool CHW12::CaptureTexture(ID3D12Resource* texture, DirectX::ScratchImage& image
     const D3D12_RESOURCE_DESC desc = texture->GetDesc();
     D3D12_TEXTURE_COPY_LOCATION from = {}, to = {};
     UINT64 size = 0;
-    pDevice->GetCopyableFootprints(&desc, 0, 1, 0, &to.PlacedFootprint, NULL, NULL, &size);
+    pDevice->GetCopyableFootprints(&desc, 0, 1, 0, &to.PlacedFootprint, nullptr, nullptr, &size);
     ComPtr<ID3D12Resource> buffer;
     if (!CreateBuffer(size, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, buffer))
         return false;
@@ -623,15 +654,15 @@ bool CHW12::CaptureTexture(ID3D12Resource* texture, DirectX::ScratchImage& image
         GetTransition(texture, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
     BeginPass();
     pList->ResourceBarrier(1, &before);
-    pList->CopyTextureRegion(&to, 0, 0, 0, &from, NULL);
+    pList->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
     pList->ResourceBarrier(1, &after);
     EndPass();
     WaitIdle();
 
-    const u8* mapped = NULL;
+    const u8* mapped = nullptr;
     const D3D12_RANGE nothing = { 0, 0 };
     CHECK_DX12(image.Initialize2D(desc.Format, (size_t)desc.Width, desc.Height, 1, 1));
-    CHECK_DX12(buffer->Map(0, NULL, (void**)&mapped));
+    CHECK_DX12(buffer->Map(0, nullptr, (void**)&mapped));
     const DirectX::Image& pixels = *image.GetImage(0, 0, 0);
     for (size_t y = 0; y < pixels.height; ++y)
         CopyMemory(pixels.pixels + y * pixels.rowPitch, mapped + y * to.PlacedFootprint.Footprint.RowPitch,
@@ -657,24 +688,45 @@ D3D12_RESOURCE_BARRIER CHW12::GetTransition(ID3D12Resource* resource, D3D12_RESO
 
 void CHW12::BeginTime(ETime of)
 {
-    SFrame& frame = m_frames[GetFrame()];
-    VERIFY(frame.span_count < MAX_SPANS);
-    frame.spans[frame.span_count] = of;
-    pList->EndQuery(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, (GetFrame() * MAX_SPANS + frame.span_count) * 2);
+    m_span = BeginSpan(pList.Get(), of);
+    m_host_outer = SetHostPart(of);
 }
 
 void CHW12::EndTime()
 {
-    const u32 query = (GetFrame() * MAX_SPANS + m_frames[GetFrame()].span_count++) * 2;
-    pList->EndQuery(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, query + 1);
-    pList->ResolveQueryData(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, query, 2, m_times_read.Get(), query * sizeof(u64));
+    EndSpan(pList.Get(), m_span);
+    SetHostPart(m_host_outer);
+}
+
+u32 CHW12::BeginSpan(ID3D12GraphicsCommandList4* list, ETime of)
+{
+    SFrame& frame = m_frames[GetFrame()];
+    VERIFY(frame.span_count < MAX_SPANS);
+    frame.spans[frame.span_count] = of;
+    list->EndQuery(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, (GetFrame() * MAX_SPANS + frame.span_count) * 2);
+    return frame.span_count++;
+}
+
+void CHW12::EndSpan(ID3D12GraphicsCommandList4* list, u32 span)
+{
+    const u32 query = (GetFrame() * MAX_SPANS + span) * 2;
+    list->EndQuery(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, query + 1);
+    list->ResolveQueryData(m_times.Get(), D3D12_QUERY_TYPE_TIMESTAMP, query, 2, m_times_read.Get(),
+        query * sizeof(u64));
+}
+
+CHW12::ETime CHW12::SetHostPart(ETime part)
+{
+    m_frames[GetFrame()].host_sums[m_host_part] += m_host_timer.GetElapsed_sec() * 1000.f;
+    m_host_timer.Start();
+    return std::exchange(m_host_part, part);
 }
 
 // Of the last time this one of FRAMES was drawn. What was not measured in it took no time.
 void CHW12::ReadTime()
 {
     const SFrame& frame = m_frames[GetFrame()];
-    const u64* times = NULL;
+    const u64* times = nullptr;
     u64 frequency = 0;
     const u32 first = GetFrame() * MAX_SPANS * 2;
     const D3D12_RANGE range = { first * sizeof(u64), (first + MAX_SPANS * 2) * sizeof(u64) };
@@ -687,5 +739,8 @@ void CHW12::ReadTime()
             float(double(times[first + i * 2 + 1] - times[first + i * 2]) * 1000. / double(frequency));
     m_times_read->Unmap(0, &nothing);
     for (u32 i = 0; i < TIMES; ++i)
+    {
         m_time[i] += (sums[i] - m_time[i]) * 0.05f;
+        m_host_time[i] += (frame.host_sums[i] - m_host_time[i]) * 0.05f;
+    }
 }

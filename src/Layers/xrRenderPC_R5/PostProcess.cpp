@@ -61,8 +61,8 @@ bool CPostProcess::CreatePasses()
 {
     const struct
     {
-        LPCSTR name;
-        LPCSTR variant;
+        pcstr name;
+        pcstr variant;
     } passes[PASSES] = {
         { "post_air" },
         { "post_smooth" },
@@ -86,8 +86,8 @@ bool CPostProcess::CreateTargets()
 {
     const u32 width = HW.m_SceneWidth, height = HW.m_SceneHeight;
     if (!HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_image) ||
-        !HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_bright) ||
         !HW12.CreateShared(DXGI_FORMAT_R8G8B8A8_UNORM, width, height, m_distortion, CHW12::EVEN) ||
+        !HW12.CreateShared(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_drops) ||
         !HW12.CreateShared(DXGI_FORMAT_R32_FLOAT, 1, 1, m_exposure, MIDDLE) ||
         !HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, width, height, m_rough) ||
         !HW12.CreateTarget(DXGI_FORMAT_R16G16B16A16_FLOAT, Device.dwWidth, Device.dwHeight, m_history[0]) ||
@@ -117,7 +117,7 @@ bool CPostProcess::LoadNoise()
     DirectX::ScratchImage file;
     IReader* reader = FS.r_open(path);
     const HRESULT loaded =
-        DirectX::LoadFromDDSMemory((const u8*)reader->pointer(), reader->length(), DirectX::DDS_FLAGS_NONE, NULL, file);
+        DirectX::LoadFromDDSMemory((const u8*)reader->pointer(), reader->length(), DirectX::DDS_FLAGS_NONE, nullptr, file);
     FS.r_close(reader);
     CHECK_DX12(loaded);
 
@@ -137,15 +137,15 @@ void CPostProcess::CreateViews()
     {
         ID3D12Resource* now = m_history[set].Get();
         ID3D12Resource* before = m_history[1 - set].Get();
-        ID3D12Resource* read[READ] = { now, m_bright.Get(), m_distortion.Get(), deferred.GetPosition(), m_noise.Get(),
-            m_glow.Get(), m_glow_between.Get(), m_luminance.Get(), m_rough.Get(), m_depth.Get(), before,
-            m_history_distance[1 - set].Get(), RImplementation.Rays.GetAir(set), m_image.Get(), deferred.GetMotion() };
+        ID3D12Resource* read[READ] = { now, deferred.GetMotion(), m_distortion.Get(), deferred.GetPosition(),
+            m_noise.Get(), m_glow.Get(), m_glow_between.Get(), m_luminance.Get(), m_rough.Get(), m_depth.Get(), before,
+            m_history_distance[1 - set].Get(), RImplementation.Rays.GetAir(set), m_image.Get(), m_drops.Get() };
         ID3D12Resource* written[WRITTEN] = { m_glow.Get(), m_glow_between.Get(), m_luminance.Get(), m_exposure.Get(),
             HW12.GetScreen(), now, m_history_distance[set].Get(), m_rough.Get() };
         for (u32 i = 0; i < READ; ++i, descriptor.ptr += step)
-            HW12.pDevice->CreateShaderResourceView(read[i], NULL, descriptor);
+            HW12.pDevice->CreateShaderResourceView(read[i], nullptr, descriptor);
         for (u32 i = 0; i < WRITTEN; ++i, descriptor.ptr += step)
-            HW12.pDevice->CreateUnorderedAccessView(written[i], NULL, NULL, descriptor);
+            HW12.pDevice->CreateUnorderedAccessView(written[i], nullptr, nullptr, descriptor);
     }
 }
 
@@ -196,7 +196,7 @@ Fmatrix CPostProcess::GetUnproject() const
     project.mul(Device.mProject, view);
     project = GetJittered(project);
     DirectX::XMStoreFloat4x4((DirectX::XMFLOAT4X4*)&result,
-        DirectX::XMMatrixInverse(NULL, DirectX::XMLoadFloat4x4((const DirectX::XMFLOAT4X4*)&project)));
+        DirectX::XMMatrixInverse(nullptr, DirectX::XMLoadFloat4x4((const DirectX::XMFLOAT4X4*)&project)));
     return result;
 }
 
@@ -227,6 +227,7 @@ void CPostProcess::Render(SParams& params)
     params.eye_previous = m_history_eye;
     params.eye = Device.vCameraPosition;
     params.is_fresh = m_history_frame + 1 != Device.dwFrame;
+    params.mblur = params.is_fresh ? 0.f : ps_r2_mblur;
     params.jitter = GetJitter();
     params.is_smooth = smooth;
     params.has_air = RImplementation.Rays.HasAir();
@@ -234,6 +235,7 @@ void CPostProcess::Render(SParams& params)
     params.sharpness = smooth ? .5f : 0.f;
     params.contrast = ps_r5_contrast;
     params.glow_share = ps_r5_glow;
+    params.has_drops = RImplementation.Forward.HasDrops();
     m_history_view = Device.mFullTransform;
     m_history_eye = Device.vCameraPosition;
     m_history_frame = Device.dwFrame;
@@ -247,7 +249,8 @@ void CPostProcess::Render(SParams& params)
     }
     if (has_distortion)
         HW12.ClearShared(m_distortion.Get(), CHW12::EVEN);
-    RImplementation.Forward.Render(m_image.Get(), has_distortion ? m_distortion.Get() : NULL, position, depth);
+    RImplementation.Forward.Render(m_image.Get(), has_distortion ? m_distortion.Get() : nullptr,
+        params.has_drops ? m_drops.Get() : nullptr, position, depth);
 
     const D3D12_RESOURCE_STATES idle = D3D12_RESOURCE_STATE_COMMON;
     const D3D12_RESOURCE_STATES read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
@@ -259,8 +262,8 @@ void CPostProcess::Render(SParams& params)
     ID3D12Resource* finished = HW12.GetScreen();
     const D3D12_RESOURCE_BARRIER before[7] = {
         CHW12::GetTransition(m_image.Get(), idle, read),
-        CHW12::GetTransition(m_bright.Get(), idle, read),
         CHW12::GetTransition(m_distortion.Get(), idle, read),
+        CHW12::GetTransition(m_drops.Get(), idle, read),
         CHW12::GetTransition(position, idle, read),
         CHW12::GetTransition(m_exposure.Get(), idle, write),
         CHW12::GetTransition(finished, idle, write),
@@ -268,8 +271,8 @@ void CPostProcess::Render(SParams& params)
     };
     const D3D12_RESOURCE_BARRIER after[7] = {
         CHW12::GetTransition(m_image.Get(), read, idle),
-        CHW12::GetTransition(m_bright.Get(), read, idle),
         CHW12::GetTransition(m_distortion.Get(), read, idle),
+        CHW12::GetTransition(m_drops.Get(), read, idle),
         CHW12::GetTransition(position, read, idle),
         CHW12::GetTransition(m_exposure.Get(), write, idle),
         CHW12::GetTransition(finished, write, idle),

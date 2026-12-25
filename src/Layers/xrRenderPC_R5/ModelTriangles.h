@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Layers/xrRender/SkeletonXVertRender.h"
+
 class dxRender_Visual;
 class CSkeletonX;
 struct FSlideWindowItem;
@@ -21,6 +23,8 @@ struct SModelTriangles
     // False if it is none that shaders can bend.
     bool Find(const dxRender_Visual* visual);
     void GetCorners(xr_vector<SCorner>& corners) const;
+    // As its bones hold it now, in the world.
+    void GetBent(const Fmatrix& transform, xr_vector<vertRender>& corners) const;
     Fmatrix GetBone(u32 number, const Fmatrix& transform) const; // from the model to the world, where it stands now
     // Three rows of each, behind what is there already.
     void GetBones(const Fmatrix& transform, xr_vector<Fvector4>& rows) const;
@@ -34,5 +38,5 @@ struct SModelTriangles
     u32 index_count;
     u32 first; // index, of the finest level of detail
     u32 count;
-    const FSlideWindowItem* details; // all of them, NULL if there is only one
+    const FSlideWindowItem* details; // all of them, nullptr if there is only one
 };

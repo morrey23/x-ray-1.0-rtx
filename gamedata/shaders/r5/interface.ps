@@ -1,11 +1,6 @@
 // DX12: a pixel of the interface: what stub_default.ps and the others of hud\ do. With MENU the menu comes to the screen, as distort.ps does it.
 #include "r5\interface.h"
 
-float3 get_film(float3 yuv)		// yuv2rgb.ps
-{
-	return 1.16406 * yuv.b + float3(0, -0.390625, 2.01562) * yuv.g + float3(1.59765, -0.8125, 0) * yuv.r + float3(-0.86961, 0.53076, -1.0786);
-}
-
 // There is no depth buffer here, and the scene may have less pixels than the screen: true if something of it is before this.
 bool is_covered(float4 position)
 {
@@ -32,7 +27,7 @@ float4 main(interface_point p) : SV_Target0
 	const float4 wrapped	= textures[base].Sample(smooth_wrap, p.place), clamped = textures[base].Sample(smooth_clamp, p.place);
 	const float4 texel		= (mode & CLAMPED) ? clamped : wrapped;
 	if (mode & FILM)
-		return float4(get_film(texel.rgb), 1);
+		return float4(texel.rgb, 1);
 	if (mode & LETTERS)
 		return float4(p.color.rgb, texel.a * p.color.a);
 	if (mode & INVERTED)

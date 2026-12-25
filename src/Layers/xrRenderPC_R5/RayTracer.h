@@ -2,11 +2,13 @@
 
 #include "HW12.h"
 #include "ModelTriangles.h"
+#include <future>
 
 class ISpatial;
 class FTreeVisual;
 class CDetail;
 class light;
+struct SLevelTriangles;
 
 // The light of the frame by ray tracing: the level, the models and the grass are its scene, HW12 does the work. It
 // falls on what CDeferred has drawn, and the picture goes to CPostProcess.
@@ -46,13 +48,18 @@ public:
 
     // How much light comes to the smoke and to all that flies there, for CForward.
     void RenderSmoke();
+    // What the picture of the sky looks like over the horizon, on the average of all sides, as brightness. The list has
+    // to be open.
+    Fvector GetHorizon();
 
     // The light and the colours of the surfaces come together, with the fog and the sky, in the picture of CPostProcess.
     void Combine();
 
-    // The models of the frame. Before the first rays the objects around are asked to draw themselves, and while it is
-    // collecting, the renderer hands over what they draw instead of sorting it. ReleaseModels ends their frame.
-    bool IsCollecting() const { return m_collecting; }
+    // The models of the frame, before its first rays: the objects around are asked to draw themselves, and while it is
+    // collecting, the renderer hands over what they draw instead of sorting it. ReleaseModels ends their frame. What
+    // CDeferred draws is not needed yet, it may still be busy. Without a sun there is no direction.
+    void BuildModels(const Fvector* sun_direction);
+    bool IsCollecting() const { return !!m_collecting; }
     void AddModel(dxRender_Visual* visual, const Fmatrix& transform);
     void ReleaseModels();
 
@@ -69,16 +76,25 @@ public:
     bool IsHanging(const light& lamp);
     // One without a shadow that stands for light thrown back from the walls: it is weak, or hangs beside a real one.
     bool IsFill(const light& lamp);
-    // What burns or glows without being a lamp: a fire, an anomaly. Its light is made of its particles as they are now.
+    // What burns or glows without being a lamp: a fire, an anomaly, a screen. The light of a fire is made of its particles as they are now.
     struct SGlow
     {
         shared_str name;
         Fvector position;
         Fvector color;
-        float core;   // as light::core, 0 if a lamp of the game shines for it
-        float radius; // of what glows
+        float core;    // as light::core, 0 if a lamp of the game shines for it
+        float radius;  // of what glows
+        Fvector arm;   // from the middle to the end of what is long
+        Fvector axis;  // where it shines to, the shorter, the more it shines to all sides
+        bool is_model; // the rays find the thing itself
+
+        // Its place, its shape and where it shines to, from the triangles of its panes. Returns how large they are
+        // together, 0 if there is nothing of them.
+        float SetBody(const xr_vector<vertRender>& corners, const u16* indices, u32 count);
     };
     const xr_vector<SGlow>& GetGlows() const { return m_glows; }
+    // The panes that its light comes from: those of its model if they shine, or else those of the level.
+    const SGlow* FindBody(const light& lamp) const;
     // A soft ball of smoke or of dust, that light gets through only in part.
     struct SPuff
     {
@@ -123,7 +139,7 @@ private:
     {
         VIEWS = 6,
         BOUNCE_READ = 29,
-        BOUNCE_WRITTEN = 23,
+        BOUNCE_WRITTEN = 22,
         BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN,
         MAX_TEXTURES = 1024,
         MAX_SKIES = 64,
@@ -158,6 +174,14 @@ private:
     {
         AIR = 4
     }; // pixels of the frame along a side of one of the air
+    // The bent models stand in one structure for each kind of rays that sees them.
+    enum
+    {
+        BENT_MODELS,
+        BENT_PLAYER,
+        BENT_SHINING,
+        BENT_STRUCTURES
+    };
 
     // What a mesh of the level is made of, and if it has holes, what tells them. As in rays.h.
     struct SSurface
@@ -182,7 +206,7 @@ private:
         u32 color;
         u32 first_face;
         u32 first_vertex; // of the bent ones, NOT_BENT if it never bends
-        u32 unused;
+        float shine;
     };
     // The transparency of a texture, very small.
     struct SOpacity
@@ -221,6 +245,8 @@ private:
         u32 vertex_count;
         u32 index_count; // 0 if the rays cannot take it
         u32 first_face;  // among m_faces, NO_FACES if there was no room
+        SGlow body;      // with a structure: its shape before its bone moves it
+        float area;      // and how large it is, both from SGlow::SetBody
     };
     struct SRays; // params of the shaders
     struct SBounce;
@@ -234,13 +260,13 @@ private:
 
     bool CreatePasses();
     bool CreateTargets();
-    bool CreateSurfaces();
     void CreateViews();
     bool GetMesh(const dxRender_Visual* visual, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh,
         SSurface& surface);
     bool GetMesh(const CDetail& grass, SLoading& loading, D3D12_RAYTRACING_GEOMETRY_DESC& mesh, SSurface& surface);
     u32 GetColor(const dxRender_Visual* visual, resources& temporary);
     u32 LoadColor(const shared_str& name, resources& temporary);
+    const Fvector& GetAlbedo(u32 color) const; // on the average; of a film as it is now
     float GetOpacity(u32 color, const Fvector2& from, const Fvector2& to) const; // of a part of it, on the average
     const SModel& GetModel(const SModelTriangles& triangles);
     bool LoadModel(const SModelTriangles& triangles, SModel& model);
@@ -256,11 +282,15 @@ private:
         SStructure& structure);
     bool BuildMeshes(const D3D12_RAYTRACING_GEOMETRY_DESC* meshes, u32 count, resources& temporary,
         ComPtr<ID3D12Resource>& structure);
-    bool BuildModels();
+    bool DoBuildModels(const std::future<void>& grass); // AddGrass, that may still be running
     void CollectModels(const Fvector* sun_direction);
+    void LoadGlows(const SLevelTriangles& triangles);
     void AddGlow(dxRender_Visual* visual);
+    void AddGlow(const SModel& model, const SModelTriangles& triangles, const Fmatrix& transform, u32 color,
+        float shine);
+    void AddGlow(SGlow glow);
     void AddGrass();
-    bool BeginPass(const Fvector* sun_direction);
+    bool BeginPass();
     void EndPass();
     void FillRays(SRays& rays) const;
     void Trace(const SRays& rays, u32 pass, u32 last_filter); // pass and the one after it
@@ -317,30 +347,34 @@ private:
     resources m_colors;              // the textures themselves, small
     xr_vector<Fvector> m_albedos;    // and what they are on the average
     xr_vector<SOpacity> m_opacities; // and where they can be looked through
+    xr_vector<ref_texture> m_films;  // and what plays in them: CFilm::Find
     xr_map<shared_str, u32> m_color_indices;
     xr_map<shared_str, u32> m_sky_indices;
     resources m_skies;
-    xr_vector<Fvector> m_horizons; // what they look like on the average just over it
+    xr_vector<Fvector> m_horizons;  // what they look like on the average just over it
+    xr_vector<SGlow> m_level_glows; // the panes of the lamps that are a part of the level, some tens
 
     // the models
     xr_map<u32, SModel> m_models; // by SModelTriangles::key
     ComPtr<ID3D12RootSignature> m_skinning_root;
     ComPtr<ID3D12PipelineState> m_skinning;
     ComPtr<ID3D12Resource> m_bent_vertices;
-    SStructure m_bent_structure;    // all the bent models at once, where they stand
+    SStructure m_bent_structures[BENT_STRUCTURES]; // where they stand
     ComPtr<ID3D12Resource> m_faces; // of every model that was ever near, they do not change with its pose
     u32 m_face_count;
-    xr_vector<SFace> m_new_faces; // the last ones of them, BuildModels brings them there
+    xr_vector<SFace> m_new_faces; // the last ones of them, DoBuildModels brings them there
     u32 m_most_models;            // meshes in one frame, for the log
     // of this frame
     xr_vector<ISpatial*> m_objects;
-    xr_vector<dxRender_Visual*> m_taken;
-    xr_vector<SBentModel> m_bent;
+    xr_vector<dxRender_Visual*> m_taken; // of this frame
+    xr_vector<SBentModel> m_bent;        // one structure after another
+    u32 m_bent_ends[BENT_STRUCTURES];    // and where each of them ends there
     xr_vector<SModelSurface> m_rigid_surfaces; // in the order of their instances
     xr_vector<SModelSurface> m_bent_surfaces;
     xr_vector<Fvector4> m_bones;
     u32 m_bent_count; // vertices
-    bool m_collecting;
+    u32 m_collecting; // InstanceMask that what casts a shadow gets now, 0 if nobody is asked to draw
+    xr_vector<D3D12_RAYTRACING_INSTANCE_DESC> m_tufts; // the grass, from AddGrass while the models are collected
 
     // the surfaces of the frame, of CDeferred
     ComPtr<ID3D12Resource> m_depth;
@@ -351,6 +385,7 @@ private:
 
     ComPtr<ID3D12Resource> m_surface; // normals and gloss, made of them
     ComPtr<ID3D12Resource> m_water;
+    u32 m_water_frame;               // Device.dwFrame of its waves
     ComPtr<ID3D12Resource> m_ground; // flood.cs: the land around the eye,
     ComPtr<ID3D12Resource> m_flood;  // and the rain that stands on it
     Fvector2 m_flood_corner;         // where the two begin
@@ -359,5 +394,4 @@ private:
     ComPtr<ID3D12Resource> m_smoke;
     u32 m_width;
     u32 m_height;
-    u32 m_scene_frame; // Device.dwFrame that the scene was built for
 };

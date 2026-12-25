@@ -1,10 +1,12 @@
 #pragma once
 
 #include "HW12.h"
-#include "../xrRender/DetailManager.h"
+#include "Layers/xrRender/DetailManager.h"
+#include <future>
 
 class dxRender_Visual;
 class FTreeVisual;
+class CFilm;
 class FLOD;
 struct FSlideWindowItem;
 struct SModelTriangles;
@@ -24,7 +26,7 @@ public:
     // The geometry of a level as its file has it, and in that order.
     void AddVertices(const void* data, u32 size);
     void AddIndices(const void* data, u32 size);
-    // The rays build their scene of it. NULL if it could not be loaded.
+    // The rays build their scene of it. nullptr if it could not be loaded.
     ID3D12Resource* GetVertices(u32 vb) const { return m_vertices[vb].Get(); }
     ID3D12Resource* GetIndices(u32 ib) const { return m_indices[ib].Get(); }
     // The meshes of RImplementation.Visuals with all their textures.
@@ -36,12 +38,14 @@ public:
     ID3D12Resource* GetColor() const { return m_color.Get(); }       // as $user$albedo
     ID3D12Resource* GetDepth() const { return m_depth.Get(); }
     ID3D12Resource* GetShine() const { return m_shine.Get(); } // how much shines by itself, one number
+    static float GetShine(const dxRender_Visual* visual, const ShaderElement* element);
 
-    // For this frame. The area is that on the screen, as CalcSSA has it.
-    void AddMesh(const dxRender_Visual* visual, float area, bool is_near);
+    // For this frame. The area is that on the screen, as CalcSSA has it. False if it is nothing for this class.
+    bool AddMesh(const dxRender_Visual* visual, float area, bool is_near);
     // For CRender::val_pObject.
-    void AddModel(const dxRender_Visual* visual, const Fmatrix& transform, float area, ShaderElement* element,
+    bool AddModel(const dxRender_Visual* visual, const Fmatrix& transform, float area, const ShaderElement* element,
         bool in_hands);
+    bool HasMesh(const dxRender_Visual* visual) const { return m_meshes.count(visual) != 0; }
     // A tree that is so far away that a picture of it will do: ssa as FLOD::GetCorners wants it.
     void AddLod(const FLOD& lod, float ssa);
     // What the game builds anew in every frame, as CForward::AddSprites. The colour carries the normal, and in alpha how much of the sky is seen.
@@ -51,8 +55,13 @@ public:
     // The picture on the screen of a detector in the hands, triangles. False if it is something else.
     bool AddScreen(Shader* shader, const Fmatrix& transform, const FVF::LIT* corners, u32 count);
     // Neither this class nor CForward or CInterface knows how to draw with it: the log tells that once.
-    void LeaveOut(const ShaderElement* element);
-    void Render();
+    void LeaveOut(const SPass* pass);
+    // The same, but something can stand in for it: what has this shader is drawn as something of this kind.
+    void Replace(const SPass* pass, pcstr kind);
+    // A thread of its own draws what has come here, until EndRender. In between nothing may come, and nobody reads the
+    // surfaces.
+    void BeginRender();
+    void EndRender(); // waits for it and sends its list off
     // Where what moves by itself was in the last frame: motion in deferred.ps. A thing for compute shaders to read between the passes.
     bool HasMotion() const;
     ID3D12Resource* GetMotion() const { return m_motion.Get(); }
@@ -91,6 +100,16 @@ private:
         VIEW_MARKS,
         VIEWS
     };
+    // The surfaces that are drawn into, the first four of them at once: in the order of deferred.ps.
+    enum
+    {
+        TARGET_POSITION,
+        TARGET_COLOR,
+        TARGET_DEPTH,
+        TARGET_MOTION,
+        TARGET_SHINE,
+        TARGETS
+    };
     enum
     {
         MAX_PICTURES = 2048
@@ -124,7 +143,8 @@ private:
     struct SLook
     {
         SDraw draw;
-        u32 pass; // PASSES if HW12 does not know such a shader
+        u32 pass;    // PASSES if HW12 does not know such a shader
+        CFilm* film; // that plays in its base, nullptr if none does. The shader keeps it
     };
     struct SMesh
     {
@@ -134,7 +154,7 @@ private:
         u32 first; // index
         u32 count;
         const FSlideWindowItem* details;
-        const FTreeVisual* tree; // NULL if it is none
+        const FTreeVisual* tree; // nullptr if it is none
         float shine;             // by itself, 0 for most things
     };
     struct SGrass // a kind of it, as CDetailManager::objects has them
@@ -147,11 +167,11 @@ private:
     struct SModel
     {
         ComPtr<ID3D12Resource> vertices;
-        ComPtr<ID3D12Resource> indices; // NULL if it could not be loaded
+        ComPtr<ID3D12Resource> indices; // nullptr if it could not be loaded
     };
     struct SElement
     {
-        ref_selement held; // as above
+        ref_pass held; // as above
         SLook look;
     };
     // Where a model stands, body in deferred.h.
@@ -186,7 +206,7 @@ private:
         float radius; // of what stands still, 0 for a model
         u32 first;
         u32 count;
-        const FTreeVisual* tree; // NULL if it is none
+        const FTreeVisual* tree; // nullptr if it is none
         u32 body;                // of m_bodies, for a model
         bool in_hands;
         float shine;
@@ -200,29 +220,41 @@ private:
     };
 
     bool CreateTargets();
-    u32 LoadTexture(const shared_str& name); // u32(-1) if there is none
+    void CreateViews();
+    D3D12_CPU_DESCRIPTOR_HANDLE GetTargetView(u32 target) const;
+    u32 LoadTexture(CTexture* texture); // u32(-1) if there is none
     const Fvector2& GetHeights(const shared_str& name,
         u32 mode); // SDraw::heights, in the alpha or, PAINTED, in the colours
     void LoadMesh(const dxRender_Visual* visual);
     void LoadGrass();
     bool LoadModel(const SModelTriangles& triangles, SModel& model);
     bool CreateIndices(const void* data, u32 size, ComPtr<ID3D12Resource>& buffer);
-    bool FindLook(const ShaderElement* element, SLook& look);
-    static float GetShine(const dxRender_Visual* visual, const ShaderElement* element);
-    const SLook& GetLook(ShaderElement* element); // loaded when it is seen for the first time
+    // The first pass of what the light falls on, nullptr if it is something else.
+    static const SPass* GetPass(const ShaderElement* element);
+    // The shape is that of what has the shader: PASS_SOLID for a mesh of the level, PASS_TREE, PASS_MODEL, PASS_GRASS,
+    // and PASSES for what the game builds anew, there only the shader tells. False if HW12 cannot draw it.
+    bool FindLook(const SPass* pass, u32 shape, SLook& look);
+    const SLook& GetLook(const SPass* pass, u32 shape); // loaded when it is seen for the first time
+    bool IsNew(const SPass* pass); // false once the log knows of its shader
     void AddQuads(const SLook& look, const void* corners, u32 count);
     // The detail that is enough for so large an area: calcLOD, and FProgressive::Render or CSkeletonX_PM::Render.
     static void SetDetail(const FSlideWindowItem* details, SBatch& batch);
+    // The thread: it and all that it calls record into m_list and load nothing.
     void Draw();
+    void SetTargets(u32 first, u32 count); // one after another, with the depth buffer
     void SetView(ID3D12Resource* params, u32 view);
     void DrawGrass();
     void DrawQuads();
     void DrawMarks(ID3D12Resource* params);
     void DrawShine(ID3D12Resource* params);
 
+    std::future<void> m_drawing;
+    CHW12::SCommandList m_list; // only for Draw, what is loaded goes through that of HW12
     ComPtr<ID3D12RootSignature> m_root;
     ComPtr<ID3D12PipelineState> m_passes[PASSES];
     ComPtr<ID3D12DescriptorHeap> m_descriptors;
+    ComPtr<ID3D12DescriptorHeap> m_target_views;
+    ComPtr<ID3D12DescriptorHeap> m_depth_view; // of m_depth_buffer
     ComPtr<ID3D12Resource> m_params[CHW12::FRAMES];
 
     ComPtr<ID3D12Resource> m_position;
@@ -241,7 +273,7 @@ private:
     u64 m_loading; // bytes that wait for the GPU to take them over
     xr_map<const dxRender_Visual*, SMesh> m_meshes;
     xr_map<u32, SModel> m_models; // by SModelTriangles::key
-    xr_map<const ShaderElement*, SElement> m_elements;
+    xr_map<std::pair<const SPass*, u32>, SElement> m_elements; // by the shape as well
     xr_vector<SBatch> m_batches; // of this frame
     xr_vector<SBody> m_bodies;   // of this frame
     SFrame m_now;
@@ -257,5 +289,5 @@ private:
     xr_vector<SMarks> m_marks;       // of this frame
     xr_vector<FVF::LIT> m_mark_corners;
     ComPtr<ID3D12Resource> m_marks_upload[CHW12::FRAMES];
-    xr_vector<shared_str> m_left_out; // shaders that the log knows of
+    xr_vector<shared_str> m_told; // shaders that the log knows of
 };

@@ -46,7 +46,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		// when half of the rays agree, the rest are not needed
 		if (n == RAYS / 2 && (hidden == 0 || hidden == n))
 			break;
-		const float hit	= trace(origin, normalize(source + get_place(n, pixel, source) * source_size), range, REST | GRASS);
+		const float hit	= trace(origin, normalize(source + get_place(n, pixel, source) * source_size), range, get_casters(pixel));
 		++traced;
 		hidden		+= hit > 0;
 		penumbra	+= source_size * hit;

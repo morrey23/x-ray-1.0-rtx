@@ -28,6 +28,7 @@ static const uint	GLASS		= 256;	// where it is clear the sky is seen in it
 static const uint	FARTHEST	= 512;	// behind everything, as the sun
 static const uint	NEAREST		= 1024;	// before everything: the lens of the eye shows it
 static const uint	PLAIN		= 2048;	// it has no texture: a doorway that is so far away that the room behind it is not drawn
+static const uint	COLORLESS	= 4096;	// its texture tells only how much of it there is: particle_alphaonly.ps
 static const uint	SOFT		= 1;	// of water: the ground is seen through it
 
 cbuffer frame : register(b1)	// CForward::SParams; the names that watermove.h asks for are those of the game
@@ -44,13 +45,15 @@ cbuffer frame : register(b1)	// CForward::SParams; the names that watermove.h as
 	float4		timers;
 	float4		water_wind;
 	float3		ambient;
-	float		unused0;
+	float		moment;			// grows with every frame if the frames are gathered
 	float3		hemi_color;
 	float		unused1;
 	float3		sun_color;
 	float		unused2;
 	float3		sun_way;
 	float		unused3;
+	float3		horizon;		// the sky over it as the eye sees it, on the average of all sides
+	float		unused4;
 };
 
 Texture2D<float>	depth			: register(t2);

@@ -31,9 +31,10 @@ float get_open(float3 p, float3 flat, float3 bumps)
 	float open = 0;
 	for (uint i = 0; i < NEAR_RAYS; ++i)
 	{
-		const float3 way	= get_way(bumps);
-		if (dot(way, flat) < 0.02)		// into the surface itself
-			continue;
+		float3 way	= get_way(bumps);
+		const float inside	= dot(way, flat);
+		if (inside < 0.02)	// a bump must not send it into the surface
+			way	= normalize(way + flat * (0.02 - inside));
 		const float away	= trace(origin, way, REACH);
 		open	+= away > 0 ? away / REACH * 0.8 : 1;	// what is close is not black
 	}

@@ -155,7 +155,7 @@ Flags32		ps_r2_ls_flags				= { R2FLAG_SUN
 
 Flags32		ps_r2_ls_flags_ext			= {
 		/*R2FLAGEXT_SSAO_OPT_DATA |*/ R2FLAGEXT_SSAO_HALF_DATA
-		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS|R2FLAGEXT_AA|R2FLAGEXT_AIR_RAYS|R2FLAGEXT_SMOKE_RAYS
+		|R2FLAGEXT_ENABLE_TESSELLATION|R2FLAGEXT_BOUNCE_RAYS|R2FLAGEXT_MIRROR_RAYS|R2FLAGEXT_AA|R2FLAGEXT_AIR_RAYS|R2FLAGEXT_SMOKE_RAYS|R2FLAGEXT_ACTOR_SHADOW
 	};
 
 float		ps_r2_df_parallax_h			= 0.02f;
@@ -319,8 +319,39 @@ class CCC_RaysTime : public IConsole_Command
 public:
 	CCC_RaysTime(LPCSTR N) : IConsole_Command(N)  { bEmptyArgsHandled = TRUE; };
 	virtual void Execute(LPCSTR args) {
-		const float scene = HW12.GetTime(CHW12::TIME_SCENE), sun = HW12.GetTime(CHW12::TIME_SUN), lights = HW12.GetTime(CHW12::TIME_LIGHTS), bounce = HW12.GetTime(CHW12::TIME_BOUNCE), mirror = HW12.GetTime(CHW12::TIME_MIRROR), air = HW12.GetTime(CHW12::TIME_AIR), smoke = HW12.GetTime(CHW12::TIME_SMOKE), combine = HW12.GetTime(CHW12::TIME_COMBINE), forward = HW12.GetTime(CHW12::TIME_FORWARD), post = HW12.GetTime(CHW12::TIME_POST), deferred = HW12.GetTime(CHW12::TIME_DEFERRED);
-		Msg("- rays: %.2f ms of the GPU per frame: scene %.2f, sun %.2f, lamps %.2f, bounce %.2f, mirror %.2f, air %.2f, smoke %.2f; walls %.2f, sum %.2f, water and particles %.2f, end of the frame %.2f", scene + sun + lights + bounce + mirror + air + smoke, scene, sun, lights, bounce, mirror, air, smoke, deferred, combine, forward, post);
+		static const struct { CHW12::ETime part; LPCSTR name; }	parts[] = {
+			{ CHW12::TIME_SCENE,		"scene" },
+			{ CHW12::TIME_SUN,			"sun" },
+			{ CHW12::TIME_LIGHTS,		"lamps" },
+			{ CHW12::TIME_BOUNCE,		"bounce" },
+			{ CHW12::TIME_MIRROR,		"mirror" },
+			{ CHW12::TIME_AIR,			"air" },
+			{ CHW12::TIME_SMOKE,		"smoke" },
+			{ CHW12::TIME_DEFERRED,		"walls" },
+			{ CHW12::TIME_COMBINE,		"sum" },
+			{ CHW12::TIME_FORWARD,		"water and particles" },
+			{ CHW12::TIME_POST,			"end of the frame" },
+			{ CHW12::TIME_RAYS,			"rest of the light" },
+			{ CHW12::TIME_CALCULATE,	"sector, lights and what hides the rest" },
+			{ CHW12::TIME_CULLING,		"what is seen" },
+			{ CHW12::TIME_COLLECT,		"marks and what flies" },
+			{ CHW12::TIME_HUD,			"what the game draws over the picture" },
+			{ CHW12::TIME_INTERFACE,	"interface" },
+			{ CHW12::TIME_PRESENT,		"to the window" },
+			{ CHW12::TIME_WAIT,			"waiting for the GPU" },
+			{ CHW12::TIME_GAME,			"game" },
+			{ CHW12::TIME_IDLE,			"between two frames" },
+		};
+		const u32	count	= sizeof(parts)/sizeof(parts[0]);
+		for (u32 i = 0; i < count; ++i)
+			if (parts[i].part < CHW12::TIME_GAME)
+				Msg("- %.2f ms of the GPU per frame: %s", HW12.GetTime(parts[i].part), parts[i].name);
+		float		all		= 0.f;
+		for (u32 i = 0; i < count; ++i) {
+			Msg("- %.2f ms of the CPU per frame: %s", HW12.GetHostTime(parts[i].part), parts[i].name);
+			all		+= HW12.GetHostTime(parts[i].part);
+		}
+		Msg("- %.2f ms of the CPU per frame: all of it", all);
 	}
 };
 
@@ -332,12 +363,15 @@ public:
 		const CRayTracer::lamps&	lamps	= RImplementation.Rays.GetLampsAround();
 		for (u32 i = 0; i < lamps.size(); ++i) {
 			const light&	L		= *lamps[i].second;
-			Msg("- lamp %.1f m away: %s%s%s%s%s at %.1f,%.1f,%.1f range %.1f to %.1f cone %.0f color %.2f %.2f %.2f", L.position.distance_to(Device.vCameraPosition), L.flags.type == IRender_Light::POINT ? "point" : "spot",
-				L.flags.bStatic ? " static" : "", L.flags.bShadow ? " shadow" : "", RImplementation.Rays.IsFill(L) ? " fill" : "", RImplementation.Rays.IsHanging(L) ? " hanging" : "", VPUSH(L.position), L.core, L.range, rad2deg(L.cone), L.color.r, L.color.g, L.color.b);
+			const CRayTracer::SGlow*	body	= RImplementation.Rays.FindBody(L);
+			Msg("- lamp %.1f m away: %s%s%s%s%s%s at %.1f,%.1f,%.1f range %.1f to %.1f cone %.0f color %.2f %.2f %.2f", L.position.distance_to(Device.vCameraPosition), L.flags.type == IRender_Light::POINT ? "point" : "spot",
+				L.flags.bStatic ? " static" : "", L.flags.bShadow ? " shadow" : "", RImplementation.Rays.IsFill(L) ? " fill" : "", RImplementation.Rays.IsHanging(L) ? " hanging" : "",
+				!body ? "" : body->is_model ? " with its panes" : " with the panes of the level", VPUSH(L.position), L.core, L.range, rad2deg(L.cone), L.color.r, L.color.g, L.color.b);
 		}
 		const xr_vector<CRayTracer::SGlow>&	glows	= RImplementation.Rays.GetGlows();
 		for (u32 i = 0; i < glows.size(); ++i)
-			Msg("- glow %.1f m away: %s at %.1f,%.1f,%.1f range %.1f color %.2f %.2f %.2f", glows[i].position.distance_to(Device.vCameraPosition), glows[i].name.size() ? *glows[i].name : "", VPUSH(glows[i].position), glows[i].core, VPUSH(glows[i].color));
+			Msg("- glow %.1f m away: %s at %.1f,%.1f,%.1f range %.1f color %.2f %.2f %.2f, %.2f by %.2f, to %.2f %.2f %.2f", glows[i].position.distance_to(Device.vCameraPosition), glows[i].name.size() ? *glows[i].name : "", VPUSH(glows[i].position), glows[i].core, VPUSH(glows[i].color),
+				glows[i].arm.magnitude(), glows[i].radius, VPUSH(glows[i].axis));
 	}
 };
 #endif
@@ -874,6 +908,7 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r5_mirror_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_MIRROR_RAYS);
 	CMD3(CCC_Mask,		"r5_air_rays",					&ps_r2_ls_flags_ext,		R2FLAGEXT_AIR_RAYS);
 	CMD3(CCC_Mask,		"r5_smoke_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_SMOKE_RAYS);
+	CMD3(CCC_Mask,		"r5_actor_shadow",				&ps_r2_ls_flags_ext,		R2FLAGEXT_ACTOR_SHADOW);
 	CMD4(CCC_Float,		"r5_air_haze",					&ps_r5_air_haze,			0.f,	5.f);
 	CMD4(CCC_Float,		"r5_cloud_shade",				&ps_r5_cloud_shade,			0.f,	1.f);
 	CMD4(CCC_Float,		"r5_relief",					&ps_r5_relief,				0.f,	0.1f);
