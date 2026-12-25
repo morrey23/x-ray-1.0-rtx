@@ -121,8 +121,9 @@ protected:
 														float trace_dist, float wallmark_size,
 														IWallMarkArray *pwallmarks_vector,
 														float level = -1.f, collide::rq_target target = collide::rqtBoth);
-	void						BloodySplash			(const SHit& hit, const Fvector& start_pos, float wallmark_size);
+	void						BloodySplash			(const SHit& hit, const Fvector& start_pos);
 	bool						SpendBlood				(const Fvector& pos);
+	float						GetBloodScale			() const;	// 1 for a man
 
 	// how much blood there is : 1 - as in the original game, 0 - as little as possible, above 1 the splashes come too
 	static float				m_fBloodAmount;
@@ -148,7 +149,8 @@ protected:
 
 		void			load		(LPCSTR section, LPCSTR line, LPCSTR particles_line);
 	};
-	static SBloodSplash					m_BloodSplash;
+	enum EBloodSplash {eSplashBody, eSplashHead, eSplashBlast, eSplashCount};
+	static SBloodSplash					m_BloodSplashes[eSplashCount];
 	static FactoryPtr<IWallMarkArray>	*m_pBloodSplashVector;
 	static u32							m_dwBloodSplashMarksMax;	// of one hit
 	static u32							m_dwBloodSplashBurstsMax;
@@ -174,7 +176,8 @@ protected:
 	void						UpdateBloodTrail		();
 
 	// drops and smears on the way of a wounded one
-	static FactoryPtr<IWallMarkArray>	*m_pBloodSmearsVector;
+	static FactoryPtr<IWallMarkArray>	*m_pBloodSmearsVector;			// their strokes lie along x = z
+	static FactoryPtr<IWallMarkArray>	*m_pBloodSmearsAcrossVector;	// along x = -z
 	static float				m_fBloodSmearSize;
 	static float				m_fBloodSmearShare;		// of the marks of the way, for a wound of 1
 	static float				m_fBloodTrailStep;		// from mark to mark, for a wound of 1 and each unit of m_fBloodAmount above 1
