@@ -233,6 +233,18 @@ static const CObject *get_grenade					(const CAI_Stalker &stalker)
 	return								(danger ? danger->dependent_object() : 0);
 }
 
+// what the one who gives ground runs from, there is nothing for the others : no place is good for him if one of these is nearer to it than he is
+xr_vector<Fvector> CAI_Stalker::flee_positions		() const
+{
+	xr_vector<Fvector>					result;
+	const CObject						*grenade = get_grenade(*this);
+	if (grenade || retreating() || agent_manager().plan().withdraws(this) || (under_fire() && !agent_manager().plan().goes_round(this)))
+		result							= get_enemy_positions(*this);
+	if (grenade)
+		result.push_back				(grenade->Position());
+	return								(result);
+}
+
 // a beast, as far as he knows
 struct known_monster {
 	Fvector								m_position;

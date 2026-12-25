@@ -88,7 +88,6 @@ protected:
 			bool			gone_far			(const MEMBER_STORAGE &fighters) const;
 			float			detour_angle		(const Fvector &position) const;
 			Fvector			side_direction		(u32 side) const;
-			bool			goes_round			(const CAI_Stalker *stalker) const;
 			bool			needs_smoke			(const CMemberOrder &order) const;	// he crosses an open place, or cannot defend himself
 			bool			waits_for_smoke		(const MEMBER_STORAGE &fighters) const;
 
@@ -101,6 +100,7 @@ public:
 	IC		EPlan			current_plan		() const;
 			ESign			sign				(const CAI_Stalker *stalker) const;	// that he gives at this moment
 
+			bool			goes_round			(const CAI_Stalker *stalker) const;
 			bool			can_detour			(const CAI_Stalker *stalker) const;
 			Fvector			detour_direction	(const CAI_Stalker *stalker) const;	// from the enemy to the place where he goes
 			bool			in_place			(const CAI_Stalker *stalker) const;	// he has gone round and waits

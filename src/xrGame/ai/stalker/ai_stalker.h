@@ -337,6 +337,7 @@ public:
 	bool						hit_lately() const;
 	bool						exposed() const;
 	bool						under_fire() const;
+	xr_vector<Fvector>			flee_positions() const;
 	bool						sniper() const;
 	bool						machine_gunner() const;
 	bool						grenadier() const;
