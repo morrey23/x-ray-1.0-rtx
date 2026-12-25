@@ -13,6 +13,7 @@ using namespace smart_cover;
 
 static const float	s_wall_distance		= 1.5f;		// from a cover point to its wall
 static const float	s_back_distance		= .35f;		// from the wall to the one who has his back to it, the floor is felt there for all the poses
+static const float	s_body_radius		= .35f;		// ph_box0_size of a stalker
 static const float	s_side_step			= .2f;
 static const int	s_side_step_count	= 5;		// in both directions
 static const float	s_floor_difference	= .4f;
@@ -34,11 +35,12 @@ static void read_heights(CInifile& config, LPCSTR id, LPCSTR line, xr_vector<flo
 		result.push_back(float(atof(_GetItem(heights, i, height))));
 }
 
-description::description(CInifile& config, LPCSTR id) :
-	m_animation_slot	(config.r_u32(id, "animation_slot")),
+description::description(CInifile& config, LPCSTR id, u32 animation_slot) :
+	m_animation_slot	(animation_slot),
 	m_distance			(config.r_float(id, "distance")),
 	m_hidden			(config.r_float(id, "hidden")),
 	m_leaned			(config.r_float(id, "leaned")),
+	m_step				(READ_IF_EXISTS(&config, r_float, id, "step", 0.f)),
 	m_crouch			(!!config.r_bool(id, "crouch")),
 	m_facing			(!!config.r_bool(id, "facing"))
 {
@@ -77,8 +79,13 @@ storage::storage()
 
 	CInifile			config(file_name);
 	CInifile::Sect const& section	= config.r_section("smart_covers");
-	for (CInifile::SectCIt i = section.Data.begin(); i != section.Data.end(); ++i)
-		m_descriptions.push_back(description(config, i->first.c_str()));
+	for (CInifile::SectCIt i = section.Data.begin(); i != section.Data.end(); ++i) {
+		LPCSTR			id			= i->first.c_str();
+		LPCSTR			slots		= config.r_string(id, "animation_slot");
+		string32		slot;
+		for (int j = 0, n = _GetItemCount(slots); j < n; ++j)
+			m_descriptions.push_back(description(config, id, u32(atoi(_GetItem(slots, j, slot)))));
+	}
 }
 
 storage const& storage::instance()
@@ -167,6 +174,11 @@ Fvector loophole::body_direction() const
 	return				m_description->m_facing ? m_direction : Fvector(m_direction).invert();
 }
 
+Fvector loophole::fire_position() const
+{
+	return				point(m_description->m_step, 0.f);
+}
+
 Fvector loophole::point(float offset, float height) const
 {
 	return				Fvector().mad(above(m_position, height), right_of(m_direction), offset);
@@ -236,8 +248,14 @@ static bool fits(solid_picker& picker, loophole const& place, Fvector const& ene
 			return		false;
 
 	if (_abs(pose.m_leaned - pose.m_hidden) > .3f) {
+		Fvector const	side		= right_of(place.m_direction).mul(pose.m_leaned > 0.f ? 1.f : -1.f);
 		float const		range		= _abs(pose.m_leaned) + .25f;
-		if (picker.pick(place.point(0.f, .8f), right_of(place.m_direction).mul(pose.m_leaned > 0.f ? 1.f : -1.f), range) < range)
+		if (picker.pick(place.point(0.f, .8f), side, range) < range)
+			return		false;
+
+		// he goes there on his feet, nothing may lie on the way
+		float const		step_range	= _abs(pose.m_step) + s_body_radius;
+		if (pose.has_step() && (picker.pick(place.point(0.f, .3f), side, step_range) < step_range))
 			return		false;
 
 		if (_abs(picker.pick(place.point(pose.m_leaned, .7f), s_down, 1.3f) - .7f) > .3f)

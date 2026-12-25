@@ -1551,6 +1551,9 @@ static const float	s_hide_after_member_death_time		= 4000.f;	// the same
 static const u32	s_enemy_lost_time					= 1000;		// nobody has seen him for so long
 static const u32	s_enter_time						= 2500;
 static const float	s_enter_speed						= 1.5f;
+static const u32	s_step_time							= 1500;		// something has stopped him
+static const float	s_step_speed						= 1.6f;
+static const float	s_step_precision					= .05f;
 static const u32	s_seen_time							= 700;		// he has not hidden at once
 static const u32	s_stand_up_time						= 500;		// without attack_in, attack_idle is mixed in that long
 static const float	s_detour_probability				= .35f;		// of the most experienced, every time when he could lean out
@@ -1680,6 +1683,31 @@ void CStalkerCombatActionSmartCover::enter			()
 		set_state						(eStateIdle);
 }
 
+// the animations of a step walk on the spot, he goes out to fire and back himself
+void CStalkerCombatActionSmartCover::move			(CBlend *)
+{
+	// a body that has come to rest does not carry him
+	CPHMovementControl					&movement = *object().character_physics_support()->movement();
+	Fvector								position = object().Position();
+	if (movement.IsCharacterEnabled())
+		movement.GetPosition			(position);
+
+	// the body feels the floor itself
+	Fvector								place = looked_out() ? m_loophole.fire_position() : m_loophole.m_position;
+	place.y								= position.y;
+
+	float const							distance = position.distance_to(place);
+	bool const							arrived = distance < s_step_precision;
+	if (!arrived) {
+		movement.EnableCharacter		();
+		movement.SetPosition			(Fvector().lerp(position,place,_min(s_step_speed*object().client_update_fdelta()/distance,1.f)));
+	}
+
+	bool const							on_the_way = (m_state == eStateIdle2Fire) || (m_state == eStateFire2Idle);
+	if (on_the_way && (arrived || (Device.dwTimeGlobal > m_state_start_time + s_step_time)))
+		on_animation_end				();
+}
+
 void CStalkerCombatActionSmartCover::setup_sight	()
 {
 	const CEntityAlive					*enemy = object().memory().enemy().selected();
@@ -1733,6 +1761,8 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 	}
 
 	bind_global_selector				();
+	if (m_loophole.m_description->has_step())
+		object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionSmartCover::move));
 
 	switch (state) {
 		case eStateIdle : {
@@ -1756,8 +1786,16 @@ void CStalkerCombatActionSmartCover::assign_bone_callbacks	()
 	CStalkerAnimationManager			&animation = object().animation();
 	smart_cover::description const		&description = *m_loophole.m_description;
 
-	object().sight().enable				(m_state != eStateFire2Idle);
+	object().sight().enable				((m_state != eStateFire2Idle) || description.has_step());
 	animation.remove_bone_callbacks		();
+
+	// the animations of a step have no aim at their ends, he walks with the barrel as it is when he fires
+	if (description.has_step() && ((m_state == eStateIdle2Fire) || (m_state == eStateFire2Idle))) {
+		animation.assign_bone_callbacks	();
+		object().sight().bone_aiming	(description.motion_name("attack_idle"),CSightManager::animation_frame_end,CSightManager::aiming_weapon);
+		return;
+	}
+
 	switch (m_state) {
 		case eStateIdle2Fire : {
 			// without attack_in he just stands up, the bones turn to aim from the pose that he will have then
