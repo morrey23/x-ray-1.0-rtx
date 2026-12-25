@@ -266,9 +266,14 @@ void CAI_Stalker::Hit(SHit* pHDS)
 		{
 			const CCoverPoint		*cover = agent_manager().member().member(this).cover();
 			if (!invulnerable() && cover && HDS.initiator() &&
-				(HDS.initiator()->ID() != ID()) && !fis_zero(HDS.damage()) && brain().affect_cover())
+				(HDS.initiator()->ID() != ID()) && !fis_zero(HDS.damage()))
 			{
-				agent_manager().location().add(xr_new<CDangerCoverLocation>(cover, Device.dwTimeGlobal, DANGER_INTERVAL, DANGER_DISTANCE));
+				// he has not come to it yet, a nearer one may do now
+				if (!brain().affect_cover())
+					m_best_cover_actual = false;
+				// the one who leans out is seen, it is not the fault of the place
+				else if (!looked_out())
+					agent_manager().location().add(xr_new<CDangerCoverLocation>(cover, Device.dwTimeGlobal, DANGER_INTERVAL, DANGER_DISTANCE));
 			}
 		}
 
