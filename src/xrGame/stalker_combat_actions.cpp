@@ -43,8 +43,6 @@
 #include "actor.h"
 #include "ActorEffector.h"
 #include "../Include/xrRender/KinematicsAnimated.h"
-#include "../xrEngine/SkeletonMotions.h"
-#include "../xrEngine/SkeletonMotionDefs.h"
 
 #define DISABLE_COVER_BEFORE_DETOUR
 
@@ -1467,49 +1465,14 @@ void CStalkerCombatActionGlobalAnimation::unbind_global_selector	()
 // CStalkerCombatActionJumpOver
 //////////////////////////////////////////////////////////////////////////
 
-// jump_down_0 is a scene : a man runs six metres to his right over a ramp, leans on a wall with his left hand and jumps into a hole behind it.
-// The part between the ramp and the hole is a jump over a wall one metre high.
-static LPCSTR		s_jump_animation			= "jump_down_0";
-static const float	s_jump_floor_height			= .52f;
-static const float	s_jump_run_time				= 1.3f;		// he runs up
+// the times of the animation, see smart_cover::hurdle::motion
 static const float	s_jump_hand_time			= 1.9f;		// his hand is on the wall
 static const float	s_jump_finish_time			= 2.77f;	// his feet are on the floor again
-static const float	s_jump_speed				= 2.05f;
-static const float	s_jump_height				= 1.f;
+static const float	s_jump_run_speed			= 2.05f;	// before the wall
+static const float	s_jump_blend_accrue			= 6.f;		// the run up is too short for the usual one
 
-// turns the root forward and leaves it over the place of the man, the action moves him itself
-static MotionID get_jump_animation					(IKinematicsAnimated &animated)
-{
-	MotionID const						result = animated.ID_Cycle_Safe(s_jump_animation);
-	if (!result)
-		return							(result);
-
-	CMotion								&root = *animated.LL_GetRootMotion(result);
-	if (fis_zero(root._sizeT.x))		// the motions are common for all the visuals, it has been done
-		return							(result);
-
-	Fmatrix								turn;
-	turn.identity						();
-	turn.i.set							(0.f,0.f,-1.f);
-	turn.k.set							(1.f,0.f,0.f);
-	for (u32 i = 0, n = root._keysR.size(); i < n; ++i) {
-		CKeyQR							&key = root._keysR[i];
-		Fquaternion						rotation;
-		rotation.set					(float(key.w)*KEY_QuantI,float(key.x)*KEY_QuantI,float(key.y)*KEY_QuantI,float(key.z)*KEY_QuantI);
-		Fmatrix							transform;
-		transform.rotation				(rotation);
-		transform.mulA_43				(turn);
-		rotation.set					(transform);
-		key.x							= s16(clampr(iFloor(rotation.x*KEY_Quant),-32767,32767));
-		key.y							= s16(clampr(iFloor(rotation.y*KEY_Quant),-32767,32767));
-		key.z							= s16(clampr(iFloor(rotation.z*KEY_Quant),-32767,32767));
-		key.w							= s16(clampr(iFloor(rotation.w*KEY_Quant),-32767,32767));
-	}
-
-	root._initT.set						(0.f,root._initT.y - s_jump_floor_height,0.f);
-	root._sizeT.set						(0.f,root._sizeT.y,0.f);
-	return								(result);
-}
+static const u32	s_jump_run_up_time			= 2500;		// he gives it up if he has not jumped by then
+static const float	s_jump_max_turn				= PI_DIV_4;	// he turns the rest on the run
 
 CStalkerCombatActionJumpOver::CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited							(object,action_name),
@@ -1521,26 +1484,104 @@ void CStalkerCombatActionJumpOver::initialize		()
 {
 	inherited::initialize				();
 
-	if (!object().find_hurdle(m_hurdle) || !get_jump_animation(*smart_cast<IKinematicsAnimated*>(object().Visual())))
+	m_hurdle							= object().hurdle();
+	m_storage->set_property				(eWorldPropertyStartedToJumpOver,true);
+
+	set_destination						(m_hurdle.m_start);
+	object().movement().set_desired_direction	(0);
+	object().movement().set_body_state			(eBodyStateStand);
+	object().movement().set_movement_type		(eMovementTypeRun);
+	object().sight().setup				(CSightAction(SightManager::eSightTypePathDirection,true,true));
+}
+
+void CStalkerCombatActionJumpOver::finalize		()
+{
+	inherited::finalize					();
+
+	if (m_storage->property(eWorldPropertyStartedToJumpOver))
+		complete						();
+
+	// he has only run up to it
+	if (!object().animation().global_selector())
 		return;
 
-	m_storage->set_property				(eWorldPropertyStartedToJumpOver,true);
-	Msg("PROBE_JUMP %d starts at %.2f %.2f %.2f to %.2f %.2f %.2f wall %.2f m off, %.2f high",object().ID(),VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_distance,m_hurdle.m_height); if (strstr(Core.Params,"-slow_jump")) Device.time_factor(.15f); // PROBE
+	unbind_global_selector				();
+	Msg									("PROBE_JUMP %d ends at %.2f %.2f %.2f alive %d",object().ID(),VPUSH(object().Position()),object().g_Alive()); // PROBE
+	if (!object().g_Alive())
+		return;
 
+	// something has stopped him half way
+	Fvector								&position = object().Position();
+	position							= position.distance_to_sqr(m_hurdle.m_finish) < position.distance_to_sqr(m_hurdle.m_start) ? m_hurdle.m_finish : m_hurdle.m_start;
+	if (!object().wounded())
+		object().character_physics_support()->CreateCharacter	();
+
+	set_destination						(position);
+}
+
+void CStalkerCombatActionJumpOver::execute		()
+{
+	inherited::execute					();
+
+	// he does not fire, and the weapon of the one who flees stays on his back
+	if (object().memory().enemy().selected() && (object().movement().target_mental_state() != eMentalStatePanic))
+		aim_ready						();
+
+	// the body does not follow the head when the turn is small
+	object().sight().turning_in_place	(true);
+	if (object().animation().global_selector())
+		return;
+
+	// he has come to the wall and may be turned along it
+	if (object().movement().path_completed())
+		object().sight().setup			(CSightAction(SightManager::eSightTypeDirection,direction(),true));
+
+	float								yaw, pitch;
+	direction().getHP					(yaw,pitch);
+	bool const							turned = angle_difference(object().movement().body_orientation().current.yaw,-yaw) <= s_jump_max_turn;
+	smart_cover::hurdle					hurdle;
+	if (turned && smart_cover::find_near_hurdle(object().Position(),direction(),&object(),hurdle)) {
+		m_hurdle						= hurdle;
+		jump							();
+		return;
+	}
+
+	// somebody has come in the way or at him
+	if ((Device.dwTimeGlobal > start_level_time() + s_jump_run_up_time) || object().should_attack_melee())
+		complete						();
+}
+
+MotionID CStalkerCombatActionJumpOver::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+	return								(smart_cover::hurdle::motion(*smart_cast<IKinematicsAnimated*>(object().Visual())));
+}
+
+Fvector CStalkerCombatActionJumpOver::direction		() const
+{
+	Fvector								result = Fvector().sub(m_hurdle.m_finish,m_hurdle.m_start);
+	result.y							= 0.f;
+	return								(result.normalize());
+}
+
+void CStalkerCombatActionJumpOver::set_destination	(const Fvector &position)
+{
+	// he may stand where the level graph has no vertex
+	u32 const							vertex_id = ai().level_graph().vertex_id(position);
+	if (ai().level_graph().valid_vertex_id(vertex_id))
+		object().movement().set_nearest_accessible_position	(position,vertex_id);
+	else
+		object().movement().set_nearest_accessible_position	();
+}
+
+void CStalkerCombatActionJumpOver::jump			()
+{
 	// the farther the wall, the longer he runs up to it
-	m_start_time						= s_jump_hand_time - (m_hurdle.m_distance - .55f)/s_jump_speed;
-	clamp								(m_start_time,s_jump_run_time,s_jump_hand_time);
+	m_start_time						= s_jump_hand_time - m_hurdle.m_run_up/s_jump_run_speed;
+	Msg									("PROBE_JUMP %d starts at %.2f %.2f %.2f to %.2f %.2f %.2f run up %.2f lift %.2f movable %d",object().ID(),VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_run_up,m_hurdle.m_lift,m_hurdle.m_movable); // PROBE
 
-	Fvector								direction = Fvector().sub(m_hurdle.m_finish,m_hurdle.m_start);
-	direction.y							= 0.f;
-	direction.normalize					();
-	object().movement().set_nearest_accessible_position	();
-	object().movement().set_desired_direction	(&direction);
 	object().movement().set_movement_type		(eMovementTypeStand);
-	object().brain().affect_cover		(false);
-
-	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,direction,true));
-	object().sight().enable				(false);
+	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,direction(),true));
 
 	// nothing is pushed aside on the way
 	object().character_physics_support()->movement()->DestroyCharacter	();
@@ -1548,47 +1589,6 @@ void CStalkerCombatActionJumpOver::initialize		()
 	object().animation().remove_bone_callbacks	();
 	bind_global_selector				();
 	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionJumpOver::move));
-}
-
-void CStalkerCombatActionJumpOver::finalize		()
-{
-	inherited::finalize					();
-
-	if (!m_storage->property(eWorldPropertyStartedToJumpOver) && !object().animation().global_selector())
-		return;
-
-	m_storage->set_property				(eWorldPropertyStartedToJumpOver,false);
-	Msg("PROBE_JUMP %d ends at %.2f %.2f %.2f alive %d",object().ID(),VPUSH(object().Position()),object().g_Alive()); if (strstr(Core.Params,"-slow_jump")) Device.time_factor(1.f); // PROBE
-	unbind_global_selector				();
-	if (!object().g_Alive())
-		return;
-
-	// something has stopped him half way
-	Fvector								&position = object().Position();
-	position							= position.distance_to_sqr(m_hurdle.m_finish) < position.distance_to_sqr(m_hurdle.m_start) ? m_hurdle.m_finish : m_hurdle.m_start;
-	object().character_physics_support()->CreateCharacter	();
-	object().movement().set_desired_direction	(0);
-}
-
-void CStalkerCombatActionJumpOver::execute		()
-{
-	inherited::execute					();
-
-	// he may have his back to the wall
-	float								yaw, pitch;
-	Fvector().sub						(m_hurdle.m_finish,m_hurdle.m_start).getHP(yaw,pitch);
-	MonsterSpace::SBoneRotation			&body = object().movement().m_body;
-	body.speed							= 3.f*PI;
-	body.target.yaw						= -yaw;
-	object().movement().m_head.target.yaw	= -yaw;
-	if (object().memory().enemy().selected())
-		aim_ready						();
-}
-
-MotionID CStalkerCombatActionJumpOver::select_animation	(bool &animation_movement_controller)
-{
-	animation_movement_controller		= false;
-	return								(get_jump_animation(*smart_cast<IKinematicsAnimated*>(object().Visual())));
 }
 
 void CStalkerCombatActionJumpOver::move			(CBlend *blend)
@@ -1603,21 +1603,35 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 
 		virtual void operator()			(CBlend &blend)
 		{
-			if (blend.motionID == m_motion)
-				clamp					(blend.timeCurrent,m_start_time,s_jump_finish_time);
+			if (blend.motionID != m_motion)
+				return;
+
+			clamp						(blend.timeCurrent,m_start_time,s_jump_finish_time);
+			blend.blendAccrue			= s_jump_blend_accrue;
 		}
 	}									cut_time;
 	cut_time.m_motion					= blend->motionID;
 	cut_time.m_start_time				= m_start_time;
 	smart_cast<IKinematicsAnimated*>(object().Visual())->LL_IterateBlends(cut_time);
 
-	float const							progress = (blend->timeCurrent - m_start_time)/(s_jump_finish_time - m_start_time);
-	Fvector								position = Fvector().lerp(m_hurdle.m_start,m_hurdle.m_finish,progress);
-	position.y							+= _max(m_hurdle.m_height - s_jump_height,0.f)*_sin(PI*progress);
-	object().Position()					= position;
+	float const							time = blend->timeCurrent;
+	float const							length = m_hurdle.m_start.distance_to_xz(m_hurdle.m_finish);
+	float const							flight = _max(time - s_jump_hand_time,0.f)/(s_jump_finish_time - s_jump_hand_time);
+	float const							way = time < s_jump_hand_time ? (time - m_start_time)*s_jump_run_speed : m_hurdle.m_run_up + (length - m_hurdle.m_run_up)*flight;
 
-	if (blend->timeCurrent >= s_jump_finish_time)
-		m_storage->set_property			(eWorldPropertyStartedToJumpOver,false);
+	Fvector								position = Fvector().lerp(m_hurdle.m_start,m_hurdle.m_finish,way/length);
+	position.y							= m_hurdle.m_start.y + (m_hurdle.m_finish.y - m_hurdle.m_start.y)*flight + m_hurdle.m_lift*_sin(PI*flight);
+	// the frame ends with this position, whatever the movement manager has put there
+	object().NET_Last.p_pos				= position;
+
+	if (time >= s_jump_finish_time)
+		complete						();
+}
+
+void CStalkerCombatActionJumpOver::complete		()
+{
+	m_storage->set_property				(eWorldPropertyStartedToJumpOver,false);
+	object().on_jump_completed			();
 }
 
 //////////////////////////////////////////////////////////////////////////
