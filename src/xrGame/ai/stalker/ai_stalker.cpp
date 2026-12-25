@@ -181,6 +181,7 @@ void CAI_Stalker::reinit()
 	m_wound_stage = StalkerSpace::eWoundStageNone;
 	m_wound_stage_time = 0;
 	m_wound_stagger_time = 0;
+	m_fights_on = false;
 	m_wound_recovery_enabled = false;
 	m_medkit_time = 0;
 	set_crawl_motion(eCrawlMotionNone);
@@ -498,6 +499,7 @@ void CAI_Stalker::reload(LPCSTR section)
 
 void CAI_Stalker::Die(CObject* who)
 {
+	if (fights_on()) PROBE_last_stand(*this, "is killed"); // PROBE
 //	movement().on_death();
 
 	notify_on_wounded_or_killed(who);
@@ -690,6 +692,9 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float novice_rank_recovery = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "recovery_novice_k", 0.f);
 	static float expirienced_rank_recovery = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "recovery_experienced_k", 0.f);
 
+	static float novice_rank_last_stand = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "last_stand_novice_k", 0.f);
+	static float expirienced_rank_last_stand = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "last_stand_experienced_k", 0.f);
+
 	static float novice_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_novice_k", 1.f);
 	static float expirienced_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_experienced_k", 1.f);
 
@@ -727,6 +732,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankPanic = personal(novice_rank_panic, expirienced_rank_panic);
 	m_fRankSuppression = personal(novice_rank_suppression, expirienced_rank_suppression);
 	m_fRankRecovery = _max(personal(novice_rank_recovery, expirienced_rank_recovery), 0.f);
+	m_fRankLastStand = personal(novice_rank_last_stand, expirienced_rank_last_stand);
 	m_fRankClumsiness = personal(novice_rank_clumsiness, expirienced_rank_clumsiness);
 	m_fRankConfusion = _max(personal(novice_rank_confusion, expirienced_rank_confusion), 0.f);
 	m_fRankGrenade = clampr(personal(novice_rank_grenade, expirienced_rank_grenade), 0.f, 1.f);
@@ -742,6 +748,8 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 		m_fRankPanic = m_fRankFright = 0.f;
 	if (pSettings->section_exist("communities_suppression"))
 		m_fRankSuppression *= READ_IF_EXISTS(pSettings, r_float, "communities_suppression", *CharacterInfo().Community().id(), 1.f);
+	if (pSettings->section_exist("communities_last_stand"))
+		m_fRankLastStand *= READ_IF_EXISTS(pSettings, r_float, "communities_last_stand", *CharacterInfo().Community().id(), 1.f);
 
 	sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
 

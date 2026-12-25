@@ -67,6 +67,16 @@ IC	bool CAI_Stalker::wounded									() const
 	return					(m_wounded);
 }
 
+IC	bool CAI_Stalker::fights_on									() const
+{
+	return					(m_fights_on);
+}
+
+IC	bool CAI_Stalker::helpless									() const
+{
+	return					(m_wounded && !m_fights_on);
+}
+
 IC	StalkerSpace::EWoundStage CAI_Stalker::wound_stage			() const
 {
 	return					(m_wound_stage);
@@ -179,6 +189,11 @@ IC	float CAI_Stalker::rank_suppression							() const
 IC	float CAI_Stalker::rank_recovery							() const
 {
 	return					(m_fRankRecovery);
+}
+
+IC	float CAI_Stalker::rank_last_stand							() const
+{
+	return					(m_fRankLastStand);
 }
 
 IC	float CAI_Stalker::rank_confusion							() const

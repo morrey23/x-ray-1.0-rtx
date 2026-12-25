@@ -84,6 +84,7 @@ static float const PIERCED_SHOOT_FACTOR = .5f;
 static float const DARK_DISPERSION_FACTOR = 2.f;
 static float const STUNNED_DISPERSION_FACTOR = 4.f;
 static float const SUPPRESSED_DISPERSION_FACTOR = 1.f;		// of the suppression, so much is added
+static float const LAST_STAND_DISPERSION_FACTOR = 2.5f;		// from the ground, with a wound
 static float const BLIND_DISPERSION_FACTOR = 5.f;			// he holds the weapon over his head and does not look
 static float const HEAVY_HIP_DISPERSION_FACTOR = 2.5f;
 static float const RECOIL_DISPERSION_FACTOR = .1f;			// of every round, for the one who shoots twice as wide with this weapon
@@ -136,6 +137,8 @@ float CAI_Stalker::GetWeaponAccuracy() const
 	const CStalkerCombatActionSmartCover	*action = smart_cover_action();
 	if (action && action->fires_blindly())
 		base			*= BLIND_DISPERSION_FACTOR;
+	if (fights_on())
+		base			*= LAST_STAND_DISPERSION_FACTOR;
 
 	// a machine gun is too heavy for the hip
 	bool const			in_hands = inventory().ActiveItem() && (inventory().ActiveItem() == inventory().ItemFromSlot(RIFLE_SLOT));
@@ -208,6 +211,12 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 	if (m_launch.m_weapon == weapon) {
 		P = launch_position();
 		D = launch_direction(P);
+		return;
+	}
+
+	if (m_crawl_motion == eCrawlMotionFire) {
+		P = weapon->get_LastFP();
+		D = fight_direction(P);
 		return;
 	}
 
@@ -320,7 +329,7 @@ void CAI_Stalker::Hit(SHit* pHDS)
 			}
 		}
 
-		if (wounded()) //уже лежит => добивание
+		if (helpless()) //уже лежит => добивание
 		{
 			hit_power = 1000.f;
 		}
@@ -1763,7 +1772,10 @@ void CAI_Stalker::wounded(bool value)
 	if (value)
 		notify_on_wounded_or_killed();
 
+	if (fights_on() && !value) PROBE_last_stand(*this, "gets up"); // PROBE
 	m_wounded = value;
+	m_fights_on = value && can_fight_on() && (::Random.randF() < rank_last_stand());
+	if (value) PROBE_last_stand(*this, m_fights_on ? "falls and fights on" : "falls and lies"); // PROBE
 
 	if (!m_wounded && g_Alive())
 	//	character_physics_support()->CreateCharacterSafe();
@@ -1780,9 +1792,9 @@ void CAI_Stalker::wounded(bool value)
 	agent_manager().member().unregister_in_combat(this);
 }
 
-bool CAI_Stalker::wounded(const CRestrictedObject *object) const
+bool CAI_Stalker::helpless(const CRestrictedObject *object) const
 {
-	if (!wounded())
+	if (!helpless())
 		return				(false);
 
 	VERIFY(object);

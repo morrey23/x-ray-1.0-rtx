@@ -44,6 +44,21 @@ end
 ----------------------------------------------------------------------------------------------------------------------
 --Actions
 ----------------------------------------------------------------------------------------------------------------------
+-- the one who fights on lies as the others do, but nobody takes his weapon away
+function get_armed_state(name)
+	local armed = name.."_armed"
+	if state_lib.states[armed] == nil then
+		local state = {}
+		for k,v in pairs(state_lib.states[name]) do
+			state[k] = v
+		end
+		state.weapon = nil
+		state_lib.states[armed] = state
+		state_mgr.animation_reset_denied[armed] = true
+	end
+	return armed
+end
+
 class "action_wounded" (action_base)
 function action_wounded:__init(name, storage) super(nil, name)
     self.a = storage
@@ -120,6 +135,12 @@ function action_wounded:execute ()
 		local emerg = nil
 		if wound_manager_state == "psy_shoot" then
 			emerg = {animation_nout = true}
+		end
+
+		-- he does not call for help either
+		if self.object:fights_on() and state_lib.states[wound_manager_state].weapon == "drop" then
+			wound_manager_state = get_armed_state(wound_manager_state)
+			wound_manager_sound = "nil"
 		end
 		state_mgr.set_state(self.object, wound_manager_state, nil, nil, {look_object = victim}, emerg, synsound)
 	end
