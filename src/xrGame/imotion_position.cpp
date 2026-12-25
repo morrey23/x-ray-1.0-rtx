@@ -29,7 +29,7 @@ float dbg_imotion_draw_velocity_scale = 0.01;
 static const float max_collide_timedelta = 0.02f;//0.005f;
 static const float end_delta = 0.5f * max_collide_timedelta;
 static const float collide_adwance_delta = 2.f*max_collide_timedelta;
-static const float depth_resolve = 0.01f;
+static const float depth_resolve = 0.1f;//the feet and the knees go into the floor by 5-9 cm while he falls
 static const float max_start_depth = 0.2f;
 
 imotion_position::imotion_position(): 
