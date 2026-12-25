@@ -344,6 +344,8 @@ public:
 	float						suppression() const;
 	bool						suppressed() const;
 	void						on_bullet_near(float power);
+	void						on_friend_bullet_near();
+	void						on_weapon_reload();
 	void						update_best_item_info();
 	void						update_best_item_info_impl();
 	float						evaluate(const CInventoryItem *item) const;
@@ -976,6 +978,7 @@ private:
 	void						on_enemy_wounded_or_killed(const CAI_Stalker *wounded_or_killed);
 	void						notify_on_wounded_or_killed(CObject *object);
 	void						notify_on_wounded_or_killed();
+	void						notify_comrades();
 	void	xr_stdcall			remove_critical_hit();
 	//////////////////////////////////////////////////////////////////////////
 private:

@@ -212,8 +212,8 @@ void CStalkerActionRetreatFromEnemy::initialize	()
 {
 	inherited::initialize	();
 
-	if (in_order() && object().agent_manager().member().can_cry_info_phrase())
-		object().sound().play					(eStalkerSoundBackup);
+	if (in_order())
+		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundBackup);
 
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
@@ -299,7 +299,7 @@ void CStalkerActionRetreatFromEnemy::execute		()
 
 #ifndef SILENT_COMBAT
 	if (!in_order())
-		play_panic_sound					(0,0,10000);
+		play_panic_sound					();
 #endif
 }
 
@@ -463,7 +463,7 @@ void CStalkerActionKillEnemy::initialize		()
 	m_storage->set_property						(eWorldPropertyPositionHolded,false);
 	m_storage->set_property						(eWorldPropertyEnemyDetoured,false);
 #ifndef SILENT_COMBAT
-	play_attack_sound							(0,0,6000,4000);
+	play_attack_sound							();
 #endif
 	object().brain().affect_cover				(true);
 
@@ -571,6 +571,10 @@ bool CStalkerActionKillEnemy::approach			(const CEntityAlive &enemy)
 		return						(true);
 	}
 
+	// the others see his chance too
+	if ((object().movement().movement_type() != eMovementTypeRun) && (object().agent_manager().member().combat_members().size() > 1))
+		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundAttackAlliesSingleEnemy);
+
 	// he leaves his cover
 	m_storage->set_property			(eWorldPropertyInCover,false);
 	object().brain().affect_cover	(false);
@@ -608,16 +612,13 @@ void CStalkerActionTakeCover::initialize		()
 	m_storage->set_property						(eWorldPropertyEnemyDetoured,false);
 
 #ifndef SILENT_COMBAT
-	if (can_run) {
+	if (can_run)
 		// the others have to know that he runs
-		if (object().agent_manager().member().can_cry_info_phrase())
-			object().sound().play				(eStalkerSoundBackup);
-	}
+		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundBackup);
 	else if (object().memory().enemy().selected()->human_being()) {
-		if (object().agent_manager().member().can_cry_noninfo_phrase())
-			if (object().Position().distance_to_sqr(object().memory().enemy().selected()->Position()) < _sqr(10.f))
-				if (object().memory().visual().visible_now(object().memory().enemy().selected()) && object().agent_manager().member().group_behaviour())
-					object().sound().play		(eStalkerSoundBackup,0,0,6000,4000);
+		if (object().Position().distance_to_sqr(object().memory().enemy().selected()->Position()) < _sqr(10.f))
+			if (object().memory().visual().visible_now(object().memory().enemy().selected()) && object().agent_manager().member().group_behaviour())
+				object().agent_manager().member().cry_noninfo_phrase	(&object(),eStalkerSoundBackup);
 	}
 #endif
 }
@@ -920,9 +921,7 @@ void CStalkerActionHoldPosition::execute		()
 		object().movement().set_body_state	(eBodyStateCrouch);
 
 	if (!suppressed && (object().agent_manager().plan().need_covering_fire() || object().agent_manager().plan().suppresses(&object())) && fire_make_sense() && object().good_shot(start_level_time())) {
-//		object().sound().play		(eStalkerSoundDetour,3000,3000,10000,10000);
-		if (object().agent_manager().member().can_cry_noninfo_phrase())
-			object().sound().play	(eStalkerSoundNeedBackup,0,0,10000,10000);
+		object().agent_manager().member().cry_noninfo_phrase	(&object(),eStalkerSoundNeedBackup);
 		fire						();
 	}
 	else {
@@ -954,6 +953,12 @@ void CStalkerActionDetourEnemy::initialize		()
 	// an experienced man steals up to the enemy, a novice runs all the way
 	m_movement_type								= ::Random.randF() < object().rank_cover() ? eMovementTypeWalk : eMovementTypeRun;
 
+	// he says it before he goes, on the way he keeps silent
+	CAgentPlanManager::EPlan const				plan = object().agent_manager().plan().current_plan();
+	bool const									aloud = (plan == CAgentPlanManager::ePlanPincer) || (m_movement_type == eMovementTypeRun);
+	if (aloud && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
+		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundDetour);
+
 	object().agent_manager().member().member	(&object()).detour	(true);
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
@@ -978,15 +983,6 @@ void CStalkerActionDetourEnemy::initialize		()
 #endif
 
 	object().agent_manager().member().member(m_object).cover(0);
-
-//#ifndef SILENT_COMBAT
-	CAgentPlanManager::EPlan const				plan = object().agent_manager().plan().current_plan();
-	bool const									aloud = (plan == CAgentPlanManager::ePlanPincer) || ((plan != CAgentPlanManager::ePlanRaid) && (m_movement_type == eMovementTypeRun));
-	if (aloud && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
-		if (object().agent_manager().member().can_cry_info_phrase())
-//			object().sound().play		(eStalkerSoundNeedBackup);
-			object().sound().play		(eStalkerSoundDetour);
-//#endif
 }
 
 void CStalkerActionDetourEnemy::finalize		()
@@ -1052,6 +1048,13 @@ void CStalkerActionPostCombatWait::initialize		()
 	inherited::initialize	();
 	
 	object().movement().set_movement_type	(eMovementTypeStand);
+
+	// the last of them has fallen
+	CAgentMemberManager		&member = object().agent_manager().member();
+	const CEntityAlive		*last_enemy = object().memory().enemy().last_enemy();
+	bool const				finished = std::none_of(member.members().begin(),member.members().end(),[](const CMemberOrder *order) { return !!order->object().memory().enemy().selected(); });
+	if (finished && last_enemy && last_enemy->human_being() && !last_enemy->g_Alive() && member.group_behaviour())
+		member.cry_noninfo_phrase	(&object(),eStalkerSoundPostCombat);
 	
 	EObjectAction			action = eObjectActionAimReady1;
 	if (m_storage->property(eWorldPropertyKilledWounded))
@@ -1388,7 +1391,7 @@ void CStalkerActionKillEnemyIfPlayerOnThePath::initialize		()
 	m_storage->set_property					(eWorldPropertyPositionHolded,false);
 	m_storage->set_property					(eWorldPropertyEnemyDetoured,false);
 
-	play_attack_sound					(0,0,6000,4000);
+	play_attack_sound					();
 
 	object().brain().affect_cover		(true);
 }
@@ -1487,7 +1490,7 @@ void CStalkerCombatActionThrowGrenade::initialize()
 
 	object().movement().set_movement_type(eMovementTypeStand);
 	object().movement().set_body_state(eBodyStateStand);
-	object().sound().play(eStalkerSoundThrowGrenade);
+	object().agent_manager().member().cry_info_phrase(&object(), eStalkerSoundThrowGrenade);
 	m_storage->set_property(eWorldPropertyStartedToThrowGrenade, true);
 }
 
@@ -1726,8 +1729,7 @@ void CStalkerCombatActionLaunchGrenade::execute		()
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,launch.m_target,true));
 		if (m_state == eStatePrepare) {
 			if (loaded()) {
-				if (object().agent_manager().member().can_cry_noninfo_phrase())
-					object().sound().play	(eStalkerSoundThrowGrenade);
+				object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundThrowGrenade);
 				set_state				(eStateGo);
 			}
 		}
@@ -2463,7 +2465,7 @@ void CStalkerCombatActionSmartCover::execute		()
 	if ((m_state == eStateIdle) && weapon && !need_reload(*weapon) && can_throw_grenade() && object().should_throw_grenade()) {
 		if (smart_cast<const CGrenade*>(object().inventory().ItemFromSlot(GRENADE_SLOT))->IsSmoke())
 			object().agent_manager().plan().on_smoke_thrown();
-		object().sound().play			(eStalkerSoundThrowGrenade);
+		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundThrowGrenade);
 		set_state						(eStateThrowStart);
 	}
 
@@ -2472,8 +2474,8 @@ void CStalkerCombatActionSmartCover::execute		()
 	// he fires where the enemy has hidden too, it keeps him there
 	if ((m_state == eStateFire) && fire_make_sense() && object().good_shot(m_state_start_time)) {
 		CAgentMemberManager				&member = object().agent_manager().member();
-		if (member.cover_detouring() && member.can_cry_noninfo_phrase())
-			object().sound().play		(eStalkerSoundNeedBackup,0,0,10000,10000);
+		if (member.cover_detouring())
+			member.cry_noninfo_phrase	(&object(),eStalkerSoundNeedBackup);
 		fire							();
 	}
 	// friends are thought of as in any fire, but the spread is several times wider now
@@ -2670,12 +2672,12 @@ bool CStalkerCombatActionSmartCover::looked_out		() const
 void CStalkerCombatActionSmartCover::play_hide_sound	()
 {
 	CAgentMemberManager					&member = object().agent_manager().member();
-	if ((member.combat_members().size() <= 1) || !member.can_cry_info_phrase())
+	if (member.combat_members().size() <= 1)
 		return;
 
 	const CWeapon						*weapon = smart_cast<const CWeapon*>(object().best_weapon());
 	if (weapon && need_reload(*weapon)) {
-		object().sound().play			(eStalkerSoundBackup);
+		member.cry_info_phrase			(&object(),eStalkerSoundBackup);
 		return;
 	}
 
@@ -2684,7 +2686,7 @@ void CStalkerCombatActionSmartCover::play_hide_sound	()
 	if ((last_time_seen == u32(-1)) || (last_time_seen < m_state_start_time) || (Device.dwTimeGlobal < last_time_seen + s_enemy_lost_time))
 		return;
 
-	object().sound().play				(eStalkerSoundEnemyLostWithAllies);
+	member.cry_info_phrase				(&object(),eStalkerSoundEnemyLostWithAllies);
 }
 
 void CStalkerCombatActionSmartCover::set_state		(EState state)

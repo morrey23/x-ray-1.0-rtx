@@ -24,6 +24,8 @@
 #include "weapon.h"
 #include "ai_space.h"
 #include "level_graph.h"
+#include "CharacterPhysicsSupport.h"
+#include "PHMovementControl.h"
 
 using namespace StalkerSpace;
 
@@ -46,6 +48,7 @@ static const u32	s_fall_back_time		= 25000;
 static const u32	s_lost_time				= 12000;		// nobody has seen or heard the enemy
 static const u32	s_unnoticed_time		= 8000;			// the enemy has not seen a man, he does not know any more where he is
 static const u32	s_hit_time				= 5000;			// a man who has been hit does not leave his cover
+static const float	s_enemy_run_speed		= 3.f;
 
 static const float	s_order_quality			= .5f;			// worse squads do not wait for each other
 static const float	s_detour_angle			= 5.f*PI/9.f;	// a bit behind the enemy
@@ -250,6 +253,13 @@ bool CAgentPlanManager::enemy_lost		() const
 	return								(members.empty() || (Device.dwTimeGlobal > members.front()->object().memory().memory_time(m_enemy) + s_lost_time));
 }
 
+bool CAgentPlanManager::enemy_runs		(const MEMBER_STORAGE &fighters) const
+{
+	Fvector const						from_squad = Fvector().sub(m_enemy->Position(),center(fighters)).normalize_safe();
+	CPHMovementControl					&movement = *m_enemy->character_physics_support()->movement();
+	return								((from_squad.dotproduct(m_enemy->Direction()) > 0.f) && (from_squad.dotproduct(movement.GetVelocity()) > s_enemy_run_speed));
+}
+
 float CAgentPlanManager::delay			(float time) const
 {
 	return								(time*(enemy_held_down() ? s_held_down_factor : 1.f)/quality());
@@ -436,6 +446,12 @@ void CAgentPlanManager::choose_plan		()
 		}
 	}
 
+	bool const							attacks = (m_plan == ePlanPress) || (m_plan == ePlanPincer) || (m_plan == ePlanAttack) || (m_plan == ePlanStrike);
+	if (attacks && (fighters.size() > 1) && enemy_runs(fighters))
+		for (const CMemberOrder *order : fighters)
+			if (order->object().memory().visual().visible_now(m_enemy) && object().member().cry_noninfo_phrase(&order->object(),eStalkerSoundAttackAlliesSingleEnemy))
+				break;
+
 	if (m_plan != previous) { // PROBE
 		static LPCSTR const names[] = {"none","press","pincer","search","attack","raid","strike","break away","fall back","rest"}; const CAI_Stalker &first = fighters.front()->object(); // PROBE
 		Msg("PROBE_PLAN squad %d.%d.%d (%s) %s -> %s : %d men of the quality %.2f against %d, enemy %d %.1f m off, lost %d losing %d",first.g_Team(),first.g_Squad(),first.g_Group(),*first.CharacterInfo().Community().id(),names[previous],names[m_plan],fighters.size(),quality(),object().enemy().enemies().size(),m_enemy->ID(),center(fighters).distance_to(enemy_position()),enemy_lost(),losing(fighters)); // PROBE
@@ -545,15 +561,13 @@ void CAgentPlanManager::update_detour	(const MEMBER_STORAGE &fighters)
 		return;
 
 	set_plan							(raid ? ePlanStrike : ePlanAttack,fighters);
-	if ((fighters.size() < 2) || !object().member().can_cry_info_phrase())
+	if (fighters.size() < 2)
 		return;
 
 	// the one who has stolen up keeps silent
 	for (const CMemberOrder *order : fighters)
-		if (!order->detour()) {
-			order->object().sound().play	(eStalkerSoundAttackAlliesSingleEnemy);
+		if (!order->detour() && object().member().cry_info_phrase(&order->object(),eStalkerSoundAttackAlliesSingleEnemy))
 			return;
-		}
 }
 
 // one after another, the last of them first, and only when somebody is there to cover him

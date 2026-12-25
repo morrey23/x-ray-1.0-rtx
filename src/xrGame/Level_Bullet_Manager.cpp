@@ -905,6 +905,7 @@ float SqrDistancePointToSegment(const Fvector& pt, const Fvector& orig, const Fv
 void CBulletManager::NotifyStalkers	(SBullet* bullet, const Fvector& start, const Fvector& finish)
 {
 	static float const max_distance	= 2.f;		// the farther, the less a man feels it
+	static float const max_friend_distance = .6f;	// he knows that a friend does not aim at him
 
 	if (bullet->hit_type != ALife::eHitTypeFireWound)
 		return;
@@ -918,14 +919,18 @@ void CBulletManager::NotifyStalkers	(SBullet* bullet, const Fvector& start, cons
 	Level().ObjectSpace.GetNearest	(m_nearest, Fvector().lerp(start, finish, .5f), .5f*length + max_distance, 0);
 	for (CObject* object : m_nearest) {
 		CAI_Stalker* const stalker	= smart_cast<CAI_Stalker*>(object);
-		if (!stalker || !stalker->g_Alive() || !stalker->is_relation_enemy(initiator))
+		if (!stalker || !stalker->g_Alive() || (stalker == initiator))
 			continue;
 
 		Fvector						center;
 		stalker->Center				(center);
 		float const distance		= _sqrt(SqrDistancePointToSegment(center, start, way));
-		if (distance < max_distance)
-			stalker->on_bullet_near	(bullet->hit_param.power*(1.f - distance/max_distance));
+		if (stalker->is_relation_enemy(initiator)) {
+			if (distance < max_distance)
+				stalker->on_bullet_near	(bullet->hit_param.power*(1.f - distance/max_distance));
+		}
+		else if (initiator->human_being() && (distance < max_friend_distance))
+			stalker->on_friend_bullet_near	();
 	}
 }
 

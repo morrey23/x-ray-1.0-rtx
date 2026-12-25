@@ -336,8 +336,8 @@ void CAI_Stalker::Hit(SHit* pHDS)
 		if (entity_alive && !wounded()) {
 			if (is_relation_enemy(entity_alive))
 				sound().play(eStalkerSoundInjuring);
-			//			else
-			//				sound().play		(eStalkerSoundInjuringByFriend);
+			else if (entity_alive->human_being() && (entity_alive != this) && (HDS.hit_type == ALife::eHitTypeFireWound))
+				sound().play(eStalkerSoundInjuringByFriend);
 		}
 
 		int							weapon_type = -1;
@@ -1635,9 +1635,14 @@ void CAI_Stalker::notify_on_wounded_or_killed(CObject *object)
 	if (stalker && stalker->g_Alive())
 		stalker->on_enemy_wounded_or_killed(this);
 
+	// his comrades react whoever has done it, the actor too
+	notify_comrades();
+}
+
+void CAI_Stalker::notify_comrades()
+{
 	typedef CAgentCorpseManager::MEMBER_CORPSES	MEMBER_CORPSES;
 
-	// his comrades react whoever has done it, the actor too
 	const MEMBER_CORPSES				&corpses = agent_manager().corpse().corpses();
 	if (std::find(corpses.begin(), corpses.end(), this) != corpses.end())
 		return;
@@ -2093,7 +2098,7 @@ void CAI_Stalker::on_critical_wound_initiator(const CAI_Stalker *critically_woun
 	if (!can_cry_enemy_is_wounded())
 		return;
 
-	sound().play(eStalkerSoundEnemyCriticallyWounded);
+	agent_manager().member().cry_noninfo_phrase(this, eStalkerSoundEnemyCriticallyWounded);
 }
 
 void CAI_Stalker::on_enemy_wounded_or_killed(const CAI_Stalker *wounded_or_killed)
@@ -2104,7 +2109,20 @@ void CAI_Stalker::on_enemy_wounded_or_killed(const CAI_Stalker *wounded_or_kille
 	if (!can_cry_enemy_is_wounded())
 		return;
 
-	sound().play(eStalkerSoundEnemyKilledOrWounded);
+	agent_manager().member().cry_info_phrase(this, eStalkerSoundEnemyKilledOrWounded);
+}
+
+// under the eyes of the enemy he needs somebody who fires for him
+void CAI_Stalker::on_weapon_reload()
+{
+	const CEntityAlive					*enemy = memory().enemy().selected();
+	if (enemy && enemy->human_being() && (under_fire() || enemies_see_me()) && (agent_manager().member().combat_members().size() > 1))
+		agent_manager().member().cry_info_phrase(this, eStalkerSoundBackup);
+}
+
+void CAI_Stalker::on_friend_bullet_near()
+{
+	agent_manager().member().cry_noninfo_phrase(this, eStalkerSoundInjuringByFriend);
 }
 
 bool CAI_Stalker::can_kill_member()

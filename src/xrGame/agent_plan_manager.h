@@ -59,6 +59,7 @@ protected:
 			bool			can_change_enemy	() const;
 			Fvector			enemy_position		() const;
 			bool			enemy_lost			() const;
+			bool			enemy_runs			(const MEMBER_STORAGE &fighters) const;	// away from them, with his back to them
 			float			delay				(float time) const;	// of a squad of the quality 1, half of it is enough when the enemy is held down
 			bool			in_contact			(const MEMBER_STORAGE &fighters) const;
 			bool			losing				(const MEMBER_STORAGE &fighters) const;

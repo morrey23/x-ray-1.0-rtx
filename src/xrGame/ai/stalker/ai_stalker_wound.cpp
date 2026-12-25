@@ -87,6 +87,10 @@ void CAI_Stalker::update_wound_stage()
 	EWoundStage const		stage = calc_wound_stage();
 	if (stage != m_wound_stage) {
 		static LPCSTR const PROBE_names[] = { "none", "light", "heavy", "down" }; Msg("PROBE_WOUNDED %s: %s -> %s after %.0f s, health %.2f, bleeding %.2f, leg %d, rank %d", *cName(), PROBE_names[m_wound_stage], PROBE_names[stage], float(Device.dwTimeGlobal - m_wound_stage_time)/1000.f, GetfHealth(), conditions().BleedingSpeed(), leg_wounded(), Rank()); // PROBE
+		// the one who falls is reported by wounded()
+		if (m_wound_stage < stage && (stage == eWoundStageHeavy))
+			notify_comrades();
+
 		m_wound_stage		= stage;
 		m_wound_stage_time	= Device.dwTimeGlobal;
 		m_wound_stagger_time	= Device.dwTimeGlobal + m_wound_stagger_interval;

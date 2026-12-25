@@ -39,7 +39,7 @@ public:
 			void		look_around					(const Fvector &enemy_position);
 			EWay		go_from_enemy				(const Fvector &destination);
 			bool		detour						(const Fvector &enemy_position);
-			void		play_panic_sound			(u32 max_start_time = 0, u32 min_start_time = 0, u32 max_stop_time = 0, u32 min_stop_time = 0, u32 id = u32(-1));
-			void		play_attack_sound			(u32 max_start_time = 0, u32 min_start_time = 0, u32 max_stop_time = 0, u32 min_stop_time = 0, u32 id = u32(-1));
-			void		play_start_search_sound		(u32 max_start_time = 0, u32 min_start_time = 0, u32 max_stop_time = 0, u32 min_stop_time = 0, u32 id = u32(-1));
+			void		play_panic_sound			();
+			void		play_attack_sound			();
+			void		play_start_search_sound		();
 };
