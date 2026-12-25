@@ -2703,7 +2703,7 @@ bool CStalkerCombatActionSmartCover::can_fire_blindly	() const
 		return							(false);
 
 	Fvector const						&position = mem_object.m_object_params.m_position;
-	return								(!object().can_kill_member(position,s_blind_fire_friend_radius) && !object().can_kill_member_from(object().Position(),position));
+	return								(!object().can_kill_member(position,s_blind_fire_friend_radius) && !object().can_kill_member_from(object().Position(),position) && m_loophole.can_fire_blindly(position,&object()));
 }
 
 void CStalkerCombatActionSmartCover::setup_sight	()

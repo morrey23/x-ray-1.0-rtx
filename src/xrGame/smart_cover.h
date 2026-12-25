@@ -22,6 +22,7 @@ struct description {
 	float				m_leaned;	// and when he fires
 	float				m_step;		// so far to the right he goes himself to fire, 0 if the animations lean him out
 	Fvector				m_throw_point;	// his left hand when a grenade leaves it : to the right, over the floor, to the enemy
+	Fvector2			m_blind_point;	// the barrel when he fires blindly : to the right, over the floor
 	float				m_jump_height;	// of the thing that he can jump over right from the pose
 	float				m_entry;	// so far forward he goes while he lies down, 0 if he need not
 	bool				m_crouch;
@@ -71,6 +72,9 @@ struct loophole {
 
 	// is there nothing before the barrel when he leans out to fire at the position
 	bool				can_fire		(Fvector const& position, CObject* object) const;
+
+	// the same for the one who does not lean out and lifts only the weapon
+	bool				can_fire_blindly	(Fvector const& position, CObject* object) const;
 
 	// is the one who hides here seen from the position
 	bool				exposed			(Fvector const& position, CObject* object) const;

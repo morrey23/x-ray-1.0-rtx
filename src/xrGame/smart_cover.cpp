@@ -61,6 +61,7 @@ description::description(CInifile& config, LPCSTR id, u32 animation_slot) :
 	if (config.line_exist(id, "closed"))
 		read_heights	(config, id, "closed", m_closed);
 	read_heights		(config, id, "open", m_open);
+	m_blind_point		= READ_IF_EXISTS(&config, r_fvector2, id, "no_look_point", Fvector2().set(m_leaned, m_open.front()));
 
 	for (LPCSTR action : { "in", "out", "idle", "look", "look_in", "look_idle", "look_out", "attack_in", "attack_idle", "attack_shoot", "attack_out", "reload", "grenade_0", "grenade_1", "grenade_2", "no_look_in", "no_look_idle", "no_look_shoot", "no_look_out", "jump" }) {
 		string128		name;
@@ -349,6 +350,11 @@ bool loophole::can_fire(Fvector const& position, CObject* object) const
 {
 	solid_picker		picker(object);
 	return				::can_fire(picker, *this, position);
+}
+
+bool loophole::can_fire_blindly(Fvector const& position, CObject* object) const
+{
+	return				solid_picker(object).free(point(m_description->m_blind_point.x, m_description->m_blind_point.y), above(position, s_chest_height), s_enemy_wall_distance);
 }
 
 bool loophole::exposed(Fvector const& position, CObject* object) const

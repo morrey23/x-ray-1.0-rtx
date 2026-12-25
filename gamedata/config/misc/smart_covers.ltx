@@ -17,6 +17,7 @@
 ;	hidden		: where the head is while he hides
 ;	leaned		: where the head is when he fires
 ;	throw_point	: the left hand at the end of grenade_1 : to the right, over the floor, to the enemy from his middle
+;	no_look_point	: the barrel when he fires blindly : to the right, over the floor; it is where he leans out if there is no such line
 ;	jump_height	: of the thing that fits under him when he jumps, it may be 25 cm higher or lower
 ;	step		: he goes so far aside himself and comes back, attack_in and attack_out are played on the spot; without it the animations lean him out
 ;	entry		: he goes so far forward while he lies down, in is the animation of it and out is that of getting up
@@ -41,6 +42,8 @@ norm_cover_8_right
 norm_cover_9_left
 norm_cover_9_right
 loophole_9
+loophole_10
+loophole_11
 
 ; The left hand is 32 cm from the right one in the poses of the slot 2 and 24 cm in those of the slot 8. The guard of AKS-74U and MP5 is long enough,
 ; the hand is 5-7 cm before that of Groza.
@@ -291,6 +294,40 @@ animation_slot				= 9
 idle						= norm_torso_9_idle_0
 attack_idle					= norm_torso_9_aim_0
 attack_shoot				= norm_torso_9_attack_0
+
+; He sits on the floor with his back to a wall that hides nobody who crouches, his head is 0.87 m high.
+; Over the top he can fire only blindly, so these are for a corner : he lies down aside past it, or leans out on his elbow. A machine gun stands on the floor in the first one.
+
+[loophole_10]
+animation_slot				= 2, 8
+idle						= loophole_8_idle_0
+look_in						= loophole_8_look_in_0
+look_idle					= loophole_8_look_idle_0
+look_out					= loophole_8_look_out_0
+reload						= loophole_8_reload_0
+grenade_0					= loophole_8_grenade_0
+grenade_1					= loophole_8_grenade_1
+grenade_2					= loophole_8_grenade_2
+no_look_in					= loophole_8_attack_in_0
+no_look_idle				= loophole_8_attack_idle_0
+no_look_shoot				= loophole_8_attack_shoot_0
+no_look_out					= loophole_8_attack_out_0
+no_look_point				= 0.11, 1.02
+jump						= loophole_8_jump_0
+jump_height					= 0.6
+throw_point					= -0.09, 1.12, -0.19
+crouch						= on
+facing						= off
+distance					= 0.35
+closed						= 0.3, 0.5, 0.72
+open						= 0.2, 0.35
+hidden						= -0.15
+leaned						= -0.78
+
+[loophole_11]:loophole_10
+heavy						= off
+open						= 0.5, 0.65
+leaned						= 0.7
 
 ; lies with his face to the enemy, the muzzle is 25 cm above the floor
 [loophole_9]
