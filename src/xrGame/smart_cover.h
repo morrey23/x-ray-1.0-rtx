@@ -52,6 +52,9 @@ struct loophole {
 	Fvector				point		(float offset, float height) const;
 	bool				in_fov		(Fvector const& position) const;
 
+	// is there nothing before the barrel when he leans out to fire at the position
+	bool				can_fire		(Fvector const& position, CObject* object) const;
+
 	// is the one who hides here seen from the position
 	bool				exposed			(Fvector const& position, CObject* object) const;
 	u32					exposed_count	(xr_vector<Fvector> const& enemy_positions, CObject* object) const;

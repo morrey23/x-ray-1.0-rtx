@@ -17,6 +17,7 @@ static const float	s_side_step			= .2f;
 static const int	s_side_step_count	= 5;		// in both directions
 static const float	s_floor_difference	= .4f;
 static const float	s_fov_cos			= .8f;		// how far the barrel can be turned from the straight direction
+static const float	s_enemy_wall_distance	= 3.f;		// the enemy may hide too, his wall is not in the way
 static const float	s_eyes_height		= 1.6f;
 static const float	s_chest_height		= 1.2f;
 static const Fvector	s_down			= Fvector().set(0.f, -1.f, 0.f);
@@ -178,6 +179,13 @@ bool loophole::in_fov(Fvector const& position) const
 	return				direction.dotproduct(m_direction) > s_fov_cos*direction.magnitude();
 }
 
+static bool can_fire(solid_picker& picker, loophole const& place, Fvector const& position)
+{
+	description const&	pose		= *place.m_description;
+	Fvector const		chest		= above(position, s_chest_height);
+	return				std::all_of(pose.m_open.begin(), pose.m_open.end(), [&](float height) { return picker.free(place.point(pose.m_leaned, height), chest, s_enemy_wall_distance); });
+}
+
 static bool exposed(solid_picker& picker, loophole const& place, Fvector const& position)
 {
 	description const&	pose		= *place.m_description;
@@ -187,6 +195,12 @@ static bool exposed(solid_picker& picker, loophole const& place, Fvector const& 
 static u32 exposed_count(solid_picker& picker, loophole const& place, xr_vector<Fvector> const& enemy_positions)
 {
 	return				u32(std::count_if(enemy_positions.begin(), enemy_positions.end(), [&](Fvector const& position) { return exposed(picker, place, position); }));
+}
+
+bool loophole::can_fire(Fvector const& position, CObject* object) const
+{
+	solid_picker		picker(object);
+	return				::can_fire(picker, *this, position);
 }
 
 bool loophole::exposed(Fvector const& position, CObject* object) const
@@ -230,11 +244,7 @@ static bool fits(solid_picker& picker, loophole const& place, Fvector const& ene
 			return		false;
 	}
 
-	for (float height : pose.m_open)
-		if (!picker.free(place.point(pose.m_leaned, height), chest, .7f))
-			return		false;
-
-	return				!exposed(picker, place, enemy_position);
+	return				can_fire(picker, place, enemy_position) && !exposed(picker, place, enemy_position);
 }
 
 // the wall that the ray meets : two rays beside it tell how the wall is turned and that it does not lean back

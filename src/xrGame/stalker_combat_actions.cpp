@@ -1525,6 +1525,7 @@ static const float	s_hide_after_member_death_time		= 4000.f;	// the same
 static const u32	s_enemy_lost_time					= 1000;		// nobody has seen him for so long
 static const u32	s_enter_time						= 2500;
 static const float	s_enter_speed						= 1.5f;
+static const u32	s_seen_time							= 700;		// he has not hidden at once
 static const u32	s_stand_up_time						= 500;		// without attack_in, attack_idle is mixed in that long
 static const float	s_detour_probability				= .35f;		// of the most experienced, every time when he could lean out
 
@@ -1583,6 +1584,15 @@ void CStalkerCombatActionSmartCover::execute		()
 		m_loophole						= *loophole;
 		object().movement().set_body_state	(m_loophole.m_description->m_crouch ? eBodyStateCrouch : eBodyStateStand);
 		set_state						(eStateEnter);
+	}
+
+	// a wall that does not hide him is no cover, he must not stay with his back to the enemy;
+	// and it is no use to lean out when the enemy has moved behind the edge of the same wall
+	bool const							seen = ((m_state == eStateEnter) || (m_state == eStateIdle)) && (Device.dwTimeGlobal > m_state_start_time + s_seen_time) && enemy_see_me();
+	if (seen || ((m_state == eStateIdle) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object()))) {
+		object().best_cover_invalidate	();
+		m_storage->set_property			(eWorldPropertyInCover,		false);
+		return;
 	}
 
 	if (m_state == eStateEnter)
@@ -1686,6 +1696,7 @@ void CStalkerCombatActionSmartCover::play_hide_sound	()
 
 void CStalkerCombatActionSmartCover::set_state		(EState state)
 {
+	bool const							entered = (m_state == eStateEnter);
 	m_state								= state;
 	m_state_start_time					= Device.dwTimeGlobal;
 	m_state_end_time					= Device.dwTimeGlobal;
@@ -1699,7 +1710,8 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 
 	switch (state) {
 		case eStateIdle : {
-			m_state_end_time			+= iFloor(object().rank_delay()*::Random.randF(1500.f,4000.f));
+			// he has just come, the enemy is still there
+			m_state_end_time			+= iFloor(object().rank_delay()*(entered ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
 			break;
 		}
 		case eStateFire : {
