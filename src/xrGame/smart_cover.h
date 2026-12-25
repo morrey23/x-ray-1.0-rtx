@@ -136,6 +136,9 @@ bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, fl
 // is there room for a roll from the start to the finish
 bool					find_roll		(Fvector const& start, Fvector const& finish, float speed, CObject* object, hurdle& result);
 
+// is there room before him for the one who falls on his face
+bool					can_fall		(Fvector const& position, Fvector const& direction, CObject* object);
+
 // the covers behind crates, barrels and other things that the level knows nothing about
 void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);
 

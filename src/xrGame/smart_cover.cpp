@@ -492,6 +492,14 @@ static bool fits_lying(solid_picker& picker, loophole const& place, Fvector cons
 	return				can_fire(picker, place, enemy_position);
 }
 
+bool smart_cover::can_fall(Fvector const& position, Fvector const& direction, CObject* object)
+{
+	static const float	s_max_difference = .15f, s_body_height = .3f, s_length = 1.6f;
+
+	solid_picker		picker(object);
+	return				even_floor(picker, position, direction, s_length, s_max_difference) && (picker.pick(above(position, s_body_height), direction, s_length) >= s_length);
+}
+
 loophole smart_cover::lying_loophole(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CWeapon const* weapon, CObject* object)
 {
 	static const float	s_min_enemy_distance = 25.f;

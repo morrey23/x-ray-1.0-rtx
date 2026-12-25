@@ -15,7 +15,6 @@
 #include "stalker_danger_property_evaluators.h"
 #include "stalker_property_evaluators.h"
 #include "stalker_combat_actions.h"
-#include "stalker_animation_manager.h"
  
 using namespace StalkerDecisionSpace;
 
@@ -39,14 +38,12 @@ void CStalkerDangerGrenadePlanner::initialize				()
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyCoverReached,false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyLookedAround,false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver,false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToLieDown,false);
 }
 
 void CStalkerDangerGrenadePlanner::update					()
 {
-	// nobody changes his mind in the air
-	if (CScriptActionPlanner::m_storage.property(eWorldPropertyStartedToJumpOver) && object().animation().global_selector())
-		current_action().execute	();
-	else
+	if (!CStalkerCombatActionGlobalAnimation::update_started(*this))
 		inherited::update			();
 }
 

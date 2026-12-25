@@ -9,6 +9,7 @@
 #pragma once
 
 #include "stalker_combat_action_base.h"
+#include "action_planner_action_script.h"
 #include "random32.h"
 #include "smart_cover.h"
 
@@ -214,30 +215,6 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
-// CStalkerActionHideFromGrenade
-//////////////////////////////////////////////////////////////////////////
-
-class CStalkerActionHideFromGrenade : public CStalkerActionCombatBase {
-protected:
-	typedef CStalkerActionCombatBase inherited;
-
-private:
-	Fvector				m_grenade_position;	// that he has chosen his place for
-	u32					m_confusion_end_time;
-
-public:
-						CStalkerActionHideFromGrenade(CAI_Stalker *object, LPCSTR action_name = "");
-	virtual void		initialize					();
-	virtual void		execute						();
-	virtual void		finalize					();
-
-private:
-			void		hesitate					();
-			void		hide						();
-			void		forget_grenade				();
-};
-
-//////////////////////////////////////////////////////////////////////////
 // CStalkerActionSuddenAttack
 //////////////////////////////////////////////////////////////////////////
 
@@ -353,6 +330,10 @@ protected:
 
 public:
 						CStalkerCombatActionGlobalAnimation	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		get_up							();		// for those who lie
+
+	// Nobody changes his mind in the air, and the one who lies gets up first, whatever he wants to do. False : the planner goes on as usual
+	static	bool		update_started					(CActionPlannerActionScript<CAI_Stalker> &planner);
 
 protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller) = 0;
@@ -361,6 +342,49 @@ protected:
 protected:
 			void		bind_global_selector			();
 			void		unbind_global_selector			();
+			void		tune_blends						(const CBlend &blend, float start_time, float finish_time, float accrue, float speed);
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerActionHideFromGrenade
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerActionHideFromGrenade : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	enum EState {
+		eStateRun,				// or sits behind a cover
+		eStateFall,				// on his face, and lies so
+		eStateGetUp,
+	};
+
+private:
+	EState				m_state;
+	Fvector				m_grenade_position;	// that he has chosen his place for
+	u32					m_confusion_end_time;
+	Fvector				m_fall_start;
+	Fvector				m_fall_direction;
+	u32					m_lie_end_time;
+
+public:
+						CStalkerActionHideFromGrenade	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+	virtual void		get_up							();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		hesitate						();
+			void		hide							();
+			void		forget_grenade					();
+			bool		fall							();
+			void		update_animation				(CBlend *blend);
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -539,7 +563,7 @@ public:
 			bool		can_throw_grenade				() const;	// and does not leave the pose
 			bool		can_give_sign					() const;
 			Fvector		throw_position					() const;
-			void		get_up							();
+	virtual void		get_up							();
 
 protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller);

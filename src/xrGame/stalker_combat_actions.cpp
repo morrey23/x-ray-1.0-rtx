@@ -1165,7 +1165,9 @@ static u32 &PROBE_escape_time(u16 id) { static xr_map<u16,u32> times; return tim
 
 CStalkerActionHideFromGrenade::CStalkerActionHideFromGrenade	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited				(object, action_name),
-	m_confusion_end_time	(0)
+	m_state					(eStateRun),
+	m_confusion_end_time	(0),
+	m_lie_end_time			(0)
 {
 }
 
@@ -1184,6 +1186,7 @@ void CStalkerActionHideFromGrenade::initialize				()
 	object().movement().set_body_state			(eBodyStateStand);
 	object().movement().set_movement_type		(eMovementTypeRun);
 	m_grenade_position.set						(flt_max,flt_max,flt_max);
+	m_state										= eStateRun;
 
 	if (Device.dwTimeGlobal > m_confusion_end_time + confusion_interval) {
 		m_confusion_end_time			= Device.dwTimeGlobal + iFloor(1000.f*object().rank_confusion());
@@ -1202,8 +1205,14 @@ void CStalkerActionHideFromGrenade::initialize				()
 void CStalkerActionHideFromGrenade::execute					()
 {
 	static const float					same_distance = 1.5f;	// it has rolled a little
+	static const float					fall_time = .7f;
 
 	inherited::execute		();
+
+	if ((m_state == eStateGetUp) && !m_storage->property(eWorldPropertyStartedToLieDown)) {
+		unbind_global_selector			();
+		m_state							= eStateRun;
+	}
 
 	if (!object().grenade())
 		return;
@@ -1212,6 +1221,9 @@ void CStalkerActionHideFromGrenade::execute					()
 		forget_grenade					();
 		return;
 	}
+
+	if (m_state != eStateRun)
+		return;
 
 	if (Device.dwTimeGlobal < m_confusion_end_time) {
 		if (object().hears_grenade_alarm())
@@ -1248,15 +1260,24 @@ void CStalkerActionHideFromGrenade::execute					()
 		object().movement().set_desired_position	(&place.position());
 	}
 
-	if (!object().movement().path_completed())
-		sprint							();
-	else
+	if (object().movement().path_completed()) {
 		hide							();
+		return;
+	}
+
+	// he does not come there any more
+	float const							time = object().grenade_time();
+	bool const							late = (time < fall_time) && (!cover || (object().movement().detail().distance_to_target() > time*object().movement().sprint_speed()));
+	if (!late || !fall())
+		sprint							();
 }
 
 void CStalkerActionHideFromGrenade::finalize				()
 {
 	inherited::finalize		();
+
+	unbind_global_selector				();
+	m_storage->set_property				(eWorldPropertyStartedToLieDown,false);
 
 	// the cover that he has left is near the grenade, he takes one where he is
 	if (object().g_Alive())
@@ -1294,6 +1315,85 @@ void CStalkerActionHideFromGrenade::hide					()
 	object().sight().setup						(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,-head_angle),true));
 	object().sight().turning_in_place			(true);
 	object().CObjectHandler::set_goal			(eObjectActionIdle,object().best_weapon());
+}
+
+// The end of the motion of the one who is hit in the belly : he bends and falls on his face, there is no other fall on the face that is so fast
+static LPCSTR const	s_drop_motion				= "idle_to_wounded_3";
+static LPCSTR const	s_get_up_motion				= "loophole_9_jump_1";
+static const float	s_drop_start_time			= .55f;
+static const float	s_drop_finish_time			= 1.17f;	// he lies
+static const float	s_drop_end_time				= 1.85f;	// and does not move any more, at its very end the motion would begin again
+static const float	s_drop_speed				= 1.4f;		// of the motion, till he lies
+static const float	s_drop_accrue				= 8.f;
+static const float	s_drop_distance				= 1.f;		// he has run
+static const float	s_get_up_speed				= 1.3f;
+
+bool CStalkerActionHideFromGrenade::fall					()
+{
+	IKinematicsAnimated					&animated = *smart_cast<IKinematicsAnimated*>(object().Visual());
+	Fvector const						direction = Fvector().setHP(-object().movement().m_body.current.yaw,0.f);
+	if (!animated.ID_Cycle_Safe(s_drop_motion) || !animated.ID_Cycle_Safe(s_get_up_motion) || !smart_cover::can_fall(object().Position(),direction,&object()))
+		return							(false);
+
+	Msg									("PROBE_ESCAPE %d rank %d falls on his face, grenade at %.1f m, thinks that %.1f s are left",object().ID(),object().Rank(),object().grenade()->Position().distance_to(object().Position()),object().grenade_time()); // PROBE
+	m_state								= eStateFall;
+	m_storage->set_property				(eWorldPropertyStartedToLieDown,true);
+	m_fall_start						= object().Position();
+	m_fall_direction					= direction;
+	m_lie_end_time						= Device.dwTimeGlobal + ::Random.randI(1500,2500);
+
+	object().movement().set_nearest_accessible_position	();
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().movement().set_body_state			(eBodyStateCrouch);
+	object().sight().setup						(CSightAction(SightManager::eSightTypeDirection,direction,true));
+
+	object().animation().remove_bone_callbacks	();
+	bind_global_selector				();
+	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerActionHideFromGrenade::update_animation));
+	return								(true);
+}
+
+void CStalkerActionHideFromGrenade::get_up					()
+{
+	if ((m_state == eStateFall) && (Device.dwTimeGlobal > m_lie_end_time))
+		m_state							= eStateGetUp;
+}
+
+MotionID CStalkerActionHideFromGrenade::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+	return								(smart_cast<IKinematicsAnimated*>(object().Visual())->ID_Cycle_Safe(m_state == eStateGetUp ? s_get_up_motion : s_drop_motion));
+}
+
+void CStalkerActionHideFromGrenade::on_animation_end		()
+{
+	if (m_state == eStateGetUp)
+		m_storage->set_property			(eWorldPropertyStartedToLieDown,false);
+}
+
+void CStalkerActionHideFromGrenade::update_animation		(CBlend *blend)
+{
+	if (!blend)
+		return;
+
+	if (m_state == eStateGetUp) {
+		tune_blends						(*blend,0.f,flt_max,blend->blendAccrue,s_get_up_speed);
+		return;
+	}
+
+	tune_blends							(*blend,s_drop_start_time,s_drop_end_time,s_drop_accrue,blend->timeCurrent < s_drop_finish_time ? s_drop_speed : 1.f);
+
+	// a body that has come to rest does not carry him
+	float const							left = 1.f - clampr((blend->timeCurrent - s_drop_start_time)/(s_drop_finish_time - s_drop_start_time),0.f,1.f);
+	if (fis_zero(left))
+		return;
+
+	CPHMovementControl					&movement = *object().character_physics_support()->movement();
+	Fvector								place = Fvector().mad(m_fall_start,m_fall_direction,s_drop_distance*(1.f - _sqr(left)));
+	place.y								= object().Position().y;
+	movement.EnableCharacter			();
+	movement.SetPosition				(place);
 }
 
 // he fights on as if it were not there, only the places near it are dangerous
@@ -1814,6 +1914,56 @@ void CStalkerCombatActionGlobalAnimation::on_animation_end	()
 {
 }
 
+void CStalkerCombatActionGlobalAnimation::get_up		()
+{
+}
+
+bool CStalkerCombatActionGlobalAnimation::update_started	(CActionPlannerActionScript<CAI_Stalker> &planner)
+{
+	CPropertyStorage const				&storage = planner.CScriptActionPlanner::m_storage;
+	if (storage.property(eWorldPropertyStartedToJumpOver) && planner.object().animation().global_selector()) {
+		planner.current_action().execute	();
+		return							(true);
+	}
+
+	if (!storage.property(eWorldPropertyStartedToLieDown) || !planner.initialized())
+		return							(false);
+
+	planner.solve						();
+	if (planner.solution().front() != planner.current_action_id())
+		smart_cast<CStalkerCombatActionGlobalAnimation*>(&planner.current_action())->get_up	();
+	planner.current_action().execute	();
+	return								(true);
+}
+
+// every part of the body has a blend of its own
+void CStalkerCombatActionGlobalAnimation::tune_blends	(const CBlend &blend, float start_time, float finish_time, float accrue, float speed)
+{
+	struct tune : public IterateBlendsCallback {
+		MotionID						m_motion;
+		float							m_start_time;
+		float							m_finish_time;
+		float							m_accrue;
+		float							m_speed;
+
+		virtual void operator()			(CBlend &blend)
+		{
+			if (blend.motionID != m_motion)
+				return;
+
+			clamp						(blend.timeCurrent,m_start_time,m_finish_time);
+			blend.blendAccrue			= m_accrue;
+			blend.speed					= m_speed;
+		}
+	}									tune;
+	tune.m_motion						= blend.motionID;
+	tune.m_start_time					= start_time;
+	tune.m_finish_time					= finish_time;
+	tune.m_accrue						= accrue;
+	tune.m_speed						= speed;
+	smart_cast<IKinematicsAnimated*>(object().Visual())->LL_IterateBlends(tune);
+}
+
 void CStalkerCombatActionGlobalAnimation::bind_global_selector	()
 {
 	CStalkerAnimationManager			&animation = object().animation();
@@ -1984,28 +2134,7 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 	if (!blend)
 		return;
 
-	// every part of the body has a blend of its own
-	struct cut_time : public IterateBlendsCallback {
-		MotionID						m_motion;
-		float							m_start_time;
-		float							m_finish_time;
-		float							m_speed;
-
-		virtual void operator()			(CBlend &blend)
-		{
-			if (blend.motionID != m_motion)
-				return;
-
-			clamp						(blend.timeCurrent,m_start_time,m_finish_time);
-			blend.blendAccrue			= s_jump_blend_accrue;
-			blend.speed					= m_speed;
-		}
-	}									cut_time;
-	cut_time.m_motion					= blend->motionID;
-	cut_time.m_start_time				= m_hurdle.m_start_time;
-	cut_time.m_finish_time				= m_hurdle.m_finish_time;
-	cut_time.m_speed					= m_hurdle.m_animation_speed;
-	smart_cast<IKinematicsAnimated*>(object().Visual())->LL_IterateBlends(cut_time);
+	tune_blends							(*blend,m_hurdle.m_start_time,m_hurdle.m_finish_time,s_jump_blend_accrue,m_hurdle.m_animation_speed);
 
 	// the frame ends with this position, whatever the movement manager has put there
 	object().NET_Last.p_pos				= m_hurdle.position(blend->timeCurrent);
