@@ -1,7 +1,7 @@
 // DX12: what is really there of the light of the lamps: this frame joins the last ones, as far as they saw the same place.
 #include "r5\bounce.h"
 
-static const float	FRAMES	= 16;	// of memory
+static const float	FRAMES	= 15;	// of memory
 
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
@@ -30,14 +30,15 @@ void main(uint3 id : SV_DispatchThreadID)
 				++count;
 			}
 		mean	/= count;
-		const float3 spread	= sqrt(max(squares / count - mean * mean, 0)) + 0.02;
+		// where all of them say the same, it may still be chance: a light that one ray in fifty finds is nowhere in most of the frames
+		const float3 spread	= sqrt(max(squares / count - mean * mean, 0) + 1 / count) + 0.02;
 
 		int2 pixel;
 		if (was_seen(id.xy, p, size, pixel))
 		{
 			// somebody has moved, or the lamp: the neighbours know better than the past
 			const float4 before	= lamp_history[pixel];
-			frames	= min(before.a + 1, FRAMES);
+			frames	= min(uint(before.a) % 16 + 1, FRAMES);
 			result	= lerp(clamp(before.rgb, mean - spread, mean + spread), result, 1 / frames);
 		}
 		else
@@ -46,5 +47,5 @@ void main(uint3 id : SV_DispatchThreadID)
 			frames	= 4;	// so many rays it got: lamp_rays
 		}
 	}
-	lamp_history_out[id.xy]	= float4(result, frames);
+	lamp_history_out[id.xy]	= float4(result, frames + 16 * lamp_share[id.xy].a);
 }

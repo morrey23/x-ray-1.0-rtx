@@ -1,9 +1,11 @@
 // What the passes of CRayTracer share: the bindings, the way back from the depth to the world, and the ray itself.
+#include "r5\noise.h"
+
 #define ROOT "RootConstants(num32BitConstants=36, b0), SRV(t0), SRV(t4), SRV(t5), " \
 	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=3)), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"CBV(b1), SRV(t6), " \
-	"DescriptorTable(SRV(t7, numDescriptors=29, flags=DATA_VOLATILE), UAV(u4, numDescriptors=23)), " \
+	"DescriptorTable(SRV(t7, numDescriptors=29, flags=DATA_VOLATILE), UAV(u4, numDescriptors=22)), " \
 	"DescriptorTable(SRV(t0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"DescriptorTable(SRV(t0, space=3, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"SRV(t0, space=4), SRV(t1, space=4), " \
@@ -46,8 +48,10 @@ struct surface
 };
 static const uint	MODEL	= 0x800000;	// InstanceID of the first model: models in bounce.h tell what they are made of
 static const uint	GRASS	= 0x80;		// InstanceMask of the grass
-static const uint	REST	= 0x7f;		// and of all the others
-static const uint	LEVEL	= 0x3f;		// of what stands still
+static const uint	SHINING	= 0x20;		// of what shines by itself and casts no shadow: it is seen in a mirror
+static const uint	PLAYER	= 0x10;		// of the player, while he looks out of his own eyes: only his shadow is seen
+static const uint	REST	= 0x4f;		// and of all the others
+static const uint	LEVEL	= 0x0f;		// of what stands still
 struct face		// a triangle of a model: CRayTracer::SFace
 {
 	uint	uv[3];
@@ -112,12 +116,6 @@ float3 get_normal(float3 p, int2 pixel, float2 size)
 float3 get_origin(float3 p, float3 normal)
 {
 	return p + normal * (0.01 + length(eye - p) * 0.0005);
-}
-
-// Interleaved gradient noise: neighbouring pixels get values far from each other, a small filter averages them well.
-float get_noise(float2 pixel)
-{
-	return frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715))));
 }
 
 // Looks around the pixel. True if not all there is in the same light; then half of the penumbra is there about so wide.
@@ -189,11 +187,13 @@ float2 get_uv(surface s, uint triangle_index, float2 place)
 	return get_uv(first, s.uv_scale) * (1 - place.x - place.y) + get_uv(first + 1, s.uv_scale) * place.x + get_uv(first + 2, s.uv_scale) * place.y;
 }
 
-// The shadow map cuts the leaves out by the same rule: def_aref in common_defines.h.
-bool is_hole(uint mesh, uint triangle_index, float2 place)
+// The shadow map cuts the leaves out by the same rule: def_aref in common_defines.h. In the picture the leaves tremble, for the rays the
+// tree only leans: what a ray meets right at its start is the leaf that it comes from.
+static const float	TREMBLE		= 0.05;
+bool is_hole(uint mesh, uint triangle_index, float2 place, float along)
 {
 	const surface s	= surfaces[mesh];
-	return alphas[NonUniformResourceIndex(s.texture)].SampleLevel(linear_wrap, get_uv(s, triangle_index, place), 0) < 200.0 / 255.0;
+	return along < TREMBLE || alphas[NonUniformResourceIndex(s.texture)].SampleLevel(linear_wrap, get_uv(s, triangle_index, place), 0) < 200.0 / 255.0;
 }
 
 RayDesc get_ray(float3 origin, float3 direction, float length)
@@ -212,7 +212,7 @@ bool is_hidden(float3 origin, float3 direction, float length, uint what = REST)
 	RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> query;
 	query.TraceRayInline(scene, RAY_FLAG_NONE, what, get_ray(origin, direction, length));
 	while (query.Proceed())
-		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
+		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics(), query.CandidateTriangleRayT()))
 			query.CommitNonOpaqueTriangleHit();
 	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
 }
@@ -232,7 +232,7 @@ float trace(float3 origin, float3 direction, float length, uint what = REST)
 	RayQuery<RAY_FLAG_NONE> query;
 	query.TraceRayInline(scene, RAY_FLAG_NONE, what, get_ray(origin, direction, length));
 	while (query.Proceed())
-		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
+		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics(), query.CandidateTriangleRayT()))
 			query.CommitNonOpaqueTriangleHit();
 	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? query.CommittedRayT() : 0;
 }

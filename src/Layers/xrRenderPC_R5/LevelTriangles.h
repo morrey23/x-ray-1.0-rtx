@@ -6,16 +6,22 @@ struct FSlideWindowItem;
 // Where a visual of the level has its triangles in the big buffers of level.geom.
 struct SLevelTriangles
 {
-	// False if it has none of its own there.
-	bool					Find				(const dxRender_Visual* visual);
+    // False if it has none of its own there.
+    bool Find(const dxRender_Visual* visual);
 
-	u32						vb;				// numbers of the buffers, as level.geom has them
-	u32						ib;
-	u32						first_vertex;
-	u32						vertex_count;
-	u32						first;			// index, of the finest level of detail
-	u32						count;
-	const FSlideWindowItem*	details;		// all of them, NULL if there is only one
-	const D3DVERTEXELEMENT9*	format;
-	u32						stride;
+    u32 vb; // numbers of the buffers, as level.geom has them
+    u32 ib;
+    u32 first_vertex;
+    u32 vertex_count;
+    u32 first; // index, of the finest level of detail
+    u32 count;
+    const FSlideWindowItem* details; // all of them, nullptr if there is only one
+    const D3DVERTEXELEMENT9* format;
+    u32 stride;
 };
+
+// Out of the four bytes that the vertices keep it in.
+inline Fvector GetNormal(u32 color)
+{
+    return { color_get_R(color) / 127.5f - 1.f, color_get_G(color) / 127.5f - 1.f, color_get_B(color) / 127.5f - 1.f };
+}

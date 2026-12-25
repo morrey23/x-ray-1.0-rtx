@@ -6,6 +6,9 @@
 
 class  ENGINE_API CAviPlayerCustom;
 class  CTheoraSurface;
+#ifdef USE_DXR
+class  CFilm;
+#endif
 
 class  ECORE_API CTexture : public xr_resource_named
 {
@@ -40,6 +43,8 @@ public:
 	void								surface_set		(ID3DBaseTexture* )	{}
 	ID3DBaseTexture*					surface_get 	()					{ return NULL; }
 	ID3DShaderResourceView*				get_SRView		()					{ return NULL; }
+
+	CFilm*								GetFilm			()					{ if (!flags.bLoaded) Load(); return pFilm; }	// NULL if nothing plays in it
 #endif
 
 	void								Preload			();
@@ -101,6 +106,7 @@ private:
 
 #ifdef USE_DXR
 	shared_str							m_file;				// that tells the size, of a row of pictures the first one
+	CFilm*								pFilm;				// the picture of the two players, or of such a row
 #else
 	ID3DBaseTexture*					pSurface;
 	// Sequence data

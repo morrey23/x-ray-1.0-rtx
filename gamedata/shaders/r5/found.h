@@ -66,26 +66,7 @@ float3 get_glow(float3 way, float open)
 {
 	const float bright	= max(sun_color.r, max(sun_color.g, sun_color.b));
 	const float along	= saturate(dot(normalize(float3(way.x, max(way.y, 0), way.z)), to_sun));
-	return sun_color / max(bright, 0.001) * saturate(bright * 2 - 0.4) * (pow(along, 900) * 0.9 + pow(along, 60) * 0.25) * lerp(0.4, 1, open);
-}
-
-// The sky as it stands behind the level: sky2.ps, in it the sun, and the clouds over it: clouds.vs, clouds.ps.
-float3 get_background(float3 way)
-{
-	float3 color		= get_drawn_sky(way);
-	const float open	= smoothstep(0.15, 0.45, dot(color, 0.3333));	// a painted cloud hides the sun
-	const float3 glow	= get_glow(way, open);
-	color	+= glow;
-	if (way.y <= 0)
-		return color;
-	if (any(glow > 0))
-		color	+= sun_color / max(sun_color.r, max(sun_color.g, sun_color.b)) * smoothstep(cos(0.021), cos(0.018), dot(way, to_sun)) * open * 3;
-
-	// they lie on a flat dome that the wind drives them over in two layers
-	const float3 dome	= normalize(get_turned(way, clouds_turn) * float3(0.1, 2.5, 0.1));
-	const float4 cover	= colors[NonUniformResourceIndex(clouds.x)].SampleLevel(linear_wrap, dome.xz * 0.7 + float2(-0.7071, 0.7071) * time * 0.01, 0)
-		+ colors[NonUniformResourceIndex(clouds.y)].SampleLevel(linear_wrap, dome.xz * 2.8 + float2(-0.9239, 0.3827) * time * 0.005, 0);
-	return lerp(color, clouds_color.rgb * cover.rgb, saturate(clouds_color.a * pow(dome.y, 25) * cover.a));
+	return sun_color / max(bright, 0.001) * saturate(bright * 2 - 0.4) * (pow(along, 1500) * 0.7 + pow(along, 90) * 0.16) * lerp(0.4, 1, open);
 }
 
 // What is far away turns into this. The weather says how bright, and the colour comes from the sky over the horizon there: against the
@@ -96,6 +77,32 @@ float3 get_fog(float3 way)
 	const float3 seen	= lerp(get_sky_colour(sky.x, sky.z, over), get_sky_colour(sky.y, sky.w, over), sky_weight);
 	const float3 tint	= seen * seen / max(dot(horizon, 0.3333), 0.001);
 	return lerp(fog, dot(fog, 0.3333) * min(tint, 3), 0.8) + get_glow(way, 0);
+}
+
+// A thick fog of the weather lies before the sky as well: over the head one looks through it, along the ground there is nothing else.
+float3 get_veiled(float3 color, float3 way)
+{
+	const float thick	= max(250 / fog_far - 1, 0) * 0.25 / max(way.y, 0.04);
+	return thick > 0 ? lerp(get_fog(way), color, exp(-thick)) : color;
+}
+
+// The sky as it stands behind the level: sky2.ps, in it the sun, and the clouds over it: clouds.vs, clouds.ps.
+float3 get_background(float3 way)
+{
+	float3 color		= get_drawn_sky(way);
+	const float open	= smoothstep(0.15, 0.45, dot(color, 0.3333));	// a painted cloud hides the sun
+	const float3 glow	= get_glow(way, open);
+	color	+= glow;
+	if (way.y <= 0)
+		return get_veiled(color, way);
+	if (any(glow > 0))
+		color	+= sun_color / max(sun_color.r, max(sun_color.g, sun_color.b)) * smoothstep(cos(0.021), cos(0.018), dot(way, to_sun)) * open * 3;
+
+	// they lie on a flat dome that the wind drives them over in two layers
+	const float3 dome	= normalize(get_turned(way, clouds_turn) * float3(0.1, 2.5, 0.1));
+	const float4 cover	= colors[NonUniformResourceIndex(clouds.x)].SampleLevel(linear_wrap, dome.xz * 0.7 + float2(-0.7071, 0.7071) * time * 0.01, 0)
+		+ colors[NonUniformResourceIndex(clouds.y)].SampleLevel(linear_wrap, dome.xz * 2.8 + float2(-0.9239, 0.3827) * time * 0.005, 0);
+	return get_veiled(lerp(color, clouds_color.rgb * cover.rgb, saturate(clouds_color.a * pow(dome.y, 25) * cover.a)), way);
 }
 
 // What of it is seen in a mirror: below the horizon there is always something, though it may be too far for the rays.
@@ -109,20 +116,22 @@ struct place
 	float3	position;
 	float3	normal;
 	float3	albedo;
+	float	shine;		// by itself, as brightness
 };
 
 // False if the ray leaves the level. The colour is as blurred as the level of its texture says.
 bool find(float3 origin, float3 way, float level, out place found)
 {
 	RayQuery<RAY_FLAG_NONE> query;
-	query.TraceRayInline(scene, RAY_FLAG_NONE, REST, get_ray(origin, way, FAR));
+	query.TraceRayInline(scene, RAY_FLAG_NONE, REST | SHINING, get_ray(origin, way, FAR));
 	while (query.Proceed())
-		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
+		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics(), query.CandidateTriangleRayT()))
 			query.CommitNonOpaqueTriangleHit();
 
 	found.position	= origin + way * query.CommittedRayT();
 	found.normal	= -way;
 	found.albedo	= 0;
+	found.shine		= 0;
 	if (query.CommittedStatus() != COMMITTED_TRIANGLE_HIT)
 		return false;
 	float3 normal	= 0;
@@ -132,6 +141,7 @@ bool find(float3 origin, float3 way, float level, out place found)
 		model_surface m		= { 0, NO_FACES, NOT_BENT, 0 };		// grey, if there are too many of them
 		if (index < MAX_MODELS)
 			m	= models[index];
+		found.shine		= m.shine * m.shine;
 		if (m.first_face == NO_FACES)	// its smallest level is all of it on the average
 			found.albedo	= colors[NonUniformResourceIndex(m.color)].SampleLevel(linear_wrap, 0.5, 16).rgb;
 		else
@@ -175,9 +185,10 @@ float3 get_lamps(float3 position, float3 normal)
 	float random	= get_random().x;
 	float3 to		= 0;
 	float sum		= 0;
+	float housing	= 0;
 	for (uint i = 0; i < lamp_count; ++i)
 	{
-		const float3 path	= lamps[i].position - position;
+		const float3 path	= get_nearest(lamps[i], position) - position;
 		const float squared	= dot(path, path);
 		if (squared >= lamps[i].range * lamps[i].range)
 			continue;
@@ -193,13 +204,14 @@ float3 get_lamps(float3 position, float3 normal)
 		{
 			chosen	= light / weight;
 			to		= path;
+			housing	= get_housing(lamps[i]);
 			random	/= share;
 		}
 		else
 			random	= (random - share) / (1 - share);
 	}
 	const float distance	= length(to);
-	return sum > 0 && (distance < 0.1 || !is_hidden(position, to / distance, distance - 0.1)) ? chosen * sum * get_clear(position, to / max(distance, 0.001), distance) : 0;
+	return sum > 0 && (distance <= housing || !is_hidden(position, to / distance, distance - housing)) ? chosen * sum * get_clear(position, to / max(distance, 0.001), distance) : 0;
 }
 
 // What the sun and the lamps bring there.

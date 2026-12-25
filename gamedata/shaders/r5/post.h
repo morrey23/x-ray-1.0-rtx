@@ -9,6 +9,7 @@
 static const float	HDR			= 9;	// def_hdr in common_defines.h: what is bright is kept divided by it
 static const uint	GLOW_SIZE	= 256;	// BLOOM_size_X and Y
 static const float	FAR			= 0.99999;	// the sky is behind this depth
+static const float	HUD			= 0.02;	// the weapon in the hands lies before this one, CRender::rmNear
 
 cbuffer params : register(b0)	// CPostProcess::SParams
 {
@@ -43,10 +44,12 @@ cbuffer params : register(b0)	// CPostProcess::SParams
 	float2	window;				// the finished picture has that many pixels, as many as the scene or more
 	float	contrast;			// 1 leaves the picture as it is
 	float	glow_share;			// how much of what is bright spreads around it
+	uint	has_drops;
+	float	mblur;				// the share of a frame that the shutter is open, 0: nothing leaves a trace
 };
 
 Texture2D<float4>	image			: register(t0);	// smooth, if it shall be, and as big as the window
-Texture2D<float4>	bright			: register(t1);	// the same frame, divided by HDR
+Texture2D<float4>	motion			: register(t1);	// deferred.ps
 Texture2D<float4>	distortion		: register(t2);
 Texture2D<float4>	position		: register(t3);	// the distance along the view is in z, 0 is the sky
 Texture2D<float4>	noise			: register(t4);
@@ -59,7 +62,7 @@ Texture2D<float4>	history			: register(t10);	// the smooth picture of the last f
 Texture2D<float>	history_distance	: register(t11);	// from the eye, in the last frame
 Texture2D<float4>	air				: register(t12);	// the light in it, a small picture; how far the eye looks through it
 Texture2D<float4>	drawn			: register(t13);	// the frame as the rays and CForward have left it
-Texture2D<float4>	motion			: register(t14);	// deferred.ps
+Texture2D<float4>	drops			: register(t14);	// the rain alone, particle.ps; in w how much of the picture it covers
 RWTexture2D<float4>	glow_out		: register(u0);
 RWTexture2D<float4>	glow_between_out	: register(u1);
 RWTexture2D<float>	luminance_out	: register(u2);
@@ -79,4 +82,26 @@ float3 get_world(int2 pixel, float distance)
 	const float4 p		= mul(m_unproject, float4(place.x * 2 - 1, 1 - place.y * 2, distance, 1));
 	const float3 way	= p.xyz / p.w;
 	return eye + (distance < FAR ? way : way * 1000);
+}
+
+// What moves by itself has told where it was: the way on the screen, and how far from the eye. Something else may have been drawn over it.
+bool find_motion(int2 pixel, float distance, out float3 found)
+{
+	const float4 told	= has_motion ? motion[pixel] : 0;
+	found	= told.xyz;
+	return told.w > 0 && (distance < HUD || abs(length(get_world(pixel, distance) - eye) - told.w) < told.w * 0.02 + 0.02);
+}
+
+// How far what is seen in this pixel has come since the last frame, in parts of the screen.
+float2 get_way(int2 pixel, float distance)
+{
+	float3 found;
+	if (find_motion(pixel, distance, found))
+		return found.xy;
+	if (distance < HUD)
+		return 0;
+	const float4 before	= mul(m_previous, float4(get_world(pixel, distance), 1));
+	if (before.w <= 0)
+		return 2;
+	return (pixel + 0.5 - jitter) / size - float2(before.x / before.w * 0.5 + 0.5, 0.5 - before.y / before.w * 0.5);
 }

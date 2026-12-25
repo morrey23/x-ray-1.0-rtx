@@ -300,6 +300,8 @@ void CWallmarksEngine::AddSkeletonWallmark	(const Fmatrix* xf, CKinematics* obj,
 void CWallmarksEngine::AddSkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
 {
 	if(0==g_r || ::RImplementation.phase != CRender::PHASE_NORMAL) return;
+	// The models of the weapons are so fine that a mark on one may have fifty thousand corners: there is no room for it in BeginStream
+	if (wm->VCount()>MAX_TRIS*3) return;
 
 	if (!::RImplementation.val_bHUD)
 	{
