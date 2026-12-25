@@ -21,6 +21,7 @@
 #include "../../hit_memory_manager.h"
 #include "../../ai_object_location.h"
 #include "../../level_graph.h"
+#include "../../ai_object_location_impl.h"
 #include "../../restricted_object.h"
 #include "../../cover_manager.h"
 #include "../../cover_point.h"
@@ -39,6 +40,8 @@ void CAI_Stalker::load_wound_stages(LPCSTR section)
 	m_wound_light_delay = READ_IF_EXISTS(pSettings, r_float, section, "wound_light_delay", 1.f);
 	m_wound_heavy_delay = READ_IF_EXISTS(pSettings, r_float, section, "wound_heavy_delay", 1.f);
 	m_wound_stagger_interval = READ_IF_EXISTS(pSettings, r_u32, section, "wound_stagger_interval", 0);
+	m_wound_recovery_time = READ_IF_EXISTS(pSettings, r_u32, section, "wound_recovery_time", 0);
+	m_wound_recovery_bleeding = READ_IF_EXISTS(pSettings, r_float, section, "wound_recovery_bleeding", 0.f);
 	m_wound_crawl_speed = READ_IF_EXISTS(pSettings, r_float, section, "wound_crawl_speed", .35f);
 	m_wound_crawl_distance = READ_IF_EXISTS(pSettings, r_float, section, "wound_crawl_distance", 0.f);
 }
@@ -83,8 +86,9 @@ void CAI_Stalker::update_wound_stage()
 {
 	EWoundStage const		stage = calc_wound_stage();
 	if (stage != m_wound_stage) {
-		static LPCSTR const PROBE_names[] = { "none", "light", "heavy", "down" }; Msg("PROBE_WOUNDED %s: %s -> %s, health %.2f, bleeding %.2f, leg %d", *cName(), PROBE_names[m_wound_stage], PROBE_names[stage], GetfHealth(), conditions().BleedingSpeed(), leg_wounded()); // PROBE
+		static LPCSTR const PROBE_names[] = { "none", "light", "heavy", "down" }; Msg("PROBE_WOUNDED %s: %s -> %s after %.0f s, health %.2f, bleeding %.2f, leg %d, rank %d", *cName(), PROBE_names[m_wound_stage], PROBE_names[stage], float(Device.dwTimeGlobal - m_wound_stage_time)/1000.f, GetfHealth(), conditions().BleedingSpeed(), leg_wounded(), Rank()); // PROBE
 		m_wound_stage		= stage;
+		m_wound_stage_time	= Device.dwTimeGlobal;
 		m_wound_stagger_time	= Device.dwTimeGlobal + m_wound_stagger_interval;
 	}
 
@@ -100,14 +104,29 @@ void CAI_Stalker::update_wound_stage()
 	critical_wounded_state_start();
 }
 
-// in a fight, a script leads its people as it likes
+// he who lies still, has stopped bleeding and is let alone gathers strength. The scheme of the wounded sees his health and lets him get up,
+// it never comes back farther than to where he hardly stands
+void CAI_Stalker::update_wound_recovery(float time_delta)
+{
+	if ((wound_stage() != eWoundStageDown) || !wound_recovery_enabled() || crawls() || (story_id() != INVALID_STORY_ID))
+		return;
+
+	if ((GetfHealth() >= m_wound_heavy_health) || (conditions().BleedingSpeed() > m_wound_recovery_bleeding))
+		return;
+
+	if (Device.dwTimeGlobal < _max(m_wound_stage_time, memory().hit().last_hit_time()) + m_wound_recovery_time)
+		return;
+
+	conditions().ChangeHealth(rank_recovery()*time_delta);
+}
+
+// in a fight and on his way through the Zone, a scheme of a script that leads him sets his walk itself
 bool CAI_Stalker::limps() const
 {
 	if (((wound_stage() != eWoundStageLight) && (wound_stage() != eWoundStageHeavy)) || wounded() || !brain().initialized())
 		return				(false);
 
-	u32 const				action_id = brain().current_action_id();
-	return					((action_id == StalkerDecisionSpace::eWorldOperatorCombatPlanner) || (action_id == StalkerDecisionSpace::eWorldOperatorDangerPlanner));
+	return					(brain().current_action_id() < StalkerDecisionSpace::eWorldOperatorScript);
 }
 
 bool CAI_Stalker::hardly_stands() const
