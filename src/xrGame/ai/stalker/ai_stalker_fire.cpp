@@ -66,6 +66,11 @@ static float const PRECISE_DISTANCE = 2.5f;
 static float const FLOOR_DISTANCE = 2.f;
 static float const NEAR_DISTANCE = 2.5f;
 static u32	 const FIRE_MAKE_SENSE_INTERVAL = 10000;
+// at a wall that stops a bullet : in the light he sees at once what it is, in the dark he may be wrong
+static u32	 const WALL_FIRE_INTERVAL = 700;
+static u32	 const DARK_WALL_FIRE_INTERVAL = 4000;
+static float const PIERCED_SHOOT_FACTOR = .5f;
+static float const DARK_DISPERSION_FACTOR = 2.f;
 
 static float const min_throw_distance = 10.f;
 
@@ -75,6 +80,9 @@ float CAI_Stalker::GetWeaponAccuracy() const
 
 	//влияние ранга на меткость
 	base *= m_fRankDisperison;
+
+	if (const CEntityAlive *enemy = memory().enemy().selected())
+		base			*= DARK_DISPERSION_FACTOR + (1.f - DARK_DISPERSION_FACTOR)*memory().visual().object_luminocity(enemy);
 
 	if (!movement().path_completed()) {
 		if (movement().movement_type() == eMovementTypeWalk)
@@ -898,6 +906,15 @@ bool CAI_Stalker::fire_make_sense()
 
 	if (Device.dwTimeGlobal > last_time_seen + FIRE_MAKE_SENSE_INTERVAL)
 		return				(false);
+
+	if (Device.dwTimeGlobal > last_time_seen + WALL_FIRE_INTERVAL) {
+		// an experienced one knows what can be shot through
+		float const			factor = smart_cover::shoot_factor(eye_matrix.c, memory().memory(enemy).m_object_params.m_position, this);
+		bool const			stops = factor < (rank_delay() < 1.f ? PIERCED_SHOOT_FACTOR : 1.f);
+		float const			dark = 1.f - memory().visual().object_luminocity(enemy);
+		if (stops && (Device.dwTimeGlobal > last_time_seen + WALL_FIRE_INTERVAL + u32(dark*float(DARK_WALL_FIRE_INTERVAL - WALL_FIRE_INTERVAL))))
+			return			(false);
+	}
 
 	// if we do not have a weapon
 	if (!best_weapon())

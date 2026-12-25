@@ -108,6 +108,29 @@ static SGameMtl const* get_material(collide::rq_result const& result)
 	return				kinematics ? GMLib.GetMaterialByIdx(kinematics->LL_GetData(u16(result.element)).game_mtl_idx) : 0;
 }
 
+static BOOL shoot_factor_callback(collide::rq_result& result, LPVOID params)
+{
+	SGameMtl const*		material	= (result.O && smart_cast<CEntityAlive*>(result.O)) ? 0 : get_material(result);
+	float&				factor		= *(float*)params;
+	if (material)
+		factor						*= material->fShootFactor;
+	return				!fis_zero(factor);
+}
+
+float shoot_factor(Fvector const& start, Fvector const& finish, CObject* object)
+{
+	Fvector				direction	= Fvector().sub(finish, start);
+	float const			distance	= direction.magnitude();
+	if (fis_zero(distance))
+		return			1.f;
+
+	float				result		= 1.f;
+	collide::rq_results	storage;
+	collide::ray_defs	ray(start, direction.div(distance), distance, CDB::OPT_CULL, collide::rqtBoth);
+	Level().ObjectSpace.RayQuery(storage, ray, shoot_factor_callback, &result, NULL, object);
+	return				result;
+}
+
 // people and what they carry are no walls, crates and barrels are
 static bool is_obstacle(CObject* object)
 {
