@@ -574,8 +574,8 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	// a place is worth the metres that he has to run, and these are added to them
 	static const float					danger_value = 30.f;	// a grenade or a corpse lies there, or he has been hit there
 	static const float					change_value = 6.f;		// it is not the place that he has or runs to
-	static const float					light_value = 8.f;		// a sniper is seen there as in the sun
 	static const float					plan_value = 30.f;		// it is his turn to run, and this place does not serve the plan of the squad
+	static const float					light_value = 8.f;		// a sniper is seen there as in the sun
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if (!enemy || !enemy->human_being())
@@ -617,8 +617,8 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 			_max(enemy_distance - maximum_enemy_distance,0.f) +
 			danger_value*(1.f - agent_manager().location().danger(cover,this)) +
 			restrictor.comrades_value(cover) +
-			(sniper ? sniper_value(cover->position(),position_to_cover_from) : 0.f) +
 			plan_value*(1.f - agent_manager().plan().weight(cover,this)) +
+			(sniper ? sniper_value(cover->position(),position_to_cover_from) : 0.f) +
 			(cover != m_best_cover ? change_value : 0.f)
 		);
 	};

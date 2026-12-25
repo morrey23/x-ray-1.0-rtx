@@ -27,7 +27,8 @@ rnd_motion*	rnd_motion::	setup		( IKinematicsAnimated* k, LPCSTR s )
 		_GetItem( s, i, n );
 		MotionID m = k->LL_MotionID( n );
 		VERIFY2( m.valid(), make_string( "motion: %s not found!", n ) );
-		motions.push_back( m );
+		if( m.valid() )
+			motions.push_back( m );
 	}
 	return this;
 }
@@ -150,18 +151,14 @@ void	death_anims::		clear		( )
 
 }
 
-MotionID	type_motion::motion	( type_motion::edirection dr )const
+const rnd_motion*	type_motion::motions	( type_motion::edirection dr )const
 {
 	VERIFY( dr < not_definite );
-	rnd_motion *rm = anims[ dr ];
-	MotionID m;
-	if( rm )
-		m = rm->motion();
-	return m;
+	return anims[ dr ];
 }
 
 
-MotionID death_anims::motion ( CEntityAlive& ea, const SHit& H, float &angle ) const
+const rnd_motion& death_anims::motions ( CEntityAlive& ea, const SHit& H, float &angle ) const
 {
 	angle = 0;
 	if( anims.empty( ) )
@@ -170,20 +167,20 @@ MotionID death_anims::motion ( CEntityAlive& ea, const SHit& H, float &angle ) c
 		if( death_anim_debug )
 			Msg(" death anims: obj: %s no death motions loaded ", ea.cName().c_str() );
 //#endif
-		return rnd_anims.motion();
+		return rnd_anims;
 	}
 	
-	MotionID m;
+	const rnd_motion* m = 0;
 	xr_vector<type_motion*>::const_iterator i = anims.begin(), e = anims.end();
 	for( ; e!=i; ++i )
-		if((*i)->predicate( ea, H, m, angle ) && m.valid() )
-			return m;
+		if((*i)->predicate( ea, H, m, angle ) && m && m->count() )
+			return *m;
 
 //#ifdef	DEBUG
 		if( death_anim_debug )
 			Msg(" death anims: obj: %s no conditions evaluated  returns random ", ea.cName().c_str() );
 //#endif
 	angle = 0;
-	return rnd_anims.motion();
+	return rnd_anims;
 }
 

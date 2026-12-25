@@ -44,34 +44,34 @@ function commander( obj )
 	return new and sim:object( new )
 end
 
--- можно ли бойцу в этот лагерь: командир выбирает сам, остальные идут за ним
-function accepts( smart, obj )
-	local c = commander( obj )
-	return not c or c.id == obj.id or c:smart_terrain_id() == smart.id
-end
-
--- места в лагере командира не нашлось, дальше сам по себе
-function leave( obj )
-	commanders[obj.id] = nil
-end
-
--- obj уходит из лагеря smart. Возвращает тех, кто уходит с ним, и его самого
-function gather( smart, obj )
-	local squad     = { obj }
-	local count     = math.random( 1, max_count )
-	local community = obj:community()
-
-	commanders[obj.id] = obj.id
+-- obj goes from the camp smart to the camp strn and takes along those of his community who find a place there
+-- or change places with somebody. The others stay, their turn comes later. The changed ones make a squad too
+function move( smart, strn, obj )
+	local squad = { obj }
 	for id, npc_info in pairs( smart.npc_info ) do
-		if table.getn( squad ) >= count then
-			break
-		end
-		if id ~= obj.id and smart:can_leave( npc_info ) and npc_info.se_obj:community() == community then
-			commanders[id] = obj.id
+		if id ~= obj.id and smart:can_join( npc_info ) and npc_info.community == obj:community() then
 			table.insert( squad, npc_info.se_obj )
 		end
 	end
-	return squad
+
+	local count = math.random( 1, max_count )
+	local relief_commander
+	for i, mate in ipairs( squad ) do
+		local place  = strn:enabled( mate )
+		local relief = not place and strn:find_relief( mate, smart )[1] or nil
+		if place or relief then
+			smart:move_npc( mate, strn, relief )
+			commanders[mate.id] = obj.id
+			if relief then
+				relief_commander = relief_commander or relief.id
+				commanders[relief.id] = relief_commander
+			end
+			count = count - 1
+		end
+		if count == 0 then
+			break
+		end
+	end
 end
 
 -------------------- стычки
@@ -89,6 +89,7 @@ local function lose( squad, probability )
 	for i, obj in ipairs( squad ) do
 		if deaths < max_deaths and math.random() < probability then
 			commanders[obj.id] = nil
+			smart_terrain.unregister_npc( obj )	-- the camp does not learn of a death offline
 			alife():kill_entity( obj )
 			deaths = deaths + 1
 			count  = count + 1
