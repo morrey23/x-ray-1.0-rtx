@@ -23,6 +23,7 @@
 #include "agent_location_manager.h"
 #include "agent_plan_manager.h"
 #include "cover_point.h"
+#include "danger_cover_location.h"
 #include "inventory_item.h"
 #include "sight_manager.h"
 #include "ai_object_location.h"
@@ -140,6 +141,19 @@ bool CStalkerActionCombatBase::detour				(const Fvector &enemy_position)
 		}
 	}
 	return								(plan.in_place(&object()) && plan.can_attack());
+}
+
+// he leaves the place that he has, and a sniper does not come back to it soon
+void CStalkerActionCombatBase::change_place			()
+{
+	static const u32					interval = 60000;
+	static const float					distance = 5.f;
+
+	const CCoverPoint					*cover = object().current_best_cover();
+	if (cover && object().sniper())
+		object().agent_manager().location().add	(xr_new<CDangerCoverLocation>(cover,Device.dwTimeGlobal,interval,distance,object().agent_manager().member().mask(&object())));
+
+	object().best_cover_invalidate		();
 }
 
 void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance, u32 &min_queue_size, u32 &max_queue_size, u32 &min_queue_interval, u32 &max_queue_interval) const

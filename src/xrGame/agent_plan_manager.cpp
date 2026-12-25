@@ -438,7 +438,8 @@ void CAgentPlanManager::choose_sides	(const MEMBER_STORAGE &fighters)
 	typedef std::pair<float,const CAI_Stalker*>	MEMBER;
 	xr_vector<MEMBER>					members;
 	for (const CMemberOrder *order : fighters)
-		members.push_back				(MEMBER(detour_angle(order->object().Position()),&order->object()));
+		if (!order->object().waits_for_enemy())
+			members.push_back			(MEMBER(detour_angle(order->object().Position()),&order->object()));
 	std::sort							(members.begin(),members.end());
 
 	for (u32 i = 0, n = members.size(); i < n; ++i)
@@ -455,7 +456,7 @@ void CAgentPlanManager::update_detour	(const MEMBER_STORAGE &fighters)
 	for (const CMemberOrder *order : fighters) {
 		const CAI_Stalker				&stalker = order->object();
 		if (!goes_round(&stalker)) {
-			if (m_plan == ePlanPincer)
+			if ((m_plan == ePlanPincer) || stalker.waits_for_enemy())
 				continue;
 
 			// he has joined them later
@@ -523,7 +524,7 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 		}
 
 		// it has just been his turn, or he has something else to do
-		if (can_run(&stalker) || order->detour() || !order->cover())
+		if (can_run(&stalker) || order->detour() || !order->cover() || stalker.waits_for_enemy())
 			continue;
 
 		float const						distance = stalker.Position().distance_to(position);
@@ -575,6 +576,9 @@ bool CAgentPlanManager::goes_round		(const CAI_Stalker *stalker) const
 
 bool CAgentPlanManager::can_detour		(const CAI_Stalker *stalker) const
 {
+	if (stalker->waits_for_enemy())
+		return							(false);
+
 	switch (m_plan) {
 		case ePlanNone :
 			return						(object().member().can_detour());

@@ -96,6 +96,11 @@ IC	void CAI_Stalker::can_throw_grenades						(const bool &value)
 	m_can_throw_grenades	= value;
 }
 
+IC	u32 CAI_Stalker::shot_count									() const
+{
+	return					(m_shot_count);
+}
+
 IC	float CAI_Stalker::rank_visibility							() const
 {
 	return					(m_fRankVisibility);

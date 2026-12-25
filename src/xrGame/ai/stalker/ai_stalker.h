@@ -292,6 +292,10 @@ public:
 	bool						enemies_see_me() const;
 	bool						under_fire() const;
 	bool						sniper() const;
+	bool						waits_for_enemy() const;
+	bool						good_shot(u32 start_time) const;
+	bool						should_change_place() const;
+	IC		u32							shot_count() const;
 	void						update_best_item_info();
 	void						update_best_item_info_impl();
 	float						evaluate(const CInventoryItem *item) const;
@@ -312,6 +316,7 @@ public:
 private:
 	bool				m_can_kill_member;
 	u32					m_can_kill_member_time;		// since when a friend is in the way
+	u32					m_shot_count;				// from the place that he has now
 	bool				m_can_kill_enemy;
 	float				m_pick_distance;
 	u32					m_pick_frame_id;
