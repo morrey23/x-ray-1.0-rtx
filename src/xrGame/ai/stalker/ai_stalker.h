@@ -690,6 +690,8 @@ private:
 	const CCoverPoint					*m_best_cover;
 	float								m_best_cover_value;
 	bool								m_best_cover_actual;
+	Fvector								m_left_cover_position;		// the place that he has given up last
+	u32									m_left_cover_time;
 	bool								m_best_cover_can_try_advance;
 	const CCoverPoint					*m_best_cover_advance_cover;
 	smart_cover::loophole				m_best_loophole;

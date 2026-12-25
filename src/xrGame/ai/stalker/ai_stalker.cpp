@@ -161,6 +161,8 @@ void CAI_Stalker::reinit()
 
 	m_best_cover = 0;
 	m_best_cover_actual = false;
+	m_left_cover_position.set(0.f, 0.f, 0.f);
+	m_left_cover_time = 0;
 	m_best_cover_value = flt_max;
 	m_best_loophole_cover = 0;
 	m_last_jump_time = 0;

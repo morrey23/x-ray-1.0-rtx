@@ -175,6 +175,11 @@ bool CAI_Stalker::can_use_smart_covers				() const
 	if (!enemy || !enemy->human_being() || (!thinks_of_covers() && !sniper()))
 		return							(false);
 
+	// it is too late to go into a pose when the enemy is here
+	static const float					near_enemy_distance = 8.f;
+	if (memory().visual().visible_now(enemy) && (Position().distance_to_sqr(enemy->Position()) < _sqr(near_enemy_distance)))
+		return							(false);
+
 	// there are weapons without poses
 	u32 const							animation_slot = get_animation_slot(*this);
 	xr_vector<smart_cover::description> const	&poses = smart_cover::storage::instance().descriptions();
@@ -598,6 +603,8 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	static const float					danger_value = 30.f;	// a grenade or a corpse lies there, or he has been hit there
 	static const float					change_value = 6.f;		// it is not the place that he has or runs to
 	static const float					plan_value = 30.f;		// it is his turn to run, and this place does not serve the plan of the squad
+	static const float					left_value = 30.f;		// he has just given it up, it is not better now
+	static const u32					left_interval = 10000;
 	static const float					light_value = 8.f;		// a sniper is seen there as in the sun
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
@@ -632,6 +639,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	auto								far_enough = [&](const CCoverPoint *cover) {
 		return							(cover->position().distance_to_sqr(position_to_cover_from) >= _sqr(min_enemy_distance));
 	};
+	bool const							left = m_left_cover_time && (Device.dwTimeGlobal < m_left_cover_time + left_interval);
 	auto								cover_value = [&](const CCoverPoint *cover) {
 		float const						enemy_distance = cover->position().distance_to(position_to_cover_from);
 		return							(
@@ -642,7 +650,8 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 			restrictor.comrades_value(cover) +
 			plan_value*(1.f - agent_manager().plan().weight(cover,this)) +
 			(sniper ? sniper_value(cover->position(),position_to_cover_from) : 0.f) +
-			(cover != m_best_cover ? change_value : 0.f)
+			(cover != m_best_cover ? change_value : 0.f) +
+			(left && (cover->position().distance_to_sqr(m_left_cover_position) < _sqr(same_place_distance)) ? left_value : 0.f)
 		);
 	};
 
@@ -1008,6 +1017,11 @@ float CAI_Stalker::best_cover_value					(const Fvector &position_to_cover_from)
 // he forgets the cover, otherwise the evaluator takes the last one again even if it is far
 void CAI_Stalker::best_cover_invalidate				()
 {
+	if (m_best_cover) {
+		m_left_cover_position			= m_best_cover->position();
+		m_left_cover_time				= Device.dwTimeGlobal;
+	}
+
 	on_best_cover_changed				(0,m_best_cover);
 	m_best_cover						= 0;
 	m_best_cover_actual					= false;
