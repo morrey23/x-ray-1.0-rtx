@@ -29,7 +29,8 @@ float dbg_imotion_draw_velocity_scale = 0.01;
 static const float max_collide_timedelta = 0.02f;//0.005f;
 static const float end_delta = 0.5f * max_collide_timedelta;
 static const float collide_adwance_delta = 2.f*max_collide_timedelta;
-static const float depth_resolve = 0.1f;//the feet and the knees go into the floor by 5-9 cm while he falls
+static const float depth_resolve = 0.01f;
+static const float floor_depth = 0.1f;//the feet and the knees go into the floor by 5-9 cm while he falls, but a rag that begins inside a crate stays there
 static const float max_start_depth = 0.2f;
 
 imotion_position::imotion_position(): 
@@ -79,7 +80,7 @@ static void  get_depth( bool& do_colide, bool bo1, dContact& c, SGameMtl * /*mat
 	if( c.geom.depth > depth ) { dxGeomUserData* u = bo1 ? retrieveGeomUserData( c.geom.g2 ) : retrieveGeomUserData( c.geom.g1 ); PROBE_obj = u ? static_cast<CPhysicsShellHolder*>(u->ph_ref_object) : 0; } // PROBE
 	if( c.geom.depth > depth ) { PROBE_normal = cast_fv(c.geom.normal); PROBE_pos = cast_fv(c.geom.pos); } // PROBE
 	save_max( _abs(c.geom.normal[1]) > .7f ? PROBE_floor : PROBE_wall, c.geom.depth ); // PROBE
-	save_max( depth, c.geom.depth );
+	save_max( depth, _abs( c.geom.normal[1] ) > M_SQRT1_2 ? c.geom.depth - floor_depth : c.geom.depth );
 #ifdef DEBUG
 	if( depth != c.geom.depth )
 		return;

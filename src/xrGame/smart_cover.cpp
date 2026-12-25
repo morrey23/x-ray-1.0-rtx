@@ -5,6 +5,7 @@
 #include "level_graph.h"
 #include "cover_manager.h"
 #include "cover_point.h"
+#include "entity_alive.h"
 #include "../xrEngine/gamemtllib.h"
 #include "../Include/xrRender/Kinematics.h"
 #include "../Include/xrRender/KinematicsAnimated.h"
