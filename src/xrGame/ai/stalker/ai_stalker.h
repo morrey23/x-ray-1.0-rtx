@@ -762,6 +762,7 @@ public:
 	const CCoverPoint			*best_cover(const Fvector &position_to_cover_from);
 	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
 	CCoverPoint					target_cover() const;
+	float						open_part(const Fvector &position) const;
 	xr_vector<const CAI_Stalker*>	comrades() const;
 	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const;
 	bool						find_hurdle();
@@ -843,12 +844,14 @@ private:
 
 public:
 	IC		StalkerSpace::EWoundStage	wound_stage() const;
+	IC		u32							wound_stage_time() const;
 	bool						limps() const;
 	bool						hardly_stands() const;
 	float						wound_speed() const;
 	float						wound_delay() const;
 	IC		void						wound_recovery_enabled(bool value);
 	IC		bool						wound_recovery_enabled() const;
+	bool						needs_help() const;
 	IC		bool						crawls() const;
 
 	// throwing grenades

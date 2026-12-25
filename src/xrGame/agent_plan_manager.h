@@ -37,6 +37,7 @@ private:
 		float				m_raid;
 		float				m_fall_back;
 		float				m_distance;
+		float				m_help;
 	};
 
 private:
@@ -49,6 +50,9 @@ private:
 	squad_mask_type			m_run_mask;			// whose turn to run is
 	u32						m_run_time;
 	u32						m_smoke_time;		// when they have thrown a smoke grenade
+	squad_mask_type			m_helper_mask;		// who gets a wounded comrade up
+	squad_mask_type			m_helped_mask;		// and whom
+	u32						m_help_time;		// when he has gone, or they have decided to leave the wounded where he is
 
 protected:
 	IC		CAgentManager	&object				() const;
@@ -69,6 +73,8 @@ protected:
 			void			choose_sides		(const MEMBER_STORAGE &fighters);
 			void			update_detour		(const MEMBER_STORAGE &fighters);
 			void			choose_runner		(const MEMBER_STORAGE &fighters);
+			void			choose_helper		(const MEMBER_STORAGE &fighters);
+			void			update_helper		();
 			float			detour_angle		(const Fvector &position) const;
 			Fvector			side_direction		(u32 side) const;
 			bool			goes_round			(const CAI_Stalker *stalker) const;
@@ -95,6 +101,10 @@ public:
 			float			weight				(const CCoverPoint *cover, const CAI_Stalker *stalker) const;
 			bool			watches_back		(const CAI_Stalker *stalker) const;
 			bool			can_reload			(const CAI_Stalker *stalker) const;
+
+			CAI_Stalker		*helper				() const;	// he goes to a wounded comrade, 0 : nobody does
+			CAI_Stalker		*helped				() const;
+			void			on_help_completed	();
 
 			bool			find_smoke_target	(Fvector &position) const;	// between the enemy and the one who needs it
 	IC		void			on_smoke_thrown		();

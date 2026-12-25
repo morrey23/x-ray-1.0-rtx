@@ -2133,6 +2133,94 @@ void CStalkerCombatActionStunned::update_animation	(CBlend *blend)
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionHelpWounded
+//////////////////////////////////////////////////////////////////////////
+
+static const float	s_kneel_distance			= .65f;		// so far before him his hands work
+static const float	s_wounded_reached_distance	= 1.6f;
+
+CStalkerCombatActionHelpWounded::CStalkerCombatActionHelpWounded	(CAI_Stalker *object, LPCSTR action_name) :
+	inherited							(object,action_name)
+{
+}
+
+void CStalkerCombatActionHelpWounded::initialize		()
+{
+	inherited::initialize				();
+
+	object().movement().set_desired_direction	(0);
+	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
+	object().movement().set_detail_path_type	(DetailPathManager::eDetailPathTypeSmooth);
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().brain().affect_cover		(false);
+
+	m_storage->set_property				(eWorldPropertyInCover,			false);
+	m_storage->set_property				(eWorldPropertyLookedOut,		false);
+	m_storage->set_property				(eWorldPropertyPositionHolded,	false);
+	m_storage->set_property				(eWorldPropertyEnemyDetoured,	false);
+}
+
+void CStalkerCombatActionHelpWounded::finalize		()
+{
+	inherited::finalize					();
+
+	if (object().g_Alive())
+		object().movement().set_nearest_accessible_position	();
+}
+
+void CStalkerCombatActionHelpWounded::execute		()
+{
+	inherited::execute					();
+
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (!object().memory().enemy().selected() || (plan.helper() != &object()))
+		return;
+
+	const CAI_Stalker					&wounded = *plan.helped();
+	if (!object().movement().path_completed() || (object().Position().distance_to(wounded.Position()) > s_wounded_reached_distance)) {
+		approach						(wounded);
+		return;
+	}
+
+	aim_ready							();
+	object().movement().set_body_state			(eBodyStateCrouch);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().sight().setup				(CSightAction(SightManager::eSightTypePosition,wounded.Position(),true));
+	object().sight().turning_in_place	(true);
+}
+
+MotionID CStalkerCombatActionHelpWounded::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+	return								(MotionID());
+}
+
+// the wounded lies between him and the enemy, his back looks to the safe side
+void CStalkerCombatActionHelpWounded::approach		(const CAI_Stalker &wounded)
+{
+	Fvector								direction = Fvector().sub(wounded.Position(),object().memory().memory_position(object().memory().enemy().selected()));
+	direction.y							= 0.f;
+	direction.normalize_safe			();
+
+	Fvector								position = Fvector().mad(wounded.Position(),direction,s_kneel_distance);
+	u32									level_vertex_id = ai().level_graph().check_position_in_direction(wounded.ai_location().level_vertex_id(),wounded.Position(),position);
+	if (!ai().level_graph().valid_vertex_id(level_vertex_id)) {
+		position						= wounded.Position();
+		level_vertex_id					= wounded.ai_location().level_vertex_id();
+	}
+
+	object().movement().set_nearest_accessible_position	(position,level_vertex_id);
+	object().movement().set_body_state			(eBodyStateStand);
+	object().movement().set_movement_type		(eMovementTypeRun);
+	object().sight().setup				(CSightAction(SightManager::eSightTypePathDirection));
+
+	if (fire_make_sense())
+		fire							();
+	else
+		aim_ready						();
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionSmartCover
 //////////////////////////////////////////////////////////////////////////
 

@@ -73,6 +73,7 @@ namespace StalkerDecisionSpace {
 		eWorldPropertyShouldJumpOver,
 		eWorldPropertyShouldAttackMelee,
 		eWorldPropertyShouldKneel,
+		eWorldPropertyShouldHelpWounded,
 
 		eWorldPropertyLowCover,
 
@@ -160,6 +161,7 @@ namespace StalkerDecisionSpace {
 		eWorldOperatorJumpOver,
 		eWorldOperatorAttackMelee,
 		eWorldOperatorStunned,
+		eWorldOperatorHelpWounded,
 		eWorldOperatorRunToCover,
 		eWorldOperatorWaitInCover,
 		eWorldOperatorReachEnemyLocation,

@@ -72,6 +72,11 @@ IC	StalkerSpace::EWoundStage CAI_Stalker::wound_stage			() const
 	return					(m_wound_stage);
 }
 
+IC	u32 CAI_Stalker::wound_stage_time							() const
+{
+	return					(m_wound_stage_time);
+}
+
 IC	void CAI_Stalker::wound_recovery_enabled					(bool value)
 {
 	m_wound_recovery_enabled	= value;

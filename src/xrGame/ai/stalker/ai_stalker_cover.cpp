@@ -484,6 +484,12 @@ const CCoverPoint *CAI_Stalker::find_retreat_cover	(const Fvector &position_to_r
 	return								(result);
 }
 
+// of the straight way to a place, as far as he knows where the enemies are
+float CAI_Stalker::open_part							(const Fvector &position) const
+{
+	return								(smart_cover::open_part(Position(),position,get_enemy_positions(*this),const_cast<CAI_Stalker*>(this)));
+}
+
 // The next place on the way round the enemy, to where the direction from him leads : he goes from one hidden place to another.
 // 0 : he is there, or there is nothing better than where he stands
 const CCoverPoint *CAI_Stalker::find_detour_cover	(const Fvector &position_to_detour, const Fvector &direction)

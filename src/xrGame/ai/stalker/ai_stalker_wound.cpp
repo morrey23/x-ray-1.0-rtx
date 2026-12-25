@@ -25,6 +25,8 @@
 #include "../../cover_manager.h"
 #include "../../cover_point.h"
 #include "../../Actor.h"
+#include "../../agent_manager.h"
+#include "../../agent_plan_manager.h"
 #include "../../../Include/xrRender/Kinematics.h"
 
 using namespace StalkerSpace;
@@ -119,6 +121,15 @@ void CAI_Stalker::update_wound_recovery(float time_delta)
 	conditions().ChangeHealth(rank_recovery()*time_delta);
 }
 
+// A comrade can get him up. The one whom a scheme of a script or the story needs as he is, and the one with whom the actor talks, are not touched
+bool CAI_Stalker::needs_help() const
+{
+	if ((wound_stage() != eWoundStageDown) || !g_Alive() || !wound_recovery_enabled() || (story_id() != INVALID_STORY_ID) || const_cast<CAI_Stalker*>(this)->IsTalking())
+		return				(false);
+
+	return					(GetfHealth() < m_wound_heavy_health);
+}
+
 // in a fight and on his way through the Zone, a scheme of a script that leads him sets his walk itself
 bool CAI_Stalker::limps() const
 {
@@ -188,6 +199,10 @@ bool CAI_Stalker::can_crawl() const
 		return				(false);
 
 	// somebody has come to help him
+	const CAgentPlanManager	&plan = agent_manager().plan();
+	if ((plan.helped() == this) && (plan.helper()->Position().distance_to_sqr(Position()) <= _sqr(help_distance)))
+		return				(false);
+
 	const CActor			*actor = Actor();
 	return					(!actor || is_relation_enemy(actor) || (actor->Position().distance_to_sqr(Position()) > _sqr(help_distance)));
 }
