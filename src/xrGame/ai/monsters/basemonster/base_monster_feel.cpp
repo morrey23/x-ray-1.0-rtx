@@ -30,7 +30,7 @@
 
 void CBaseMonster::feel_sound_new(CObject* who, int eType, CSound_UserDataPtr user_data, const Fvector &Position, float power)
 {
-	if (!g_Alive())		return;
+	if (!g_Alive() || stunned())	return;
 
 	// ignore my sounds
 	if (this == who)	return;

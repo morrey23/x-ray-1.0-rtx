@@ -1885,6 +1885,7 @@ void CStalkerCombatActionAttackMelee::hit_enemy		()
 		shove							(*enemy,direction);
 	else
 		hit								(*enemy,direction);
+	enemy->stun							(object().melee_stun_power(),object().Position());
 
 	if (!m_hit_sound._handle())
 		m_hit_sound.create				("affects\\hit_fist",st_Effect,sg_SourceType);
@@ -1928,6 +1929,126 @@ void CStalkerCombatActionAttackMelee::shove			(CEntityAlive &enemy, const Fvecto
 		stalker->on_shove				(push,object().melee_shove_impulse());
 	else
 		enemy.character_physics_support()->movement()->ApplyImpulse	(push,object().melee_shove_impulse());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionStunned
+//////////////////////////////////////////////////////////////////////////
+
+// the times of the animations, the library has them for people under a psi emitter
+static const float	s_fall_crouched_start_time	= .6f;		// he is low already
+static const float	s_fall_finish_time			= 2.2f;		// he sits on his heels, both hands are at his head
+static const float	s_rise_start_time			= 3.5f;		// the seconds before it he looks at the ground
+static const float	s_rise_finish_time			= 6.6f;
+static const float	s_rise_speed				= 1.6f;
+static const u32	s_sway_count				= 3;
+
+CStalkerCombatActionStunned::CStalkerCombatActionStunned	(CAI_Stalker *object, LPCSTR action_name) :
+	inherited							(object,action_name),
+	m_state								(eStateFall),
+	m_slot								(0),
+	m_sway								(1),
+	m_fall_start_time					(0.f)
+{
+}
+
+void CStalkerCombatActionStunned::initialize		()
+{
+	inherited::initialize				();
+
+	m_state								= eStateFall;
+	m_slot								= object().melee_slot() ? 1 : 0;
+	m_sway								= 1 + object().ID()%s_sway_count;
+	m_fall_start_time					= object().movement().body_state() == eBodyStateCrouch ? s_fall_crouched_start_time : 0.f;
+
+	object().movement().set_desired_direction	(0);
+	object().movement().set_nearest_accessible_position	();
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().movement().set_body_state			(eBodyStateStand);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().sight().setup				(CSightAction(SightManager::eSightTypeCurrentDirection,true,true));
+	object().CObjectHandler::set_goal	(eObjectActionIdle,object().best_weapon());
+	object().sound().play				(eStalkerSoundInjuring);
+	object().brain().affect_cover		(false);
+
+	m_storage->set_property				(eWorldPropertyInCover,			false);
+	m_storage->set_property				(eWorldPropertyLookedOut,		false);
+	m_storage->set_property				(eWorldPropertyPositionHolded,	false);
+	m_storage->set_property				(eWorldPropertyEnemyDetoured,	false);
+	m_storage->set_property				(eWorldPropertyStartedToKneel,	true);
+
+	object().animation().remove_bone_callbacks	();
+	bind_global_selector				();
+	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionStunned::update_animation));
+}
+
+void CStalkerCombatActionStunned::finalize		()
+{
+	inherited::finalize					();
+
+	m_storage->set_property				(eWorldPropertyStartedToKneel,false);
+	unbind_global_selector				();
+}
+
+void CStalkerCombatActionStunned::execute		()
+{
+	inherited::execute					();
+
+	// his model has no such animation, or a scene plays its own
+	if (!object().stunned() && (!motion() || (object().awareness() >= 1.f)))
+		m_storage->set_property			(eWorldPropertyStartedToKneel,false);
+}
+
+MotionID CStalkerCombatActionStunned::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+	return								(motion());
+}
+
+MotionID CStalkerCombatActionStunned::motion		() const
+{
+	static LPCSTR const					names[] = { "idle_0_to_psy_%d_idle_0", "psy_%d_idle_%d", "psy_%d_idle_0_to_idle_0" };
+
+	string64							name;
+	sprintf_s							(name,names[m_state],m_slot,m_sway);
+	return								(smart_cast<IKinematicsAnimated*>(object().Visual())->ID_Cycle_Safe(name));
+}
+
+void CStalkerCombatActionStunned::update_animation	(CBlend *blend)
+{
+	if (!blend || (blend->motionID != motion()))
+		return;
+
+	// every part of the body has a blend of its own
+	struct tune : public IterateBlendsCallback {
+		MotionID						m_motion;
+		float							m_speed;
+		float							m_start_time;
+
+		virtual void operator()			(CBlend &blend)
+		{
+			if (blend.motionID != m_motion)
+				return;
+
+			blend.speed					= m_speed;
+			blend.timeCurrent			= _max(blend.timeCurrent,m_start_time);
+		}
+	}									tune;
+	tune.m_motion						= blend->motionID;
+	tune.m_speed						= m_state == eStateRise ? s_rise_speed : 1.f;
+	tune.m_start_time					= m_state == eStateFall ? m_fall_start_time : (m_state == eStateRise ? s_rise_start_time : 0.f);
+	smart_cast<IKinematicsAnimated*>(object().Visual())->LL_IterateBlends(tune);
+
+	if (m_state == eStateRise) {
+		if (blend->timeCurrent >= s_rise_finish_time)
+			m_storage->set_property		(eWorldPropertyStartedToKneel,false);
+		return;
+	}
+
+	if ((m_state == eStateFall) && (blend->timeCurrent < s_fall_finish_time))
+		return;
+
+	m_state								= object().stunned() ? eStateSway : eStateRise;
 }
 
 //////////////////////////////////////////////////////////////////////////

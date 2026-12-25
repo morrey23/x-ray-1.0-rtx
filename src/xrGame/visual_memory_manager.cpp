@@ -403,6 +403,9 @@ bool CVisualMemoryManager::visible(const CGameObject *game_object, float time_de
 	if (game_object->getDestroy())
 		return					(false);
 
+	if (m_object && m_object->stunned())
+		return					(false);
+
 #ifndef USE_STALKER_VISION_FOR_MONSTERS
 	if (!m_stalker && !m_client)
 		return					(true);
@@ -411,6 +414,9 @@ bool CVisualMemoryManager::visible(const CGameObject *game_object, float time_de
 	float						object_distance, distance = object_visible_distance(game_object, object_distance);
 	const float					luminocity = object_luminocity(game_object), dark = current_state().m_dark_view_distance;
 	distance					*= dark + (1.f - dark)*luminocity;
+	// first he sees what is near again
+	if (m_object)
+		distance				*= m_object->awareness();
 
 	CNotYetVisibleObject		*object = not_yet_visible_object(game_object);
 
@@ -685,7 +691,7 @@ void CVisualMemoryManager::update(float time_delta)
 			xr_vector<CVisibleObject>::iterator	I = m_objects->begin();
 			xr_vector<CVisibleObject>::iterator	E = m_objects->end();
 			for (; I != E; ++I)
-				if ((*I).m_level_time + current_state().m_still_visible_time < Device.dwTimeGlobal)
+				if (((*I).m_level_time + current_state().m_still_visible_time < Device.dwTimeGlobal) || (m_object && m_object->stunned()))
 					(*I).visible(mask, false);
 		}
 		STOP_PROFILE
