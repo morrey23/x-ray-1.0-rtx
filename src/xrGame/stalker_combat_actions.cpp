@@ -2315,6 +2315,9 @@ MotionID CStalkerCombatActionStunned::select_animation	(bool &animation_movement
 
 MotionID CStalkerCombatActionStunned::motion		() const
 {
+	if (object().seized())
+		return							(object().seize_motion());
+
 	static LPCSTR const					names[] = { "idle_0_to_psy_%d_idle_0", "psy_%d_idle_%d", "psy_%d_idle_0_to_idle_0" };
 
 	string64							name;
@@ -2326,6 +2329,12 @@ void CStalkerCombatActionStunned::update_animation	(CBlend *blend)
 {
 	if (!blend || (blend->motionID != motion()))
 		return;
+
+	// when he is free he stays on his knees for a while
+	if (object().seized()) {
+		m_state							= eStateSway;
+		return;
+	}
 
 	// every part of the body has a blend of its own
 	struct tune : public IterateBlendsCallback {

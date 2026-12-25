@@ -185,6 +185,7 @@ void CAI_Stalker::reinit()
 	set_crawl_motion(eCrawlMotionNone);
 	m_crawl_distance = 0.f;
 	m_crawl_time = 0;
+	m_seize_end_time = 0;
 
 	m_throw_actual = false;
 	m_computed_object_position = Fvector().set(flt_max, flt_max, flt_max);
@@ -1020,6 +1021,7 @@ void CAI_Stalker::UpdateCL()
 			STOP_PROFILE
 
 			update_crawl();
+			update_seize();
 		}
 #ifdef DEBUG
 	debug_text();

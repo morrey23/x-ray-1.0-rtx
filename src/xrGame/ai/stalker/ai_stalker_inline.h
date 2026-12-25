@@ -196,6 +196,16 @@ IC	float CAI_Stalker::melee_stun_power							() const
 	return					(m_melee_stun_power);
 }
 
+IC	bool CAI_Stalker::seized									() const
+{
+	return					(Device.dwTimeGlobal < m_seize_end_time);
+}
+
+IC	const MotionID &CAI_Stalker::seize_motion					() const
+{
+	return					(m_seize_motion);
+}
+
 IC	CAI_Stalker::CLaunch &CAI_Stalker::launch					()
 {
 	return					(m_launch);
