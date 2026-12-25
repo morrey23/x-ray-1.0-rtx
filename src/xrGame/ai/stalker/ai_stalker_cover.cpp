@@ -118,6 +118,12 @@ bool CAI_Stalker::can_use_smart_covers				() const
 	if (!enemy || !enemy->human_being())
 		return							(false);
 
+	// a novice forgets about covers for a while, everyone at his own time
+	static const u32					period = 15000;
+	CRandom								random(s32(u32(ID())*73856093 ^ (Device.dwTimeGlobal/period)*19349663));
+	if (random.randF() >= rank_cover())
+		return							(false);
+
 	// the poses are made for automatic rifles
 	CWeapon								*weapon = smart_cast<CWeapon*>(best_weapon());
 	return								(weapon && (weapon->animation_slot() == 2));

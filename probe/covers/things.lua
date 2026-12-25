@@ -34,9 +34,9 @@ function things.fight(k)
 	fight.start(t.back.x, t.back.y, t.back.z, t.node, 1)
 	for _, id in ipairs(fight.ids) do local n = level.object_by_id(id) if n then n:invulnerable(true) end end
 end
-function things.squads(x, y, z, lv, x2, y2, z2, lv2, count)
+function things.squads(x, y, z, lv, x2, y2, z2, lv2, count, rank, rank2)
 	fight.stop()
-	fight.start(x, y, z, lv, count)
-	fight.start(x2, y2, z2, lv2, count, nil, "esc_stalker_respawn_1")
+	fight.start(x, y, z, lv, count, nil, nil, rank)
+	fight.start(x2, y2, z2, lv2, count, nil, "esc_stalker_respawn_1", rank2)
 end
 say("loaded")

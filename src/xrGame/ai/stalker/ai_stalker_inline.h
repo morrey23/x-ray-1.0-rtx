@@ -96,6 +96,26 @@ IC	void CAI_Stalker::can_throw_grenades						(const bool &value)
 	m_can_throw_grenades	= value;
 }
 
+IC	float CAI_Stalker::rank_visibility							() const
+{
+	return					(m_fRankVisibility);
+}
+
+IC	float CAI_Stalker::rank_speed								() const
+{
+	return					(m_fRankSpeed);
+}
+
+IC	float CAI_Stalker::rank_delay								() const
+{
+	return					(m_fRankDelay);
+}
+
+IC	float CAI_Stalker::rank_cover								() const
+{
+	return					(m_fRankCover);
+}
+
 IC	const u32 &CAI_Stalker::throw_time_interval					() const
 {
 	return					(m_throw_time_interval);

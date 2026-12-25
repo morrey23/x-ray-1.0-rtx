@@ -2,10 +2,11 @@
 -- run_string dofile([[<this folder>/fight.lua]]) , then fight.start(x, y, z, node), fight.where()
 fight = fight or {}
 fight.ids = {}
-function fight.start(x, y, z, lv, count, gun, section)
+function fight.start(x, y, z, lv, count, gun, section, rank)
 	local p = vector():set(x, y, z)
 	for i = 1, count or 1 do
 		local o = alife():create(section or "esc_soldier_respawn_1", p, lv, db.actor:game_vertex_id())
+		if rank then o:set_rank(rank) end
 		table.insert(fight.ids, o.id)
 	end
 	for i = 1, 100 do

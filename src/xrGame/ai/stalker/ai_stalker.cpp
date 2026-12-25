@@ -617,13 +617,25 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float novice_rank_dispersion = pSettings->r_float("ranks_properties", "dispersion_novice_k");
 	static float expirienced_rank_dispersion = pSettings->r_float("ranks_properties", "dispersion_experienced_k");
 
+	static float novice_rank_speed = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "speed_novice_k", 1.f);
+	static float expirienced_rank_speed = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "speed_experienced_k", 1.f);
 
+	static float novice_rank_delay = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "delay_novice_k", 1.f);
+	static float expirienced_rank_delay = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "delay_experienced_k", 1.f);
+
+	static float novice_rank_cover = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "cover_novice_k", 1.f);
+	static float expirienced_rank_cover = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "cover_experienced_k", 1.f);
+
+	// most of the profiles have ranks from 0 to 100, those of Kordon from 0 to 900 as the interface shows them
 	CHARACTER_RANK_VALUE rank = Rank();
-	clamp(rank, 0, 100);
-	float rank_k = float(rank) / 100.f;
+	float rank_k = float(rank) / (rank > 100 ? 900.f : 100.f);
+	clamp(rank_k, 0.f, 1.f);
 	m_fRankImmunity = novice_rank_immunity + (expirienced_rank_immunity - novice_rank_immunity) * rank_k;
 	m_fRankVisibility = novice_rank_visibility + (expirienced_rank_visibility - novice_rank_visibility) * rank_k;
 	m_fRankDisperison = expirienced_rank_dispersion + (novice_rank_dispersion - expirienced_rank_dispersion) * (1 - rank_k);
+	m_fRankSpeed = novice_rank_speed + (expirienced_rank_speed - novice_rank_speed) * rank_k;
+	m_fRankDelay = novice_rank_delay + (expirienced_rank_delay - novice_rank_delay) * rank_k;
+	m_fRankCover = novice_rank_cover + (expirienced_rank_cover - novice_rank_cover) * rank_k;
 
 	if (!fis_zero(SpecificCharacter().panic_threshold()))
 		m_panic_threshold = SpecificCharacter().panic_threshold();

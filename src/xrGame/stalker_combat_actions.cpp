@@ -49,6 +49,7 @@ const float TEMP_DANGER_DISTANCE	= 5.f;
 const u32	TEMP_DANGER_INTERVAL	= 120000;
 
 const float	CLOSE_MOVE_DISTANCE		= -10.f;
+const float	RUN_TO_COVER_DISTANCE	= 3.f;		// nearer than that he walks
 
 const u32	CROUCH_LOOK_OUT_DELTA	= 5000;
 
@@ -440,8 +441,9 @@ void CStalkerActionTakeCover::initialize		()
 	inherited::initialize						();
 
 	m_body_state								= object().movement().body_state();
-//	m_movement_type								= Random.randI(2) ? eMovementTypeRun : eMovementTypeWalk;
-	m_movement_type								= eMovementTypeWalk;
+	// an experienced man runs from cover to cover, against monsters everyone walks and fires
+	bool const									run = object().memory().enemy().selected()->human_being() && (::Random.randF() < object().rank_cover());
+	m_movement_type								= run ? eMovementTypeRun : eMovementTypeWalk;
 
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
@@ -481,10 +483,8 @@ void CStalkerActionTakeCover::execute		()
 	if (!mem_object.m_object)
 		return;
 
-	if (object().movement().detail().distance_to_target() > CLOSE_MOVE_DISTANCE)
-		object().movement().set_body_state		(eBodyStateStand);
-	else
-		object().movement().set_movement_type	(m_movement_type);
+	object().movement().set_body_state			(eBodyStateStand);
+	object().movement().set_movement_type		(object().movement().detail().distance_to_target() > RUN_TO_COVER_DISTANCE ? m_movement_type : eMovementTypeWalk);
 
 	Fvector								position = mem_object.m_object_params.m_position;
 	const CCoverPoint					*point = object().best_cover(position);
@@ -1277,7 +1277,7 @@ void CStalkerCombatActionThrowGrenade::execute()
 //////////////////////////////////////////////////////////////////////////
 
 static const u32	s_wait_enemy_in_smart_cover_time	= 30000;
-static const u32	s_hide_after_hit_time				= 16000;
+static const float	s_hide_after_hit_time				= 8000.f;	// of a man of the middle rank
 static const u32	s_enter_time						= 2500;
 static const float	s_enter_speed						= 1.5f;
 
@@ -1412,7 +1412,7 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 
 	switch (state) {
 		case eStateIdle : {
-			m_state_end_time			+= ::Random.randI(1500,4000);
+			m_state_end_time			+= iFloor(object().rank_delay()*::Random.randF(1500.f,4000.f));
 			break;
 		}
 		case eStateFire : {
@@ -1530,7 +1530,7 @@ void CStalkerCombatActionSmartCover::update_state	()
 	if (!weapon || (weapon->GetState() == CWeapon::eReload) || (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize()/3))
 		return;
 
-	if (last_hit_time && (Device.dwTimeGlobal < last_hit_time + s_hide_after_hit_time))
+	if (last_hit_time && (Device.dwTimeGlobal < last_hit_time + iFloor(object().rank_delay()*s_hide_after_hit_time)))
 		return;
 
 	set_state							(::Random.randI(4) ? eStateIdle2Fire : eStateLookout);

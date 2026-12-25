@@ -216,6 +216,9 @@ void CStalkerActionCombatBase::select_queue_params	(const float &distance, u32 &
 			}
 	}
 	}
+
+	min_queue_interval = iFloor(object().rank_delay()*float(min_queue_interval));
+	max_queue_interval = iFloor(object().rank_delay()*float(max_queue_interval));
 }
 
 void CStalkerActionCombatBase::play_panic_sound		(u32 max_start_time, u32 min_start_time, u32 max_stop_time, u32 min_stop_time, u32 id)

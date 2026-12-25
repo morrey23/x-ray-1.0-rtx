@@ -420,7 +420,7 @@ void CStalkerMovementManager::parse_velocity_mask	()
 		}
 	}
 	
-	object().m_fCurSpeed	= current_velocity.linear_velocity;
+	object().m_fCurSpeed	= speed_factor()*current_velocity.linear_velocity;
 	m_body.speed			= current_velocity.real_angular_velocity;
 	set_desirable_speed		(object().m_fCurSpeed);
 
@@ -556,6 +556,7 @@ float CStalkerMovementManager::speed					(const EMovementDirection &movement_dir
 	VERIFY								(movement_type() != eMovementTypeStand);
 
 	return								(
+		speed_factor()*
 		m_velocities->velocity	(
 			mental_state(),
 			body_state(),
@@ -563,6 +564,12 @@ float CStalkerMovementManager::speed					(const EMovementDirection &movement_dir
 			movement_direction
 		)
 	);
+}
+
+// people of different ranks walk side by side till there is a fight
+float CStalkerMovementManager::speed_factor			() const
+{
+	return								(mental_state() == eMentalStateFree ? 1.f : object().rank_speed());
 }
 
 void CStalkerMovementManager::setup_speed_from_animation(const float &speed)

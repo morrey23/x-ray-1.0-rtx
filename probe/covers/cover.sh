@@ -6,10 +6,11 @@ running() { tasklist 2>/dev/null | grep -ci xrEngine; }
 if node mcp.js statistic >/dev/null 2>&1; then node mcp.js console quit >/dev/null 2>&1; for i in $(seq 1 20); do [ "$(running)" = 0 ] && break; sleep 0.5; done; fi
 [ "$(running)" = 0 ] || { echo "another game runs, not started"; exit 1; }
 mkdir -p bin_cover _cover_/savedgames _cover_/logs
-# the engine, the renderers and their shaders are the ones that the player has, the game library is of the covers branch
+# the engine, the renderers and their shaders are the ones that the player has, the game library is of the covers branch or of FROM
 [ -f bin_cover/xrEngine.exe ] || cp bin_mcp/*.{dll,exe} bin_cover/
 cp -u bin_ready/*.{dll,exe} bin_cover/; rm -rf _cover_/shaders; cp -r gamedata/shaders _cover_/
-E=../engine_covers; cp $E/binaries/Release/xrGame.{dll,pdb} bin_cover/ || exit 1
+E=${FROM:-../engine_covers};	# FROM=../engine : the common tree
+ cp $E/binaries/Release/xrGame.{dll,pdb} bin_cover/ || exit 1
 # the configs and scripts of the branch lie in the common gamedata only while the probe copy starts : the player's game has an older library
 B=_cover_/common; [ -d $B ] && { echo "the common files were not given back, look into $B"; exit 1; }
 give() { mkdir -p $B/old; (cd $E/gamedata && find config scripts -type f) | while read -r x; do

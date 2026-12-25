@@ -206,6 +206,9 @@ void CStalkerAnimationManager::play_legs					()
 	if (!legs().blend())
 		return;
 
+	// the feet keep up with the body
+	legs().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(legs().animation())->Speed()*object().movement().speed_factor();
+
 	object().movement().setup_speed_from_animation	(speed);
 }
 

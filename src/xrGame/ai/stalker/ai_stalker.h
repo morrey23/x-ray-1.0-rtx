@@ -129,6 +129,9 @@ private:
 	float							m_fRankDisperison;
 	float							m_fRankVisibility;
 	float							m_fRankImmunity;
+	float							m_fRankSpeed;		// of his legs in a fight
+	float							m_fRankDelay;		// between his bursts, and while he hides
+	float							m_fRankCover;		// the part of a fight when he thinks of a cover
 
 	// best item/ammo selection members
 public:
@@ -782,6 +785,10 @@ private:
 	bool	m_can_select_items;
 
 public:
+	IC		float						rank_visibility() const;
+	IC		float						rank_speed() const;
+	IC		float						rank_delay() const;
+	IC		float						rank_cover() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 
