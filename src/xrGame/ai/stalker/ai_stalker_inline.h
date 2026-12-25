@@ -136,6 +136,11 @@ IC	float CAI_Stalker::melee_shove_impulse						() const
 	return					(m_melee_shove_impulse);
 }
 
+IC	float CAI_Stalker::melee_stun_power							() const
+{
+	return					(m_melee_stun_power);
+}
+
 IC	const u32 &CAI_Stalker::throw_time_interval					() const
 {
 	return					(m_throw_time_interval);

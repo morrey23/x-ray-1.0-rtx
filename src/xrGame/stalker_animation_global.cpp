@@ -41,7 +41,7 @@ void CStalkerAnimationManager::global_play_callback			(CBlend *blend)
 
 MotionID CStalkerAnimationManager::global_critical_hit		()
 {
-	if (!object().critically_wounded())
+	if (!object().critically_wounded() || (object().critical_wound_type() == critical_wound_type_dummy))
 		return					(MotionID());
 
 	if (global().animation())

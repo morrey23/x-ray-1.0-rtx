@@ -372,6 +372,41 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionStunned
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionStunned : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	enum EState {
+		eStateFall,				// on his knees, his head to the ground
+		eStateSway,				// sits so and holds his head
+		eStateRise,
+	};
+
+private:
+	EState				m_state;
+	u32					m_slot;				// 1 when there is something in his right hand
+	u32					m_sway;				// everybody has his own
+	float				m_fall_start_time;
+
+public:
+						CStalkerCombatActionStunned		(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+
+private:
+			MotionID	motion							() const;
+			void		update_animation				(CBlend *blend);
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionSmartCover
 //////////////////////////////////////////////////////////////////////////
 

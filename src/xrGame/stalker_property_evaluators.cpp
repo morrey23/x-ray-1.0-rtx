@@ -312,7 +312,7 @@ CStalkerPropertyEvaluatorPanic::CStalkerPropertyEvaluatorPanic	(CAI_Stalker *obj
 _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 {
 	// a throw, a blow and a wound that has stopped him are played to the end, a smart cover is left at once
-	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_object->critically_wounded())
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_storage->property(eWorldPropertyStartedToKneel) || m_object->critically_wounded())
 		return			(false);
 
 	return				(m_object->panic());
@@ -386,6 +386,34 @@ _value_type CStalkerPropertyEvaluatorPlayerOnThePath::evaluate	()
 		return					(false);
 
 	return						(object().movement().is_object_on_the_way(Actor(),2.f));
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorCriticallyWounded
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorCriticallyWounded::CStalkerPropertyEvaluatorCriticallyWounded	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited		(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorCriticallyWounded::evaluate	()
+{
+	return						(m_storage->property(eWorldPropertyStartedToKneel) || object().critically_wounded());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldKneel
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldKneel::CStalkerPropertyEvaluatorShouldKneel	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited		(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldKneel::evaluate	()
+{
+	return						(m_storage->property(eWorldPropertyStartedToKneel) || object().should_kneel());
 }
 
 //////////////////////////////////////////////////////////////////////////

@@ -66,6 +66,10 @@ CEntityAlive::CEntityAlive()
 	m_squad_index			= u8(-1);
 
 	m_material_manager		= 0;
+
+	m_stun_time				= 0;
+	m_stun_recovery_time	= 0;
+	m_stun_end_time			= 0;
 }
 
 CEntityAlive::~CEntityAlive()
@@ -82,6 +86,9 @@ void CEntityAlive::Load		(LPCSTR section)
 	conditions().LoadImmunities		(pSettings->r_string(section,"immunities_sect"),pSettings);
 
 	m_fFood					= 100*pSettings->r_float	(section,"ph_mass");
+
+	m_stun_time				= READ_IF_EXISTS(pSettings,r_u32,section,"stun_time",3000);
+	m_stun_recovery_time	= READ_IF_EXISTS(pSettings,r_u32,section,"stun_recovery_time",2000);
 
 	//bloody wallmarks
 	if(0==m_pBloodMarksVector)
@@ -196,6 +203,13 @@ void CEntityAlive::reinit()
 
 	m_fAccuracy				= 25.f;
 	m_fIntelligence			= 25.f;
+	m_stun_end_time			= 0;
+}
+
+// the power of an explosion at his feet is 1
+void CEntityAlive::stun		(float power, const Fvector &position)
+{
+	m_stun_end_time			= _max(m_stun_end_time,Device.dwTimeGlobal + iFloor(power*float(m_stun_time)));
 }
 
 void CEntityAlive::reload		(LPCSTR section)

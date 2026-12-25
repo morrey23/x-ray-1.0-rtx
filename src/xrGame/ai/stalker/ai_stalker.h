@@ -143,7 +143,11 @@ private:
 	u32								m_melee_interval;
 	float							m_melee_hit_power;
 	float							m_melee_shove_impulse;
+	float							m_melee_stun_power;
 	u32								m_last_melee_time;
+
+	u32								m_stun_kneel_time;
+	float							m_stun_armor_factor;
 
 	// best item/ammo selection members
 public:
@@ -343,8 +347,12 @@ public:
 	MotionID					melee_animation(StalkerSpace::EMeleeAnimation animation, u32 slot) const;
 	IC		float						melee_hit_power() const;
 	IC		float						melee_shove_impulse() const;
+	IC		float						melee_stun_power() const;
 	void						on_melee_completed();
 	void						on_shove(const Fvector &direction, float impulse);
+
+	virtual	void						stun(float power, const Fvector &position);
+	bool						should_kneel() const;
 
 	virtual LPCSTR						Name() const;
 	virtual BOOL						feel_touch_contact(CObject* O);

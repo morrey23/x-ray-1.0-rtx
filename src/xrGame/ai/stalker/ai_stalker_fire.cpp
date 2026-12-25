@@ -23,6 +23,7 @@
 #include "../../memory_manager.h"
 #include "../../hit_memory_manager.h"
 #include "../../enemy_manager.h"
+#include "../../danger_manager.h"
 #include "../../item_manager.h"
 #include "../../stalker_movement_manager.h"
 #include "../../entitycondition.h"
@@ -71,6 +72,7 @@ static u32	 const WALL_FIRE_INTERVAL = 700;
 static u32	 const DARK_WALL_FIRE_INTERVAL = 4000;
 static float const PIERCED_SHOOT_FACTOR = .5f;
 static float const DARK_DISPERSION_FACTOR = 2.f;
+static float const STUNNED_DISPERSION_FACTOR = 4.f;
 
 static float const min_throw_distance = 10.f;
 
@@ -80,6 +82,7 @@ float CAI_Stalker::GetWeaponAccuracy() const
 
 	//влияние ранга на меткость
 	base *= m_fRankDisperison;
+	base *= STUNNED_DISPERSION_FACTOR + (1.f - STUNNED_DISPERSION_FACTOR)*awareness();
 
 	if (const CEntityAlive *enemy = memory().enemy().selected())
 		base			*= DARK_DISPERSION_FACTOR + (1.f - DARK_DISPERSION_FACTOR)*memory().visual().object_luminocity(enemy);
@@ -1077,11 +1080,6 @@ void CAI_Stalker::on_shove(const Fvector &direction, float impulse)
 	if (!g_Alive() || wounded())
 		return;
 
-	if (!critically_wounded() && critical_wound_external_conditions_suitable()) {
-		m_critical_wound_type = critical_wound_type_torso;
-		critical_wounded_state_start();
-	}
-
 	CPHMovementControl		*movement_control = character_physics_support()->movement();
 	u32 const				vertex_id = ai().level_graph().check_position_in_direction(ai_location().level_vertex_id(), Position(), Fvector().mad(Position(), direction, distance));
 	if (!movement_control->CharacterExist() || !ai().level_graph().valid_vertex_id(vertex_id) || !movement().restrictions().accessible(vertex_id))
@@ -1090,6 +1088,36 @@ void CAI_Stalker::on_shove(const Fvector &direction, float impulse)
 	// on a path he would be put back at once
 	movement().clear_path();
 	movement_control->ApplyImpulse(direction, impulse);
+}
+
+// he staggers from a weak one, for a strong one see CStalkerCombatActionStunned
+void CAI_Stalker::stun(float power, const Fvector &position)
+{
+	if (!g_Alive() || wounded() || invulnerable())
+		return;
+
+	power					*= rank_delay();
+	if (m_boneHitProtection && !fis_zero(m_boneHitProtection->getBoneArmor(smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head")), EPS))
+		power				*= m_stun_armor_factor;
+
+	bool const				already_critically_wounded = critically_wounded();
+	inherited::stun(power, position);
+
+	// he has not heard what it was, but he remembers where
+	if (!memory().enemy().selected())
+		memory().danger().add(CDangerObject(0, position, Device.dwTimeGlobal, CDangerObject::eDangerTypeAttackSound, CDangerObject::eDangerPerceiveTypeSound));
+
+	if (already_critically_wounded || should_kneel() || !critical_wound_external_conditions_suitable())
+		return;
+
+	m_critical_wound_type = ::Random.randI(2) ? critical_wound_type_head : critical_wound_type_torso;
+	critical_wounded_state_start();
+}
+
+// it is worth while only for a long one, he needs time to stand up as well
+bool CAI_Stalker::should_kneel() const
+{
+	return					(stunned(m_stun_kneel_time));
 }
 
 // shot effector stuff
@@ -1351,15 +1379,10 @@ void CAI_Stalker::on_throw_completed()
 
 bool CAI_Stalker::critically_wounded()
 {
-	if (critical_wound_type() == critical_wound_type_dummy)
-		return					(false);
-
-	if (!brain().CStalkerPlanner::m_storage.property(StalkerDecisionSpace::eWorldPropertyCriticallyWounded)) {
+	if ((critical_wound_type() != critical_wound_type_dummy) && !brain().CStalkerPlanner::m_storage.property(StalkerDecisionSpace::eWorldPropertyCriticallyWounded))
 		critical_wounded_state_stop();
-		return					(false);
-	}
 
-	return						(true);
+	return						(stunned() || (critical_wound_type() != critical_wound_type_dummy));
 }
 
 bool CAI_Stalker::critical_wound_external_conditions_suitable()

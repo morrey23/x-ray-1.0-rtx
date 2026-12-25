@@ -133,7 +133,7 @@ void CSoundMemoryManager::feel_sound_new(CObject *object, int sound_type, CSound
 #endif // MASTER_GOLD
 
 	VERIFY					(_valid(sound_power));
-	if (!m_sounds)
+	if (!m_sounds || m_object->stunned())
 		return;
 
 	if (user_data)
@@ -177,7 +177,7 @@ void CSoundMemoryManager::feel_sound_new(CObject *object, int sound_type, CSound
 	
 	VERIFY					(_valid(sound_power));
 	if (m_stalker)
-		sound_power			*= m_stalker->rank_hearing();
+		sound_power			*= m_stalker->rank_hearing()*m_stalker->awareness();
 
 	VERIFY					(_valid(sound_power));
 	if (sound_power >= m_sound_threshold) {

@@ -535,6 +535,10 @@ void CAI_Stalker::Load(LPCSTR section)
 	m_melee_interval = READ_IF_EXISTS(pSettings, r_u32, section, "melee_interval", 2000);
 	m_melee_hit_power = READ_IF_EXISTS(pSettings, r_float, section, "melee_hit_power", .2f);
 	m_melee_shove_impulse = READ_IF_EXISTS(pSettings, r_float, section, "melee_shove_impulse", 250.f);
+	m_melee_stun_power = READ_IF_EXISTS(pSettings, r_float, section, "melee_stun_power", .25f);
+
+	m_stun_kneel_time = READ_IF_EXISTS(pSettings, r_u32, section, "stun_kneel_time", 2000);
+	m_stun_armor_factor = READ_IF_EXISTS(pSettings, r_float, section, "stun_armor_factor", .6f);
 }
 
 BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
