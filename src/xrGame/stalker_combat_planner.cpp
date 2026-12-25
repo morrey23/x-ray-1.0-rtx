@@ -70,6 +70,7 @@ void CStalkerCombatPlanner::setup				(CAI_Stalker *object, CPropertyStorage *sto
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyUseCrouchToLookOut,	true);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyKilledWounded,		false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToThrowGrenade, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver, false);
 
 	this->object().brain().CStalkerPlanner::m_storage.set_property(eWorldPropertyCriticallyWounded,	false);
 	
@@ -116,6 +117,7 @@ void CStalkerCombatPlanner::initialize			()
 		object().brain().CStalkerPlanner::m_storage.set_property(eWorldPropertyCriticallyWounded,	false);
 	}
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToThrowGrenade, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver, false);
 
 	object().agent_manager().member().member(m_object).cover(0);
 	// this is fake, should be revisited
@@ -197,6 +199,7 @@ void CStalkerCombatPlanner::add_evaluators		()
 	add_evaluator			(eWorldPropertyKilledWounded	,xr_new<CStalkerPropertyEvaluatorMember>			(&object().brain().CStalkerPlanner::m_storage,eWorldPropertyKilledWounded,true,true,"killed critically wounded"));
 
 	add_evaluator           (eWorldPropertyShouldThrowGrenade, new CStalkerPropertyEvaluatorShouldThrowGrenade  (m_object, "should throw grenade"));
+	add_evaluator			(eWorldPropertyShouldJumpOver	,xr_new<CStalkerPropertyEvaluatorShouldJumpOver>	(m_object,"should jump over"));
 	add_evaluator			(eWorldPropertyInSmartCover		,xr_new<CStalkerPropertyEvaluatorInSmartCover>		(m_object,"in smart cover"));
 
 }
@@ -287,6 +290,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
 	add_condition			(action,eWorldPropertyPlayerOnThePath,	false);
 	add_condition			(action,eWorldPropertyInSmartCover,		false);
+	add_condition			(action,eWorldPropertyShouldJumpOver,	false);
 	add_effect				(action,eWorldPropertyInCover,			true);
 	
 	add_effect				(action,eWorldPropertyLookedOut,		false);
@@ -343,6 +347,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyPlayerOnThePath,	false);
 	add_condition           (action,eWorldPropertyShouldThrowGrenade, false);
 	add_condition			(action,eWorldPropertyInSmartCover,		false);
+	add_condition			(action,eWorldPropertyShouldJumpOver,	false);
 	add_effect				(action,eWorldPropertyEnemyDetoured,	true);
 	add_operator			(eWorldOperatorDetourEnemy,				action);
 
@@ -361,6 +366,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(search_planner,eWorldPropertyPlayerOnThePath,	false);
 	add_condition           (search_planner,eWorldPropertyShouldThrowGrenade, false);
 	add_condition			(search_planner,eWorldPropertyInSmartCover,	false);
+	add_condition			(search_planner,eWorldPropertyShouldJumpOver,	false);
 	add_effect				(search_planner,eWorldPropertyPureEnemy,		false);
 	add_operator			(eWorldOperatorSearchEnemy,				search_planner);
 
@@ -473,6 +479,13 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition(action, eWorldPropertyShouldThrowGrenade, true);
 	add_effect(action, eWorldPropertyShouldThrowGrenade, false);
 	add_operator(eWorldOperatorThrowGrenade, action);
+
+	action					= xr_new<CStalkerCombatActionJumpOver>	(m_object,"jump_over");
+	add_condition			(action,eWorldPropertyCriticallyWounded,false);
+	add_condition			(action,eWorldPropertyPureEnemy,		true);
+	add_condition			(action,eWorldPropertyShouldJumpOver,	true);
+	add_effect				(action,eWorldPropertyShouldJumpOver,	false);
+	add_operator			(eWorldOperatorJumpOver,				action);
 
 	action					= xr_new<CStalkerCombatActionSmartCover>	(m_object,"in_smart_cover");
 	add_condition			(action,eWorldPropertyCriticallyWounded,false);

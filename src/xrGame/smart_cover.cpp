@@ -373,3 +373,58 @@ void smart_cover::object_covers(Fvector const& position, float radius, Fvector c
 		}
 	}
 }
+
+//////////////////////////////////////////////////////////////////////////
+// hurdle
+//////////////////////////////////////////////////////////////////////////
+
+bool smart_cover::find_hurdle(Fvector const& position, Fvector const& target, CObject* object, hurdle& result)
+{
+	static const float	s_min_height = .6f, s_max_height = 1.15f, s_max_thickness = .9f;
+	static const float	s_landing_distance	= 1.3f;	// from the near side of the hurdle
+	static const float	s_look_height		= 1.35f;
+
+	Fvector				to_target	= Fvector().sub(target, position);
+	to_target.y			= 0.f;
+	if (to_target.magnitude() < s_wall_distance + s_landing_distance)
+		return			false;
+	to_target.normalize	();
+
+	solid_picker		picker(object);
+	Fvector				direction;
+	float				distance;
+	if (!find_wall(picker, above(position, .4f), to_target, distance, direction) || (direction.dotproduct(to_target) < .8f))
+		return			false;
+
+	// he jumps straight across it
+	distance			= picker.pick(above(position, .4f), direction, s_wall_distance);
+	if (distance >= s_wall_distance)
+		return			false;
+
+	float const			length		= distance + s_landing_distance;
+	for (float height : { s_look_height, 1.8f, 2.2f })
+		if (picker.pick(above(position, height), direction, length + .3f) < length + .3f)
+			return		false;
+
+	auto				floor		= [&](float offset) { return s_look_height - picker.pick(Fvector().mad(above(position, s_look_height), direction, offset), s_down, 2.f); };
+	float				top			= 0.f;
+	for (float offset = .1f; offset < s_landing_distance - .2f; offset += .15f) {
+		float const		height		= floor(distance + offset);
+		if ((offset > s_max_thickness) && (height > .5f))
+			return		false;
+		top				= _max(top, height);
+	}
+	if ((top < s_min_height) || (top > s_max_height))
+		return			false;
+
+	float const			landing		= floor(length);
+	if ((_abs(landing) > s_floor_difference) || (_abs(floor(length + .3f) - landing) > .3f))
+		return			false;
+
+	CLevelGraph const&	graph		= ai().level_graph();
+	result.m_start		= position;
+	result.m_finish		= Fvector().mad(above(position, landing), direction, length);
+	result.m_distance	= distance;
+	result.m_height		= top;
+	return				graph.valid_vertex_position(result.m_finish) && graph.valid_vertex_id(graph.vertex_id(result.m_finish));
+}

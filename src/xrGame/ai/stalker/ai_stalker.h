@@ -661,6 +661,7 @@ public:
 	void						best_cover_can_try_advance();
 	const CCoverPoint			*best_cover(const Fvector &position_to_cover_from);
 	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
+	bool						find_hurdle(smart_cover::hurdle &result) const;
 	IC		CCoverPoint const* const&	current_best_cover() const;
 
 public:

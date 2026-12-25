@@ -51,6 +51,7 @@ namespace StalkerDecisionSpace {
 		eWorldPropertyEnemyLocationReached,
 		eWorldPropertyAmbushLocationReached,
 		eWorldPropertyStartedToThrowGrenade,
+		eWorldPropertyStartedToJumpOver,
 
 		eWorldPropertyDangerUnknown,
 		eWorldPropertyDangerInDirection,
@@ -66,6 +67,7 @@ namespace StalkerDecisionSpace {
 		eWorldPropertyInsideAnomaly,
 
 		eWorldPropertyShouldThrowGrenade,
+		eWorldPropertyShouldJumpOver,
 
 		eWorldPropertyLowCover,
 
@@ -150,6 +152,7 @@ namespace StalkerDecisionSpace {
 		eWorldOperatorKillEnemyIfCriticallyWounded,
 		eWorldOperatorPauseAfterKill,
 		eWorldOperatorThrowGrenade,
+		eWorldOperatorJumpOver,
 		eWorldOperatorRunToCover,
 		eWorldOperatorWaitInCover,
 		eWorldOperatorReachEnemyLocation,

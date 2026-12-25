@@ -491,6 +491,24 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate	()
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldJumpOver
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldJumpOver::CStalkerPropertyEvaluatorShouldJumpOver	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldJumpOver::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToJumpOver))
+		return					(true);
+
+	smart_cover::hurdle			hurdle;
+	return						(object().find_hurdle(hurdle));
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorInSmartCover
 //////////////////////////////////////////////////////////////////////////
 

@@ -21,6 +21,7 @@
 #include "../../enemy_manager.h"
 #include "../../weapon.h"
 #include "../../ai_debug.h"
+#include "../../agent_member_manager.h"
 
 extern const float MIN_SUITABLE_ENEMY_DISTANCE = 3.f;
 
@@ -271,6 +272,27 @@ const smart_cover::loophole *CAI_Stalker::best_loophole	(const CCoverPoint &cove
 	}
 
 	return								(m_best_loophole.m_description ? &m_best_loophole : 0);
+}
+
+bool CAI_Stalker::find_hurdle						(smart_cover::hurdle &result) const
+{
+	if (!can_use_smart_covers() || (movement().movement_type() != eMovementTypeRun) || (movement().body_state() != eBodyStateStand))
+		return							(false);
+
+	// the one who goes round the enemy jumps over the wall that has covered him, the others only over what is on their way
+	Fvector								target;
+	u32 const							dest_vertex_id = movement().level_dest_vertex_id();
+	if (agent_manager().member().member(this).detour())
+		target							= memory().memory(memory().enemy().selected()).m_object_params.m_position;
+	else if (!movement().path_completed() && ai().level_graph().valid_vertex_id(dest_vertex_id))
+		target							= ai().level_graph().vertex_position(dest_vertex_id);
+	else
+		return							(false);
+
+	return								(
+		smart_cover::find_hurdle(Position(),target,const_cast<CAI_Stalker*>(this),result) &&
+		movement().restrictions().accessible(result.m_finish)
+	);
 }
 
 float CAI_Stalker::best_cover_value					(const Fvector &position_to_cover_from)

@@ -61,6 +61,17 @@ loophole				best_loophole	(Fvector const& position, Fvector const& enemy_positio
 // which part of the way is under fire, from 0 to 1
 float					open_part		(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object);
 
+// a low wall or a thing to jump over
+struct hurdle {
+	Fvector				m_start;
+	Fvector				m_finish;		// on the floor behind it
+	float				m_distance;		// from the start to it
+	float				m_height;
+};
+
+// is there a hurdle in a few steps on the straight way to the target
+bool					find_hurdle		(Fvector const& position, Fvector const& target, CObject* object, hurdle& result);
+
 // the covers behind crates, barrels and other things that the level knows nothing about
 void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);
 

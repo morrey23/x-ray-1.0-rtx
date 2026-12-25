@@ -23,7 +23,7 @@ sed 's/_mcp_/_cover_/' fsgame_mcp.ltx > fsgame_cover.ltx
 sed -e 's/^renderer .*/renderer renderer_r5/' -e 's/^rs_fps_limit .*/rs_fps_limit 30/' -e 's/^rs_always_active .*/rs_always_active on/' -e 's/^r2_sun_quality .*/r2_sun_quality st_opt_low/' -e 's/^r2_sun_shafts .*/r2_sun_shafts st_opt_off/' _mcp_/user.ltx > _cover_/user.ltx
 [ "$SAVE" = new ] && START="server(all/single/alife/new)" || { cp -n _mcp_/savedgames/$SAVE.* _cover_/savedgames/ 2>/dev/null; START="server($SAVE/single/alife/load)"; }
 for i in $(seq 1 25); do [ "$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader | cut -d. -f1)" -le 72 ] && break; sleep 1; done
-(./bin_cover/xrEngine.exe -nointro -fsltx fsgame_cover.ltx -mcp_port $MCP_PORT -start "$START" "client(localhost)" >/dev/null 2>&1; echo "$(date +%T) the game ended with $?" >> _cover_/cool.log) &
+(./bin_cover/xrEngine.exe -nointro -fsltx fsgame_cover.ltx -mcp_port $MCP_PORT $EXTRA -start "$START" "client(localhost)" >/dev/null 2>&1; echo "$(date +%T) the game ended with $?" >> _cover_/cool.log) &
 ( end=$(( $(date +%s) + 480 )); sleep 8
   while [ "$(running)" -gt 0 ]; do t=$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader | cut -d. -f1); echo "$(date +%T) $t" >> _cover_/cool.log
     if [ "$(running)" -gt 1 ] || [ "$t" -gt 82 ] || [ "$(date +%s)" -gt $end ]; then echo "$(date +%T) closed: games $(running), $t degrees" >> _cover_/cool.log; node mcp.js console quit >/dev/null 2>&1; break; fi; sleep 4; done ) >/dev/null 2>&1 &

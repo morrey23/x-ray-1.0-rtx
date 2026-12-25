@@ -280,12 +280,57 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionGlobalAnimation
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionGlobalAnimation : public CStalkerActionCombatBase {
+protected:
+	typedef CStalkerActionCombatBase inherited;
+
+public:
+						CStalkerCombatActionGlobalAnimation	(CAI_Stalker *object, LPCSTR action_name = "");
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller) = 0;
+	virtual void		on_animation_end				();		// looped animations have no end
+
+protected:
+			void		bind_global_selector			();
+			void		unbind_global_selector			();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionJumpOver
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionJumpOver : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	smart_cover::hurdle	m_hurdle;
+	float				m_start_time;		// in the animation
+
+public:
+						CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+
+private:
+			void		move							(CBlend *blend);
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionSmartCover
 //////////////////////////////////////////////////////////////////////////
 
-class CStalkerCombatActionSmartCover : public CStalkerActionCombatBase {
+class CStalkerCombatActionSmartCover : public CStalkerCombatActionGlobalAnimation {
 protected:
-	typedef CStalkerActionCombatBase inherited;
+	typedef CStalkerCombatActionGlobalAnimation inherited;
 
 private:
 	enum EState {
@@ -310,16 +355,15 @@ public:
 	virtual void		execute							();
 	virtual void		finalize						();
 
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
 private:
 			void		set_state						(EState state);
 			void		enter							();
 			void		setup_sight						();
 
-private:
-			void		bind_global_selector			();
-			void		unbind_global_selector			();
-			MotionID	select_animation				(bool &animation_movement_controller);
-			void		on_animation_end				();		// the animations of idle and fire are looped, they have no end
 			void		update_state					();
 			void		assign_bone_callbacks			();
 };
