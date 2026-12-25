@@ -75,6 +75,7 @@ void CStalkerCombatPlanner::setup				(CAI_Stalker *object, CPropertyStorage *sto
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackMelee, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToLieDown, false);
 
 	this->object().brain().CStalkerPlanner::m_storage.set_property(eWorldPropertyCriticallyWounded,	false);
 	
@@ -99,6 +100,13 @@ void CStalkerCombatPlanner::update				()
 	// nobody changes his mind in the air
 	if (CScriptActionPlanner::m_storage.property(eWorldPropertyStartedToJumpOver) && object().animation().global_selector())
 		current_action().execute	();
+	// whatever he wants to do, the one who lies gets up first
+	else if (CScriptActionPlanner::m_storage.property(eWorldPropertyStartedToLieDown) && initialized()) {
+		solve						();
+		if (solution().front() != current_action_id())
+			smart_cast<CStalkerCombatActionSmartCover*>(&current_action())->get_up	();
+		current_action().execute	();
+	}
 	else
 		inherited::update			();
 	if ((Device.dwTimeGlobal/1000 + object().ID())%3 == 0) { // PROBE
@@ -133,6 +141,7 @@ void CStalkerCombatPlanner::initialize			()
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackMelee, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToLieDown, false);
 
 	object().agent_manager().member().member(m_object).cover(0);
 	// this is fake, should be revisited
