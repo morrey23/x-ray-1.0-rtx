@@ -122,7 +122,7 @@ void CStalkerActionReachEnemyLocation::execute			()
 #ifndef SILENT_COMBAT
 			// the one who has stolen up keeps silent
 			if (object().movement().body_state() == eBodyStateStand)
-				play_start_search_sound	(0,0,10000,10000);
+				play_start_search_sound	();
 #endif // SILENT_COMBAT
 		}
 	}

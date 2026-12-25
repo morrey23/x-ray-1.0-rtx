@@ -20,11 +20,16 @@
 #include "grenade.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
+#include "visual_memory_manager.h"
 #include "ai/stalker/ai_stalker_space.h"
 
 // half of a squad fires at one enemy from the covers, but not less and not more than that
 const u32 MIN_LOOKED_OUT_COUNT				= 2;
 const u32 MAX_LOOKED_OUT_COUNT				= 3;
+
+// of a squad of the middle rank, novices shout more often and masters seldom
+const float CRY_INTERVAL					= 6000.f;	// before a phrase that only makes a noise
+const float SAME_CRY_INTERVAL				= 10000.f;	// before another man says the same
 
 class CMemberPredicate2 {
 protected:
@@ -254,6 +259,37 @@ bool CAgentMemberManager::can_cry_info_phrase	() const
 bool CAgentMemberManager::can_cry_noninfo_phrase() const
 {
 	return								(!active_sound_count(false));
+}
+
+// the one who hides does not tell where he is : a sniper whom nobody has discovered, the one who steals up, all of them in a raid
+bool CAgentMemberManager::keeps_silent	(const CAI_Stalker *object) const
+{
+	const CAgentPlanManager				&plan = this->object().plan();
+	return								(object->undiscovered() || (plan.current_plan() == CAgentPlanManager::ePlanRaid) || plan.holds_fire(object));
+}
+
+bool CAgentMemberManager::cry			(const CAI_Stalker *object, u32 internal_type)
+{
+	bool const							repeated = (internal_type == m_last_cry_type) && (Device.dwTimeGlobal < m_last_cry_time + iFloor(SAME_CRY_INTERVAL/object->rank_delay()));
+	if (repeated || keeps_silent(object) || !object->sound().play(internal_type))
+		return							(false);
+
+	static LPCSTR const names[] = {"die","anomaly","hit","humming","alarm","attack","attack one","attack many","cover me","detour","search","distant threat","lost","lost","friendly fire","panic","panic beast","tolls","comrade wounded","grenade","friendly grenade","i cover you","breath","kill wounded","help wounded","thanks","enemy hit","enemy down","throw grenade","fight is over"}; const CEntityAlive *enemy = object->memory().enemy().selected(); // PROBE
+	Msg("PROBE_CRY %d (%s) rank %d : %s, plan %d, %d men, enemy %d stunned %d, sees him %d, under fire %d, goes round %d, silent for %.1f s",object->ID(),*object->CharacterInfo().Community().id(),object->Rank(),names[internal_type],int(this->object().plan().current_plan()),combat_members().size(),enemy ? enemy->ID() : -1,enemy && enemy->stunned(),enemy && object->memory().visual().visible_now(enemy),object->under_fire(),member(object).detour(),float(Device.dwTimeGlobal - m_last_cry_time)/1000.f); // PROBE
+	m_last_cry_type						= internal_type;
+	m_last_cry_time						= Device.dwTimeGlobal;
+	return								(true);
+}
+
+// true if he has said it
+bool CAgentMemberManager::cry_info_phrase	(const CAI_Stalker *object, u32 internal_type)
+{
+	return								(can_cry_info_phrase() && cry(object,internal_type));
+}
+
+bool CAgentMemberManager::cry_noninfo_phrase	(const CAI_Stalker *object, u32 internal_type)
+{
+	return								((Device.dwTimeGlobal >= m_last_cry_time + iFloor(CRY_INTERVAL/object->rank_delay())) && can_cry_noninfo_phrase() && cry(object,internal_type));
 }
 
 MemorySpace::squad_mask_type CAgentMemberManager::mask	(const ALife::_OBJECT_ID &object_id) const
