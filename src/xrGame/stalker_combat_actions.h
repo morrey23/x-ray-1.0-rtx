@@ -106,6 +106,9 @@ public:
 	virtual void		initialize					();
 	virtual void		execute						();
 	virtual void		finalize					();
+
+private:
+			bool		approach					(const CEntityAlive &enemy);
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -282,6 +285,8 @@ protected:
 	typedef CStalkerActionCombatBase inherited;
 
 	ALife::_OBJECT_ID	m_grenade_id;
+	bool				m_smoke;
+	Fvector				m_smoke_target;		// it stays there, wherever the enemy goes
 
 public:
 	CStalkerCombatActionThrowGrenade(CAI_Stalker *object, LPCSTR action_name = "");
@@ -426,6 +431,8 @@ private:
 		eStateFire,
 		eStateFire2Idle,
 		eStateDetour,			// leaves the cover to go round the enemy while the others fire
+		eStateLieDown,			// after he has entered, if the pose needs no wall
+		eStateGetUp,			// before he leaves it
 	};
 
 private:
@@ -441,6 +448,7 @@ public:
 	virtual void		execute							();
 	virtual void		finalize						();
 			bool		looked_out						() const;
+			void		get_up							();
 
 protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller);

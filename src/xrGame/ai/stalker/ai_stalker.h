@@ -14,6 +14,7 @@
 #include "../../step_manager.h"
 #include "../../script_export_space.h"
 #include "../../smart_cover.h"
+#include "ai_stalker_space.h"
 
 #ifdef DEBUG
 template <typename _object_type>
@@ -65,6 +66,7 @@ enum ECriticalWoundType;
 class CALifeSimulator;
 class CCharacterPhysicsSupport;
 class CWeapon;
+class CGrenade;
 class CCoverPoint;
 class CCoverEvaluatorCloseToEnemy;
 class CCoverEvaluatorFarFromEnemy;
@@ -136,6 +138,7 @@ private:
 	float							m_fRankCover;		// the part of a fight when he thinks of a cover
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
+	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 
 	// the bullets that have passed near him
 private:
@@ -151,6 +154,11 @@ private:
 	float							m_melee_shove_impulse;
 	float							m_melee_stun_power;
 	u32								m_last_melee_time;
+
+	float							m_grenade_notice_probability;
+	float							m_grenade_min_delay;
+	float							m_grenade_max_delay;
+	float							m_grenade_alarm_distance;
 
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
@@ -300,13 +308,18 @@ public:
 	bool						panic();
 	bool						retreating() const;
 	bool						enemies_see_me() const;
+	bool						sees_me(const CEntityAlive &enemy) const;
 	bool						enemy_near() const;
 	bool						hit_lately() const;
 	bool						under_fire() const;
 	bool						sniper() const;
+	bool						machine_gunner() const;
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
 	bool						should_change_place() const;
+	bool						experienced_sniper() const;
+	bool						undiscovered() const;
+	void						update_discovery();
 	IC		u32							shot_count() const;
 	float						suppression() const;
 	bool						suppressed() const;
@@ -332,6 +345,8 @@ private:
 	bool				m_can_kill_member;
 	u32					m_can_kill_member_time;		// since when a friend is in the way
 	u32					m_shot_count;				// from the place that he has now
+	float				m_discovery;				// how sure the actor is that the sniper is there, from 0 to 1
+	u32					m_discovery_time;			// when he was sure last, 0 : never
 	bool				m_can_kill_enemy;
 	float				m_pick_distance;
 	u32					m_pick_frame_id;
@@ -367,6 +382,10 @@ public:
 	IC		float						melee_stun_power() const;
 	void						on_melee_completed();
 	void						on_shove(const Fvector &direction, float impulse);
+
+	CGrenade					*splinter_grenade() const;
+	CGrenade					*smoke_grenade() const;
+	void						take_grenade(CGrenade &grenade);
 
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;
@@ -471,6 +490,7 @@ public:
 	void __stdcall				update_object_handler();
 	bool						zoom_state() const;
 	bool						can_notice_grenade(const CGameObject *grenade) const;
+	IC		float						grenade_alarm_distance() const;	// so far he hears a comrade who cries of it
 	void						notice_grenade(const CEntityAlive *initiator, const CGameObject *grenade) const;
 	void						react_on_grenades();
 	void						react_on_member_death();
@@ -724,6 +744,8 @@ private:
 	bool						thinks_of_covers() const;
 	bool						can_use_smart_covers() const;
 	float						sniper_value(const Fvector &position, const Fvector &enemy_position) const;
+	bool						can_lie_down() const;
+	smart_cover::loophole		find_loophole(const Fvector &position, const Fvector &position_to_cover_from) const;
 	const CCoverPoint			*find_best_smart_cover(const Fvector &position_to_cover_from);
 	bool						can_use_monster_covers(const Fvector &position_to_cover_from) const;
 	const CCoverPoint			*find_best_monster_cover(const Fvector &position_to_cover_from);
@@ -763,6 +785,72 @@ public:
 	void						wounded(bool value);
 	bool						wounded(const CRestrictedObject *object) const;
 	IC		bool						wounded() const;
+
+	// the stages of a wound
+private:
+	float								m_wound_light_health;
+	float								m_wound_heavy_health;
+	float								m_wound_heavy_bleeding;
+	float								m_wound_light_speed;
+	float								m_wound_heavy_speed;
+	float								m_wound_light_delay;
+	float								m_wound_heavy_delay;
+	u32									m_wound_stagger_interval;
+	u32									m_wound_recovery_time;
+	float								m_wound_recovery_bleeding;
+
+	StalkerSpace::EWoundStage			m_wound_stage;
+	u32									m_wound_stage_time;			// since when
+	u32									m_wound_stagger_time;
+	bool								m_wound_recovery_enabled;
+
+	// the one who lies crawls away from his enemies
+private:
+	enum ECrawlMotion {
+		eCrawlMotionIn = u32(0),	// he turns on his belly
+		eCrawlMotionMove,
+		eCrawlMotionOut,			// he lies down as he lay
+		eCrawlMotionNone,
+	};
+
+	float								m_wound_crawl_speed;		// of the motion, the hands do not slide
+	float								m_wound_crawl_distance;
+
+	ECrawlMotion						m_crawl_motion;
+	MotionID							m_crawl_animation;
+	u32									m_crawl_pose;
+	Fvector								m_crawl_direction;			// to his head, his own coordinates
+	Fvector								m_crawl_target;
+	float								m_crawl_distance;			// since he fell
+	float								m_crawl_yaw;
+	u32									m_crawl_time;				// when he goes on, or has to rest
+
+private:
+	u32							lying_pose() const;
+	bool						can_crawl() const;
+	bool						find_crawl_target(Fvector &result) const;
+	void						set_crawl_motion(ECrawlMotion motion);
+	MotionID					select_crawl_animation(bool &animation_movement_controller);
+	void						on_crawl_animation_end();
+	bool						crawl(float time_delta);
+	void						update_crawl();
+
+private:
+	void						load_wound_stages(LPCSTR section);
+	bool						leg_wounded() const;
+	StalkerSpace::EWoundStage	calc_wound_stage() const;
+	void						update_wound_stage();
+	void						update_wound_recovery(float time_delta);
+
+public:
+	IC		StalkerSpace::EWoundStage	wound_stage() const;
+	bool						limps() const;
+	bool						hardly_stands() const;
+	float						wound_speed() const;
+	float						wound_delay() const;
+	IC		void						wound_recovery_enabled(bool value);
+	IC		bool						wound_recovery_enabled() const;
+	IC		bool						crawls() const;
 
 	// throwing grenades
 private:
@@ -877,6 +965,7 @@ public:
 	IC		float						rank_cover() const;
 	IC		float						rank_panic() const;
 	IC		float						rank_suppression() const;
+	IC		float						rank_recovery() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

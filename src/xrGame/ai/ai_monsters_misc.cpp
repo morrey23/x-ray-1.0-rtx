@@ -174,12 +174,19 @@ u32 dwfChooseAction(u32 dwActionRefreshRate, float fMinProbability0, float fMinP
 
 void CAniVector::Load(IKinematicsAnimated *tpKinematics, LPCSTR caBaseName)
 {
+	Load		(tpKinematics,caBaseName,0);
+}
+
+// the motion of the preferred name takes the place of the usual one where it is
+void CAniVector::Load(IKinematicsAnimated *tpKinematics, LPCSTR caBaseName, LPCSTR caPreferredName)
+{
 	A.clear		();
-	string256	S1, S2;
+	string256	S1, S2, S3;
 	MotionID	tpMotionDef;
 	for (int i=0; ; ++i)
 		if (!!(tpMotionDef = tpKinematics->ID_Cycle_Safe(strconcat(sizeof(S1),S1,caBaseName,itoa(i,S2,10))))) {
-			A.push_back(tpMotionDef);
+			MotionID const	tpPreferred = caPreferredName ? tpKinematics->ID_Cycle_Safe(strconcat(sizeof(S3),S3,caPreferredName,S2)) : MotionID();
+			A.push_back(tpPreferred.valid() ? tpPreferred : tpMotionDef);
 #ifdef DEBUG
 			if (psAI_Flags.test(aiAnimation))
 				Msg		("* Loaded animation %s",S1);

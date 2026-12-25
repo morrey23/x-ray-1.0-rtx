@@ -499,10 +499,31 @@ disp_stand_crouch_zoom			= 1; .25;1
 fire_queue_section = fire_queue_params
 
 ;---CRITICAL WOUND------------------------------------------------------------------
+;---STAGES OF A WOUND------------------------------------------------------
+;in a fight, not for people of the story. He lies when the scheme of the wounded says so
+wound_light_health			= 0.7		;with less health, or with a bullet in his leg, he limps and does not run; 0 - never
+wound_heavy_health			= 0.4		;with less health he hardly stands: staggers, fires from the hip, leaves the fight
+wound_heavy_bleeding			= 0.6		;the same with such wounds, as BleedingSpeed counts them
+wound_light_speed			= 0.75		;the part of his usual speed
+wound_heavy_speed			= 0.45
+wound_light_delay			= 1.5		;he stays behind a cover so many times longer
+wound_heavy_delay			= 2.0
+wound_stagger_interval			= 8000		;how often he staggers, holds the wound or goes down on a knee, ms; 0 - never
+wound_recovery_time			= 10000		;he lies so long since he fell or was hit before he gathers strength, ms, see recovery_*_k in [ranks_properties]
+wound_recovery_bleeding			= 0.25		;and his wounds have healed so far, as BleedingSpeed counts them: 0.01 of a wound goes in a second
+wound_crawl_distance			= 8		;so far the one who lies crawls away from his enemies, metres; 0 - he lies still
+wound_crawl_speed			= 0.35		;of the motions wounded_crawl_*, with another one the hands slide
+
 critical_wound_threshold		= 0.4
 critical_wound_decrease_quant		= 0.2
 body_parts_section_id			= critical_wound_body_parts_section
 critical_wound_weights			= 100,50,10
+
+;---GRENADE----------------------------------------------------------
+grenade_notice_probability		= 0.6	; so often he makes out a thrown one that flies before him, by his sight
+grenade_min_delay			= 200	; before he runs from it, of a man of the middle rank, in milliseconds
+grenade_max_delay			= 700
+grenade_alarm_distance			= 15	; so far he hears a comrade who cries of it, by his hearing
 
 ;---STUN-------------------------------------------------------------
 stun_time				= 5000	; he neither sees nor hears : of a man of the middle rank, an explosion at his feet, in milliseconds

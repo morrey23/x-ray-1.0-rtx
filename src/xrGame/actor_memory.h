@@ -31,4 +31,6 @@ public:
 						float &near_plane,
 						float &far_plane
 					);
+			// how sure he becomes in a second that somebody is there : is he near the middle of the screen, large enough there and not hidden
+			float	attention				(const CGameObject &object) const;
 };

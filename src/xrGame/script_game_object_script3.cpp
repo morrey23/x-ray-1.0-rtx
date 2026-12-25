@@ -279,6 +279,8 @@ class_<CScriptGameObject> &script_register_game_object2(class_<CScriptGameObject
 		.def("movement_enabled",			&CScriptGameObject::movement_enabled)
 
 		.def("critically_wounded",			&CScriptGameObject::critically_wounded)
+		.def("wound_recovery_enabled",		(void (CScriptGameObject::*)(bool))(&CScriptGameObject::wound_recovery_enabled))
+		.def("wound_recovery_enabled",		(bool (CScriptGameObject::*)() const)(&CScriptGameObject::wound_recovery_enabled))
 
 		.def("aim_time", (void (CScriptGameObject::*) (CScriptGameObject*, u32))&CScriptGameObject::aim_time)
 		.def("aim_time", (u32(CScriptGameObject::*) (CScriptGameObject*))&CScriptGameObject::aim_time)

@@ -211,11 +211,17 @@ delay_experienced_k			= 0.6
 cover_novice_k				= 0.35		;the part of a fight when he thinks of a cover
 cover_experienced_k			= 1
 
+recovery_novice_k			= -0.004	;of health in a second while he lies wounded, he gets up at 0.1. Below zero he does not recover without help
+recovery_experienced_k		= 0.008
+
 spread						= 0.2		;people of the same rank differ, a part of the way from a novice to a master
 
 panic_novice_k				= 1.0		;how easily he loses his head when comrades fall, he is wounded or there are too many enemies
 panic_experienced_k			= 0.15
 fearless_communities		= monolith, zombied, arena_enemy
+
+experienced_sniper_rank		= 600		;a sniper of this rank stays where he is and fires till he is discovered, the others leave after a few shots
+undiscovered_sniper_hit_mark	= off		;on : the red arc shows where the shot of such a sniper has come from even if the player has not discovered him
 
 suppression_novice_k		= 1.5		;how much the bullets that pass near press him to the ground, at 1 a burst of a machine gun is enough
 suppression_experienced_k	= 0.5
@@ -245,6 +251,18 @@ freedom		=	0.7,	2,		0,		1,		30
 bandit		=	0.3,	0.4,	2,		1.5,	15
 zombied		=	0,		0,		0,		0,		0
 arena_enemy =	1.5,	1.5,	0,		0.5,	15
+
+;what the people of a faction carry besides the supplies of their profiles : a thing and the part of them who have it, from 0 to 1
+[communities_supplies]
+stalker		=	grenade_gd-05,	0.12
+monolith	=	grenade_gd-05,	0.2
+military	=	grenade_gd-05,	0.4
+killer		=	grenade_gd-05,	0.4
+ecolog		=	grenade_gd-05,	0.2
+dolg		=	grenade_gd-05,	0.4
+freedom		=	grenade_gd-05,	0.25
+bandit		=	grenade_gd-05,	0.08
+arena_enemy	=	grenade_gd-05,	0.4
 
 
 ; диапазон изменения рангов при регистрации в новом смарт террейне

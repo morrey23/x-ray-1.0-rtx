@@ -68,7 +68,8 @@ protected:
 			bool				IsSoundPlaying			(){return !!sndExplode._feedback();}
 			bool				IsExploded				(){return !!m_explosion_flags.test(flExploded);}
 public:
-	        bool				IsExploding             (){return !!m_explosion_flags.test(flExploding); }
+	        bool				IsExploding             () const {return !!m_explosion_flags.test(flExploding); }
+			bool				IsSmoke					() const {return fis_zero(m_fBlastHit) && !m_iFragsNum; }	// it hurts nobody
 private:
 			void				PositionUpdate			();
 static		void				GetRaySourcePos			(CExplosive	*exp_obj,const Fvector &expl_centre,Fvector	&p);

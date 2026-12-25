@@ -12,6 +12,7 @@
 #include "stalker_decision_space.h"
 #include "script_game_object.h"
 #include "inventory.h"
+#include "grenade.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "memory_manager.h"
@@ -438,6 +439,9 @@ _value_type CStalkerPropertyEvaluatorEnemyCriticallyWounded::evaluate	()
 	if (!enemy)
 		return					(false);
 
+	if (enemy->stunned())
+		return					(true);
+
 	const CAI_Stalker			*enemy_stalker = smart_cast<const CAI_Stalker*>(enemy);
 	if (!enemy_stalker)
 		return					(false);
@@ -467,16 +471,28 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate	()
 	if (object().last_throw_time() + object().throw_time_interval() >= Device.dwTimeGlobal)
 		return					(false);
 
-	// throw grenades only in case when we have them
-	if (object().inventory().ItemFromSlot(GRENADE_SLOT) == 0)
-		return					(false);
-
 	// do not throw grenades when there is no enemies
 	const CEntityAlive			*enemy = object().memory().enemy().selected();
 	if (!enemy)
 		return					(false);
 
 	if (!enemy->human_being())
+		return					(false);
+
+	// a smoke grenade has its own purpose, it does not matter whether he sees the enemy
+	CGrenade					*smoke_grenade = object().smoke_grenade();
+	Fvector						smoke_target;
+	if (smoke_grenade && object().agent_manager().plan().find_smoke_target(smoke_target)) {
+		object().throw_target	(smoke_target, 0);
+		if (object().throw_enabled()) {
+			object().take_grenade	(*smoke_grenade);
+			return				(true);
+		}
+	}
+
+	// throw grenades only in case when we have them
+	CGrenade					*grenade = object().splinter_grenade();
+	if (!grenade)
 		return					(false);
 
 	if (object().memory().visual().visible_now(enemy))
@@ -503,7 +519,7 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate	()
 
 	// here we should check if we are unable to stop grenade throwing
 	// in this case we should return true
-	if (object().inventory().ItemFromSlot(GRENADE_SLOT) == object().inventory().ActiveItem())
+	if (object().inventory().ActiveItem() == grenade)
 		return					(true);
 
 	// do not throw grenades when throw trajectory is obstructed
@@ -511,6 +527,7 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate	()
 		return					(false);
 
 	// do throw grenade
+	object().take_grenade		(*grenade);
 	return						(true);
 }
 

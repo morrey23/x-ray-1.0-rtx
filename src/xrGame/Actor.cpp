@@ -59,6 +59,7 @@
 #include "map_manager.h"
 #include "GameTaskManager.h"
 #include "actor_memory.h"
+#include "ai/stalker/ai_stalker.h"
 #include "Script_Game_Object.h"
 #include "Game_Object_Space.h"
 #include "script_callback_ex.h"
@@ -504,17 +505,9 @@ void	CActor::Hit							(SHit* pHDS)
 
 		if(ALife::eHitTypeExplosion == HDS.hit_type)
 		{
-			if (this == Level().CurrentControlEntity())
-			{
-				S.set_volume(10.0f);
-				if(!m_sndShockEffector){
-					m_sndShockEffector = xr_new<SndShockEffector>();
-				//	m_sndShockEffector->Start(this, float(S._handle()->length_ms()), HDS.damage() );
-					m_sndShockEffector->Start(this, float(S.get_length_sec()*1000.0f), HDS.damage());
-				}
-			}
-			else
-				bPlaySound = false;
+			// the blast has done it already, but there are such hits without a blast
+			StartSndShock(HDS.damage());
+			bPlaySound = false;
 		}
 		if (bPlaySound && !b_snd_hit_playing) 
 		{
@@ -633,7 +626,12 @@ void CActor::HitMark(float P,
 	if ((hit_type_ == ALife::eHitTypeFireWound || hit_type_ == ALife::eHitTypeWound_2) &&
 		g_Alive() && Local() && (Level().CurrentEntity() == this))
 	{
-		HUD().HitMarked(0, P, dir);
+		// from where an experienced sniper fires the actor has to find out himself
+		static bool const hidden_hits = !READ_IF_EXISTS(pSettings, r_bool, "ranks_properties", "undiscovered_sniper_hit_mark", false);
+		CAI_Stalker const* const stalker = smart_cast<CAI_Stalker const*>(who_object);
+		bool const hidden = hidden_hits && stalker && stalker->undiscovered();
+		if (!hidden)
+			HUD().HitMarked(0, P, dir);
 
 		CEffectorCam* ce = Cameras().GetCamEffector((ECamEffectorType)effFireHit);
 		if (ce)					return;
@@ -682,6 +680,8 @@ void CActor::HitMark(float P,
 		{
 			VERIFY(0);
 		}
+		if (hidden)
+			id = ::Random.randI(8);
 
 		string64 sect_name;
 		sprintf_s(sect_name, "effector_fire_hit_%d", id);
@@ -798,6 +798,34 @@ void CActor::Die(CObject* who)
 		start_tutorial		("game_over");
 	}
 	xr_delete				(m_sndShockEffector);
+}
+
+extern bool g_bDisableAllInput;
+
+// the sound is muffled, his ears ring and the sight blurs
+void CActor::StartSndShock(float power)
+{
+	const xr_vector<ref_sound>& rings = sndHit[ALife::eHitTypeExplosion];
+	if (m_sndShockEffector || rings.empty() || !g_Alive() || IsInScene() || (this != Level().CurrentControlEntity()))
+		return;
+
+	m_sndShockEffector = xr_new<SndShockEffector>();
+	clamp(power, .1f, 1.f);
+	m_sndShockEffector->Start(this, rings[Random.randI(rings.size())], power*float(m_stun_time + m_stun_recovery_time), power);
+}
+
+void CActor::stun(float power, const Fvector& position)
+{
+	if (IsInScene())
+		return;
+
+	inherited::stun(power, position);
+	StartSndShock(power);
+}
+
+bool CActor::IsInScene()
+{
+	return IsTalking() || input_external_handler_installed() || g_bDisableAllInput;
 }
 
 void	CActor::SwitchOutBorder(bool new_border_state)
@@ -1011,7 +1039,7 @@ void CActor::UpdateCL	()
 		{
 			m_sndShockEffector->Update();
 
-			if(!m_sndShockEffector->InWork() || !g_Alive())
+			if(!m_sndShockEffector->InWork() || !g_Alive() || IsInScene())
 				xr_delete(m_sndShockEffector);
 		}
 		else

@@ -12,7 +12,11 @@
 
 IC	CStalkerAnimationManager::EBodyState CStalkerAnimationManager::body_state	() const
 {
-	return					(object().movement().body_state());
+	CStalkerMovementManager	&movement = object().movement();
+	if ((eBodyStateStand == movement.body_state()) && (eMentalStatePanic != movement.mental_state()) && object().limps())
+		return				(eBodyStateStandDamaged);
+
+	return					(movement.body_state());
 }
 
 IC	bool CStalkerAnimationManager::standing										() const
