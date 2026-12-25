@@ -116,7 +116,8 @@ const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cov
 
 const CCoverPoint *CAI_Stalker::find_best_level_cover	(const Fvector &position_to_cover_from)
 {
-	static const float					near_radius = 10.f, far_radius = 30.f;
+	static const float					near_radius = 10.f;
+	float const							far_radius = limps() ? 15.f : 30.f;
 	static const float					min_gain = .3f;			// of the cover in the direction of the enemy, he does not turn to another one for less
 
 	float								minimum_enemy_distance, maximum_enemy_distance;
@@ -625,7 +626,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	// the one who is fired at hides in the nearest place, the others come to where they can fire from
 	bool const							hurry = under_fire();
 	bool const							sniper = !hurry && this->sniper();		// he goes far for a good place and by a hidden way
-	float const							radius = sniper ? 40.f : 20.f;
+	float const							radius = limps() ? 10.f : (sniper ? 40.f : 20.f);
 	float const							max_floor_difference = sniper ? 8.f : 3.f;
 	float const							exposed_value = hurry ? 30.f : (sniper ? 25.f : 15.f);	// an enemy sees him there
 	float const							blind_value = hurry ? 0.f : 30.f;		// there is no pose for him
@@ -950,7 +951,7 @@ bool CAI_Stalker::find_hurdle						()
 	static const float					movable_way = 4.5f;		// things that can be moved lie on the path itself
 	static const float					min_gain = .5f;			// metres of the way
 
-	if (critically_wounded() || (movement().target_movement_type() != eMovementTypeRun) || (movement().target_body_state() != eBodyStateStand))
+	if (critically_wounded() || limps() || (movement().target_movement_type() != eMovementTypeRun) || (movement().target_body_state() != eBodyStateStand))
 		return							(false);
 
 	if (!movement().actual() || movement().path_completed() || movement().path().empty())

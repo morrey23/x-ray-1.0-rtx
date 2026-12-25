@@ -14,6 +14,7 @@
 #include "../../step_manager.h"
 #include "../../script_export_space.h"
 #include "../../smart_cover.h"
+#include "ai_stalker_space.h"
 
 #ifdef DEBUG
 template <typename _object_type>
@@ -762,6 +763,33 @@ public:
 	void						wounded(bool value);
 	bool						wounded(const CRestrictedObject *object) const;
 	IC		bool						wounded() const;
+
+	// the stages of a wound
+private:
+	float								m_wound_light_health;
+	float								m_wound_heavy_health;
+	float								m_wound_heavy_bleeding;
+	float								m_wound_light_speed;
+	float								m_wound_heavy_speed;
+	float								m_wound_light_delay;
+	float								m_wound_heavy_delay;
+	u32									m_wound_stagger_interval;
+
+	StalkerSpace::EWoundStage			m_wound_stage;
+	u32									m_wound_stagger_time;
+
+private:
+	void						load_wound_stages(LPCSTR section);
+	bool						leg_wounded() const;
+	StalkerSpace::EWoundStage	calc_wound_stage() const;
+	void						update_wound_stage();
+
+public:
+	IC		StalkerSpace::EWoundStage	wound_stage() const;
+	bool						limps() const;
+	bool						hardly_stands() const;
+	float						wound_speed() const;
+	float						wound_delay() const;
 
 	// throwing grenades
 private:

@@ -499,6 +499,17 @@ disp_stand_crouch_zoom			= 1; .25;1
 fire_queue_section = fire_queue_params
 
 ;---CRITICAL WOUND------------------------------------------------------------------
+;---STAGES OF A WOUND------------------------------------------------------
+;in a fight, not for people of the story. He lies when the scheme of the wounded says so
+wound_light_health			= 0.7		;with less health, or with a bullet in his leg, he limps and does not run; 0 - never
+wound_heavy_health			= 0.4		;with less health he hardly stands: staggers, fires from the hip, leaves the fight
+wound_heavy_bleeding			= 0.6		;the same with such wounds, as BleedingSpeed counts them
+wound_light_speed			= 0.75		;the part of his usual speed
+wound_heavy_speed			= 0.45
+wound_light_delay			= 1.5		;he stays behind a cover so many times longer
+wound_heavy_delay			= 2.0
+wound_stagger_interval			= 8000		;how often he staggers, holds the wound or goes down on a knee, ms; 0 - never
+
 critical_wound_threshold		= 0.4
 critical_wound_decrease_quant		= 0.2
 body_parts_section_id			= critical_wound_body_parts_section

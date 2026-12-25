@@ -169,6 +169,8 @@ void CAI_Stalker::reinit()
 	m_last_jump_time = 0;
 	m_suppression = 0.f;
 	m_suppression_time = 0;
+	m_wound_stage = StalkerSpace::eWoundStageNone;
+	m_wound_stagger_time = 0;
 
 	m_throw_actual = false;
 	m_computed_object_position = Fvector().set(flt_max, flt_max, flt_max);
@@ -544,6 +546,8 @@ void CAI_Stalker::Load(LPCSTR section)
 
 	m_stun_kneel_time = READ_IF_EXISTS(pSettings, r_u32, section, "stun_kneel_time", 2000);
 	m_stun_armor_factor = READ_IF_EXISTS(pSettings, r_float, section, "stun_armor_factor", .6f);
+
+	load_wound_stages(section);
 }
 
 BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
@@ -1064,6 +1068,8 @@ void CAI_Stalker::shedule_Update(u32 DT)
 			START_PROFILE("stalker/schedule_update/memory/update")
 			memory().update(dt);
 		STOP_PROFILE
+
+		update_wound_stage();
 
 			STOP_PROFILE
 	}

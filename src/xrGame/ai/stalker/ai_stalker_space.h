@@ -11,6 +11,13 @@
 #define	MAX_HEAD_TURN_ANGLE				(1.f*PI_DIV_4)
 
 namespace StalkerSpace {
+	enum EWoundStage {
+		eWoundStageNone = u32(0),
+		eWoundStageLight,		// he walks slowly and does not run
+		eWoundStageHeavy,		// he hardly stands
+		eWoundStageDown,		// he lies, see CAI_Stalker::wounded
+	};
+
 	enum EStalkerSounds {
 		eStalkerSoundDie = u32(0),
 		eStalkerSoundDieInAnomaly,

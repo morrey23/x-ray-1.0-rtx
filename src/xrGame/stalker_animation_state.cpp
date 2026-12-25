@@ -34,3 +34,12 @@ void CStalkerAnimationState::Load				(IKinematicsAnimated *kinematics, LPCSTR ba
 	m_movement.Load		(kinematics,base_name);
 	m_in_place->Load	(kinematics,base_name);
 }
+
+void CStalkerAnimationState::Load				(IKinematicsAnimated *kinematics, LPCSTR base_name, LPCSTR preferred_name)
+{
+	string256			S, P;
+	m_global.Load		(kinematics,base_name,preferred_name);
+	m_torso.Load		(kinematics,strconcat(sizeof(S),S,base_name,"torso_"),strconcat(sizeof(P),P,preferred_name,"torso_"));
+	m_movement.Load		(kinematics,base_name,preferred_name);
+	m_in_place->Load	(kinematics,base_name,preferred_name);
+}

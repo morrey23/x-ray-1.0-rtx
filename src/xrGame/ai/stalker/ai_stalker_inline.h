@@ -67,6 +67,11 @@ IC	bool CAI_Stalker::wounded									() const
 	return					(m_wounded);
 }
 
+IC	StalkerSpace::EWoundStage CAI_Stalker::wound_stage			() const
+{
+	return					(m_wound_stage);
+}
+
 IC	const CAI_Stalker::CRITICAL_WOUND_WEIGHTS &CAI_Stalker::critical_wound_weights	() const
 {
 	VERIFY					(!m_critical_wound_weights.empty());
