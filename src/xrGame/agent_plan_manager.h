@@ -23,8 +23,9 @@ public:
 		ePlanAttack,						// all at once
 		ePlanRaid,							// they come near by both sides, unseen
 		ePlanStrike,						// all fire hard for a short time
-		ePlanBreakAway,						// they go to far covers all together and rest there, the fight is over until they come again
-		ePlanFallBack,						// they are losing and move back one after another
+		ePlanBreakAway,						// they have done enough and leave the fight by turns
+		ePlanFallBack,						// they are losing and give ground by turns
+		ePlanRest,							// they have broken away and sit in far covers until they come again
 	};
 
 	typedef CAgentMemberManager::MEMBER_STORAGE		MEMBER_STORAGE;
@@ -69,10 +70,13 @@ protected:
 			void			choose_sides		(const MEMBER_STORAGE &fighters);
 			void			update_detour		(const MEMBER_STORAGE &fighters);
 			void			choose_runner		(const MEMBER_STORAGE &fighters);
+			void			choose_withdrawal	(const MEMBER_STORAGE &fighters);
+			bool			gone_far			(const MEMBER_STORAGE &fighters) const;
 			float			detour_angle		(const Fvector &position) const;
 			Fvector			side_direction		(u32 side) const;
 			bool			goes_round			(const CAI_Stalker *stalker) const;
 			bool			needs_smoke			(const CMemberOrder &order) const;	// he crosses an open place, or cannot defend himself
+			bool			waits_for_smoke		(const MEMBER_STORAGE &fighters) const;
 
 public:
 	IC						CAgentPlanManager	(CAgentManager *object);
@@ -92,6 +96,9 @@ public:
 			bool			holds_fire			(const CAI_Stalker *stalker) const;	// he has the enemy before him, but waits for the others
 
 			bool			can_run				(const CAI_Stalker *stalker) const;	// to the next cover
+			bool			withdraws			(const CAI_Stalker *stalker) const;	// and this cover is farther from the enemy
+			bool			covered				(const CAI_Stalker *stalker) const;	// he runs and somebody can fire for him
+			bool			covers				(const CAI_Stalker *stalker) const;	// he stays and fires while they go back
 			float			weight				(const CCoverPoint *cover, const CAI_Stalker *stalker) const;
 			bool			watches_back		(const CAI_Stalker *stalker) const;
 			bool			can_reload			(const CAI_Stalker *stalker) const;

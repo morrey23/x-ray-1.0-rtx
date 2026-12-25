@@ -72,6 +72,16 @@ IC	StalkerSpace::EWoundStage CAI_Stalker::wound_stage			() const
 	return					(m_wound_stage);
 }
 
+IC	void CAI_Stalker::wound_recovery_enabled					(bool value)
+{
+	m_wound_recovery_enabled	= value;
+}
+
+IC	bool CAI_Stalker::wound_recovery_enabled					() const
+{
+	return					(m_wound_recovery_enabled);
+}
+
 IC	bool CAI_Stalker::crawls									() const
 {
 	return					(m_crawl_motion != eCrawlMotionNone);
@@ -151,6 +161,11 @@ IC	float CAI_Stalker::rank_suppression							() const
 	return					(m_fRankSuppression);
 }
 
+IC	float CAI_Stalker::rank_recovery							() const
+{
+	return					(m_fRankRecovery);
+}
+
 IC	float CAI_Stalker::melee_hit_power							() const
 {
 	return					(m_melee_hit_power);
@@ -164,6 +179,16 @@ IC	float CAI_Stalker::melee_shove_impulse						() const
 IC	float CAI_Stalker::melee_stun_power							() const
 {
 	return					(m_melee_stun_power);
+}
+
+IC	CAI_Stalker::CLaunch &CAI_Stalker::launch					()
+{
+	return					(m_launch);
+}
+
+IC	bool CAI_Stalker::launches									() const
+{
+	return					(m_launch.m_fires);
 }
 
 IC	const u32 &CAI_Stalker::throw_time_interval					() const

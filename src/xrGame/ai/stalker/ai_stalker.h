@@ -50,6 +50,7 @@ namespace MonsterSpace {
 namespace StalkerSpace {
 	enum EBodyAction;
 	enum EMeleeAnimation;
+	struct SLaunchStyle;
 };
 
 namespace smart_cover {
@@ -85,6 +86,7 @@ class CStalkerSoundDataVisitor;
 class CWeaponShotEffector;
 struct SBoneProtections;
 class CDangerLocation;
+class CStalkerCombatActionSmartCover;
 class CRestrictedObject;
 
 class CAI_Stalker :
@@ -138,6 +140,7 @@ private:
 	float							m_fRankCover;		// the part of a fight when he thinks of a cover
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
+	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
 
 	// what his own shots have done to his aim
@@ -164,6 +167,22 @@ private:
 	float							m_grenade_min_delay;
 	float							m_grenade_max_delay;
 	float							m_grenade_alarm_distance;
+
+	// launchers
+public:
+	struct CLaunch {
+		CWeapon						*m_weapon;			// 0 if he does not launch anything
+		Fvector						m_place;			// he fires from there
+		u32							m_level_vertex_id;
+		Fvector						m_target;
+		bool						m_crouch;
+		bool						m_steep;			// the higher of the two arcs
+		bool						m_fires;			// at this very moment
+	};
+
+private:
+	CLaunch							m_launch;
+	u32								m_next_launch_time;
 
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
@@ -316,9 +335,11 @@ public:
 	bool						sees_me(const CEntityAlive &enemy) const;
 	bool						enemy_near() const;
 	bool						hit_lately() const;
+	bool						exposed() const;
 	bool						under_fire() const;
 	bool						sniper() const;
 	bool						machine_gunner() const;
+	bool						grenadier() const;
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
 	bool						should_change_place() const;
@@ -363,22 +384,25 @@ private:
 
 private:
 	float						fear_value() const;
+	bool						worth_grenade(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &position) const;
 	void						can_kill_entity(const Fvector &position, const Fvector &direction, float distance, collide::rq_results& rq_storage);
 	void						can_kill_entity_from(const Fvector &position, Fvector direction, float distance);
 	bool						can_kill_member(const Fvector &position, const Fvector &direction, float distance) const;
-	bool						can_kill_member_from(const Fvector &position, const Fvector &enemy_position) const;
 	void						update_can_kill_info();
 
 public:
 	bool						can_kill_member();
 	bool						can_kill_member(const Fvector &position, float radius) const;
+	bool						can_kill_member_from(const Fvector &position, const Fvector &enemy_position) const;
 	bool						fire_blocked();
 	bool						can_kill_enemy();
 	float						pick_distance();
 	IC		float						start_pick_distance() const;
 	bool						fire_make_sense();
+	bool						steps_back() const;
 	bool						hip_fire_mode() const;
 	bool						looked_out() const;
+	const CStalkerCombatActionSmartCover	*smart_cover_action() const;
 
 	bool						can_start_melee();
 	bool						should_attack_melee();
@@ -395,6 +419,18 @@ public:
 	CGrenade					*splinter_grenade() const;
 	CGrenade					*smoke_grenade() const;
 	void						take_grenade(CGrenade &grenade);
+
+	static const StalkerSpace::SLaunchStyle	&launch_style(const CWeapon &launcher);
+	CWeapon						*grenade_launcher() const;	// that he can fire from, 0 if he has no grenades for it
+	bool						should_launch_grenade();
+	void						on_launch_completed(u32 count);
+	bool						find_launch(CWeapon &launcher, const Fvector &position);
+	bool						launch_blocked();
+	Fvector						launch_position() const;		// of the grenade, as he stands now
+	Fvector						launch_direction(const Fvector &position) const;
+	IC		CLaunch						&launch();
+	IC		bool						launches() const;
+	bool						launches_rocket() const;	// he stands in the open for it
 
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;
@@ -804,9 +840,13 @@ private:
 	float								m_wound_light_delay;
 	float								m_wound_heavy_delay;
 	u32									m_wound_stagger_interval;
+	u32									m_wound_recovery_time;
+	float								m_wound_recovery_bleeding;
 
 	StalkerSpace::EWoundStage			m_wound_stage;
+	u32									m_wound_stage_time;			// since when
 	u32									m_wound_stagger_time;
+	bool								m_wound_recovery_enabled;
 
 	// the one who lies crawls away from his enemies
 private:
@@ -844,6 +884,7 @@ private:
 	bool						leg_wounded() const;
 	StalkerSpace::EWoundStage	calc_wound_stage() const;
 	void						update_wound_stage();
+	void						update_wound_recovery(float time_delta);
 
 public:
 	IC		StalkerSpace::EWoundStage	wound_stage() const;
@@ -851,6 +892,8 @@ public:
 	bool						hardly_stands() const;
 	float						wound_speed() const;
 	float						wound_delay() const;
+	IC		void						wound_recovery_enabled(bool value);
+	IC		bool						wound_recovery_enabled() const;
 	IC		bool						crawls() const;
 
 	// throwing grenades
@@ -907,6 +950,7 @@ public:
 	void						throw_target(const Fvector &position, u32 const vertex_id, CObject *throw_ignore_object);
 	IC		const Fvector				&throw_target() const;
 	void						update_throw_params();
+	bool						should_throw_grenade();
 	void						on_throw_completed();
 	IC		const u32					&last_throw_time() const;
 
@@ -966,6 +1010,7 @@ public:
 	IC		float						rank_cover() const;
 	IC		float						rank_panic() const;
 	IC		float						rank_suppression() const;
+	IC		float						rank_recovery() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

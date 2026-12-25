@@ -1,7 +1,7 @@
 ; A proposal for misc\smart_covers.ltx : poses of Call of Pripyat (merge.js puts their animations into our library), measured by poses.js. Nothing reads this file.
 ; The five poses that we have are loophole_1..5 of theirs, frame for frame :
 ;	cr_cover_2_left = loophole_1, cr_cover_2_up = loophole_2, cr_cover_2_right = loophole_3, norm_cover_2_left = loophole_4, norm_cover_2_right = loophole_5
-; so they may take from there <loophole>_look_in_0, _look_idle_0, _look_out_0, _reload_0, _grenade_0, _1, _2, and the first three _jump_0 over the cover.
+; the look, the reload, the grenade and the blind fire of theirs are in the config already, the first three have _jump_0 over the cover too.
 
 ; low walls that hide nobody now
 
@@ -36,41 +36,6 @@ closed						= 0.3, 0.5, 0.72
 open						= 0.5, 0.65
 hidden						= -0.15
 leaned						= 0.7
-
-; fires blindly : only the rifle comes out, the head stays behind the wall ; leaned is the barrel here
-
-[loophole_2_no_look]		; over the top
-animation_slot				= 2, 8
-idle						= cr_cover_2_up_idle_0
-crouch						= on
-facing						= off
-distance					= 0.35
-closed						= 0.4, 0.7, 1.1
-open						= 1.4, 1.55
-hidden						= -0.07
-leaned						= 0.03
-
-[loophole_3_no_look]		; to the right, crouching
-animation_slot				= 2, 8
-idle						= cr_cover_2_right_idle_0
-crouch						= on
-facing						= off
-distance					= 0.35
-closed						= 0.4, 0.7, 1.05
-open						= 0.65, 0.8
-hidden						= 0.29
-leaned						= 0.74
-
-[loophole_5_no_look]		; to the right, standing
-animation_slot				= 2, 8
-idle						= norm_cover_2_right_idle_0
-crouch						= off
-facing						= off
-distance					= 0.35
-closed						= 0.4, 1.0, 1.5, 1.7
-open						= 1.4, 1.55
-hidden						= 0.30
-leaned						= 0.90
 
 ; fires down from a roof or a stair, the barrel looks 33 and 26 degrees down ; for an enemy who is lower
 

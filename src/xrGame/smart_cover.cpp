@@ -6,6 +6,7 @@
 #include "cover_manager.h"
 #include "cover_point.h"
 #include "entity_alive.h"
+#include "weapon.h"
 #include "../xrEngine/gamemtllib.h"
 #include "../xrEngine/SkeletonMotions.h"
 #include "../xrEngine/SkeletonMotionDefs.h"
@@ -28,6 +29,7 @@ static const float	s_eyes_height		= 1.6f;
 static const float	s_chest_height		= 1.2f;
 static const float	s_crouch_height		= .9f;		// the barrel of the one who crouches
 static const float	s_leaves_distance	= 1.f;		// from the leaves to the one who sits behind them
+static const u32	s_machine_gun_type	= 10;		// ef_weapon_type
 static const float	s_lying_height		= .4f;		// the head of the one who lies
 static const Fvector	s_down			= Fvector().set(0.f, -1.f, 0.f);
 
@@ -49,18 +51,20 @@ description::description(CInifile& config, LPCSTR id, u32 animation_slot) :
 	m_hidden			(config.r_float(id, "hidden")),
 	m_leaned			(config.r_float(id, "leaned")),
 	m_step				(READ_IF_EXISTS(&config, r_float, id, "step", 0.f)),
+	m_throw_point		(READ_IF_EXISTS(&config, r_fvector3, id, "throw_point", Fvector().set(0.f, 0.f, 0.f))),
 	m_entry				(READ_IF_EXISTS(&config, r_float, id, "entry", 0.f)),
 	m_crouch			(!!config.r_bool(id, "crouch")),
-	m_facing			(!!config.r_bool(id, "facing"))
+	m_facing			(!!config.r_bool(id, "facing")),
+	m_heavy				(!!READ_IF_EXISTS(&config, r_bool, id, "heavy", TRUE))
 {
 	if (config.line_exist(id, "closed"))
 		read_heights	(config, id, "closed", m_closed);
 	read_heights		(config, id, "open", m_open);
 
-	for (LPCSTR action : { "in", "out", "idle", "look", "attack_in", "attack_idle", "attack_shoot", "attack_out" }) {
+	for (LPCSTR action : { "in", "out", "idle", "look", "look_in", "look_idle", "look_out", "attack_in", "attack_idle", "attack_shoot", "attack_out", "reload", "grenade_0", "grenade_1", "grenade_2", "no_look_in", "no_look_idle", "no_look_shoot", "no_look_out" }) {
 		string128		name;
 		sprintf_s		(name, "%s_%s_0", id, action);
-		m_motion_names[action]	= READ_IF_EXISTS(&config, r_string, id, action, name);
+		m_motion_names[action]	= READ_IF_EXISTS(&config, r_string_wb, id, action, shared_str(name));
 	}
 }
 
@@ -72,6 +76,11 @@ shared_str description::motion_name(LPCSTR action) const
 MotionID description::motion(IKinematicsAnimated& animated, LPCSTR action) const
 {
 	return				animated.ID_Cycle_Safe(motion_name(action));
+}
+
+bool description::suits(CWeapon const* weapon) const
+{
+	return				weapon && (weapon->animation_slot() == m_animation_slot) && (m_heavy || (weapon->ef_weapon_type() != s_machine_gun_type));
 }
 
 float description::entry_part(IKinematicsAnimated& animated, float time_part) const
@@ -245,6 +254,12 @@ Fvector loophole::fire_position() const
 	return				point(m_description->m_step, 0.f);
 }
 
+Fvector loophole::throw_position() const
+{
+	Fvector const&		place		= m_description->m_throw_point;
+	return				point(place.x, place.y).mad(m_direction, place.z);
+}
+
 Fvector loophole::entry_position() const
 {
 	return				Fvector().mad(m_position, m_direction, -m_description->m_entry);
@@ -362,7 +377,7 @@ static bool find_wall(solid_picker& picker, Fvector const& start, Fvector const&
 	return				false;
 }
 
-loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object)
+loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CWeapon const* weapon, CObject* object)
 {
 	IKinematicsAnimated*	animated	= smart_cast<IKinematicsAnimated*>(object->Visual());
 	Fvector				to_enemy	= Fvector().sub(enemy_position, position);
@@ -374,7 +389,7 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 	// there are visuals whose animations know nothing about covers
 	xr_vector<description const*>	poses;
 	for (description const& pose : storage::instance().descriptions())
-		if (pose.has_wall() && (pose.m_animation_slot == animation_slot) && pose.motion(*animated, "idle"))
+		if (pose.has_wall() && pose.suits(weapon) && pose.motion(*animated, "idle"))
 			poses.push_back(&pose);
 	if (poses.empty())
 		return			blind_loophole(position, enemy_positions, object);
@@ -459,7 +474,7 @@ static bool fits_lying(solid_picker& picker, loophole const& place, Fvector cons
 	return				can_fire(picker, place, enemy_position);
 }
 
-loophole smart_cover::lying_loophole(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object)
+loophole smart_cover::lying_loophole(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CWeapon const* weapon, CObject* object)
 {
 	static const float	s_min_enemy_distance = 25.f;
 
@@ -474,7 +489,7 @@ loophole smart_cover::lying_loophole(Fvector const& position, Fvector const& ene
 
 	solid_picker		picker(object);
 	for (description const& pose : storage::instance().descriptions()) {
-		if (pose.has_wall() || (pose.m_animation_slot != animation_slot) || !pose.motion(*animated, "idle"))
+		if (pose.has_wall() || !pose.suits(weapon) || !pose.motion(*animated, "idle"))
 			continue;
 
 		place.m_description			= &pose;

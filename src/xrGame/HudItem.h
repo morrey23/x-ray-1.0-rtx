@@ -107,6 +107,7 @@ public:
 
 	virtual void				OnAnimationEnd		(u32 state);
 	virtual void				OnMotionMark		(u32 state, const motion_marks&){};
+	IC		u32					MotionTimeLeft		()	const		{	return m_dwMotionEndTm > Device.dwTimeGlobal ? m_dwMotionEndTm - Device.dwTimeGlobal : 0;}
 
 	virtual void				PlayAnimIdle		();
 	virtual void				PlayAnimBore		();
@@ -174,7 +175,7 @@ public:
 	const shared_str&			HudSection				() const		{ return hud_sect;}
 	IC CPhysicItem&				object					() const		{ VERIFY(m_object); return(*m_object);}
 	IC CInventoryItem&			item					() const		{ VERIFY(m_item); return(*m_item);}
-	IC		u32					animation_slot			()				{ return m_animation_slot;}
+	IC		u32					animation_slot			() const		{ return m_animation_slot;}
 
 	virtual void				on_renderable_Render	() = 0;
 	virtual void				debug_draw_firedeps		() {};
