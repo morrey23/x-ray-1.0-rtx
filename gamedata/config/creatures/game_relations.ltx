@@ -236,25 +236,26 @@ monolith	=	0.2
 zombied		=	0
 
 ;what a squad likes to do with its enemy, by the community of its first man. The greater the number, the more often, 0 is never.
-;Numbers, losses, distance and ranks decide too, a community that is not here has 1, 0.5, 0, 1, 20
+;Numbers, losses, distance and ranks decide too, a community that is not here has 1, 0.5, 0, 1, 20, 0.7
 [communities_plans]
 ;				press		- they fire from their covers and move up one after another, the greater the number, the sooner
 ;				pincer		- one or two go round the enemy while the others fire
 ;				raid		- they come near unseen, fire hard for a short time, break away and come again
 ;				fall_back	- how easily they give ground, 2 : when the enemies are as many as they are, 1 : twice as many, 0 : never
 ;				distance	- how near to the enemy they move up, metres
-;			  	press,	pincer,	raid,	fall_back, distance
+;				help		- how often somebody goes to a wounded comrade when he has the chance, from 0 to 1
+;			  	press,	pincer,	raid,	fall_back, distance, help
 ;================================================================
-stalker		=	0.7,	0.2,	0,		1.5,	30
-monolith	=	1.5,	1.5,	0,		0,		12
-military	=	1.5,	1.5,	0,		0.5,	15
-killer		=	0.7,	2,		0.2,	1,		30
-ecolog		=	0.5,	0.1,	0,		2,		40
-dolg		=	1.5,	1.5,	0,		0.6,	15
-freedom		=	0.7,	2,		0,		1,		30
-bandit		=	0.3,	0.4,	2,		1.5,	15
-zombied		=	0,		0,		0,		0,		0
-arena_enemy =	1.5,	1.5,	0,		0.5,	15
+stalker		=	0.7,	0.2,	0,		1.5,	30,		0.9
+monolith	=	1.5,	1.5,	0,		0,		12,		0
+military	=	1.5,	1.5,	0,		0.5,	15,		0.7
+killer		=	0.7,	2,		0.2,	1,		30,		0.4
+ecolog		=	0.5,	0.1,	0,		2,		40,		0.9
+dolg		=	1.5,	1.5,	0,		0.6,	15,		0.9
+freedom		=	0.7,	2,		0,		1,		30,		0.7
+bandit		=	0.3,	0.4,	2,		1.5,	15,		0.2
+zombied		=	0,		0,		0,		0,		0,		0
+arena_enemy =	1.5,	1.5,	0,		0.5,	15,		0.7
 
 ;what the people of a faction carry besides the supplies of their profiles : a thing and the part of them who have it, from 0 to 1
 [communities_supplies]

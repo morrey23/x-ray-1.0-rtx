@@ -454,6 +454,35 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionHelpWounded
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionHelpWounded : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	u32					m_slot;				// the weapon in his hands may change before the end
+	Fvector				m_position;			// beside the wounded, he does not change it when the enemy moves
+
+public:
+						CStalkerCombatActionHelpWounded	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		approach						(const CAI_Stalker &wounded);
+			void		start_animation					();
+			void		update_animation				(CBlend *blend);
+			CInventoryItem	*medkit						() const;	// his own, or that of the wounded
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionSmartCover
 //////////////////////////////////////////////////////////////////////////
 

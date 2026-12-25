@@ -2324,6 +2324,181 @@ void CStalkerCombatActionStunned::update_animation	(CBlend *blend)
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionHelpWounded
+//////////////////////////////////////////////////////////////////////////
+
+static const float	s_kneel_distance			= .65f;		// so far before him his hands work
+static const float	s_wounded_moved_distance	= 1.f;		// he has crawled away from the place that the other one has chosen
+static const float	s_wounded_reached_distance	= 1.6f;
+static const float	s_medkit_speed				= 1.8f;		// of the motion, without a medkit it is played as it is
+static const float	s_medkit_given_time			= 1.8f;		// of the motion, his hand has been at the wounded
+static const float	s_bare_hands_probability	= .35f;		// that it helps without a medkit, for the most experienced
+
+CStalkerCombatActionHelpWounded::CStalkerCombatActionHelpWounded	(CAI_Stalker *object, LPCSTR action_name) :
+	inherited							(object,action_name),
+	m_slot								(0)
+{
+}
+
+void CStalkerCombatActionHelpWounded::initialize		()
+{
+	inherited::initialize				();
+
+	object().movement().set_desired_direction	(0);
+	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
+	object().movement().set_detail_path_type	(DetailPathManager::eDetailPathTypeSmooth);
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().brain().affect_cover		(false);
+
+	m_storage->set_property				(eWorldPropertyInCover,			false);
+	m_storage->set_property				(eWorldPropertyLookedOut,		false);
+	m_storage->set_property				(eWorldPropertyPositionHolded,	false);
+	m_storage->set_property				(eWorldPropertyEnemyDetoured,	false);
+
+	m_position							= object().Position();
+}
+
+void CStalkerCombatActionHelpWounded::finalize		()
+{
+	inherited::finalize					();
+
+	unbind_global_selector				();
+	if (object().g_Alive())
+		object().movement().set_nearest_accessible_position	();
+}
+
+void CStalkerCombatActionHelpWounded::execute		()
+{
+	inherited::execute					();
+
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (!object().memory().enemy().selected() || (plan.helper() != &object()))
+		return;
+
+	const CAI_Stalker					&wounded = *plan.helped();
+	if (!object().animation().global_selector()) {
+		if (!object().movement().path_completed() || (object().Position().distance_to(wounded.Position()) > s_wounded_reached_distance)) {
+			approach					(wounded);
+			return;
+		}
+		start_animation					();
+	}
+
+	aim_ready							();
+	object().movement().set_body_state			(eBodyStateCrouch);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().sight().setup				(CSightAction(SightManager::eSightTypePosition,wounded.Position(),true));
+	object().sight().turning_in_place	(true);
+}
+
+MotionID CStalkerCombatActionHelpWounded::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+
+	// on one knee, his left hand looks over the one who lies before him. There are weapons without it
+	string64							name;
+	sprintf_s							(name,"cr_torso_%d_check_corps_0",m_slot);
+	IKinematicsAnimated					*skeleton = smart_cast<IKinematicsAnimated*>(object().Visual());
+	MotionID const						motion = skeleton->ID_Cycle_Safe(name);
+	return								(motion ? motion : skeleton->ID_Cycle_Safe("cr_torso_2_check_corps_0"));
+}
+
+void CStalkerCombatActionHelpWounded::start_animation	()
+{
+	m_slot								= object().melee_slot();
+	object().animation().remove_bone_callbacks	();
+	bind_global_selector				();
+	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionHelpWounded::update_animation));
+
+	// he speaks about it
+	if (medkit())
+		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundHelpWounded);
+}
+
+void CStalkerCombatActionHelpWounded::update_animation	(CBlend *blend)
+{
+	CAgentPlanManager					&plan = object().agent_manager().plan();
+	if (!blend || (plan.helper() != &object()))
+		return;
+
+	// every part of the body has a blend of its own
+	struct tune : public IterateBlendsCallback {
+		MotionID						m_motion;
+		float							m_speed;
+
+		virtual void operator()			(CBlend &blend)
+		{
+			if (blend.motionID == m_motion)
+				blend.speed				= m_speed;
+		}
+	}									tune;
+	CInventoryItem						*medkit = this->medkit();
+	tune.m_motion						= blend->motionID;
+	tune.m_speed						= medkit ? s_medkit_speed : 1.f;
+	smart_cast<IKinematicsAnimated*>(object().Visual())->LL_IterateBlends(tune);
+
+	// bullets pass near them or the enemy comes up : he leaves him the medkit
+	if (!medkit || (blend->timeCurrent < s_medkit_given_time) || (fis_zero(object().suppression()) && !object().under_fire()))
+		return;
+
+	Msg("PROBE_HELP %s leaves a medkit to %s, suppression %.2f under fire %d, health %.2f",*object().cName(),*plan.helped()->cName(),object().suppression(),object().under_fire(),plan.helped()->GetfHealth()); // PROBE
+	medkit->object().DestroyObject		();
+	plan.helped()->on_medkit_given		();
+	plan.on_help_completed				();
+}
+
+void CStalkerCombatActionHelpWounded::on_animation_end	()
+{
+	CAgentPlanManager					&plan = object().agent_manager().plan();
+	if (plan.helper() != &object())
+		return;
+
+	CInventoryItem						*medkit = this->medkit();
+	bool const							helps = medkit || (::Random.randF() < s_bare_hands_probability*object().rank_cover());
+	Msg("PROBE_HELP %s %s %s, medkit %d, health %.2f",*object().cName(),helps ? "gets up" : "could not help",*plan.helped()->cName(),!!medkit,plan.helped()->GetfHealth()); // PROBE
+	if (medkit)
+		medkit->object().DestroyObject	();
+	if (helps) {
+		plan.helped()->recover			();
+		object().agent_manager().member().cry_info_phrase	(plan.helped(),eStalkerSoundThanks);
+	}
+	plan.on_help_completed				();
+}
+
+CInventoryItem *CStalkerCombatActionHelpWounded::medkit	() const
+{
+	CInventoryItem						*medkit = object().medkit();
+	return								(medkit ? medkit : object().agent_manager().plan().helped()->medkit());
+}
+
+// the wounded lies between him and the enemy, his back looks to the safe side
+void CStalkerCombatActionHelpWounded::approach		(const CAI_Stalker &wounded)
+{
+	if (m_position.distance_to(wounded.Position()) > s_wounded_moved_distance) {
+		Fvector							direction = Fvector().sub(wounded.Position(),object().memory().memory_position(object().memory().enemy().selected()));
+		direction.y						= 0.f;
+		m_position.mad					(wounded.Position(),direction.normalize_safe(),s_kneel_distance);
+	}
+
+	// there may be a wall behind him
+	u32									level_vertex_id = ai().level_graph().check_position_in_direction(wounded.ai_location().level_vertex_id(),wounded.Position(),m_position);
+	if (!ai().level_graph().valid_vertex_id(level_vertex_id)) {
+		m_position						= wounded.Position();
+		level_vertex_id					= wounded.ai_location().level_vertex_id();
+	}
+
+	object().movement().set_nearest_accessible_position	(m_position,level_vertex_id);
+	object().movement().set_body_state			(eBodyStateStand);
+	object().movement().set_movement_type		(eMovementTypeRun);
+	object().sight().setup				(CSightAction(SightManager::eSightTypePathDirection));
+
+	if (fire_make_sense())
+		fire							();
+	else
+		aim_ready						();
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionSmartCover
 //////////////////////////////////////////////////////////////////////////
 

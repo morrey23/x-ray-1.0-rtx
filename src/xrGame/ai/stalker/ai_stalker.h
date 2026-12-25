@@ -422,6 +422,7 @@ public:
 	CGrenade					*splinter_grenade() const;
 	CGrenade					*smoke_grenade() const;
 	void						take_grenade(CGrenade &grenade);
+	CInventoryItem				*medkit() const;
 
 	static const StalkerSpace::SLaunchStyle	&launch_style(const CWeapon &launcher);
 	CWeapon						*grenade_launcher() const;	// that he can fire from, 0 if he has no grenades for it
@@ -811,6 +812,7 @@ public:
 	const CCoverPoint			*best_cover(const Fvector &position_to_cover_from);
 	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
 	CCoverPoint					target_cover() const;
+	float						open_part(const Fvector &position) const;
 	xr_vector<const CAI_Stalker*>	comrades() const;
 	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const;
 	bool						find_hurdle();
@@ -847,11 +849,13 @@ private:
 	u32									m_wound_stagger_interval;
 	u32									m_wound_recovery_time;
 	float								m_wound_recovery_bleeding;
+	float								m_wound_help_health;
 
 	StalkerSpace::EWoundStage			m_wound_stage;
 	u32									m_wound_stage_time;			// since when
 	u32									m_wound_stagger_time;
 	bool								m_wound_recovery_enabled;
+	u32									m_medkit_time;				// when a comrade has left him one
 
 	// the one who lies crawls away from his enemies
 private:
@@ -893,12 +897,16 @@ private:
 
 public:
 	IC		StalkerSpace::EWoundStage	wound_stage() const;
+	IC		u32							wound_stage_time() const;
 	bool						limps() const;
 	bool						hardly_stands() const;
 	float						wound_speed() const;
 	float						wound_delay() const;
 	IC		void						wound_recovery_enabled(bool value);
 	IC		bool						wound_recovery_enabled() const;
+	bool						needs_help() const;
+	void						on_medkit_given();
+	void						recover();
 	IC		bool						crawls() const;
 
 	// throwing grenades

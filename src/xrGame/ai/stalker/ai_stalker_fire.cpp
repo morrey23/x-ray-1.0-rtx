@@ -58,6 +58,7 @@
 #include "../../phworld.h"
 #include "../../stalker_animation_names.h"
 #include "../../agent_corpse_manager.h"
+#include "../../clsid_game.h"
 #include "../../CharacterPhysicsSupport.h"
 #include "../../stalker_planner.h"
 #include "../../stalker_decision_space.h"
@@ -2014,6 +2015,12 @@ void CAI_Stalker::on_throw_completed()
 {
 	agent_manager().member().on_throw_completed();
 	m_last_throw_time = Device.dwTimeGlobal;
+}
+
+// of any kind
+CInventoryItem *CAI_Stalker::medkit() const
+{
+	return					(inventory().Get(CLSID_IITEM_MEDKIT, true));
 }
 
 bool CAI_Stalker::critically_wounded()
