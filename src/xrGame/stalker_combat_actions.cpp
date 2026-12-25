@@ -2111,8 +2111,8 @@ static const float	s_reload_min_speed					= .7f;		// a shotgun is loaded by one 
 static const float	s_reload_max_speed					= 1.3f;
 static const float	s_throw_mix_time					= .05f;		// so long before its end one motion of a throw goes over to another, seconds
 
-static const float	s_suppress_idle_factor				= .3f;		// a machine gunner makes short pauses
-static const float	s_suppress_fire_factor				= 3.f;		// and long bursts
+static const float	s_machine_gun_idle_factor			= .3f;		// a machine gunner makes short pauses
+static const float	s_machine_gun_fire_factor			= 3.f;		// and long bursts
 static const u32	s_sniper_wait_time					= 4000;
 
 // a machine gun fires till the belt is nearly empty
@@ -2435,11 +2435,11 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 	bind_global_selector				();
 	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionSmartCover::update_animation));
 
-	bool const							suppresses = object().agent_manager().plan().suppresses(&object());
+	bool const							machine_gunner = object().machine_gunner();
 	switch (state) {
 		case eStateIdle : {
 			// the enemy is still there
-			m_state_end_time			+= iFloor(object().rank_delay()*(suppresses ? s_suppress_idle_factor : 1.f)*(ready ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
+			m_state_end_time			+= iFloor(object().rank_delay()*(machine_gunner ? s_machine_gun_idle_factor : 1.f)*(ready ? ::Random.randF(300.f,900.f) : ::Random.randF(1500.f,4000.f)));
 			m_blind_fire_time			= Device.dwTimeGlobal + ::Random.randI(500,1500);
 			break;
 		}
@@ -2462,7 +2462,7 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 			break;
 		}
 		case eStateFire : {
-			m_state_end_time			+= iFloor((suppresses ? s_suppress_fire_factor : 1.f)*float(::Random.randI(2500,6000)));
+			m_state_end_time			+= iFloor((machine_gunner ? s_machine_gun_fire_factor : 1.f)*float(::Random.randI(2500,6000)));
 			// a sniper waits for a good shot, he seldom makes another one before he hides
 			if (object().sniper())
 				m_state_end_time		+= s_sniper_wait_time;
@@ -2611,7 +2611,9 @@ void CStalkerCombatActionSmartCover::update_state	()
 
 	if (m_state == eStateFire) {
 		bool const						has_fired = object().sniper() && (object().shot_count() >= m_last_shot_count);
-		if (!enemy || time_is_out || frightened || has_fired || !weapon || !weapon->GetAmmoElapsed()) {
+		// a machine gunner lies in wait for him with the barrel on the wall
+		bool const						waits = object().machine_gunner() && enemy_seen_lately(object(),s_enemy_forgotten_time);
+		if (!enemy || (time_is_out && !waits) || frightened || has_fired || !weapon || !weapon->GetAmmoElapsed()) {
 			play_hide_sound				();
 			set_state					(eStateFire2Idle);
 		}
@@ -2670,13 +2672,13 @@ void CStalkerCombatActionSmartCover::update_state	()
 	}
 
 	// enough of them fire at this enemy, he waits for his turn, but not a machine gunner
-	if (!plan.suppresses(&object()) && !object().agent_manager().member().can_look_out(enemy)) {
+	if (!object().machine_gunner() && !object().agent_manager().member().can_look_out(enemy)) {
 		set_state						(eStateIdle);
 		return;
 	}
 
 	EState const						look = motion("look_in") ? eStateIdle2Look : eStateLookout;
 	bool const							can_look = (motion("look_in") || motion("look")) && !plan.need_covering_fire();
-	float const							look_chance = enemy_seen_lately(object(),s_enemy_forgotten_time) ? s_look_chance : s_look_for_lost_chance;
+	float const							look_chance = !enemy_seen_lately(object(),s_enemy_forgotten_time) ? s_look_for_lost_chance : (object().machine_gunner() ? 0.f : s_look_chance);
 	set_state							(can_look && (::Random.randF() < look_chance) ? look : eStateIdle2Fire);
 }

@@ -78,6 +78,7 @@ static float const SUPPRESSED_DISPERSION_FACTOR = 1.f;		// of the suppression, s
 static float const BLIND_DISPERSION_FACTOR = 5.f;			// he holds the weapon over his head and does not look
 
 static float const min_throw_distance = 10.f;
+static u32	 const machine_gun_type = 10;
 static u32	 const sniper_rifle_type = 11;		// a grenade launcher is 12
 
 float CAI_Stalker::GetWeaponAccuracy() const
@@ -984,6 +985,11 @@ bool CAI_Stalker::sniper() const
 {
 	const CWeapon			*weapon = smart_cast<const CWeapon*>(inventory().ItemFromSlot(RIFLE_SLOT));
 	return					(weapon && (weapon->ef_weapon_type() == sniper_rifle_type));
+}
+
+bool CAI_Stalker::machine_gunner() const
+{
+	return					(best_weapon() && (best_weapon()->object().ef_weapon_type() == machine_gun_type));
 }
 
 // a sniper who has been aiming since then fires when the enemy stands still, or when he can wait no longer : the less experienced, the sooner

@@ -305,6 +305,7 @@ public:
 	bool						hit_lately() const;
 	bool						under_fire() const;
 	bool						sniper() const;
+	bool						machine_gunner() const;
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
 	bool						should_change_place() const;

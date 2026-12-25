@@ -8,6 +8,7 @@
 ;	no_look_in, no_look_idle, no_look_shoot, no_look_out	: he is afraid to lean out and fires blindly, only the weapon is seen over the wall
 ; Heights are in metres over the floor. Offsets are in metres to the right of the one who looks at the enemy through the wall.
 ;	animation_slot	: the pose is for the weapons with this animation_slot, there may be several
+;	heavy		: off, and a machine gun is not for this pose : its barrel rests on nothing there
 ;	facing		: he is turned to the wall, not with his back to it
 ;	distance	: from the wall to him
 ;	closed		: the wall must be at these heights
@@ -49,6 +50,7 @@ grenade_0					= loophole_4_grenade_0
 grenade_1					= loophole_4_grenade_1
 grenade_2					= loophole_4_grenade_2
 throw_point					= -0.86, 1.38, -0.24
+heavy						= off
 crouch						= off
 facing						= off
 distance					= 0.35
@@ -71,6 +73,7 @@ no_look_idle				= loophole_5_no_look_idle_0
 no_look_shoot				= loophole_5_no_look_shoot_0
 no_look_out					= loophole_5_no_look_out_0
 throw_point					= 0.88, 0.84, 0.08
+heavy						= off
 crouch						= off
 facing						= off
 distance					= 0.35
@@ -89,6 +92,7 @@ grenade_0					= loophole_1_grenade_0
 grenade_1					= loophole_1_grenade_1
 grenade_2					= loophole_1_grenade_2
 throw_point					= -0.83, 0.75, -0.36
+heavy						= off
 crouch						= on
 facing						= off
 distance					= 0.35
@@ -111,6 +115,7 @@ no_look_idle				= loophole_3_no_look_idle_0
 no_look_shoot				= loophole_3_no_look_shoot_0
 no_look_out					= loophole_3_no_look_out_0
 throw_point					= 0.87, 0.55, 0.26
+heavy						= off
 crouch						= on
 facing						= off
 distance					= 0.35
@@ -205,6 +210,7 @@ leaned						= 0.11
 [step_left]
 attack_in					= norm_walk_ls_0
 attack_out					= norm_walk_rs_0
+heavy						= off
 crouch						= off
 facing						= on
 distance					= 0.75
@@ -217,6 +223,7 @@ leaned						= -0.7
 [step_right]
 attack_in					= norm_walk_rs_0
 attack_out					= norm_walk_ls_0
+heavy						= off
 crouch						= off
 facing						= on
 distance					= 0.75

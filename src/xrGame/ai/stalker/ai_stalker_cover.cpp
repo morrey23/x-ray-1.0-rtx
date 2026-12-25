@@ -160,13 +160,6 @@ bool CAI_Stalker::thinks_of_covers					() const
 	return								(random.randF() < rank_cover());
 }
 
-// of the weapon that he fights with, every pose is made for one slot
-static u32 get_animation_slot						(const CAI_Stalker &stalker)
-{
-	CWeapon								*weapon = smart_cast<CWeapon*>(stalker.best_weapon());
-	return								(weapon ? weapon->animation_slot() : 0);
-}
-
 // it is too late to go into a pose or to run to a cover when the enemy is here
 bool CAI_Stalker::enemy_near						() const
 {
@@ -190,9 +183,9 @@ bool CAI_Stalker::can_use_smart_covers				() const
 		return							(false);
 
 	// there are weapons without poses
-	u32 const							animation_slot = get_animation_slot(*this);
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(best_weapon());
 	xr_vector<smart_cover::description> const	&poses = smart_cover::storage::instance().descriptions();
-	return								(std::any_of(poses.begin(),poses.end(),[animation_slot](smart_cover::description const &pose) { return pose.m_animation_slot == animation_slot; }));
+	return								(std::any_of(poses.begin(),poses.end(),[weapon](smart_cover::description const &pose) { return pose.suits(weapon); }));
 }
 
 bool CAI_Stalker::can_use_monster_covers			(const Fvector &position_to_cover_from) const
@@ -628,7 +621,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	float const							radius = sniper ? 40.f : 20.f;
 	float const							max_floor_difference = sniper ? 8.f : 3.f;
 	float const							exposed_value = hurry ? 30.f : (sniper ? 25.f : 15.f);	// an enemy sees him there
-	float const							blind_value = hurry ? 0.f : 30.f;		// there is no pose for him
+	float const							blind_value = hurry ? 0.f : (machine_gunner() ? 45.f : 30.f);	// there is no pose for him, a machine gun has nothing to rest on
 	float const							open_value = sniper ? 4.f : 2.f;		// a metre under fire is worth so many more
 
 	float								minimum_enemy_distance, maximum_enemy_distance;
@@ -637,7 +630,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	CStalkerMovementRestrictor const	restrictor(this,true);
 	xr_vector<Fvector> const			enemy_positions = get_enemy_positions(*this);
 	bool const							smart = can_use_smart_covers();
-	u32 const							animation_slot = get_animation_slot(*this);
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(best_weapon());
 
 	auto								suitable = [&](const CCoverPoint *cover) {
 		return							(
@@ -699,7 +692,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	auto								find_loophole = [&](const CCoverPoint *cover) {
 		return							(
 			smart && far_enough(cover) ?
-			smart_cover::best_loophole(cover->position(),position_to_cover_from,enemy_positions,animation_slot,this) :
+			smart_cover::best_loophole(cover->position(),position_to_cover_from,enemy_positions,weapon,this) :
 			smart_cover::blind_loophole(cover->position(),enemy_positions,this)
 		);
 	};
@@ -708,7 +701,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	if (m_best_cover && suitable(m_best_cover)) {
 		bool const						same_pose =
 			smart && far_enough(m_best_cover) && (m_best_loophole_cover == m_best_cover) && m_best_loophole.m_description &&
-			(m_best_loophole.m_description->m_animation_slot == animation_slot) && m_best_loophole.in_fov(position_to_cover_from) && !m_best_loophole.exposed(position_to_cover_from,this);
+			m_best_loophole.m_description->suits(weapon) && m_best_loophole.in_fov(position_to_cover_from) && !m_best_loophole.exposed(position_to_cover_from,this);
 		smart_cover::loophole			loophole = same_pose ? m_best_loophole : find_loophole(m_best_cover);
 		if (same_pose)
 			loophole.m_exposed_count	= loophole.exposed_count(enemy_positions,this);
@@ -920,15 +913,15 @@ const smart_cover::loophole *CAI_Stalker::best_loophole	(const CCoverPoint &cove
 		return							(0);
 
 	// he may have taken another weapon
-	u32 const							animation_slot = get_animation_slot(*this);
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(best_weapon());
 	bool								actual = m_best_loophole_cover == &cover;
 	if (actual && m_best_loophole.m_description)
-		actual							= (m_best_loophole.m_description->m_animation_slot == animation_slot) && m_best_loophole.in_fov(position_to_cover_from);
+		actual							= m_best_loophole.m_description->suits(weapon) && m_best_loophole.in_fov(position_to_cover_from);
 	else
 		actual							= actual && (m_best_loophole_enemy_position.distance_to_sqr(position_to_cover_from) < _sqr(2.f));
 
 	if (!actual) {
-		smart_cover::loophole const		loophole = smart_cover::best_loophole(cover.position(),position_to_cover_from,get_enemy_positions(*this),animation_slot,this);
+		smart_cover::loophole const		loophole = smart_cover::best_loophole(cover.position(),position_to_cover_from,get_enemy_positions(*this),weapon,this);
 
 		// the enemy has gone too far aside or sees him now, another cover may be better
 		if ((m_best_loophole_cover == &cover) && ((m_best_loophole.m_description && !loophole.m_description) || (loophole.m_exposed_count > m_best_loophole.m_exposed_count)))

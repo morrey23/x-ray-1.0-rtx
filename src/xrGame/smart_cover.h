@@ -3,6 +3,7 @@
 #include "../Include/xrRender/animation_motion.h"
 
 class CCoverPoint;
+class CWeapon;
 class IKinematicsAnimated;
 
 // A fight from a cover that nobody has marked on the level : the poses are read from misc\smart_covers.ltx,
@@ -23,6 +24,7 @@ struct description {
 	Fvector				m_throw_point;	// his left hand when a grenade leaves it : to the right, over the floor, to the enemy
 	bool				m_crouch;
 	bool				m_facing;	// he is turned to the wall, not with his back to it
+	bool				m_heavy;	// a machine gun can be held so, its barrel rests on something
 
 						description	(CInifile& config, LPCSTR id, u32 animation_slot);
 
@@ -31,6 +33,7 @@ struct description {
 	MotionID			motion		(IKinematicsAnimated& animated, LPCSTR action) const;
 	shared_str			motion_name	(LPCSTR action) const;
 	bool				has_step	() const	{ return !fis_zero(m_step); }
+	bool				suits		(CWeapon const* weapon) const;
 };
 
 class storage {
@@ -68,8 +71,8 @@ struct loophole {
 // The object is always the one who takes cover, the rays go through him.
 // Enemy positions are all the enemies that he knows, the one he fights with is among them.
 
-// looks for a loophole within a step or two of the position, fire goes to the enemy position from the weapon of the slot
-loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, u32 animation_slot, CObject* object);
+// looks for a loophole within a step or two of the position, fire goes to the enemy position from the weapon
+loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CWeapon const* weapon, CObject* object);
 
 // the place without a pose
 loophole				blind_loophole	(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object);
