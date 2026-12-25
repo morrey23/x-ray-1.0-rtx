@@ -163,10 +163,10 @@ bool CSoundPlayer::need_bone_data	() const
 	return							(false);
 }
 
-void CSoundPlayer::play				(u32 internal_type, u32 max_start_time, u32 min_start_time, u32 max_stop_time, u32 min_stop_time, u32 id)
+bool CSoundPlayer::play				(u32 internal_type, u32 max_start_time, u32 min_start_time, u32 max_stop_time, u32 min_stop_time, u32 id)
 {
 	if (!check_sound_legacy(internal_type))
-		return;
+		return					(false);
 	
 	SOUND_COLLECTIONS::iterator	I = m_sounds.find(internal_type);
 	VERIFY						(m_sounds.end() != I);
@@ -175,7 +175,7 @@ void CSoundPlayer::play				(u32 internal_type, u32 max_start_time, u32 min_start
 #ifdef DEBUG
 		Msg						("- There are no sounds in sound collection \"%s\" with internal type %d (sound_script = %d)",*sound.m_sound_prefix,internal_type,StalkerSpace::eStalkerSoundScript);
 #endif
-		return;
+		return					(false);
 	}
 
 	remove_inappropriate_sounds	(sound.m_synchro_mask);
@@ -229,6 +229,8 @@ void CSoundPlayer::play				(u32 internal_type, u32 max_start_time, u32 min_start
 	
 	if (Device.dwTimeGlobal >= m_playing_sounds.back().m_start_time)
 		m_playing_sounds.back().play_at_pos(m_object,compute_sound_point(m_playing_sounds.back()));
+
+	return						(true);
 }
 
 IC	Fvector CSoundPlayer::compute_sound_point(const CSoundSingle &sound)

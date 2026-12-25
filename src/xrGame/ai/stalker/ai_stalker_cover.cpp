@@ -239,6 +239,17 @@ static xr_vector<Fvector> get_enemy_positions		(const CAI_Stalker &stalker)
 	return								(result);
 }
 
+// what the one who gives ground runs from, there is nothing for the others : no place is good for him if one of these is nearer to it than he is
+xr_vector<Fvector> CAI_Stalker::flee_positions		() const
+{
+	xr_vector<Fvector>					result;
+	if (grenade() || retreating() || agent_manager().plan().withdraws(this) || (under_fire() && !agent_manager().plan().goes_round(this)))
+		result							= get_enemy_positions(*this);
+	if (grenade())
+		result.push_back				(grenade_position());
+	return								(result);
+}
+
 // a beast, as far as he knows
 struct known_monster {
 	Fvector								m_position;
@@ -517,6 +528,12 @@ const CCoverPoint *CAI_Stalker::find_retreat_cover	(const Fvector &position_to_r
 	if (!result)
 		result							= find_cover(Position(),50.f);
 	return								(result);
+}
+
+// of the straight way to a place, as far as he knows where the enemies are
+float CAI_Stalker::open_part							(const Fvector &position) const
+{
+	return								(smart_cover::open_part(Position(),position,get_enemy_positions(*this),const_cast<CAI_Stalker*>(this)));
 }
 
 // The next place on the way round the enemy, to where the direction from him leads : he goes from one hidden place to another.
