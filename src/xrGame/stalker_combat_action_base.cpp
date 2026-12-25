@@ -69,10 +69,22 @@ bool CStalkerActionCombatBase::enemy_see_me			() const
 	return					(object().sees_me(*object().memory().enemy().selected()));
 }
 
+bool CStalkerActionCombatBase::hears_monster		() const
+{
+	static const u32					known_time = 700;
+
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	if (!enemy || enemy->human_being() || object().memory().visual().visible_now(enemy))
+		return							(false);
+
+	CMemoryInfo							mem_object = object().memory().memory(enemy);
+	return								(mem_object.m_object && (Device.dwTimeGlobal < mem_object.m_level_time + known_time));
+}
+
 void CStalkerActionCombatBase::fire					()
 {
-	// a launcher is no weapon for a duel, see CStalkerCombatActionLaunchGrenade
-	if (object().best_weapon() && (object().best_weapon()->object().ef_weapon_type() == 12)) {
+	// a launcher is no weapon for a duel, see CStalkerCombatActionLaunchGrenade. A strong enemy who has not noticed him may pass
+	if (object().avoids_enemy() || (object().best_weapon() && (object().best_weapon()->object().ef_weapon_type() == 12))) {
 		aim_ready						();
 		return;
 	}
@@ -201,8 +213,10 @@ CStalkerActionCombatBase::EWay CStalkerActionCombatBase::go_from_enemy	(const Fv
 		object().sight().setup			(CSightAction(SightManager::eSightTypePathDirection));
 	else if (object().memory().visual().visible_now(enemy))
 		object().sight().setup			(CSightAction(enemy,true,true));
-	else
+	else if (human_being || hears_monster())
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,enemy_position,true));
+	else
+		look_around						(enemy_position);
 	return								(near_enemy || burst ? eWayFire : eWayGo);
 }
 

@@ -50,6 +50,7 @@ namespace MonsterSpace {
 namespace StalkerSpace {
 	enum EBodyAction;
 	enum EFright;
+	enum EStance;
 	enum EMeleeAnimation;
 	struct SLaunchStyle;
 };
@@ -141,6 +142,7 @@ private:
 	float							m_fRankCover;		// the part of a fight when he thinks of a cover
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
 	float							m_fRankFright;		// how often he cowers, 0 - never
+	float							m_fRankStrength;		// what he is worth against a beast, as so many men
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 	float							m_fRankLastStand;	// the probability that he fights on when he falls
@@ -163,6 +165,10 @@ private:
 private:
 	StalkerSpace::EFright			m_fright;			// the last one
 	u32								m_fright_end_time;
+
+	// against his enemies, when he thought of them last
+	float							m_enemy_danger;
+	StalkerSpace::EStance			m_stance;
 
 	// hand to hand
 private:
@@ -350,12 +356,19 @@ public:
 	bool						ready_to_kill();
 	bool						ready_to_detour();
 	bool						panic();
+	IC		float						enemy_danger() const;
+	float						torso_armor() const;
 	bool						retreating() const;
 	bool						frighten(StalkerSpace::EFright fright);	// true if he shows it, then for a second or two he does nothing else
 	void						calm_down();
 	bool						frightened() const;
 	bool						should_cower() const;	// the one who hides in a pose only stays there longer
 	IC		StalkerSpace::EFright		fright() const;
+	void						update_stance();
+	IC		StalkerSpace::EStance		stance() const;
+	bool						outmatched() const;			// his enemies are too strong for him
+	bool						afraid_of_monster() const;
+	bool						avoids_enemy() const;		// he does not attack such a man first, he hides and lets him pass
 	bool						enemies_see_me() const;
 	bool						sees_me(const CEntityAlive &enemy) const;
 	bool						enemy_near() const;
@@ -412,6 +425,9 @@ private:
 
 private:
 	float						fear_value() const;
+	float						calc_enemy_danger() const;
+	StalkerSpace::EStance		choose_stance() const;
+	bool						provoked() const;
 	bool						worth_grenade(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &position) const;
 	bool						can_launch_at(const CWeapon &launcher, const CEntityAlive &enemy) const;
 	bool						launch_failed() const;		// from here, not long ago
@@ -1102,6 +1118,8 @@ public:
 	IC		float						rank_cover() const;
 	IC		float						rank_panic() const;
 	IC		float						rank_fright() const;
+	IC		float						rank_strength() const;
+	static	float						rank_strength(u32 rank);	// of an ordinary man of this rank
 	IC		float						rank_suppression() const;
 	IC		float						rank_recovery() const;
 	IC		float						rank_last_stand() const;

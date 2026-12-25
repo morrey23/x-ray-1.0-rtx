@@ -1585,7 +1585,7 @@ bool CAI_Stalker::can_launch_at(const CWeapon &launcher, const CEntityAlive &ene
 
 bool CAI_Stalker::ready_to_launch() const
 {
-	return					((Device.dwTimeGlobal >= m_next_launch_time) && grenade_launcher());
+	return					((Device.dwTimeGlobal >= m_next_launch_time) && !avoids_enemy() && grenade_launcher());
 }
 
 bool CAI_Stalker::should_launch_grenade()
@@ -1947,6 +1947,11 @@ void CAI_Stalker::notify_on_wounded_or_killed(CObject *object)
 	if (stalker && stalker->g_Alive())
 		stalker->on_enemy_wounded_or_killed(this);
 
+	// the others know now what he is worth
+	const CEntityAlive					*enemy = smart_cast<const CEntityAlive*>(object);
+	if (!g_Alive() && enemy && is_relation_enemy(enemy))
+		agent_manager().enemy().on_member_killed(enemy);
+
 	// his comrades react whoever has done it, the actor too
 	notify_comrades();
 }
@@ -2241,7 +2246,7 @@ bool CAI_Stalker::can_kill_member_by_throw(const CGrenade &grenade, const Fvecto
 bool CAI_Stalker::should_throw_grenade()
 {
 	// do not throw grenades too often
-	if (last_throw_time() + throw_time_interval() >= Device.dwTimeGlobal)
+	if ((last_throw_time() + throw_time_interval() >= Device.dwTimeGlobal) || avoids_enemy())
 		return				(false);
 
 	// do not throw grenades when there is no enemies
