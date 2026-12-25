@@ -13,6 +13,7 @@
 #include "script_callback_ex.h"
 #include "profiler.h"
 #include "stalker_movement_manager.h"
+#include "stalker_animation_manager_impl.h"
 
 void CStalkerAnimationManager::play_delayed_callbacks	()
 {

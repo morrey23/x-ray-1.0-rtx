@@ -21,6 +21,7 @@
 #include "../../hit_memory_manager.h"
 #include "../../ai_object_location.h"
 #include "../../level_graph.h"
+#include "../../ai_object_location_impl.h"
 #include "../../restricted_object.h"
 #include "../../cover_manager.h"
 #include "../../cover_point.h"
