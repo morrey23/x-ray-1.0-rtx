@@ -292,6 +292,9 @@
     <Filter Include="AI\AGroup\agent_manager\agent_memory_manager">
       <UniqueIdentifier>{4c8c7449-6039-4f3b-afd8-9e129209c392}</UniqueIdentifier>
     </Filter>
+    <Filter Include="AI\AGroup\agent_manager\agent_plan_manager">
+      <UniqueIdentifier>{5b0c8f1e-7d3a-4c62-9e14-2a6f8d91b3c7}</UniqueIdentifier>
+    </Filter>
     <Filter Include="AI\AGroup\agent_manager\agent_planner">
       <UniqueIdentifier>{6100416a-5eeb-40ae-8423-9332a5986e31}</UniqueIdentifier>
     </Filter>
@@ -2909,6 +2912,12 @@
     </ClInclude>
     <ClInclude Include="agent_memory_manager_inline.h">
       <Filter>AI\AGroup\agent_manager\agent_memory_manager</Filter>
+    </ClInclude>
+    <ClInclude Include="agent_plan_manager.h">
+      <Filter>AI\AGroup\agent_manager\agent_plan_manager</Filter>
+    </ClInclude>
+    <ClInclude Include="agent_plan_manager_inline.h">
+      <Filter>AI\AGroup\agent_manager\agent_plan_manager</Filter>
     </ClInclude>
     <ClInclude Include="agent_manager_planner.h">
       <Filter>AI\AGroup\agent_manager\agent_planner</Filter>
@@ -7111,6 +7120,9 @@
     </ClCompile>
     <ClCompile Include="agent_memory_manager.cpp">
       <Filter>AI\AGroup\agent_manager\agent_memory_manager</Filter>
+    </ClCompile>
+    <ClCompile Include="agent_plan_manager.cpp">
+      <Filter>AI\AGroup\agent_manager\agent_plan_manager</Filter>
     </ClCompile>
     <ClCompile Include="agent_manager_planner.cpp">
       <Filter>AI\AGroup\agent_manager\agent_planner</Filter>

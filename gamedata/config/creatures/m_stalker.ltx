@@ -541,7 +541,7 @@ ph_character_have_wounded_state = true; имеет ли персонаж состояние раненый
 ;--					АНИМАЦИИ ДЛЯ СМЕРТИ
 ;--------------------------------------------------------------------------------------------------------------------
 ;cлучайные
-random_death_animations = norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_4,norm_2_reg_doll_5,norm_2_reg_doll_6,norm_death_0,norm_2_critical_hit_torso_0,norm_2_critical_hit_torso_1,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_head_0
+random_death_animations = norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_4,norm_2_reg_doll_5,norm_2_reg_doll_6,norm_death_0,norm_2_critical_hit_torso_0,norm_2_critical_hit_torso_1,norm_2_critical_hit_head_0
 
 ;по типам от 0 до 7
 ;порядок по направлениям - front/back/left/right
@@ -549,22 +549,28 @@ random_death_animations = norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_2,
 kill_enertion           = norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2
 
 ; Смерть от автоматной очереди
-kill_burst				= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2,norm_2_critical_hit_torso_0,norm_2_critical_hit_torso_1,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_right_0,norm_death_0/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2,norm_2_reg_doll_5,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_right_0,norm_death_0/norm_2_rag_doll_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_torso_0/norm_2_rag_doll_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_torso_1
+kill_burst				= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2,norm_2_critical_hit_torso_0,norm_2_critical_hit_torso_1,norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_6,norm_death_0/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_5,norm_2_critical_hit_torso_0,norm_death_0/norm_2_rag_doll_left_0,norm_2_critical_hit_torso_0,norm_2_reg_doll_1,norm_death_0/norm_2_rag_doll_right_0,norm_2_critical_hit_torso_1,norm_2_reg_doll_4,norm_death_0
 
 ; Смерть от выстрела из дробовика
 kill_shortgun	        = norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/norm_2_rag_doll_left_0/norm_2_rag_doll_right_0
 
 ; Смерть хедшотом
-kill_headshot			= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/norm_2_rag_doll_left_0/norm_2_rag_doll_right_0
+kill_headshot			= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2,norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_5/norm_2_rag_doll_left_0,norm_2_reg_doll_1,norm_2_reg_doll_3/norm_2_rag_doll_right_0,norm_2_reg_doll_2,norm_2_reg_doll_4
 
 ; Смерть хедшотом из снайперки
-kill_sniper_headshot	= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/norm_2_rag_doll_left_0/norm_2_rag_doll_right_0
+kill_sniper_headshot	= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2,norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_5/norm_2_rag_doll_left_0,norm_2_reg_doll_1,norm_2_reg_doll_3/norm_2_rag_doll_right_0,norm_2_reg_doll_2,norm_2_reg_doll_4
 
 ; Смерть от снайперки в тело
-kill_sniper_body		= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2,norm_2_critical_hit_torso_0,norm_death_0/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2,norm_2_reg_doll_5,norm_death_0/norm_2_rag_doll_left_0,norm_2_critical_hit_torso_0/norm_2_rag_doll_right_0,norm_2_critical_hit_torso_1
+kill_sniper_body		= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2,norm_2_critical_hit_torso_0,norm_2_reg_doll_0,norm_death_0/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2,norm_2_reg_doll_2,norm_2_reg_doll_5,norm_death_0/norm_2_rag_doll_left_0,norm_2_critical_hit_torso_0,norm_2_reg_doll_1/norm_2_rag_doll_right_0,norm_2_critical_hit_torso_1,norm_2_reg_doll_4
 
 ; Смерть от взрывной волны гранаты
 kill_grenade            = norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/norm_2_rag_doll_left_0/norm_2_rag_doll_right_0
+
+; a bullet in an arm or in a leg, a name that is written several times is chosen so much more often
+kill_left_leg			= norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_3/norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_4
+kill_right_leg			= norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_3/norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_4
+kill_left_arm			= norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_3/norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_4
+kill_right_arm			= norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_3/norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_4
 
 ;front-norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/back-norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/right-norm_2_rag_doll_right_0/left-norm_2_rag_doll_left_0
 
@@ -621,37 +627,39 @@ snp_max_queue_interval_close	= 1500
 
 
 
-auto_min_queue_size_far			= 1
-auto_max_queue_size_far			= 2
-auto_min_queue_interval_far		= 1500
-auto_max_queue_interval_far		= 2000
+;automatic rifles, before that they had what the machine guns have and these numbers were not used
+auto_min_queue_size_far			= 10
+auto_max_queue_size_far			= 15
+auto_min_queue_interval_far		= 3000
+auto_max_queue_interval_far		= 4000
 
-auto_min_queue_size_medium		= 2
-auto_max_queue_size_medium		= 3
-auto_min_queue_interval_medium	= 1000
-auto_max_queue_interval_medium	= 1500
+auto_min_queue_size_medium		= 10
+auto_max_queue_size_medium		= 15
+auto_min_queue_interval_medium	= 2000
+auto_max_queue_interval_medium	= 3000
 
-auto_min_queue_size_close		= 3
-auto_max_queue_size_close		= 5
-auto_min_queue_interval_close	= 500
-auto_max_queue_interval_close	= 1000
+auto_min_queue_size_close		= 10
+auto_max_queue_size_close		= 15
+auto_min_queue_interval_close	= 1000
+auto_max_queue_interval_close	= 2000
 
 
 
-mchg_min_queue_size_far			= 10
-mchg_max_queue_size_far			= 15
-mchg_min_queue_interval_far		= 3000
-mchg_max_queue_interval_far		= 4000
+;a machine gun keeps the heads down : long bursts, short pauses, it was 10-15 and 1000-4000
+mchg_min_queue_size_far			= 20
+mchg_max_queue_size_far			= 35
+mchg_min_queue_interval_far		= 800
+mchg_max_queue_interval_far		= 1500
 
-mchg_min_queue_size_medium		= 10
-mchg_max_queue_size_medium		= 15
-mchg_min_queue_interval_medium	= 2000
-mchg_max_queue_interval_medium	= 3000
+mchg_min_queue_size_medium		= 25
+mchg_max_queue_size_medium		= 45
+mchg_min_queue_interval_medium	= 600
+mchg_max_queue_interval_medium	= 1200
 
-mchg_min_queue_size_close		= 10
-mchg_max_queue_size_close		= 15
-mchg_min_queue_interval_close	= 1000
-mchg_max_queue_interval_close	= 2000
+mchg_min_queue_size_close		= 25
+mchg_max_queue_size_close		= 45
+mchg_min_queue_interval_close	= 500
+mchg_max_queue_interval_close	= 1000
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -49,6 +49,12 @@ IC	CAgentMemoryManager	&CAgentManager::memory			() const
 	return		(*m_memory);
 }
 
+IC	CAgentPlanManager	&CAgentManager::plan			() const
+{
+	VERIFY		(m_plan);
+	return		(*m_plan);
+}
+
 IC	CAgentManagerPlanner &CAgentManager::brain			() const
 {
 	VERIFY		(m_brain);

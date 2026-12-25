@@ -205,6 +205,34 @@ blood_drop_time_min 		= 0.3			;
 blood_drop_time_max 		= 3.0			;
 blood_drop_size			= 0.12			;размер капли (м) крови, которая упала
 
+;сколько крови: 1 - как в оригинале, 0 - как можно меньше, больше 1 - добавляется всё, что ниже
+blood_amount			= 3.0
+;больше стольких лучей с пятнами и всплесков частиц в секунду не бывает: от одного и от всех вместе
+blood_limit			= 30
+blood_limit_all			= 120
+
+;брызги
+;что добавляет попадание силой nominal_hit на каждую единицу blood_amount сверх 1: пятен, всплесков частиц, угол конуса вдоль выстрела (градусы)
+splash				= 2.0, 0.6, 25
+splash_particles		= hit_fx\hit_flesh_01,hit_fx\hit_flesh_02,hit_fx\hit_flesh_02a	;только те, что кончаются сами
+splash_wallmarks		= wm\wm_blood_1,wm\wm_blood_1_1,wm\wm_blood_1_3,wm\wm_blood_2,wm\wm_blood_3
+splash_marks_max		= 12			;не больше пятен от одного попадания
+splash_bursts_max		= 3			;не больше всплесков частиц от одного попадания
+splash_dist			= 3.5			;(м) как далеко летят брызги; что ни во что не попало, падает на пол
+splash_near			= 5.0, 1.5		;выстрел ближе стольких метров сильнее во столько раз
+max_hit				= 1.0			;попадание сильнее этого брызгает не больше
+
+;след раненого на ходу: капли и мазки
+blood_trail_step		= 0.8			;(м) от пятна до пятна при ране размером 1 на единицу blood_amount сверх 1; рана вдвое меньше - вдвое реже
+blood_smears			= wm\wm_blood_1_4,wm\wm_blood_1_5
+blood_smear_size		= 0.25			;размер мазка (м)
+blood_smear_share		= 0.4			;доля мазков среди пятен при ране размером 1
+
+;лужа под убитым, когда он улёгся
+blood_pools			= wm\wm_blood_1_2
+blood_pool_size			= 0.42			;радиус лужи (м) на единицу blood_amount сверх 1; вчетверо больше крови - вдвое шире, при 3 - 0.6
+blood_pool_time			= 12.0			;сколько секунд она растёт
+
 
 [entity_fire_particles]
 fire_particles = damage_fx\burn_creatures
