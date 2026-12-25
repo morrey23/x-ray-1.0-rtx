@@ -116,10 +116,11 @@ public:
 
 	void						ClearBloodWounds		() {m_BloodWounds.clear();};
 protected:
-	// false : the blood has met nothing within trace_dist and flies on
+	// false : the blood has met nothing within trace_dist and flies on. level : the least cosine between dir and the way into the surface
 	virtual bool				PlaceBloodWallmark		(const Fvector& dir, const Fvector& start_pos, 
 														float trace_dist, float wallmark_size,
-														IWallMarkArray *pwallmarks_vector);
+														IWallMarkArray *pwallmarks_vector,
+														float level = -1.f, collide::rq_target target = collide::rqtBoth);
 	void						BloodySplash			(const SHit& hit, const Fvector& start_pos, float wallmark_size);
 	bool						SpendBlood				(const Fvector& pos);
 
@@ -177,7 +178,18 @@ protected:
 	static float				m_fBloodSmearSize;
 	static float				m_fBloodSmearShare;		// of the marks of the way, for a wound of 1
 	static float				m_fBloodTrailStep;		// from mark to mark, for a wound of 1 and each unit of m_fBloodAmount above 1
-	Fvector						m_vBloodPos;			// where the last of them is
+	Fvector						m_vBloodPos;			// where the last of them is, of the dead - where his wound lies
+
+	// under the wound of one who has died and lies still
+	void						StartBloodPool			();
+	void						UpdateBloodPool			();
+
+	static FactoryPtr<IWallMarkArray>	*m_pBloodPoolVector;
+	static float				m_fBloodPoolSizeMax;	// for one unit of m_fBloodAmount above 1
+	static float				m_fBloodPoolGrowTime;
+	u16							m_BloodPoolBone;		// of the wound, BI_NONE - nothing flows
+	float						m_fBloodPoolSize;
+	float						m_fBloodPoolTime;		// of its next step
 
 
 	//отношения между существами и персонажами в зоне

@@ -24,6 +24,8 @@
 
 #define SMALL_ENTITY_RADIUS		0.6f
 #define BLOOD_VISIBLE_DISTANCE	100.f	// the renderer refuses marks that are farther
+#define BLOOD_POOL_STEP			0.5f	// seconds between two sizes of a pool
+#define BLOOD_POOL_LEVEL		0.9f	// a floor steeper than 25 degrees keeps no pool
 #define BLOOD_MARKS_SECT		"bloody_marks"
 
 //отметки крови на стенах 
@@ -56,6 +58,10 @@ float CEntityAlive::m_fBloodSmearSize = 0.f;
 float CEntityAlive::m_fBloodSmearShare = 0.f;
 float CEntityAlive::m_fBloodTrailStep = 0.f;
 
+FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodPoolVector = NULL;
+float CEntityAlive::m_fBloodPoolSizeMax = 0.f;
+float CEntityAlive::m_fBloodPoolGrowTime = 0.f;
+
 
 //минимальный размер ожега, после которого горят партиклы
 //минимальное время горения
@@ -87,6 +93,9 @@ CEntityAlive::CEntityAlive()
 	m_material_manager		= 0;
 	m_dwBloodTime			= 0;
 	m_vBloodPos.set			(0.f, 0.f, 0.f);
+	m_BloodPoolBone			= BI_NONE;
+	m_fBloodPoolSize		= 0.f;
+	m_fBloodPoolTime		= 0.f;
 }
 
 CEntityAlive::~CEntityAlive()
@@ -176,6 +185,10 @@ void CEntityAlive::LoadBloodyWallmarks (LPCSTR section)
 	m_fBloodSmearSize		= pSettings->r_float(section, "blood_smear_size");
 	m_fBloodSmearShare		= pSettings->r_float(section, "blood_smear_share");
 	m_fBloodTrailStep		= pSettings->r_float(section, "blood_trail_step");
+
+	load_wallmarks			(m_pBloodPoolVector, section, "blood_pools");
+	m_fBloodPoolSizeMax		= pSettings->r_float(section, "blood_pool_size");
+	m_fBloodPoolGrowTime	= _max(pSettings->r_float(section, "blood_pool_time"), BLOOD_POOL_STEP);
 }
 
 void CEntityAlive::UnloadBloodyWallmarks	()
@@ -190,6 +203,7 @@ void CEntityAlive::UnloadBloodyWallmarks	()
 	}
 	xr_delete						(m_pBloodSplashVector);
 	xr_delete						(m_pBloodSmearsVector);
+	xr_delete						(m_pBloodPoolVector);
 }
 
 void CEntityAlive::LoadFireParticles(LPCSTR section)
@@ -254,6 +268,7 @@ void CEntityAlive::shedule_Update(u32 dt)
 	//капли крови
 	UpdateBloodDrops	();
 	UpdateBloodTrail	();
+	UpdateBloodPool		();
 	//обновить раны
 	conditions().UpdateWounds		();
 
@@ -282,6 +297,7 @@ BOOL CEntityAlive::net_Spawn	(CSE_Abstract* DC)
 
 	m_BloodWounds.clear			();
 	m_ParticleWounds.clear		();
+	m_BloodPoolBone				= BI_NONE;
 
 	//добавить кровь и огонь на партиклы, если нужно
 	for(WOUND_VECTOR::const_iterator it = conditions().wounds().begin(); conditions().wounds().end() != it; ++it)
@@ -355,6 +371,7 @@ void CEntityAlive::Die	(CObject* who)
 	if(IsGameTypeSingle())
 		RELATION_REGISTRY().Action(smart_cast<CEntityAlive*>(who), this, RELATION_REGISTRY::KILL);
 	inherited::Die(who);
+	StartBloodPool();
 	
 	const CGameObject *who_object = smart_cast<const CGameObject*>(who);
 	callback(GameObject::eDeath)(lua_game_object(), who_object ? who_object->lua_game_object() : 0);
@@ -505,7 +522,8 @@ bool CEntityAlive::SpendBlood (const Fvector& pos)
 
 bool CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_pos, 
 									  float trace_dist, float wallmark_size,
-									  IWallMarkArray *pwallmarks_vector)
+									  IWallMarkArray *pwallmarks_vector,
+									  float level, collide::rq_target target)
 {
 	if(!SpendBlood(start_pos))
 		return true;
@@ -516,7 +534,7 @@ bool CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_p
 			start_pos,
 			dir,
 			trace_dist, 
-			collide::rqtBoth,
+			target,
 			result,
 			this
 		);
@@ -531,6 +549,10 @@ bool CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_p
 		{
 			//вычислить нормаль к пораженной поверхности
 			Fvector*	pVerts	= Level().ObjectSpace.GetStaticVerts();
+			Fvector		normal;
+			normal.mknormal(pVerts[pTri->verts[0]], pVerts[pTri->verts[1]], pVerts[pTri->verts[2]]);
+			if(-normal.dotproduct(dir) < level)
+				return true;
 
 			//вычислить точку попадания
 			Fvector end_point;
@@ -731,6 +753,60 @@ void CEntityAlive::UpdateBloodTrail()
 						(smear ? m_fBloodSmearSize : m_fBloodDropSize)*::Random.randF(0.6f, 1.2f), 
 						smear ? &**m_pBloodSmearsVector : &**m_pBloodDropsVector);
 	}
+}
+
+// his blood gathers under the worst of his wounds, those of a blast count too
+void CEntityAlive::StartBloodPool()
+{
+	if(m_fBloodAmount <= 1.f)
+		return;
+
+	float worst = m_fStopBloodWoundSize;
+	for(WOUND_VECTOR::const_iterator it = conditions().wounds().begin(); it != conditions().wounds().end(); ++it)
+	{
+		const float size = (*it)->BloodSize() + (*it)->TypeSize(ALife::eHitTypeExplosion);
+		if((size <= worst) || (BI_NONE == (*it)->GetBoneNum()))
+			continue;
+		worst			= size;
+		m_BloodPoolBone	= (*it)->GetBoneNum();
+	}
+}
+
+void CEntityAlive::UpdateBloodPool()
+{
+	if((BI_NONE == m_BloodPoolBone) || (Device.fTimeGlobal < m_fBloodPoolTime))
+		return;
+	m_fBloodPoolTime = Device.fTimeGlobal + BLOOD_POOL_STEP;
+
+	// it waits for somebody to come
+	if(Device.vCameraPosition.distance_to_sqr(Position()) > _sqr(BLOOD_VISIBLE_DISTANCE))
+		return;
+
+	Fvector pos;
+	smart_cast<IKinematics*>(Visual())->CalculateBones();
+	CParticlesPlayer::GetBonePos(this, m_BloodPoolBone, Fvector().set(0.f, 0.f, 0.f), pos);
+
+	// he still falls or was moved, it begins where he comes to rest
+	if(!pos.similar(m_vBloodPos, 0.05f))
+	{
+		m_vBloodPos			= pos;
+		m_fBloodPoolSize	= 0.f;
+		return;
+	}
+
+	// as much flows in every second, so it is the area that grows evenly
+	const float size = m_fBloodPoolSizeMax*_sqrt(m_fBloodAmount - 1.f);
+	m_fBloodPoolSize = _sqrt(_sqr(m_fBloodPoolSize) + _sqr(size)*BLOOD_POOL_STEP/m_fBloodPoolGrowTime);
+	if(m_fBloodPoolSize >= size)
+		m_BloodPoolBone = BI_NONE;
+
+	// The renderer chooses a mark and turns it by random numbers, and a mark takes the place of another one of the same look with the same
+	// centre : with the same numbers each time it is one pool that grows. What lies under the body does not hold the blood back
+	const CRandom random = ::Random;
+	::Random.seed(ID());
+	PlaceBloodWallmark(Fvector().set(0.f, -1.f, 0.f), Fvector().set(m_vBloodPos.x, m_vBloodPos.y + 0.2f, m_vBloodPos.z), 
+					m_fBloodMarkDistance, m_fBloodPoolSize, &**m_pBloodPoolVector, BLOOD_POOL_LEVEL, collide::rqtStatic);
+	::Random = random;
 }
 
 void CEntityAlive::save	(NET_Packet &output_packet)
