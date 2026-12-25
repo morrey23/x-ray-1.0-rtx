@@ -1432,7 +1432,7 @@ void		CCharacterPhysicsSupport::in_Die( )
 		{
 			//he dies of his wounds, nobody pushes him
 			Fvector zero = { 0.f, 0.f, 0.f };
-			SHit H( 0.f, zero, NULL, BI_NONE, zero, 0.f, ALife::eHitTypeWound );
+			SHit H( 0.f, zero, NULL, BI_NONE, zero, 0.f, ALife::eHitTypeWound, 0.f, false );
 			KillHit( H );
 			return;
 		}

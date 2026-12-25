@@ -73,10 +73,12 @@ CPhysicsShellHolder* collide_obj = 0;
 #endif
 
 static float depth = 0;
-static CPhysicsShellHolder* PROBE_obj = 0; // PROBE
+static CPhysicsShellHolder* PROBE_obj = 0; static Fvector PROBE_normal = {0,0,0}, PROBE_pos = {0,0,0}; static float PROBE_floor = 0, PROBE_wall = 0; // PROBE
 static void  get_depth( bool& do_colide, bool bo1, dContact& c, SGameMtl * /*material_1*/, SGameMtl * /*material_2*/)
 {
 	if( c.geom.depth > depth ) { dxGeomUserData* u = bo1 ? retrieveGeomUserData( c.geom.g2 ) : retrieveGeomUserData( c.geom.g1 ); PROBE_obj = u ? static_cast<CPhysicsShellHolder*>(u->ph_ref_object) : 0; } // PROBE
+	if( c.geom.depth > depth ) { PROBE_normal = cast_fv(c.geom.normal); PROBE_pos = cast_fv(c.geom.pos); } // PROBE
+	save_max( _abs(c.geom.normal[1]) > .7f ? PROBE_floor : PROBE_wall, c.geom.depth ); // PROBE
 	save_max( depth, c.geom.depth );
 #ifdef DEBUG
 	if( depth != c.geom.depth )
@@ -401,11 +403,13 @@ float imotion_position::collide_animation	( float dt, IKinematicsAnimated& k )
 #endif
 	shell->ToAnimBonesPositions( shell_motion_has_history ? mh_not_clear : mh_unspecified );
 	depth = 0;
+	PROBE_floor = PROBE_wall = 0; // PROBE
 #ifdef DEBUG
 	if( dbg_imotion_collide_debug )
 		DBG_OpenCashedDraw();
 #endif
 	shell->CollideAll( );
+	if( blend ) Msg("PROBE_STEP %s t %.3f floor %.3f wall %.3f height %.2f with %s", *static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() )->cName(), blend->timeCurrent/blend->speed, PROBE_floor, PROBE_wall, PROBE_pos.y - shell->mXFORM.c.y, PROBE_obj ? *PROBE_obj->cName() : "static"); // PROBE
 #ifdef DEBUG
 	if( dbg_imotion_collide_debug )
 		DBG_ClosedCashedDraw(50000);
