@@ -9,11 +9,14 @@ const quat=M=>{const [a,b,c]=[M.i,M.j,M.k];const t=a[0]+b[1]+c[2];let x,y,z,w,s;
  else{s=Math.sqrt(c[2]-(a[0]+b[1])+1);z=s/2;s=.5/s;w=(b[0]-a[1])*s;x=(c[0]+a[2])*s;y=(c[1]+b[2])*s;}return[x,y,z,w];};
 const norm=q=>{const l=Math.hypot(...q)||1;return q.map(v=>v/l);};
 const at=(t,f)=>{const m=rotation(norm(t.R[Math.min(f,t.R.length-1)].map(v=>v*I)));m.c=t.T[Math.min(f,t.T.length-1)];return m;};
-// rotations and translations of the folded pelvis, frame by frame
-const pelvis=(L,m)=>{const ts=['root_stalker','bip01','bip01_pelvis'].map(n=>L.bones.indexOf(n)).map(i=>O.track(m.keys[i],m.length));const R=[],T=[];let last=null;for(let f=0;f<m.length;f++){const w=mul(mul(at(ts[0],f),at(ts[1],f)),at(ts[2],f));let q=norm(quat(w));if(last&&q.reduce((s,v,d)=>s+v*last[d],0)<0)q=q.map(v=>-v);last=q;R.push(q);T.push(w.c);}return{R,T,parts:ts};};
+const inverse=m=>{const r={i:[m.i[0],m.j[0],m.k[0]],j:[m.i[1],m.j[1],m.k[1]],k:[m.i[2],m.j[2],m.k[2]],c:[0,0,0]};r.c=dir(r,m.c).map(v=>-v);return r;};
+// where the root of a motion is at its end, their engine leaves the object there
+const root=(L,m)=>at(O.track(m.keys[L.bones.indexOf('root_stalker')],m.length),m.length-1);
+// rotations and translations of the folded pelvis, frame by frame ; frame : where the object of the motion is in the frame that we want
+const pelvis=(L,m,frame)=>{const ts=['root_stalker','bip01','bip01_pelvis'].map(n=>L.bones.indexOf(n)).map(i=>O.track(m.keys[i],m.length));const R=[],T=[];let last=null;for(let f=0;f<m.length;f++){let w=mul(mul(at(ts[0],f),at(ts[1],f)),at(ts[2],f));if(frame)w=mul(frame,w);let q=norm(quat(w));if(last&&q.reduce((s,v,d)=>s+v*last[d],0)<0)q=q.map(v=>-v);last=q;R.push(q);T.push(w.c);}return{R,T,parts:ts};};
 // keys of a motion in the order of our bones
-const convert=(ours,L,m)=>ours.bones.map((n,i)=>{if(i===0){const p=pelvis(L,m);return O.pack(p.R,p.T);}const j=L.bones.indexOf(n);if(j<0)throw Error('no bone '+n);return m.keys[j];});
+const convert=(ours,L,m,frame)=>ours.bones.map((n,i)=>{if(i===0){const p=pelvis(L,m,frame);return O.pack(p.R,p.T);}const j=L.bones.indexOf(n);if(j<0)throw Error('no bone '+n);return m.keys[j];});
 const angle=(a,b)=>2*Math.acos(Math.min(1,Math.abs(norm(a).reduce((s,v,d)=>s+v*norm(b)[d],0))))*180/Math.PI;
 // world places of all the bones, the parents from a visual
 const pose=(L,tracks,parent,f)=>{const w={};for(const n of Object.keys(parent)){const i=L.bones.indexOf(n);if(i<0)continue;const l=at(tracks[i],f);w[n]=parent[n]&&w[parent[n]]?mul(w[parent[n]],l):l;}return w;};
-module.exports={rotation,mul,quat,norm,at,pelvis,convert,angle,pose,dir};
+module.exports={rotation,inverse,root,mul,quat,norm,at,pelvis,convert,angle,pose,dir};
