@@ -1,0 +1,108 @@
+; A proposal for misc\smart_covers.ltx : poses of Call of Pripyat (merge.js puts their animations into our library), measured by poses.js. Nothing reads this file.
+; The five poses that we have are loophole_1..5 of theirs, frame for frame :
+;	cr_cover_2_left = loophole_1, cr_cover_2_up = loophole_2, cr_cover_2_right = loophole_3, norm_cover_2_left = loophole_4, norm_cover_2_right = loophole_5
+; so they may take from there <loophole>_look_in_0, _look_idle_0, _look_out_0, _reload_0, _grenade_0, _1, _2, and the first three _jump_0 over the cover.
+
+; low walls that hide nobody now
+
+[loophole_8]				; sits with his back to a wall 0.75-0.9 m high, lifts the rifle over it and fires back
+animation_slot				= 2, 8
+crouch						= on
+facing						= off
+distance					= 0.35
+closed						= 0.3, 0.5, 0.72
+open						= 0.95, 1.1
+hidden						= -0.15
+leaned						= 0.1
+
+[loophole_10]				; the same, lies down aside to the left and fires past the corner over the floor
+animation_slot				= 2, 8
+idle						= loophole_8_idle_0
+crouch						= on
+facing						= off
+distance					= 0.35
+closed						= 0.3, 0.5, 0.72
+open						= 0.2, 0.35
+hidden						= -0.15
+leaned						= -0.78
+
+[loophole_11]				; the same, leans out to the right on his elbow
+animation_slot				= 2, 8
+idle						= loophole_8_idle_0
+crouch						= on
+facing						= off
+distance					= 0.35
+closed						= 0.3, 0.5, 0.72
+open						= 0.5, 0.65
+hidden						= -0.15
+leaned						= 0.7
+
+; fires blindly : only the rifle comes out, the head stays behind the wall ; leaned is the barrel here
+
+[loophole_2_no_look]		; over the top
+animation_slot				= 2, 8
+idle						= cr_cover_2_up_idle_0
+crouch						= on
+facing						= off
+distance					= 0.35
+closed						= 0.4, 0.7, 1.1
+open						= 1.4, 1.55
+hidden						= -0.07
+leaned						= 0.03
+
+[loophole_3_no_look]		; to the right, crouching
+animation_slot				= 2, 8
+idle						= cr_cover_2_right_idle_0
+crouch						= on
+facing						= off
+distance					= 0.35
+closed						= 0.4, 0.7, 1.05
+open						= 0.65, 0.8
+hidden						= 0.29
+leaned						= 0.74
+
+[loophole_5_no_look]		; to the right, standing
+animation_slot				= 2, 8
+idle						= norm_cover_2_right_idle_0
+crouch						= off
+facing						= off
+distance					= 0.35
+closed						= 0.4, 1.0, 1.5, 1.7
+open						= 1.4, 1.55
+hidden						= 0.30
+leaned						= 0.90
+
+; fires down from a roof or a stair, the barrel looks 33 and 26 degrees down ; for an enemy who is lower
+
+[loophole_6]				; to the left, standing
+animation_slot				= 2, 8
+idle						= norm_cover_2_left_idle_0
+crouch						= off
+facing						= off
+distance					= 0.35
+closed						= 0.4, 1.0, 1.5, 1.7
+open						= 0.95, 1.1
+hidden						= -0.17
+leaned						= -0.89
+
+[loophole_7]				; to the right, standing
+animation_slot				= 2, 8
+idle						= norm_cover_2_right_idle_0
+crouch						= off
+facing						= off
+distance					= 0.35
+closed						= 0.4, 1.0, 1.5, 1.7
+open						= 1.0, 1.15
+hidden						= 0.30
+leaned						= 0.80
+
+; lies with his face to the enemy ; it needs no wall, so smart_cover.cpp cannot look for it as for the others
+
+[loophole_9]
+animation_slot				= 2, 8
+crouch						= on
+facing						= on
+distance					= 1.6		; the muzzle is 1.5 m before him, he lies 1.1 m behind and 0.73 m ahead
+open						= 0.25
+hidden						= 0
+leaned						= 0

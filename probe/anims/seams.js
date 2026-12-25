@@ -1,0 +1,8 @@
+// node seams.js <merged.omf> <visual.ogf> : the joints must not leap where one motion of a pose follows another
+const M=require('./measure.js');const [lib,ogf]=process.argv.slice(2);const V=M.open(lib,ogf);const gap=(a,b)=>{const p=V.get(a,1).w,q=V.get(b,0).w;return Math.max(...Object.keys(p).filter(k=>!/finger|hand|forearm|jaw|eye/.test(k)).map(k=>Math.hypot(...M.sub(p[k].c,q[k].c))));};
+const pairs=[];for(const m of V.L.motions){const n=m.name.toLowerCase();let s;const add=(a,b)=>{if(V.has(a)&&V.has(b))pairs.push([a,b,gap(a,b)]);};
+ if((s=n.match(/^(loophole_.+?|barricade_\d)_(attack|look|no_look)_in_0$/))){const i=V.has(s[1]+'_idle_0')?s[1]+'_idle_0':0,a=s[1]+'_'+s[2];if(i)add(i,n);add(n,a+'_idle_0');add(a+'_idle_0',a+'_shoot_0');add(a+'_idle_0',a+'_shoot_1');add(a+'_idle_0',a+'_out_0');if(i)add(a+'_out_0',i);}
+ if((s=n.match(/^(loophole_\d+)_in_front_0$/)))add(n,s[1]+'_idle_0');if((s=n.match(/^loophole_(stand|crouch)_in_(.+)_0$/)))add(n,`loophole_${s[1]}_${s[2]}_idle_0`);
+ if((s=n.match(/^(loophole_\d+)_(reload_0|grenade_0|jump_0|jump_1)$/))){add(s[1]+'_idle_0',n);if(s[2]==='reload_0')add(n,s[1]+'_idle_0');}if((s=n.match(/^(loophole_\d+_grenade)_0$/))){add(n,s[1]+'_1');add(s[1]+'_1',s[1]+'_2');add(s[1]+'_2',s[1].replace('_grenade','_idle_0'));}
+ if((s=n.match(/^(animpoint_.+)_in_(\d)$/))){add(n,s[1]+'_idle_1');}if((s=n.match(/^(animpoint_.+)_out_(\d)$/)))add(s[1]+'_idle_1',n);}
+const bad=pairs.filter(p=>p[2]>.1).sort((a,b)=>b[2]-a[2]);const s=pairs.map(p=>p[2]).sort((a,b)=>a-b);console.log('seams',pairs.length,'median',s[s.length>>1].toFixed(3),'90%',s[Math.floor(s.length*.9)].toFixed(3),'over 10 cm',bad.length+'\n   '+bad.map(p=>`${p[2].toFixed(2)} ${p[0]} | ${p[1]}`).join('\n   '));
