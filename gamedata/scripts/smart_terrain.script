@@ -31,6 +31,10 @@ exclusives = {}
 local left_smart_terrains = {}
 -- сколько игровых часов его туда не тянет
 local return_hours = 12
+-- metres in a straight line: a way to a farther camp may be longer than the 6000 that the engine looks for
+local near_distance = 2000
+-- who is still not there so many hours after his stay is over will not come, the longest way takes six
+local lost_hours = 12
 
 --[[ список всех серверных объектов смартов, которые зарегистрированы в симуляторе
 Формат:
@@ -252,6 +256,11 @@ function se_smart_terrain:get_se_objs()
 		sim_statistic.add( obj )
 
 		self:fill_npc_info( obj, v )
+
+		-- the save is older than the squads, a stay lasts for years there
+		if v.stay_end:diffSec( game.get_game_time() ) > ( self.gparams.stay_max + 24 ) * 3600 then
+			self:set_stay( v, math.random( self.gparams.stay_min, self.gparams.stay_max ) )
+		end
 	end
 end
 
@@ -437,10 +446,15 @@ function se_smart_terrain:smart_terrain_accepts_obj( obj, obj_agreement )
 --'		printf("before checking: pop = %s, cap = %s", tostring(self.gulag:get_non_exclusive_population()), tostring(self.gulag.capacity_non_exclusive))
 --'	end
 
-	if obj_agreement == agreed_exclusive or
-	   self.gulag:get_non_exclusive_population() < self.gulag.capacity_non_exclusive
-	then
-		local community, is_stalker = self:get_obj_community( obj )
+	return ( obj_agreement == agreed_exclusive or
+	         self.gulag:get_non_exclusive_population() < self.gulag.capacity_non_exclusive ) and
+	       self:check_obj( obj, obj_agreement ) and
+	       self.gulag:is_there_any_suitable_job( self:fill_npc_info( obj ), obj_agreement == agreed_exclusive )
+end
+
+-- would the camp take obj if there were a place
+function se_smart_terrain:check_obj( obj, obj_agreement )
+	local community, is_stalker = self:get_obj_community( obj )
 
         --' Проверка что смарттеррейн и НПС находятся в одном кластере уровней (чтобы не ходили через БАР)
         local smart_level_group = self:get_level_name()
@@ -459,34 +473,38 @@ function se_smart_terrain:smart_terrain_accepts_obj( obj, obj_agreement )
 --'		printf( "comm=%s is_stalker=%s", community, tostring( is_stalker ) )
 --'	end
 
-		if self.accepted_communities and not self.accepted_communities[community] then
-			return false
-		end
+	if self.accepted_communities and not self.accepted_communities[community] then
+		return false
+	end
 
 --'		if obj:name() == "esc_wolf" then
 --'			printf( "community=%s rank=%d reputation=%d", community, obj:rank(), obj:reputation() )
 --'		end
 	
-		if obj_agreement ~= agreed_exclusive and not self:check_preset( community, obj:rank(), self.gparams.preset_name ) then
-			return false
-		end
+	if obj_agreement ~= agreed_exclusive and not self:check_preset( community, obj:rank(), self.gparams.preset_name ) then
+		return false
+	end
 
 --'		if obj:name() == "esc_wolf" then
 --'			printf( "check_preset ok" )
 --'		end
 
-		if not xr_gulag.checkNpc( community, is_stalker, self.gparams.type, obj:rank(), obj ) then
-			return false
-		end
+	if not xr_gulag.checkNpc( community, is_stalker, self.gparams.type, obj:rank(), obj ) then
+		return false
+	end
 
 --'	if obj:name() == "esc_wolf" then
 --'		printf( "checkNpc ok" )
 --'	end
 
-		return self.gulag:is_there_any_suitable_job( self:fill_npc_info( obj ), obj_agreement == agreed_exclusive )
-	else
-		return false
-	end
+	return true
+end
+
+-- a respawner takes away at once the one who has got no camp, who lives on is not a newborn
+local function is_newborn( obj )
+	obj.born_time = obj.born_time or game.get_game_time()
+
+	return not obj.was_in_smart_terrain and game.get_game_time():diffSec( obj.born_time ) < 60
 end
 
 --[[ подходит ли гулаг объекту?
@@ -556,13 +574,16 @@ function se_smart_terrain:enabled(obj)
 
 	if self:is_gulag_available() and not self.population_locked then
 		local b = self:obj_accepts_smart_terrain( obj )
-		if b ~= agreed_exclusive and not sim_squad.accepts( self, obj ) then
-			return false
-		end
-
 		local a = self:smart_terrain_accepts_obj( obj, b )
-		if not a and sim_squad.commander( obj ) and sim_squad.commander( obj ).id ~= obj.id then
-			sim_squad.leave( obj )
+
+		-- a place goes to those who walk the Zone and have asked for it in the last hour, not to a newborn. And he comes from near by
+		if b == agreed and IsStalker( obj ) then
+			if is_newborn( obj ) then
+				a = a and self:distance_to( obj ) < near_distance and
+				    not ( self.asked_time and game.get_game_time():diffSec( self.asked_time ) < 3600 )
+			elseif not a and self:check_obj( obj, b ) then
+				self.asked_time = game.get_game_time()
+			end
 		end
 
 --'		if obj:name() == "esc_wolf" then
@@ -593,16 +614,82 @@ function se_smart_terrain:suitable( obj )
 		return 100000
 	end
 
-	local graph = game_graph()
-	local distance = graph:vertex( obj.m_game_vertex_id ):game_point():distance_to( graph:vertex( self.m_game_vertex_id ):game_point() )
+	local distance = self:distance_to( obj )
 	local v = ( self.gulag.capacity - self.gulag:get_population() ) / self.gulag.capacity / ( 1 + distance / 200 )
 
-	local left = left_smart_terrains[obj.id]
-	if left and left.id == self.id and game.get_game_time():diffSec( left.time ) < return_hours * 3600 then
+	if distance > near_distance or self:is_left_by( obj ) then
 		v = v * 0.05
 	end
 
 	return math.max( v * ( 0.7 + 0.6 * math.random() ), 0.0001 )
+end
+
+-- metres in a straight line
+function se_smart_terrain:distance_to( obj )
+	local graph = game_graph()
+
+	return graph:vertex( obj.m_game_vertex_id ):game_point():distance_to( graph:vertex( self.m_game_vertex_id ):game_point() )
+end
+
+function se_smart_terrain:is_left_by( obj )
+	local left = left_smart_terrains[obj.id]
+
+	return left ~= nil and left.id == self.id and game.get_game_time():diffSec( left.time ) < return_hours * 3600
+end
+
+-- the camp to go to from this one: with a place for obj or, if there is none, with somebody to change places with
+function se_smart_terrain:find_next( obj )
+	local best
+	local best_value = 0
+
+	for level_name, t in pairs( smart_terrains ) do
+		for id, strn in pairs( t ) do
+			if id ~= self.id and strn:distance_to( obj ) < near_distance then
+				local value = 0
+
+				if strn:enabled( obj ) then
+					value = strn:suitable( obj )
+				else
+					value = 0.0001 * table.getn( strn:find_relief( obj, self ) ) * math.random()
+				end
+
+				if value > best_value then
+					best, best_value = strn, value
+				end
+			end
+		end
+	end
+
+	return best
+end
+
+-- those who may leave this camp for the place of obj in the camp strn, and give their own to him
+function se_smart_terrain:find_relief( obj, strn )
+	local relief = {}
+
+	if self.disabled or self.population_locked or not self:is_gulag_available() or
+	   self:is_left_by( obj ) or not self:check_obj( obj, agreed ) or not strn:is_job_for( obj.id, strn.npc_info[obj.id] )
+	then
+		return relief
+	end
+
+	for id, npc_info in pairs( self.npc_info ) do
+		if self:can_join( npc_info ) and npc_info.community == obj:community() and
+		   not strn:is_left_by( npc_info.se_obj ) and strn:check_obj( npc_info.se_obj, agreed ) and
+		   strn:is_job_for( obj.id, npc_info ) and self:is_job_for( id, strn.npc_info[obj.id] )
+		then
+			table.insert( relief, npc_info.se_obj )
+		end
+	end
+
+	return relief
+end
+
+-- can npc_info take the job of obj_id as soon as he leaves it
+function se_smart_terrain:is_job_for( obj_id, npc_info )
+	local job = self.gulag:getJob( obj_id )
+
+	return job ~= nil and self.gulag:availJob( job ) and self.gulag:obj1_job_suits_obj2( obj_id, npc_info )
 end
 
 -- добавить npc в smart terrain.
@@ -620,7 +707,6 @@ function se_smart_terrain:register_npc( obj )
 		exclusive      = self:obj_accepts_smart_terrain( obj ) == agreed_exclusive,
 
 --		move_offline   = o:move_offline(),
-		stay_end       = game.CTime()
 	}
 
 	self:fill_npc_info( obj, npc_info )
@@ -641,10 +727,8 @@ function se_smart_terrain:register_npc( obj )
 
 	self.npc_info[obj.id] = npc_info
 
-	t = self.npc_info[obj.id].stay_end
---	t:setHMSms( 0, 0, 0, math.random( self.gparams.stay_min * h2ms, self.gparams.stay_max * h2ms ) )
-	t:setHMSms( math.random( self.gparams.stay_min, self.gparams.stay_max ), 0, 0, 0 )
-	t:add( game.get_game_time() )
+	-- the way takes about an hour for each 500 metres of a straight line
+	self:set_stay( npc_info, math.random( self.gparams.stay_min, self.gparams.stay_max ) + math.ceil( self:distance_to( obj ) / 500 ) )
 
 --	o:move_offline( false )
 
@@ -660,6 +744,12 @@ function se_smart_terrain:register_npc( obj )
 
 
 --	printf( "[smart_terrain %s] added %s to gulag type=%s", self:name(), obj:name(), self.gparams.type )
+end
+
+function se_smart_terrain:set_stay( npc_info, hours )
+	npc_info.stay_end = game.CTime()
+	npc_info.stay_end:setHMSms( hours, 0, 0, 0 )
+	npc_info.stay_end:add( game.get_game_time() )
 end
 
 -- отпустить npc
@@ -713,6 +803,28 @@ function se_smart_terrain:unregister_npc( obj )
 --'	end
 
 	printf( "[smart_terrain %s] removed %s from gulag type=%s, strn_id=%s", self:name(), obj:name() or "<<<nil>>>", self.gparams.type, obj:smart_terrain_id())
+end
+
+-- npc goes to the camp strn, relief comes from there to his place. Without strn the engine finds him a camp.
+-- Both get their places at once, before a newborn takes them
+function se_smart_terrain:move_npc( obj, strn, relief )
+	self:unregister_npc( obj )
+	left_smart_terrains[obj.id] = { id = self.id, time = game.get_game_time() }
+
+	if relief then
+		strn:unregister_npc( relief )
+		left_smart_terrains[relief.id] = { id = strn.id, time = game.get_game_time() }
+	end
+
+	if strn then
+		obj.m_smart_terrain_id = strn.id
+		strn:register_npc( obj )
+	end
+
+	if relief then
+		relief.m_smart_terrain_id = self.id
+		self:register_npc( relief )
+	end
 end
 
 -- изменть ранг сталкера при регистрации в смарт
@@ -1098,7 +1210,13 @@ function se_smart_terrain:can_leave( npc_info )
 	       not obj.smart_terrain_conditions and
 	       not obj.online and
 	       obj.m_story_id == 4294967295 and
-	       IsStalker( obj )
+	       IsStalker( obj ) and
+	       obj:alive()
+end
+
+-- can he be taken along or changed: not if he is still on the way here
+function se_smart_terrain:can_join( npc_info )
+	return self:can_leave( npc_info ) and self.gulag.Object_begin_job[npc_info.se_obj.id] == true
 end
 
 function se_smart_terrain:update()
@@ -1116,15 +1234,30 @@ function se_smart_terrain:update()
 		if self.check_time < game.get_game_time() then
 			self.check_time = game.get_game_time() + check_period
 
+			local leaving = {}
+
 			--' проверять, не собрался ли кто-то к этому времени уже уходить
 			for id, npc_info in pairs( self.npc_info ) do
 				if npc_info.cond and xr_logic.pick_section_from_condlist( db.actor_proxy, npc_info.se_obj, npc_info.cond ) == nil then
 					printf("[smart_terrain %s] leaving %s", self:name(), npc_info.name)
 					self:unregister_npc( npc_info.se_obj )
 				elseif npc_info.stay_end < game.get_game_time() and self:can_leave( npc_info ) then
-					for i, obj in ipairs( sim_squad.gather( self, npc_info.se_obj ) ) do
-						self:unregister_npc( obj )
-						left_smart_terrains[obj.id] = { id = self.id, time = game.get_game_time() }
+					table.insert( leaving, npc_info )
+				end
+			end
+
+			for i, npc_info in ipairs( leaving ) do
+				local obj = npc_info.se_obj
+
+				if self.npc_info[obj.id] == npc_info then	-- else he has gone with a squad
+					local strn = self:find_next( obj )
+
+					if strn then
+						sim_squad.move( self, strn, obj )
+					elseif self.gulag.Object_begin_job[obj.id] then
+						self:set_stay( npc_info, 1 )	-- nowhere to go, he asks again in an hour
+					elseif game.get_game_time():diffSec( npc_info.stay_end ) > lost_hours * 3600 then
+						self:move_npc( obj )
 					end
 				end
 			end
