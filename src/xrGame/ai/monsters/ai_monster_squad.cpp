@@ -2,6 +2,7 @@
 #include "ai_monster_squad.h"
 #include "../../entity.h"
 #include "../../entity_alive.h"
+#include "basemonster/base_monster.h"
 
 CMonsterSquad::CMonsterSquad() : leader(0), m_home_danger_mode_time(8000), m_home_danger_end_tick(0)
 {
@@ -50,6 +51,17 @@ void CMonsterSquad::RemoveMember(CEntity *pE)
 	if (m_goals.empty()) {
 		m_locked_covers.clear	();
 		m_locked_corpses.clear	();
+	}
+}
+
+#define LEADER_DIE_RADIUS	50.f
+
+void CMonsterSquad::on_leader_die()
+{
+	for (MEMBER_GOAL_MAP_IT it = m_goals.begin(); it != m_goals.end(); it++) {
+		CBaseMonster *monster = smart_cast<CBaseMonster*>(it->first);
+		if (monster && (monster->Position().distance_to(leader->Position()) < LEADER_DIE_RADIUS))
+			monster->Morale.on_leader_die();
 	}
 }
 
