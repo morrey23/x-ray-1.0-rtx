@@ -285,6 +285,8 @@ protected:
 	typedef CStalkerActionCombatBase inherited;
 
 	ALife::_OBJECT_ID	m_grenade_id;
+	bool				m_smoke;
+	Fvector				m_smoke_target;		// it stays there, wherever the enemy goes
 
 public:
 	CStalkerCombatActionThrowGrenade(CAI_Stalker *object, LPCSTR action_name = "");

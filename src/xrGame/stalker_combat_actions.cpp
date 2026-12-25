@@ -12,6 +12,7 @@
 #include "script_game_object.h"
 #include "stalker_decision_space.h"
 #include "inventory.h"
+#include "explosive.h"
 #include "cover_evaluators.h"
 #include "cover_point.h"
 #include "cover_manager.h" 
@@ -1443,6 +1444,11 @@ void CStalkerCombatActionThrowGrenade::initialize()
 	VERIFY(grenade);
 	m_grenade_id = grenade->object().ID();
 
+	m_smoke = smart_cast<const CExplosive*>(grenade)->IsSmoke();
+	m_smoke_target = object().throw_target();
+	if (m_smoke)
+		object().agent_manager().plan().on_smoke_thrown();
+
 	object().movement().set_movement_type(eMovementTypeStand);
 	object().movement().set_body_state(eBodyStateStand);
 	object().sound().play(eStalkerSoundThrowGrenade);
@@ -1480,7 +1486,11 @@ void CStalkerCombatActionThrowGrenade::execute()
 	}
 
 	Fvector	enemy_position;
-	if (object().memory().visual().visible_now(enemy)) {
+	if (m_smoke) {
+		enemy_position = m_smoke_target;
+		object().sight().setup(CSightAction(SightManager::eSightTypePosition, m_smoke_target, true));
+	}
+	else if (object().memory().visual().visible_now(enemy)) {
 		enemy_position = enemy->Position();
 		object().sight().setup(CSightAction(enemy, true, true));
 	}
@@ -1496,7 +1506,7 @@ void CStalkerCombatActionThrowGrenade::execute()
 	if (_abs(acosf(cos_alpha)) >= PI_DIV_8)
 		return;
 
-	object().throw_target(enemy_position, const_cast<CEntityAlive*>(enemy));
+	object().throw_target(enemy_position, m_smoke ? 0 : const_cast<CEntityAlive*>(enemy));
 
 	u32										min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
 	float									distance = enemy->Position().distance_to(object().Position());

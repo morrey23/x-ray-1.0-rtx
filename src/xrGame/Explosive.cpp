@@ -428,7 +428,7 @@ STOP_PROFILE
 	// Explode Effector	//////////////
 	CGameObject* GO = smart_cast<CGameObject*>(Level().CurrentEntity());
 	CActor* pActor = smart_cast<CActor*>(GO);
-	if(pActor)
+	if(pActor && !IsSmoke())
 	{
 		float dist_to_actor = pActor->Position().distance_to(pos);
 		float max_dist		= EFFECTOR_RADIUS;
@@ -811,7 +811,10 @@ u16	CExplosive::Initiator()
 
 void CExplosive::UpdateExplosionParticles ()
 {
-	if (!m_bDynamicParticles || m_pExpParticle == NULL || !m_pExpParticle->IsPlaying()) return;
+	if (!m_bDynamicParticles || m_pExpParticle == NULL) return;
+	// a cloud lives longer than its particles
+	if (!m_pExpParticle->IsPlaying())
+		m_pExpParticle->Play(false);
 	CGameObject	*GO=cast_game_object();
 	if (!GO) return;
 

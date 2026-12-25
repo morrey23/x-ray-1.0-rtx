@@ -541,6 +541,11 @@ void CAI_Stalker::Load(LPCSTR section)
 	m_melee_shove_impulse = READ_IF_EXISTS(pSettings, r_float, section, "melee_shove_impulse", 250.f);
 	m_melee_stun_power = READ_IF_EXISTS(pSettings, r_float, section, "melee_stun_power", .25f);
 
+	m_grenade_notice_probability = READ_IF_EXISTS(pSettings, r_float, section, "grenade_notice_probability", .6f);
+	m_grenade_min_delay = READ_IF_EXISTS(pSettings, r_float, section, "grenade_min_delay", 200.f);
+	m_grenade_max_delay = READ_IF_EXISTS(pSettings, r_float, section, "grenade_max_delay", 700.f);
+	m_grenade_alarm_distance = READ_IF_EXISTS(pSettings, r_float, section, "grenade_alarm_distance", 15.f);
+
 	m_stun_kneel_time = READ_IF_EXISTS(pSettings, r_u32, section, "stun_kneel_time", 2000);
 	m_stun_armor_factor = READ_IF_EXISTS(pSettings, r_float, section, "stun_armor_factor", .6f);
 }

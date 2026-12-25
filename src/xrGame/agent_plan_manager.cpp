@@ -22,6 +22,8 @@
 #include "cover_point.h"
 #include "inventory.h"
 #include "weapon.h"
+#include "ai_space.h"
+#include "level_graph.h"
 
 using namespace StalkerSpace;
 
@@ -58,6 +60,12 @@ static const float	s_unsuitable_weight		= .05f;			// of a cover that does not se
 static const float	s_held_down_factor		= .5f;			// of the time before they do something
 static const float	s_near_distance			= 20.f;			// it is time to give ground
 static const float	s_far_distance			= 35.f;			// far enough
+
+static const u32	s_smoke_time			= 25000;		// one cloud is enough for so long
+static const u32	s_smoke_start_time		= 5000;			// later they have run already
+static const float	s_min_smoke_way			= 15.f;			// from the enemy, there is no room for a cloud before him
+static const float	s_smoke_way_factor		= .4f;			// of the way, the nearer to the enemy, the more is hidden from him
+static const float	s_max_smoke_distance	= 12.f;			// from him
 
 static Fvector center					(const CAgentPlanManager::MEMBER_STORAGE &fighters)
 {
@@ -727,6 +735,62 @@ bool CAgentPlanManager::watches_back	(const CAI_Stalker *stalker) const
 	return								(std::none_of(members.begin(),members.end(),[&](const CMemberOrder *order) {
 		return							(order->object().Position().distance_to_sqr(position) > distance_sqr);
 	}));
+}
+
+bool CAgentPlanManager::needs_smoke		(const CMemberOrder &order) const
+{
+	const CAI_Stalker					&stalker = order.object();
+	if (!stalker.g_Alive() || stalker.wounded())
+		return							(false);
+
+	if (stalker.stunned() || stalker.retreating())
+		return							(true);
+
+	bool const							just_started = Device.dwTimeGlobal < m_start_time + s_smoke_start_time;
+	switch (m_plan) {
+		case ePlanPincer :
+			return						(goes_round(&stalker) && (!order.detour() || !in_place(&stalker)));
+		// they storm, or leave all together
+		case ePlanAttack :
+		case ePlanBreakAway :
+			return						(just_started && !order.detour());
+		case ePlanFallBack :
+			return						(just_started || (can_run(&stalker) && runs(order)));
+		default :
+			return						(false);
+	}
+}
+
+bool CAgentPlanManager::find_smoke_target	(Fvector &position) const
+{
+	if (!m_enemy || enemy_lost() || (m_smoke_time && (Device.dwTimeGlobal < m_smoke_time + s_smoke_time)))
+		return							(false);
+
+	Fvector const						enemy_position = this->enemy_position();
+	for (const CMemberOrder *order : object().member().combat_members()) {
+		const CAI_Stalker				&stalker = order->object();
+		if (!needs_smoke(*order))
+			continue;
+
+		Fvector							direction = Fvector().sub(stalker.Position(),enemy_position);
+		float const						distance = direction.magnitude();
+		if (distance < s_min_smoke_way)
+			continue;
+
+		// for the one who goes round it is before the half of his way
+		direction.normalize				();
+		if (goes_round(&stalker))
+			direction.add				(detour_direction(&stalker)).normalize_safe();
+
+		position.mad					(enemy_position,direction,_min(distance*s_smoke_way_factor,s_max_smoke_distance));
+		u32 const						level_vertex_id = ai().level_graph().vertex_id(position);
+		if (!ai().level_graph().valid_vertex_id(level_vertex_id))
+			continue;
+
+		position.y						= ai().level_graph().vertex_position(level_vertex_id).y;
+		return							(true);
+	}
+	return								(false);
 }
 
 // two of them do not reload at once, novices do

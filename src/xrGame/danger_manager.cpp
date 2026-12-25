@@ -15,6 +15,7 @@
 #include "enemy_manager.h"
 #include "actor.h"
 #include "object_broker.h"
+#include "explosive.h"
 
 struct CDangerPredicate {
 	const CObject	*m_object;
@@ -175,6 +176,11 @@ bool CDangerManager::useful			(const CDangerObject &object) const
 		if (I != m_ignored.end())
 			return				(false);
 	}
+
+	// now everybody sees that it was only smoke
+	const CExplosive		*explosive = smart_cast<const CExplosive*>(object.dependent_object());
+	if (explosive && explosive->IsSmoke() && explosive->IsExploding())
+		return				(false);
 
 	if (object.time() >= time_line())
 		return				(true);

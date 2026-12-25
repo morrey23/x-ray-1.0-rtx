@@ -20,8 +20,6 @@
 #include "danger_manager.h"
 #include "sound_player.h"
 
-const float GRENADE_ALARM_DISTANCE	= 15.f;		// by rank_hearing
-
 CStalkerSoundDataVisitor::~CStalkerSoundDataVisitor	()
 {
 }
@@ -37,7 +35,7 @@ void CStalkerSoundDataVisitor::visit				(CStalkerSoundData *data)
 			grenade &&
 			object().g_Alive() &&
 			data->object().sound().active_sound_type(u32(StalkerSpace::eStalkerSoundMaskGrenadeAlarm)) &&
-			(object().Position().distance_to(data->object().Position()) < GRENADE_ALARM_DISTANCE*object().rank_hearing())
+			(object().Position().distance_to(data->object().Position()) < object().grenade_alarm_distance())
 		)
 		object().notice_grenade		(danger->object(),smart_cast<const CGameObject*>(danger->dependent_object()));
 
