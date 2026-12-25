@@ -337,6 +337,7 @@ public:
 	bool						hit_lately() const;
 	bool						exposed() const;
 	bool						under_fire() const;
+	xr_vector<Fvector>			flee_positions() const;
 	bool						sniper() const;
 	bool						machine_gunner() const;
 	bool						grenadier() const;
@@ -815,6 +816,7 @@ public:
 	xr_vector<const CAI_Stalker*>	comrades() const;
 	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const;
 	bool						find_hurdle();
+	bool						find_cover_hurdle(const CStalkerCombatActionSmartCover &action);
 	float						jump_speed() const;
 	IC		const smart_cover::hurdle	&hurdle() const;
 	void						on_jump_completed();

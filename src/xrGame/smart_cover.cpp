@@ -52,6 +52,7 @@ description::description(CInifile& config, LPCSTR id, u32 animation_slot) :
 	m_leaned			(config.r_float(id, "leaned")),
 	m_step				(READ_IF_EXISTS(&config, r_float, id, "step", 0.f)),
 	m_throw_point		(READ_IF_EXISTS(&config, r_fvector3, id, "throw_point", Fvector().set(0.f, 0.f, 0.f))),
+	m_jump_height		(READ_IF_EXISTS(&config, r_float, id, "jump_height", 0.f)),
 	m_entry				(READ_IF_EXISTS(&config, r_float, id, "entry", 0.f)),
 	m_crouch			(!!config.r_bool(id, "crouch")),
 	m_facing			(!!config.r_bool(id, "facing")),
@@ -60,8 +61,9 @@ description::description(CInifile& config, LPCSTR id, u32 animation_slot) :
 	if (config.line_exist(id, "closed"))
 		read_heights	(config, id, "closed", m_closed);
 	read_heights		(config, id, "open", m_open);
+	m_blind_point		= READ_IF_EXISTS(&config, r_fvector2, id, "no_look_point", Fvector2().set(m_leaned, m_open.front()));
 
-	for (LPCSTR action : { "in", "out", "idle", "look", "look_in", "look_idle", "look_out", "attack_in", "attack_idle", "attack_shoot", "attack_out", "reload", "grenade_0", "grenade_1", "grenade_2", "no_look_in", "no_look_idle", "no_look_shoot", "no_look_out" }) {
+	for (LPCSTR action : { "in", "out", "idle", "look", "look_in", "look_idle", "look_out", "attack_in", "attack_idle", "attack_shoot", "attack_out", "reload", "grenade_0", "grenade_1", "grenade_2", "no_look_in", "no_look_idle", "no_look_shoot", "no_look_out", "jump" }) {
 		string128		name;
 		sprintf_s		(name, "%s_%s_0", id, action);
 		m_motion_names[action]	= READ_IF_EXISTS(&config, r_string_wb, id, action, shared_str(name));
@@ -83,16 +85,44 @@ bool description::suits(CWeapon const* weapon) const
 	return				weapon && (weapon->animation_slot() == m_animation_slot) && (m_heavy || (weapon->ef_weapon_type() != s_machine_gun_type));
 }
 
-float description::entry_part(IKinematicsAnimated& animated, float time_part) const
+// the motions are common for all the visuals, every one of them is turned once
+static void turn_root(CMotion& root, float yaw)
 {
-	static xr_map<shared_str, xr_vector<float>>	s_parts;	// by the motions, they are common for all the visuals
+	Fmatrix				turn;
+	turn.rotateY		(yaw);
+	auto				quantize	= [](float value) { return s16(clampr(iFloor(value*KEY_Quant), -32767, 32767)); };
+	for (u32 i = 0, n = root._keysR.size(); i < n; ++i) {
+		CKeyQR&			key			= root._keysR[i];
+		Fquaternion		rotation;
+		rotation.set	(float(key.w)*KEY_QuantI, float(key.x)*KEY_QuantI, float(key.y)*KEY_QuantI, float(key.z)*KEY_QuantI);
+		Fmatrix			transform;
+		transform.rotation(rotation);
+		transform.mulA_43(turn);
+		rotation.set	(transform);
+		key.x			= quantize(rotation.x);
+		key.y			= quantize(rotation.y);
+		key.z			= quantize(rotation.z);
+		key.w			= quantize(rotation.w);
+	}
+}
 
-	MotionID const		id			= motion(animated, "in");
+struct carried_way {
+	xr_vector<float>	m_parts;		// by the frames
+	float				m_length;
+};
+
+// The way is taken out of the motion, or he would lie down behind himself and jump back.
+// The one who jumps with his back to the wall ends with his face forward, and so does the object that he belongs to
+static carried_way const* get_way(description const& pose, IKinematicsAnimated& animated, LPCSTR action)
+{
+	static xr_map<shared_str, carried_way>	s_ways;	// by the motions
+
+	MotionID const		id			= pose.motion(animated, action);
 	if (!id)
-		return			1.f;
+		return			0;
 
-	// the way is taken out of the motion, or he would lie down behind himself and jump back
-	xr_vector<float>&	parts		= s_parts[motion_name("in")];
+	carried_way&		way			= s_ways[pose.motion_name(action)];
+	xr_vector<float>&	parts		= way.m_parts;
 	CMotion&			root		= *animated.LL_GetRootMotion(id);
 	if (!fis_zero(root._sizeT.z)) {
 		bool const		precise		= !!root.test_flag(flTKey16IsBit);
@@ -101,12 +131,31 @@ float description::entry_part(IKinematicsAnimated& animated, float time_part) co
 		parts.clear		();
 		for (u32 i = 0; i <= last; ++i)
 			parts.push_back((key_z(i) - key_z(0))/(key_z(last) - key_z(0)));
+		way.m_length	= _abs(root._sizeT.z*(key_z(last) - key_z(0)));
 		root._sizeT.z	= 0.f;
 		root._initT.z	= 0.f;
+		if (!pose.m_facing) {
+			turn_root	(root, PI);
+			root._sizeT.x	*= -1.f;
+			root._initT.x	*= -1.f;
+		}
 	}
-	if (parts.empty())
+	return				parts.empty() ? 0 : &way;
+}
+
+float description::way_length(IKinematicsAnimated& animated, LPCSTR action) const
+{
+	carried_way const*	way			= get_way(*this, animated, action);
+	return				way ? way->m_length : 0.f;
+}
+
+float description::way_part(IKinematicsAnimated& animated, LPCSTR action, float time_part) const
+{
+	carried_way const*	way			= get_way(*this, animated, action);
+	if (!way)
 		return			1.f;
 
+	xr_vector<float> const&	parts	= way->m_parts;
 	float const			key			= clampr(time_part, 0.f, 1.f)*float(parts.size() - 1);
 	u32 const			index		= u32(iFloor(key));
 	return				index + 1 < parts.size() ? parts[index] + (parts[index + 1] - parts[index])*(key - float(index)) : parts.back();
@@ -301,6 +350,11 @@ bool loophole::can_fire(Fvector const& position, CObject* object) const
 {
 	solid_picker		picker(object);
 	return				::can_fire(picker, *this, position);
+}
+
+bool loophole::can_fire_blindly(Fvector const& position, CObject* object) const
+{
+	return				solid_picker(object).free(point(m_description->m_blind_point.x, m_description->m_blind_point.y), above(position, s_chest_height), s_enemy_wall_distance);
 }
 
 bool loophole::exposed(Fvector const& position, CObject* object) const
@@ -683,7 +737,8 @@ static const float	s_min_run_up		= .9f;
 static const float	s_knee_height		= .35f;		// what is lower is stepped over
 static const float	s_half_width		= .25f;		// of the one who jumps
 
-MotionID hurdle::motion(IKinematicsAnimated& animated)
+// there are visuals without it
+static MotionID run_up_motion(IKinematicsAnimated& animated)
 {
 	// jump_down_0 is a scene : a man runs six metres to his right over a ramp, leans on a wall with his left hand and jumps into a hole behind it.
 	// The part between the ramp and the hole is a jump over a wall one metre high.
@@ -698,28 +753,37 @@ MotionID hurdle::motion(IKinematicsAnimated& animated)
 		return			result;
 
 	// turns the root forward and leaves it over the place of the man, somebody else has to move him
-	Fmatrix				turn;
-	turn.identity		();
-	turn.i.set			(0.f, 0.f, -1.f);
-	turn.k.set			(1.f, 0.f, 0.f);
-	auto				quantize	= [](float value) { return s16(clampr(iFloor(value*KEY_Quant), -32767, 32767)); };
-	for (u32 i = 0, n = root._keysR.size(); i < n; ++i) {
-		CKeyQR&			key			= root._keysR[i];
-		Fquaternion		rotation;
-		rotation.set	(float(key.w)*KEY_QuantI, float(key.x)*KEY_QuantI, float(key.y)*KEY_QuantI, float(key.z)*KEY_QuantI);
-		Fmatrix			transform;
-		transform.rotation(rotation);
-		transform.mulA_43(turn);
-		rotation.set	(transform);
-		key.x			= quantize(rotation.x);
-		key.y			= quantize(rotation.y);
-		key.z			= quantize(rotation.z);
-		key.w			= quantize(rotation.w);
-	}
-
+	turn_root			(root, PI_DIV_2);
 	root._initT.set		(0.f, root._initT.y - s_floor_height, 0.f);
 	root._sizeT.set		(0.f, root._sizeT.y, 0.f);
 	return				result;
+}
+
+MotionID hurdle::motion(IKinematicsAnimated& animated) const
+{
+	return				m_description ? m_description->motion(animated, "jump") : run_up_motion(animated);
+}
+
+// of the floor or of the thing that stands there, over the position
+static float surface_height(solid_picker& picker, Fvector const& position, Fvector const& direction, float way, float offset)
+{
+	static const float	s_look_height = 1.75f;
+	Fvector const		eyes		= Fvector().mad(above(position, s_look_height), direction, way).mad(right_of(direction), offset);
+	return				s_look_height - picker.pick(eyes, s_down, s_look_height + 1.f);
+}
+
+// there is a floor where he lands, not the edge of a roof
+static bool can_land(solid_picker& picker, Fvector const& position, Fvector const& direction, float length, float& landing)
+{
+	static const float	s_landing_room = .3f;
+	landing				= surface_height(picker, position, direction, length, 0.f);
+	return				(_abs(landing) <= s_floor_difference) && (_abs(surface_height(picker, position, direction, length + s_landing_room, 0.f) - landing) <= s_landing_room);
+}
+
+static bool valid_finish(Fvector const& position)
+{
+	CLevelGraph const&	graph		= ai().level_graph();
+	return				graph.valid_vertex_position(position) && graph.valid_vertex_id(graph.vertex_id(position));
 }
 
 // the highest thing that fits under him, so far from its near side
@@ -775,10 +839,7 @@ bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direc
 	result.m_run_up		= distance - s_reach;
 	result.m_movable	= picker.object() != 0;
 
-	auto				height		= [&](float way, float offset) {
-		Fvector const	eyes		= Fvector().mad(above(position, s_look_height), direction, way).mad(right_of(direction), offset);
-		return			s_look_height - picker.pick(eyes, s_down, s_look_height + 1.f);
-	};
+	auto				height		= [&](float way, float offset) { return surface_height(picker, position, direction, way, offset); };
 
 	// what he has to fly over, the longer the flight, the more of it
 	xr_vector<float>	profile;
@@ -793,10 +854,9 @@ bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direc
 		return			false;
 
 	auto				fits		= [&](float flight_factor) {
-		// there is a floor behind it, not the edge of a roof
 		float const		length		= result.m_run_up + flight_factor*s_flight;
-		float const		landing		= height(length, 0.f);
-		if ((_abs(landing) > s_floor_difference) || (_abs(height(length + s_landing_room, 0.f) - landing) > s_landing_room))
+		float			landing;
+		if (!can_land(picker, position, direction, length, landing))
 			return		false;
 		result.m_finish.mad	(above(position, landing), direction, length);
 
@@ -817,12 +877,11 @@ bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direc
 					return	false;
 			}
 
-		CLevelGraph const&	graph	= ai().level_graph();
-		return			graph.valid_vertex_position(result.m_finish) && graph.valid_vertex_id(graph.vertex_id(result.m_finish)) && !occupied(position, direction, length, object);
+		return			valid_finish(result.m_finish) && !occupied(position, direction, length, object);
 	};
 
 	IKinematicsAnimated*	animated	= smart_cast<IKinematicsAnimated*>(object->Visual());
-	if (!animated || !hurdle::motion(*animated))
+	if (!animated || !run_up_motion(*animated))
 		return			false;
 
 	// he keeps his speed if he can
@@ -834,6 +893,57 @@ bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direc
 		if (fits(flight_factor))
 			return		true;
 	return				false;
+}
+
+bool smart_cover::find_cover_hurdle(loophole const& place, CObject* object, hurdle& result)
+{
+	static const float	s_max_height_difference = .25f;		// he flies so much higher or lower than in the animation
+	static const float	s_thing_start = .3f, s_thing_finish = 1.9f, s_step = .15f;	// what is under him while his legs are up
+	static const float	s_left = -.3f, s_right = .4f;		// the weapon is in his right hand
+	static const float	s_head_height = 1.4f;				// over the thing
+	static const float	s_landing = 2.1f, s_landing_room = 1.5f;
+
+	IKinematicsAnimated*	animated	= smart_cast<IKinematicsAnimated*>(object->Visual());
+	description const*	pose		= place.m_description;
+	if (!animated || !pose || !pose->has_wall() || !pose->motion(*animated, "jump"))
+		return			false;
+
+	solid_picker		picker(object);
+	Fvector const&		position	= place.m_position;
+	Fvector const&		direction	= place.m_direction;
+	float				top			= 0.f;
+	for (float way = s_thing_start; way <= s_thing_finish; way += s_step)
+		for (float offset : { s_left, 0.f, s_right })
+			top			= _max(top, surface_height(picker, position, direction, way, offset));
+	if (top > pose->m_jump_height + s_max_height_difference)
+		return			false;
+
+	// nothing hangs over it
+	float const			head		= pose->m_jump_height + _max(top - pose->m_jump_height, -s_max_height_difference) + s_head_height;
+	if (picker.pick(above(position, s_crouch_height), Fvector().set(0.f, 1.f, 0.f), head - s_crouch_height) < head - s_crouch_height)
+		return			false;
+	for (float height : { top + .5f*s_head_height, head })
+		for (float offset : { s_left, s_right })
+			if (picker.pick(Fvector().mad(above(position, height), right_of(direction), offset), direction, s_landing) < s_landing)
+				return	false;
+
+	float const			length		= pose->way_length(*animated, "jump");
+	float				landing;
+	if (!can_land(picker, position, direction, length, landing))
+		return			false;
+	for (float height : { s_knee_height, s_chest_height })
+		if (picker.pick(Fvector().mad(above(position, landing + height), direction, s_landing), direction, s_landing_room) < s_landing_room)
+			return		false;
+
+	result.m_description	= pose;
+	result.m_start		= position;
+	result.m_finish.mad	(above(position, landing), direction, length);
+	result.m_run_up		= 0.f;
+	result.m_speed		= 0.f;
+	result.m_animation_speed	= 1.f;
+	result.m_lift		= _max(top - pose->m_jump_height, -s_max_height_difference);
+	result.m_movable	= false;
+	return				valid_finish(result.m_finish) && !occupied(position, direction, length, object);
 }
 
 bool smart_cover::find_hurdle(Fvector const& position, Fvector const& target, float speed, CObject* object, hurdle& result)
