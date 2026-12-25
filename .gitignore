@@ -5,6 +5,7 @@
 .vs/
 *.obj
 *.pdb
+*.aps
 *.ilk
 *.idb
 *.pch
@@ -13,3 +14,8 @@
 *.sdf
 *.VC.db
 *.VC.opendb
+
+# the archives of the original game (setup.cmd links them here), settings, saves and pictures
+/gamedata.db?
+/_appdata_/
+/shots/
