@@ -438,6 +438,7 @@ private:
 	EState				m_state;
 	u32					m_state_start_time;
 	u32					m_state_end_time;	// of idle and fire, the others last as long as their animations or a step
+	u32					m_last_shot_count;	// of a sniper, then he hides
 
 public:
 						CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name = "");

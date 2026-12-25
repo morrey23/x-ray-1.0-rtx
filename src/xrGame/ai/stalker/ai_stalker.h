@@ -306,8 +306,14 @@ public:
 	bool						panic();
 	bool						retreating() const;
 	bool						enemies_see_me() const;
+	bool						enemy_near() const;
+	bool						hit_lately() const;
 	bool						under_fire() const;
 	bool						sniper() const;
+	bool						waits_for_enemy() const;
+	bool						good_shot(u32 start_time) const;
+	bool						should_change_place() const;
+	IC		u32							shot_count() const;
 	float						suppression() const;
 	bool						suppressed() const;
 	void						on_bullet_near(float power);
@@ -331,6 +337,7 @@ public:
 private:
 	bool				m_can_kill_member;
 	u32					m_can_kill_member_time;		// since when a friend is in the way
+	u32					m_shot_count;				// from the place that he has now
 	bool				m_can_kill_enemy;
 	float				m_pick_distance;
 	u32					m_pick_frame_id;
@@ -740,6 +747,7 @@ private:
 public:
 	void						best_cover_invalidate();
 	void						best_cover_can_try_advance();
+	bool						best_cover_exposed() const;
 	const CCoverPoint			*best_cover(const Fvector &position_to_cover_from);
 	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
 	CCoverPoint					target_cover() const;

@@ -12,6 +12,7 @@ cp -u bin_ready/*.{dll,exe} bin_cover/; rm -rf _cover_/shaders; cp -r gamedata/s
 E=${FROM:-../engine_covers};	# FROM=../engine : the common tree
  cp $E/binaries/Release/xrGame.{dll,pdb} bin_cover/ || exit 1
 [ -f $E/binaries/Release/xrRender_R5.dll ] && cp $E/binaries/Release/xrRender_R5.dll bin_cover/	# the branch may have changed what the game asks of the renderer
+[ -f $E/binaries/Release/xrEngine.exe ] && cp $E/binaries/Release/xrEngine.exe bin_cover/	# and the engine itself
 # the configs and scripts of the branch lie in the common gamedata only while the probe copy starts : the player's game has an older library
 B=_cover_/common; [ -d $B ] && [ "$SAVE" != back ] && { echo "the common files were not given back, look into $B"; exit 1; }
 give() { mkdir -p $B/old; (cd $E/gamedata && find config scripts -type f) | while read -r x; do
