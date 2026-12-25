@@ -48,6 +48,7 @@ public:
 	IC		u16 				CurrentParentID		() const {return m_iCurrentParentID;}
 
 	virtual	void				SetInitiator(u16 id){SetCurrentParentID(id);}
+	IC		float				DangerRadius		() const {return _max(m_fBlastRadius, m_fFragsRadius);}
 	virtual	u16					Initiator();
 
 	virtual void				UpdateExplosionPos(){}

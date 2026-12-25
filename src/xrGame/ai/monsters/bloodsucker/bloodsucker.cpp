@@ -31,6 +31,8 @@
 
 
 
+u32 CAI_Bloodsucker::m_time_abduct	= 0;
+
 CAI_Bloodsucker::CAI_Bloodsucker()
 {
 	StateMan						= xr_new<CStateManagerBloodsucker>	(this);
@@ -51,6 +53,11 @@ CAI_Bloodsucker::~CAI_Bloodsucker()
 
 void CAI_Bloodsucker::Load(LPCSTR section) 
 {
+	// the parent loads the abilities
+	m_abduct_distance				= READ_IF_EXISTS(pSettings,r_float,section,"jump_max_distance",0.f);
+	if (!fis_zero(m_abduct_distance))
+		com_man().add_ability		(ControlCom::eControlJump);
+
 	inherited::Load(section);
 
 	anim().AddReplacedAnim(&m_bDamaged,			eAnimRun,		eAnimRunDamaged);
@@ -164,6 +171,14 @@ void CAI_Bloodsucker::reinit()
 
 	com_man().ta_fill_data(anim_triple_vampire, "vampire_0", "vampire_1", "vampire_2", TA_EXECUTE_LOOPED, TA_DONT_SKIP_PREPARE, ControlCom::eCapturePath | ControlCom::eCaptureMovement);
 	
+	// the library of Shadow of Chernobyl has no leap, see probe/anims/merge_beast.js
+	if (!fis_zero(m_abduct_distance) && smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe("boloto_attack_link_bone")) {
+		// the third one is not played
+		com_man().ta_fill_data(anim_triple_abduct, "boloto_attack_prepare", "boloto_attack_link_bone", "boloto_attack_link_bone", TA_EXECUTE_ONCE, TA_DONT_SKIP_PREPARE, ControlCom::eCapturePath | ControlCom::eCaptureMovement);
+		move().load_velocity(*cNameSect(), "Velocity_JumpGround", MonsterMovement::eBloodsuckerVelocityParameterJumpGround);
+		com_man().load_jump_data("boloto_jump_prepare", 0, "boloto_jump_fly", "boloto_jump_end", u32(-1), MonsterMovement::eBloodsuckerVelocityParameterJumpGround, 0);
+	}
+
 	m_alien_control.reinit();
 	
 	state_invisible				= false;
@@ -357,6 +372,10 @@ bool CAI_Bloodsucker::check_start_conditions(ControlCom::EControlType type)
 
 	if (type == ControlCom::eControlRunAttack)
 		return (!state_invisible);
+
+	// he leaps only with a man
+	if (type == ControlCom::eControlJump)
+		return false;
 
 	return true;
 }

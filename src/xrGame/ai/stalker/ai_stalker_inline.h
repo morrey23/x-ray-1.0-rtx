@@ -67,6 +67,16 @@ IC	bool CAI_Stalker::wounded									() const
 	return					(m_wounded);
 }
 
+IC	bool CAI_Stalker::fights_on									() const
+{
+	return					(m_fights_on);
+}
+
+IC	bool CAI_Stalker::helpless									() const
+{
+	return					(m_wounded && !m_fights_on);
+}
+
 IC	StalkerSpace::EWoundStage CAI_Stalker::wound_stage			() const
 {
 	return					(m_wound_stage);
@@ -191,6 +201,26 @@ IC	float CAI_Stalker::rank_recovery							() const
 	return					(m_fRankRecovery);
 }
 
+IC	float CAI_Stalker::rank_last_stand							() const
+{
+	return					(m_fRankLastStand);
+}
+
+IC	float CAI_Stalker::rank_confusion							() const
+{
+	return					(m_fRankConfusion);
+}
+
+IC	float CAI_Stalker::rank_grenade								() const
+{
+	return					(m_fRankGrenade);
+}
+
+IC	float CAI_Stalker::rank_roll								() const
+{
+	return					(m_fRankRoll);
+}
+
 IC	float CAI_Stalker::melee_hit_power							() const
 {
 	return					(m_melee_hit_power);
@@ -204,6 +234,16 @@ IC	float CAI_Stalker::melee_shove_impulse						() const
 IC	float CAI_Stalker::melee_stun_power							() const
 {
 	return					(m_melee_stun_power);
+}
+
+IC	bool CAI_Stalker::seized									() const
+{
+	return					(Device.dwTimeGlobal < m_seize_end_time);
+}
+
+IC	const MotionID &CAI_Stalker::seize_motion					() const
+{
+	return					(m_seize_motion);
 }
 
 IC	CAI_Stalker::CLaunch &CAI_Stalker::launch					()

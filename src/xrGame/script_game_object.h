@@ -560,6 +560,7 @@ public:
 			bool				critically_wounded					();
 			void				wound_recovery_enabled				(bool value);
 			bool				wound_recovery_enabled				() const;
+			bool				fights_on							() const;
 
 			bool				invulnerable						() const;
 			void				invulnerable						(bool invulnerable);

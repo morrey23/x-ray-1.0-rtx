@@ -224,7 +224,7 @@ void CGrenade::Destroy()
 	for (u32 i = 0, n = Level().Objects.o_count(); i < n; ++i) { // PROBE
 		CAI_Stalker *man = smart_cast<CAI_Stalker*>(Level().Objects.o_get_by_iterator(i)); if (!man || !man->g_Alive() || (man->Position().distance_to(Position()) > 25.f)) continue; // PROBE
 		Fvector eyes = Position(), chest; eyes.y += .2f; man->Center(chest); Fvector ray = Fvector().sub(chest,eyes); float range = ray.magnitude(); ray.normalize_safe(); collide::rq_result wall; const CDangerObject *danger = man->memory().danger().selected(); // PROBE
-		Msg("PROBE_ESCAPE %d, the grenade %d goes off at %.1f m, covered %d, knows %d, speed %.1f, mental %d, body %d, health %.2f",man->ID(),ID(),man->Position().distance_to(Position()),!!Level().ObjectSpace.RayPick(eyes,ray,range,collide::rqtStatic,wall,this),danger && (danger->dependent_object() == this),man->movement().speed(),int(man->movement().mental_state()),int(man->movement().body_state()),man->GetfHealth()); } // PROBE
+		Msg("PROBE_ESCAPE %d rank %d, the grenade %d goes off at %.1f m, covered %d, knows %d, speed %.1f, mental %d, body %d, health %.2f",man->ID(),man->Rank(),ID(),man->Position().distance_to(Position()),!!Level().ObjectSpace.RayPick(eyes,ray,range,collide::rqtStatic,wall,this),danger && (danger->dependent_object() == this),man->movement().speed(),int(man->movement().mental_state()),int(man->movement().body_state()),man->GetfHealth()); } // PROBE
 
 	FindNormal(normal);
 	CExplosive::GenExplodeEvent(Position(), normal);

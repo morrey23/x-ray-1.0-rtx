@@ -3795,6 +3795,12 @@
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_hide.h">
       <Filter>AI\AMonsters\monsters\Bloodsucker\Vampire State</Filter>
     </ClInclude>
+    <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_abduct.h">
+      <Filter>AI\AMonsters\monsters\Bloodsucker</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_abduct_inline.h">
+      <Filter>AI\AMonsters\monsters\Bloodsucker</Filter>
+    </ClInclude>
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_hide_inline.h">
       <Filter>AI\AMonsters\monsters\Bloodsucker\Vampire State</Filter>
     </ClInclude>

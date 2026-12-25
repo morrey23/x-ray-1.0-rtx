@@ -2,10 +2,13 @@
 // Our library has to be joined with the one of Call of Pripyat first (merge.js) : the body is taken from the man who lies there with a rifle, the arms and the legs are made anew.
 // The arms pull by turns, the left leg pushes, the right one drags; what touches the floor stays where it is while the body goes SPEED metres a second (wound_crawl_speed in m_stalker.ltx).
 // For each of the three poses of the scheme of the wounded : wounded_crawl_in_N, he turns on his belly; wounded_crawl_N, his head goes first; wounded_crawl_out_N, back into the pose.
+// The one who fights on fires from his belly with the motions of a man who lies with a rifle, turned to where his head lies in that pose :
+// wounded_attack_in_N and wounded_attack_out_N from and to the crawl, wounded_attack_N he aims, wounded_attack_shoot_N, wounded_reload_N.
 const fs=require('fs');const O=require('./omf.js'),F=require('./fold.js');
 const [,,lib,visual,out]=process.argv;if(!out){console.log('node crawl.js <library.omf> <visual.ogf> <out.omf>');process.exit(1);}
 const POSES=['waunded_1_idle_0','wounded_2_idle_0','wounded_3_idle_0'],LIES='loophole_10_attack_idle_0',HANDS=['wounded_3_out',28,40];	// the frames where the left and the right hand are on the floor
-const PERIOD=2.4,STROKE=.42,SPEED=STROKE/(PERIOD/2),WAY=48;	// seconds, metres, frames of the way in and out
+const PERIOD=2.4,STROKE=.42,SPEED=STROKE/(PERIOD/2),WAY=48,AIM_WAY=24;	// seconds, metres, frames of the way in and out
+const AIMS='loophole_9_attack_idle_0',SHOOTS='loophole_9_attack_shoot_0',RELOADS='loophole_9_reload_0';
 // the skeleton
 const g=fs.readFileSync(visual);const chunk=(b,s,e,id)=>{for(let p=s;p+8<=e;){const i=b.readUInt32LE(p)&0x7fffffff,z=b.readUInt32LE(p+4);if(i===id)return[p+8,p+8+z];p+=8+z;}};const str=p=>{let q=p;while(g[q])q++;return[g.toString('latin1',p,q).toLowerCase(),q+1];};
 const bones=[],parent={},kids={};{let [p]=chunk(g,0,g.length,13);const n=g.readUInt32LE(p);p+=4;for(let i=0;i<n;i++){let a,c;[a,p]=str(p);[c,p]=str(p);p+=60;bones.push(a);parent[a]=c;}}for(const b of bones)(kids[parent[b]]=kids[parent[b]]||[]).push(b);
@@ -38,8 +41,18 @@ const slerp=(a,b,t)=>{let d=dot(a,b);if(d<0){b=mulv(b,-1);d=-d;}if(d>.9995)retur
 const low=w=>Math.min(...bones.map(b=>w[b].c[1]));
 const push=(name,frames,flags)=>{if(motion(name))throw Error('it is there already '+name);const keys=L.bones.map(n=>{const b=n.toLowerCase();if(!bones.includes(b))throw Error('no bone '+n);let last=null;const R=[],T=[];for(const l of frames){let q=F.norm(F.quat(l[b]));if(last&&dot(q,last)<0)q=mulv(q,-1);last=q;R.push(q);T.push(l[b].c);}if(parent[b]&&T.every(t=>len(sub(t,T[0]))<.002))T.fill(T[0]);return O.pack(R,T);});
  L.defs.push({name,flags,part:65535,motion:L.motions.length,speed:1,power:1,accrue:4,falloff:4,marks:[]});L.motions.push({name,length:frames.length,keys});};
-POSES.forEach((pose,i)=>{const a=local(pose,0),wa=world(a),turn=heading(wa),move=loop(turn,wa.bip01_pelvis.c[0],wa.bip01_pelvis.c[2]),b=move[0],floor=Math.min(low(wa),low(world(b)));
- const way=[...Array(WAY).keys()].map(f=>{const t=smooth(f/(WAY-1)),l={};for(const n of bones)l[n]={...F.rotation(slerp(F.norm(F.quat(a[n])),F.norm(F.quat(b[n])),t)),c:add(a[n].c,mulv(sub(b[n].c,a[n].c),t))};l.bip01_pelvis.c[1]+=Math.max(0,floor-low(world(l)));return l;});
- push('wounded_crawl_in_'+(i+1),way,2);push('wounded_crawl_'+(i+1),move,0);push('wounded_crawl_out_'+(i+1),[...way].reverse(),2);console.log(pose,'the head lies at',(turn*180/Math.PI).toFixed(0),'degrees');});
+// from one pose to another, nothing goes through the floor
+const between=(a,b,count)=>{const floor=Math.min(low(world(a)),low(world(b)));return[...Array(count).keys()].map(f=>{const t=smooth(f/(count-1)),l={};for(const n of bones)l[n]={...F.rotation(slerp(F.norm(F.quat(a[n])),F.norm(F.quat(b[n])),t)),c:add(a[n].c,mulv(sub(b[n].c,a[n].c),t))};l.bip01_pelvis.c[1]+=Math.max(0,floor-low(world(l)));return l;});};
+// all of him at once
+const moved=(l,turn,x,z)=>{const m=F.mul(rot(Y,turn),l.bip01_pelvis);return{...l,bip01_pelvis:{...m,c:add(m.c,[x,0,z])}};};
+// a motion of the one who lies with a rifle, at its beginning his head looks forward and the pelvis is at the middle
+const AIM=world(local(AIMS,0)),straighten=l=>moved(moved(l,0,-AIM.bip01_pelvis.c[0],-AIM.bip01_pelvis.c[2]),-heading(AIM),0,0),lying=name=>[...Array(motion(name).length).keys()].map(f=>straighten(local(name,f)));
+// the body lies on the floor and the hands go over it straight from one place to the other
+const hands_between=(a,b,count)=>{const wa=world(a),wb=world(b),mix=(p,q,t)=>add(mulv(p,1-t),mulv(q,t));return between(a,b,count).map((l,f)=>{const t=smooth(f/(count-1));l.bip01_pelvis.c=mix(a.bip01_pelvis.c,b.bip01_pelvis.c,t);const w=world(l);
+ for(const s of ['l','r']){const n=k=>'bip01_'+s+'_'+k,arm=['upperarm','forearm','hand'].map(n),side=v=>nrm(sub(v[arm[1]].c,mix(v[arm[0]].c,v[arm[2]].c,.5)));if(f===0||f===count-1)continue;const target=mix(wa[arm[2]].c,wb[arm[2]].c,t);target[1]+=.05*Math.sin(Math.PI*t);
+  const r=limb(w,...arm,target,mix(side(wa),side(wb),t));w[arm[2]]=at(F.rotation(slerp(F.norm(F.quat(only(wa[arm[2]]))),F.norm(F.quat(only(wb[arm[2]]))),t)),r.end);for(const k of arm)l[k]=F.mul(inv(w[parent[k]]),w[k]);}return l;});};
+POSES.forEach((pose,i)=>{const a=local(pose,0),wa=world(a),turn=heading(wa),x=wa.bip01_pelvis.c[0],z=wa.bip01_pelvis.c[2],move=loop(turn,x,z),b=move[0],way=between(a,b,WAY),there=ls=>ls.map(l=>moved(l,turn,x,z)),aim_way=there(hands_between(loop(0,0,0)[0],lying(AIMS)[0],AIM_WAY));
+ push('wounded_crawl_in_'+(i+1),way,2);push('wounded_crawl_'+(i+1),move,0);push('wounded_crawl_out_'+(i+1),[...way].reverse(),2);
+ push('wounded_attack_in_'+(i+1),aim_way,2);push('wounded_attack_'+(i+1),there(lying(AIMS)),0);push('wounded_attack_shoot_'+(i+1),there(lying(SHOOTS)),0);push('wounded_reload_'+(i+1),there(lying(RELOADS)),2);push('wounded_attack_out_'+(i+1),[...aim_way].reverse(),2);console.log(pose,'the head lies at',(turn*180/Math.PI).toFixed(0),'degrees');});
 console.log('bytes',O.write(L,out),'motions',L.motions.length,'| wound_crawl_speed',SPEED.toFixed(2));
 const B=O.read(out);L.motions.forEach((m,i)=>{if(!m.keys.every((k,j)=>k.equals(B.motions[i].keys[j])))throw Error('read back '+m.name);});console.log('read back, the same');

@@ -71,7 +71,7 @@ struct CRemoveByTimePredicate {
 			return			(true);
 		}
 
-		if (!object.object())
+		if (!object.object() && !object.dependent_object())
 			return			(false);
 
 		if (!m_manager->useful(object)) {
@@ -176,6 +176,9 @@ bool CDangerManager::useful			(const CDangerObject &object) const
 		if (I != m_ignored.end())
 			return				(false);
 	}
+
+	if (object.dependent_object() && (std::find(m_ignored.begin(),m_ignored.end(),object.dependent_object()->ID()) != m_ignored.end()))
+		return				(false);
 
 	// now everybody sees that it was only smoke
 	const CExplosive		*explosive = smart_cast<const CExplosive*>(object.dependent_object());
