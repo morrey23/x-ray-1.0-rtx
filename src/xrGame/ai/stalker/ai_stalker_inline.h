@@ -111,6 +111,11 @@ IC	float CAI_Stalker::rank_hearing								() const
 	return					(m_fRankHearing);
 }
 
+IC	float CAI_Stalker::grenade_alarm_distance					() const
+{
+	return					(m_grenade_alarm_distance*m_fRankHearing);
+}
+
 IC	float CAI_Stalker::rank_speed								() const
 {
 	return					(m_fRankSpeed);

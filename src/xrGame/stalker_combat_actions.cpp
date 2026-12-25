@@ -12,6 +12,7 @@
 #include "script_game_object.h"
 #include "stalker_decision_space.h"
 #include "inventory.h"
+#include "explosive.h"
 #include "cover_evaluators.h"
 #include "cover_point.h"
 #include "cover_manager.h" 
@@ -62,6 +63,8 @@ const float	SURE_SHOT_DISTANCE		= 4.f;
 const u32	CROUCH_LOOK_OUT_DELTA	= 5000;
 const u32	SUPPRESSED_STAY_TIME	= 1000;		// under bullets that pass near him, before he looks for another place
 
+const float	STUNNED_ENEMY_DISTANCE	= 4.f;		// so near he comes to him
+const u32	STUNNED_ENEMY_TIME		= 1000;		// if he does not come to himself sooner
 const float	MIN_CROUCH_DISTANCE		= 8.f;		// an enemy who is nearer is met standing
 const float	UNDER_FIRE_RUN_FACTOR	= 2.f;		// so many times more often people run to a cover under fire
 const float	HIDE_AFTER_HIT_TIME		= 8000.f;	// behind a cover, of a man of the middle rank
@@ -502,7 +505,7 @@ void CStalkerActionKillEnemy::execute			()
 		aim_ready						();
 
 	const CEntityAlive				*enemy = object().memory().enemy().selected();
-	if (!enemy)
+	if (!enemy || approach(*enemy))
 		return;
 
 	// bullets pass near him, he goes down on his knee
@@ -537,6 +540,40 @@ void CStalkerActionKillEnemy::execute			()
 			object().best_cover		(mem_object.m_object_params.m_position);
 		}
 	}
+}
+
+// a stunned man is an easy prey : he runs up to him and fires on the way, a novice, a machine gunner and a sniper fire from where they are
+bool CStalkerActionKillEnemy::approach			(const CEntityAlive &enemy)
+{
+	const CInventoryItem			*weapon = object().best_weapon();
+	CMemoryInfo						mem_object = object().memory().memory(&enemy);
+	u32 const						level_vertex_id = mem_object.m_object_params.m_level_vertex_id;
+	if	(
+			!enemy.stunned(STUNNED_ENEMY_TIME) || (object().rank_delay() > 1.f) || object().under_fire() ||
+			!weapon || (weapon->object().ef_weapon_type() >= 10) ||
+			!mem_object.m_object || !ai().level_graph().valid_vertex_id(level_vertex_id)
+		)
+	{
+		if (object().movement().movement_type() == eMovementTypeRun) {
+			object().movement().set_nearest_accessible_position	();
+			object().movement().set_movement_type	(eMovementTypeStand);
+		}
+		return						(false);
+	}
+
+	object().movement().set_body_state			(eBodyStateStand);
+	if (object().Position().distance_to(enemy.Position()) <= STUNNED_ENEMY_DISTANCE) {
+		object().movement().set_nearest_accessible_position	();
+		object().movement().set_movement_type	(eMovementTypeStand);
+		return						(true);
+	}
+
+	// he leaves his cover
+	m_storage->set_property			(eWorldPropertyInCover,false);
+	object().brain().affect_cover	(false);
+	object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(level_vertex_id),level_vertex_id);
+	object().movement().set_movement_type		(eMovementTypeRun);
+	return							(true);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -1440,6 +1477,11 @@ void CStalkerCombatActionThrowGrenade::initialize()
 	VERIFY(grenade);
 	m_grenade_id = grenade->object().ID();
 
+	m_smoke = smart_cast<const CExplosive*>(grenade)->IsSmoke();
+	m_smoke_target = object().throw_target();
+	if (m_smoke)
+		object().agent_manager().plan().on_smoke_thrown();
+
 	object().movement().set_movement_type(eMovementTypeStand);
 	object().movement().set_body_state(eBodyStateStand);
 	object().sound().play(eStalkerSoundThrowGrenade);
@@ -1477,7 +1519,11 @@ void CStalkerCombatActionThrowGrenade::execute()
 	}
 
 	Fvector	enemy_position;
-	if (object().memory().visual().visible_now(enemy)) {
+	if (m_smoke) {
+		enemy_position = m_smoke_target;
+		object().sight().setup(CSightAction(SightManager::eSightTypePosition, m_smoke_target, true));
+	}
+	else if (object().memory().visual().visible_now(enemy)) {
 		enemy_position = enemy->Position();
 		object().sight().setup(CSightAction(enemy, true, true));
 	}
@@ -1493,7 +1539,7 @@ void CStalkerCombatActionThrowGrenade::execute()
 	if (_abs(acosf(cos_alpha)) >= PI_DIV_8)
 		return;
 
-	object().throw_target(enemy_position, const_cast<CEntityAlive*>(enemy));
+	object().throw_target(enemy_position, m_smoke ? 0 : const_cast<CEntityAlive*>(enemy));
 
 	u32										min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
 	float									distance = enemy->Position().distance_to(object().Position());

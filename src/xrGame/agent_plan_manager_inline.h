@@ -11,6 +11,7 @@ IC	CAgentPlanManager::CAgentPlanManager		(CAgentManager *object)
 {
 	VERIFY				(object);
 	m_object			= object;
+	m_smoke_time		= 0;
 	clear				();
 }
 
@@ -18,6 +19,11 @@ IC	CAgentManager &CAgentPlanManager::object	() const
 {
 	VERIFY				(m_object);
 	return				(*m_object);
+}
+
+IC	void CAgentPlanManager::on_smoke_thrown		()
+{
+	m_smoke_time		= Device.dwTimeGlobal;
 }
 
 IC	CAgentPlanManager::EPlan CAgentPlanManager::current_plan	() const

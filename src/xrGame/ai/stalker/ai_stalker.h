@@ -65,6 +65,7 @@ enum ECriticalWoundType;
 class CALifeSimulator;
 class CCharacterPhysicsSupport;
 class CWeapon;
+class CGrenade;
 class CCoverPoint;
 class CCoverEvaluatorCloseToEnemy;
 class CCoverEvaluatorFarFromEnemy;
@@ -151,6 +152,11 @@ private:
 	float							m_melee_shove_impulse;
 	float							m_melee_stun_power;
 	u32								m_last_melee_time;
+
+	float							m_grenade_notice_probability;
+	float							m_grenade_min_delay;
+	float							m_grenade_max_delay;
+	float							m_grenade_alarm_distance;
 
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
@@ -368,6 +374,10 @@ public:
 	void						on_melee_completed();
 	void						on_shove(const Fvector &direction, float impulse);
 
+	CGrenade					*splinter_grenade() const;
+	CGrenade					*smoke_grenade() const;
+	void						take_grenade(CGrenade &grenade);
+
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;
 
@@ -471,6 +481,7 @@ public:
 	void __stdcall				update_object_handler();
 	bool						zoom_state() const;
 	bool						can_notice_grenade(const CGameObject *grenade) const;
+	IC		float						grenade_alarm_distance() const;	// so far he hears a comrade who cries of it
 	void						notice_grenade(const CEntityAlive *initiator, const CGameObject *grenade) const;
 	void						react_on_grenades();
 	void						react_on_member_death();

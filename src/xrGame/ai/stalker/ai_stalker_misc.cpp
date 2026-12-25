@@ -36,9 +36,6 @@ const u32 GRENADE_INTERVAL					= 0*1000;
 const float FRIENDLY_GRENADE_ALARM_DIST		= 5.f;
 const u32 DANGER_INFINITE_INTERVAL			= 60000000;
 const float DANGER_EXPLOSIVE_DISTANCE		= 10.f;
-const float GRENADE_NOTICE_PROBABILITY		= .6f;		// by rank_visibility
-const float GRENADE_MIN_DELAY				= 200.f;	// by rank_delay
-const float GRENADE_MAX_DELAY				= 700.f;
 
 // a grenade finds him all attention at 0 and dozing at 1, it is the same for the two of them all the time
 static float grenade_inattention	(const CAI_Stalker &stalker, const CGameObject *grenade)
@@ -57,7 +54,8 @@ bool CAI_Stalker::useful		(const CItemManager *manager, const CGameObject *objec
 	if (explosive && (explosive->CurrentParentID() != 0xffff)) {
 		agent_manager().explosive().register_explosive(explosive,object);
 		CEntityAlive			*entity_alive = smart_cast<CEntityAlive*>(Level().Objects.net_Find(explosive->CurrentParentID()));
-		if (entity_alive)
+		// friends say what they throw
+		if (entity_alive && (!explosive->IsSmoke() || is_relation_enemy(entity_alive)))
 			notice_grenade		(entity_alive,object);
 	}
 
@@ -116,13 +114,13 @@ ALife::ERelationType CAI_Stalker::tfGetRelationType	(const CEntityAlive *tpEntit
 // a thrown grenade is small and fast, not everyone who looks that way makes it out
 bool CAI_Stalker::can_notice_grenade	(const CGameObject *grenade) const
 {
-	return						(grenade_inattention(*this,grenade) < GRENADE_NOTICE_PROBABILITY*rank_visibility());
+	return						(grenade_inattention(*this,grenade) < m_grenade_notice_probability*rank_visibility());
 }
 
 // it becomes a danger to him a moment later, he who is on the alert already needs no time
 void CAI_Stalker::notice_grenade		(const CEntityAlive *initiator, const CGameObject *grenade) const
 {
-	float						delay = GRENADE_MIN_DELAY + (GRENADE_MAX_DELAY - GRENADE_MIN_DELAY)*grenade_inattention(*this,grenade);
+	float						delay = m_grenade_min_delay + (m_grenade_max_delay - m_grenade_min_delay)*grenade_inattention(*this,grenade);
 	u32							time = Device.dwTimeGlobal + iFloor(rank_delay()*delay);
 	for (const CDangerObject &object : memory().danger().objects())
 		if (object.type() == CDangerObject::eDangerTypeGrenade)

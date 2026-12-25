@@ -46,7 +46,7 @@
 #include "../../RadioactiveZone.h"
 #include "../../restricted_object.h"
 #include "../../ai_object_location.h"
-#include "../../missile.h"
+#include "../../grenade.h"
 #include "../../phworld.h"
 #include "../../stalker_animation_names.h"
 #include "../../agent_corpse_manager.h"
@@ -1427,6 +1427,38 @@ void CAI_Stalker::update_throw_params()
 	check_throw_trajectory(time);
 
 	m_throw_velocity.mul(::Random.randF(.99f, 1.01f));
+}
+
+static CGrenade *find_grenade(const CInventory &inventory, bool smoke)
+{
+	for (CInventoryItem *item : inventory.m_all) {
+		CGrenade			*grenade = smart_cast<CGrenade*>(item);
+		if (grenade && (grenade->IsSmoke() == smoke))
+			return			(grenade);
+	}
+	return					(0);
+}
+
+CGrenade *CAI_Stalker::splinter_grenade() const
+{
+	return					(find_grenade(inventory(), false));
+}
+
+CGrenade *CAI_Stalker::smoke_grenade() const
+{
+	return					(find_grenade(inventory(), true));
+}
+
+// all of them have one slot
+void CAI_Stalker::take_grenade(CGrenade &grenade)
+{
+	CInventoryItem			*item = inventory().ItemFromSlot(GRENADE_SLOT);
+	if (item == &grenade)
+		return;
+
+	if (item)
+		inventory().Ruck(item);
+	inventory().Slot(&grenade, true);
 }
 
 void CAI_Stalker::on_throw_completed()
