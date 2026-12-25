@@ -289,6 +289,7 @@ bool CAI_Stalker::find_hurdle						(smart_cover::hurdle &result) const
 	else
 		return							(false);
 
+	{ extern int PROBE_hurdle; extern float PROBE_value; smart_cover::hurdle h; bool r = smart_cover::find_hurdle(Position(),target,const_cast<CAI_Stalker*>(this),h); if (r || PROBE_value < 1.45f) Msg("PROBE_HURDLE %d detour %d result %d stage %d value %.2f body %d",ID(),agent_manager().member().member(this).detour(),r,PROBE_hurdle,PROBE_value,int(movement().body_state())); }
 	return								(
 		smart_cover::find_hurdle(Position(),target,const_cast<CAI_Stalker*>(this),result) &&
 		movement().restrictions().accessible(result.m_finish)

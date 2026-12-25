@@ -12,13 +12,14 @@ cp -u bin_ready/*.{dll,exe} bin_cover/; rm -rf _cover_/shaders; cp -r gamedata/s
 E=${FROM:-../engine_covers};	# FROM=../engine : the common tree
  cp $E/binaries/Release/xrGame.{dll,pdb} bin_cover/ || exit 1
 # the configs and scripts of the branch lie in the common gamedata only while the probe copy starts : the player's game has an older library
-B=_cover_/common; [ -d $B ] && { echo "the common files were not given back, look into $B"; exit 1; }
+B=_cover_/common; [ -d $B ] && [ "$SAVE" != back ] && { echo "the common files were not given back, look into $B"; exit 1; }
 give() { mkdir -p $B/old; (cd $E/gamedata && find config scripts -type f) | while read -r x; do
   cmp -s "$E/gamedata/$x" "gamedata/$x" && continue
   if [ -f "gamedata/$x" ]; then mkdir -p "$B/old/$(dirname "$x")"; cp -p "gamedata/$x" "$B/old/$x"; else echo "$x" >> $B/new; mkdir -p "gamedata/$(dirname "$x")"; fi
   cp "$E/gamedata/$x" "gamedata/$x"; done; }
 take_back() { [ -d $B ] || return; [ -f $B/new ] && while read -r x; do rm -f "gamedata/$x"; done < $B/new; cp -rp $B/old/. gamedata/ && rm -rf $B; }
-trap take_back EXIT; give
+[ "$SAVE" = back ] && { take_back; exit 0; }
+[ "$KEEP" ] || trap take_back EXIT; give	# KEEP=1 : till bash cover.sh back, a change of the level reads the scripts again
 sed 's/_mcp_/_cover_/' fsgame_mcp.ltx > fsgame_cover.ltx
 sed -e 's/^renderer .*/renderer renderer_r5/' -e 's/^rs_fps_limit .*/rs_fps_limit 30/' -e 's/^rs_always_active .*/rs_always_active on/' -e 's/^r2_sun_quality .*/r2_sun_quality st_opt_low/' -e 's/^r2_sun_shafts .*/r2_sun_shafts st_opt_off/' _mcp_/user.ltx > _cover_/user.ltx
 [ "$SAVE" = new ] && START="server(all/single/alife/new)" || { cp -n _mcp_/savedgames/$SAVE.* _cover_/savedgames/ 2>/dev/null; START="server($SAVE/single/alife/load)"; }
