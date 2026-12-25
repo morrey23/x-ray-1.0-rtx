@@ -90,6 +90,16 @@ private:
 			void			LoadVampirePPEffector	(LPCSTR section);	
 
 	//--------------------------------------------------------------------
+	// Abduction, see CStateBloodsuckerAbduct
+	//--------------------------------------------------------------------
+public:
+	SAnimationTripleData	anim_triple_abduct;
+	float					m_abduct_distance;			// of a leap with a man, 0 : he has none
+	static u32				m_time_abduct;				// when somebody of them was at it
+
+	IC		bool			can_abduct				() const {return anim_triple_abduct.pool[1].valid();}
+
+	//--------------------------------------------------------------------
 	// Alien
 	//--------------------------------------------------------------------
 public:

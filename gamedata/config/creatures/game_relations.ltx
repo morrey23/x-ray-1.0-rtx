@@ -217,6 +217,18 @@ cover_experienced_k			= 1
 recovery_novice_k			= -0.004	;of health in a second while he lies wounded, he gets up at 0.1. Below zero he does not recover without help
 recovery_experienced_k		= 0.008
 
+last_stand_novice_k			= 0.07		;the probability that he fights on from the ground when he falls, once for every fall
+last_stand_experienced_k	= 0.75
+
+confusion_novice_k			= 0.9		;so many seconds he is lost when a grenade falls near, till a comrade cries of it. Below zero he is not lost at all
+confusion_experienced_k		= -0.3
+
+grenade_novice_k			= 0.0		;how well he knows what to do then, from 0 to 1 : how often he looks for a cover and does not just run away,
+grenade_experienced_k		= 1.6		;how thin a box he takes for a cover, how wrong he is about the time that is left, how often he cries
+
+roll_novice_k				= -0.7		;how often he throws himself behind a cover with a roll, from under fire or away from a grenade. Below zero he can not do it
+roll_experienced_k			= 1.3
+
 spread						= 0.2		;people of the same rank differ, a part of the way from a novice to a master
 
 panic_novice_k				= 1.0		;how easily he loses his head when comrades fall, he is wounded or there are too many enemies
@@ -236,6 +248,13 @@ suppression_experienced_k	= 0.5
 [communities_suppression]
 monolith	=	0.2
 zombied		=	0
+
+;how often the people of a faction fight on from the ground when they fall, the others have 1. The rank counts too
+[communities_last_stand]
+monolith	=	15
+zombied		=	0
+bandit		=	0.5
+ecolog		=	0.5
 
 ;what a squad likes to do with its enemy, by the community of its first man. The greater the number, the more often, 0 is never.
 ;Numbers, losses, distance and ranks decide too, a community that is not here has 1, 0.5, 0, 1, 20, 0.7

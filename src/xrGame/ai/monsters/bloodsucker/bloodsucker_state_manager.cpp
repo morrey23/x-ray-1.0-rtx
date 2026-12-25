@@ -16,6 +16,7 @@
 
 #include "bloodsucker_vampire.h"
 #include "bloodsucker_predator.h"
+#include "bloodsucker_abduct.h"
 
 #include "bloodsucker_attack_state.h"
 
@@ -28,6 +29,7 @@ CStateManagerBloodsucker::CStateManagerBloodsucker(CAI_Bloodsucker *monster) : i
 	add_state(eStateHearInterestingSound,	xr_new<CStateMonsterHearInterestingSound<CAI_Bloodsucker> >	(monster));
 	add_state(eStateHitted,				xr_new<CStateMonsterHitted<CAI_Bloodsucker> >				(monster));
 	add_state(eStateCustom_Vampire,		xr_new<CStateBloodsuckerVampire<CAI_Bloodsucker> >			(monster));	
+	add_state(eStateCustom_Abduct,		xr_new<CStateBloodsuckerAbduct<CAI_Bloodsucker> >			(monster));	
 }
 
 void CStateManagerBloodsucker::execute()
@@ -36,7 +38,9 @@ void CStateManagerBloodsucker::execute()
 
 	const CEntityAlive* enemy	= object->EnemyMan.get_enemy();
 
-	if (enemy) {
+	if (check_state(eStateCustom_Abduct)) {
+		state_id = eStateCustom_Abduct;
+	} else if (enemy) {
 		if (check_state(eStateCustom_Vampire)) {
 			state_id = eStateCustom_Vampire;
 		} else {

@@ -175,6 +175,8 @@ enum EMonsterState {
 
 	eStatePredator					= eStateCustom | eStateAttack | 14,
 
+	eStateCustom_Abduct				= eStateCustom | 16,		// there may be no enemy, the man is dead
+
 	// -------------------------------------------------------------
 
 

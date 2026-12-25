@@ -77,7 +77,7 @@ struct remove_wounded_predicate {
 		if (!stalker)
 			return					(false);
 
-		if (!stalker->wounded())
+		if (!stalker->helpless())
 			return					(false);
 
 		return						(true);
@@ -124,7 +124,7 @@ void CAgentEnemyManager::fill_enemies			()
 		for ( ; I != E; ++I) {
 			if (m_only_wounded_left) {
 				const CAI_Stalker			*stalker = smart_cast<const CAI_Stalker*>((*I).m_object);
-				if (!stalker || !stalker->wounded())
+				if (!stalker || !stalker->helpless())
 					m_only_wounded_left	= false;
 				else
 					m_is_any_wounded	= true;
@@ -132,7 +132,7 @@ void CAgentEnemyManager::fill_enemies			()
 			else {
 				if (!m_is_any_wounded) {
 					const CAI_Stalker		*stalker = smart_cast<const CAI_Stalker*>((*I).m_object);
-					if (stalker && stalker->wounded())
+					if (stalker && stalker->helpless())
 						m_is_any_wounded	= true;
 				}
 			}

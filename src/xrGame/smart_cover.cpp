@@ -85,6 +85,36 @@ bool description::suits(CWeapon const* weapon) const
 	return				weapon && (weapon->animation_slot() == m_animation_slot) && (m_heavy || (weapon->ef_weapon_type() != s_machine_gun_type));
 }
 
+struct carried_way {
+	xr_vector<float>	m_parts;		// of the way that he has passed at every key, from 0 to 1
+	float				m_length;
+};
+
+// The way forward is taken out of the motion, somebody else has to move him. The motions are common for all the visuals, it is done once
+static bool take_way_out(CMotion& root, carried_way& way)
+{
+	if (fis_zero(root._sizeT.z))
+		return			false;
+
+	bool const			precise		= !!root.test_flag(flTKey16IsBit);
+	auto				key_z		= [&](u32 i) { return precise ? float(root._keysT16[i].z1) : float(root._keysT8[i].z1); };
+	u32 const			last		= root.get_count() - 1;
+	way.m_parts.clear	();
+	for (u32 i = 0; i <= last; ++i)
+		way.m_parts.push_back((key_z(i) - key_z(0))/(key_z(last) - key_z(0)));
+	way.m_length		= _abs(root._sizeT.z*(key_z(last) - key_z(0)));
+	root._sizeT.z		= 0.f;
+	root._initT.z		= 0.f;
+	return				true;
+}
+
+static float key_part(carried_way const& way, float key)
+{
+	xr_vector<float> const&	parts	= way.m_parts;
+	u32 const			index		= u32(iFloor(key));
+	return				index + 1 < parts.size() ? parts[index] + (parts[index + 1] - parts[index])*(key - float(index)) : parts.back();
+}
+
 // the motions are common for all the visuals, every one of them is turned once
 static void turn_root(CMotion& root, float yaw)
 {
@@ -106,11 +136,6 @@ static void turn_root(CMotion& root, float yaw)
 	}
 }
 
-struct carried_way {
-	xr_vector<float>	m_parts;		// by the frames
-	float				m_length;
-};
-
 // The way is taken out of the motion, or he would lie down behind himself and jump back.
 // The one who jumps with his back to the wall ends with his face forward, and so does the object that he belongs to
 static carried_way const* get_way(description const& pose, IKinematicsAnimated& animated, LPCSTR action)
@@ -122,25 +147,13 @@ static carried_way const* get_way(description const& pose, IKinematicsAnimated& 
 		return			0;
 
 	carried_way&		way			= s_ways[pose.motion_name(action)];
-	xr_vector<float>&	parts		= way.m_parts;
 	CMotion&			root		= *animated.LL_GetRootMotion(id);
-	if (!fis_zero(root._sizeT.z)) {
-		bool const		precise		= !!root.test_flag(flTKey16IsBit);
-		auto			key_z		= [&](u32 i) { return precise ? float(root._keysT16[i].z1) : float(root._keysT8[i].z1); };
-		u32 const		last		= root.get_count() - 1;
-		parts.clear		();
-		for (u32 i = 0; i <= last; ++i)
-			parts.push_back((key_z(i) - key_z(0))/(key_z(last) - key_z(0)));
-		way.m_length	= _abs(root._sizeT.z*(key_z(last) - key_z(0)));
-		root._sizeT.z	= 0.f;
-		root._initT.z	= 0.f;
-		if (!pose.m_facing) {
-			turn_root	(root, PI);
-			root._sizeT.x	*= -1.f;
-			root._initT.x	*= -1.f;
-		}
+	if (take_way_out(root, way) && !pose.m_facing) {
+		turn_root		(root, PI);
+		root._sizeT.x	*= -1.f;
+		root._initT.x	*= -1.f;
 	}
-	return				parts.empty() ? 0 : &way;
+	return				way.m_parts.empty() ? 0 : &way;
 }
 
 float description::way_length(IKinematicsAnimated& animated, LPCSTR action) const
@@ -152,13 +165,7 @@ float description::way_length(IKinematicsAnimated& animated, LPCSTR action) cons
 float description::way_part(IKinematicsAnimated& animated, LPCSTR action, float time_part) const
 {
 	carried_way const*	way			= get_way(*this, animated, action);
-	if (!way)
-		return			1.f;
-
-	xr_vector<float> const&	parts	= way->m_parts;
-	float const			key			= clampr(time_part, 0.f, 1.f)*float(parts.size() - 1);
-	u32 const			index		= u32(iFloor(key));
-	return				index + 1 < parts.size() ? parts[index] + (parts[index + 1] - parts[index])*(key - float(index)) : parts.back();
+	return				way ? key_part(*way, clampr(time_part, 0.f, 1.f)*float(way->m_parts.size() - 1)) : 1.f;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -505,27 +512,45 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 // lying_loophole
 //////////////////////////////////////////////////////////////////////////
 
+// is the floor along the way so wide as he is and without steps
+static bool even_floor(solid_picker& picker, Fvector const& start, Fvector const& direction, float length, float max_difference)
+{
+	static const float	s_look_height = .7f, s_half_width = .3f, s_floor_step = .4f;
+
+	for (float way = 0.f; way <= length; way += s_floor_step)
+		for (float side : { -s_half_width, s_half_width }) {
+			Fvector const	from	= Fvector().mad(above(start, s_look_height), direction, way).mad(right_of(direction), side);
+			if (_abs(picker.pick(from, s_down, 1.3f) - s_look_height) > max_difference)
+				return	false;
+		}
+	return				true;
+}
+
 // is there room for the one who lies, for his legs behind the place and for the barrel before it, and for the one who lies down
 static bool fits_lying(solid_picker& picker, loophole const& place, Fvector const& enemy_position)
 {
 	static const float	s_max_difference = .1f;		// of the floor
-	static const float	s_look_height = .7f, s_body_height = .3f;
-	static const float	s_legs = 1.2f, s_barrel = 1.5f, s_half_width = .3f, s_floor_step = .4f;
+	static const float	s_body_height = .3f;
+	static const float	s_legs = 1.6f, s_barrel = 1.5f;
 
 	description const&	pose		= *place.m_description;
-	float const			start		= -_max(pose.m_entry, s_legs) - s_floor_step;
-	for (float way = start; way <= s_barrel; way += s_floor_step)
-		for (float side : { -s_half_width, s_half_width }) {
-			Fvector const	from	= Fvector().mad(place.point(side, s_look_height), place.m_direction, way);
-			if (_abs(picker.pick(from, s_down, 1.3f) - s_look_height) > s_max_difference)
-				return	false;
-		}
+	float const			start		= -_max(pose.m_entry + .4f, s_legs);
+	if (!even_floor(picker, Fvector().mad(place.m_position, place.m_direction, start), place.m_direction, s_barrel - start, s_max_difference))
+		return			false;
 
 	for (float height : { s_body_height, s_crouch_height })
 		if (picker.pick(Fvector().mad(place.point(0.f, height), place.m_direction, start), place.m_direction, s_barrel - start) < s_barrel - start)
 			return		false;
 
 	return				can_fire(picker, place, enemy_position);
+}
+
+bool smart_cover::can_fall(Fvector const& position, Fvector const& direction, CObject* object)
+{
+	static const float	s_max_difference = .15f, s_body_height = .3f, s_length = 1.6f;
+
+	solid_picker		picker(object);
+	return				even_floor(picker, position, direction, s_length, s_max_difference) && (picker.pick(above(position, s_body_height), direction, s_length) >= s_length);
 }
 
 loophole smart_cover::lying_loophole(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CWeapon const* weapon, CObject* object)
@@ -723,7 +748,9 @@ void smart_cover::leaves_covers(Fvector const& position, float radius, Fvector c
 // the jump as it is in the animation
 static const float	s_reach				= .5f;		// from the thing to him when he leans on it
 static const float	s_flight			= 1.85f;	// from there to the place where he lands
-static const float	s_flight_time		= .87f;
+static const float	s_hand_time			= 1.9f;		// of the motion, his hand is on the wall
+static const float	s_finish_time		= 2.77f;	// his feet are on the floor again
+static const float	s_flight_time		= s_finish_time - s_hand_time;
 static const float	s_run_speed			= 2.05f;
 static const float	s_run_up_time		= .56f;		// the longest run up
 static const float	s_max_flight_factor	= 1.3f;		// he may fly so many times farther
@@ -736,6 +763,34 @@ static const float	s_run_up			= 1.3f;		// to the thing, the best one
 static const float	s_min_run_up		= .9f;
 static const float	s_knee_height		= .35f;		// what is lower is stepped over
 static const float	s_half_width		= .25f;		// of the one who jumps
+
+// the jump out of a pose
+static const float	s_pose_landing_part	= .66f;		// of the way, his feet are on the floor then
+static const float	s_pose_end_time		= .05f;		// before the end of the motion, it is never reached
+
+// the roll, he passes three metres of it
+static const float	s_roll_length		= 3.f;
+static const float	s_min_roll_length	= 2.4f, s_max_roll_length = 3.9f;	// he slides a little
+static const float	s_roll_start_time	= 5.07f, s_roll_finish_time = 6.1f;
+static const float	s_min_roll_speed	= 1.1f, s_max_roll_speed = 1.5f;	// of the motion
+
+static carried_way	s_roll_way;
+
+// arena_jump_2 is a scene : a man runs, jumps down from three metres, rolls over his head and his back and gets up. The end of it is a roll
+static MotionID roll_motion(IKinematicsAnimated& animated)
+{
+	static const float	s_floor_height		= -3.45f;
+
+	MotionID const		result		= animated.ID_Cycle_Safe("arena_jump_2");
+	if (!result)
+		return			result;
+
+	CMotion&			root		= *animated.LL_GetRootMotion(result);
+	if (!fis_zero(root._sizeT.z))
+		root._initT.y	-= s_floor_height;
+	take_way_out		(root, s_roll_way);
+	return				result;
+}
 
 // there are visuals without it
 static MotionID run_up_motion(IKinematicsAnimated& animated)
@@ -761,7 +816,35 @@ static MotionID run_up_motion(IKinematicsAnimated& animated)
 
 MotionID hurdle::motion(IKinematicsAnimated& animated) const
 {
+	if (m_motion == eMotionRoll)
+		return			roll_motion(animated);
+
 	return				m_description ? m_description->motion(animated, "jump") : run_up_motion(animated);
+}
+
+Fvector hurdle::position(IKinematicsAnimated& animated, float time) const
+{
+	Fvector				result;
+	if (m_motion == eMotionRoll) {
+		static const float	s_lift_start_time	= 5.73f, s_lift_time = .33f, s_lift = .23f;	// the floor of the scene goes down there
+
+		auto			part		= [](float time) { return key_part(s_roll_way, time/SAMPLE_SPF); };
+		result.lerp		(m_start, m_finish, (part(time) - part(m_start_time))/(part(m_finish_time) - part(m_start_time)));
+		result.y		+= s_lift*clampr((time - s_lift_start_time)/s_lift_time, 0.f, 1.f);
+		return			result;
+	}
+
+	float const			length		= m_start.distance_to_xz(m_finish);
+	float				flight		= _max(time - s_hand_time, 0.f)/s_flight_time;
+	float				way			= time < s_hand_time ? (time - m_start_time)*m_speed/m_animation_speed : m_run_up + (length - m_run_up)*flight;
+	if (m_description) {
+		float const		part		= m_description->way_part(animated, "jump", time/(m_finish_time + s_pose_end_time));
+		flight			= clampr(part/s_pose_landing_part, 0.f, 1.f);
+		way				= length*part;
+	}
+	result.lerp			(m_start, m_finish, way/length);
+	result.y			= m_start.y + (m_finish.y - m_start.y)*flight + m_lift*_sin(PI*flight);
+	return				result;
 }
 
 // of the floor or of the thing that stands there, over the position
@@ -827,6 +910,7 @@ bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direc
 	static const u32	s_min_profile_size = 9;
 	static const float	s_flight_step = .15f;
 
+	result.m_motion		= hurdle::eMotionJump;
 	result.m_speed		= _max(speed, s_run_speed*s_min_animation_speed);
 	result.m_animation_speed	= _min(result.m_speed/s_run_speed, s_max_animation_speed);
 	float const			max_run_up	= s_reach + result.m_speed*s_run_up_time/result.m_animation_speed;
@@ -837,6 +921,8 @@ bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direc
 		return			false;
 	result.m_start		= position;
 	result.m_run_up		= distance - s_reach;
+	result.m_start_time	= s_hand_time - result.m_run_up*result.m_animation_speed/result.m_speed;
+	result.m_finish_time	= s_finish_time;
 	result.m_movable	= picker.object() != 0;
 
 	auto				height		= [&](float way, float offset) { return surface_height(picker, position, direction, way, offset); };
@@ -895,6 +981,47 @@ bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direc
 	return				false;
 }
 
+bool smart_cover::find_roll(Fvector const& start, Fvector const& finish, float speed, CObject* object, hurdle& result)
+{
+	static const float	s_max_floor_difference = .12f;
+	static const float	s_max_slope = .15f;
+	static const float	s_landing_room = .4f;			// for his feet
+	static const float	s_body_heights[] = { .35f, .9f };
+
+	Fvector const		way			= Fvector().sub(finish, start);
+	float const			length		= _sqrt(_sqr(way.x) + _sqr(way.z));
+	if ((length < s_min_roll_length) || (length > s_max_roll_length) || (_abs(way.y) > s_max_slope*length))
+		return			false;
+
+	IKinematicsAnimated*	animated	= smart_cast<IKinematicsAnimated*>(object->Visual());
+	if (!animated || !roll_motion(*animated))
+		return			false;
+
+	// along the floor
+	Fvector const		direction	= Fvector(way).div(length);
+	solid_picker		picker(object);
+	for (float height : s_body_heights)
+		for (float offset : { s_half_width, -s_half_width })
+			if (!picker.free(Fvector().mad(above(start, height), right_of(direction), offset), Fvector().mad(above(finish, height), right_of(direction), offset).mad(direction, s_landing_room)))
+				return	false;
+
+	if (!even_floor(picker, start, direction, length, s_max_floor_difference) || occupied(start, direction, length, object))
+		return			false;
+
+	result.m_motion		= hurdle::eMotionRoll;
+	result.m_description	= 0;
+	result.m_start		= start;
+	result.m_finish		= finish;
+	result.m_start_time	= s_roll_start_time;
+	result.m_finish_time	= s_roll_finish_time;
+	result.m_run_up		= 0.f;
+	result.m_speed		= speed;
+	result.m_animation_speed	= clampr(speed*(s_roll_finish_time - s_roll_start_time)/s_roll_length, s_min_roll_speed, s_max_roll_speed);
+	result.m_lift		= 0.f;
+	result.m_movable	= false;
+	return				true;
+}
+
 bool smart_cover::find_cover_hurdle(loophole const& place, CObject* object, hurdle& result)
 {
 	static const float	s_max_height_difference = .25f;		// he flies so much higher or lower than in the animation
@@ -935,8 +1062,11 @@ bool smart_cover::find_cover_hurdle(loophole const& place, CObject* object, hurd
 		if (picker.pick(Fvector().mad(above(position, landing + height), direction, s_landing), direction, s_landing_room) < s_landing_room)
 			return		false;
 
+	result.m_motion		= hurdle::eMotionJump;
 	result.m_description	= pose;
 	result.m_start		= position;
+	result.m_start_time	= 0.f;
+	result.m_finish_time	= animated->LL_GetRootMotion(pose->motion(*animated, "jump"))->GetLength() - s_pose_end_time;
 	result.m_finish.mad	(above(position, landing), direction, length);
 	result.m_run_up		= 0.f;
 	result.m_speed		= 0.f;

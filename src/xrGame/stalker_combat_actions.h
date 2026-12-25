@@ -9,6 +9,7 @@
 #pragma once
 
 #include "stalker_combat_action_base.h"
+#include "action_planner_action_script.h"
 #include "random32.h"
 #include "smart_cover.h"
 
@@ -214,21 +215,6 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
-// CStalkerActionHideFromGrenade
-//////////////////////////////////////////////////////////////////////////
-
-class CStalkerActionHideFromGrenade : public CStalkerActionCombatBase {
-protected:
-	typedef CStalkerActionCombatBase inherited;
-
-public:
-						CStalkerActionHideFromGrenade(CAI_Stalker *object, LPCSTR action_name = "");
-	virtual void		initialize					();
-	virtual void		execute						();
-	virtual void		finalize					();
-};
-
-//////////////////////////////////////////////////////////////////////////
 // CStalkerActionSuddenAttack
 //////////////////////////////////////////////////////////////////////////
 
@@ -344,6 +330,10 @@ protected:
 
 public:
 						CStalkerCombatActionGlobalAnimation	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		get_up							();		// for those who lie
+
+	// Nobody changes his mind in the air, and the one who lies gets up first, whatever he wants to do. False : the planner goes on as usual
+	static	bool		update_started					(CActionPlannerActionScript<CAI_Stalker> &planner);
 
 protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller) = 0;
@@ -353,6 +343,50 @@ protected:
 			void		bind_global_selector			(bool hand_usage = false);	// true if the left hand leaves the weapon
 			void		unbind_global_selector			();
 			void		stop_fighting					();		// he stands where he is and forgets what he was doing
+			void		tune_blends						(const CBlend &blend, float start_time, float finish_time, float accrue, float speed);
+			void		drop_former_blends				(const CBlend &blend);
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerActionHideFromGrenade
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerActionHideFromGrenade : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	enum EState {
+		eStateRun,				// or sits behind a cover
+		eStateFall,				// on his face, and lies so
+		eStateGetUp,
+	};
+
+private:
+	EState				m_state;
+	Fvector				m_grenade_position;	// that he has chosen his place for
+	u32					m_confusion_end_time;
+	Fvector				m_fall_start;
+	Fvector				m_fall_direction;
+	u32					m_lie_end_time;
+
+public:
+						CStalkerActionHideFromGrenade	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+	virtual void		get_up							();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		hesitate						();
+			void		hide							();
+			void		forget_grenade					();
+			bool		fall							();
+			void		update_animation				(CBlend *blend);
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -365,7 +399,6 @@ protected:
 
 private:
 	smart_cover::hurdle	m_hurdle;
-	float				m_start_time;		// of the jump in the animation
 
 public:
 						CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name = "");
@@ -377,6 +410,7 @@ protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller);
 
 private:
+			bool		find_hurdle						();
 			Fvector		direction						() const;
 			void		set_destination					(const Fvector &position);
 			void		jump							();
@@ -566,7 +600,7 @@ public:
 			Fvector		throw_position					() const;
 			bool		destination						(Fvector &result) const;	// where he goes when he has given the pose up, false : he stays or nobody knows
 			bool		find_hurdle						(smart_cover::hurdle &result) const;	// his own cover, if he can leave the pose by a jump
-			void		get_up							();
+	virtual void		get_up							();
 
 protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller);
