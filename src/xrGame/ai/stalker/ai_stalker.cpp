@@ -171,6 +171,7 @@ void CAI_Stalker::reinit()
 	m_best_cover_value = flt_max;
 	m_best_loophole_cover = 0;
 	m_last_jump_time = 0;
+	m_last_roll_time = 0;
 	m_suppression = 0.f;
 	m_suppression_time = 0;
 	m_fright = eFrightDeath;
@@ -699,6 +700,15 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float novice_rank_clumsiness = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "clumsiness_novice_k", 1.f);
 	static float expirienced_rank_clumsiness = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "clumsiness_experienced_k", 1.f);
 
+	static float novice_rank_confusion = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "confusion_novice_k", 0.f);
+	static float expirienced_rank_confusion = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "confusion_experienced_k", 0.f);
+
+	static float novice_rank_grenade = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "grenade_novice_k", 1.f);
+	static float expirienced_rank_grenade = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "grenade_experienced_k", 1.f);
+
+	static float novice_rank_roll = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "roll_novice_k", 0.f);
+	static float expirienced_rank_roll = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "roll_experienced_k", 0.f);
+
 	// a master begins at 900, see the rating in game_relations.ltx; the original game took everybody over 100 for the best
 	float rank_k = float(Rank()) / 900.f;
 	clamp(rank_k, 0.f, 1.f);
@@ -723,6 +733,9 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankRecovery = _max(personal(novice_rank_recovery, expirienced_rank_recovery), 0.f);
 	m_fRankLastStand = personal(novice_rank_last_stand, expirienced_rank_last_stand);
 	m_fRankClumsiness = personal(novice_rank_clumsiness, expirienced_rank_clumsiness);
+	m_fRankConfusion = _max(personal(novice_rank_confusion, expirienced_rank_confusion), 0.f);
+	m_fRankGrenade = clampr(personal(novice_rank_grenade, expirienced_rank_grenade), 0.f, 1.f);
+	m_fRankRoll = clampr(personal(novice_rank_roll, expirienced_rank_roll), 0.f, 1.f);
 	m_fRankFright = _max(personal(novice_rank_fright, expirienced_rank_fright), 0.f);
 
 	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
@@ -999,6 +1012,13 @@ void CAI_Stalker::UpdateCL()
 	START_PROFILE("stalker/client_update/inherited")
 		inherited::UpdateCL();
 	STOP_PROFILE
+
+	// he has just landed and goes on at once, not when his turn to think comes
+	if (g_Alive() && !GetScriptControl() && (m_last_jump_time == Device.dwTimeGlobal) && animation().global_selector()) {
+		validate_ai_locations();
+		movement().set_build_path_at_once();
+		Think();
+	}
 
 		START_PROFILE("stalker/client_update/physics")
 		m_pPhysics_support->in_UpdateCL();

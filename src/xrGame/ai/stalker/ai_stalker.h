@@ -145,6 +145,9 @@ private:
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 	float							m_fRankLastStand;	// the probability that he fights on when he falls
 	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
+	float							m_fRankConfusion;	// so many seconds he is lost when a grenade falls near
+	float							m_fRankGrenade;		// how well he knows what to do then, from 0 to 1
+	float							m_fRankRoll;		// how often he throws himself behind a cover with a roll, 0 - he can not do it
 
 	// what his own shots have done to his aim
 private:
@@ -292,6 +295,7 @@ public:
 	virtual bool						useful(const CItemManager *manager, const CGameObject *object) const;
 	virtual	float						evaluate(const CItemManager *manager, const CGameObject *object) const;
 	virtual bool						useful(const CEnemyManager *manager, const CEntityAlive *object) const;
+	virtual bool						useful(const CDangerManager *manager, const CDangerObject &object) const;
 
 	// PDA && Dialogs
 	//	virtual void						ReceivePdaMessage					(u16 who, EPdaMsg msg, shared_str info_id);
@@ -556,6 +560,13 @@ public:
 	IC		float						grenade_alarm_distance() const;	// so far he hears a comrade who cries of it
 	void						notice_grenade(const CEntityAlive *initiator, const CGameObject *grenade) const;
 	void						react_on_grenades();
+	const CObject				*grenade() const;
+	Fvector						grenade_position() const;
+	float						grenade_time() const;
+	float						grenade_radius() const;
+	bool						believes_in_grenade() const;
+	bool						thinks_of_escape_cover() const;
+	bool						hears_grenade_alarm() const;
 	void						react_on_member_death();
 	bool						member_death_noticed(const CAI_Stalker *member) const;
 	u32							last_member_death_time() const;
@@ -797,14 +808,18 @@ private:
 	Fvector								m_best_loophole_enemy_position;
 	smart_cover::hurdle					m_hurdle;
 	u32									m_last_jump_time;
+	u32									m_last_roll_time;
 
 public:
 	const CCoverPoint			*find_best_cover(const Fvector &position_to_cover_from);
 	const CCoverPoint			*find_retreat_cover(const Fvector &position_to_retreat_from);
 	const CCoverPoint			*find_detour_cover(const Fvector &position_to_detour, const Fvector &direction);
+	const CCoverPoint			*find_escape_cover(const Fvector &position_to_escape_from);
+	CCoverPoint					find_escape_place(const Fvector &position_to_escape_from);
 
 private:
 	bool						thinks_of_covers() const;
+	bool						can_roll() const;
 	bool						can_use_smart_covers() const;
 	float						sniper_value(const Fvector &position, const Fvector &enemy_position) const;
 	bool						can_lie_down() const;
@@ -829,6 +844,7 @@ public:
 	xr_vector<const CAI_Stalker*>	comrades() const;
 	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const;
 	bool						find_hurdle();
+	bool						find_roll();
 	bool						find_cover_hurdle(const CStalkerCombatActionSmartCover &action);
 	float						jump_speed() const;
 	IC		const smart_cover::hurdle	&hurdle() const;
@@ -1064,6 +1080,9 @@ public:
 	IC		float						rank_suppression() const;
 	IC		float						rank_recovery() const;
 	IC		float						rank_last_stand() const;
+	IC		float						rank_confusion() const;
+	IC		float						rank_grenade() const;
+	IC		float						rank_roll() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 
