@@ -287,6 +287,7 @@ public:
 	virtual bool						useful(const CItemManager *manager, const CGameObject *object) const;
 	virtual	float						evaluate(const CItemManager *manager, const CGameObject *object) const;
 	virtual bool						useful(const CEnemyManager *manager, const CEntityAlive *object) const;
+	virtual bool						useful(const CDangerManager *manager, const CDangerObject &object) const;
 
 	// PDA && Dialogs
 	//	virtual void						ReceivePdaMessage					(u16 who, EPdaMsg msg, shared_str info_id);
@@ -549,6 +550,8 @@ public:
 	const CObject				*grenade() const;
 	Fvector						grenade_position() const;
 	float						grenade_time() const;
+	float						grenade_radius() const;
+	bool						believes_in_grenade() const;
 	bool						thinks_of_escape_cover() const;
 	bool						hears_grenade_alarm() const;
 	void						react_on_member_death();
@@ -799,7 +802,7 @@ public:
 	const CCoverPoint			*find_retreat_cover(const Fvector &position_to_retreat_from);
 	const CCoverPoint			*find_detour_cover(const Fvector &position_to_detour, const Fvector &direction);
 	const CCoverPoint			*find_escape_cover(const Fvector &position_to_escape_from);
-	CCoverPoint					find_escape_place(const Fvector &position_to_escape_from) const;
+	CCoverPoint					find_escape_place(const Fvector &position_to_escape_from);
 
 private:
 	bool						thinks_of_covers() const;

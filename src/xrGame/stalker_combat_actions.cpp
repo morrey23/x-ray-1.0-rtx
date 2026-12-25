@@ -1208,6 +1208,11 @@ void CStalkerActionHideFromGrenade::execute					()
 	if (!object().grenade())
 		return;
 
+	if (!object().believes_in_grenade()) {
+		forget_grenade					();
+		return;
+	}
+
 	if (Device.dwTimeGlobal < m_confusion_end_time) {
 		if (object().hears_grenade_alarm())
 			m_confusion_end_time		= Device.dwTimeGlobal;
@@ -1226,6 +1231,16 @@ void CStalkerActionHideFromGrenade::execute					()
 	}
 	if (moved) // PROBE
 		Msg("PROBE_ESCAPE %d rank %d runs %.2f s after he has seen it, knows %.2f, was lost for %.2f s, thinks that %.1f s are left, grenade at %.1f m, will lie at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, enemy %d",object().ID(),object().Rank(),float(Device.dwTimeGlobal - PROBE_escape_time(object().ID()))/1000.f,object().rank_grenade(),object().rank_confusion(),object().grenade_time(),object().grenade()->Position().distance_to(object().Position()),position.distance_to(object().Position()),cover != 0,cover ? cover->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint(),object().memory().enemy().selected() != 0); // PROBE
+
+	// nothing hides him, but it does not reach him here
+	bool const							far_enough = !cover && (object().Position().distance_to(position) > object().grenade_radius());
+	if (far_enough) {
+		if (object().memory().enemy().selected())
+			forget_grenade				();
+		else
+			hide						();
+		return;
+	}
 
 	if (cover || moved || object().movement().path_completed()) {
 		CCoverPoint const				place = cover ? *cover : object().find_escape_place(position);
@@ -1262,22 +1277,30 @@ void CStalkerActionHideFromGrenade::hesitate				()
 void CStalkerActionHideFromGrenade::hide					()
 {
 	static const float					head_angle = PI_DIV_6;
+	static const float					last_time = 1.f;		// he does not raise his head before it goes off, whoever comes
+
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	if (enemy && (object().grenade_time() > last_time) && (object().enemy_near() || object().memory().visual().visible_now(enemy) || object().enemies_see_me())) {
+		forget_grenade					();
+		return;
+	}
 
 	object().movement().set_mental_state		(eMentalStateDanger);
 	object().movement().set_movement_type		(eMovementTypeStand);
 	object().movement().set_body_state			(eBodyStateCrouch);
-
-	if (object().enemy_near()) {
-		object().sight().setup					(CSightAction(object().memory().enemy().selected(),true,true));
-		fire									();
-		return;
-	}
 
 	float								yaw, pitch;
 	Fvector().sub						(object().Position(),m_grenade_position).getHP(yaw,pitch);
 	object().sight().setup						(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,-head_angle),true));
 	object().sight().turning_in_place			(true);
 	object().CObjectHandler::set_goal			(eObjectActionIdle,object().best_weapon());
+}
+
+// he fights on as if it were not there, only the places near it are dangerous
+void CStalkerActionHideFromGrenade::forget_grenade			()
+{
+	Msg									("PROBE_ESCAPE %d rank %d forgets the grenade at %.1f m, believes in it %d, thinks that %.1f s are left",object().ID(),object().Rank(),object().grenade()->Position().distance_to(object().Position()),object().believes_in_grenade(),object().grenade_time()); // PROBE
+	object().memory().danger().ignore	(smart_cast<const CGameObject*>(object().grenade()));
 }
 
 //////////////////////////////////////////////////////////////////////////

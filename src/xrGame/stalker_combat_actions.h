@@ -234,6 +234,7 @@ public:
 private:
 			void		hesitate					();
 			void		hide						();
+			void		forget_grenade				();
 };
 
 //////////////////////////////////////////////////////////////////////////

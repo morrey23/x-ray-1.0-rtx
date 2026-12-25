@@ -600,16 +600,6 @@ const CCoverPoint *CAI_Stalker::find_detour_cover	(const Fvector &position_to_de
 	return								(result);
 }
 
-// does the way come nearer to the place than he is, so near that he would not go there
-static bool comes_near								(const Fvector &start, const Fvector &finish, const Fvector &place)
-{
-	static const float					near_distance = 3.f, min_gain = .5f;
-
-	Fvector const						way = Fvector().sub(finish,start);
-	float const							part = clampr(Fvector().sub(place,start).dotproduct(way)/_max(way.square_magnitude(),EPS_L),0.f,1.f);
-	return								(Fvector().mad(start,way,part).distance_to(place) < _min(start.distance_to(place) - min_gain,near_distance));
-}
-
 // The nearest place with something solid between him and the grenade, if he comes there before it goes off, 0 if there is none.
 // The blast goes through things as a bullet does
 const CCoverPoint *CAI_Stalker::find_escape_cover	(const Fvector &position_to_escape_from)
@@ -645,7 +635,7 @@ const CCoverPoint *CAI_Stalker::find_escape_cover	(const Fvector &position_to_es
 	xr_vector<CANDIDATE>				candidates;
 	for (const CCoverPoint *cover : covers) {
 		Fvector const					&position = cover->position();
-		if ((_abs(position.y - Position().y) > max_floor_difference) || comes_near(Position(),position,position_to_escape_from) || !movement().restrictions().accessible(position) || !restrictor(cover))
+		if ((_abs(position.y - Position().y) > max_floor_difference) || !movement().restrictions().accessible(position) || !restrictor(cover))
 			continue;
 
 		candidates.push_back			(CANDIDATE(
@@ -683,18 +673,18 @@ const CCoverPoint *CAI_Stalker::find_escape_cover	(const Fvector &position_to_es
 }
 
 // where nothing hides him : the farthest place that he can run to straight away, not side by side with a comrade
-CCoverPoint CAI_Stalker::find_escape_place			(const Fvector &position_to_escape_from) const
+CCoverPoint CAI_Stalker::find_escape_place			(const Fvector &position_to_escape_from)
 {
 	static const float					distances[] = { 15.f, 8.f, 4.f };
 
 	CCoverPoint const					center(Position(),ai_location().level_vertex_id());
-	xr_vector<const CAI_Stalker*> const	comrades = this->comrades();
+	CStalkerMovementRestrictor const	restrictor(this,true);
 	CCoverPoint							result = center;
 	float								best_value = Position().distance_to(position_to_escape_from);
 	for (float distance : distances)
 		for (const CCoverPoint &place : get_covers_around(center,distance)) {
-			float const					value = place.position().distance_to(position_to_escape_from) - comrades_value(place.position(),comrades);
-			if ((value <= best_value) || comes_near(Position(),place.position(),position_to_escape_from) || !movement().restrictions().accessible(place.position()))
+			float const					value = place.position().distance_to(position_to_escape_from) - restrictor.comrades_value(&place);
+			if ((value <= best_value) || restrictor.behind_enemy(&place) || !movement().restrictions().accessible(place.position()))
 				continue;
 
 			result						= place;
