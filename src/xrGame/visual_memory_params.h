@@ -22,6 +22,7 @@ struct CVisionParameters {
 	float						m_full_luminocity;
 	float						m_torch_luminocity;
 	float						m_dark_view_distance;
+	float						m_leaves_view_distance;
 	float						m_crouch_factor;
 	u32							m_still_visible_time;
 	u32							m_shot_visible_time;

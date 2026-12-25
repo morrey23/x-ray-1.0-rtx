@@ -68,6 +68,7 @@ protected:
 	float	get_visible_value(float distance, float object_distance, float time_delta, float object_velocity, float luminocity, float crouch_factor) const;
 	float	get_object_velocity(const CGameObject *game_object, const CNotYetVisibleObject &not_yet_visible_object) const;
 	float	get_crouch_factor(const CGameObject *game_object) const;
+	float	get_leaves_factor(const CGameObject *game_object) const;
 	u32		get_prev_time(const CGameObject *game_object) const;
 
 public:
