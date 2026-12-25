@@ -1193,7 +1193,7 @@ void CStalkerActionHideFromGrenade::execute					()
 	Fvector								position = object().memory().danger().selected()->position();
 	const CCoverPoint					*point = object().best_cover(position);
 	if (start_level_time() == Device.dwTimeGlobal) { const CMissile *missile = smart_cast<const CMissile*>(object().memory().danger().selected()->dependent_object()); // PROBE
-		Msg("PROBE_ESCAPE %d starts, time left %.1f s, grenade at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, in a fight",object().ID(),missile ? float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f : -1.f,position.distance_to(object().Position()),point != 0,point ? point->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint()); } // PROBE
+		Msg("PROBE_ESCAPE %d starts, time left %.1f s, grenade noticed at %.1f m, now at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, in a fight",object().ID(),missile ? float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f : -1.f,position.distance_to(object().Position()),missile ? missile->Position().distance_to(object().Position()) : -1.f,point != 0,point ? point->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint()); } // PROBE
 	if (point) {
 		object().movement().set_level_dest_vertex	(point->level_vertex_id());
 		object().movement().set_desired_position	(&point->position());

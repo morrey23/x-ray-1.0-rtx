@@ -826,8 +826,8 @@ bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direc
 		return			false;
 
 	// he keeps his speed if he can
-	float const			own_factor	= _min(result.m_speed*s_flight_time/(result.m_animation_speed*s_flight), s_max_fast_flight_factor);
-	for (float flight_factor = own_factor; flight_factor > 1.f; flight_factor -= s_flight_step)
+	float const			fast_factor	= _min(result.m_speed*s_flight_time/(result.m_animation_speed*s_flight), s_max_fast_flight_factor);
+	for (float flight_factor = fast_factor; flight_factor > 1.f; flight_factor -= s_flight_step)
 		if (fits(flight_factor))
 			return		true;
 	for (float flight_factor = 1.f; flight_factor < s_max_flight_factor + EPS_L; flight_factor += s_flight_step)

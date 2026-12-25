@@ -48,7 +48,7 @@ void CStalkerActionDangerGrenadeTakeCover::initialize						()
 	object().movement().set_movement_type		(eMovementTypeRun);
 
 	const CDangerObject *danger = object().memory().danger().selected(); const CMissile *missile = danger ? smart_cast<const CMissile*>(danger->dependent_object()) : 0; const CCoverPoint *cover = object().agent_manager().member().member(&object()).cover(); // PROBE
-	Msg							("PROBE_ESCAPE %d starts, time left %.1f s, grenade at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, calm",object().ID(),missile ? float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f : -1.f,danger ? danger->position().distance_to(object().Position()) : -1.f,cover != 0,cover ? cover->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint()); // PROBE
+	Msg							("PROBE_ESCAPE %d starts, time left %.1f s, grenade noticed at %.1f m, now at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, calm",object().ID(),missile ? float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f : -1.f,danger ? danger->position().distance_to(object().Position()) : -1.f,missile ? missile->Position().distance_to(object().Position()) : -1.f,cover != 0,cover ? cover->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint()); // PROBE
 }
 
 void CStalkerActionDangerGrenadeTakeCover::execute							()
