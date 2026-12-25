@@ -54,6 +54,7 @@ namespace StalkerDecisionSpace {
 		eWorldPropertyStartedToJumpOver,
 		eWorldPropertyStartedToAttackMelee,
 		eWorldPropertyStartedToKneel,
+		eWorldPropertyStartedToLieDown,
 
 		eWorldPropertyDangerUnknown,
 		eWorldPropertyDangerInDirection,

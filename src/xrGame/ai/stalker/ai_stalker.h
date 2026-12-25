@@ -308,13 +308,18 @@ public:
 	bool						panic();
 	bool						retreating() const;
 	bool						enemies_see_me() const;
+	bool						sees_me(const CEntityAlive &enemy) const;
 	bool						enemy_near() const;
 	bool						hit_lately() const;
 	bool						under_fire() const;
 	bool						sniper() const;
+	bool						machine_gunner() const;
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
 	bool						should_change_place() const;
+	bool						experienced_sniper() const;
+	bool						undiscovered() const;
+	void						update_discovery();
 	IC		u32							shot_count() const;
 	float						suppression() const;
 	bool						suppressed() const;
@@ -340,6 +345,8 @@ private:
 	bool				m_can_kill_member;
 	u32					m_can_kill_member_time;		// since when a friend is in the way
 	u32					m_shot_count;				// from the place that he has now
+	float				m_discovery;				// how sure the actor is that the sniper is there, from 0 to 1
+	u32					m_discovery_time;			// when he was sure last, 0 : never
 	bool				m_can_kill_enemy;
 	float				m_pick_distance;
 	u32					m_pick_frame_id;
@@ -737,6 +744,8 @@ private:
 	bool						thinks_of_covers() const;
 	bool						can_use_smart_covers() const;
 	float						sniper_value(const Fvector &position, const Fvector &enemy_position) const;
+	bool						can_lie_down() const;
+	smart_cover::loophole		find_loophole(const Fvector &position, const Fvector &position_to_cover_from) const;
 	const CCoverPoint			*find_best_smart_cover(const Fvector &position_to_cover_from);
 	bool						can_use_monster_covers(const Fvector &position_to_cover_from) const;
 	const CCoverPoint			*find_best_monster_cover(const Fvector &position_to_cover_from);

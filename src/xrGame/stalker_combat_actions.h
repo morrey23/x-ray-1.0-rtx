@@ -431,6 +431,8 @@ private:
 		eStateFire,
 		eStateFire2Idle,
 		eStateDetour,			// leaves the cover to go round the enemy while the others fire
+		eStateLieDown,			// after he has entered, if the pose needs no wall
+		eStateGetUp,			// before he leaves it
 	};
 
 private:
@@ -446,6 +448,7 @@ public:
 	virtual void		execute							();
 	virtual void		finalize						();
 			bool		looked_out						() const;
+			void		get_up							();
 
 protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller);

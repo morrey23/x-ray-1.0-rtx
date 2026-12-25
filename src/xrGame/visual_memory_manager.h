@@ -71,13 +71,13 @@ protected:
 	float	object_luminocity(const CGameObject *game_object) const;
 	float	get_leaves_factor(const CGameObject *game_object) const;
 	float	get_smoke_factor(const CGameObject *game_object) const;
-	float	get_visibility_factor(const CGameObject *game_object, float &distance) const;
 	u32		get_prev_time(const CGameObject *game_object) const;
 
 public:
 	u32		visible_object_time_last_seen(const CObject *object) const;
 	// how well one can make out what is there, 1 is best : the light on him and the smoke before him
 	float	object_visibility(const CGameObject *game_object) const;
+	float	get_visibility_factor(const CGameObject *game_object, float &distance) const;
 
 protected:
 	void	add_not_yet_visible_object(const CNotYetVisibleObject &not_yet_visible_object);
