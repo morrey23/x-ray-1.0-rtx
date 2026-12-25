@@ -176,6 +176,7 @@ void CAI_Stalker::reinit()
 	m_wound_stage_time = 0;
 	m_wound_stagger_time = 0;
 	m_wound_recovery_enabled = false;
+	m_medkit_time = 0;
 	set_crawl_motion(eCrawlMotionNone);
 	m_crawl_distance = 0.f;
 	m_crawl_time = 0;

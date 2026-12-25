@@ -51,6 +51,7 @@
 #include "../../phworld.h"
 #include "../../stalker_animation_names.h"
 #include "../../agent_corpse_manager.h"
+#include "../../clsid_game.h"
 #include "../../CharacterPhysicsSupport.h"
 #include "../../stalker_planner.h"
 #include "../../stalker_decision_space.h"
@@ -1541,6 +1542,12 @@ void CAI_Stalker::take_grenade(CGrenade &grenade)
 	if (item)
 		inventory().Ruck(item);
 	inventory().Slot(&grenade, true);
+}
+
+// of any kind
+CInventoryItem *CAI_Stalker::medkit() const
+{
+	return					(inventory().Get(CLSID_IITEM_MEDKIT, true));
 }
 
 void CAI_Stalker::on_throw_completed()

@@ -386,6 +386,7 @@ public:
 	CGrenade					*splinter_grenade() const;
 	CGrenade					*smoke_grenade() const;
 	void						take_grenade(CGrenade &grenade);
+	CInventoryItem				*medkit() const;
 
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;
@@ -798,11 +799,13 @@ private:
 	u32									m_wound_stagger_interval;
 	u32									m_wound_recovery_time;
 	float								m_wound_recovery_bleeding;
+	float								m_wound_help_health;
 
 	StalkerSpace::EWoundStage			m_wound_stage;
 	u32									m_wound_stage_time;			// since when
 	u32									m_wound_stagger_time;
 	bool								m_wound_recovery_enabled;
+	u32									m_medkit_time;				// when a comrade has left him one
 
 	// the one who lies crawls away from his enemies
 private:
@@ -852,6 +855,8 @@ public:
 	IC		void						wound_recovery_enabled(bool value);
 	IC		bool						wound_recovery_enabled() const;
 	bool						needs_help() const;
+	void						on_medkit_given();
+	void						recover();
 	IC		bool						crawls() const;
 
 	// throwing grenades

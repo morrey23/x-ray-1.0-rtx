@@ -43,6 +43,7 @@ void CAI_Stalker::load_wound_stages(LPCSTR section)
 	m_wound_stagger_interval = READ_IF_EXISTS(pSettings, r_u32, section, "wound_stagger_interval", 0);
 	m_wound_recovery_time = READ_IF_EXISTS(pSettings, r_u32, section, "wound_recovery_time", 0);
 	m_wound_recovery_bleeding = READ_IF_EXISTS(pSettings, r_float, section, "wound_recovery_bleeding", 0.f);
+	m_wound_help_health = READ_IF_EXISTS(pSettings, r_float, section, "wound_help_health", .25f);
 	m_wound_crawl_speed = READ_IF_EXISTS(pSettings, r_float, section, "wound_crawl_speed", .35f);
 	m_wound_crawl_distance = READ_IF_EXISTS(pSettings, r_float, section, "wound_crawl_distance", 0.f);
 }
@@ -118,7 +119,10 @@ void CAI_Stalker::update_wound_recovery(float time_delta)
 	if (Device.dwTimeGlobal < _max(m_wound_stage_time, memory().hit().last_hit_time()) + m_wound_recovery_time)
 		return;
 
-	conditions().ChangeHealth(rank_recovery()*time_delta);
+	if (m_medkit_time > m_wound_stage_time)
+		recover();
+	else
+		conditions().ChangeHealth(rank_recovery()*time_delta);
 }
 
 // A comrade can get him up. The one whom a scheme of a script or the story needs as he is, and the one with whom the actor talks, are not touched
@@ -127,7 +131,21 @@ bool CAI_Stalker::needs_help() const
 	if ((wound_stage() != eWoundStageDown) || !g_Alive() || !wound_recovery_enabled() || (story_id() != INVALID_STORY_ID) || const_cast<CAI_Stalker*>(this)->IsTalking())
 		return				(false);
 
-	return					(GetfHealth() < m_wound_heavy_health);
+	return					((GetfHealth() < m_wound_heavy_health) && (m_medkit_time <= m_wound_stage_time));
+}
+
+// he stops the blood at once and gets up when he is let alone
+void CAI_Stalker::on_medkit_given()
+{
+	m_medkit_time			= Device.dwTimeGlobal;
+	conditions().ChangeBleeding(1.f);
+}
+
+// his wounds are bound up. The scheme of the wounded lets him get up, but he hardly stands
+void CAI_Stalker::recover()
+{
+	conditions().ChangeBleeding(1.f);
+	conditions().ChangeHealth(_max(m_wound_help_health - GetfHealth(), 0.f));
 }
 
 // in a fight and on his way through the Zone, a scheme of a script that leads him sets his walk itself
