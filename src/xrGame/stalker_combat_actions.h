@@ -295,6 +295,7 @@ private:
 		eStateIdle2Fire,
 		eStateFire,
 		eStateFire2Idle,
+		eStateDetour,			// leaves the cover to go round the enemy while the others fire
 	};
 
 private:

@@ -1280,6 +1280,7 @@ static const u32	s_wait_enemy_in_smart_cover_time	= 30000;
 static const float	s_hide_after_hit_time				= 8000.f;	// of a man of the middle rank
 static const u32	s_enter_time						= 2500;
 static const float	s_enter_speed						= 1.5f;
+static const float	s_detour_probability				= .35f;		// of the most experienced, every time when he could lean out
 
 CStalkerCombatActionSmartCover::CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited							(object,action_name),
@@ -1339,14 +1340,18 @@ void CStalkerCombatActionSmartCover::execute		()
 	setup_sight							();
 
 	CWeapon								*weapon = smart_cast<CWeapon*>(object().best_weapon());
-	if ((m_state == eStateFire) && object().can_kill_enemy())
+	// he fires where the enemy has hidden too, it keeps him there
+	if ((m_state == eStateFire) && (object().can_kill_enemy() || fire_make_sense())) {
+		if (object().agent_manager().member().cover_detouring())
+			object().sound().play		(eStalkerSoundNeedBackup,3000,3000,10000,10000);
 		fire							();
+	}
 	else if ((m_state == eStateIdle) && weapon && (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize()/3))
 		aim_ready_force_full			();
 	else
 		aim_ready						();
 
-	if (m_state != eStateIdle)
+	if ((m_state != eStateIdle) && (m_state != eStateDetour))
 		return;
 
 	// while he hides he may find that there is a better place now
@@ -1356,10 +1361,10 @@ void CStalkerCombatActionSmartCover::execute		()
 	u32									last_time_seen = object().memory().visual().visible_object_time_last_seen(enemy);
 	if (last_time_seen == u32(-1))
 		last_time_seen					= start_level_time();
-	if (Device.dwTimeGlobal < last_time_seen + s_wait_enemy_in_smart_cover_time)
+	if ((m_state != eStateDetour) && (Device.dwTimeGlobal < last_time_seen + s_wait_enemy_in_smart_cover_time))
 		return;
 
-	// nobody comes, it is time to go and look for him
+	// he goes round the enemy, or nobody comes and it is time to go and look for him
 	m_storage->set_property				(eWorldPropertyLookedOut,		true);
 	m_storage->set_property				(eWorldPropertyPositionHolded,	true);
 	m_storage->set_property				(eWorldPropertyInCover,			false);
@@ -1524,7 +1529,9 @@ void CStalkerCombatActionSmartCover::update_state	()
 		return;
 	}
 
-	if ((m_state != eStateIdle) || !enemy || !time_is_out)
+	// nobody hides for long while a comrade goes round the enemy
+	CAgentMemberManager					&member = object().agent_manager().member();
+	if ((m_state != eStateIdle) || !enemy || (!time_is_out && !member.cover_detouring()))
 		return;
 
 	if (!weapon || (weapon->GetState() == CWeapon::eReload) || (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize()/3))
@@ -1532,6 +1539,12 @@ void CStalkerCombatActionSmartCover::update_state	()
 
 	if (last_hit_time && (Device.dwTimeGlobal < last_hit_time + iFloor(object().rank_delay()*s_hide_after_hit_time)))
 		return;
+
+	if ((member.combat_members().size() > 1) && member.can_detour() && object().ready_to_detour() && !object().memory().visual().visible_now(enemy))
+		if (::Random.randF() < s_detour_probability*object().rank_cover()) {
+			set_state					(eStateDetour);
+			return;
+		}
 
 	set_state							(::Random.randI(4) ? eStateIdle2Fire : eStateLookout);
 }
