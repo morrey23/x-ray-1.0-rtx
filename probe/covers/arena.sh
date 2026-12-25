@@ -3,3 +3,4 @@
 # The next fight in the same window : bash arena.sh again [count] [rank] [rank2]
 cd "$(dirname "$0")"; export MCP_PORT=3739; M="node ../../../game/mcp.js"; D=$(pwd -W); [ "$1" = again ] && shift || { bash cover.sh arena | head -1; }
 for c in "g_god on" "hud_weapon off" "run_string dofile([[$D/fight.lua]]) dofile([[$D/arena.lua]])" "run_string arena.watch()" "run_string arena.start(${1:-3}, ${2:-900}, ${3:-900})"; do $M console "$c" >/dev/null; sleep 0.4; done; echo "the fight goes on"
+(while sleep 5; do $M console "run_string arena.help()" >/dev/null 2>&1 || break; done) >/dev/null 2>&1 &

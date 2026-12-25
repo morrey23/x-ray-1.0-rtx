@@ -9,15 +9,33 @@ local function place(x, z)
 end
 -- the actor stands on the top of a container in the middle
 function arena.watch() db.actor:set_actor_position(vector():set(152, -17.2, 112)) db.actor:set_actor_direction(math.atan2(-2, -10)) end
+local function join(team, section, x, dx, z, dz, count, rank, gun)
+	for i = 1, count do
+		local p, lv = place(x + dx * ((i - 1) % 4), z + dz * math.floor((i - 1) / 4))
+		if p then
+			fight.start(p.x, p.y, p.z, lv, 1, gun, section, rank)
+			local id = fight.ids[#fight.ids]
+			local n = level.object_by_id(id)
+			if n then n:set_relation(game_object.friend, db.actor) end
+			table.insert(team, id)
+		end
+	end
+end
+local function alive(team)
+	local c = 0
+	for _, id in ipairs(team) do local n = level.object_by_id(id) if n and n:alive() then c = c + 1 end end
+	return c
+end
+-- everybody has a place of his own, people can die, a team that is beaten gets help : call arena.help() from time to time
 function arena.start(count, rank, rank2, gun, gun2)
 	fight.stop()
-	-- everybody has a place of his own, a few metres from the others
-	for i = 1, count do
-		local p, lv = place(142 + 4 * ((i - 1) % 4), 90 + 4 * math.floor((i - 1) / 4))
-		if p then fight.start(p.x, p.y, p.z, lv, 1, gun, "esc_soldier_respawn_1", rank) end
-		local q, lw = place(163 - 4 * ((i - 1) % 4), 122 - 4 * math.floor((i - 1) / 4))
-		if q then fight.start(q.x, q.y, q.z, lw, 1, gun2, "esc_stalker_respawn_1", rank2) end
-	end
-	for _, id in ipairs(fight.ids) do local n = level.object_by_id(id) if n then n:invulnerable(true) n:set_relation(game_object.friend, db.actor) end end
+	arena.count, arena.rank, arena.rank2, arena.gun, arena.gun2, arena.soldiers, arena.stalkers = count, rank, rank2, gun, gun2, {}, {}
+	arena.help()
+end
+function arena.help()
+	local a, b = alive(arena.soldiers), alive(arena.stalkers)
+	if a == 0 then arena.soldiers = {} join(arena.soldiers, "esc_soldier_respawn_1", 142, 4, 90, 4, arena.count, arena.rank, arena.gun) end
+	if b == 0 then arena.stalkers = {} join(arena.stalkers, "esc_stalker_respawn_1", 163, -4, 122, -4, arena.count, arena.rank2, arena.gun2) end
+	if a == 0 or b == 0 then log(string.format("ARENA soldiers %d stalkers %d, help has come", a, b)) end
 end
 log("ARENA loaded")
