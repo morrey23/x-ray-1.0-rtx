@@ -22,6 +22,7 @@
 #include "../../visual_memory_manager.h"
 #include "../../hit_memory_manager.h"
 #include "../../enemy_manager.h"
+#include "../../danger_manager.h"
 #include "../../weapon.h"
 #include "../../ai_debug.h"
 #include "../../agent_member_manager.h"
@@ -225,6 +226,13 @@ static xr_vector<Fvector> get_enemy_positions		(const CAI_Stalker &stalker)
 	return								(result);
 }
 
+// that he knows of and that has not gone off yet
+static const CObject *get_grenade					(const CAI_Stalker &stalker)
+{
+	const CDangerObject					*danger = stalker.memory().danger().selected();
+	return								(danger ? danger->dependent_object() : 0);
+}
+
 // a beast, as far as he knows
 struct known_monster {
 	Fvector								m_position;
@@ -397,11 +405,11 @@ bool CAI_Stalker::retreating						() const
 	if (!planner->initialized())
 		return							(false);
 
-	// a jump on the way does not calm him down
+	// a jump on the way does not calm him down, but the one who jumps away from a grenade is not frightened
 	u32 const							action_id = planner->current_action_id();
 	return								(
 		(action_id == StalkerDecisionSpace::eWorldOperatorRetreatFromEnemy) ||
-		((action_id == StalkerDecisionSpace::eWorldOperatorJumpOver) && (movement().target_mental_state() == eMentalStatePanic))
+		((action_id == StalkerDecisionSpace::eWorldOperatorJumpOver) && (movement().target_mental_state() == eMentalStatePanic) && !get_grenade(*this))
 	);
 }
 
@@ -1035,6 +1043,7 @@ bool CAI_Stalker::find_hurdle						()
 	static const float					max_way = 12.f, way_step = 1.5f;	// he looks so far along his path
 	static const float					movable_way = 4.5f;		// things that can be moved lie on the path itself
 	static const float					min_gain = .5f;			// metres of the way
+	static const float					same_distance = 2.f;	// between two hurdles
 
 	if (critically_wounded() || limps() || (movement().target_movement_type() != eMovementTypeRun) || (movement().target_body_state() != eBodyStateStand))
 		return							(false);
@@ -1042,10 +1051,13 @@ bool CAI_Stalker::find_hurdle						()
 	if (!movement().actual() || movement().path_completed() || movement().path().empty())
 		return							(false);
 
-	// a novice does not think of it, but fear makes everybody jump
-	if ((Device.dwTimeGlobal < m_last_jump_time + jump_interval) || (!retreating() && !thinks_of_covers()))
+	// a novice does not think of it, but fear makes everybody jump, and the one who runs for his life jumps over everything
+	bool const							flees = movement().target_mental_state() == eMentalStatePanic;
+	bool const							jumped_lately = Device.dwTimeGlobal < m_last_jump_time + jump_interval;
+	if (!flees && (jumped_lately || (!retreating() && !thinks_of_covers())))
 		return							(false);
 
+	const CObject						*grenade = get_grenade(*this);
 	CLevelGraph const					&graph = ai().level_graph();
 	auto								straight = [&](u32 vertex_id, const Fvector &start, const Fvector &finish) {
 		return							(graph.valid_vertex_id(graph.check_position_in_direction(vertex_id,start,finish)));
@@ -1059,7 +1071,14 @@ bool CAI_Stalker::find_hurdle						()
 			return;
 
 		smart_cover::hurdle				hurdle;
-		if (!smart_cover::find_hurdle(Position(),point,this,hurdle) || (!around && !hurdle.m_movable))
+		if (!smart_cover::find_hurdle(Position(),point,jump_speed(),this,hurdle) || (!around && !hurdle.m_movable))
+			return;
+
+		// nobody jumps back at once, or tries again where he has given it up
+		if (jumped_lately && (Fvector().lerp(hurdle.m_start,hurdle.m_finish,.5f).distance_to(Fvector().lerp(m_hurdle.m_start,m_hurdle.m_finish,.5f)) < same_distance))
+			return;
+
+		if (grenade && (hurdle.m_finish.distance_to(grenade->Position()) < Position().distance_to(grenade->Position())))
 			return;
 
 		float const						jump_way = Position().distance_to(hurdle.m_start) + hurdle.m_start.distance_to(hurdle.m_finish) + hurdle.m_finish.distance_to(point);
@@ -1098,6 +1117,12 @@ bool CAI_Stalker::find_hurdle						()
 			try_point					(position,way);
 	}
 	return								(result);
+}
+
+// everybody slows down before a jump to the speed of the animation, but not the one who runs for his life
+float CAI_Stalker::jump_speed						() const
+{
+	return								(movement().target_mental_state() == eMentalStatePanic ? movement().speed() : 0.f);
 }
 
 void CAI_Stalker::on_jump_completed					()

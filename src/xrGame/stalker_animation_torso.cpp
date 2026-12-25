@@ -57,6 +57,15 @@ MotionID CStalkerAnimationManager::aim_animation(const u32 &slot, const xr_vecto
 #endif // DEBUG
 }
 
+// he carries it before his chest in a sprint
+MotionID CStalkerAnimationManager::run_animation(const u32 &slot, const xr_vector<CAniVector> &animation) const
+{
+	if ((eMentalStatePanic == object().movement().mental_state()) && !animation[15].A.empty())
+		return						(animation[15].A[0]);
+
+	return							(aim_animation(slot, animation, 3));
+}
+
 void CStalkerAnimationManager::torso_play_callback(CBlend *blend)
 {
 	CAI_Stalker						*object = (CAI_Stalker*)blend->CallbackParam;
@@ -98,7 +107,7 @@ MotionID CStalkerAnimationManager::no_object_animation(const EBodyState &body_st
 		return						(aim_animation(0, animation, 2));
 
 	VERIFY(eMovementTypeRun == movement.movement_type());
-	return							(aim_animation(0, animation, 3));
+	return							(run_animation(0, animation));
 }
 
 MotionID CStalkerAnimationManager::unknown_object_animation(u32 slot, const EBodyState &body_state) const
@@ -137,7 +146,7 @@ MotionID CStalkerAnimationManager::unknown_object_animation(u32 slot, const EBod
 			return				(animation[13 + m_looking_back - 1].A[0]);
 
 		VERIFY(eMovementTypeRun == movement.movement_type());
-		return					(aim_animation(slot, animation, 3));
+		return					(run_animation(slot, animation));
 	}
 
 	case ObjectHandlerSpace::eWorldOperatorStrapping:
@@ -170,11 +179,7 @@ MotionID CStalkerAnimationManager::unknown_object_animation(u32 slot, const EBod
 		return						(aim_animation(slot, animation, 2));
 
 	VERIFY(eMovementTypeRun == movement.movement_type());
-
-	if (eBodyStateStand == movement.body_state())
-		return						(aim_animation(slot, animation, 3));
-
-	return							(aim_animation(slot, animation, 3));
+	return							(run_animation(slot, animation));
 }
 
 MotionID CStalkerAnimationManager::weapon_animation(u32 slot, const EBodyState &body_state)
@@ -338,7 +343,7 @@ MotionID CStalkerAnimationManager::missile_animation(u32 slot, const EBodyState 
 			Msg("! visual %s", object().cNameVisual().c_str());
 		}
 #endif // #ifdef DEBUG
-		return					(animation[6].A[3]);
+		return					(run_animation(slot, animation));
 	}
 	}
 }
@@ -347,17 +352,11 @@ MotionID CStalkerAnimationManager::assign_torso_animation()
 {
 	EBodyState						body_state = this->body_state();
 
-	if (!object().inventory().ActiveItem())
+	if (free_hands())
 		return						(no_object_animation(body_state));
 
-	fill_object_info();
-
-	if (m_weapon) {
-		if (!strapped())
-			return					(weapon_animation(object_slot(), body_state));
-
-		return						(no_object_animation(body_state));
-	}
+	if (m_weapon)
+		return						(weapon_animation(object_slot(), body_state));
 
 	if (m_missile)
 		return						(missile_animation(object_slot(), body_state));

@@ -141,6 +141,12 @@ private:
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
+	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
+
+	// what his own shots have done to his aim
+private:
+	float							m_recoil;			// in rounds, when he fired the last of them
+	u32								m_recoil_time;
 
 	// the bullets that have passed near him
 private:
@@ -347,7 +353,11 @@ public:
 	void						update_best_item_info();
 	void						update_best_item_info_impl();
 	float						evaluate(const CInventoryItem *item) const;
+	float						clumsiness(const CWeapon &weapon) const;
+	float						recoil() const;
+	float						weapon_dispersion_factor(const CWeapon &weapon, float recoil) const;
 	virtual float						GetWeaponAccuracy() const;
+	virtual float						weapon_delay(const CWeapon &weapon) const;
 	virtual bool						unlimited_ammo();
 	virtual	void						spawn_supplies();
 	IC		CAgentManager				&agent_manager() const;
@@ -800,6 +810,7 @@ public:
 	xr_vector<const CAI_Stalker*>	comrades() const;
 	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const;
 	bool						find_hurdle();
+	float						jump_speed() const;
 	IC		const smart_cover::hurdle	&hurdle() const;
 	void						on_jump_completed();
 	IC		CCoverPoint const* const&	current_best_cover() const;
