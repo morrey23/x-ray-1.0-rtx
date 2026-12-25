@@ -262,14 +262,11 @@ void CStalkerActionRetreatFromEnemy::execute		()
 	}
 
 	if (!object().movement().path_completed()) {
-		// a rifle is put on the back first, the animation needs both hands
-		CWeapon							*weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
-		bool const						free_hands = !weapon || weapon->strapped_mode() || !weapon->can_be_strapped();
 		object().movement().set_body_state			(eBodyStateStand);
 		object().movement().set_movement_type		(eMovementTypeRun);
-		object().movement().set_mental_state		(free_hands && !in_order() ? eMentalStatePanic : eMentalStateDanger);
+		object().movement().set_mental_state		(eMentalStateDanger);
 		if (!in_order())
-			object().CObjectHandler::set_goal		(eObjectActionStrapped,object().best_weapon());
+			sprint									();
 		else if (fire_make_sense())
 			fire									();
 		else
@@ -1148,10 +1145,6 @@ void CStalkerActionHideFromGrenade::initialize				()
 
 void CStalkerActionHideFromGrenade::execute					()
 {
-#ifdef TEST_MENTAL_STATE
-	VERIFY					((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
-#endif // TEST_MENTAL_STATE
-
 	inherited::execute		();
 
 	if (!object().memory().danger().selected())
@@ -1159,15 +1152,20 @@ void CStalkerActionHideFromGrenade::execute					()
 
 	Fvector								position = object().memory().danger().selected()->position();
 	const CCoverPoint					*point = object().best_cover(position);
+	if (start_level_time() == Device.dwTimeGlobal) { const CMissile *missile = smart_cast<const CMissile*>(object().memory().danger().selected()->dependent_object()); // PROBE
+		Msg("PROBE_ESCAPE %d starts, time left %.1f s, grenade at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, in a fight",object().ID(),missile ? float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f : -1.f,position.distance_to(object().Position()),point != 0,point ? point->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint()); } // PROBE
 	if (point) {
 		object().movement().set_level_dest_vertex	(point->level_vertex_id());
 		object().movement().set_desired_position	(&point->position());
-		object().movement().set_movement_type		(eMovementTypeRun);
+		if (!object().movement().path_completed()) {
+			sprint						();
+			return;
+		}
 	}
-	else {
-		object().movement().set_movement_type		(eMovementTypeStand);
-		object().movement().set_body_state			(eBodyStateCrouch);
-	}
+
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().movement().set_body_state			(eBodyStateCrouch);
 
 	if (!object().memory().enemy().selected())
 		object().sight().setup			(CSightAction(SightManager::eSightTypePathDirection,true,true));
@@ -1190,9 +1188,6 @@ void CStalkerActionHideFromGrenade::execute					()
 			}
 		}
 	}
-	
-	if (object().movement().path_completed())
-		object().movement().set_body_state			(eBodyStateCrouch);
 }
 
 void CStalkerActionHideFromGrenade::finalize				()
@@ -1396,6 +1391,7 @@ void CStalkerActionCriticalHit::initialize					()
 	
 	object().brain().affect_cover			(false);
 	object().movement().set_movement_type	(eMovementTypeStand);
+	object().movement().set_mental_state	(eMentalStateDanger);
 
 	if (object().memory().enemy().selected()) {
 		u32									min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
@@ -1603,7 +1599,7 @@ void CStalkerCombatActionJumpOver::execute		()
 {
 	inherited::execute					();
 
-	// he does not fire, and the weapon of the one who flees stays on his back
+	// he does not fire, and the one who flees does not aim
 	if (object().memory().enemy().selected() && (object().movement().target_mental_state() != eMentalStatePanic))
 		aim_ready						();
 
