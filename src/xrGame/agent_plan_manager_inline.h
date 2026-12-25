@@ -1,0 +1,26 @@
+////////////////////////////////////////////////////////////////////////////
+//	Module 		: agent_plan_manager_inline.h
+//	Created 	: 25.12.2026
+//  Modified 	: 25.12.2026
+//	Description : Agent plan manager inline functions
+////////////////////////////////////////////////////////////////////////////
+
+#pragma once
+
+IC	CAgentPlanManager::CAgentPlanManager		(CAgentManager *object)
+{
+	VERIFY				(object);
+	m_object			= object;
+	clear				();
+}
+
+IC	CAgentManager &CAgentPlanManager::object	() const
+{
+	VERIFY				(m_object);
+	return				(*m_object);
+}
+
+IC	CAgentPlanManager::EPlan CAgentPlanManager::plan	() const
+{
+	return				(m_plan);
+}

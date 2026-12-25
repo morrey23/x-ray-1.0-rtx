@@ -660,6 +660,7 @@ private:
 public:
 	const CCoverPoint			*find_best_cover(const Fvector &position_to_cover_from);
 	const CCoverPoint			*find_retreat_cover(const Fvector &position_to_retreat_from);
+	const CCoverPoint			*find_detour_cover(const Fvector &position_to_detour, const Fvector &direction);
 
 private:
 	bool						thinks_of_covers() const;

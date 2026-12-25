@@ -29,6 +29,7 @@
 #include "stalker_planner.h"
 #include "agent_member_manager.h"
 #include "agent_location_manager.h"
+#include "agent_plan_manager.h"
 #include "danger_cover_location.h"
 #include "ai/stalker/ai_stalker_space.h"
 #include "weapon.h"
@@ -727,21 +728,15 @@ void CStalkerActionHoldPosition::execute		()
 		// it may come from any side, a bloodsucker does not show itself
 		look_around				(mem_object.m_object_params.m_position);
 
-	if (completed()) {
-		if	(
-				object().agent_manager().member().can_detour() ||
-				!object().agent_manager().member().cover_detouring() ||
-				!fire_make_sense()
-			) {
-			m_storage->set_property			(eWorldPropertyPositionHolded,true);
-			m_storage->set_property			(eWorldPropertyInCover,false);
-			// nobody goes round a beast
-			if (!human_being)
-				m_storage->set_property		(eWorldPropertyEnemyDetoured,true);
-		}
+	if (completed() && object().agent_manager().plan().can_detour(&object())) {
+		m_storage->set_property			(eWorldPropertyPositionHolded,true);
+		m_storage->set_property			(eWorldPropertyInCover,false);
+		// nobody goes round a beast
+		if (!human_being)
+			m_storage->set_property		(eWorldPropertyEnemyDetoured,true);
 	}
 
-	if (object().agent_manager().member().cover_detouring() && fire_make_sense()) {
+	if (object().agent_manager().plan().need_covering_fire() && fire_make_sense()) {
 //		object().sound().play		(eStalkerSoundDetour,3000,3000,10000,10000);
 		if (object().agent_manager().member().can_cry_noninfo_phrase())
 			object().sound().play	(eStalkerSoundNeedBackup,0,0,10000,10000);
@@ -802,7 +797,8 @@ void CStalkerActionDetourEnemy::initialize		()
 	object().agent_manager().member().member(m_object).cover(0);
 
 //#ifndef SILENT_COMBAT
-	if ((m_movement_type == eMovementTypeRun) && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
+	bool const									planned = object().agent_manager().plan().plan() == CAgentPlanManager::ePlanPincer;
+	if ((planned || (m_movement_type == eMovementTypeRun)) && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
 		if (object().agent_manager().member().can_cry_info_phrase())
 //			object().sound().play		(eStalkerSoundNeedBackup);
 			object().sound().play		(eStalkerSoundDetour);
@@ -830,24 +826,30 @@ void CStalkerActionDetourEnemy::execute			()
 	if (!mem_object.m_object)
 		return;
 
+	// he has been hit on the way, an ordinary fight begins anew
+	if (object().memory().hit().last_hit_time() > start_level_time()) {
+		m_storage->set_property				(eWorldPropertyLookedOut,false);
+		m_storage->set_property				(eWorldPropertyPositionHolded,false);
+		return;
+	}
+
+	CAgentPlanManager const					&plan = object().agent_manager().plan();
 	if (object().movement().path_completed()) {
-		Fvector								position = mem_object.m_object_params.m_position;
-		
-		object().m_ce_angle->setup			(position,10.f,object().ffGetRange(),mem_object.m_object_params.m_level_vertex_id);
-		const CCoverPoint					*point = ai().cover_manager().best_cover(object().Position(),10.f,*object().m_ce_angle,CStalkerMovementRestrictor(m_object,true));
-		if (!point) {
-			object().m_ce_angle->setup		(position,10.f,object().ffGetRange(),mem_object.m_object_params.m_level_vertex_id);
-			point							= ai().cover_manager().best_cover(object().Position(),30.f,*object().m_ce_angle,CStalkerMovementRestrictor(m_object,true));
+		if (!plan.in_place(&object())) {
+			const CCoverPoint				*point = object().find_detour_cover(mem_object.m_object_params.m_position,plan.detour_direction(&object()));
+			if (point) {
+				object().agent_manager().location().make_suitable	(&object(),point);
+				object().movement().set_level_dest_vertex	(point->level_vertex_id());
+				object().movement().set_desired_position	(&point->position());
+			}
+			else {
+				object().movement().set_nearest_accessible_position	();
+				object().movement().set_body_state			(eBodyStateCrouch);
+				object().movement().set_movement_type		(eMovementTypeStand);
+			}
 		}
 
-		if (point) {
-			object().movement().set_level_dest_vertex	(point->level_vertex_id());
-			object().movement().set_desired_position	(&point->position());
-		}
-		else
-			object().movement().set_nearest_accessible_position	();
-
-		if (object().movement().path_completed()) {
+		if (plan.in_place(&object()) && plan.can_attack()) {
 			m_storage->set_property			(eWorldPropertyEnemyDetoured,true);
 			m_storage->set_property			(eWorldPropertyUseSuddenness,m_movement_type == eMovementTypeWalk);
 		}
@@ -1553,7 +1555,6 @@ static const u32	s_enter_time						= 2500;
 static const float	s_enter_speed						= 1.5f;
 static const u32	s_seen_time							= 700;		// he has not hidden at once
 static const u32	s_stand_up_time						= 500;		// without attack_in, attack_idle is mixed in that long
-static const float	s_detour_probability				= .35f;		// of the most experienced, every time when he could lean out
 
 static bool need_reload								(const CWeapon &weapon)
 {
@@ -1847,8 +1848,8 @@ void CStalkerCombatActionSmartCover::update_state	()
 	}
 
 	// nobody hides for long while a comrade goes round the enemy
-	CAgentMemberManager					&member = object().agent_manager().member();
-	if ((m_state != eStateIdle) || !enemy || (!time_is_out && !member.cover_detouring()))
+	CAgentPlanManager const				&plan = object().agent_manager().plan();
+	if ((m_state != eStateIdle) || !enemy || (!time_is_out && !plan.need_covering_fire()))
 		return;
 
 	if (!weapon || (weapon->GetState() == CWeapon::eReload) || need_reload(*weapon))
@@ -1861,14 +1862,13 @@ void CStalkerCombatActionSmartCover::update_state	()
 	if (last_member_death_time && (Device.dwTimeGlobal < last_member_death_time + iFloor(object().rank_delay()*s_hide_after_member_death_time)))
 		return;
 
-	if ((member.combat_members().size() > 1) && member.can_detour() && object().ready_to_detour() && !object().memory().visual().visible_now(enemy))
-		if (::Random.randF() < s_detour_probability*object().rank_cover()) {
-			set_state					(eStateDetour);
-			return;
-		}
+	if ((plan.plan() != CAgentPlanManager::ePlanNone) && plan.can_detour(&object()) && object().ready_to_detour() && !object().memory().visual().visible_now(enemy)) {
+		set_state						(eStateDetour);
+		return;
+	}
 
 	// enough of them fire at this enemy, he waits for his turn
-	if (!member.can_look_out(enemy)) {
+	if (!object().agent_manager().member().can_look_out(enemy)) {
 		set_state						(eStateIdle);
 		return;
 	}

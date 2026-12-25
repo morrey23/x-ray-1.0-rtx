@@ -13,6 +13,7 @@
 #include "object_broker.h"
 #include "agent_manager.h"
 #include "agent_memory_manager.h"
+#include "agent_plan_manager.h"
 #include "explosive.h"
 #include "sound_player.h"
 #include "cover_point.h" 
@@ -79,6 +80,7 @@ void CAgentMemberManager::remove				(CEntity *member)
 	squad_mask_type							m = mask(stalker);
 	object().memory().update_memory_masks	(m);
 	object().memory().update_memory_mask	(m,m_combat_mask);
+	object().plan().update_masks			(m);
 
 	iterator					I = std::find_if(m_members.begin(),m_members.end(), CMemberPredicate(stalker));
 	VERIFY						(I != m_members.end());
@@ -218,8 +220,8 @@ u32 CAgentMemberManager::looked_out		(const CEntityAlive *enemy) const
 
 bool CAgentMemberManager::can_look_out	(const CEntityAlive *enemy) const
 {
-	// everybody covers the one who goes round the enemy
-	if (cover_detouring())
+	// everybody covers those who go round the enemy
+	if (object().plan().need_covering_fire())
 		return							(true);
 
 	return								(looked_out(enemy) < clampr(u32(members().size()/2),MIN_LOOKED_OUT_COUNT,MAX_LOOKED_OUT_COUNT));
