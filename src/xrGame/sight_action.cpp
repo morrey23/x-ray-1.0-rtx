@@ -56,6 +56,7 @@ void CSightAction::execute						()
 			execute_direction			();
 			break;
 		}
+		case SightManager::eSightTypeFirePosition :
 		case SightManager::eSightTypePosition : {
 			execute_position			(m_object->eye_matrix.c);
 			break;
@@ -84,7 +85,11 @@ void CSightAction::execute						()
 			execute_animation_direction	();
 			break;
 		}
-		default	: NODEFAULT;
+		// a script may ask for a type nobody executes
+		default	: {
+			execute_current_direction	();
+			break;
+		}
 	}
 }
 
@@ -310,7 +315,6 @@ void CSightAction::on_frame						()
 		case SightManager::eSightTypeAnimationDirection : {
 			break;
 		}
-		default	: NODEFAULT;
 	}
 }
 

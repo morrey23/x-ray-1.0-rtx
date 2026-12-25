@@ -26,6 +26,7 @@ IC	ObjectHandlerSpace::EWorldProperties CObjectHandlerPlanner::object_property(M
 	switch (object_action) {
 		case MonsterSpace::eObjectActionSwitch1			: return(ObjectHandlerSpace::eWorldPropertySwitch1);
 		case MonsterSpace::eObjectActionSwitch2			: return(ObjectHandlerSpace::eWorldPropertySwitch2);
+		case MonsterSpace::eObjectActionReload1			: return(ObjectHandlerSpace::eWorldPropertyAimForceFull1);
 		case MonsterSpace::eObjectActionAim1			: return(ObjectHandlerSpace::eWorldPropertyAimingReady1);
 		case MonsterSpace::eObjectActionAim2			: return(ObjectHandlerSpace::eWorldPropertyAiming2);
 		case MonsterSpace::eObjectActionFire1			: return(ObjectHandlerSpace::eWorldPropertyFiring1);
@@ -41,11 +42,9 @@ IC	ObjectHandlerSpace::EWorldProperties CObjectHandlerPlanner::object_property(M
 		case MonsterSpace::eObjectActionAimForceFull1	: return(ObjectHandlerSpace::eWorldPropertyAimForceFull1);
 		case MonsterSpace::eObjectActionAimForceFull2	: return(ObjectHandlerSpace::eWorldPropertyAimForceFull2);
 		case MonsterSpace::eObjectActionUse				: return(ObjectHandlerSpace::eWorldPropertyUsed);
-		default							: NODEFAULT;
+		// a script may ask for anything, he just holds the item then
+		default							: return(ObjectHandlerSpace::eWorldPropertyIdle);
 	}
-#ifdef DEBUG
-	return	(ObjectHandlerSpace::eWorldPropertyDummy);
-#endif
 }
 
 void CObjectHandlerPlanner::set_goal	(MonsterSpace::EObjectAction object_action, CGameObject *game_object, u32 min_queue_size, u32 max_queue_size, u32 min_queue_interval, u32 max_queue_interval)
@@ -58,6 +57,11 @@ void CObjectHandlerPlanner::set_goal	(MonsterSpace::EObjectAction object_action,
 		if (weapon && (goal == eWorldPropertyIdleStrap) && !weapon->can_be_strapped())
 			goal			= eWorldPropertyIdle;
 		condition_id		= uid(game_object->ID(), goal);
+		// the item has already left him or is not able to do that
+		if (evaluators().find(condition_id) == evaluators().end()) {
+			condition_id	= u32(eWorldPropertyNoItemsIdle);
+			game_object		= 0;
+		}
 	}
 	else
 		condition_id		= u32(eWorldPropertyNoItemsIdle);

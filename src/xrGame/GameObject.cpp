@@ -179,6 +179,11 @@ void CGameObject::OnEvent		(NET_Packet& P, u16 type)
 //			Msg("Hit received: %d[%d,%d]", HDS.whoID, HDS.weaponID, HDS.BulletID);
 			CObject*	Hitter = Level().Objects.net_Find(HDS.whoID);
 			CObject*	Weapon = Level().Objects.net_Find(HDS.weaponID);
+			// the one who fired may be already deleted, nobody else is to blame then
+			if (!Hitter) {
+				Hitter		= this;
+				HDS.whoID	= ID();
+			}
 			HDS.who		= Hitter;
 			//-------------------------------------------------------
 			switch (HDS.PACKET_TYPE)

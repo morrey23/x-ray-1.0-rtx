@@ -477,7 +477,8 @@ Fvector	CSightManager::aiming_position				() const
 			VERIFY			( _valid(result) );
 			break;
 		}
-		case eSightTypeCoverLookOver : {
+		case eSightTypeCoverLookOver :
+		default : {
 			result.mad			(
 				object().Position(),
 				Fvector().setHP(
@@ -521,7 +522,6 @@ Fvector	CSightManager::aiming_position				() const
 			VERIFY			( _valid(result) );
 			break;
 		}
-		default : NODEFAULT;
 	}
 
 	VERIFY2					(
