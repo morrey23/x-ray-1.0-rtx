@@ -302,6 +302,7 @@ public:
 	bool						enemies_see_me() const;
 	bool						enemy_near() const;
 	bool						hit_lately() const;
+	bool						exposed() const;
 	bool						under_fire() const;
 	bool						sniper() const;
 	bool						waits_for_enemy() const;
@@ -353,6 +354,7 @@ public:
 	float						pick_distance();
 	IC		float						start_pick_distance() const;
 	bool						fire_make_sense();
+	bool						steps_back() const;
 	bool						hip_fire_mode() const;
 	bool						looked_out() const;
 

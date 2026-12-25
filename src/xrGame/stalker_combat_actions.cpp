@@ -237,10 +237,10 @@ void CStalkerActionRetreatFromEnemy::finalize	()
 	object().best_cover_invalidate	();
 }
 
-// he does not flee, the squad breaks away after a raid
+// he does not flee, the squad has broken away after a raid
 bool CStalkerActionRetreatFromEnemy::in_order		() const
 {
-	return								(object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanBreakAway);
+	return								(object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRest);
 }
 
 void CStalkerActionRetreatFromEnemy::execute		()
@@ -268,13 +268,14 @@ void CStalkerActionRetreatFromEnemy::execute		()
 		object().movement().set_body_state			(eBodyStateStand);
 		object().movement().set_movement_type		(eMovementTypeRun);
 		object().movement().set_mental_state		(free_hands && !in_order() ? eMentalStatePanic : eMentalStateDanger);
+		EWay const						way = in_order() && point ? go_from_enemy(point->position()) : eWayFree;
 		if (!in_order())
 			object().CObjectHandler::set_goal		(eObjectActionStrapped,object().best_weapon());
-		else if (fire_make_sense())
+		else if ((way == eWayFire) && fire_make_sense())
 			fire									();
 		else
 			aim_ready								();
-		if (!in_order() || !point || !go_from_enemy(point->position()))
+		if (way == eWayFree)
 			object().sight().setup					(CSightAction(SightManager::eSightTypePathDirection,false));
 	}
 	else {
@@ -389,7 +390,7 @@ void CStalkerActionGetReadyToKill::execute		()
 		}
 
 		// one sight for an update, every new one begins anew
-		if (!go_from_enemy(point->position())) {
+		if (go_from_enemy(point->position()) == eWayFree) {
 			bool const						run = object().movement().detail().distance_to_target() >= 2.f;
 			object().movement().set_movement_type	(run ? eMovementTypeRun : eMovementTypeWalk);
 			if (run)
@@ -512,7 +513,7 @@ void CStalkerActionKillEnemy::execute			()
 
 	// they fire at each other, it is time to hide, for the one who has been hit here at once
 	bool const						hit = object().memory().hit().last_hit_time() > start_level_time();
-	bool const						can_leave = completed() || (suppressed && (Device.dwTimeGlobal > start_level_time() + SUPPRESSED_STAY_TIME));
+	bool const						can_leave = (completed() && !object().agent_manager().plan().covers(&object())) || (suppressed && (Device.dwTimeGlobal > start_level_time() + SUPPRESSED_STAY_TIME));
 	if (enemy->human_being() && (hit || object().should_change_place() || (can_leave && object().enemies_see_me()))) {
 		object().best_cover_invalidate	();
 		return;
@@ -625,12 +626,12 @@ void CStalkerActionTakeCover::execute		()
 		object().movement().set_nearest_accessible_position	();
 		object().brain().affect_cover				(true);
 	}
-	bool const							before_enemy = point && object().memory().enemy().selected()->human_being() && go_from_enemy(point->position());
+	EWay const							way = point && object().memory().enemy().selected()->human_being() ? go_from_enemy(point->position()) : eWayFree;
 
 //.	Add fire here
 //	if (object().memory().visual().visible_now(object().memory().enemy().selected()) && object().can_kill_enemy())
 //	if (object().memory().visual().visible_now(object().memory().enemy().selected()))
-	if (fire_make_sense() && object().good_shot(start_level_time())) {
+	if ((way != eWayGo) && fire_make_sense() && object().good_shot(start_level_time())) {
 		fire								();
 	}
 	else {
@@ -642,7 +643,7 @@ void CStalkerActionTakeCover::execute		()
 		m_storage->set_property			(eWorldPropertyInCover,true);
 	}
 
-	if (before_enemy)
+	if (way != eWayFree)
 		return;
 
 	if (object().memory().visual().visible_now(object().memory().enemy().selected()))

@@ -414,6 +414,24 @@ bool CAI_Stalker::hit_lately						() const
 	return								(last_hit_time && (Device.dwTimeGlobal < last_hit_time + hit_time));
 }
 
+// an enemy who knows of him has a free line to him, whether he looks at him now or not
+bool CAI_Stalker::exposed							() const
+{
+	static const float					max_distance = 50.f;
+	static const u32					known_time = 10000;
+
+	xr_vector<Fvector>					positions;
+	for (const CEntityAlive *enemy : memory().enemy().objects()) {
+		if (!enemy->human_being() || !enemy->visual_memory() || (Position().distance_to_sqr(enemy->Position()) > _sqr(max_distance)))
+			continue;
+
+		u32 const						last_time_seen = enemy->visual_memory()->visible_object_time_last_seen(this);
+		if ((last_time_seen != u32(-1)) && (Device.dwTimeGlobal < last_time_seen + known_time))
+			positions.push_back			(enemy->Position());
+	}
+	return								(!positions.empty() && smart_cover::blind_loophole(Position(),positions,const_cast<CAI_Stalker*>(this)).m_exposed_count);
+}
+
 // one bullet after another passes near him, he comes to himself when they stop
 float CAI_Stalker::suppression						() const
 {
@@ -629,7 +647,8 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	float const							max_floor_difference = sniper ? 8.f : 3.f;
 	float const							exposed_value = hurry ? 30.f : (sniper ? 25.f : 15.f);	// an enemy sees him there
 	float const							blind_value = hurry ? 0.f : 30.f;		// there is no pose for him
-	float const							open_value = sniper ? 4.f : 2.f;		// a metre under fire is worth so many more
+	// a metre under fire is worth so many more, the one who gives ground has time for a hidden way
+	float const							open_value = sniper || agent_manager().plan().withdraws(this) ? 4.f : 2.f;
 
 	float								minimum_enemy_distance, maximum_enemy_distance;
 	compute_enemy_distances				(minimum_enemy_distance,maximum_enemy_distance);

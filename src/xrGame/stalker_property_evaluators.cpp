@@ -146,7 +146,8 @@ _value_type CStalkerPropertyEvaluatorEnemySeeMe::evaluate	()
 	if (m_object->sniper() && !m_storage->property(eWorldPropertyInCover))
 		return				(true);
 
-	return					(m_object->enemies_see_me() || m_object->under_fire());
+	// the one whose turn to go back is does not stay for a good shot
+	return					(m_object->enemies_see_me() || m_object->under_fire() || m_object->agent_manager().plan().withdraws(m_object));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -321,8 +322,8 @@ _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_storage->property(eWorldPropertyStartedToKneel) || m_object->critically_wounded())
 		return			(false);
 
-	// after a raid all the squad goes away
-	return				((m_object->agent_manager().plan().current_plan() == CAgentPlanManager::ePlanBreakAway) || m_object->panic());
+	// the squad has broken away, its people go to far covers
+	return				((m_object->agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRest) || m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////

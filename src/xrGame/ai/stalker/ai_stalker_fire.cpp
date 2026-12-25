@@ -31,6 +31,7 @@
 #include "../../cover_point.h"
 #include "../../agent_member_manager.h"
 #include "../../agent_location_manager.h"
+#include "../../agent_plan_manager.h"
 #include "../../danger_cover_location.h"
 #include "../../object_handler_planner.h"
 #include "../../object_handler_space.h"
@@ -920,7 +921,9 @@ bool CAI_Stalker::fire_make_sense()
 	if (Device.dwTimeGlobal > last_time_seen + FIRE_MAKE_SENSE_INTERVAL)
 		return				(false);
 
-	if (Device.dwTimeGlobal > last_time_seen + WALL_FIRE_INTERVAL) {
+	// the one who covers his comrades or goes back keeps the head of the enemy down, whatever he hides behind
+	const CAgentPlanManager	&plan = agent_manager().plan();
+	if (!plan.covers(this) && !plan.withdraws(this) && (Device.dwTimeGlobal > last_time_seen + WALL_FIRE_INTERVAL)) {
 		// an experienced one knows what can be shot through
 		float const			factor = smart_cover::shoot_factor(eye_matrix.c, memory().memory(enemy).m_object_params.m_position, this);
 		bool const			stops = factor < (rank_delay() < 1.f ? PIERCED_SHOOT_FACTOR : 1.f);
@@ -947,10 +950,24 @@ bool CAI_Stalker::fire_make_sense()
 	return					(true);
 }
 
+// he walks back or aside, not at the enemy
+bool CAI_Stalker::steps_back() const
+{
+	static const float		max_distance = 50.f;
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy || (movement().movement_type() != eMovementTypeWalk))
+		return				(false);
+
+	Fvector const			to_enemy = Fvector().sub(enemy->Position(), Position());
+	float const				distance = to_enemy.magnitude();
+	return					((distance < max_distance) && (movement().detail().direction().dotproduct(to_enemy) < .5f*distance));
+}
+
 // he has no time to aim : he runs, steps back or aside, or the enemy is too near
 bool CAI_Stalker::hip_fire_mode() const
 {
-	static const float		max_distance = 6.f, max_walk_distance = 15.f;
+	static const float		max_distance = 6.f;
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
 	if (!enemy)
@@ -959,10 +976,7 @@ bool CAI_Stalker::hip_fire_mode() const
 	if (!movement().path_completed() && (movement().movement_type() == eMovementTypeRun))
 		return				(true);
 
-	Fvector const			to_enemy = Fvector().sub(enemy->Position(), Position());
-	float const				distance = to_enemy.magnitude();
-	bool const				walks_away = (movement().movement_type() == eMovementTypeWalk) && (movement().detail().direction().dotproduct(to_enemy) < .5f*distance);
-	return					(memory().visual().visible_now(enemy) && (distance < (walks_away ? max_walk_distance : max_distance)));
+	return					(steps_back() || (memory().visual().visible_now(enemy) && (Position().distance_to_sqr(enemy->Position()) < _sqr(max_distance))));
 }
 
 // the one whose rifle is made for that, whatever he holds at the moment

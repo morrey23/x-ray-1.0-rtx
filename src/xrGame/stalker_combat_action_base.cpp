@@ -126,24 +126,26 @@ void CStalkerActionCombatBase::look_around			(const Fvector &enemy_position)
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,0.f),true));
 }
 
-// The one decision how to go to a place before a near enemy : he steps back or aside with his face to him and fires from the hip.
-// The one who hurries runs, backwards too, but there is no run sideways and he has to turn; a novice turns his back by mistake.
-// false : no enemy is near, he goes as he likes
-bool CStalkerActionCombatBase::go_from_enemy		(const Fvector &destination)
+// The one decision how to go to a place before the enemy : he keeps his face to him.
+// Before a near one he steps back or aside and fires from the hip. Before one who is far but has a free line to him he runs back and,
+// if nobody covers him, stops running from time to time for a short burst.
+// The one who hurries runs, backwards too, but there is no run sideways and he has to turn; a novice turns his back by mistake
+CStalkerActionCombatBase::EWay CStalkerActionCombatBase::go_from_enemy	(const Fvector &destination)
 {
+	static const u32					run_time = 2500, burst_time = 1500;	// half a second of the latter he turns
 	static const float					near_distance = 15.f;
 	static const u32					known_time = 2000;			// so long ago he or a comrade has seen or heard the enemy
 	static const float					corner_distance = 3.f;		// so near a corner is reached at once
-	static const float					behind_cos = -.7f;
+	static const float					behind_cos = -.5f;
 	static const float					turn_factor = .5f;			// of those who do not think of covers at all
 
 	const CEntityAlive					*enemy = object().memory().enemy().selected();
 	if (!enemy)
-		return							(false);
+		return							(eWayFree);
 
 	CMemoryInfo							mem_object = object().memory().memory(enemy);
 	if (!mem_object.m_object)
-		return							(false);
+		return							(eWayFree);
 
 	// from the place where he began, or he would change his mind on the way
 	Fvector const						&enemy_position = mem_object.m_object_params.m_position;
@@ -153,30 +155,45 @@ bool CStalkerActionCombatBase::go_from_enemy		(const Fvector &destination)
 	float const							distance = _min(to_enemy.magnitude(),enemy_position.distance_to(object().Position()));
 	bool const							seen = enemy_see_me();
 	bool const							known = seen || (Device.dwTimeGlobal < mem_object.m_level_time + known_time);
-	if ((!known || (distance >= near_distance)) && (!seen || (distance >= length)))
-		return							(false);
+	bool const							near_enemy = (known && (distance < near_distance)) || (seen && (distance < length));
+	float const							way_cos = way.dotproduct(to_enemy)/_max(length*to_enemy.magnitude(),EPS_L);
+	bool const							human_being = enemy->human_being();
+	bool const							arrived = object().Position().distance_to(destination) < 1.f;
+	bool const							goes_back = human_being && !arrived && (way_cos < 0.f) && (length >= corner_distance);
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (!near_enemy && !(goes_back && object().exposed())) {
+		// something solid stands between them, now he may turn and run
+		if (!goes_back || !plan.withdraws(&object()))
+			return						(eWayFree);
+
+		object().movement().set_body_state	(eBodyStateStand);
+		object().movement().set_movement_type	(eMovementTypeRun);
+		object().sight().setup			(CSightAction(SightManager::eSightTypePathDirection));
+		return							(eWayGo);
+	}
 
 	const CWeapon						*weapon = smart_cast<const CWeapon*>(object().best_weapon());
 	bool const							empty = weapon && !weapon->GetAmmoElapsed();
 	bool const							corner = (length < corner_distance) && !object().best_cover_exposed();
-	bool const							covered = object().agent_manager().plan().can_run(&object());	// it is his turn to run, the others fire
+	bool const							covered = plan.covered(&object());
 	bool const							hurry = empty || corner || covered || object().hit_lately() || object().suppressed();
-	bool const							behind = way.dotproduct(to_enemy) < behind_cos*length*to_enemy.magnitude();
 	bool const							novice = m_turn_value < turn_factor*(1.f - object().rank_cover());
-	bool const							arrived = object().Position().distance_to(destination) < 1.f;
+	bool const							burst =
+		!near_enemy && !covered && !novice && object().ready_to_kill() &&
+		((Device.dwTimeGlobal - start_level_time())%(run_time + burst_time) >= run_time);
 	// nobody turns his back to a beast
-	bool const							human_being = enemy->human_being();
-	bool const							turn = human_being && !arrived && (novice || (hurry && !behind));
+	bool const							run = !burst && (hurry || !near_enemy || !human_being);
+	bool const							turn = human_being && !arrived && !burst && (novice || (run && (way_cos >= behind_cos)));
 
 	object().movement().set_body_state	(eBodyStateStand);
-	object().movement().set_movement_type	(hurry || turn || !human_being ? eMovementTypeRun : eMovementTypeWalk);
+	object().movement().set_movement_type	(run || turn ? eMovementTypeRun : eMovementTypeWalk);
 	if (turn)
 		object().sight().setup			(CSightAction(SightManager::eSightTypePathDirection));
 	else if (object().memory().visual().visible_now(enemy))
 		object().sight().setup			(CSightAction(enemy,true,true));
 	else
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,enemy_position,true));
-	return								(true);
+	return								(near_enemy || burst ? eWayFire : eWayGo);
 }
 
 // he goes round the enemy from one hidden place to another, true when he is there and the squad attacks
