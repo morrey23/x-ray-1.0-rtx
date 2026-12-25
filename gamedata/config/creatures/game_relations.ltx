@@ -235,8 +235,8 @@ panic_novice_k				= 1.0		;how easily he loses his head when comrades fall, he is
 panic_experienced_k			= 0.15
 fright_novice_k				= 0.9		;the chance that he cowers for a second or two when a comrade falls beside him or a burst passes near. Below zero never, by these numbers from a rank of 580 on
 fright_experienced_k		= -0.5
-strength_novice_k			= 0.8		;what he is worth against a beast, as so many men with a rifle: a dog is 0.4, a pseudodog and a controller 1.7, a boar, a snork and a burer 2.3, a bloodsucker, a chimera and a giant 2.9
-strength_experienced_k		= 3.6		;he backs away when the beasts near him are stronger than he and his comrades together, from 3 on he goes and hunts them himself
+strength_novice_k			= 0.8		;what he is worth in a fight, as so many men with a rifle. Against a beast: a dog is 0.4, a pseudodog and a controller 1.7, a boar, a snork and a burer 2.3, a bloodsucker, a chimera and a giant 2.9
+strength_experienced_k		= 3.6		;he backs away when the beasts near him are stronger than he and his comrades together, from 3 on he goes and hunts them himself. For men see courage in communities_plans
 fearless_communities		= monolith, zombied, arena_enemy
 radio_communities			= military, dolg, killer, arena_enemy	;their leader calls those who have gone round the enemy by radio, the others show it with a hand
 
@@ -267,18 +267,19 @@ ecolog		=	0.5
 ;				fall_back	- how easily they give ground, 2 : when the enemies are as many as they are, 1 : twice as many, 0 : never
 ;				distance	- how near to the enemy they move up, metres
 ;				help		- how often somebody goes to a wounded comrade when he has the chance, from 0 to 1
-;			  	press,	pincer,	raid,	fall_back, distance, help
+;				courage		- so many times 2.5 the enemies may be stronger before a man of them avoids the fight, they are weighed by rank, weapon, armour and number
+;			  	press,	pincer,	raid,	fall_back, distance, help,	courage
 ;================================================================
-stalker		=	0.7,	0.2,	0,		1.5,	30,		0.9
-monolith	=	1.5,	1.5,	0,		0,		12,		0
-military	=	1.5,	1.5,	0,		0.5,	15,		0.7
-killer		=	0.7,	2,		0.2,	1,		30,		0.4
-ecolog		=	0.5,	0.1,	0,		2,		40,		0.9
-dolg		=	1.5,	1.5,	0,		0.6,	15,		0.9
-freedom		=	0.7,	2,		0,		1,		30,		0.7
-bandit		=	0.3,	0.4,	2,		1.5,	15,		0.2
-zombied		=	0,		0,		0,		0,		0,		0
-arena_enemy =	1.5,	1.5,	0,		0.5,	15,		0.7
+stalker		=	0.7,	0.2,	0,		1.5,	30,		0.9,		1
+monolith	=	1.5,	1.5,	0,		0,		12,		0,		2
+military	=	1.5,	1.5,	0,		0.5,	15,		0.7,		1.4
+killer		=	0.7,	2,		0.2,	1,		30,		0.4,		1.2
+ecolog		=	0.5,	0.1,	0,		2,		40,		0.9,		0.8
+dolg		=	1.5,	1.5,	0,		0.6,	15,		0.9,		1.4
+freedom		=	0.7,	2,		0,		1,		30,		0.7,		1
+bandit		=	0.3,	0.4,	2,		1.5,	15,		0.2,		0.8
+zombied		=	0,		0,		0,		0,		0,		0,		2
+arena_enemy =	1.5,	1.5,	0,		0.5,	15,		0.7,		1.4
 
 ;what the people of a faction carry besides the supplies of their profiles : a thing and the part of them who have it, from 0 to 1
 [communities_supplies]

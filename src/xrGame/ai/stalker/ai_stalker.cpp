@@ -176,6 +176,7 @@ void CAI_Stalker::reinit()
 	m_suppression_time = 0;
 	m_fright = eFrightDeath;
 	m_fright_end_time = 0;
+	m_enemy_danger = 0.f;
 	m_stance = eStanceHold;
 	m_recoil = 0.f;
 	m_recoil_time = 0;
@@ -688,8 +689,6 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float expirienced_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_experienced_k", 0.f);
 	static float novice_rank_fright = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "fright_novice_k", 0.f);
 	static float expirienced_rank_fright = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "fright_experienced_k", 0.f);
-	static float novice_rank_strength = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "strength_novice_k", 1.f);
-	static float expirienced_rank_strength = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "strength_experienced_k", 1.f);
 	static LPCSTR fearless_communities = READ_IF_EXISTS(pSettings, r_string, "ranks_properties", "fearless_communities", "");
 
 	static float novice_rank_recovery = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "recovery_novice_k", 0.f);
@@ -741,7 +740,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankGrenade = clampr(personal(novice_rank_grenade, expirienced_rank_grenade), 0.f, 1.f);
 	m_fRankRoll = clampr(personal(novice_rank_roll, expirienced_rank_roll), 0.f, 1.f);
 	m_fRankFright = _max(personal(novice_rank_fright, expirienced_rank_fright), 0.f);
-	m_fRankStrength = personal(novice_rank_strength, expirienced_rank_strength);
+	m_fRankStrength = personal(rank_strength(0), rank_strength(900));
 
 	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
 	if (SpecificCharacter().panic_threshold() >= 0.f) {

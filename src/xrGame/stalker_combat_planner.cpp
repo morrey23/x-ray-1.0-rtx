@@ -99,7 +99,10 @@ void CStalkerCombatPlanner::update				()
 {
 	object().react_on_grenades		();
 	object().update_discovery		();
-	object().update_stance	();
+	object().update_stance			();
+	// nobody steals up to one who is too strong for him
+	if (object().outmatched())
+		CScriptActionPlanner::m_storage.set_property(eWorldPropertyUseSuddenness,	false);
 
 	if (!CStalkerCombatActionGlobalAnimation::update_started(*this))
 		inherited::update			();
@@ -166,6 +169,8 @@ void CStalkerCombatPlanner::initialize			()
 //  this is possible when i enter combat when it is wait after combat stage
 //	VERIFY					(object().memory().enemy().selected());
 
+	// it tells whether he cries out
+	object().update_stance			();
 	if (m_object->memory().visual().visible_now(m_object->memory().enemy().selected())) {
 		if (m_object->memory().enemy().selected()->human_being())
 			if (object().agent_manager().member().members().size() > 1)

@@ -83,8 +83,8 @@ bool CStalkerActionCombatBase::hears_monster		() const
 
 void CStalkerActionCombatBase::fire					()
 {
-	// a launcher is no weapon for a duel, see CStalkerCombatActionLaunchGrenade
-	if (object().best_weapon() && (object().best_weapon()->object().ef_weapon_type() == 12)) {
+	// a launcher is no weapon for a duel, see CStalkerCombatActionLaunchGrenade. A strong enemy who has not noticed him may pass
+	if (object().avoids_enemy() || (object().best_weapon() && (object().best_weapon()->object().ef_weapon_type() == 12))) {
 		aim_ready						();
 		return;
 	}

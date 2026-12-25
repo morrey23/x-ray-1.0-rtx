@@ -186,6 +186,11 @@ IC	StalkerSpace::EFright CAI_Stalker::fright					() const
 	return					(m_fright);
 }
 
+IC	float CAI_Stalker::enemy_danger								() const
+{
+	return					(m_enemy_danger);
+}
+
 IC	StalkerSpace::EStance CAI_Stalker::stance					() const
 {
 	return					(m_stance);

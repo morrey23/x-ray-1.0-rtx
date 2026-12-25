@@ -1486,7 +1486,7 @@ bool CAI_Stalker::should_launch_grenade()
 	static const u32		known_time = 20000;			// so long he remembers where the enemy is
 	static const u32		search_interval = 1000;		// of a place, it costs rays
 
-	if (Device.dwTimeGlobal < m_next_launch_time)
+	if ((Device.dwTimeGlobal < m_next_launch_time) || avoids_enemy())
 		return				(false);
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
@@ -1727,6 +1727,11 @@ void CAI_Stalker::notify_on_wounded_or_killed(CObject *object)
 	CAI_Stalker							*stalker = smart_cast<CAI_Stalker*>(object);
 	if (stalker && stalker->g_Alive())
 		stalker->on_enemy_wounded_or_killed(this);
+
+	// the others know now what he is worth
+	const CEntityAlive					*enemy = smart_cast<const CEntityAlive*>(object);
+	if (!g_Alive() && enemy && is_relation_enemy(enemy))
+		agent_manager().enemy().on_member_killed(enemy);
 
 	// his comrades react whoever has done it, the actor too
 	notify_comrades();
@@ -2006,7 +2011,7 @@ bool CAI_Stalker::should_throw_grenade()
 	static const float		danger_radius = 10.f;		// the blast, and it may miss by a few metres
 
 	// do not throw grenades too often
-	if (last_throw_time() + throw_time_interval() >= Device.dwTimeGlobal)
+	if ((last_throw_time() + throw_time_interval() >= Device.dwTimeGlobal) || avoids_enemy())
 		return				(false);
 
 	// do not throw grenades when there is no enemies

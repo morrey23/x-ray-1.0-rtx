@@ -262,11 +262,11 @@ bool CAgentMemberManager::can_cry_noninfo_phrase() const
 	return								(!active_sound_count(false));
 }
 
-// the one who hides does not tell where he is : a sniper whom nobody has discovered, the one who steals up, all of them in a raid
+// the one who hides does not tell where he is : a sniper whom nobody has discovered, the one who steals up or lets a strong enemy pass, all of them in a raid
 bool CAgentMemberManager::keeps_silent	(const CAI_Stalker *object) const
 {
 	const CAgentPlanManager				&plan = this->object().plan();
-	return								(object->undiscovered() || (plan.current_plan() == CAgentPlanManager::ePlanRaid) || plan.holds_fire(object));
+	return								(object->undiscovered() || object->avoids_enemy() || (plan.current_plan() == CAgentPlanManager::ePlanRaid) || plan.holds_fire(object));
 }
 
 bool CAgentMemberManager::cry			(const CAI_Stalker *object, u32 internal_type)

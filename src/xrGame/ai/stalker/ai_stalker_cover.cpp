@@ -12,6 +12,7 @@
 #include "../../cover_point.h"
 #include "../../cover_evaluators.h"
 #include "../../inventory_item.h"
+#include "../../inventory.h"
 #include "../../ai_space.h"
 #include "../../cover_manager.h"
 #include "../../stalker_movement_restriction.h"
@@ -35,6 +36,9 @@
 #include "../../stalker_combat_actions.h"
 #include "../../graph_engine.h"
 #include "../ai_monsters_misc.h"
+#include "../../BoneProtections.h"
+#include "../../CustomOutfit.h"
+#include "../../agent_plan_manager.h"
 #include "ai_stalker_space.h"
 #include <numeric>
 
@@ -76,8 +80,8 @@ void CAI_Stalker::compute_enemy_distances			(float &minimum_enemy_distance, floa
 	minimum_enemy_distance				= MIN_SUITABLE_ENEMY_DISTANCE;
 	maximum_enemy_distance				= 170.f;
 
-	// he keeps away with a pistol in his hands too
-	if (sniper() || machine_gunner()) {
+	// he keeps away with a pistol in his hands too, and so does the one who is afraid of them
+	if (sniper() || machine_gunner() || outmatched()) {
 		minimum_enemy_distance			= 30.f;
 		return;
 	}
@@ -256,7 +260,7 @@ static xr_vector<Fvector> get_enemy_positions		(const CAI_Stalker &stalker)
 xr_vector<Fvector> CAI_Stalker::flee_positions		() const
 {
 	xr_vector<Fvector>					result;
-	if (grenade() || wounded() || retreating() || agent_manager().plan().withdraws(this) || (under_fire() && !agent_manager().plan().goes_round(this)))
+	if (grenade() || wounded() || retreating() || outmatched() || agent_manager().plan().withdraws(this) || (under_fire() && !agent_manager().plan().goes_round(this)))
 		result							= get_enemy_positions(*this);
 	if (grenade())
 		result.push_back				(grenade_position());
@@ -366,8 +370,8 @@ float CAI_Stalker::fear_value						() const
 {
 	static const float					death_value = 2.f, death_radius = 30.f, death_time = 15.f;	// seconds
 	static const float					wound_value = 2.f, wound_health = .5f, wound_time = 8.f;
-	static const float					enemy_radius = 50.f, comrade_radius = 30.f;
-	static const float					comrade_value = .35f;
+	static const float					min_danger = 1.5f, danger_value = .5f, max_danger_value = .9f;	// strong enemies alone do not make him run, the first wound does
+	static const float					comrade_radius = 30.f, comrade_value = .35f;
 	static const float					suppression_value = .3f;
 
 	// a beast is another matter, see choose_stance
@@ -391,14 +395,11 @@ float CAI_Stalker::fear_value						() const
 	if (last_hit_time)
 		result							+= wound_value*fade(GetfHealth(),wound_health)*fade(float(Device.dwTimeGlobal - last_hit_time)/1000.f,wound_time);
 
-	float								enemy_count = 0.f, comrade_count = 0.f;	// the farther, the less he counts
-	for (const Fvector &position : get_enemy_positions(*this))
-		enemy_count						+= fade(Position().distance_to(position),enemy_radius);
-	for (const known_monster &monster : get_monsters(*this))
-		enemy_count						+= monster.m_danger*fade(Position().distance_to(monster.m_position),enemy_radius);
+	result								+= clampr(danger_value*(enemy_danger() - min_danger),0.f,max_danger_value);
+
+	float								comrade_count = 0.f;	// the farther, the less he counts
 	for (const CAI_Stalker *comrade : comrades())
 		comrade_count					+= fade(Position().distance_to(comrade->Position()),comrade_radius);
-	result								+= _max(enemy_count/(1.f + comrade_count) - 1.f,0.f);
 
 	return								(result/(1.f + comrade_value*comrade_count));
 }
@@ -409,33 +410,94 @@ static bool has_ammo								(const CAI_Stalker &stalker)
 	return								(weapon && (weapon->GetAmmoElapsed() || weapon->GetSuitableAmmoTotal()));
 }
 
-// what he is worth against a beast, as so many men
-static float fighting_strength						(const CAI_Stalker &stalker)
+float CAI_Stalker::rank_strength					(u32 rank)
 {
-	float								weapon_value = 1.f;
-	if (!has_ammo(stalker))
-		weapon_value					= .3f;
-	else
-		switch (stalker.best_weapon()->object().ef_weapon_type()) {
+	static const float					novice = READ_IF_EXISTS(pSettings,r_float,"ranks_properties","strength_novice_k",1.f);
+	static const float					experienced = READ_IF_EXISTS(pSettings,r_float,"ranks_properties","strength_experienced_k",1.f);
+	return								(novice + (experienced - novice)*_min(float(rank)/900.f,1.f));
+}
+
+float CAI_Stalker::torso_armor						() const
+{
+	return								(m_boneHitProtection ? m_boneHitProtection->getBoneArmor(smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_spine1")) : 0.f);
+}
+
+// what a man is worth in a fight, as so many men with rifles
+static float fighting_strength						(float rank_strength, const CInventoryItem *item, float armor, float health)
+{
+	static const float					armor_value = .6f;	// of an exoskeleton
+
+	float								weapon_value = .3f;	// there is nothing in his hands
+	if (const CWeapon *weapon = smart_cast<const CWeapon*>(item))
+		switch (weapon->ef_weapon_type()) {
 			case 5	: weapon_value = .6f;	break;		// pistols
 			case 9	:									// shotguns
 			case 10	: weapon_value = 1.2f;	break;		// machine guns
 			case 11	: weapon_value = .8f;	break;		// sniper rifles
 			case 12	: weapon_value = .7f;	break;		// launchers
+			default	: weapon_value = 1.f;
 		}
-	return								(stalker.rank_strength()*weapon_value*.5f*(1.f + stalker.GetfHealth()));
+	return								(rank_strength*weapon_value*(1.f + armor_value*_min(armor,1.f))*.5f*(1.f + health));
 }
 
-// the beasts near him against him and those who hold their ground beside him : 1 when they are as strong, 0 when there are none
-float CAI_Stalker::enemy_danger					() const
+static float fighting_strength						(const CAI_Stalker &stalker)
 {
-	static const float					monster_radius = 35.f, support_radius = 20.f;	// the farther, the less they count
+	return								(fighting_strength(stalker.rank_strength(),has_ammo(stalker) ? stalker.best_weapon() : 0,stalker.torso_armor(),stalker.GetfHealth()));
+}
+
+// He sees how a man is dressed and armed and how he behaves, the farther, darker and smokier, the less; an unknown one is an ordinary man for him.
+// A novice is mistaken both ways, about the same man always in the same way
+static float judged_strength						(const CAI_Stalker &stalker, const CEntityAlive &enemy, float distance)
+{
+	static const float					view_distance = 120.f;
+	static const u32					ordinary_rank = 300;
+	static const float					max_mistake = .7f;	// of the one who does not think at all
+	static const float					victim_value = .35f;	// he has killed one of them
+	static const u32					max_victim_count = 3;
+
+	const CInventoryOwner				*owner = smart_cast<const CInventoryOwner*>(&enemy);
+	if (!owner)
+		return							(CAI_Stalker::rank_strength(ordinary_rank));
+
+	const CAI_Stalker					*other = smart_cast<const CAI_Stalker*>(&enemy);
+	if (other && other->wounded())
+		return							(0.f);
+
+	CCustomOutfit						*outfit = owner->GetOutfit();
+	float const							armor = other ? other->torso_armor() : (outfit ? outfit->GetBoneArmor(smart_cast<IKinematics*>(enemy.Visual())->LL_BoneID("bip01_spine1")) : 0.f);
+	float const							strength = fighting_strength(CAI_Stalker::rank_strength(owner->Rank()),owner->inventory().ActiveItem(),armor,enemy.GetfHealth());
+	float const							seen = fade(distance,view_distance)*clampr(stalker.memory().visual().object_visibility(&enemy),0.f,1.f);
+	float const							victims = float(_min(stalker.agent_manager().enemy().victim_count(&enemy),max_victim_count));
+
+	CRandom								random(s32(u32(stalker.ID())*73856093 ^ u32(enemy.ID())*19349663));
+	float const							mistake = max_mistake*(1.f - stalker.rank_cover())*random.randFs(1.f);
+	return								((seen*strength + (1.f - seen)*CAI_Stalker::rank_strength(ordinary_rank))*(1.f + mistake)*(1.f + victim_value*victims));
+}
+
+// all the enemies whom he knows of, men and beasts, against him and those who hold their ground beside him : 1 when they are as strong, 0 when there are none
+float CAI_Stalker::calc_enemy_danger				() const
+{
+	// the farther, the less they count
+	static const float					monster_radius = 35.f, man_radius = 200.f;
+	static const float					monster_support_radius = 20.f, support_radius = 60.f;	// a rifle helps from afar, but a beast is quick
 
 	float								danger = 0.f, strength = fighting_strength(*this);
 	for (const known_monster &monster : get_monsters(*this))
 		danger							+= monster.m_danger*fade(Position().distance_to(monster.m_position),monster_radius);
+
+	for (const CEntityAlive *enemy : memory().enemy().objects()) {
+		MemorySpace::CMemoryInfo		mem_object = memory().memory(enemy);
+		if (!enemy->human_being() || !mem_object.m_object)
+			continue;
+
+		float const						distance = Position().distance_to(mem_object.m_object_params.m_position);
+		danger							+= judged_strength(*this,*enemy,distance)*fade(distance,man_radius);
+	}
+
+	const CEntityAlive					*selected = memory().enemy().selected();
+	float const							radius = selected && !selected->human_being() ? monster_support_radius : support_radius;
 	for (const CAI_Stalker *comrade : comrades())
-		strength						+= fighting_strength(*comrade)*fade(Position().distance_to(comrade->Position()),support_radius);
+		strength						+= fighting_strength(*comrade)*fade(Position().distance_to(comrade->Position()),radius);
 	return								(danger/strength);
 }
 
@@ -458,19 +520,27 @@ static bool afraid_comrade_near						(const CAI_Stalker &stalker)
 
 EStance CAI_Stalker::choose_stance					() const
 {
-	static const float					afraid_danger = 1.f, calm_danger = .7f;
+	static const float					calm_factor = .7f;		// of the danger that he thinks too great, when he does so already
+	static const float					monster_danger = 1.f;
+	static const float					man_danger = 2.5f, weak_danger = .4f;	// men fight those who are somewhat stronger too
 	static const float					flee_danger = 1.6f, flee_distance = 6.f, safe_distance = 14.f;	// one who begins to run does not stop at once
 	static const float					attack_rank_strength = 3.f;
 	static const float					caught_distance = 3.f;
 
 	// the fearless fight as they are, the story needs its people where they stand
 	const CEntityAlive					*enemy = memory().enemy().selected();
-	if (!enemy || enemy->human_being() || fis_zero(rank_panic()))
+	if (!enemy || fis_zero(rank_panic()))
 		return							(eStanceHold);
 
-	xr_vector<known_monster> const		monsters = get_monsters(*this);
 	float const							danger = enemy_danger();
-	if (danger >= (afraid_of_monster() ? calm_danger : afraid_danger)) {
+	if (enemy->human_being()) {
+		if (danger >= (outmatched() ? calm_factor : 1.f)*agent_manager().plan().courage(this)*man_danger)
+			return						(eStanceWithdraw);
+		return							(danger < weak_danger ? eStanceAttack : eStanceHold);
+	}
+
+	xr_vector<known_monster> const		monsters = get_monsters(*this);
+	if (danger >= (outmatched() ? calm_factor : 1.f)*monster_danger) {
 		bool const						flees = m_stance == eStanceFlee;
 		bool const						at_hand = std::any_of(monsters.begin(),monsters.end(),[&](const known_monster &monster) { return Position().distance_to(monster.m_position) < (flees ? safe_distance : flee_distance); });
 		// one who cannot fire stays behind the others if there are any
@@ -489,17 +559,29 @@ EStance CAI_Stalker::choose_stance					() const
 
 void CAI_Stalker::update_stance						()
 {
-	bool const							was_afraid = afraid_of_monster();
+	bool const							was_outmatched = outmatched();
 	EStance const						previous = m_stance;
+	m_enemy_danger						= calc_enemy_danger();
 	m_stance							= choose_stance();
-	if (m_stance != previous) { static LPCSTR const names[] = {"holds","hunts","backs away","flees"}; const CEntityAlive *enemy = memory().enemy().selected(); if (enemy && !enemy->human_being()) Msg("PROBE_DANGER %d (%s) rank %d worth %.2f with comrades %d against %s: danger %.2f, %s -> %s, %.1f m, sees it %d",ID(),*CharacterInfo().Community().id(),Rank(),fighting_strength(*this),comrades().size(),*enemy->cNameSect(),enemy_danger(),names[previous],names[m_stance],Position().distance_to(enemy->Position()),memory().visual().visible_now(enemy)); } // PROBE
+	const CEntityAlive					*enemy = memory().enemy().selected();
+	if (!enemy)
+		return;
 
-	if (afraid_of_monster()) {
-		if (was_afraid)
+	if (m_stance != previous) { static LPCSTR const names[] = {"holds","attacks","withdraws","flees"}; const CInventoryOwner *owner = smart_cast<const CInventoryOwner*>(enemy); float const distance = Position().distance_to(enemy->Position()); Msg("PROBE_DANGER %d (%s) rank %d worth %.2f with comrades %d against %s rank %d, judged %.2f, has killed %d : danger %.2f of %.2f, %s -> %s, avoids %d, %.1f m, sees %d",ID(),*CharacterInfo().Community().id(),Rank(),fighting_strength(*this),comrades().size(),*enemy->cNameSect(),owner ? owner->Rank() : 0,owner ? judged_strength(*this,*enemy,distance) : 0.f,agent_manager().enemy().victim_count(enemy),enemy_danger(),owner ? 2.5f*agent_manager().plan().courage(this) : 1.f,names[previous],names[m_stance],avoids_enemy(),distance,memory().visual().visible_now(enemy)); } // PROBE
+
+	if (outmatched()) {
+		if (was_outmatched)
 			return;
 
 		// whatever he was doing, now he looks for another place
 		best_cover_invalidate			();
+		if (enemy->human_being()) {
+			// he does not give himself away before the fight has begun
+			if (!avoids_enemy() && !comrades().empty())
+				agent_manager().member().cry_info_phrase	(this,eStalkerSoundBackup);
+			return;
+		}
+
 		if (strong_monster(get_monsters(*this))) {
 			agent_manager().member().cry_info_phrase	(this,eStalkerSoundPanicMonster);
 			frighten					(eFrightMonster);
@@ -508,16 +590,40 @@ void CAI_Stalker::update_stance						()
 	}
 
 	// he calls the frightened to himself
-	const CEntityAlive					*enemy = memory().enemy().selected();
-	if (enemy && !enemy->human_being() && fis_zero(rank_fright()) && afraid_comrade_near(*this))
+	if (!enemy->human_being() && fis_zero(rank_fright()) && afraid_comrade_near(*this))
 		agent_manager().member().cry_noninfo_phrase	(this,eStalkerSoundNeedBackup);
 }
 
 // the stance of the one who does not fight any more says nothing
+bool CAI_Stalker::outmatched						() const
+{
+	return								(memory().enemy().selected() && ((m_stance == eStanceWithdraw) || (m_stance == eStanceFlee)));
+}
+
 bool CAI_Stalker::afraid_of_monster					() const
 {
+	return								(outmatched() && !memory().enemy().selected()->human_being());
+}
+
+// they have been fired at not long ago, there is nothing to hide from any more
+bool CAI_Stalker::provoked							() const
+{
+	static const u32					time = 60000;
+
+	u32 const							last_time = _max(memory().hit().last_hit_time(),_max(m_suppression_time,last_member_death_time()));
+	return								(last_time && (Device.dwTimeGlobal < last_time + time));
+}
+
+bool CAI_Stalker::avoids_enemy						() const
+{
+	static const float					near_distance = 15.f;	// and he is seen there
+
 	const CEntityAlive					*enemy = memory().enemy().selected();
-	return								(enemy && !enemy->human_being() && ((m_stance == eStanceWithdraw) || (m_stance == eStanceFlee)));
+	if (!outmatched() || !enemy->human_being() || ((Position().distance_to_sqr(enemy->Position()) < _sqr(near_distance)) && enemies_see_me()))
+		return							(false);
+
+	const CAgentMemberManager::MEMBER_STORAGE	&members = agent_manager().member().members();
+	return								(std::none_of(members.begin(),members.end(),[](const CMemberOrder *order) { return order->object().provoked(); }));
 }
 
 bool CAI_Stalker::panic								()
