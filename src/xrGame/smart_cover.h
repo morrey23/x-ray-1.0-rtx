@@ -78,6 +78,9 @@ bool					can_fire_crouched	(Fvector const& position, Fvector const& enemy_positi
 // which part of the way is under fire, from 0 to 1
 float					open_part		(Fvector const& start, Fvector const& finish, xr_vector<Fvector> const& enemy_positions, CObject* object);
 
+// which part of a bullet comes through all that stands on its way : 1 if nothing does, 0 if it is concrete
+float					shoot_factor	(Fvector const& start, Fvector const& finish, CObject* object);
+
 // a low wall or a thing to jump over
 struct hurdle {
 	Fvector				m_start;
