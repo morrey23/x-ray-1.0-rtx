@@ -176,6 +176,10 @@ void CSoundMemoryManager::feel_sound_new(CObject *object, int sound_type, CSound
 		sound_power			*= m_world_factor;
 	
 	VERIFY					(_valid(sound_power));
+	if (m_stalker)
+		sound_power			*= m_stalker->rank_hearing();
+
+	VERIFY					(_valid(sound_power));
 	if (sound_power >= m_sound_threshold) {
 		if (is_sound_type(sound_type,SOUND_TYPE_WEAPON_SHOOTING)) {
 			// this is fake!

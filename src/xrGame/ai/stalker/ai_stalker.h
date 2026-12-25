@@ -128,6 +128,7 @@ private:
 private:
 	float							m_fRankDisperison;
 	float							m_fRankVisibility;
+	float							m_fRankHearing;		// how loud the steps and the knocks are to him
 	float							m_fRankImmunity;
 	float							m_fRankSpeed;		// of his legs in a fight
 	float							m_fRankDelay;		// between his bursts, and while he hides
@@ -413,6 +414,8 @@ public:
 	virtual	void						update_range_fov(float &new_range, float &new_fov, float start_range, float start_fov);
 	void __stdcall				update_object_handler();
 	bool						zoom_state() const;
+	bool						can_notice_grenade(const CGameObject *grenade) const;
+	void						notice_grenade(const CEntityAlive *initiator, const CGameObject *grenade) const;
 	void						react_on_grenades();
 	void						react_on_member_death();
 	bool						member_death_noticed(const CAI_Stalker *member) const;
@@ -795,6 +798,7 @@ private:
 
 public:
 	IC		float						rank_visibility() const;
+	IC		float						rank_hearing() const;
 	IC		float						rank_speed() const;
 	IC		float						rank_delay() const;
 	IC		float						rank_cover() const;

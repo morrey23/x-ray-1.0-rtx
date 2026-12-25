@@ -8,6 +8,7 @@
 #include "PhysicsCommon.h"
 #include "PhSoundPlayer.h"
 #include "PhysicsShellHolder.h"
+#include "grenade.h"
 #include "PHCommander.h"
 #include "MathUtils.h"
 #include "PHWorld.h"
@@ -121,7 +122,8 @@ void  TContactShotMark(CDB::TRI* T, dContactGeom* c)
 						if (!mtl_pair->CollideSounds.empty())
 						{
 							float volume = collide_volume_min + vel_cret*(collide_volume_max - collide_volume_min) / (_sqrt(mass_limit)*default_l_limit - Pars::vel_cret_sound);
-							GET_RANDOM(mtl_pair->CollideSounds).play_no_feedback(0, 0, 0, ((Fvector*)c->pos), &volume);
+							// who hears a grenade hears that it is a grenade
+							GET_RANDOM(mtl_pair->CollideSounds).play_no_feedback(smart_cast<CGrenade*>(data->ph_ref_object), 0, 0, ((Fvector*)c->pos), &volume);
 						}
 					}
 				}

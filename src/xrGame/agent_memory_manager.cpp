@@ -14,6 +14,7 @@
 #include "level_graph.h"
 #include "entity_alive.h"
 #include "memory_space_impl.h"
+#include "grenade.h"
 
 void CAgentMemoryManager::update		()
 {
@@ -30,7 +31,8 @@ IC	void CAgentMemoryManager::reset_memory_masks					(T &objects)
 	typename T::iterator	I = objects.begin();
 	typename T::iterator	E = objects.end();
 	for ( ; I != E; ++I)
-		if (object().member().combat_mask() & (*I).m_squad_mask.get())
+		// everyone has to notice a grenade himself
+		if ((object().member().combat_mask() & (*I).m_squad_mask.get()) && !smart_cast<const CGrenade*>((*I).m_object))
 			(*I).m_squad_mask.assign((*I).m_squad_mask.get() | object().member().combat_mask());
 }
 
