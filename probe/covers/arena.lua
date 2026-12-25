@@ -15,11 +15,11 @@ end
 -- the actor stands on the top of a container in the middle
 function arena.watch() db.actor:set_actor_position(vector():set(152, -17.2, 112)) db.actor:set_actor_direction(math.atan2(-2, -10)) end
 -- the teams are of factions that leave the guards of the Bar alone, and each has a squad of its own
-local function join(team, community, squad, section, x, dx, z, dz, count, rank, gun)
+local function join(team, community, squad, section, x, dx, z, dz, count, rank, gun, gunner)
 	for i = 1, count do
 		local p, lv = place(x + dx * ((i - 1) % 4), z + dz * math.floor((i - 1) / 4))
 		if p then
-			fight.start(p.x, p.y, p.z, lv, 1, (i == 1 and arena.gunner) or gun, section, rank)
+			fight.start(p.x, p.y, p.z, lv, 1, (i == 1 and gunner) or gun, section, rank)
 			local id = fight.ids[#fight.ids]
 			local n = level.object_by_id(id)
 			if n then n:set_character_community(community, squad, squad) n:set_relation(game_object.friend, db.actor) n:add_restrictions("bar_restrictor,bar_arena_restrictor", "") end	-- the arena is closed for everybody else
@@ -40,8 +40,8 @@ function arena.start(count, rank, rank2, gun, gun2)
 end
 function arena.help()
 	local a, b = alive(arena.soldiers), alive(arena.stalkers)
-	if a == 0 then arena.soldiers = {} join(arena.soldiers, "arena_enemy", 1, "esc_soldier_respawn_1", 142, 4, 90, 4, arena.count, arena.rank, arena.gun) end
-	if b == 0 then arena.stalkers = {} join(arena.stalkers, arena.side2 or "stalker", 2, "esc_stalker_respawn_1", 163, -4, 122, -4, arena.count, arena.rank2, arena.gun2) end
+	if a == 0 then arena.soldiers = {} join(arena.soldiers, "arena_enemy", 1, "esc_soldier_respawn_1", 142, 4, 90, 4, arena.count, arena.rank, arena.gun, arena.gunner) end
+	if b == 0 then arena.stalkers = {} join(arena.stalkers, arena.side2 or "stalker", 2, "esc_stalker_respawn_1", 163, -4, 122, -4, arena.count, arena.rank2, arena.gun2, arena.gunner2 or arena.gunner) end
 	if a > 0 and b > 0 then arena.wake() end
 	if a == 0 or b == 0 then log(string.format("ARENA soldiers %d stalkers %d, help has come", a, b)) end
 end
