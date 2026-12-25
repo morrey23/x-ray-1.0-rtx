@@ -430,7 +430,7 @@ float CAI_Stalker::comrades_value					(const Fvector &position, const xr_vector<
 	static const float					comrade_distance = 3.f;	// twice as far they do not crowd any more
 	static const float					crowd_value = 10.f;		// a comrade stands there or goes side by side with him
 	static const float					line_value = 12.f;		// one of them is before the barrel of the other
-	static const float					side_value = 20.f;		// a comrade is on the same side of the enemy, for the most experienced
+	static const float					side_value = 20.f;		// a comrade is on the same side of the enemy, for the most experienced; two thirds of it for a novice
 	static const float					side_angle = PI_DIV_2;	// and this is quite another side
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
