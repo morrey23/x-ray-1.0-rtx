@@ -26,6 +26,8 @@ public:
 
 rnd_motion*	setup		( IKinematicsAnimated* k, LPCSTR s );
 MotionID	motion		( )	const;
+MotionID	motion		( u32 i ) const	{ return motions[ i ]; }
+u32			count		( )	const		{ return (u32)motions.size(); }
 };
 
 class	type_motion
@@ -46,8 +48,8 @@ public:
 	type_motion			( ){}
 virtual				~type_motion		( );
 		type_motion	*setup				( IKinematicsAnimated* k, CInifile * ini, LPCSTR section, LPCSTR type );
-		MotionID	motion				( edirection dr )	const;
-virtual	bool		predicate			( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const=0;
+const	rnd_motion	*motions			( edirection dr )	const;
+virtual	bool		predicate			( CEntityAlive& ea, const SHit& H, const rnd_motion* &m, float &angle ) const=0;
 private:
 	void			set_motion			( IKinematicsAnimated* k, u16 motion_id, LPCSTR dir_anim );
 	void			clear				( );
@@ -65,7 +67,7 @@ public:
 					~death_anims( );
 	void			setup		( IKinematicsAnimated* k, LPCSTR section, CInifile * ini );
 	void			clear		( );
-	MotionID		motion		( CEntityAlive& ea, const SHit& H, float& angle )	const;
+const rnd_motion	&motions	( CEntityAlive& ea, const SHit& H, float& angle )	const;
 	
 private:
 	static const u16		types_number	= 7;

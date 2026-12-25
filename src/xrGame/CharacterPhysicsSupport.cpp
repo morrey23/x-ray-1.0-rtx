@@ -459,7 +459,8 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 
 //	if(Type() == etStalker && xr_strcmp(dbg_stalker_death_anim, "none") != 0)
 	float hit_angle = 0;
-	MotionID m = m_death_anims.motion( m_EntityAlife, H, hit_angle );
+	const rnd_motion& motions = m_death_anims.motions( m_EntityAlife, H, hit_angle );
+	MotionID m = motions.motion();
 
 	CAI_Stalker* const	holder = m_EntityAlife.cast_stalker();
 	if (holder && (holder->wounded()/* || holder->movement().current_params().cover())*/ ))
@@ -473,7 +474,7 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 			m_interactive_motion = xr_new<imotion_velocity>( );
 		else
 			m_interactive_motion = xr_new<imotion_position>( );
-		m_interactive_motion->setup( m ,m_pPhysicsShell, hit_angle );
+		m_interactive_motion->setup( m ,m_pPhysicsShell, hit_angle, &motions );
 	} else 
 		DestroyIKController( );
 	//KA->SetUpdateTracksCalback( 0 );
