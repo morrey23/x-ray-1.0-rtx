@@ -438,8 +438,8 @@ bool CAI_Bloodsucker::in_solid_state()
 
 void CAI_Bloodsucker::start_invisible_predator()
 {
-	state_invisible				= true;
 	predator_start				();
+	state_invisible				= true;		// predator_start() makes him seen
 }
 void CAI_Bloodsucker::stop_invisible_predator()
 {
