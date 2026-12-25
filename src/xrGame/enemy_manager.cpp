@@ -118,6 +118,10 @@ float CEnemyManager::evaluate				(const CEntityAlive *object) const
 	if (m_object->memory().visual().visible_now(object))
 		penalty				-= 1000.f;
 
+	// more than all that, but not more than the shots of the actor
+	if (too_close(object))
+		penalty				-= 2000.f;
+
 	// if object is actor and he/she sees us
 //	if (actor) {
 //		if (smart_cast<const CActor*>(object)->memory().visual().visible_now(m_object))
@@ -276,6 +280,11 @@ void CEnemyManager::on_enemy_change						(const CEntityAlive *previous_enemy)
 		return;
 	}
 
+	if (too_close(selected()) && !too_close(previous_enemy)) {
+		m_last_enemy_change		= Device.dwTimeGlobal;
+		return;
+	}
+
 	if (enemy_inertia(previous_enemy)) {
 		m_selected				= previous_enemy;
 		return;
@@ -336,6 +345,23 @@ void CEnemyManager::process_wounded			(bool &only_wounded)
 	remove_wounded				();
 }
 
+// a man has just seen or heard him a few steps away, whoever he fights with
+bool CEnemyManager::too_close				(const CEntityAlive *object) const
+{
+	static const float			max_distance = 8.f;
+	static const u32			max_time = 2000;
+
+	if (!m_stalker)
+		return					(false);
+
+	MemorySpace::CMemoryInfo	mem_object = m_object->memory().memory(object);
+	return						(
+		mem_object.m_object &&
+		(Device.dwTimeGlobal < mem_object.m_level_time + max_time) &&
+		(m_object->Position().distance_to_sqr(mem_object.m_object_params.m_position) < _sqr(max_distance))
+	);
+}
+
 bool CEnemyManager::need_update				(const bool &only_wounded) const
 {
 	if (!selected())
@@ -359,6 +385,10 @@ bool CEnemyManager::need_update				(const bool &only_wounded) const
 
 	// a man watches the whole pack, the nearest beast is the most dangerous one
 	if (enable_enemy_change() && m_stalker && !selected()->human_being())
+		return					(true);
+
+	// somebody else has come up to him, behind his back it may be
+	if (enable_enemy_change() && !too_close(selected()) && std::any_of(m_objects.begin(),m_objects.end(),[this](const CEntityAlive *enemy) { return too_close(enemy); }))
 		return					(true);
 
 	u32 const					last_hit_time = m_object->memory().hit().last_hit_time();

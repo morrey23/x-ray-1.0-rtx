@@ -155,6 +155,7 @@ protected:
 
 			void			LoadShellParticles	(LPCSTR section, LPCSTR prefix);
 			void			LoadFlameParticles	(LPCSTR section, LPCSTR prefix);
+			void			LoadShotSmoke		(LPCSTR section);
 	
 	////////////////////////////////////////////////
 	//спецефические функции для партиклов
@@ -193,6 +194,7 @@ protected:
 	// shots whose gas still hangs before the muzzle, at the time of the last one
 	float					m_fGas;
 	float					m_fGasTime;
+	float					m_fShotSmoke;			// what one shot leaves in the air, that of a rifle is 1
 	
 	//имя партиклов следа от пули
 	shared_str				m_sShotParticles;

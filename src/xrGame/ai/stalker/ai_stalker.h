@@ -149,7 +149,11 @@ private:
 	u32								m_melee_interval;
 	float							m_melee_hit_power;
 	float							m_melee_shove_impulse;
+	float							m_melee_stun_power;
 	u32								m_last_melee_time;
+
+	u32								m_stun_kneel_time;
+	float							m_stun_armor_factor;
 
 	// best item/ammo selection members
 public:
@@ -296,8 +300,14 @@ public:
 	bool						panic();
 	bool						retreating() const;
 	bool						enemies_see_me() const;
+	bool						enemy_near() const;
+	bool						hit_lately() const;
 	bool						under_fire() const;
 	bool						sniper() const;
+	bool						waits_for_enemy() const;
+	bool						good_shot(u32 start_time) const;
+	bool						should_change_place() const;
+	IC		u32							shot_count() const;
 	float						suppression() const;
 	bool						suppressed() const;
 	void						on_bullet_near(float power);
@@ -321,6 +331,7 @@ public:
 private:
 	bool				m_can_kill_member;
 	u32					m_can_kill_member_time;		// since when a friend is in the way
+	u32					m_shot_count;				// from the place that he has now
 	bool				m_can_kill_enemy;
 	float				m_pick_distance;
 	u32					m_pick_frame_id;
@@ -353,8 +364,12 @@ public:
 	MotionID					melee_animation(StalkerSpace::EMeleeAnimation animation, u32 slot) const;
 	IC		float						melee_hit_power() const;
 	IC		float						melee_shove_impulse() const;
+	IC		float						melee_stun_power() const;
 	void						on_melee_completed();
 	void						on_shove(const Fvector &direction, float impulse);
+
+	virtual	void						stun(float power, const Fvector &position);
+	bool						should_kneel() const;
 
 	virtual LPCSTR						Name() const;
 	virtual BOOL						feel_touch_contact(CObject* O);
@@ -721,6 +736,7 @@ private:
 public:
 	void						best_cover_invalidate();
 	void						best_cover_can_try_advance();
+	bool						best_cover_exposed() const;
 	const CCoverPoint			*best_cover(const Fvector &position_to_cover_from);
 	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
 	CCoverPoint					target_cover() const;

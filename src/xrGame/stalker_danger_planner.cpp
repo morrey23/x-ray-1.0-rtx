@@ -14,6 +14,8 @@
 #include "script_game_object.h"
 #include "stalker_decision_space.h"
 #include "stalker_danger_property_evaluators.h"
+#include "stalker_property_evaluators.h"
+#include "stalker_combat_actions.h"
 #include "memory_manager.h"
 #include "danger_manager.h" 
 #include "enemy_manager.h"
@@ -39,6 +41,8 @@ CStalkerDangerPlanner::CStalkerDangerPlanner	(CAI_Stalker *object, LPCSTR action
 void CStalkerDangerPlanner::setup				(CAI_Stalker *object, CPropertyStorage *storage)
 {
 	inherited::setup		(object,storage);
+
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
 
 	clear					();
 	add_evaluators			();
@@ -79,6 +83,8 @@ void CStalkerDangerPlanner::add_evaluators		()
 	add_evaluator			(eWorldPropertyDangerInDirection	,xr_new<CStalkerPropertyEvaluatorDangerInDirection>	(m_object,"danger in direction"));
 	add_evaluator			(eWorldPropertyDangerGrenade		,xr_new<CStalkerPropertyEvaluatorDangerWithGrenade>	(m_object,"danger with grenade"));
 	add_evaluator			(eWorldPropertyDangerBySound		,xr_new<CStalkerPropertyEvaluatorDangerBySound>		(m_object,"danger by sound"));
+	add_evaluator			(eWorldPropertyCriticallyWounded	,xr_new<CStalkerPropertyEvaluatorCriticallyWounded>	(m_object,"critically wounded"));
+	add_evaluator			(eWorldPropertyShouldKneel			,xr_new<CStalkerPropertyEvaluatorShouldKneel>		(m_object,"should kneel"));
 }
 
 void CStalkerDangerPlanner::add_actions			()
@@ -87,21 +93,39 @@ void CStalkerDangerPlanner::add_actions			()
 
 	action					= xr_new<CStalkerDangerUnknownPlanner>	(m_object,"danger unknown planner");
 	add_condition			(action,eWorldPropertyDangerUnknown,true);
+	add_condition			(action,eWorldPropertyCriticallyWounded,false);
 	add_effect				(action,eWorldPropertyDanger,		false);
 	add_operator			(eWorldOperatorDangerUnknownPlanner,		action);
 
 	action					= xr_new<CStalkerDangerInDirectionPlanner>(m_object,"danger in direction planner");
 	add_condition			(action,eWorldPropertyDangerInDirection,true);
+	add_condition			(action,eWorldPropertyCriticallyWounded,false);
 	add_effect				(action,eWorldPropertyDanger,		false);
 	add_operator			(eWorldOperatorDangerInDirectionPlanner,	action);
 
 	action					= xr_new<CStalkerDangerGrenadePlanner>(m_object,"danger grenade planner");
 	add_condition			(action,eWorldPropertyDangerGrenade,true);
+	add_condition			(action,eWorldPropertyCriticallyWounded,false);
 	add_effect				(action,eWorldPropertyDanger,		false);
 	add_operator			(eWorldOperatorDangerGrenadePlanner,		action);
 
 	action					= xr_new<CStalkerDangerBySoundPlanner>(m_object,"danger by sound planner");
 	add_condition			(action,eWorldPropertyDangerBySound,true);
+	add_condition			(action,eWorldPropertyCriticallyWounded,false);
 	add_effect				(action,eWorldPropertyDanger,		false);
 	add_operator			(eWorldOperatorDangerBySoundPlanner,		action);
+
+	CStalkerActionBase		*combat_action;
+
+	combat_action			= xr_new<CStalkerActionCriticalHit>	(m_object,"critical hit");
+	add_condition			(combat_action,eWorldPropertyCriticallyWounded,true);
+	add_condition			(combat_action,eWorldPropertyShouldKneel,	false);
+	add_effect				(combat_action,eWorldPropertyCriticallyWounded,false);
+	add_operator			(eWorldOperatorCriticallyWounded,			combat_action);
+
+	combat_action			= xr_new<CStalkerCombatActionStunned>	(m_object,"stunned");
+	add_condition			(combat_action,eWorldPropertyShouldKneel,	true);
+	add_effect				(combat_action,eWorldPropertyShouldKneel,	false);
+	add_effect				(combat_action,eWorldPropertyCriticallyWounded,false);
+	add_operator			(eWorldOperatorStunned,						combat_action);
 }

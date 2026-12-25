@@ -96,6 +96,11 @@ IC	void CAI_Stalker::can_throw_grenades						(const bool &value)
 	m_can_throw_grenades	= value;
 }
 
+IC	u32 CAI_Stalker::shot_count									() const
+{
+	return					(m_shot_count);
+}
+
 IC	float CAI_Stalker::rank_visibility							() const
 {
 	return					(m_fRankVisibility);
@@ -139,6 +144,11 @@ IC	float CAI_Stalker::melee_hit_power							() const
 IC	float CAI_Stalker::melee_shove_impulse						() const
 {
 	return					(m_melee_shove_impulse);
+}
+
+IC	float CAI_Stalker::melee_stun_power							() const
+{
+	return					(m_melee_stun_power);
 }
 
 IC	const u32 &CAI_Stalker::throw_time_interval					() const

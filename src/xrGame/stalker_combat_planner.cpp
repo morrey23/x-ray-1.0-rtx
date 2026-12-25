@@ -74,6 +74,7 @@ void CStalkerCombatPlanner::setup				(CAI_Stalker *object, CPropertyStorage *sto
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToThrowGrenade, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackMelee, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
 
 	this->object().brain().CStalkerPlanner::m_storage.set_property(eWorldPropertyCriticallyWounded,	false);
 	
@@ -131,6 +132,7 @@ void CStalkerCombatPlanner::initialize			()
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToThrowGrenade, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackMelee, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
 
 	object().agent_manager().member().member(m_object).cover(0);
 	// this is fake, should be revisited
@@ -147,8 +149,8 @@ void CStalkerCombatPlanner::initialize			()
 	if (!m_loaded && object().memory().enemy().selected()) {
 		CVisualMemoryManager*visual_memory_manager = object().memory().enemy().selected()->visual_memory();
 		VERIFY				(visual_memory_manager);
-		// nobody steals up to a beast
-		CScriptActionPlanner::m_storage.set_property(eWorldPropertyUseSuddenness,	object().memory().enemy().selected()->human_being() && !visual_memory_manager->visible_now(&object()));
+		// nobody steals up to a beast, and a sniper to nobody
+		CScriptActionPlanner::m_storage.set_property(eWorldPropertyUseSuddenness,	object().memory().enemy().selected()->human_being() && !object().sniper() && !visual_memory_manager->visible_now(&object()));
 	}
 
 	m_loaded				= false;
@@ -209,12 +211,13 @@ void CStalkerCombatPlanner::add_evaluators		()
 	add_evaluator			(eWorldPropertyPositionHolded	,xr_new<CStalkerPropertyEvaluatorMember>			((CPropertyStorage*)0,eWorldPropertyPositionHolded,true,true,"position holded"));
 	add_evaluator			(eWorldPropertyEnemyDetoured	,xr_new<CStalkerPropertyEvaluatorMember>			((CPropertyStorage*)0,eWorldPropertyEnemyDetoured,true,true,"enemy detoured"));
 	add_evaluator			(eWorldPropertyUseSuddenness	,xr_new<CStalkerPropertyEvaluatorMember>			((CPropertyStorage*)0,eWorldPropertyUseSuddenness,true,true,"use suddenness"));
-	add_evaluator			(eWorldPropertyCriticallyWounded,xr_new<CStalkerPropertyEvaluatorMember>			(&object().brain().CStalkerPlanner::m_storage,eWorldPropertyCriticallyWounded,true,true,"critically wounded"));
+	add_evaluator			(eWorldPropertyCriticallyWounded,xr_new<CStalkerPropertyEvaluatorCriticallyWounded>	(m_object,"critically wounded"));
 	add_evaluator			(eWorldPropertyKilledWounded	,xr_new<CStalkerPropertyEvaluatorMember>			(&object().brain().CStalkerPlanner::m_storage,eWorldPropertyKilledWounded,true,true,"killed critically wounded"));
 
 	add_evaluator           (eWorldPropertyShouldThrowGrenade, new CStalkerPropertyEvaluatorShouldThrowGrenade  (m_object, "should throw grenade"));
 	add_evaluator			(eWorldPropertyShouldJumpOver	,xr_new<CStalkerPropertyEvaluatorShouldJumpOver>	(m_object,"should jump over"));
 	add_evaluator			(eWorldPropertyShouldAttackMelee,xr_new<CStalkerPropertyEvaluatorShouldAttackMelee>	(m_object,"should attack melee"));
+	add_evaluator			(eWorldPropertyShouldKneel		,xr_new<CStalkerPropertyEvaluatorShouldKneel>		(m_object,"should kneel"));
 	add_evaluator			(eWorldPropertyInSmartCover		,xr_new<CStalkerPropertyEvaluatorInSmartCover>		(m_object,"in smart cover"));
 
 }
@@ -496,8 +499,15 @@ void CStalkerCombatPlanner::add_actions			()
 	action					= xr_new<CStalkerActionCriticalHit>	(m_object,"critical hit");
 	add_condition			(action,eWorldPropertyCriticallyWounded,true);
 	add_condition			(action,eWorldPropertyPanic,			false);
+	add_condition			(action,eWorldPropertyShouldKneel,		false);
 	add_effect				(action,eWorldPropertyCriticallyWounded,false);
 	add_operator			(eWorldOperatorCriticallyWounded,		action);
+
+	action					= xr_new<CStalkerCombatActionStunned>	(m_object,"stunned");
+	add_condition			(action,eWorldPropertyShouldKneel,		true);
+	add_effect				(action,eWorldPropertyShouldKneel,		false);
+	add_effect				(action,eWorldPropertyCriticallyWounded,false);
+	add_operator			(eWorldOperatorStunned,					action);
 
 	action = new CStalkerCombatActionThrowGrenade(m_object, "throw_grenade");
 	//	add_condition			(action,eWorldPropertyInCover,				true);
