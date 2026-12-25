@@ -192,6 +192,18 @@ CStalkerActionRetreatFromEnemy::CStalkerActionRetreatFromEnemy	(CAI_Stalker *obj
 void CStalkerActionRetreatFromEnemy::initialize	()
 {
 	inherited::initialize	();
+
+	object().movement().set_desired_direction	(0);
+	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
+	object().movement().set_detail_path_type	(DetailPathManager::eDetailPathTypeSmooth);
+	object().movement().set_nearest_accessible_position	();
+	object().movement().set_movement_type		(eMovementTypeRun);
+	object().brain().affect_cover				(false);
+
+	m_storage->set_property						(eWorldPropertyInCover,false);
+	m_storage->set_property						(eWorldPropertyLookedOut,false);
+	m_storage->set_property						(eWorldPropertyPositionHolded,false);
+	m_storage->set_property						(eWorldPropertyEnemyDetoured,false);
 }
 
 void CStalkerActionRetreatFromEnemy::finalize	()
@@ -202,52 +214,48 @@ void CStalkerActionRetreatFromEnemy::finalize	()
 		return;
 
 	object().sound().set_sound_mask(0);
+	// the cover that he has left is near the enemy, he takes one where he is
+	object().best_cover_invalidate	();
 }
 
 void CStalkerActionRetreatFromEnemy::execute		()
 {
 	inherited::execute		();
 
-	if (!object().memory().enemy().selected())
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	if (!enemy)
 		return;
 
-	if (!object().memory().enemy().selected())
+	CMemoryInfo							mem_object = object().memory().memory(enemy);
+	if (!mem_object.m_object)
 		return;
 
-	CMemoryInfo							mem_object = object().memory().memory(object().memory().enemy().selected());
-
-	object().movement().set_movement_type			(eMovementTypeRun);
-	object().movement().set_path_type				(MovementManager::ePathTypeLevelPath);
-	object().movement().set_detail_path_type		(DetailPathManager::eDetailPathTypeSmooth);
-	object().movement().set_mental_state			(eMentalStatePanic);
-	object().movement().set_body_state				(eBodyStateStand);
-
-	object().m_ce_far->setup			(mem_object.m_object_params.m_position,0.f,300.f);
-	const CCoverPoint					*point = ai().cover_manager().best_cover(object().Position(),30.f,*object().m_ce_far,CStalkerMovementRestrictor(m_object,true));
-	if (!point) {
-		object().m_ce_far->setup		(mem_object.m_object_params.m_position,0.f,300.f);
-		point							= ai().cover_manager().best_cover(object().Position(),50.f,*object().m_ce_far,CStalkerMovementRestrictor(m_object,true));
+	const CCoverPoint					*point = object().find_retreat_cover(mem_object.m_object_params.m_position);
+	if (point) {
+		object().movement().set_level_dest_vertex	(point->level_vertex_id());
+		object().movement().set_desired_position	(&point->position());
 	}
 
-	if (point) {
-		object().movement().set_level_dest_vertex			(point->level_vertex_id());
-		object().movement().set_desired_position			(&point->position());
-		object().CObjectHandler::set_goal					(eObjectActionIdle);
-		object().sight().setup								(CSightAction(SightManager::eSightTypePathDirection,false));
+	if (!object().movement().path_completed()) {
+		// a rifle is put on the back first, the animation needs both hands
+		CWeapon							*weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
+		bool const						free_hands = !weapon || weapon->strapped_mode() || !weapon->can_be_strapped();
+		object().movement().set_body_state			(eBodyStateStand);
+		object().movement().set_mental_state		(free_hands ? eMentalStatePanic : eMentalStateDanger);
+		object().CObjectHandler::set_goal			(eObjectActionStrapped,object().best_weapon());
+		object().sight().setup						(CSightAction(SightManager::eSightTypePathDirection,false));
 	}
 	else {
-		if (object().memory().visual().visible_now(object().memory().enemy().selected())) {
-			object().movement().set_mental_state			(eMentalStateDanger);
-//			u32												min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
-//			float											distance = object().memory().enemy().selected()->Position().distance_to(object().Position());
-//			select_queue_params								(distance,min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
-//			object().CObjectHandler::set_goal				(eObjectActionFire1,object().best_weapon(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
+		// there is nowhere to run any more
+		object().movement().set_mental_state		(eMentalStateDanger);
+		object().movement().set_body_state			(eBodyStateCrouch);
+		if (object().memory().visual().visible_now(enemy)) {
 			fire								();
-			object().sight().setup				(CSightAction(object().memory().enemy().selected(),true,true));
+			object().sight().setup				(CSightAction(enemy,true,true));
 		}
 		else {
-			object().CObjectHandler::set_goal	(eObjectActionIdle);
-			object().sight().setup				(CSightAction(SightManager::eSightTypeCover,true));
+			aim_ready							();
+			object().sight().setup				(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 		}
 	}
 

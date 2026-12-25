@@ -626,6 +626,10 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float novice_rank_cover = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "cover_novice_k", 1.f);
 	static float expirienced_rank_cover = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "cover_experienced_k", 1.f);
 
+	static float novice_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_novice_k", 0.f);
+	static float expirienced_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_experienced_k", 0.f);
+	static LPCSTR fearless_communities = READ_IF_EXISTS(pSettings, r_string, "ranks_properties", "fearless_communities", "");
+
 	// a master begins at 900, see the rating in game_relations.ltx; the original game took everybody over 100 for the best
 	float rank_k = float(Rank()) / 900.f;
 	clamp(rank_k, 0.f, 1.f);
@@ -644,9 +648,15 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankSpeed = personal(novice_rank_speed, expirienced_rank_speed);
 	m_fRankDelay = personal(novice_rank_delay, expirienced_rank_delay);
 	m_fRankCover = personal(novice_rank_cover, expirienced_rank_cover);
+	m_fRankPanic = personal(novice_rank_panic, expirienced_rank_panic);
 
-	if (!fis_zero(SpecificCharacter().panic_threshold()))
+	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
+	if (SpecificCharacter().panic_threshold() >= 0.f) {
 		m_panic_threshold = SpecificCharacter().panic_threshold();
+		m_fRankPanic = 0.f;
+	}
+	if ((story_id() != INVALID_STORY_ID) || strstr(fearless_communities, *CharacterInfo().Community().id()))
+		m_fRankPanic = 0.f;
 
 	sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
 

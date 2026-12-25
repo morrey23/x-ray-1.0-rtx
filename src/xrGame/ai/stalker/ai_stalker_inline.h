@@ -116,6 +116,11 @@ IC	float CAI_Stalker::rank_cover								() const
 	return					(m_fRankCover);
 }
 
+IC	float CAI_Stalker::rank_panic								() const
+{
+	return					(m_fRankPanic);
+}
+
 IC	const u32 &CAI_Stalker::throw_time_interval					() const
 {
 	return					(m_throw_time_interval);

@@ -11,7 +11,6 @@
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_decision_space.h"
 #include "script_game_object.h"
-#include "ai/ai_monsters_misc.h"
 #include "inventory.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
@@ -289,8 +288,7 @@ _value_type CStalkerPropertyEvaluatorAnomaly::evaluate	()
 	if (!m_object->memory().enemy().selected())
 		return			(true);
 
-	u32					result = dwfChooseAction(2000,m_object->panic_threshold(),0.f,0.f,0.f,m_object->g_Team(),m_object->g_Squad(),m_object->g_Group(),0,1,2,3,4,m_object,300.f);
-	return				(!result);
+	return				(!m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -310,8 +308,7 @@ _value_type CStalkerPropertyEvaluatorInsideAnomaly::evaluate	()
 	if (!m_object->memory().enemy().selected())
 		return			(true);
 
-	u32					result = dwfChooseAction(2000,m_object->panic_threshold(),0.f,0.f,0.f,m_object->g_Team(),m_object->g_Squad(),m_object->g_Group(),0,1,2,3,4,m_object,300.f);
-	return				(!result);
+	return				(!m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -325,11 +322,11 @@ CStalkerPropertyEvaluatorPanic::CStalkerPropertyEvaluatorPanic	(CAI_Stalker *obj
 
 _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 {
-	if (object().animation().global_selector())
+	// a throw, a jump and a wound that has stopped him are played to the end, a smart cover is left at once
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_object->critically_wounded())
 		return			(false);
 
-	u32					result = dwfChooseAction(2000,m_object->panic_threshold(),0.f,0.f,0.f,m_object->g_Team(),m_object->g_Squad(),m_object->g_Group(),0,1,2,3,4,m_object,300.f);
-	return				(!!result);
+	return				(m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////
