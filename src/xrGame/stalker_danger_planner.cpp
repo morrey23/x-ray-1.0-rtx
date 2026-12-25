@@ -60,8 +60,8 @@ void CStalkerDangerPlanner::finalize			()
 
 void CStalkerDangerPlanner::update			()
 {
-	inherited::update				();
 	object().react_on_grenades		();
+	inherited::update				();
 	object().react_on_member_death	();
 }
 

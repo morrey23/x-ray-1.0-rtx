@@ -614,6 +614,9 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float novice_rank_visibility = pSettings->r_float("ranks_properties", "visibility_novice_k");
 	static float expirienced_rank_visibility = pSettings->r_float("ranks_properties", "visibility_experienced_k");
 
+	static float novice_rank_hearing = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "hearing_novice_k", 1.f);
+	static float expirienced_rank_hearing = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "hearing_experienced_k", 1.f);
+
 	static float novice_rank_dispersion = pSettings->r_float("ranks_properties", "dispersion_novice_k");
 	static float expirienced_rank_dispersion = pSettings->r_float("ranks_properties", "dispersion_experienced_k");
 
@@ -632,6 +635,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	clamp(rank_k, 0.f, 1.f);
 	m_fRankImmunity = novice_rank_immunity + (expirienced_rank_immunity - novice_rank_immunity) * rank_k;
 	m_fRankVisibility = novice_rank_visibility + (expirienced_rank_visibility - novice_rank_visibility) * rank_k;
+	m_fRankHearing = novice_rank_hearing + (expirienced_rank_hearing - novice_rank_hearing) * rank_k;
 	m_fRankDisperison = expirienced_rank_dispersion + (novice_rank_dispersion - expirienced_rank_dispersion) * (1 - rank_k);
 	m_fRankSpeed = novice_rank_speed + (expirienced_rank_speed - novice_rank_speed) * rank_k;
 	m_fRankDelay = novice_rank_delay + (expirienced_rank_delay - novice_rank_delay) * rank_k;

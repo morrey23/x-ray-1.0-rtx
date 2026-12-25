@@ -90,9 +90,10 @@ void CStalkerCombatPlanner::execute				()
 
 void CStalkerCombatPlanner::update				()
 {
+	object().react_on_grenades		();
+
 	inherited::update				();
 
-	object().react_on_grenades		();
 	object().react_on_member_death	();
 
 //	const CEntityAlive				*enemy = object().memory().enemy().selected();

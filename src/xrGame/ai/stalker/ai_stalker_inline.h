@@ -101,6 +101,11 @@ IC	float CAI_Stalker::rank_visibility							() const
 	return					(m_fRankVisibility);
 }
 
+IC	float CAI_Stalker::rank_hearing								() const
+{
+	return					(m_fRankHearing);
+}
+
 IC	float CAI_Stalker::rank_speed								() const
 {
 	return					(m_fRankSpeed);

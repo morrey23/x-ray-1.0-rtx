@@ -144,6 +144,7 @@ void CAgentLocationManager::add	(CDangerLocationPtr location)
 	}
 
 	danger->m_level_time			= location->m_level_time;
+	danger->m_mask.set				(location->mask().get(),TRUE);
 	
 	if (danger->m_interval < location->m_interval)
 		danger->m_interval			= location->m_interval;

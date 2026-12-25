@@ -9,6 +9,7 @@
 #include "stdafx.h"
 #include "ai_stalker.h"
 #include "../../inventory_item.h"
+#include "../../grenade.h"
 #include "../../memory_manager.h"
 #include "../../visual_memory_manager.h"
 #include "../../sight_manager.h"
@@ -28,6 +29,8 @@ BOOL CAI_Stalker::feel_vision_isRelevant(CObject* O)
 	CInventoryItem*	I = smart_cast<CInventoryItem*>	(O);
 	if (!E && !I)	return	(FALSE);
 //	if (E && (E->g_Team() == g_Team()))			return FALSE;
+	CGrenade*		G = smart_cast<CGrenade*>		(O);
+	if (G && (G->CurrentParentID() != 0xffff) && !can_notice_grenade(G))	return	(FALSE);
 	return(TRUE);
 }
 

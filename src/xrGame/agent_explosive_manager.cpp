@@ -9,18 +9,12 @@
 #include "stdafx.h"
 #include "agent_explosive_manager.h"
 #include "agent_manager.h"
-#include "agent_location_manager.h"
 #include "agent_member_manager.h"
-#include "missile.h"
 #include "explosive.h"
 #include "member_order.h"
 #include "ai/stalker/ai_stalker.h"
 #include "memory_manager.h"
-#include "visual_memory_manager.h"
-#include "danger_object_location.h"
-
-const float GRENADE_RADIUS	= 10.f;
-const u32 AFTER_GRENADE_DESTROYED_INTERVAL = 1000;
+#include "danger_manager.h"
 
 struct CRemoveExplosivesPredicate {
 	IC	bool operator()		(CDangerExplosive &explosive) const
@@ -55,13 +49,6 @@ void CAgentExplosiveManager::register_explosive	(const CExplosive *explosive, co
 
 	m_explosives_to_remove.push_back	(game_object->ID());
 	m_explosives.push_back				(CDangerExplosive(explosive,game_object,0,Device.dwTimeGlobal));
-	
-	u32									interval = AFTER_GRENADE_DESTROYED_INTERVAL;
-	const CMissile						*missile = smart_cast<const CMissile*>(explosive);
-	if (missile && (missile->destroy_time() > Device.dwTimeGlobal))
-		interval						= missile->destroy_time() - Device.dwTimeGlobal + AFTER_GRENADE_DESTROYED_INTERVAL;
-
-	object().location().add				(xr_new<CDangerObjectLocation>(game_object,Device.dwTimeGlobal,interval,GRENADE_RADIUS));
 }
 
 bool CAgentExplosiveManager::process_explosive			(CMemberOrder &member)
@@ -71,7 +58,9 @@ bool CAgentExplosiveManager::process_explosive			(CMemberOrder &member)
 	xr_vector<CDangerExplosive>::iterator	I = m_explosives.begin();
 	xr_vector<CDangerExplosive>::iterator	E = m_explosives.end();
 	for ( ; I != E; ++I) {
-		if (!member.object().memory().visual().visible_now((*I).m_game_object))
+		// he has to know of it himself, and to have come to himself
+		const CDangerObject	*danger = member.object().memory().danger().selected();
+		if (!danger || (danger->dependent_object() != (*I).m_game_object))
 			continue;
 
 		float		dist_sqr = (*I).m_game_object->Position().distance_to_sqr(member.object().Position());
@@ -97,8 +86,8 @@ void CAgentExplosiveManager::react_on_explosives	()
 {
 	for (;;) {
 		bool						changed = false;
-		CAgentMemberManager::iterator	I = object().member().combat_members().begin();
-		CAgentMemberManager::iterator	E = object().member().combat_members().end();
+		CAgentMemberManager::iterator	I = object().member().members().begin();
+		CAgentMemberManager::iterator	E = object().member().members().end();
 		for ( ; I != E; ++I)
 			if (!(*I)->grenade_reaction().m_processing)
 				changed				= process_explosive(**I);

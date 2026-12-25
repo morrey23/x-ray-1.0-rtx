@@ -125,6 +125,10 @@ void CDangerManager::update			()
 	OBJECTS::const_iterator	E = m_objects.end();
 	for ( ; I != E; ++I) {
 //		Msg					("%6d : Danger : [%d][%d]",(*I).time(),(*I).type(),(*I).perceive_type());
+		// noticed, but he has not come to himself yet
+		if ((*I).time() > Device.dwTimeGlobal)
+			continue;
+
 		float				value = do_evaluate(*I);
 		if (result > value) {
 			result			= value;
@@ -314,7 +318,11 @@ void CDangerManager::add			(const CDangerObject &object)
 		return;
 	}
 
+	// a cry is heard at any time, and the objects may move then
+	u32						selected = m_selected ? u32(m_selected - &m_objects.front()) : 0;
 	m_objects.push_back		(object);
+	if (m_selected)
+		m_selected			= &m_objects[selected];
 }
 
 void CDangerManager::ignore			(const CGameObject *object)

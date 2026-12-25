@@ -35,19 +35,29 @@ const u32 GRENADE_INTERVAL					= 0*1000;
 const float FRIENDLY_GRENADE_ALARM_DIST		= 5.f;
 const u32 DANGER_INFINITE_INTERVAL			= 60000000;
 const float DANGER_EXPLOSIVE_DISTANCE		= 10.f;
+const float GRENADE_NOTICE_PROBABILITY		= .6f;		// by rank_visibility
+const float GRENADE_MIN_DELAY				= 200.f;	// by rank_delay
+const float GRENADE_MAX_DELAY				= 700.f;
+
+// a grenade finds him all attention at 0 and dozing at 1, it is the same for the two of them all the time
+static float grenade_inattention	(const CAI_Stalker &stalker, const CGameObject *grenade)
+{
+	CRandom				random(s32(u32(stalker.ID())*73856093 ^ u32(grenade->ID())*19349663));
+	return				(random.randF());
+}
 
 bool CAI_Stalker::useful		(const CItemManager *manager, const CGameObject *object) const
 {
 	const CExplosive	*explosive = smart_cast<const CExplosive*>(object);
 
-	if (explosive && smart_cast<const CInventoryItem*>(object))
+	if (explosive && (explosive->CurrentParentID() == 0xffff) && smart_cast<const CInventoryItem*>(object))
 		agent_manager().location().add	(xr_new<CDangerObjectLocation>(object,Device.dwTimeGlobal,DANGER_INFINITE_INTERVAL,DANGER_EXPLOSIVE_DISTANCE));
 
 	if (explosive && (explosive->CurrentParentID() != 0xffff)) {
 		agent_manager().explosive().register_explosive(explosive,object);
 		CEntityAlive			*entity_alive = smart_cast<CEntityAlive*>(Level().Objects.net_Find(explosive->CurrentParentID()));
 		if (entity_alive)
-			memory().danger().add(CDangerObject(entity_alive,object->Position(),Device.dwTimeGlobal,CDangerObject::eDangerTypeGrenade,CDangerObject::eDangerPerceiveTypeVisual,object));
+			notice_grenade		(entity_alive,object);
 	}
 
 	if (!memory().item().useful(object))
@@ -102,8 +112,39 @@ ALife::ERelationType CAI_Stalker::tfGetRelationType	(const CEntityAlive *tpEntit
 		return inherited::tfGetRelationType(tpEntityAlive);
 }
 
+// a thrown grenade is small and fast, not everyone who looks that way makes it out
+bool CAI_Stalker::can_notice_grenade	(const CGameObject *grenade) const
+{
+	return						(grenade_inattention(*this,grenade) < GRENADE_NOTICE_PROBABILITY*rank_visibility());
+}
+
+// it becomes a danger to him a moment later, he who is on the alert already needs no time
+void CAI_Stalker::notice_grenade		(const CEntityAlive *initiator, const CGameObject *grenade) const
+{
+	float						delay = GRENADE_MIN_DELAY + (GRENADE_MAX_DELAY - GRENADE_MIN_DELAY)*grenade_inattention(*this,grenade);
+	u32							time = Device.dwTimeGlobal + iFloor(rank_delay()*delay);
+	for (const CDangerObject &object : memory().danger().objects())
+		if (object.type() == CDangerObject::eDangerTypeGrenade)
+			time				= _min(time,_max(object.time(),Device.dwTimeGlobal));
+
+	memory().danger().add		(CDangerObject(initiator,grenade->Position(),time,CDangerObject::eDangerTypeGrenade,CDangerObject::eDangerPerceiveTypeVisual,grenade));
+}
+
 void CAI_Stalker::react_on_grenades		()
 {
+	// he looks for a cover away from it, those who do not know of it stay in theirs
+	const CDangerObject			*danger = memory().danger().selected();
+	if (danger && danger->dependent_object())
+		agent_manager().location().add	(
+			xr_new<CDangerObjectLocation>(
+				smart_cast<const CGameObject*>(danger->dependent_object()),
+				Device.dwTimeGlobal,
+				DANGER_INFINITE_INTERVAL,
+				DANGER_EXPLOSIVE_DISTANCE,
+				agent_manager().member().mask(this)
+			)
+		);
+
 	CMemberOrder::CGrenadeReaction	&reaction = agent_manager().member().member(this).grenade_reaction();
 	if (!reaction.m_processing)
 		return;
@@ -172,8 +213,10 @@ void CAI_Stalker::process_enemies		()
 			continue;
 
 		if (!member->memory().enemy().selected()) {
-			if (!memory().danger().selected() && member->memory().danger().selected())
-				memory().danger().add(*member->memory().danger().selected());
+			// he cries if it is a grenade, see CStalkerSoundDataVisitor
+			const CDangerObject	*danger = member->memory().danger().selected();
+			if (!memory().danger().selected() && danger && !danger->dependent_object())
+				memory().danger().add(*danger);
 			continue;
 		}
 
