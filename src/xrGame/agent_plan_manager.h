@@ -57,6 +57,7 @@ protected:
 			bool			can_change_enemy	() const;
 			Fvector			enemy_position		() const;
 			bool			enemy_lost			() const;
+			float			delay				(float time) const;	// of a squad of the quality 1, half of it is enough when the enemy is held down
 			bool			in_contact			(const MEMBER_STORAGE &fighters) const;
 			bool			losing				(const MEMBER_STORAGE &fighters) const;
 			CPreference		preference			(const MEMBER_STORAGE &fighters) const;
@@ -84,7 +85,9 @@ public:
 			bool			in_place			(const CAI_Stalker *stalker) const;	// he has gone round and waits
 			bool			can_attack			() const;
 			bool			need_covering_fire	() const;
+			bool			enemy_held_down		() const;
 			bool			suppresses			(const CAI_Stalker *stalker) const;	// he has a machine gun and fires without a break
+			bool			holds_fire			(const CAI_Stalker *stalker) const;	// he has the enemy before him, but waits for the others
 
 			bool			can_run				(const CAI_Stalker *stalker) const;	// to the next cover
 			float			weight				(const CCoverPoint *cover, const CAI_Stalker *stalker) const;

@@ -160,7 +160,7 @@ bool CStalkerActionCombatBase::go_from_enemy		(const Fvector &destination)
 	bool const							empty = weapon && !weapon->GetAmmoElapsed();
 	bool const							corner = (length < corner_distance) && !object().best_cover_exposed();
 	bool const							covered = object().agent_manager().plan().can_run(&object());	// it is his turn to run, the others fire
-	bool const							hurry = empty || corner || covered || object().hit_lately();
+	bool const							hurry = empty || corner || covered || object().hit_lately() || object().suppressed();
 	bool const							behind = way.dotproduct(to_enemy) < behind_cos*length*to_enemy.magnitude();
 	bool const							novice = m_turn_value < turn_factor*(1.f - object().rank_cover());
 	bool const							arrived = object().Position().distance_to(destination) < 1.f;
@@ -329,6 +329,13 @@ void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance,
 				max_queue_interval = object().auto_max_queue_interval_close();
 			}
 	}
+	}
+
+	// a machine gunner sees that the enemy is held down, the belt is not endless
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (plan.suppresses(&object()) && plan.enemy_held_down()) {
+		min_queue_size					= _max(min_queue_size/2,u32(1));
+		max_queue_size					= _max(max_queue_size/2,u32(1));
 	}
 
 	min_queue_interval = iFloor(object().rank_delay()*float(min_queue_interval));
