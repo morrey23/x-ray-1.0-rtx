@@ -141,6 +141,7 @@ private:
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
+	float							m_fRankLastStand;	// the probability that he fights on when he falls
 	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
 
 	// what his own shots have done to his aim
@@ -835,8 +836,19 @@ public:
 
 public:
 	void						wounded(bool value);
-	bool						wounded(const CRestrictedObject *object) const;
 	IC		bool						wounded() const;
+
+	// the one who has fallen may fight on from the ground, for his enemies he is no wounded man then
+private:
+	bool								m_fights_on;
+
+private:
+	bool						can_fight_on() const;
+
+public:
+	IC		bool						fights_on() const;
+	IC		bool						helpless() const;
+	bool						helpless(const CRestrictedObject *object) const;
 
 	// the stages of a wound
 private:
@@ -858,11 +870,17 @@ private:
 	bool								m_wound_recovery_enabled;
 	u32									m_medkit_time;				// when a comrade has left him one
 
-	// the one who lies crawls away from his enemies
+	// the one who lies crawls away from his enemies, or turns to them and fires
 private:
 	enum ECrawlMotion {
 		eCrawlMotionIn = u32(0),	// he turns on his belly
 		eCrawlMotionMove,
+		eCrawlMotionTurn,			// to the enemy, on one place
+		eCrawlMotionAimIn,			// he takes the weapon in both hands
+		eCrawlMotionAim,
+		eCrawlMotionFire,
+		eCrawlMotionReload,
+		eCrawlMotionAimOut,
 		eCrawlMotionOut,			// he lies down as he lay
 		eCrawlMotionNone,
 	};
@@ -877,17 +895,23 @@ private:
 	Fvector								m_crawl_target;
 	float								m_crawl_distance;			// since he fell
 	float								m_crawl_yaw;
-	u32									m_crawl_time;				// when he goes on, or has to rest
+	u32									m_crawl_time;				// when he goes on, or has to rest. Behind his weapon : the end of a burst or of a pause
 
 private:
 	u32							lying_pose() const;
 	bool						can_crawl() const;
 	bool						find_crawl_target(Fvector &result) const;
+	bool						find_fight_target(Fvector &result, u32 max_time) const;
+	ECrawlMotion				choose_crawl_motion();
 	void						set_crawl_motion(ECrawlMotion motion);
 	MotionID					select_crawl_animation(bool &animation_movement_controller);
 	void						on_crawl_animation_end();
+	Fvector						crawl_direction() const;
+	float						turn_crawl(const Fvector &target, float angle);
 	bool						crawl(float time_delta);
+	void						update_fight(float time_delta);
 	void						update_crawl();
+	Fvector						fight_direction(const Fvector &position) const;
 
 private:
 	void						load_wound_stages(LPCSTR section);
@@ -1026,6 +1050,7 @@ public:
 	IC		float						rank_panic() const;
 	IC		float						rank_suppression() const;
 	IC		float						rank_recovery() const;
+	IC		float						rank_last_stand() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

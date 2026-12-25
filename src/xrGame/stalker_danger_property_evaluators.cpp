@@ -254,5 +254,5 @@ _value_type CStalkerPropertyEvaluatorEnemyWounded::evaluate	()
 	if (!stalker)
 		return					(false);
 
-	return						(stalker->wounded(&object().movement().restrictions()));
+	return						(stalker->helpless(&object().movement().restrictions()));
 }

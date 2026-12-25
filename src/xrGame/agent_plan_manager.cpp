@@ -254,7 +254,7 @@ const CMemberEnemy *CAgentPlanManager::find_enemy	(const MEMBER_STORAGE &fighter
 	const CMemberEnemy					*result = 0;
 	for (const CMemberEnemy &enemy : object().enemy().enemies()) {
 		const CAI_Stalker				*stalker = smart_cast<const CAI_Stalker*>(enemy.m_object);
-		if (!enemy.m_object->human_being() || (stalker && stalker->wounded()))
+		if (!enemy.m_object->human_being() || (stalker && stalker->helpless()))
 			continue;
 
 		if (on_the_way && (enemy.m_object == m_enemy))
@@ -818,7 +818,8 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 		return;
 
 	float const							open_part = helper->open_part(helped->Position());
-	bool const							covered = std::any_of(fighters.begin(),fighters.end(),[&](const CMemberOrder *order) {
+	// the wounded man may cover him himself
+	bool const							covered = helped->fights_on() || std::any_of(fighters.begin(),fighters.end(),[&](const CMemberOrder *order) {
 		return							((&order->object() != helper) && !order->detour() && can_cover(order->object()));
 	});
 	bool const							sensible = fis_zero(open_part) || (covered && (enemy_held_down() || !sees(*m_enemy,*helper)));
@@ -827,7 +828,7 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 
 	m_help_time							= Device.dwTimeGlobal;
 	bool const							goes = ::Random.randF() < preference(fighters).m_help;
-	Msg("PROBE_HELP %s (%s, rank %d) %s to %s, %.1f m, enemy %.1f m from him, open %.2f of the way, covered %d held down %d, quality %.2f plan %d",*helper->cName(),*helper->CharacterInfo().Community().id(),helper->Rank(),goes ? "goes" : "does not go",*helped->cName(),distance,helped->Position().distance_to(position),open_part,covered,enemy_held_down(),quality(),m_plan); // PROBE
+	Msg("PROBE_HELP %s (%s, rank %d) %s to %s, %.1f m, enemy %.1f m from him, open %.2f of the way, covered %d (fights on %d) held down %d, quality %.2f plan %d",*helper->cName(),*helper->CharacterInfo().Community().id(),helper->Rank(),goes ? "goes" : "does not go",*helped->cName(),distance,helped->Position().distance_to(position),open_part,covered,helped->fights_on(),enemy_held_down(),quality(),m_plan); // PROBE
 	if (!goes)
 		return;
 

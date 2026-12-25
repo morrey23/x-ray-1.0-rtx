@@ -217,6 +217,9 @@ cover_experienced_k			= 1
 recovery_novice_k			= -0.004	;of health in a second while he lies wounded, he gets up at 0.1. Below zero he does not recover without help
 recovery_experienced_k		= 0.008
 
+last_stand_novice_k			= 0.07		;the probability that he fights on from the ground when he falls, once for every fall
+last_stand_experienced_k	= 0.75
+
 spread						= 0.2		;people of the same rank differ, a part of the way from a novice to a master
 
 panic_novice_k				= 1.0		;how easily he loses his head when comrades fall, he is wounded or there are too many enemies
@@ -234,6 +237,13 @@ suppression_experienced_k	= 0.5
 [communities_suppression]
 monolith	=	0.2
 zombied		=	0
+
+;how often the people of a faction fight on from the ground when they fall, the others have 1. The rank counts too
+[communities_last_stand]
+monolith	=	15
+zombied		=	0
+bandit		=	0.5
+ecolog		=	0.5
 
 ;what a squad likes to do with its enemy, by the community of its first man. The greater the number, the more often, 0 is never.
 ;Numbers, losses, distance and ranks decide too, a community that is not here has 1, 0.5, 0, 1, 20, 0.7

@@ -240,7 +240,7 @@ xr_vector<Fvector> CAI_Stalker::flee_positions		() const
 {
 	xr_vector<Fvector>					result;
 	const CObject						*grenade = get_grenade(*this);
-	if (grenade || retreating() || agent_manager().plan().withdraws(this) || (under_fire() && !agent_manager().plan().goes_round(this)))
+	if (grenade || wounded() || retreating() || agent_manager().plan().withdraws(this) || (under_fire() && !agent_manager().plan().goes_round(this)))
 		result							= get_enemy_positions(*this);
 	if (grenade)
 		result.push_back				(grenade->Position());
