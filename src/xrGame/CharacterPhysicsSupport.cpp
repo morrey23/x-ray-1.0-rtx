@@ -469,7 +469,7 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 	IKinematics* const	K = m_EntityAlife.Visual( )->dcast_PKinematics( );
 	if (holder && (holder->wounded() || in_jump || K->LL_GetTransform( K->LL_GetBoneRoot() ).c.y < min_motion_height/* || holder->movement().current_params().cover())*/ ))
 		m		= MotionID();
-	Msg("PROBE_DEATH %s kill: wounded %d motion %d hit type %d by %s", *m_EntityAlife.cName(), holder && holder->wounded(), m.valid(), H.type(), H.who ? *H.who->cName() : "-"); // PROBE
+	Msg("PROBE_DEATH %s kill: wounded %d motion %d hit type %d by %s behind %d", *m_EntityAlife.cName(), holder && holder->wounded(), m.valid(), H.type(), H.who ? *H.who->cName() : "-", H.direction().dotproduct( prev_pose.k ) > .5f); // PROBE
 
 	if( m.valid( ) )//&& cmp( prev_pose, mXFORM ) 
 	{

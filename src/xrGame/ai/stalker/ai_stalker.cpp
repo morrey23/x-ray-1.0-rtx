@@ -35,6 +35,7 @@
 #include "../../detail_path_manager.h"
 #include "../../agent_manager.h"
 #include "../../agent_corpse_manager.h"
+#include "../../agent_plan_manager.h"
 #include "../../object_handler_planner.h"
 #include "../../object_handler_space.h"
 #include "../../memory_manager.h"
@@ -1000,19 +1001,21 @@ CPHDestroyable*		CAI_Stalker::ph_destroyable()
 #include "../../enemy_manager.h"
 #include "../../ai_object_location_impl.h"
 
-// who goes with his back to an enemy near by that sees him, once for every time that is longer than half a second // PROBE
-static void PROBE_back(CAI_Stalker &man) { // PROBE
-	static xr_map<u16,u32> since; u32 &start = since[man.ID()]; const CEntityAlive *enemy = 0; // PROBE
-	for (u32 i = 0, n = Level().Objects.o_count(); (i < n) && !enemy && man.g_Alive() && (man.movement().speed() > .3f); ++i) { // PROBE
-		CObject *object = Level().Objects.o_get_by_iterator(i); if (object->Position().distance_to_sqr(man.Position()) > _sqr(12.f)) continue; const CEntityAlive *other = smart_cast<const CEntityAlive*>(object); // PROBE
+// who goes with his back to an enemy within 50 metres that sees him, every time that is longer than half a second, and once a minute the sum // PROBE
+static void PROBE_back(CAI_Stalker &man, float dt) { // PROBE
+	struct record { u32 start; string512 text; }; static xr_map<u16,record> records; static float open_time = 0.f, fight_time = 0.f; static u32 sum_time = Device.dwTimeGlobal; // PROBE
+	record &r = records[man.ID()]; const CEntityAlive *enemy = 0; bool const alive = !!man.g_Alive(); // PROBE
+	for (u32 i = 0, n = Level().Objects.o_count(); (i < n) && !enemy && alive && (man.movement().speed() > .3f); ++i) { // PROBE
+		CObject *object = Level().Objects.o_get_by_iterator(i); if (object->Position().distance_to_sqr(man.Position()) > _sqr(50.f)) continue; const CEntityAlive *other = smart_cast<const CEntityAlive*>(object); // PROBE
 		if (!other || (other == &man) || !other->g_Alive() || !man.is_relation_enemy(other) || !other->visual_memory() || !other->visual_memory()->visible_now(&man)) continue; // PROBE
 		float yaw, pitch; Fvector().sub(other->Position(),man.Position()).getHP(yaw,pitch); if (angle_difference(-yaw,man.movement().m_body.current.yaw) > 2.f*PI/3.f) enemy = other; } // PROBE
-	if (!enemy || (start == u32(-1))) { if (!enemy) start = 0; return; } // PROBE
-	if (!start) start = Device.dwTimeGlobal; if (Device.dwTimeGlobal < start + 500) return; // PROBE
-	start = u32(-1); LPCSTR action = "-"; // PROBE
-	if (man.brain().initialized()) { CScriptActionBase *current = &man.brain().current_action(); while (CScriptActionPlannerAction *planner = smart_cast<CScriptActionPlannerAction*>(current)) { if (!planner->initialized()) break; current = &planner->current_action(); } action = typeid(*current).name(); } // PROBE
+	if (alive && man.memory().enemy().selected()) fight_time += dt; if (enemy) open_time += dt; // PROBE
+	if (Device.dwTimeGlobal > sum_time + 60000) { if (fight_time > 0.f) Msg("PROBE_BACK sum : %.1f s with an open back in %.0f s of all men in a fight, %.2f s a minute for a man",open_time,fight_time,60.f*open_time/fight_time); open_time = fight_time = 0.f; sum_time = Device.dwTimeGlobal; } // PROBE
+	if (!enemy) { if (r.text[0]) Msg("%s for %.1f s alive %d",r.text,float(Device.dwTimeGlobal - r.start)/1000.f,alive); r.start = 0; r.text[0] = 0; return; } // PROBE
+	if (!r.start) r.start = Device.dwTimeGlobal; if (r.text[0] || (Device.dwTimeGlobal < r.start + 500)) return; // PROBE
+	LPCSTR action = "-"; if (man.brain().initialized()) { CScriptActionBase *current = &man.brain().current_action(); while (CScriptActionPlannerAction *planner = smart_cast<CScriptActionPlannerAction*>(current)) { if (!planner->initialized()) break; current = &planner->current_action(); } action = typeid(*current).name(); } // PROBE
 	const CWeapon *weapon = smart_cast<const CWeapon*>(man.best_weapon()); const xr_vector<const CEntityAlive*> &known = man.memory().enemy().objects(); // PROBE
-	Msg("PROBE_BACK %d rank %d %s enemy %d at %.1f m selected %d known %d seen %d ammo %d state %d mental %d run %d speed %.1f",man.ID(),man.Rank(),action,enemy->ID(),enemy->Position().distance_to(man.Position()),man.memory().enemy().selected() == enemy,std::find(known.begin(),known.end(),enemy) != known.end(),man.memory().visual().visible_now(enemy),weapon ? weapon->GetAmmoElapsed() : -1,weapon ? int(weapon->GetState()) : -1,int(man.movement().mental_state()),man.movement().movement_type() == eMovementTypeRun,man.movement().speed()); // PROBE
+	sprintf_s(r.text,"PROBE_BACK %d rank %d %s enemy %d at %.1f m selected %d known %d seen %d ammo %d state %d mental %d run %d speed %.1f plan %d turn %d",man.ID(),man.Rank(),action,enemy->ID(),enemy->Position().distance_to(man.Position()),man.memory().enemy().selected() == enemy,std::find(known.begin(),known.end(),enemy) != known.end(),man.memory().visual().visible_now(enemy),weapon ? weapon->GetAmmoElapsed() : -1,weapon ? int(weapon->GetState()) : -1,int(man.movement().mental_state()),man.movement().movement_type() == eMovementTypeRun,man.movement().speed(),int(man.agent_manager().plan().current_plan()),man.agent_manager().plan().can_run(&man)); // PROBE
 } // PROBE
 
 void CAI_Stalker::shedule_Update(u32 DT)
@@ -1086,7 +1089,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 				if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
 #endif
 					Think();
-			PROBE_back(*this); // PROBE
+			PROBE_back(*this,dt); // PROBE
 			m_dwLastUpdateTime = Device.dwTimeGlobal;
 			Device.Statistic->AI_Think.End();
 			VERIFY(_valid(Position()));
