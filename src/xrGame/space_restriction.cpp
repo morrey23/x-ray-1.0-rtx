@@ -90,6 +90,8 @@ bool CSpaceRestriction::accessible				(u32 level_vertex_id, float radius)
 	}
 
 	return							(
+		ai().level_graph().valid_vertex_id(level_vertex_id)
+		&&
 		(
 			m_out_space_restriction ? 
 			m_out_space_restriction->inside(level_vertex_id,false,radius) :

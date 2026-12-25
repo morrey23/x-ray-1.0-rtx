@@ -154,7 +154,7 @@ float cover_in_direction(u32 level_vertex_id, const Fvector &direction)
 {
 	float			y,p;
 	direction.getHP	(y,p);
-	return			(ai().level_graph().cover_in_direction(y,level_vertex_id));
+	return			(ai().level_graph().valid_vertex_id(level_vertex_id) ? ai().level_graph().cover_in_direction(y,level_vertex_id) : 0.f);
 }
 
 float rain_factor()
@@ -165,6 +165,9 @@ float rain_factor()
 
 u32	vertex_in_direction(u32 level_vertex_id, Fvector direction, float max_distance)
 {
+	if (!ai().level_graph().valid_vertex_id(level_vertex_id))
+		return		(level_vertex_id);
+
 	direction.normalize_safe();
 	direction.mul	(max_distance);
 	Fvector			start_position = ai().level_graph().vertex_position(level_vertex_id);
@@ -176,6 +179,9 @@ u32	vertex_in_direction(u32 level_vertex_id, Fvector direction, float max_distan
 
 Fvector vertex_position(u32 level_vertex_id)
 {
+	if (!ai().level_graph().valid_vertex_id(level_vertex_id))
+		return		(Fvector().set(0.f,0.f,0.f));
+
 	return			(ai().level_graph().vertex_position(level_vertex_id));
 }
 

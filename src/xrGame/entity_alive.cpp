@@ -263,6 +263,9 @@ BOOL CEntityAlive::net_Spawn	(CSE_Abstract* DC)
 
 void CEntityAlive::net_Destroy	()
 {
+	// a motion of death works over the shell and the visual, the inherited deletes both
+	if (character_physics_support())
+		character_physics_support()->destroy_imotion	();
 	inherited::net_Destroy		();
 }
 
