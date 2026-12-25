@@ -1161,6 +1161,19 @@ bool CAI_Stalker::looked_out() const
 	return					(action && action->looked_out());
 }
 
+bool CAI_Stalker::can_give_sign() const
+{
+	if (!g_Alive() || wounded() || hardly_stands() || stunned() || launches() || under_fire() || enemies_see_me())
+		return				(false);
+
+	const CStalkerCombatActionSmartCover	*action = smart_cover_action();
+	if (action ? !action->can_give_sign() : !!animation().global_selector())
+		return				(false);
+
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(inventory().ActiveItem());
+	return					(weapon && (weapon->GetState() == CWeapon::eIdle) && (movement().movement_type() == eMovementTypeStand));
+}
+
 // the enemy is before him and his hands reach him
 bool CAI_Stalker::enemy_reached(const CEntityAlive &enemy) const
 {

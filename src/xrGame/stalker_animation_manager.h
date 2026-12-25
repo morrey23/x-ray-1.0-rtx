@@ -39,6 +39,7 @@ private:
 	CStalkerAnimationPair			m_global;
 	CStalkerAnimationPair			m_head;
 	CStalkerAnimationPair			m_torso;
+	CStalkerAnimationPair			m_sign;		// of the leader to the others, only the torso plays it
 	CStalkerAnimationPair			m_legs;
 	CStalkerAnimationPair			m_script;
 
@@ -74,6 +75,7 @@ private:
 #ifdef USE_HEAD_BONE_PART_FAKE
 private:
 	u32								m_script_bone_part_mask;
+	u32								m_torso_bone_part_mask;
 #endif // USE_HEAD_BONE_PART_FAKE
 
 private:
@@ -152,6 +154,7 @@ private:
 private:
 			MotionID				assign_head_animation	();
 			MotionID				assign_torso_animation	();
+			MotionID				assign_sign_animation	();
 			MotionID				assign_legs_animation	();
 	const CStalkerAnimationScript	&assign_script_animation();
 			void					clear_unsafe_callbacks	();
@@ -176,6 +179,7 @@ private:
 private:
 	IC		void 					play_head				();
 	IC		void 					play_torso				();
+			bool 					play_sign				();
 			void 					play_legs				();
 			void 					update_impl				();
 

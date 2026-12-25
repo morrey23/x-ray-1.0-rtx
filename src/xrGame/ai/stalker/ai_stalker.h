@@ -422,6 +422,7 @@ public:
 	Fvector						launch_direction(const Fvector &position) const;
 	IC		CLaunch						&launch();
 	IC		bool						launches() const;
+	bool						can_give_sign() const;	// nobody sees him, he stands still and his left hand is free
 	bool						launches_rocket() const;	// he stands in the open for it
 
 	virtual	void						stun(float power, const Fvector &position);

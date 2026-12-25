@@ -2608,6 +2608,12 @@ bool CStalkerCombatActionSmartCover::can_throw_grenade	() const
 	return								(m_loophole.m_description && motion("grenade_1") && smart_cast<const CWeapon*>(object().inventory().ActiveItem()));
 }
 
+// the one who lies needs his hands
+bool CStalkerCombatActionSmartCover::can_give_sign	() const
+{
+	return								((m_state == eStateIdle) && m_loophole.m_description->has_wall());
+}
+
 Fvector CStalkerCombatActionSmartCover::throw_position	() const
 {
 	return								(m_loophole.throw_position());
@@ -2923,7 +2929,8 @@ void CStalkerCombatActionSmartCover::update_state	()
 		return;
 	}
 
-	if ((m_state != eStateIdle) || !enemy)
+	CAgentPlanManager const				&plan = object().agent_manager().plan();
+	if ((m_state != eStateIdle) || !enemy || (plan.sign(&object()) != CAgentPlanManager::eSignNone))
 		return;
 
 	if (!weapon || (weapon->GetState() == CWeapon::eReload) || need_reload(*weapon))
@@ -2940,7 +2947,6 @@ void CStalkerCombatActionSmartCover::update_state	()
 	}
 
 	// nobody hides for long while a comrade goes round the enemy
-	CAgentPlanManager const				&plan = object().agent_manager().plan();
 	if (!time_is_out && !plan.need_covering_fire())
 		return;
 

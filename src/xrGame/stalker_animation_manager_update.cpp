@@ -64,6 +64,7 @@ IC	void CStalkerAnimationManager::play_script_impl			()
 	clear_unsafe_callbacks	();
 	global().reset			();
 	torso().reset			();
+	m_sign.reset			();
 	legs().reset			();
 
 	const CStalkerAnimationScript	&selected = assign_script_animation();
@@ -130,6 +131,12 @@ IC	void CStalkerAnimationManager::play_global_impl			(const MotionID &animation,
 	torso().reset			();
 	legs().reset			();
 
+	// after a sign the pose takes the torso back
+	bool const				signed_before = !!m_sign.animation();
+	bool const				signs = play_sign();
+	if (signed_before && !signs)
+		global().make_inactual	();
+
 	global().animation		(animation);
 	global().play			(
 		m_skeleton_animated,
@@ -137,7 +144,7 @@ IC	void CStalkerAnimationManager::play_global_impl			(const MotionID &animation,
 		animation_movement_controller,
 		true,
 		false,
-		m_script_bone_part_mask,
+		signs ? m_script_bone_part_mask & ~m_torso_bone_part_mask : m_script_bone_part_mask,
 		true
 	);
 
@@ -184,6 +191,21 @@ IC	void CStalkerAnimationManager::play_torso				()
 {
 	torso().animation		(assign_torso_animation());
 	torso().play			(m_skeleton_animated,torso_play_callback,false,false);
+}
+
+bool CStalkerAnimationManager::play_sign					()
+{
+	const MotionID			&animation = assign_sign_animation();
+	if (!animation) {
+		m_sign.reset		();
+		return				(false);
+	}
+
+	torso().reset			();
+	m_sign.animation		(animation);
+	m_sign.play				(m_skeleton_animated,0,false,true,false,m_torso_bone_part_mask,true);
+
+	return					(true);
 }
 
 void CStalkerAnimationManager::play_legs					()
@@ -235,7 +257,8 @@ void CStalkerAnimationManager::update_impl					()
 		return;
 
 	play_head				();
-	play_torso				();
+	if (!play_sign())
+		play_torso			();
 	play_legs				();
 
 	torso().synchronize		(m_skeleton_animated,m_legs);

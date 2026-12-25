@@ -19,6 +19,8 @@
 #include "entitycondition.h"
 #include "stalker_animation_data.h"
 #include "stalker_animation_manager_impl.h"
+#include "agent_manager.h"
+#include "agent_plan_manager.h"
 
 const u32	need_look_back_time_interval = 2000;
 
@@ -341,6 +343,22 @@ MotionID CStalkerAnimationManager::missile_animation(u32 slot, const EBodyState 
 		return					(animation[6].A[3]);
 	}
 	}
+}
+
+// the weapon stays in the right hand, every kind of it has motions of its own
+MotionID CStalkerAnimationManager::assign_sign_animation()
+{
+	static LPCSTR const				names[] = { "", "norm_alert_command_0", "uhodi_%d_0", "gop_stop_%d_0", "norm_torso_%d_hello_0", "cr_raciya_%d_talk_0" };
+
+	CAgentPlanManager::ESign const	sign = object().agent_manager().plan().sign(&object());
+	if (sign == CAgentPlanManager::eSignNone)
+		return						(MotionID());
+
+	fill_object_info();
+
+	string64						name;
+	sprintf_s(name, names[sign], object_slot());
+	return							(m_skeleton_animated->ID_Cycle_Safe(name));
 }
 
 MotionID CStalkerAnimationManager::assign_torso_animation()
