@@ -230,6 +230,9 @@ public:
 			sprintf_s	(text, "weather: %s, wind: %.1f m/s, at the camera %.1f, to %.2f %.2f, %u things fly", environment.CurrentWeatherName.c_str(),
 				environment.wind_strength_factor * 20.f, wind.GetSpeed(Device.vCameraPosition), wind.GetDirection().x, wind.GetDirection().z, wind.GetItemCount());
 			AddText		(content, text);
+			sprintf_s	(text, "smoke of the shots: in %u cells, 10 metres before the camera %.0f%% of the sight is left", wind.GetSmokeCount(),
+				100.f * wind.GetClear(Device.vCameraPosition, Fvector().mad(Device.vCameraPosition, Device.vCameraDirection, 10.f)));
+			AddText		(content, text);
 			// the angle is the one that set_actor_direction takes to look there
 			const Fvector			to_sun		= Fvector().invert(environment.CurrentEnv->sun_dir);
 			sprintf_s	(text, "sun: at angle %.2f, %.0f degrees high, color %.2f %.2f %.2f", atan2f(to_sun.x, to_sun.z), rad2deg(asinf(clampr(to_sun.y, -1.f, 1.f))),
