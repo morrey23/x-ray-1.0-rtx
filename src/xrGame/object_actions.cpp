@@ -184,6 +184,7 @@ void CObjectActionReload::initialize		()
 	}
 
 	object().inventory().Action	(kWPN_RELOAD,	CMD_START);
+	object().on_weapon_reload	();
 }
 
 void CObjectActionReload::execute			()

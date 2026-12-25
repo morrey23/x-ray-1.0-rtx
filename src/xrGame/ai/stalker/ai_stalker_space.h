@@ -47,6 +47,7 @@ namespace StalkerSpace {
 		eStalkerSoundEnemyCriticallyWounded,
 		eStalkerSoundEnemyKilledOrWounded,
 		eStalkerSoundThrowGrenade,
+		eStalkerSoundPostCombat,
 
 		eStalkerSoundScript,
 		eStalkerSoundDummy = u32(-1),
@@ -79,6 +80,8 @@ namespace StalkerSpace {
 		eStalkerSoundMaskKillWounded				= (1 << 12) | eStalkerSoundMaskDanger,
 		eStalkerSoundMaskEnemyCriticallyWounded		= (1 << 13) | eStalkerSoundMaskDanger,
 		eStalkerSoundMaskEnemyKilledOrWounded		= (1 << 14) | eStalkerSoundMaskDanger,
+		eStalkerSoundMaskThrowGrenade				= (1 << 15) | eStalkerSoundMaskDanger,
+		eStalkerSoundMaskPostCombat					= (1 << 16) | eStalkerSoundMaskDanger,
 		eStalkerSoundMaskPanicHuman					= eStalkerSoundMaskDanger,
 		eStalkerSoundMaskPanicMonster				= eStalkerSoundMaskDanger,
 		eStalkerSoundMaskTolls						= eStalkerSoundMaskDanger,

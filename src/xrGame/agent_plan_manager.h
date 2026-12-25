@@ -28,6 +28,15 @@ public:
 		ePlanRest,							// they have broken away and sit in far covers until they come again
 	};
 
+	enum ESign {							// of the leader when the plan changes, those who have to go wait for the end of it
+		eSignNone				= u32(0),
+		eSignRound,							// a hand up, then to the left and to the right : they come by two sides
+		eSignForward,
+		eSignBack,
+		eSignStop,
+		eSignRadio,							// to those who have gone round and do not see him
+	};
+
 	typedef CAgentMemberManager::MEMBER_STORAGE		MEMBER_STORAGE;
 	typedef CAgentMemberManager::squad_mask_type	squad_mask_type;
 
@@ -50,20 +59,25 @@ private:
 	squad_mask_type			m_run_mask;			// whose turn to run is
 	u32						m_run_time;
 	u32						m_smoke_time;		// when they have thrown a smoke grenade
+	ESign					m_sign;				// from the beginning of the plan
+	squad_mask_type			m_sign_mask;		// who gives it
 
 protected:
 	IC		CAgentManager	&object				() const;
-			MEMBER_STORAGE	fighters			() const;
+			MEMBER_STORAGE	fighters			() const;	// the leader is the first
 			float			quality				() const;	// of their work together, by the ranks : .25 of novices, 1.7 of masters
 			const CMemberEnemy	*find_enemy		(const MEMBER_STORAGE &fighters) const;
 			bool			can_change_enemy	() const;
 			Fvector			enemy_position		() const;
 			bool			enemy_lost			() const;
+			bool			enemy_runs			(const MEMBER_STORAGE &fighters) const;	// away from them, with his back to them
 			float			delay				(float time) const;	// of a squad of the quality 1, half of it is enough when the enemy is held down
 			bool			in_contact			(const MEMBER_STORAGE &fighters) const;
 			bool			losing				(const MEMBER_STORAGE &fighters) const;
 			CPreference		preference			(const MEMBER_STORAGE &fighters) const;
 			EPlan			favourite_plan		(const MEMBER_STORAGE &fighters) const;	// by chance, a squad does not do the same every time
+			ESign			choose_sign			(EPlan plan, const MEMBER_STORAGE &fighters) const;
+			bool			waits_for_sign		() const;
 			void			set_plan			(EPlan plan, const MEMBER_STORAGE &fighters);
 			void			start_plan			(EPlan plan, const MEMBER_STORAGE &fighters);
 			bool			choose_detour		(const MEMBER_STORAGE &fighters);
@@ -85,6 +99,7 @@ public:
 			void			update_masks		(const squad_mask_type &mask);
 			void			remove_links		(CObject *object);
 	IC		EPlan			current_plan		() const;
+			ESign			sign				(const CAI_Stalker *stalker) const;	// that he gives at this moment
 
 			bool			can_detour			(const CAI_Stalker *stalker) const;
 			Fvector			detour_direction	(const CAI_Stalker *stalker) const;	// from the enemy to the place where he goes
