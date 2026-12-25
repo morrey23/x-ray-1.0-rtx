@@ -421,6 +421,70 @@ const CCoverPoint *CAI_Stalker::find_retreat_cover	(const Fvector &position_to_r
 	return								(result);
 }
 
+// The next place on the way round the enemy, to where the direction from him leads : he goes from one hidden place to another.
+// 0 : he is there, or there is nothing better than where he stands
+const CCoverPoint *CAI_Stalker::find_detour_cover	(const Fvector &position_to_detour, const Fvector &direction)
+{
+	static const float					radius = 25.f, min_enemy_distance = 8.f;
+	static const u32					max_count = 8;				// the search costs rays
+	static const float					min_gain = 4.f;				// it makes no sense to run for less
+
+	// a place is worth the metres that he has to run, and these are added to them
+	static const float					left_value = 3.f;			// a metre that is still left to go round the enemy
+	static const float					exposed_value = 15.f;		// an enemy sees him there
+	static const float					danger_value = 30.f;		// a grenade or a corpse lies there, or he has been hit there
+	static const float					open_value = 1.f;			// a metre under fire is worth two
+
+	float const							enemy_distance = Position().distance_to(position_to_detour);
+	auto								left_distance = [&](const Fvector &position) {
+		Fvector							from_enemy = Fvector().sub(position,position_to_detour);
+		from_enemy.y					= 0.f;
+		return							(enemy_distance*acosf(clampr(from_enemy.normalize_safe().dotproduct(direction),-1.f,1.f)));
+	};
+	auto								past_enemy = [&](const Fvector &position) {
+		Fvector const					way = Fvector().sub(position,Position());
+		float const						progress = Fvector().sub(position_to_detour,Position()).dotproduct(way)/_max(way.square_magnitude(),EPS_L);
+		return							(Fvector().mad(Position(),way,clampr(progress,0.f,1.f)).distance_to(position_to_detour) < _min(min_enemy_distance,.9f*enemy_distance));
+	};
+
+	const CCoverPoint					*result = 0;
+	float								best_value = left_value*left_distance(Position()) - min_gain;
+	if (best_value <= 0.f)
+		return							(0);
+
+	typedef std::pair<float,const CCoverPoint*>	CANDIDATE;
+	xr_vector<CANDIDATE>				candidates;
+	CStalkerMovementRestrictor const	restrictor(this,true);
+	xr_vector<CCoverPoint*>				covers;
+	ai().cover_manager().covers().nearest	(Position(),radius,covers);
+	for (const CCoverPoint *cover : covers) {
+		Fvector const					&position = cover->position();
+		float const						value = position.distance_to(Position()) + left_value*left_distance(position) + danger_value*(1.f - agent_manager().location().danger(cover,this));
+		if ((value < best_value) && (_abs(position.y - Position().y) <= 3.f) && !past_enemy(position) && movement().restrictions().accessible(position) && restrictor(cover))
+			candidates.push_back		(CANDIDATE(value,cover));
+	}
+	std::sort							(candidates.begin(),candidates.end());
+	if (candidates.size() > max_count)
+		candidates.resize				(max_count);
+
+	xr_vector<Fvector> const			enemy_positions = get_enemy_positions(*this);
+	for (const CANDIDATE &candidate : candidates) {
+		// rays can only add to the value
+		if (candidate.first >= best_value)
+			break;
+
+		Fvector const					&position = candidate.second->position();
+		float const						open_distance = position.distance_to(Position())*smart_cover::open_part(Position(),position,enemy_positions,this);
+		float const						value = candidate.first + open_value*open_distance + exposed_value*float(smart_cover::blind_loophole(position,enemy_positions,this).m_exposed_count) + restrictor.comrades_value(candidate.second);
+		if (value >= best_value)
+			continue;
+
+		result							= candidate.second;
+		best_value						= value;
+	}
+	return								(result);
+}
+
 // does the other one stand before the barrel of the one who fires from the position
 static bool in_line									(const Fvector &position, const Fvector &other, const Fvector &enemy_position)
 {
@@ -485,6 +549,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	static const float					danger_value = 30.f;	// a grenade or a corpse lies there, or he has been hit there
 	static const float					open_value = 2.f;		// a metre under fire is worth three
 	static const float					change_value = 6.f;		// it is not the place that he has or runs to
+	static const float					plan_value = 30.f;		// it is his turn to run, and this place does not serve the plan of the squad
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if (!enemy || !enemy->human_being())
@@ -522,6 +587,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 			_max(enemy_distance - maximum_enemy_distance,0.f) +
 			danger_value*(1.f - agent_manager().location().danger(cover,this)) +
 			restrictor.comrades_value(cover) +
+			plan_value*(1.f - agent_manager().plan().weight(cover,this)) +
 			(cover != m_best_cover ? change_value : 0.f)
 		);
 	};
