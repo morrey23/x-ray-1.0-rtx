@@ -2,7 +2,7 @@
 
 // The artists of the game have told cloth, stone, wood, leaves, weapons and metal apart, by the material of every texture in textures.ltx.
 // These are the last numbers of each as the picture packs them.
-static const uint	CLOTH = 4, STONE = 7, WOOD = 10, TILE = 12, LEAVES = 15, WEAPON = 21, METAL = 30, POLISHED = 31;	// skin goes with the stone, earth with the wood
+static const uint	CLOTH = 4, STONE = 7, WOOD = 10, TILE = 12, LEAVES = 13, PAINT = 16, WEAPON = 21, METAL = 30, POLISHED = 31;	// skin goes with the stone, earth with the wood, cars with the paint
 
 struct stuff
 {
@@ -16,11 +16,11 @@ struct stuff
 stuff get_stuff(uint kind, float4 color)
 {
 	const float2 rough	= kind <= CLOTH ? float2(1, 0.7) : kind <= STONE ? float2(0.95, 0.45) : kind <= WOOD ? float2(0.95, 0.5) : kind <= TILE ? float2(0.6, 0.2)
-		: kind <= LEAVES ? float2(0.8, 0.45) : kind <= WEAPON ? float2(0.5, 0.2) : kind <= METAL ? float2(0.7, 0.2) : float2(0.7, 0.05);
+		: kind <= LEAVES ? float2(0.8, 0.45) : kind <= PAINT ? float2(0.7, 0.2) : kind <= WEAPON ? float2(0.5, 0.2) : kind <= METAL ? float2(0.7, 0.2) : float2(0.7, 0.05);
 	const float high	= max(color.r, max(color.g, color.b));
 	const float low		= min(color.r, min(color.g, color.b));
 	// the lens of a sight or of binoculars lies on the texture of the whole thing: nothing else there is dark and shines so much
-	const float lens	= kind > LEAVES && kind <= WEAPON ? smoothstep(0.25, 0.4, color.a) * (1 - smoothstep(0.35, 0.6, high)) : 0;
+	const float lens	= kind > PAINT && kind <= WEAPON ? smoothstep(0.25, 0.4, color.a) * (1 - smoothstep(0.35, 0.6, high)) : 0;
 	// bare metal is grey: what has a colour on it is paint, rust or wood
 	const float bare	= kind > LEAVES && kind <= METAL ? (1 - smoothstep(0.1, 0.4, (high - low) / max(high, 0.02))) * (1 - lens) : 0;
 	stuff s;

@@ -20,7 +20,7 @@ struct alignas(D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT) CDeferred::SParam
 	float				mip_bias;
 	float				height;
 	float				relief;
-	float				unused;
+	float				moment;
 	Fvector4			wave;
 	Fvector2			wind;
 	Fvector2			jitter;
@@ -232,7 +232,7 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	if (!name || !!element->flags.bWmark != is_level_mark || (strncmp(name, "deffer_base_", 12) && !is_ground && !is_lod && !is_sprite && !is_level_mark && !is_mark && !is_blood && !is_screen) || strstr(name, "_steep") || strstr(name, "_atoc") || strchr(name, '('))
 		return			false;
 	const LPCSTR		corners		= *pass.vs->cName;
-	const bool			is_model	= !strncmp(corners, "deffer_model_", 13);
+	const bool			is_model	= !strncmp(corners, "deffer_model_", 13), has_holes = !!strstr(name, "_aref");
 	const LPCSTR		detail		= strstr(name, "_d");
 	const bool			has_detail	= detail && (detail[2] == 0 || detail[2] == '-' || detail[2] == 'b');
 	SDraw&				draw		= look.draw;
@@ -241,7 +241,9 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	if (draw.mode & BUMP && strstr(name, "-hq"))
 	{
 		draw.mode		|= PARALLAX;
-		if (!is_model)		// on a body it would swim, and every new one would stop the game for a moment
+		// on a body it would swim, and every new one would stop the game for a moment; and what has holes is a thin sheet: the look would catch
+		// a bar of a grate in one frame and miss it in the next one
+		if (!is_model && !has_holes)
 			draw.heights	= GetHeights(CTextureFile::GetName(pass, "s_bumpX"), draw.mode);
 		if (draw.heights.y - draw.heights.x > 0.08f)		// else it is flat, and only the packing trembles
 			draw.mode	|= RELIEF;
@@ -276,7 +278,7 @@ bool CDeferred::FindLook(const ShaderElement* element, SLook& look)
 	const CTextureDescrMngr&	about	= dxRenderDeviceRender::Instance().Resources->m_textures_description;
 	draw.material		= is_lod ? 0.f : (about.GetMaterial(base) + .5f) / 4.f;		// lod.ps, CRender::apply_lmaterial
 	draw.detail_scale	= draw.mode & DETAIL ? about.GetDetailScale(base) : 1.f;
-	const bool			is_tree		= !strncmp(corners, "deffer_tree_", 12), is_grass = !strncmp(corners, "deffer_detail_", 14), has_holes = !!strstr(name, "_aref");
+	const bool			is_tree		= !strncmp(corners, "deffer_tree_", 12), is_grass = !strncmp(corners, "deffer_detail_", 14);
 	if (is_tree && strncmp(corners, "deffer_tree_s_", 14))
 		draw.mode		|= SWAYS;
 	if (is_lod || is_sprite || is_mark || is_blood || is_screen)
@@ -643,6 +645,7 @@ void CDeferred::Draw()
 	params[0].mip_bias	= RImplementation.Post.GetMipBias();
 	params[0].height	= ps_r2_df_parallax_h;
 	params[0].relief	= ps_r5_relief;
+	params[0].moment	= RImplementation.Post.IsSmoothEnabled() ? float(Device.dwFrame % 64) : -1.f;
 	FTreeVisual::GetWave	(params[0].wave, params[0].wind);
 	params[0].jitter	= RImplementation.Post.GetJitter();
 	params[0].size.set	(float(HW.m_SceneWidth), float(HW.m_SceneHeight));

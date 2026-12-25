@@ -189,11 +189,13 @@ float2 get_uv(surface s, uint triangle_index, float2 place)
 	return get_uv(first, s.uv_scale) * (1 - place.x - place.y) + get_uv(first + 1, s.uv_scale) * place.x + get_uv(first + 2, s.uv_scale) * place.y;
 }
 
-// The shadow map cuts the leaves out by the same rule: def_aref in common_defines.h.
-bool is_hole(uint mesh, uint triangle_index, float2 place)
+// The shadow map cuts the leaves out by the same rule: def_aref in common_defines.h. In the picture the leaves tremble, for the rays the
+// tree only leans: what a ray meets right at its start is the leaf that it comes from.
+static const float	TREMBLE		= 0.05;
+bool is_hole(uint mesh, uint triangle_index, float2 place, float along)
 {
 	const surface s	= surfaces[mesh];
-	return alphas[NonUniformResourceIndex(s.texture)].SampleLevel(linear_wrap, get_uv(s, triangle_index, place), 0) < 200.0 / 255.0;
+	return along < TREMBLE || alphas[NonUniformResourceIndex(s.texture)].SampleLevel(linear_wrap, get_uv(s, triangle_index, place), 0) < 200.0 / 255.0;
 }
 
 RayDesc get_ray(float3 origin, float3 direction, float length)
@@ -212,7 +214,7 @@ bool is_hidden(float3 origin, float3 direction, float length, uint what = REST)
 	RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> query;
 	query.TraceRayInline(scene, RAY_FLAG_NONE, what, get_ray(origin, direction, length));
 	while (query.Proceed())
-		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
+		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics(), query.CandidateTriangleRayT()))
 			query.CommitNonOpaqueTriangleHit();
 	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
 }
@@ -232,7 +234,7 @@ float trace(float3 origin, float3 direction, float length, uint what = REST)
 	RayQuery<RAY_FLAG_NONE> query;
 	query.TraceRayInline(scene, RAY_FLAG_NONE, what, get_ray(origin, direction, length));
 	while (query.Proceed())
-		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
+		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics(), query.CandidateTriangleRayT()))
 			query.CommitNonOpaqueTriangleHit();
 	return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? query.CommittedRayT() : 0;
 }

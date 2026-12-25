@@ -79,7 +79,8 @@ void main(uint3 id : SV_DispatchThreadID)
 	{
 		seed	= uint3(id.xy, frame);
 		const float4 surface	= surface_in[id.xy];
-		const float3 bumps	= normalize(surface.xyz);
+		float3 bumps	= normalize(surface.xyz);
+		bumps	-= normal * min(dot(bumps, normal) * 2, 0);		// the back of a leaf: it has the normal of its front
 		sheen	= get_sheen(ways, bumps, normalize(p - eye), surface.w % 2);
 		sum		*= get_relief(ways, normal, bumps) * (depth[id.xy] < HUD ? 1 : get_open(p, normal, bumps));
 	}

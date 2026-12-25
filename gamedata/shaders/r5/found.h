@@ -117,7 +117,7 @@ bool find(float3 origin, float3 way, float level, out place found)
 	RayQuery<RAY_FLAG_NONE> query;
 	query.TraceRayInline(scene, RAY_FLAG_NONE, REST, get_ray(origin, way, FAR));
 	while (query.Proceed())
-		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics()))
+		if (!is_hole(query.CandidateInstanceID() + query.CandidateGeometryIndex(), query.CandidatePrimitiveIndex(), query.CandidateTriangleBarycentrics(), query.CandidateTriangleRayT()))
 			query.CommitNonOpaqueTriangleHit();
 
 	found.position	= origin + way * query.CommittedRayT();
