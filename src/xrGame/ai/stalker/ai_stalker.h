@@ -49,6 +49,7 @@ namespace MonsterSpace {
 
 namespace StalkerSpace {
 	enum EBodyAction;
+	enum EFright;
 	enum EMeleeAnimation;
 	struct SLaunchStyle;
 };
@@ -139,6 +140,7 @@ private:
 	float							m_fRankDelay;		// between his bursts, and while he hides
 	float							m_fRankCover;		// the part of a fight when he thinks of a cover
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
+	float							m_fRankFright;		// how often he cowers, 0 - never
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 	float							m_fRankLastStand;	// the probability that he fights on when he falls
@@ -153,6 +155,11 @@ private:
 private:
 	float							m_suppression;		// when the last of them passed
 	u32								m_suppression_time;
+
+	// he does not know what to do for a moment
+private:
+	StalkerSpace::EFright			m_fright;			// the last one
+	u32								m_fright_end_time;
 
 	// hand to hand
 private:
@@ -332,6 +339,11 @@ public:
 	bool						ready_to_detour();
 	bool						panic();
 	bool						retreating() const;
+	bool						frighten(StalkerSpace::EFright fright);	// true if he shows it, then for a second or two he does nothing else
+	void						calm_down();
+	bool						frightened() const;
+	bool						should_cower() const;	// the one who hides in a pose only stays there longer
+	IC		StalkerSpace::EFright		fright() const;
 	bool						enemies_see_me() const;
 	bool						sees_me(const CEntityAlive &enemy) const;
 	bool						enemy_near() const;
@@ -1048,6 +1060,7 @@ public:
 	IC		float						rank_delay() const;
 	IC		float						rank_cover() const;
 	IC		float						rank_panic() const;
+	IC		float						rank_fright() const;
 	IC		float						rank_suppression() const;
 	IC		float						rank_recovery() const;
 	IC		float						rank_last_stand() const;

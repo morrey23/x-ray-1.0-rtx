@@ -43,6 +43,7 @@ void CStalkerDangerPlanner::setup				(CAI_Stalker *object, CPropertyStorage *sto
 	inherited::setup		(object,storage);
 
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToCower, false);
 
 	clear					();
 	add_evaluators			();
@@ -85,6 +86,7 @@ void CStalkerDangerPlanner::add_evaluators		()
 	add_evaluator			(eWorldPropertyDangerBySound		,xr_new<CStalkerPropertyEvaluatorDangerBySound>		(m_object,"danger by sound"));
 	add_evaluator			(eWorldPropertyCriticallyWounded	,xr_new<CStalkerPropertyEvaluatorCriticallyWounded>	(m_object,"critically wounded"));
 	add_evaluator			(eWorldPropertyShouldKneel			,xr_new<CStalkerPropertyEvaluatorShouldKneel>		(m_object,"should kneel"));
+	add_evaluator			(eWorldPropertyShouldCower			,xr_new<CStalkerPropertyEvaluatorShouldCower>		(m_object,"should cower"));
 }
 
 void CStalkerDangerPlanner::add_actions			()
@@ -120,6 +122,7 @@ void CStalkerDangerPlanner::add_actions			()
 	combat_action			= xr_new<CStalkerActionCriticalHit>	(m_object,"critical hit");
 	add_condition			(combat_action,eWorldPropertyCriticallyWounded,true);
 	add_condition			(combat_action,eWorldPropertyShouldKneel,	false);
+	add_condition			(combat_action,eWorldPropertyShouldCower,	false);
 	add_effect				(combat_action,eWorldPropertyCriticallyWounded,false);
 	add_operator			(eWorldOperatorCriticallyWounded,			combat_action);
 
@@ -128,4 +131,11 @@ void CStalkerDangerPlanner::add_actions			()
 	add_effect				(combat_action,eWorldPropertyShouldKneel,	false);
 	add_effect				(combat_action,eWorldPropertyCriticallyWounded,false);
 	add_operator			(eWorldOperatorStunned,						combat_action);
+
+	combat_action			= xr_new<CStalkerCombatActionFrightened>	(m_object,"frightened");
+	add_condition			(combat_action,eWorldPropertyShouldKneel,	false);
+	add_condition			(combat_action,eWorldPropertyShouldCower,	true);
+	add_effect				(combat_action,eWorldPropertyShouldCower,	false);
+	add_effect				(combat_action,eWorldPropertyCriticallyWounded,false);
+	add_operator			(eWorldOperatorFrightened,					combat_action);
 }

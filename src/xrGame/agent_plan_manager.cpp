@@ -387,6 +387,10 @@ void CAgentPlanManager::set_plan		(EPlan plan, const MEMBER_STORAGE &fighters)
 {
 	m_sign								= choose_sign(plan,fighters);
 	m_sign_mask							= object().member().mask(&fighters.front()->object());
+	// they see that somebody knows what to do
+	if (m_sign != eSignNone)
+		for (const CMemberOrder *order : fighters)
+			order->object().calm_down	();
 	if (m_sign != eSignNone) { static LPCSTR const names[] = {"","round","forward","back","stop","radio"}; const CAI_Stalker &leader = fighters.front()->object(); Msg("PROBE_SIGN %d (%s) rank %d the leader of %d men : %s, plan %d -> %d, in a pose %d",leader.ID(),*leader.CharacterInfo().Community().id(),leader.Rank(),fighters.size(),names[m_sign],int(m_plan),int(plan),leader.smart_cover_action() != 0); } // PROBE
 	m_plan								= plan;
 	m_start_time						= Device.dwTimeGlobal;

@@ -17,6 +17,7 @@
 #include "../../stalker_movement_restriction.h"
 #include "../../level_graph.h"
 #include "../../stalker_movement_manager.h"
+#include "../../stalker_animation_manager.h"
 #include "../../detail_path_manager.h"
 #include "../../memory_manager.h"
 #include "../../visual_memory_manager.h"
@@ -171,12 +172,18 @@ bool CAI_Stalker::thinks_of_covers					() const
 }
 
 // it is too late to go into a pose or to run to a cover when the enemy is here
-bool CAI_Stalker::enemy_near						() const
+// he strikes or runs before such a one, a beast too
+static bool enemy_at_hand						(const CAI_Stalker &stalker)
 {
 	static const float					max_distance = 8.f;
 
-	const CEntityAlive					*enemy = memory().enemy().selected();
-	return								(enemy && enemy->human_being() && memory().visual().visible_now(enemy) && (Position().distance_to_sqr(enemy->Position()) < _sqr(max_distance)));
+	const CEntityAlive					*enemy = stalker.memory().enemy().selected();
+	return								(enemy && stalker.memory().visual().visible_now(enemy) && (stalker.Position().distance_to_sqr(enemy->Position()) < _sqr(max_distance)));
+}
+
+bool CAI_Stalker::enemy_near						() const
+{
+	return								(enemy_at_hand(*this) && memory().enemy().selected()->human_being());
 }
 
 bool CAI_Stalker::can_use_smart_covers				() const
@@ -408,6 +415,52 @@ bool CAI_Stalker::panic								()
 	return								(!!dwfChooseAction(2000,panic_threshold(),0.f,0.f,0.f,g_Team(),g_Squad(),g_Group(),0,1,2,3,4,this,300.f));
 }
 
+bool CAI_Stalker::frighten							(StalkerSpace::EFright fright)
+{
+	struct SFright {
+		float							m_value;
+		u32								m_min_time;		// of cowering, then he gets up
+		u32								m_max_time;
+	};
+	static const SFright				frights[] = { { 1.f, 900, 1800 }, { .7f, 800, 1500 }, { .5f, 800, 1300 }, { 1.f, 500, 1000 } };	// of EFright
+	static const u32					interval = 90000;	// it is funny when he does it all the time
+	static const u32					hidden_factor = 3;	// it costs nothing to stay behind a wall, if there is no grenade there
+
+	if (!g_Alive() || wounded() || retreating() || launches() || critically_wounded() || enemy_at_hand(*this))
+		return							(false);
+
+	// he strikes, jumps or throws a grenade
+	bool const							hides = !!smart_cover_action();
+	if (!hides && animation().global_selector())
+		return							(false);
+
+	const SFright						&style = frights[fright];
+	if ((m_fright_end_time && (Device.dwTimeGlobal < m_fright_end_time + interval)) || (::Random.randF() >= rank_fright()*style.m_value))
+		return							(false);
+
+	m_fright							= fright;
+	m_fright_end_time					= Device.dwTimeGlobal + (hides && (fright != StalkerSpace::eFrightGrenade) ? hidden_factor : 1)*::Random.randI(style.m_min_time,style.m_max_time);
+	static LPCSTR const names[] = {"a comrade is killed","a comrade is wounded","a burst from nowhere","a grenade"}; Msg("PROBE_FRIGHT %d (%s) rank %d nerves %.2f : %s, %s for %d ms",ID(),*CharacterInfo().Community().id(),Rank(),rank_fright(),names[fright],hides ? "stays hidden" : "cowers",m_fright_end_time - Device.dwTimeGlobal); // PROBE
+	return								(true);
+}
+
+// an experienced man is near and knows what to do
+void CAI_Stalker::calm_down							()
+{
+	if (frightened()) Msg("PROBE_FRIGHT %d is calmed down %d ms sooner",ID(),m_fright_end_time - Device.dwTimeGlobal); // PROBE
+	m_fright_end_time					= _min(m_fright_end_time,Device.dwTimeGlobal);
+}
+
+bool CAI_Stalker::frightened						() const
+{
+	return								((Device.dwTimeGlobal < m_fright_end_time) && !enemy_at_hand(*this));
+}
+
+bool CAI_Stalker::should_cower						() const
+{
+	return								(frightened() && !smart_cover_action());
+}
+
 bool CAI_Stalker::retreating						() const
 {
 	if (!brain().initialized() || (brain().current_action_id() != StalkerDecisionSpace::eWorldOperatorCombatPlanner))
@@ -489,10 +542,16 @@ void CAI_Stalker::on_bullet_near					(float power)
 	static const float					power_value = .5f;		// a burst of a rifle at a man of the middle rank is not enough, two of them or a machine gun are
 	static const float					max_value = 2.5f;
 
-	bool const							was_suppressed = suppressed(); // PROBE
+	bool const							was_suppressed = suppressed();
 	m_suppression						= _min(suppression() + rank_suppression()*power_value*power,max_value);
 	m_suppression_time					= Device.dwTimeGlobal;
-	if (!was_suppressed && suppressed()) Msg("PROBE_SUPPRESSED %d (%s) rank %d goes down, bears %.2f, the last bullet %.2f, looked out %d",ID(),*CharacterInfo().Community().id(),Rank(),rank_suppression(),power,looked_out()); // PROBE
+	if (was_suppressed || !suppressed())
+		return;
+
+	const CEntityAlive					*enemy = memory().enemy().selected();
+	if (!enemy || !memory().visual().visible_now(enemy))
+		frighten						(StalkerSpace::eFrightBullet);
+	Msg("PROBE_SUPPRESSED %d (%s) rank %d goes down, bears %.2f, the last bullet %.2f, looked out %d",ID(),*CharacterInfo().Community().id(),Rank(),rank_suppression(),power,looked_out()); // PROBE
 }
 
 // he has just been hit, bullets pass near him, or the enemy is too near to miss
