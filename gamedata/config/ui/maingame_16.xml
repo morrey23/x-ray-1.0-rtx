@@ -137,45 +137,55 @@
 		<indik_psi x="96" y="230" width="29" height="33" stretch="1"/>
 		<indik_acid x="132" y="230" width="29" height="33" stretch="1"/>
 
-		<back x="858" y="646" width="160" height="115.2" stretch="1">
+		<back x="821.8" y="645.4" width="202.2" height="122.6" stretch="1">
 			<texture>ui_hud_soc_panel</texture>
 		</back>
 
-		<progress_bar_health x="884.2" y="652.6" width="117.5" height="10.9" horz="1" min="0" max="100" pos="0">
+		<progress_bar_health x="848.4" y="701.3" width="85.9" height="9.6" horz="1" min="0" max="100" pos="0">
 			<progress stretch="1">
 				<texture>ui_hud_soc_health</texture>
 			</progress>
 		</progress_bar_health>
 
-	    	<progress_bar_stamina x="884.2" y="672.4" width="117.5" height="10.9" horz="1" min="0" max="100" pos="0">
+	    	<progress_bar_stamina x="848.4" y="680.3" width="85.9" height="9.6" horz="1" min="0" max="100" pos="0">
 	        	<progress stretch="1">
 		        	<texture>ui_hud_soc_stamina</texture>
 	        	</progress>
 	    	</progress_bar_stamina>
 
 
-		<static_wpn_icon x="993.9" y="731" width="22.5" height="30" align="c" alignment="c"/>
+		<static_wpn_icon x="863.6" y="738.6" width="22.5" height="30" align="c" alignment="c"/>
 
-		<static_cur_ammo x="894.4" y="712.5" width="66" height="37">
+		<static_cur_ammo x="866.7" y="721.1" width="50" height="37">
 			<text complex_mode="0" font="graffiti32" r="238" g="155" b="23" a="255" align="c" vert_align="c">ammo</text>
 		</static_cur_ammo>
 
-		<static_fmj_ammo x="952.7" y="712.1" width="30" height="15">
+		<static_fmj_ammo x="905.6" y="723" width="30" height="15">
 	        	<text align="c" complex_mode="0" font="graffiti19" color="ui_7">fmj</text>
 	    	</static_fmj_ammo>
 
-	    	<static_ap_ammo x="952.7" y="734.8" width="30" height="15">
+	    	<static_ap_ammo x="905.6" y="740.2" width="30" height="15">
 	        	<text align="c" complex_mode="0" font="graffiti19" r="238" g="155" b="23" a="120">ap</text>
 	    	</static_ap_ammo>
 
-	    	<static_grenade x="867.4" y="710.1" width="18" height="19">
+	    	<static_grenade x="834.1" y="721" width="18" height="19">
 	        	<text align="c" complex_mode="0" font="letterica16" color="ui_7" vert_align="c">gr</text>
 	    	</static_grenade>
 
-	    	<static_fire_mode x="867.4" y="732.8" width="18" height="19">
+	    	<static_fire_mode x="834.1" y="738.2" width="18" height="19">
 	        	<text font="letterica16" color="ui_7" align="c" vert_align="c"/>
 	    	</static_fire_mode>
 
+
+		<progress x="947.6" y="663.2" width="73" height="97.3" stretch="1" sector_count="32" clockwise="1" begin_angle="0" end_angle="6.2832" blend="1">
+			<texture>ui_hud_soc_radiation</texture>
+		</progress>
+		<arrow x="979.5" y="688.9" width="9.1" height="98.3" heading="1" stretch="1" begin_angle="0.8" end_angle="-0.8" ang_velocity="0.7" clockwise="1">
+			<texture>ui_hud_soc_needle</texture>
+		</arrow>
+		<back_over_arrow x="959" y="715.5" width="50.2" height="51.7" stretch="1">
+			<texture>ui_hud_soc_cover</texture>
+		</back_over_arrow>
 	</hud_states>
 
 </w>

@@ -23,7 +23,7 @@ private:
 
 	CUIStatic*			m_back;
 	//	CUIStatic*			m_back_v;
-	//	CUIStatic*			m_back_over_arrow;
+	CUIStatic*			m_back_over_arrow;
 	//	CUIStatic*			m_static_armor;
 
 	//	CUIStatic*			m_resist_back[it_max];
@@ -43,9 +43,9 @@ private:
 	//	CUIProgressBar*		m_ui_armor_bar;
 	CUIProgressBar*		m_ui_stamina_bar;
 
-	//	CUIProgressShape*	m_progress_self;
+	CUIProgressShape*	m_progress_self;	// the radiation in the body
 	CUIStatic*			m_radia_damage;
-	//	UI_Arrow*			m_arrow;
+	UI_Arrow*			m_arrow;			// the radiation around; NULL if the layout has no dial
 	//	UI_Arrow*			m_arrow_shadow;
 	/*
 	CUIStatic*			m_bleeding_lev1;
