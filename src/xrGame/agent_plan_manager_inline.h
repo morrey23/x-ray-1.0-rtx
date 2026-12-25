@@ -20,7 +20,7 @@ IC	CAgentManager &CAgentPlanManager::object	() const
 	return				(*m_object);
 }
 
-IC	CAgentPlanManager::EPlan CAgentPlanManager::plan	() const
+IC	CAgentPlanManager::EPlan CAgentPlanManager::current_plan	() const
 {
 	return				(m_plan);
 }

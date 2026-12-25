@@ -23,7 +23,7 @@ IC	bool CStalkerMovementRestrictor::operator()				(const CCoverPoint *cover) con
 
 IC	float CStalkerMovementRestrictor::weight				(const CCoverPoint *cover) const
 {
-	return					(m_agent_manager->location().danger(cover,m_object));
+	return					(m_agent_manager->location().danger(cover,m_object)*m_agent_manager->plan().weight(cover,m_object));
 }
 
 IC	void CStalkerMovementRestrictor::finalize				(const CCoverPoint *cover) const

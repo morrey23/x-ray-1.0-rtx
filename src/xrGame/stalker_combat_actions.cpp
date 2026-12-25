@@ -229,7 +229,7 @@ void CStalkerActionRetreatFromEnemy::finalize	()
 // he does not flee, the squad breaks away after a raid
 bool CStalkerActionRetreatFromEnemy::in_order		() const
 {
-	return								(object().agent_manager().plan().plan() == CAgentPlanManager::ePlanBreakAway);
+	return								(object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanBreakAway);
 }
 
 void CStalkerActionRetreatFromEnemy::execute		()
@@ -485,7 +485,8 @@ void CStalkerActionTakeCover::initialize		()
 
 	m_body_state								= object().movement().body_state();
 	// an experienced man runs with his face to the enemy and fires from the hip, a novice walks
-	m_movement_type								= ::Random.randF() < object().rank_cover() ? eMovementTypeRun : eMovementTypeWalk;
+	bool const									can_run = object().agent_manager().plan().can_run(&object());
+	m_movement_type								= can_run || (::Random.randF() < object().rank_cover()) ? eMovementTypeRun : eMovementTypeWalk;
 
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
@@ -498,7 +499,12 @@ void CStalkerActionTakeCover::initialize		()
 	m_storage->set_property						(eWorldPropertyEnemyDetoured,false);
 
 #ifndef SILENT_COMBAT
-	if (object().memory().enemy().selected()->human_being()) {
+	if (can_run) {
+		// the others have to know that he runs
+		if (object().agent_manager().member().can_cry_info_phrase())
+			object().sound().play				(eStalkerSoundBackup);
+	}
+	else if (object().memory().enemy().selected()->human_being()) {
 		if (object().agent_manager().member().can_cry_noninfo_phrase())
 			if (object().Position().distance_to_sqr(object().memory().enemy().selected()->Position()) < _sqr(10.f))
 				if (object().memory().visual().visible_now(object().memory().enemy().selected()) && object().agent_manager().member().group_behaviour())
@@ -731,14 +737,14 @@ void CStalkerActionHoldPosition::execute		()
 		return;
 
 	bool const							human_being = object().memory().enemy().selected()->human_being();
-	if (human_being) {
+	if (human_being && !object().agent_manager().plan().watches_back(&object())) {
 		if (current_cover(m_object) < 3.f)
 			m_storage->set_property		(eWorldPropertyLookedOut,false);
 
 		object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 	}
 	else
-		// it may come from any side, a bloodsucker does not show itself
+		// somebody may come from any side, a bloodsucker does not show itself
 		look_around				(mem_object.m_object_params.m_position);
 
 	if (completed() && object().agent_manager().plan().can_detour(&object())) {
@@ -810,8 +816,9 @@ void CStalkerActionDetourEnemy::initialize		()
 	object().agent_manager().member().member(m_object).cover(0);
 
 //#ifndef SILENT_COMBAT
-	bool const									planned = object().agent_manager().plan().plan() == CAgentPlanManager::ePlanPincer;
-	if ((planned || (m_movement_type == eMovementTypeRun)) && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
+	CAgentPlanManager::EPlan const				plan = object().agent_manager().plan().current_plan();
+	bool const									aloud = (plan == CAgentPlanManager::ePlanPincer) || ((plan != CAgentPlanManager::ePlanRaid) && (m_movement_type == eMovementTypeRun));
+	if (aloud && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
 		if (object().agent_manager().member().can_cry_info_phrase())
 //			object().sound().play		(eStalkerSoundNeedBackup);
 			object().sound().play		(eStalkerSoundDetour);
@@ -849,7 +856,7 @@ void CStalkerActionDetourEnemy::execute			()
 	if (object().movement().path_completed()) {
 		if (detour(mem_object.m_object_params.m_position)) {
 			// in a raid they fire at once
-			bool const						strike = object().agent_manager().plan().plan() == CAgentPlanManager::ePlanStrike;
+			bool const						strike = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanStrike;
 			m_storage->set_property			(eWorldPropertyEnemyDetoured,true);
 			m_storage->set_property			(eWorldPropertyUseSuddenness,(m_movement_type == eMovementTypeWalk) && !strike);
 		}
@@ -1094,7 +1101,7 @@ void CStalkerActionSuddenAttack::initialize					()
 	object().movement().set_movement_type		(m_movement_type);
 
 	// he does not go straight, the enemy must not meet his eyes. In a raid everybody goes round
-	bool const									raid = object().agent_manager().plan().plan() == CAgentPlanManager::ePlanRaid;
+	bool const									raid = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRaid;
 	object().agent_manager().member().member	(&object()).detour	((steal_up || raid) && !detoured);
 
 	if (!object().memory().enemy().selected())
@@ -1120,7 +1127,7 @@ void CStalkerActionSuddenAttack::execute					()
 	inherited::execute		();
 
 	// comrades give him away, but not the one who has gone round the enemy : they draw the fire. In a raid nobody fires before the time
-	bool const							raid = object().agent_manager().plan().plan() == CAgentPlanManager::ePlanRaid;
+	bool const							raid = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRaid;
 	if ((object().agent_manager().member().combat_members().size() > 1) && !m_storage->property(eWorldPropertyEnemyDetoured) && !raid)
 		m_storage->set_property	(eWorldPropertyUseSuddenness,false);
 
@@ -1656,7 +1663,7 @@ void CStalkerCombatActionSmartCover::execute		()
 			object().sound().play		(eStalkerSoundNeedBackup,0,0,10000,10000);
 		fire							();
 	}
-	else if ((m_state == eStateIdle) && weapon && need_reload(*weapon))
+	else if ((m_state == eStateIdle) && weapon && need_reload(*weapon) && (!weapon->GetAmmoElapsed() || object().agent_manager().plan().can_reload(&object())))
 		aim_ready_force_full			();
 	else
 		aim_ready						();
@@ -1883,7 +1890,7 @@ void CStalkerCombatActionSmartCover::update_state	()
 	if (last_member_death_time && (Device.dwTimeGlobal < last_member_death_time + iFloor(object().rank_delay()*s_hide_after_member_death_time)))
 		return;
 
-	if ((plan.plan() != CAgentPlanManager::ePlanNone) && plan.can_detour(&object()) && object().ready_to_detour() && !object().memory().visual().visible_now(enemy)) {
+	if ((plan.current_plan() != CAgentPlanManager::ePlanNone) && plan.can_detour(&object()) && object().ready_to_detour() && !object().memory().visual().visible_now(enemy)) {
 		set_state						(eStateDetour);
 		return;
 	}

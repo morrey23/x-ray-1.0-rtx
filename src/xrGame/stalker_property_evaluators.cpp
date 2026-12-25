@@ -328,7 +328,7 @@ _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 		return			(false);
 
 	// after a raid all the squad goes away
-	return				((m_object->agent_manager().plan().plan() == CAgentPlanManager::ePlanBreakAway) || m_object->panic());
+	return				((m_object->agent_manager().plan().current_plan() == CAgentPlanManager::ePlanBreakAway) || m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////
