@@ -126,6 +126,16 @@ IC	float CAI_Stalker::rank_panic								() const
 	return					(m_fRankPanic);
 }
 
+IC	float CAI_Stalker::melee_hit_power							() const
+{
+	return					(m_melee_hit_power);
+}
+
+IC	float CAI_Stalker::melee_shove_impulse						() const
+{
+	return					(m_melee_shove_impulse);
+}
+
 IC	const u32 &CAI_Stalker::throw_time_interval					() const
 {
 	return					(m_throw_time_interval);
