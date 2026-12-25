@@ -50,6 +50,7 @@ namespace MonsterSpace {
 namespace StalkerSpace {
 	enum EBodyAction;
 	enum EFright;
+	enum EStance;
 	enum EMeleeAnimation;
 	struct SLaunchStyle;
 };
@@ -141,6 +142,7 @@ private:
 	float							m_fRankCover;		// the part of a fight when he thinks of a cover
 	float							m_fRankPanic;		// how easily he loses his head, 0 - never
 	float							m_fRankFright;		// how often he cowers, 0 - never
+	float							m_fRankStrength;		// what he is worth against a beast, as so many men
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
@@ -159,6 +161,8 @@ private:
 private:
 	StalkerSpace::EFright			m_fright;			// the last one
 	u32								m_fright_end_time;
+
+	StalkerSpace::EStance			m_stance;
 
 	// hand to hand
 private:
@@ -343,6 +347,9 @@ public:
 	bool						frightened() const;
 	bool						should_cower() const;	// the one who hides in a pose only stays there longer
 	IC		StalkerSpace::EFright		fright() const;
+	void						update_stance();
+	IC		StalkerSpace::EStance		stance() const;
+	bool						afraid_of_monster() const;
 	bool						enemies_see_me() const;
 	bool						sees_me(const CEntityAlive &enemy) const;
 	bool						enemy_near() const;
@@ -399,6 +406,8 @@ private:
 
 private:
 	float						fear_value() const;
+	float						enemy_danger() const;
+	StalkerSpace::EStance		choose_stance() const;
 	bool						worth_grenade(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &position) const;
 	void						can_kill_entity(const Fvector &position, const Fvector &direction, float distance, collide::rq_results& rq_storage);
 	void						can_kill_entity_from(const Fvector &position, Fvector direction, float distance);
@@ -1037,6 +1046,7 @@ public:
 	IC		float						rank_cover() const;
 	IC		float						rank_panic() const;
 	IC		float						rank_fright() const;
+	IC		float						rank_strength() const;
 	IC		float						rank_suppression() const;
 	IC		float						rank_recovery() const;
 	IC		const u32					&throw_time_interval() const;

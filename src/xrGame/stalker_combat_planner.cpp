@@ -99,6 +99,7 @@ void CStalkerCombatPlanner::update				()
 {
 	object().react_on_grenades		();
 	object().update_discovery		();
+	object().update_stance	();
 
 	// nobody changes his mind in the air
 	if (CScriptActionPlanner::m_storage.property(eWorldPropertyStartedToJumpOver) && object().animation().global_selector())

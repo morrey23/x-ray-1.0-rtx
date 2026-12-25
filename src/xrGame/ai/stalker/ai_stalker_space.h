@@ -98,6 +98,14 @@ namespace StalkerSpace {
 		eFrightWound,						// badly wounded
 		eFrightBullet,						// a burst has passed near him and he does not know where from
 		eFrightGrenade,
+		eFrightMonster,						// a beast that is too strong for him has appeared
+	};
+
+	enum EStance {							// against his enemies, by their danger for him, see CAI_Stalker::enemy_danger
+		eStanceHold = u32(0),				// lets them come and fires
+		eStanceAttack,						// comes near himself, round a beast
+		eStanceWithdraw,					// they are too strong : he backs away and fires, to his own people and to a wall
+		eStanceFlee,						// runs, turns round from time to time and fires
 	};
 
 	enum EMeleeAnimation {
