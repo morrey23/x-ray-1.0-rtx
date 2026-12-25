@@ -44,6 +44,8 @@ namespace StalkerSpace {
 		eStalkerSoundRunningInDanger,
 //		eStalkerSoundWalkingInDanger,
 		eStalkerSoundKillWounded,
+		eStalkerSoundHelpWounded,
+		eStalkerSoundThanks,
 		eStalkerSoundEnemyCriticallyWounded,
 		eStalkerSoundEnemyKilledOrWounded,
 		eStalkerSoundThrowGrenade,

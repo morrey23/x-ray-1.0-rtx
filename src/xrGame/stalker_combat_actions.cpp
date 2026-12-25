@@ -2218,6 +2218,10 @@ void CStalkerCombatActionHelpWounded::start_animation	()
 	object().animation().remove_bone_callbacks	();
 	bind_global_selector				();
 	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionHelpWounded::update_animation));
+
+	// he speaks about it
+	if (medkit())
+		object().sound().play			(eStalkerSoundHelpWounded);
 }
 
 void CStalkerCombatActionHelpWounded::update_animation	(CBlend *blend)
@@ -2263,8 +2267,10 @@ void CStalkerCombatActionHelpWounded::on_animation_end	()
 	Msg("PROBE_HELP %s %s %s, medkit %d, health %.2f",*object().cName(),helps ? "gets up" : "could not help",*plan.helped()->cName(),!!medkit,plan.helped()->GetfHealth()); // PROBE
 	if (medkit)
 		medkit->object().DestroyObject	();
-	if (helps)
+	if (helps) {
 		plan.helped()->recover			();
+		plan.helped()->sound().play		(eStalkerSoundThanks);
+	}
 	plan.on_help_completed				();
 }
 
