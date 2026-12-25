@@ -16,7 +16,7 @@ local function join(team, section, x, dx, z, dz, count, rank, gun)
 			fight.start(p.x, p.y, p.z, lv, 1, gun, section, rank)
 			local id = fight.ids[#fight.ids]
 			local n = level.object_by_id(id)
-			if n then n:set_relation(game_object.friend, db.actor) end
+			if n then n:set_relation(game_object.friend, db.actor) n:add_restrictions("", "bar_arena_restrictor") end	-- the arena is closed for everybody else
 			table.insert(team, id)
 		end
 	end
