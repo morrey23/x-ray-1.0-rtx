@@ -174,7 +174,9 @@ void CAI_Stalker::reinit()
 	m_suppression = 0.f;
 	m_suppression_time = 0;
 	m_wound_stage = StalkerSpace::eWoundStageNone;
+	m_wound_stage_time = 0;
 	m_wound_stagger_time = 0;
+	m_wound_recovery_enabled = false;
 	set_crawl_motion(eCrawlMotionNone);
 	m_crawl_distance = 0.f;
 	m_crawl_time = 0;
@@ -670,6 +672,9 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float expirienced_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_experienced_k", 0.f);
 	static LPCSTR fearless_communities = READ_IF_EXISTS(pSettings, r_string, "ranks_properties", "fearless_communities", "");
 
+	static float novice_rank_recovery = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "recovery_novice_k", 0.f);
+	static float expirienced_rank_recovery = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "recovery_experienced_k", 0.f);
+
 	static float novice_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_novice_k", 1.f);
 	static float expirienced_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_experienced_k", 1.f);
 
@@ -694,6 +699,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankCover = personal(novice_rank_cover, expirienced_rank_cover);
 	m_fRankPanic = personal(novice_rank_panic, expirienced_rank_panic);
 	m_fRankSuppression = personal(novice_rank_suppression, expirienced_rank_suppression);
+	m_fRankRecovery = _max(personal(novice_rank_recovery, expirienced_rank_recovery), 0.f);
 
 	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
 	if (SpecificCharacter().panic_threshold() >= 0.f) {
@@ -1086,6 +1092,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 		STOP_PROFILE
 
 		update_wound_stage();
+		update_wound_recovery(dt);
 
 			STOP_PROFILE
 	}
