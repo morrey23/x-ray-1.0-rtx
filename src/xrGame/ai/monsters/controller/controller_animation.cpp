@@ -52,7 +52,7 @@ void CControllerAnimation::on_stop_control	(ControlCom::EControlType type)
 void CControllerAnimation::on_event(ControlCom::EEventType type, ControlCom::IEventData *data)
 {
 	switch (type) {
-	case ControlCom::eventAnimationEnd:			select_animation();			break;
+	case ControlCom::eventAnimationEnd:			select_animation(true);	m_state_attack = false; break;
 	case ControlCom::eventTorsoAnimationEnd:	
 		m_wait_torso_anim_end	= false;
 		select_torso_animation	();
@@ -354,7 +354,7 @@ void CControllerAnimation::on_switch_controller()
 		select_torso_animation	();
 		select_legs_animation	();
 	} else {
-		select_animation		();
+		select_animation		(true);
 	}
 }
 

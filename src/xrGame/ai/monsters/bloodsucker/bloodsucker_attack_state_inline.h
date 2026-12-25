@@ -1,7 +1,7 @@
 #pragma once
 
 //#include "bloodsucker_attack_state_hide.h"
-#include "../states/state_move_to_point.h"
+#include "../../../entitycondition.h"
 
 #define TEMPLATE_SPECIALIZATION template <\
 	typename _Object\
@@ -13,7 +13,7 @@ TEMPLATE_SPECIALIZATION
 CBloodsuckerStateAttackAbstract::CBloodsuckerStateAttack(_Object *obj) : inherited_attack(obj)
 {
 	//add_state(eStateAttack_Hide,	xr_new<CBloodsuckerStateAttackHide<_Object> > (obj));
-	add_state	(eStateAttack_Hide,	xr_new<CStateMonsterMoveToPointEx<_Object> >(obj));
+	add_state	(eStateAttack_Hide,	xr_new<CBloodsuckerStateAttackBackstab<_Object> >(obj));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -24,7 +24,7 @@ CBloodsuckerStateAttackAbstract::~CBloodsuckerStateAttack()
 TEMPLATE_SPECIALIZATION
 void CBloodsuckerStateAttackAbstract::initialize()
 {
-	inherited::initialize	();
+	inherited_attack::initialize	();
 	m_time_stop_invis		= 0;
 }
 
@@ -45,6 +45,10 @@ void CBloodsuckerStateAttackAbstract::critical_finalize()
 #define	INVIS_ACTIVATE_DELAY	3000
 #define INVIS_DIST_TO_ENEMY		5.f
 
+#define RETREAT_TIME			1500		// how long he runs away from the enemy
+#define RETREAT_HEALTH_LOSS		0.15f		// lost in one melee, makes him run
+#define BACKSTAB_TIME			4000		// he goes round the enemy not longer than that
+
 TEMPLATE_SPECIALIZATION
 void CBloodsuckerStateAttackAbstract::execute()
 {
@@ -52,6 +56,9 @@ void CBloodsuckerStateAttackAbstract::execute()
 
 	if (check_home_point()) {
 		select_state	(eStateAttack_MoveToHomePoint);
+		selected		= true;
+	} else if (check_retreat()) {
+		select_state	(eStateAttack_RunAway);
 		selected		= true;
 	} else if (check_hiding()) {
 		select_state	(eStateAttack_Hide);
@@ -130,7 +137,7 @@ void CBloodsuckerStateAttackAbstract::update_invisibility()
 		}
 	} else {
 		// check conditions to start invis
-		if (current_substate == eStateAttack_Hide) {
+		if ((current_substate == eStateAttack_Hide) || (current_substate == eStateAttack_RunAway)) {
 			object->start_invisible_predator();
 		} else 
 		if ((current_substate == eStateAttack_Run) && (object->EnemyMan.get_enemy()->Position().distance_to(object->Position()) > INVIS_DIST_TO_ENEMY)) {
@@ -140,36 +147,33 @@ void CBloodsuckerStateAttackAbstract::update_invisibility()
 	}
 }
 
+// a strike that has reached the enemy or a bad wound ends the melee, he runs off unseen
+TEMPLATE_SPECIALIZATION
+bool CBloodsuckerStateAttackAbstract::check_retreat()
+{
+	if (current_substate == eStateAttack_RunAway)
+		return (get_state_current()->time_started() + RETREAT_TIME > time());
+
+	if (current_substate != eStateAttack_Melee)
+		return false;
+
+	return (
+		(object->m_time_last_attack_success > get_state_current()->time_started()) ||
+		(object->conditions().GetHealth() < m_melee_health - RETREAT_HEALTH_LOSS)
+	);
+}
+
 TEMPLATE_SPECIALIZATION
 bool CBloodsuckerStateAttackAbstract::check_hiding()
 {
-	if (current_substate == eStateAttack_Hide) 
-		if (!get_state(eStateAttack_Melee)->check_start_conditions()) 
-			if (!get_state_current()->check_completion()) {
-				//object->path().set_use_dest_orient	(true);
-				//object->path().set_dest_direction	(Fvector().sub(object->EnemyMan.get_enemy()->Position(),m_dir_point));
-				return true;
-			}
+	// has run off, now to the back of the enemy
+	if (current_substate == eStateAttack_RunAway)
+		return true;
+
+	if (current_substate == eStateAttack_Hide)
+		return (!get_state_current()->check_completion());
 
 	return false;
-
-
-	//if (current_substate == eStateAttack_Melee) {
-	//	if (prev_substate != eStateAttack_Melee) {
-	//		object->stop_invisible_predator	();
-	//		m_time_stop_invis				= time();
-	//	}
-	//	
-	//	if (get_state_current()->check_completion()) ret_value = true;
-	//} else 
-	//if (current_substate == eStateAttack_Run) {
-	//	if (object->EnemyMan.get_enemy()->Position().distance_to(object->Position()) > INVIS_DIST_TO_ENEMY) {
-	//		if (!object->state_invisible && (m_time_stop_invis + INVIS_ACTIVATE_DELAY < time())) 
-	//			object->start_invisible_predator();
-	//	}
-	//} 
-	//		
-	//return ret_value;
 }
 
 TEMPLATE_SPECIALIZATION
@@ -177,31 +181,68 @@ void CBloodsuckerStateAttackAbstract::setup_substates()
 {
 	state_ptr state = get_state_current();
 
+	if (current_substate == eStateAttack_Melee) {
+		m_melee_health			= object->conditions().GetHealth();
+		return;
+	}
+
 	if (current_substate == eStateAttack_Hide) {
 
-		SStateDataMoveToPointEx data;
+		SStateDataMoveToPointEx data;		// the point is the enemy, wherever he goes
 
-		Fvector target_dir		= Random.randI(2) ? object->XFORM().i : Fvector().set(object->XFORM().i).invert();
-		m_dir_point				= Fvector().mad(object->Position(), target_dir, 2.5f);
-
-		data.vertex				= 0;
-		data.point				= m_dir_point;
 		data.action.action		= ACT_RUN;
-		data.action.time_out	= 1500;		// do not use time out
-		data.completion_dist	= 1.f;		// get exactly to the point
-		data.time_to_rebuild	= object->get_attack_rebuild_time();		
+		data.action.time_out	= BACKSTAB_TIME;
+		data.completion_dist	= 1.f;
+		data.time_to_rebuild	= 200;
 		data.accelerated		= true;
 		data.braking			= false;
 		data.accel_type 		= eAT_Aggressive;
-		data.action.sound_type	= MonsterSound::eMonsterSoundIdle;
-		data.action.sound_delay = object->db().m_dwIdleSndDelay;
+		data.action.sound_type	= MonsterSound::eMonsterSoundAggressive;
+		data.action.sound_delay = object->db().m_dwAttackSndDelay;
 
 		state->fill_data_with(&data, sizeof(SStateDataMoveToPointEx));
 
 		return;
 	}
+
+	inherited_attack::setup_substates();
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CBloodsuckerStateAttackBackstab
+//////////////////////////////////////////////////////////////////////////
+
+#define CBloodsuckerStateAttackBackstabAbstract CBloodsuckerStateAttackBackstab<_Object>
+
+TEMPLATE_SPECIALIZATION
+void CBloodsuckerStateAttackBackstabAbstract::execute()
+{
+	data.point							= object->EnemyMan.get_enemy_position();
+	data.vertex							= object->EnemyMan.get_enemy_vertex();
+
+	inherited::execute					();
+
+	// the path ends in the direction the enemy looks, that is behind his back
+	object->path().set_try_min_time		(false);
+	object->path().set_use_dest_orient	(true);
+	object->path().set_dest_direction	(object->EnemyMan.get_enemy()->Direction());
+}
+
+TEMPLATE_SPECIALIZATION
+void CBloodsuckerStateAttackBackstabAbstract::finalize()
+{
+	inherited::finalize					();
+	object->path().set_use_dest_orient	(false);
+}
+
+TEMPLATE_SPECIALIZATION
+void CBloodsuckerStateAttackBackstabAbstract::critical_finalize()
+{
+	inherited::critical_finalize		();
+	object->path().set_use_dest_orient	(false);
 }
 
 #undef TEMPLATE_SPECIALIZATION
 #undef CBloodsuckerStateAttackAbstract
+#undef CBloodsuckerStateAttackBackstabAbstract
 

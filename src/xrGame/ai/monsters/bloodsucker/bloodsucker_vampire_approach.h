@@ -11,6 +11,7 @@ public:
 
 	virtual void		initialize							();
 	virtual	void		execute								();
+	virtual bool		check_completion					();
 };
 
 #include "bloodsucker_vampire_approach_inline.h"

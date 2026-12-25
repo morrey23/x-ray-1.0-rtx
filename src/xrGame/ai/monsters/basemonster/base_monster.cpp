@@ -204,6 +204,8 @@ void CBaseMonster::Die(CObject* who)
 	else
 		sound().play			(MonsterSound::eMonsterSoundDie);
 
+	CMonsterSquad	*squad		= monster_squad().get_squad(this);
+	if (squad->GetLeader() == this)	squad->on_leader_die();
 	monster_squad().remove_member	((u8)g_Team(),(u8)g_Squad(),(u8)g_Group(),this);
 	if (m_grouping_behaviour)	m_grouping_behaviour->set_squad(0);
 	

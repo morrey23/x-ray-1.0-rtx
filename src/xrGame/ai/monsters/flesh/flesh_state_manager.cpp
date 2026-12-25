@@ -40,8 +40,8 @@ void CStateManagerFlesh::execute()
 		const CEntityAlive* enemy	= object->EnemyMan.get_enemy();
 
 		if (enemy) {
-			// it is afraid of a strong enemy until he hurts it
-			state_id = ((object->EnemyMan.get_danger_type() == eStrong) && !object->HitMemory.is_hit()) ? eStatePanic : eStateAttack;
+			// it is afraid of a strong enemy until he hurts it, and again when it is hurt badly
+			state_id = (((object->EnemyMan.get_danger_type() == eStrong) && !object->HitMemory.is_hit()) || is_despondent()) ? eStatePanic : eStateAttack;
 
 		} else if (object->HitMemory.is_hit()) {
 			state_id = eStateHitted;
