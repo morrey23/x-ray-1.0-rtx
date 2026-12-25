@@ -284,7 +284,10 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction *tpEntityAction)
 		DropItemSendMessage(l_tObjectAction.m_tpObject);
 		break;
 	}
-	default: NODEFAULT;
+	default: {
+		CObjectHandler::set_goal(l_tObjectAction.m_tGoalType, l_tpInventoryItem);
+		return	((l_tObjectAction.m_bCompleted = (CObjectHandler::goal_reached())) == false);
+	}
 	}
 
 	return	(true);
