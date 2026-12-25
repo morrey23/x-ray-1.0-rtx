@@ -31,6 +31,7 @@ public:
 					CStalkerAnimationState	(const CStalkerAnimationState &animations);
 	virtual			~CStalkerAnimationState	();
 			void	Load					(IKinematicsAnimated *kinematics, LPCSTR base_name);
+			void	Load					(IKinematicsAnimated *kinematics, LPCSTR base_name, LPCSTR preferred_name);
 };
 
 #include "stalker_animation_state_inline.h"

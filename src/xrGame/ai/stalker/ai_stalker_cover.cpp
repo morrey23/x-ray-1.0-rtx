@@ -116,7 +116,8 @@ const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cov
 
 const CCoverPoint *CAI_Stalker::find_best_level_cover	(const Fvector &position_to_cover_from)
 {
-	static const float					near_radius = 10.f, far_radius = 30.f;
+	static const float					near_radius = 10.f;
+	float const							far_radius = limps() ? 15.f : 30.f;
 	static const float					min_gain = .3f;			// of the cover in the direction of the enemy, he does not turn to another one for less
 
 	float								minimum_enemy_distance, maximum_enemy_distance;
@@ -371,6 +372,10 @@ bool CAI_Stalker::panic								()
 {
 	// the one who runs already comes to himself only when a third of the fear is left
 	static const float					stop_value = .3f;
+
+	// the one who hardly stands leaves the fight, but he does not come out of a cover before their eyes. The fearless stay
+	if (!fis_zero(rank_panic()) && hardly_stands() && (retreating() || !brain().affect_cover() || !enemies_see_me()))
+		return							(true);
 
 	if (!fis_zero(rank_panic()) && (fear_value()*rank_panic() >= (retreating() ? stop_value : 1.f)))
 		return							(true);
@@ -661,7 +666,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	bool const							sniper = !hurry && this->sniper();		// he goes far for a good place and by a hidden way
 	bool const							gunner = !hurry && machine_gunner();	// he looks for a place to lie, and seldom leaves it
 	bool const							can_lie = can_lie_down();
-	float const							radius = sniper ? 40.f : (gunner ? 30.f : 20.f);
+	float const							radius = limps() ? 10.f : (sniper ? 40.f : (gunner ? 30.f : 20.f));
 	float const							change_value = gunner ? 15.f : 6.f;		// it is not the place that he has or runs to
 	float const							max_floor_difference = sniper ? 8.f : 3.f;
 	float const							exposed_value = hurry ? 30.f : (sniper ? 25.f : 15.f);	// an enemy sees him there
@@ -1009,7 +1014,7 @@ bool CAI_Stalker::find_hurdle						()
 	static const float					movable_way = 4.5f;		// things that can be moved lie on the path itself
 	static const float					min_gain = .5f;			// metres of the way
 
-	if (critically_wounded() || (movement().target_movement_type() != eMovementTypeRun) || (movement().target_body_state() != eBodyStateStand))
+	if (critically_wounded() || limps() || (movement().target_movement_type() != eMovementTypeRun) || (movement().target_body_state() != eBodyStateStand))
 		return							(false);
 
 	if (!movement().actual() || movement().path_completed() || movement().path().empty())

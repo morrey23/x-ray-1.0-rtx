@@ -120,11 +120,13 @@ public:
 	float						m_stored_volume;
 	float						m_end_time;
 	float						m_life_time;
+	float						m_power;
+	ref_sound					m_ring;			// in his ears
 	CActor*						m_actor;
 public:
 								SndShockEffector	();
 	virtual						~SndShockEffector	();
-	void						Start				(CActor* A, float snd_length, float power);
+	void						Start				(CActor* A, const ref_sound& ring, float snd_length, float power);
 	void						Update				();
 
 	virtual		BOOL			Valid				();

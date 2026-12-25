@@ -14,6 +14,7 @@
 #include "../../step_manager.h"
 #include "../../script_export_space.h"
 #include "../../smart_cover.h"
+#include "ai_stalker_space.h"
 
 #ifdef DEBUG
 template <typename _object_type>
@@ -65,6 +66,7 @@ enum ECriticalWoundType;
 class CALifeSimulator;
 class CCharacterPhysicsSupport;
 class CWeapon;
+class CGrenade;
 class CCoverPoint;
 class CCoverEvaluatorCloseToEnemy;
 class CCoverEvaluatorFarFromEnemy;
@@ -151,6 +153,11 @@ private:
 	float							m_melee_shove_impulse;
 	float							m_melee_stun_power;
 	u32								m_last_melee_time;
+
+	float							m_grenade_notice_probability;
+	float							m_grenade_min_delay;
+	float							m_grenade_max_delay;
+	float							m_grenade_alarm_distance;
 
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
@@ -375,6 +382,10 @@ public:
 	void						on_melee_completed();
 	void						on_shove(const Fvector &direction, float impulse);
 
+	CGrenade					*splinter_grenade() const;
+	CGrenade					*smoke_grenade() const;
+	void						take_grenade(CGrenade &grenade);
+
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;
 
@@ -478,6 +489,7 @@ public:
 	void __stdcall				update_object_handler();
 	bool						zoom_state() const;
 	bool						can_notice_grenade(const CGameObject *grenade) const;
+	IC		float						grenade_alarm_distance() const;	// so far he hears a comrade who cries of it
 	void						notice_grenade(const CEntityAlive *initiator, const CGameObject *grenade) const;
 	void						react_on_grenades();
 	void						react_on_member_death();
@@ -771,6 +783,65 @@ public:
 	void						wounded(bool value);
 	bool						wounded(const CRestrictedObject *object) const;
 	IC		bool						wounded() const;
+
+	// the stages of a wound
+private:
+	float								m_wound_light_health;
+	float								m_wound_heavy_health;
+	float								m_wound_heavy_bleeding;
+	float								m_wound_light_speed;
+	float								m_wound_heavy_speed;
+	float								m_wound_light_delay;
+	float								m_wound_heavy_delay;
+	u32									m_wound_stagger_interval;
+
+	StalkerSpace::EWoundStage			m_wound_stage;
+	u32									m_wound_stagger_time;
+
+	// the one who lies crawls away from his enemies
+private:
+	enum ECrawlMotion {
+		eCrawlMotionIn = u32(0),	// he turns on his belly
+		eCrawlMotionMove,
+		eCrawlMotionOut,			// he lies down as he lay
+		eCrawlMotionNone,
+	};
+
+	float								m_wound_crawl_speed;		// of the motion, the hands do not slide
+	float								m_wound_crawl_distance;
+
+	ECrawlMotion						m_crawl_motion;
+	MotionID							m_crawl_animation;
+	u32									m_crawl_pose;
+	Fvector								m_crawl_direction;			// to his head, his own coordinates
+	Fvector								m_crawl_target;
+	float								m_crawl_distance;			// since he fell
+	float								m_crawl_yaw;
+	u32									m_crawl_time;				// when he goes on, or has to rest
+
+private:
+	u32							lying_pose() const;
+	bool						can_crawl() const;
+	bool						find_crawl_target(Fvector &result) const;
+	void						set_crawl_motion(ECrawlMotion motion);
+	MotionID					select_crawl_animation(bool &animation_movement_controller);
+	void						on_crawl_animation_end();
+	bool						crawl(float time_delta);
+	void						update_crawl();
+
+private:
+	void						load_wound_stages(LPCSTR section);
+	bool						leg_wounded() const;
+	StalkerSpace::EWoundStage	calc_wound_stage() const;
+	void						update_wound_stage();
+
+public:
+	IC		StalkerSpace::EWoundStage	wound_stage() const;
+	bool						limps() const;
+	bool						hardly_stands() const;
+	float						wound_speed() const;
+	float						wound_delay() const;
+	IC		bool						crawls() const;
 
 	// throwing grenades
 private:

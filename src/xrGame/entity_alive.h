@@ -242,7 +242,7 @@ public:
 	IC		bool const			&is_start_attack			() const;
 	IC		void				is_start_attack				(bool const &value);
 
-private:
+protected:
 	u32							m_stun_time;				// of an explosion at his feet, in milliseconds
 	u32							m_stun_recovery_time;		// then he comes to himself
 	u32							m_stun_end_time;

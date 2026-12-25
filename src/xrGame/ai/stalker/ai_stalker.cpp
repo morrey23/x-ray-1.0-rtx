@@ -84,6 +84,7 @@ m_death_sound_enabled(true)
 	m_boneHitProtection = NULL;
 	m_power_fx_factor = flt_max;
 	m_wounded = false;
+	m_crawl_motion = eCrawlMotionNone;
 #ifdef DEBUG
 	m_debug_planner = 0;
 	m_dbg_hud_draw = false;
@@ -171,6 +172,11 @@ void CAI_Stalker::reinit()
 	m_last_jump_time = 0;
 	m_suppression = 0.f;
 	m_suppression_time = 0;
+	m_wound_stage = StalkerSpace::eWoundStageNone;
+	m_wound_stagger_time = 0;
+	set_crawl_motion(eCrawlMotionNone);
+	m_crawl_distance = 0.f;
+	m_crawl_time = 0;
 
 	m_throw_actual = false;
 	m_computed_object_position = Fvector().set(flt_max, flt_max, flt_max);
@@ -544,8 +550,15 @@ void CAI_Stalker::Load(LPCSTR section)
 	m_melee_shove_impulse = READ_IF_EXISTS(pSettings, r_float, section, "melee_shove_impulse", 250.f);
 	m_melee_stun_power = READ_IF_EXISTS(pSettings, r_float, section, "melee_stun_power", .25f);
 
+	m_grenade_notice_probability = READ_IF_EXISTS(pSettings, r_float, section, "grenade_notice_probability", .6f);
+	m_grenade_min_delay = READ_IF_EXISTS(pSettings, r_float, section, "grenade_min_delay", 200.f);
+	m_grenade_max_delay = READ_IF_EXISTS(pSettings, r_float, section, "grenade_max_delay", 700.f);
+	m_grenade_alarm_distance = READ_IF_EXISTS(pSettings, r_float, section, "grenade_alarm_distance", 15.f);
+
 	m_stun_kneel_time = READ_IF_EXISTS(pSettings, r_u32, section, "stun_kneel_time", 2000);
 	m_stun_armor_factor = READ_IF_EXISTS(pSettings, r_float, section, "stun_armor_factor", .6f);
+
+	load_wound_stages(section);
 }
 
 BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
@@ -980,6 +993,8 @@ void CAI_Stalker::UpdateCL()
 				if (weapon_shot_effector().IsActive())
 					weapon_shot_effector().Update();
 			STOP_PROFILE
+
+			update_crawl();
 		}
 #ifdef DEBUG
 	debug_text();
@@ -1066,6 +1081,8 @@ void CAI_Stalker::shedule_Update(u32 DT)
 			START_PROFILE("stalker/schedule_update/memory/update")
 			memory().update(dt);
 		STOP_PROFILE
+
+		update_wound_stage();
 
 			STOP_PROFILE
 	}
