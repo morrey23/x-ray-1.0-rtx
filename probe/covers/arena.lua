@@ -38,7 +38,20 @@ function arena.start(count, rank, rank2, gun, gun2)
 	arena.count, arena.rank, arena.rank2, arena.gun, arena.gun2, arena.soldiers, arena.stalkers = count, rank, rank2, gun, gun2, {}, {}
 	arena.help()
 end
+-- a launched grenade that hangs where it was the last time is a dud, everybody would hide from it till the end
+function arena.duds()
+	local seen = {}
+	for i = 1, 65534 do
+		local o = level.object_by_id(i)
+		if o and not o:parent() and string.find(o:section(), "fake_missile") then
+			local p, was = o:position(), (arena.missiles or {})[i]
+			if was and was:distance_to(p) < 0.1 then log(string.format("ARENA dud %s at %.1f %.1f %.1f is set off", o:section(), p.x, p.y, p.z)) o:explode(0) else seen[i] = vector():set(p) end
+		end
+	end
+	arena.missiles = seen
+end
 function arena.help()
+	arena.duds()
 	local a, b = alive(arena.soldiers), alive(arena.stalkers)
 	if a == 0 then arena.soldiers = {} join(arena.soldiers, "arena_enemy", 1, "esc_soldier_respawn_1", 142, 4, 90, 4, arena.count, arena.rank, arena.gun, arena.gunner) end
 	if b == 0 then arena.stalkers = {} join(arena.stalkers, arena.side2 or "stalker", 2, "esc_stalker_respawn_1", 163, -4, 122, -4, arena.count, arena.rank2, arena.gun2, arena.gunner2 or arena.gunner) end
