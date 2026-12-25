@@ -1079,8 +1079,9 @@ bool CAI_Stalker::critical_wound_external_conditions_suitable()
 	if (!active_weapon)
 		return						(false);
 
-//	if (movement().in_smart_cover())
-//		return						(false);
+	// in a smart cover he hides when he is hit
+	if (animation().global_selector())
+		return						(false);
 
 	switch (active_weapon->animation_slot()) {
 	case 1: // pistols
@@ -1155,10 +1156,10 @@ bool CAI_Stalker::can_cry_enemy_is_wounded() const
 	case StalkerDecisionSpace::eWorldOperatorSearchEnemy:
 	case StalkerDecisionSpace::eWorldOperatorKillEnemyIfNotVisible:
 	case StalkerDecisionSpace::eWorldOperatorKillEnemyIfCriticallyWounded:
-//	case StalkerDecisionSpace::eWorldOperatorThrowGrenade:
+	case StalkerDecisionSpace::eWorldOperatorThrowGrenade:
 	case StalkerDecisionSpace::eWorldOperatorGetDistance:
 //	case StalkerDecisionSpace::eWorldOperatorLowCover:
-//	case StalkerDecisionSpace::eWorldOperatorInSmartCover:
+	case StalkerDecisionSpace::eWorldOperatorInSmartCover:
 		return					(true);
 	case StalkerDecisionSpace::eWorldOperatorGetItemToKill:
 	case StalkerDecisionSpace::eWorldOperatorRetreatFromEnemy:
@@ -1168,12 +1169,10 @@ bool CAI_Stalker::can_cry_enemy_is_wounded() const
 	case StalkerDecisionSpace::eWorldOperatorKillEnemyIfPlayerOnThePath:
 	case StalkerDecisionSpace::eWorldOperatorKillWoundedEnemy:
 	case StalkerDecisionSpace::eWorldOperatorCriticallyWounded:
+	case StalkerDecisionSpace::eWorldOperatorMakeItemKilling:
+	default:
 		return					(false);
-	default: NODEFAULT;
 	}
-#ifdef DEBUG
-	return							(false);
-#endif // DEBUG
 }
 
 void CAI_Stalker::on_critical_wound_initiator(const CAI_Stalker *critically_wounded)
