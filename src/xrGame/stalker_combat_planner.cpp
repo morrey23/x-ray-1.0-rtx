@@ -149,8 +149,8 @@ void CStalkerCombatPlanner::initialize			()
 	if (!m_loaded && object().memory().enemy().selected()) {
 		CVisualMemoryManager*visual_memory_manager = object().memory().enemy().selected()->visual_memory();
 		VERIFY				(visual_memory_manager);
-		// nobody steals up to a beast
-		CScriptActionPlanner::m_storage.set_property(eWorldPropertyUseSuddenness,	object().memory().enemy().selected()->human_being() && !visual_memory_manager->visible_now(&object()));
+		// nobody steals up to a beast, and a sniper to nobody
+		CScriptActionPlanner::m_storage.set_property(eWorldPropertyUseSuddenness,	object().memory().enemy().selected()->human_being() && !object().sniper() && !visual_memory_manager->visible_now(&object()));
 	}
 
 	m_loaded				= false;

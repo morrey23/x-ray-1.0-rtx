@@ -142,6 +142,10 @@ CStalkerPropertyEvaluatorEnemySeeMe::CStalkerPropertyEvaluatorEnemySeeMe	(CAI_St
 
 _value_type CStalkerPropertyEvaluatorEnemySeeMe::evaluate	()
 {
+	// a sniper takes his place first and fires from there, also when nobody has noticed him
+	if (m_object->sniper() && !m_storage->property(eWorldPropertyInCover))
+		return				(true);
+
 	return					(m_object->enemies_see_me() || m_object->under_fire());
 }
 

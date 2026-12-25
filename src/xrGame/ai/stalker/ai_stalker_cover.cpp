@@ -55,6 +55,8 @@ void CAI_Stalker::unsubscribe_on_best_cover_changed	(const on_best_cover_changed
 
 void CAI_Stalker::on_best_cover_changed				(const CCoverPoint *new_cover, const CCoverPoint *old_cover)
 {
+	m_shot_count						= 0;
+
 	cover_delegates::const_iterator		I = m_cover_delegates.begin();
 	cover_delegates::const_iterator		E = m_cover_delegates.end();
 	for ( ; I != E; ++I)
@@ -614,7 +616,6 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	static const float					change_value = 6.f;		// it is not the place that he has or runs to
 	static const float					plan_value = 30.f;		// it is his turn to run, and this place does not serve the plan of the squad
 	static const float					left_value = 30.f;		// he has just given it up, it is not better now
-	static const u32					left_interval = 10000;
 	static const float					light_value = 8.f;		// a sniper is seen there as in the sun
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
@@ -649,6 +650,9 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	auto								far_enough = [&](const CCoverPoint *cover) {
 		return							(cover->position().distance_to_sqr(position_to_cover_from) >= _sqr(min_enemy_distance));
 	};
+	// a sniper does not come back to where they have seen him, nor near it
+	u32 const							left_interval = this->sniper() ? 60000 : 10000;
+	float const							left_distance = this->sniper() ? 5.f : same_place_distance;
 	bool const							left = m_left_cover_time && (Device.dwTimeGlobal < m_left_cover_time + left_interval);
 	auto								cover_value = [&](const CCoverPoint *cover) {
 		float const						enemy_distance = cover->position().distance_to(position_to_cover_from);
@@ -661,7 +665,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 			plan_value*(1.f - agent_manager().plan().weight(cover,this)) +
 			(sniper ? sniper_value(cover->position(),position_to_cover_from) : 0.f) +
 			(cover != m_best_cover ? change_value : 0.f) +
-			(left && (cover->position().distance_to_sqr(m_left_cover_position) < _sqr(same_place_distance)) ? left_value : 0.f)
+			(left && (cover->position().distance_to_sqr(m_left_cover_position) < _sqr(left_distance)) ? left_value : 0.f)
 		);
 	};
 

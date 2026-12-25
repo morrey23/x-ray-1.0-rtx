@@ -34,5 +34,6 @@ void CVisionParameters::Load	(LPCSTR section, bool not_a_stalker)
 	m_torch_luminocity			= READ_IF_EXISTS(pSettings,r_float,section,"torch_luminocity",0.f);
 	m_shot_visible_time			= READ_IF_EXISTS(pSettings,r_u32,section,"shot_visible_time",0);
 	m_dark_view_distance		= READ_IF_EXISTS(pSettings,r_float,section,"dark_view_distance",1.f);
+	m_leaves_view_distance		= READ_IF_EXISTS(pSettings,r_float,section,"leaves_view_distance",1.f);
 	m_crouch_factor				= READ_IF_EXISTS(pSettings,r_float,section,"crouch_factor",1.f);
 }
