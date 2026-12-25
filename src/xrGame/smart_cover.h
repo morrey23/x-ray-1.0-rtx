@@ -111,18 +111,27 @@ float					open_part		(Fvector const& start, Fvector const& finish, xr_vector<Fve
 // which part of a bullet comes through all that stands on its way : 1 if nothing does, 0 if it is concrete
 float					shoot_factor	(Fvector const& start, Fvector const& finish, CObject* object);
 
-// a low wall or a thing to jump over
+// a low wall or a thing to jump over, or the last metres before a cover that he passes with a roll
 struct hurdle {
+	enum EMotion {
+		eMotionJump,
+		eMotionRoll,
+	};
+
+	EMotion				m_motion;
 	description const*	m_description	= 0;	// of the pose that he leaves by the jump, 0 if he runs up to the thing
 	Fvector				m_start;		// he runs from there
 	Fvector				m_finish;		// on the floor behind it
+	float				m_start_time;	// of the motion, the farther the wall, the longer he runs up to it
+	float				m_finish_time;
 	float				m_run_up;		// from the start to the place where he leans on it
 	float				m_speed;		// of the run up
 	float				m_animation_speed;
 	float				m_lift;			// how much higher than in the animation he flies
 	bool				m_movable;		// it is no part of the level, the paths do not go round it
 
-	// of the jump over it
+	// where he is at this time of the motion
+	Fvector				position	(IKinematicsAnimated& animated, float time) const;
 	MotionID			motion		(IKinematicsAnimated& animated) const;
 };
 
@@ -130,6 +139,11 @@ struct hurdle {
 bool					find_hurdle		(Fvector const& position, Fvector const& target, float speed, CObject* object, hurdle& result);
 // the same for the one who stands right before it and jumps at once
 bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, float speed, CObject* object, hurdle& result);
+// is there room for a roll from the start to the finish
+bool					find_roll		(Fvector const& start, Fvector const& finish, float speed, CObject* object, hurdle& result);
+
+// is there room before him for the one who falls on his face
+bool					can_fall		(Fvector const& position, Fvector const& direction, CObject* object);
 
 // the same for the one who hides behind it in a pose, he need not run up
 bool					find_cover_hurdle	(loophole const& place, CObject* object, hurdle& result);

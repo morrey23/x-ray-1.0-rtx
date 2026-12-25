@@ -581,6 +581,13 @@ float CStalkerMovementManager::speed_factor			() const
 	return								(speed*object().wound_speed());
 }
 
+// as he will run for his life, whatever he does now
+float CStalkerMovementManager::sprint_speed			() const
+{
+	bool const							runs = !object().hardly_stands();
+	return								(speed_factor()*m_velocities->velocity(runs ? eMentalStatePanic : eMentalStateDanger,eBodyStateStand,runs ? eMovementTypeRun : eMovementTypeWalk,eMovementDirectionForward));
+}
+
 void CStalkerMovementManager::setup_speed_from_animation(const float &speed)
 {
 	set_desirable_speed					(object().m_fCurSpeed = speed);

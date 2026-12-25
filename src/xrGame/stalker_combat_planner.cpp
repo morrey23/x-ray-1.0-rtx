@@ -100,17 +100,7 @@ void CStalkerCombatPlanner::update				()
 	object().react_on_grenades		();
 	object().update_discovery		();
 
-	// nobody changes his mind in the air
-	if (CScriptActionPlanner::m_storage.property(eWorldPropertyStartedToJumpOver) && object().animation().global_selector())
-		current_action().execute	();
-	// whatever he wants to do, the one who lies gets up first
-	else if (CScriptActionPlanner::m_storage.property(eWorldPropertyStartedToLieDown) && initialized()) {
-		solve						();
-		if (solution().front() != current_action_id())
-			smart_cast<CStalkerCombatActionSmartCover*>(&current_action())->get_up	();
-		current_action().execute	();
-	}
-	else
+	if (!CStalkerCombatActionGlobalAnimation::update_started(*this))
 		inherited::update			();
 	if ((Device.dwTimeGlobal/1000 + object().ID())%3 == 0) { // PROBE
 		static xr_map<u16,u32> last; u32 &t = last[object().ID()]; if (t != Device.dwTimeGlobal/3000) { t = Device.dwTimeGlobal/3000; // PROBE
