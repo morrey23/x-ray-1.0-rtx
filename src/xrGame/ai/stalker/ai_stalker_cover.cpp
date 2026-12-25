@@ -384,21 +384,24 @@ bool CAI_Stalker::enemies_see_me					() const
 	}));
 }
 
+bool CAI_Stalker::hit_lately						() const
+{
+	static const u32					hit_time = 3000;
+
+	u32 const							last_hit_time = memory().hit().last_hit_time();
+	return								(last_hit_time && (Device.dwTimeGlobal < last_hit_time + hit_time));
+}
+
 // he has just been hit, or the enemy is too near to miss
 bool CAI_Stalker::under_fire						() const
 {
-	static const u32					hit_time = 3000;
 	static const float					point_blank_distance = 10.f;
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if (!enemy || !enemy->human_being())
 		return							(false);
 
-	u32 const							last_hit_time = memory().hit().last_hit_time();
-	if (last_hit_time && (Device.dwTimeGlobal < last_hit_time + hit_time))
-		return							(true);
-
-	return								((Position().distance_to_sqr(enemy->Position()) < _sqr(point_blank_distance)) && enemies_see_me());
+	return								(hit_lately() || ((Position().distance_to_sqr(enemy->Position()) < _sqr(point_blank_distance)) && enemies_see_me()));
 }
 
 const CCoverPoint *CAI_Stalker::find_retreat_cover	(const Fvector &position_to_retreat_from)
@@ -943,6 +946,12 @@ void CAI_Stalker::best_cover_can_try_advance		()
 		return;
 
 	m_best_cover_can_try_advance		= true;
+}
+
+// it is only a step aside, somebody sees him there too
+bool CAI_Stalker::best_cover_exposed				() const
+{
+	return								(m_best_cover && (m_best_loophole_cover == m_best_cover) && m_best_loophole.m_exposed_count);
 }
 
 void CAI_Stalker::update_best_cover_actuality		(const Fvector &position_to_cover_from)

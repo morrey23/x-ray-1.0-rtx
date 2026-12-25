@@ -34,6 +34,7 @@
 #include "../../object_handler_planner.h"
 #include "../../object_handler_space.h"
 #include "../../visual_memory_manager.h"
+#include "../../detail_path_manager.h"
 #include "../../weapon.h"
 #include "../../level_graph.h"
 #include "../../actor.h"
@@ -934,10 +935,10 @@ bool CAI_Stalker::fire_make_sense()
 	return					(true);
 }
 
-// he has no time to aim : he runs, or the enemy is too near
+// he has no time to aim : he runs, steps back or aside, or the enemy is too near
 bool CAI_Stalker::hip_fire_mode() const
 {
-	static const float		max_distance = 6.f;
+	static const float		max_distance = 6.f, max_walk_distance = 15.f;
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
 	if (!enemy)
@@ -946,7 +947,10 @@ bool CAI_Stalker::hip_fire_mode() const
 	if (!movement().path_completed() && (movement().movement_type() == eMovementTypeRun))
 		return				(true);
 
-	return					(memory().visual().visible_now(enemy) && (Position().distance_to_sqr(enemy->Position()) < _sqr(max_distance)));
+	Fvector const			to_enemy = Fvector().sub(enemy->Position(), Position());
+	float const				distance = to_enemy.magnitude();
+	bool const				walks_away = (movement().movement_type() == eMovementTypeWalk) && (movement().detail().direction().dotproduct(to_enemy) < .5f*distance);
+	return					(memory().visual().visible_now(enemy) && (distance < (walks_away ? max_walk_distance : max_distance)));
 }
 
 // of a smart cover, at this very moment
