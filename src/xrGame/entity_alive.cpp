@@ -26,7 +26,8 @@
 #define SMALL_ENTITY_RADIUS		0.6f
 #define BLOOD_VISIBLE_DISTANCE	100.f	// the renderer refuses marks that are farther
 #define BLOOD_MAN_MASS			80.f
-#define BLOOD_POOL_STEP			0.5f	// seconds between two sizes of a pool
+#define BLOOD_POOL_STEP			0.05f	// seconds between two sizes of a pool, the eye sees the steps of a longer one
+#define BLOOD_POOL_REST_TIME	0.5f	// so long he has to lie still before it begins
 #define BLOOD_POOL_LEVEL		0.9f	// a floor steeper than 25 degrees keeps no pool
 #define BLOOD_MARKS_SECT		"bloody_marks"
 
@@ -839,6 +840,7 @@ void CEntityAlive::UpdateBloodPool()
 	{
 		m_vBloodPos			= pos;
 		m_fBloodPoolSize	= 0.f;
+		m_fBloodPoolTime	= Device.fTimeGlobal + BLOOD_POOL_REST_TIME;
 		return;
 	}
 
