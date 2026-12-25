@@ -433,6 +433,7 @@ public:
 	void						take_grenade(CGrenade &grenade);
 
 	static const StalkerSpace::SLaunchStyle	&launch_style(const CWeapon &launcher);
+	static float				launch_min_distance(const CWeapon &launcher);	// nearer he kills himself, or the grenade is not armed yet
 	CWeapon						*grenade_launcher() const;	// that he can fire from, 0 if he has no grenades for it
 	bool						ready_to_launch() const;
 	bool						should_launch_grenade();

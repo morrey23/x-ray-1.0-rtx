@@ -1428,9 +1428,9 @@ bool CAI_Stalker::should_kneel() const
 	return					(stunned(m_stun_kneel_time));
 }
 
-static const SLaunchStyle	s_barrel_launch = { 15.f, 60.f, 2.2f, 400.f, 20000.f, 1, true };
-static const SLaunchStyle	s_grenadier_launch = { 20.f, 55.f, 2.5f, 350.f, 9000.f, 3, true };
-static const SLaunchStyle	s_rocket_launch = { 25.f, 90.f, 1.2f, 1000.f, 25000.f, 1, false };
+static const SLaunchStyle	s_barrel_launch = { 60.f, 2.2f, 400.f, 20000.f, 1, true };
+static const SLaunchStyle	s_grenadier_launch = { 55.f, 2.5f, 350.f, 9000.f, 3, true };
+static const SLaunchStyle	s_rocket_launch = { 90.f, 1.2f, 1000.f, 25000.f, 1, false };
 
 const SLaunchStyle &CAI_Stalker::launch_style(const CWeapon &launcher)
 {
@@ -1468,6 +1468,27 @@ static float launch_radius(const CWeapon &launcher)
 	for (int i = 0, n = _GetItemCount(grenades); i < n; ++i)
 		result				= _max(result, CExplosive::GetDangerRadius(pSettings->r_string(_GetItem(grenades, i, grenade), "fake_grenade_name")));
 	return					(result);
+}
+
+float CAI_Stalker::launch_min_distance(const CWeapon &launcher)
+{
+	static const float		radius_factor = 3.f;
+
+	return					(radius_factor*launch_radius(launcher));
+}
+
+static float launch_speed(const CWeapon &launcher)
+{
+	const CRocketLauncher	*rocket_launcher = dynamic_cast<const CRocketLauncher*>(&launcher);
+	VERIFY(rocket_launcher);
+	return					(rocket_launcher->launch_speed());
+}
+
+// as far as the grenade flies at 45 degrees
+static float launch_max_distance(const CWeapon &launcher)
+{
+	const SLaunchStyle		&style = CAI_Stalker::launch_style(launcher);
+	return					(style.m_arc ? _min(_sqr(launch_speed(launcher))/ph_world->Gravity(), style.m_max_distance) : style.m_max_distance);
 }
 
 // what every kind of a launcher is for
@@ -1526,10 +1547,9 @@ bool CAI_Stalker::can_launch_at(const CWeapon &launcher, const CEntityAlive &ene
 	if (!enemy.g_Alive() || !mem_object.m_object || (Device.dwTimeGlobal > mem_object.m_level_time + known_time))
 		return				(false);
 
-	const SLaunchStyle		&style = launch_style(launcher);
 	Fvector const			&position = mem_object.m_object_params.m_position;
 	float const				distance = Position().distance_to(position);
-	return					((distance >= style.m_min_distance) && (distance <= style.m_max_distance) && worth_grenade(launcher, enemy, position));
+	return					((distance >= launch_min_distance(launcher)) && (distance <= launch_max_distance(launcher)) && worth_grenade(launcher, enemy, position));
 }
 
 bool CAI_Stalker::ready_to_launch() const
@@ -1574,13 +1594,6 @@ void CAI_Stalker::on_launch_completed(u32 count)
 static Fvector launch_chest(const Fvector &place, bool crouch)
 {
 	return					(Fvector().set(place.x, place.y + (crouch ? 1.05f : 1.45f), place.z));
-}
-
-static float launch_speed(const CWeapon &launcher)
-{
-	const CRocketLauncher	*rocket_launcher = dynamic_cast<const CRocketLauncher*>(&launcher);
-	VERIFY(rocket_launcher);
-	return					(rocket_launcher->launch_speed());
 }
 
 // is there nothing before the barrel, with a margin : the edge of his own wall, a branch, a ceiling, the back of a friend
@@ -1753,28 +1766,44 @@ bool CAI_Stalker::find_launch_target(const CWeapon &launcher, const CEntityAlive
 
 	const SLaunchStyle		&style = launch_style(launcher);
 	const CLevelGraph		&graph = ai().level_graph();
-	Fvector const			position = memory().memory_position(&enemy);
+	Fvector					position = memory().memory_position(&enemy);
+	u32 const				enemy_vertex_id = graph.vertex_id(position);
+	if (!graph.valid_vertex_id(enemy_vertex_id))
+		return				(false);
+
+	float const				radius = launch_radius(launcher);
+	float const				speed = style.m_arc ? launch_speed(launcher)/flight_factor : flt_max;
+	float const				time = (prepares_launch() ? next_time : prepare_time) + Position().distance_to(position)/speed;
+
+	// he runs : the more experienced the man is, the better he knows where the enemy will be. The last place of the one whom nobody sees is all that they know
+	u32						vertex_id = enemy_vertex_id;
+	if (prepares_launch() && memory().visual().visible_now(&enemy)) {
+		Fvector const		velocity = get_velocity(enemy);
+		Fvector const		lead = Fvector().mad(position, Fvector().set(velocity.x, 0.f, velocity.z), rank_cover()*time);
+		u32 const			lead_vertex_id = graph.check_position_in_direction(enemy_vertex_id, position, lead);
+		if (graph.valid_vertex_id(lead_vertex_id)) {
+			vertex_id = lead_vertex_id;
+			position.set	(lead.x, graph.vertex_plane_y(lead_vertex_id, lead.x, lead.z), lead.z);
+		}
+	}
+
 	Fvector const			forward = Fvector().set(position.x - Position().x, 0.f, position.z - Position().z).normalize_safe();
 	Fvector const			right = Fvector().set(forward.z, 0.f, -forward.x);
 	Fvector					miss = Fvector().random_dir();
 	miss.y = 0.f;
 	miss.normalize_safe().mul(::Random.randF(rank_delay()*style.m_miss));
 
-	float const				radius = launch_radius(launcher);
-	float const				speed = style.m_arc ? launch_speed(launcher)/flight_factor : flt_max;
-	float const				time = (prepares_launch() ? next_time : prepare_time) + Position().distance_to(position)/speed;
-	u32 const				vertex_id = graph.vertex_id(position);
 	for (const Fvector2 &offset : offsets) {
 		result.mad			(position, right, edge_factor*radius*offset.x).mad(forward, edge_factor*radius*offset.y);
 		if (&offset != offsets) {
-			u32 const		target_vertex_id = graph.valid_vertex_id(vertex_id) ? graph.check_position_in_direction(vertex_id, position, result) : u32(-1);
-			if (!style.m_arc || !graph.valid_vertex_id(target_vertex_id) || (Position().distance_to(result) < style.m_min_distance))
+			u32 const		target_vertex_id = graph.check_position_in_direction(vertex_id, position, result);
+			if (!style.m_arc || !graph.valid_vertex_id(target_vertex_id))
 				continue;
 
 			result.y = graph.vertex_plane_y(target_vertex_id, result.x, result.z);
 		}
 		result.add			(miss);
-		if (can_kill_member_by_grenade(result, radius, time))
+		if ((Position().distance_to(result) < launch_min_distance(launcher)) || can_kill_member_by_grenade(result, radius, time))
 			continue;
 
 		result.y += .3f;

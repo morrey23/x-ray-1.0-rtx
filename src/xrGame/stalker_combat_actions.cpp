@@ -1681,7 +1681,7 @@ bool CStalkerCombatActionLaunchGrenade::can_go_on	() const
 		return							(false);
 
 	const SLaunchStyle					&style = object().launch_style(*object().launch().m_weapon);
-	if (object().memory().visual().visible_now(enemy) && (object().Position().distance_to_sqr(enemy->Position()) < _sqr(style.m_min_distance)))
+	if (object().memory().visual().visible_now(enemy) && (object().Position().distance_to_sqr(enemy->Position()) < _sqr(object().launch_min_distance(*object().launch().m_weapon))))
 		return							(false);
 
 	// he is seen before he has begun, a rocket needs an open place
@@ -1749,9 +1749,10 @@ void CStalkerCombatActionLaunchGrenade::execute		()
 	else {
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,launch.m_target,true));
 		if (m_state == eStatePrepare) {
+			// the enemy may be somewhere else now
 			if (loaded()) {
 				object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundThrowGrenade);
-				set_state				(eStateGo);
+				set_state				(eStateWait);
 			}
 		}
 		else if (object().movement().path_completed() && (object().Position().distance_to_sqr(launch.m_place) < _sqr(.5f)))
