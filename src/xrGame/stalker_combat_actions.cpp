@@ -702,7 +702,8 @@ void CStalkerActionHoldPosition::execute		()
 
 	if (object().agent_manager().member().cover_detouring() && fire_make_sense()) {
 //		object().sound().play		(eStalkerSoundDetour,3000,3000,10000,10000);
-		object().sound().play		(eStalkerSoundNeedBackup,3000,3000,10000,10000);
+		if (object().agent_manager().member().can_cry_noninfo_phrase())
+			object().sound().play	(eStalkerSoundNeedBackup,0,0,10000,10000);
 		fire						();
 	}
 	else {
@@ -757,8 +758,9 @@ void CStalkerActionDetourEnemy::initialize		()
 
 //#ifndef SILENT_COMBAT
 	if (object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
-//		object().sound().play			(eStalkerSoundNeedBackup);
-		object().sound().play			(eStalkerSoundDetour);
+		if (object().agent_manager().member().can_cry_info_phrase())
+//			object().sound().play		(eStalkerSoundNeedBackup);
+			object().sound().play		(eStalkerSoundDetour);
 //#endif
 }
 
@@ -1477,9 +1479,16 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 
 static const u32	s_wait_enemy_in_smart_cover_time	= 30000;
 static const float	s_hide_after_hit_time				= 8000.f;	// of a man of the middle rank
+static const float	s_hide_after_member_death_time		= 4000.f;	// the same
+static const u32	s_enemy_lost_time					= 1000;		// nobody has seen him for so long
 static const u32	s_enter_time						= 2500;
 static const float	s_enter_speed						= 1.5f;
 static const float	s_detour_probability				= .35f;		// of the most experienced, every time when he could lean out
+
+static bool need_reload								(const CWeapon &weapon)
+{
+	return								(weapon.GetAmmoElapsed() <= weapon.GetAmmoMagSize()/3);
+}
 
 CStalkerCombatActionSmartCover::CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited							(object,action_name),
@@ -1541,11 +1550,12 @@ void CStalkerCombatActionSmartCover::execute		()
 	CWeapon								*weapon = smart_cast<CWeapon*>(object().best_weapon());
 	// he fires where the enemy has hidden too, it keeps him there
 	if ((m_state == eStateFire) && (object().can_kill_enemy() || fire_make_sense())) {
-		if (object().agent_manager().member().cover_detouring())
-			object().sound().play		(eStalkerSoundNeedBackup,3000,3000,10000,10000);
+		CAgentMemberManager				&member = object().agent_manager().member();
+		if (member.cover_detouring() && member.can_cry_noninfo_phrase())
+			object().sound().play		(eStalkerSoundNeedBackup,0,0,10000,10000);
 		fire							();
 	}
-	else if ((m_state == eStateIdle) && weapon && (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize()/3))
+	else if ((m_state == eStateIdle) && weapon && need_reload(*weapon))
 		aim_ready_force_full			();
 	else
 		aim_ready						();
@@ -1599,6 +1609,32 @@ void CStalkerCombatActionSmartCover::setup_sight	()
 		object().sight().setup			(CSightAction(enemy,true,true));
 	else
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,object().memory().memory(enemy).m_object_params.m_position,true));
+}
+
+bool CStalkerCombatActionSmartCover::looked_out		() const
+{
+	return								((m_state == eStateLookout) || (m_state == eStateIdle2Fire) || (m_state == eStateFire));
+}
+
+// what the others have to know when he stops firing : he reloads, or the enemy has hidden since he leaned out
+void CStalkerCombatActionSmartCover::play_hide_sound	()
+{
+	CAgentMemberManager					&member = object().agent_manager().member();
+	if ((member.combat_members().size() <= 1) || !member.can_cry_info_phrase())
+		return;
+
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(object().best_weapon());
+	if (weapon && need_reload(*weapon)) {
+		object().sound().play			(eStalkerSoundBackup);
+		return;
+	}
+
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	u32 const							last_time_seen = enemy ? object().memory().visual().visible_object_time_last_seen(enemy) : u32(-1);
+	if ((last_time_seen == u32(-1)) || (last_time_seen < m_state_start_time) || (Device.dwTimeGlobal < last_time_seen + s_enemy_lost_time))
+		return;
+
+	object().sound().play				(eStalkerSoundEnemyLostWithAllies);
 }
 
 void CStalkerCombatActionSmartCover::set_state		(EState state)
@@ -1697,8 +1733,11 @@ void CStalkerCombatActionSmartCover::update_state	()
 	bool const							time_is_out = Device.dwTimeGlobal > m_state_end_time;
 
 	if (m_state == eStateFire) {
-		if (!enemy || time_is_out || (last_hit_time > m_state_start_time) || !weapon || !weapon->GetAmmoElapsed())
+		bool const						frightened = (last_hit_time > m_state_start_time) || (object().last_member_death_time() > m_state_start_time);
+		if (!enemy || time_is_out || frightened || !weapon || !weapon->GetAmmoElapsed()) {
+			play_hide_sound				();
 			set_state					(eStateFire2Idle);
+		}
 		return;
 	}
 
@@ -1707,10 +1746,14 @@ void CStalkerCombatActionSmartCover::update_state	()
 	if ((m_state != eStateIdle) || !enemy || (!time_is_out && !member.cover_detouring()))
 		return;
 
-	if (!weapon || (weapon->GetState() == CWeapon::eReload) || (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize()/3))
+	if (!weapon || (weapon->GetState() == CWeapon::eReload) || need_reload(*weapon))
 		return;
 
 	if (last_hit_time && (Device.dwTimeGlobal < last_hit_time + iFloor(object().rank_delay()*s_hide_after_hit_time)))
+		return;
+
+	u32 const							last_member_death_time = object().last_member_death_time();
+	if (last_member_death_time && (Device.dwTimeGlobal < last_member_death_time + iFloor(object().rank_delay()*s_hide_after_member_death_time)))
 		return;
 
 	if ((member.combat_members().size() > 1) && member.can_detour() && object().ready_to_detour() && !object().memory().visual().visible_now(enemy))
@@ -1718,6 +1761,12 @@ void CStalkerCombatActionSmartCover::update_state	()
 			set_state					(eStateDetour);
 			return;
 		}
+
+	// enough of them fire at this enemy, he waits for his turn
+	if (!member.can_look_out(enemy)) {
+		set_state						(eStateIdle);
+		return;
+	}
 
 	set_state							(::Random.randI(4) ? eStateIdle2Fire : eStateLookout);
 }

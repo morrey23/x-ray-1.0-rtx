@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "pch_script.h"
 #include "agent_member_manager.h"
 #include "ai/stalker/ai_stalker.h"
 #include "object_broker.h"
@@ -16,6 +17,13 @@
 #include "sound_player.h"
 #include "cover_point.h" 
 #include "grenade.h"
+#include "memory_manager.h"
+#include "enemy_manager.h"
+#include "ai/stalker/ai_stalker_space.h"
+
+// half of a squad fires at one enemy from the covers, but not less and not more than that
+const u32 MIN_LOOKED_OUT_COUNT				= 2;
+const u32 MAX_LOOKED_OUT_COUNT				= 3;
 
 class CMemberPredicate2 {
 protected:
@@ -196,19 +204,54 @@ bool CAgentMemberManager::cover_detouring		() const
 	return								(false);
 }
 
-bool CAgentMemberManager::can_cry_noninfo_phrase() const
+u32 CAgentMemberManager::looked_out		(const CEntityAlive *enemy) const
 {
+	u32									looked_out = 0;
+	MEMBER_STORAGE::const_iterator		I = members().begin();
+	MEMBER_STORAGE::const_iterator		E = members().end();
+	for ( ; I != E; ++I)
+		if ((*I)->object().looked_out() && ((*I)->object().memory().enemy().selected() == enemy))
+			++looked_out;
+
+	return								(looked_out);
+}
+
+bool CAgentMemberManager::can_look_out	(const CEntityAlive *enemy) const
+{
+	// everybody covers the one who goes round the enemy
+	if (cover_detouring())
+		return							(true);
+
+	return								(looked_out(enemy) < clampr(u32(members().size()/2),MIN_LOOKED_OUT_COUNT,MAX_LOOKED_OUT_COUNT));
+}
+
+u32 CAgentMemberManager::active_sound_count	(bool only_playing) const
+{
+	u32									active_sound_count = 0;
 	MEMBER_STORAGE::const_iterator		I = members().begin();
 	MEMBER_STORAGE::const_iterator		E = members().end();
 	for ( ; I != E; ++I) {
 		if (!registered_in_combat(&(*I)->object()))
 			continue;
 
-		if ((*I)->object().sound().active_sound_count(false))
-			return						(false);
+		// everyone who runs breathes heavily, this is not a phrase
+		const CSoundPlayer				&sound = (*I)->object().sound();
+		if (!sound.active_sound_type((u32)StalkerSpace::eStalkerSoundMaskMovingInDanger))
+			active_sound_count			+= sound.active_sound_count(only_playing);
 	}
 
-	return								(true);
+	return								(active_sound_count);
+}
+
+// a detour, a reload, a death : they do not wait for the pause after a phrase of another man
+bool CAgentMemberManager::can_cry_info_phrase	() const
+{
+	return								(!active_sound_count(true));
+}
+
+bool CAgentMemberManager::can_cry_noninfo_phrase() const
+{
+	return								(!active_sound_count(false));
 }
 
 MemorySpace::squad_mask_type CAgentMemberManager::mask	(const ALife::_OBJECT_ID &object_id) const

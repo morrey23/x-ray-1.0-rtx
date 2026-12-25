@@ -43,7 +43,8 @@ bool CAgentCorpseManager::process_corpse	(CMemberOrder &member)
 	xr_vector<CMemberCorpse>::iterator	I = m_corpses.begin();
 	xr_vector<CMemberCorpse>::iterator	E = m_corpses.end();
 	for ( ; I != E; ++I) {
-		if (!member.object().memory().visual().visible_now((*I).corpse()))
+		// a wounded man may be on his feet again
+		if (((*I).corpse() == &member.object()) || !member.object().member_death_noticed((*I).corpse()))
 			continue;
 
 		float		dist_sqr = (*I).corpse()->Position().distance_to_sqr(member.object().Position());
