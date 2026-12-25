@@ -70,6 +70,7 @@ protected:
 public:
 	        bool				IsExploding             () const {return !!m_explosion_flags.test(flExploding); }
 			bool				IsSmoke					() const {return fis_zero(m_fBlastHit) && !m_iFragsNum; }	// it hurts nobody
+	static	float				GetDangerRadius			(LPCSTR section);	// nearer to it a man may be hurt, 0 - it is smoke
 private:
 			void				PositionUpdate			();
 static		void				GetRaySourcePos			(CExplosive	*exp_obj,const Fvector &expl_centre,Fvector	&p);

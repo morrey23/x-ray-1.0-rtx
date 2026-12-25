@@ -310,11 +310,13 @@ private:
 		eStateGo,				// a step or two to where the way is free
 		eStateAim,
 		eStateFire,
+		eStateWait,				// a friend is in the way, or it is time to look for the next target
 	};
 
 private:
 	EState				m_state;
 	u32					m_state_start_time;
+	u32					m_next_search_time;
 	u32					m_count;			// of the grenades that he means to launch
 	u32					m_launched_count;
 	int					m_ammo_elapsed;		// before the shot
