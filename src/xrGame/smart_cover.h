@@ -19,15 +19,17 @@ struct description {
 	float				m_distance;	// from the wall to him
 	float				m_hidden;	// the head while he hides, metres to the right of the one who looks at the enemy
 	float				m_leaned;	// and when he fires
+	float				m_step;		// so far to the right he goes himself to fire, 0 if the animations lean him out
 	bool				m_crouch;
 	bool				m_facing;	// he is turned to the wall, not with his back to it
 
-						description	(CInifile& config, LPCSTR id);
+						description	(CInifile& config, LPCSTR id, u32 animation_slot);
 
 	// attack_in of norm_cover_2_left is norm_cover_2_left_attack_in_0 if the config does not name another one,
 	// a pose may have no animation for a transition
 	MotionID			motion		(IKinematicsAnimated& animated, LPCSTR action) const;
 	shared_str			motion_name	(LPCSTR action) const;
+	bool				has_step	() const	{ return !fis_zero(m_step); }
 };
 
 class storage {
@@ -49,6 +51,7 @@ struct loophole {
 	u32					m_exposed_count	= 0;	// how many enemies saw the hidden one when the place was chosen
 
 	Fvector				body_direction	() const;	// where the one who hides here is turned
+	Fvector				fire_position	() const;	// where he stands when he fires
 	Fvector				point		(float offset, float height) const;
 	bool				in_fov		(Fvector const& position) const;
 

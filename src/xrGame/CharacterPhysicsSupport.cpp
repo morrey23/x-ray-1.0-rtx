@@ -1428,6 +1428,14 @@ void		CCharacterPhysicsSupport::in_Die( )
 	{
 		if( m_EntityAlife.use_simplified_visual( ) )
 			return;
+		if( Type( ) == etStalker && !m_pPhysicsShell )
+		{
+			//he dies of his wounds, nobody pushes him
+			Fvector zero = { 0.f, 0.f, 0.f };
+			SHit H( 0.f, zero, NULL, BI_NONE, zero, 0.f, ALife::eHitTypeWound, 0.f, false );
+			KillHit( H );
+			return;
+		}
 		ActivateShell( NULL );
 		m_PhysicMovementControl->DestroyCharacter( );
 		return;
