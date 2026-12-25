@@ -1747,11 +1747,12 @@ void CStalkerCombatActionGlobalAnimation::on_animation_end	()
 {
 }
 
-void CStalkerCombatActionGlobalAnimation::bind_global_selector	()
+void CStalkerCombatActionGlobalAnimation::bind_global_selector	(bool hand_usage)
 {
 	CStalkerAnimationManager			&animation = object().animation();
 	animation.global_selector			(CStalkerAnimationManager::AnimationSelector(this,&CStalkerCombatActionGlobalAnimation::select_animation));
 	animation.global_callback			(CStalkerAnimationManager::AnimationCallback(this,&CStalkerCombatActionGlobalAnimation::on_animation_end));
+	animation.global_hand_usage			(hand_usage);
 }
 
 void CStalkerCombatActionGlobalAnimation::unbind_global_selector	()
@@ -1763,6 +1764,7 @@ void CStalkerCombatActionGlobalAnimation::unbind_global_selector	()
 	animation.global_selector			(CStalkerAnimationManager::AnimationSelector());
 	animation.global_callback			(CStalkerAnimationManager::AnimationCallback());
 	animation.global_modifier			(CStalkerAnimationManager::AnimationModifier());
+	animation.global_hand_usage			(false);
 
 	object().sight().bone_aiming		();
 	object().sight().enable				(true);
@@ -1778,10 +1780,12 @@ void CStalkerCombatActionGlobalAnimation::unbind_global_selector	()
 // CStalkerCombatActionJumpOver
 //////////////////////////////////////////////////////////////////////////
 
-// the times of the animation, see smart_cover::hurdle::motion
+// the times of the animation of the one who runs up, see run_up_motion in smart_cover.cpp
 static const float	s_jump_hand_time			= 1.9f;		// his hand is on the wall
 static const float	s_jump_finish_time			= 2.77f;	// his feet are on the floor again
 static const float	s_jump_blend_accrue			= 6.f;		// the run up is too short for the usual one
+static const float	s_jump_landing_part			= .66f;		// of the way of the one who leaves a pose, his feet are on the floor then
+static const float	s_jump_end_time				= .05f;		// before the end of the animation, it is never reached
 
 static const u32	s_jump_run_up_time			= 2500;		// he gives it up if he has not jumped by then
 static const u32	s_jump_sprint_time			= 1200;		// the one who flees has no time to stand before it
@@ -1805,6 +1809,10 @@ void CStalkerCombatActionJumpOver::initialize		()
 	object().movement().set_body_state			(eBodyStateStand);
 	object().movement().set_movement_type		(eMovementTypeRun);
 	object().sight().setup				(CSightAction(SightManager::eSightTypePathDirection,true,true));
+
+	// from a pose he jumps at once
+	if (m_hurdle.m_description)
+		jump							();
 }
 
 void CStalkerCombatActionJumpOver::finalize		()
@@ -1868,7 +1876,7 @@ void CStalkerCombatActionJumpOver::execute		()
 MotionID CStalkerCombatActionJumpOver::select_animation	(bool &animation_movement_controller)
 {
 	animation_movement_controller		= false;
-	return								(smart_cover::hurdle::motion(*smart_cast<IKinematicsAnimated*>(object().Visual())));
+	return								(m_hurdle.motion(*smart_cast<IKinematicsAnimated*>(object().Visual())));
 }
 
 Fvector CStalkerCombatActionJumpOver::direction		() const
@@ -1891,17 +1899,26 @@ void CStalkerCombatActionJumpOver::set_destination	(const Fvector &position)
 void CStalkerCombatActionJumpOver::jump			()
 {
 	// the farther the wall, the longer he runs up to it
-	m_start_time						= s_jump_hand_time - m_hurdle.m_run_up*m_hurdle.m_animation_speed/m_hurdle.m_speed;
-	Msg									("PROBE_JUMP %d starts at %.2f %.2f %.2f to %.2f %.2f %.2f run up %.2f lift %.2f movable %d speed %.1f animation %.2f",object().ID(),VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_run_up,m_hurdle.m_lift,m_hurdle.m_movable,m_hurdle.m_speed,m_hurdle.m_animation_speed); // PROBE
+	m_start_time						= m_hurdle.m_description ? 0.f : s_jump_hand_time - m_hurdle.m_run_up*m_hurdle.m_animation_speed/m_hurdle.m_speed;
+	Msg									("PROBE_JUMP %d starts at %.2f %.2f %.2f to %.2f %.2f %.2f run up %.2f lift %.2f movable %d speed %.1f animation %.2f from %s",object().ID(),VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_run_up,m_hurdle.m_lift,m_hurdle.m_movable,m_hurdle.m_speed,m_hurdle.m_animation_speed,m_hurdle.m_description ? m_hurdle.m_description->motion_name("jump").c_str() : "a run"); // PROBE
 
 	object().movement().set_movement_type		(eMovementTypeStand);
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,direction(),true));
+
+	// he has been with his back to the wall, the animation is turned by as much
+	if (m_hurdle.m_description) {
+		CStalkerMovementManager			&movement = object().movement();
+		float							yaw, pitch;
+		direction().getHP				(yaw,pitch);
+		movement.m_body.current.yaw		= movement.m_body.target.yaw	= -yaw;
+		movement.m_head.current.yaw		= movement.m_head.target.yaw	= -yaw;
+	}
 
 	// nothing is pushed aside on the way
 	object().character_physics_support()->movement()->DestroyCharacter	();
 
 	object().animation().remove_bone_callbacks	();
-	bind_global_selector				();
+	bind_global_selector				(true);
 	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionJumpOver::move));
 }
 
@@ -1914,34 +1931,48 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 	struct cut_time : public IterateBlendsCallback {
 		MotionID						m_motion;
 		float							m_start_time;
+		float							m_finish_time;
 		float							m_speed;
+		bool							m_at_once;		// the body has been turned, the former animation must not be mixed in
 
 		virtual void operator()			(CBlend &blend)
 		{
-			if (blend.motionID != m_motion)
+			if (blend.motionID != m_motion) {
+				if (m_at_once && (blend.blend_state() == CBlend::eFalloff))
+					blend.blendAmount	= 0.f;
 				return;
+			}
 
-			clamp						(blend.timeCurrent,m_start_time,s_jump_finish_time);
+			if (m_at_once)
+				blend.blendAmount		= blend.blendPower;
+			clamp						(blend.timeCurrent,m_start_time,m_finish_time);
 			blend.blendAccrue			= s_jump_blend_accrue;
 			blend.speed					= m_speed;
 		}
 	}									cut_time;
 	cut_time.m_motion					= blend->motionID;
 	cut_time.m_start_time				= m_start_time;
+	cut_time.m_finish_time				= m_hurdle.m_description ? blend->timeTotal - s_jump_end_time : s_jump_finish_time;
+	cut_time.m_at_once					= m_hurdle.m_description != 0;
 	cut_time.m_speed					= m_hurdle.m_animation_speed;
 	smart_cast<IKinematicsAnimated*>(object().Visual())->LL_IterateBlends(cut_time);
 
 	float const							time = blend->timeCurrent;
 	float const							length = m_hurdle.m_start.distance_to_xz(m_hurdle.m_finish);
-	float const							flight = _max(time - s_jump_hand_time,0.f)/(s_jump_finish_time - s_jump_hand_time);
-	float const							way = time < s_jump_hand_time ? (time - m_start_time)*m_hurdle.m_speed/m_hurdle.m_animation_speed : m_hurdle.m_run_up + (length - m_hurdle.m_run_up)*flight;
+	float								flight = _max(time - s_jump_hand_time,0.f)/(s_jump_finish_time - s_jump_hand_time);
+	float								way = time < s_jump_hand_time ? (time - m_start_time)*m_hurdle.m_speed/m_hurdle.m_animation_speed : m_hurdle.m_run_up + (length - m_hurdle.m_run_up)*flight;
+	if (m_hurdle.m_description) {
+		float const						part = m_hurdle.m_description->way_part(*smart_cast<IKinematicsAnimated*>(object().Visual()),"jump",time/blend->timeTotal);
+		flight							= clampr(part/s_jump_landing_part,0.f,1.f);
+		way								= length*part;
+	}
 
 	Fvector								position = Fvector().lerp(m_hurdle.m_start,m_hurdle.m_finish,way/length);
 	position.y							= m_hurdle.m_start.y + (m_hurdle.m_finish.y - m_hurdle.m_start.y)*flight + m_hurdle.m_lift*_sin(PI*flight);
 	// the frame ends with this position, whatever the movement manager has put there
 	object().NET_Last.p_pos				= position;
 
-	if (time >= s_jump_finish_time)
+	if (time >= cut_time.m_finish_time)
 		complete						();
 }
 
@@ -2075,7 +2106,7 @@ void CStalkerCombatActionAttackMelee::start_animation	()
 	object().movement().set_movement_type		(eMovementTypeStand);
 
 	object().animation().remove_bone_callbacks	();
-	bind_global_selector				();
+	bind_global_selector				(shove);
 	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionAttackMelee::update_animation));
 }
 
@@ -2553,7 +2584,7 @@ void CStalkerCombatActionSmartCover::move			(CBlend *blend)
 	Fvector								place = goes_out ? m_loophole.fire_position() : m_loophole.m_position;
 	if (m_state == eStateLieDown) {
 		float const						time_part = blend && (blend->motionID == motion("in")) ? blend->timeCurrent/blend->timeTotal : 0.f;
-		place.lerp						(m_loophole.entry_position(),m_loophole.m_position,m_loophole.m_description->entry_part(*smart_cast<IKinematicsAnimated*>(object().Visual()),time_part));
+		place.lerp						(m_loophole.entry_position(),m_loophole.m_position,m_loophole.m_description->way_part(*smart_cast<IKinematicsAnimated*>(object().Visual()),"in",time_part));
 	}
 	place.y								= position.y;
 
@@ -2609,6 +2640,35 @@ bool CStalkerCombatActionSmartCover::can_throw_grenade	() const
 Fvector CStalkerCombatActionSmartCover::throw_position	() const
 {
 	return								(m_loophole.throw_position());
+}
+
+bool CStalkerCombatActionSmartCover::destination	(Fvector &result) const
+{
+	static const float					same_place_distance = 2.5f;	// from the place of the pose to its cover
+
+	if (m_storage->property(eWorldPropertyInCover) || !m_loophole.m_description)
+		return							(false);
+
+	const CCoverPoint					*cover = object().current_best_cover();
+	if (cover && (cover->position().distance_to_sqr(m_loophole.m_position) > _sqr(same_place_distance))) {
+		result							= cover->position();
+		return							(true);
+	}
+
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	if ((m_state != eStateDetour) || !enemy)
+		return							(false);
+
+	const CCoverPoint					*point = object().find_detour_cover(object().memory().memory_position(enemy),object().agent_manager().plan().detour_direction(&object()));
+	if (point)
+		result							= point->position();
+	return								(point != 0);
+}
+
+bool CStalkerCombatActionSmartCover::find_hurdle		(smart_cover::hurdle &result) const
+{
+	bool const							hidden = (m_state == eStateIdle) || (m_state == eStateReload) || (m_state == eStateDetour);
+	return								(hidden && smart_cover::find_cover_hurdle(m_loophole,&object(),result));
 }
 
 void CStalkerCombatActionSmartCover::throw_grenade	()
@@ -2700,13 +2760,13 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 		return;
 	}
 
-	bind_global_selector				();
+	bind_global_selector				((state == eStateThrowStart) || (state == eStateThrow) || (state == eStateThrowEnd));
 	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionSmartCover::update_animation));
 
 	if (state == eStateLieDown) {
 		m_storage->set_property			(eWorldPropertyStartedToLieDown,true);
 		// the way is taken out of the animation before it is played
-		m_loophole.m_description->entry_part	(*smart_cast<IKinematicsAnimated*>(object().Visual()),0.f);
+		m_loophole.m_description->way_part	(*smart_cast<IKinematicsAnimated*>(object().Visual()),"in",0.f);
 		Msg								("PROBE_LIE %d lies down at %.2f %.2f %.2f",object().ID(),VPUSH(m_loophole.m_position)); // PROBE
 	}
 

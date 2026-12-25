@@ -6,6 +6,7 @@
 ;	reload				: it is stretched to the time of the weapon or repeated
 ;	grenade_0, grenade_1, grenade_2	: the left hand goes to the belt, takes a grenade and throws it at the end, comes back; the weapon stays in the right one
 ;	no_look_in, no_look_idle, no_look_shoot, no_look_out	: he is afraid to lean out and fires blindly, only the weapon is seen over the wall
+;	jump				: he turns round and leaves the pose over his own cover
 ; Heights are in metres over the floor. Offsets are in metres to the right of the one who looks at the enemy through the wall.
 ;	animation_slot	: the pose is for the weapons with this animation_slot, there may be several
 ;	heavy		: off, and a machine gun is not for this pose : its barrel rests on nothing there
@@ -16,6 +17,7 @@
 ;	hidden		: where the head is while he hides
 ;	leaned		: where the head is when he fires
 ;	throw_point	: the left hand at the end of grenade_1 : to the right, over the floor, to the enemy from his middle
+;	jump_height	: of the thing that fits under him when he jumps, it may be 25 cm higher or lower
 ;	step		: he goes so far aside himself and comes back, attack_in and attack_out are played on the spot; without it the animations lean him out
 ;	entry		: he goes so far forward while he lies down, in is the animation of it and out is that of getting up
 ; A pose without closed needs no wall, but a level floor and an enemy who is far. Machine gunners and snipers take it, the others seldom.
@@ -94,6 +96,8 @@ reload						= loophole_1_reload_0
 grenade_0					= loophole_1_grenade_0
 grenade_1					= loophole_1_grenade_1
 grenade_2					= loophole_1_grenade_2
+jump						= loophole_1_jump_0
+jump_height					= 1.2
 throw_point					= -0.83, 0.75, -0.36
 heavy						= off
 crouch						= on
@@ -117,6 +121,8 @@ no_look_in					= loophole_3_no_look_in_0
 no_look_idle				= loophole_3_no_look_idle_0
 no_look_shoot				= loophole_3_no_look_shoot_0
 no_look_out					= loophole_3_no_look_out_0
+jump						= loophole_3_jump_0
+jump_height					= 1.2
 throw_point					= 0.87, 0.55, 0.26
 heavy						= off
 crouch						= on
@@ -140,6 +146,8 @@ no_look_in					= loophole_2_no_look_in_0
 no_look_idle				= loophole_2_no_look_idle_0
 no_look_shoot				= loophole_2_no_look_shoot_0
 no_look_out					= loophole_2_no_look_out_0
+jump						= loophole_2_jump_0
+jump_height					= 1.2
 throw_point					= -0.02, 1.48, -0.37
 crouch						= on
 facing						= off

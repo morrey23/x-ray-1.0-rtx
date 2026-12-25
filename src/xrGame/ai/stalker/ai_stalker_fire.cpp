@@ -275,7 +275,7 @@ void CAI_Stalker::g_WeaponBones(int &L, int &R1, int &R2)
 	CObjectHandler::weapon_bones(r_hand, r_finger2, l_finger1);
 	R1 = r_hand;
 	R2 = r_finger2;
-	if (!animation().script_animations().empty() && animation().script_animations().front().hand_usage())
+	if (animation().global_hand_usage() || (!animation().script_animations().empty() && animation().script_animations().front().hand_usage()))
 		L = R2;
 	else
 		L = l_finger1;

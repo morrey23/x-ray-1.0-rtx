@@ -350,7 +350,7 @@ protected:
 	virtual void		on_animation_end				();		// looped animations have no end
 
 protected:
-			void		bind_global_selector			();
+			void		bind_global_selector			(bool hand_usage = false);	// true if the left hand leaves the weapon
 			void		unbind_global_selector			();
 };
 
@@ -500,6 +500,8 @@ public:
 			bool		fires_blindly					() const;
 			bool		can_throw_grenade				() const;	// and does not leave the pose
 			Fvector		throw_position					() const;
+			bool		destination						(Fvector &result) const;	// where he goes when he has given the pose up, false : he stays or nobody knows
+			bool		find_hurdle						(smart_cover::hurdle &result) const;	// his own cover, if he can leave the pose by a jump
 			void		get_up							();
 
 protected:
