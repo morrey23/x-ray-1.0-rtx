@@ -109,7 +109,7 @@ IC	void CStalkerAnimationManager::play_script_impl			()
 
 bool CStalkerAnimationManager::play_script					()
 {
-	if (script_animations().empty()) {
+	if (script_animations().empty() || object().crawls()) {
 		m_start_new_script_animation	= false;
 		script().reset		();
 		return				(false);

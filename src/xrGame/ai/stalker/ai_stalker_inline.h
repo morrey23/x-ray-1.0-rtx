@@ -72,6 +72,11 @@ IC	StalkerSpace::EWoundStage CAI_Stalker::wound_stage			() const
 	return					(m_wound_stage);
 }
 
+IC	bool CAI_Stalker::crawls									() const
+{
+	return					(m_crawl_motion != eCrawlMotionNone);
+}
+
 IC	const CAI_Stalker::CRITICAL_WOUND_WEIGHTS &CAI_Stalker::critical_wound_weights	() const
 {
 	VERIFY					(!m_critical_wound_weights.empty());

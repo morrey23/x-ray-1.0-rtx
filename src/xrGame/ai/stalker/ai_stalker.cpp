@@ -84,6 +84,7 @@ m_death_sound_enabled(true)
 	m_boneHitProtection = NULL;
 	m_power_fx_factor = flt_max;
 	m_wounded = false;
+	m_crawl_motion = eCrawlMotionNone;
 #ifdef DEBUG
 	m_debug_planner = 0;
 	m_dbg_hud_draw = false;
@@ -171,6 +172,9 @@ void CAI_Stalker::reinit()
 	m_suppression_time = 0;
 	m_wound_stage = StalkerSpace::eWoundStageNone;
 	m_wound_stagger_time = 0;
+	set_crawl_motion(eCrawlMotionNone);
+	m_crawl_distance = 0.f;
+	m_crawl_time = 0;
 
 	m_throw_actual = false;
 	m_computed_object_position = Fvector().set(flt_max, flt_max, flt_max);
@@ -982,6 +986,8 @@ void CAI_Stalker::UpdateCL()
 				if (weapon_shot_effector().IsActive())
 					weapon_shot_effector().Update();
 			STOP_PROFILE
+
+			update_crawl();
 		}
 #ifdef DEBUG
 	debug_text();

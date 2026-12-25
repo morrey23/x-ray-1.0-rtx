@@ -15,6 +15,17 @@
 #include "../../stalker_decision_space.h"
 #include "../../stalker_movement_manager.h"
 #include "../../stalker_animation_names.h"
+#include "../../stalker_animation_manager.h"
+#include "../../memory_manager.h"
+#include "../../enemy_manager.h"
+#include "../../hit_memory_manager.h"
+#include "../../ai_object_location.h"
+#include "../../level_graph.h"
+#include "../../restricted_object.h"
+#include "../../cover_manager.h"
+#include "../../cover_point.h"
+#include "../../Actor.h"
+#include "../../../Include/xrRender/Kinematics.h"
 
 using namespace StalkerSpace;
 
@@ -28,6 +39,8 @@ void CAI_Stalker::load_wound_stages(LPCSTR section)
 	m_wound_light_delay = READ_IF_EXISTS(pSettings, r_float, section, "wound_light_delay", 1.f);
 	m_wound_heavy_delay = READ_IF_EXISTS(pSettings, r_float, section, "wound_heavy_delay", 1.f);
 	m_wound_stagger_interval = READ_IF_EXISTS(pSettings, r_u32, section, "wound_stagger_interval", 0);
+	m_wound_crawl_speed = READ_IF_EXISTS(pSettings, r_float, section, "wound_crawl_speed", .35f);
+	m_wound_crawl_distance = READ_IF_EXISTS(pSettings, r_float, section, "wound_crawl_distance", 0.f);
 }
 
 // till the wound has healed
@@ -118,4 +131,220 @@ float CAI_Stalker::wound_delay() const
 		return				(1.f);
 
 	return					(hardly_stands() ? m_wound_heavy_delay : m_wound_light_delay);
+}
+
+static LPCSTR const			crawl_names[] = { "wounded_crawl_in_%d", "wounded_crawl_%d", "wounded_crawl_out_%d" };
+
+// the poses of the badly wounded, the scheme puts him into one of them. 0 : another one, or the library of motions has no crawl, see probe/anims/crawl.js
+u32 CAI_Stalker::lying_pose() const
+{
+	static LPCSTR const		names[] = { "waunded_1_idle_0", "wounded_2_idle_0", "wounded_3_idle_0" };
+
+	if (animation().script_animations().empty())
+		return				(0);
+
+	MotionID const			motion = animation().script_animations().front().animation();
+	IKinematicsAnimated		*skeleton = smart_cast<IKinematicsAnimated*>(Visual());
+	for (u32 i = 0; i < sizeof(names)/sizeof(names[0]); ++i) {
+		if (skeleton->ID_Cycle_Safe(names[i]) != motion)
+			continue;
+
+		string64			name;
+		sprintf_s(name, crawl_names[eCrawlMotionMove], i + 1);
+		return				(skeleton->ID_Cycle_Safe(name) ? i + 1 : 0);
+	}
+
+	return					(0);
+}
+
+bool CAI_Stalker::can_crawl() const
+{
+	static const u32		fight_time = 120000;		// after that nobody is after him
+	static const float		help_distance = 3.f;
+
+	if (!wounded() || (story_id() != INVALID_STORY_ID) || (m_crawl_distance >= m_wound_crawl_distance) || const_cast<CAI_Stalker*>(this)->IsTalking())
+		return				(false);
+
+	u32 const				last_hit_time = memory().hit().last_hit_time();
+	if (!last_hit_time || (Device.dwTimeGlobal > last_hit_time + fight_time))
+		return				(false);
+
+	// somebody has come to help him
+	const CActor			*actor = Actor();
+	return					(!actor || is_relation_enemy(actor) || (actor->Position().distance_to_sqr(Position()) > _sqr(help_distance)));
+}
+
+// the nearest cover that he sees straight before him, or just away from the enemy
+bool CAI_Stalker::find_crawl_target(Fvector &result) const
+{
+	static const float		cover_value = 6.f;			// an open place is worth so many metres
+	static const float		min_distance = 1.5f;
+	static const float		angles[] = { 0.f, PI_DIV_4, -PI_DIV_4, PI_DIV_2, -PI_DIV_2 };
+
+	const CObject			*enemy = memory().enemy().selected();
+	Fvector					enemy_position;
+	if (enemy)
+		enemy_position		= memory().memory_position(enemy);
+	else {
+		enemy				= Level().Objects.net_Find(memory().hit().last_hit_object_id());
+		if (!enemy || (enemy == this))
+			return			(false);
+		enemy_position		= enemy->Position();
+	}
+
+	CLevelGraph const		&graph = ai().level_graph();
+	u32 const				vertex_id = ai_location().level_vertex_id();
+	float const				distance = m_wound_crawl_distance - m_crawl_distance;
+	auto					openness = [&](const Fvector &position, u32 id) {
+		float				yaw, pitch;
+		Fvector().sub(enemy_position, position).getHP(yaw, pitch);
+		return				(cover_value*graph.cover_in_direction(angle_normalize(yaw), id));
+	};
+	auto					reachable = [&](const Fvector &position) {
+		u32 const			id = graph.check_position_in_direction(vertex_id, Position(), position);
+		return				(graph.valid_vertex_id(id) && movement().restrictions().accessible(id));
+	};
+
+	bool					found = false;
+	float					best_value = openness(Position(), vertex_id);
+	xr_vector<CCoverPoint*>	covers;
+	ai().cover_manager().covers().nearest(Position(), distance, covers);
+	for (const CCoverPoint *cover : covers) {
+		float const			way = cover->position().distance_to(Position());
+		float const			value = way + openness(cover->position(), cover->level_vertex_id());
+		if ((value >= best_value) || (way < min_distance) || (cover->position().distance_to(enemy_position) < Position().distance_to(enemy_position)) || !reachable(cover->position()))
+			continue;
+
+		best_value			= value;
+		result				= cover->position();
+		found				= true;
+	}
+	if (found)
+		return				(true);
+
+	float					yaw, pitch;
+	Fvector().sub(Position(), enemy_position).getHP(yaw, pitch);
+	for (float way = distance; way >= min_distance; way *= .5f)
+		for (float angle : angles) {
+			result.mad		(Position(), Fvector().setHP(yaw + angle, 0.f), way);
+			if (reachable(result))
+				return		(true);
+		}
+
+	return					(false);
+}
+
+void CAI_Stalker::set_crawl_motion(ECrawlMotion motion)
+{
+	if (m_crawl_motion == motion)
+		return;
+
+	m_crawl_motion			= motion;
+	if (!crawls()) {
+		animation().global_selector(CStalkerAnimationManager::AnimationSelector());
+		animation().global_callback(CStalkerAnimationManager::AnimationCallback());
+		return;
+	}
+
+	string64				name;
+	sprintf_s(name, crawl_names[motion], m_crawl_pose);
+	m_crawl_animation		= smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(name);
+	animation().global_selector(CStalkerAnimationManager::AnimationSelector(this, &CAI_Stalker::select_crawl_animation));
+	animation().global_callback(CStalkerAnimationManager::AnimationCallback(this, &CAI_Stalker::on_crawl_animation_end));
+}
+
+MotionID CAI_Stalker::select_crawl_animation(bool &animation_movement_controller)
+{
+	animation_movement_controller	= false;
+	return					(m_crawl_animation);
+}
+
+void CAI_Stalker::on_crawl_animation_end()
+{
+	if (m_crawl_motion == eCrawlMotionOut) {
+		m_crawl_time		= Device.dwTimeGlobal + ::Random.randI(5000, 12000);
+		set_crawl_motion(eCrawlMotionNone);
+		return;
+	}
+
+	if (m_crawl_motion != eCrawlMotionIn)
+		return;
+
+	IKinematics				*skeleton = smart_cast<IKinematics*>(Visual());
+	skeleton->CalculateBones();
+	m_crawl_direction.sub(skeleton->LL_GetTransform(skeleton->LL_BoneID("bip01_head")).c, skeleton->LL_GetTransform(skeleton->LL_BoneID("bip01_pelvis")).c);
+	m_crawl_direction.y		= 0.f;
+	m_crawl_direction.normalize_safe();
+	m_crawl_time			= Device.dwTimeGlobal + ::Random.randI(4000, 9000);
+	set_crawl_motion(eCrawlMotionMove);
+}
+
+// one step after his head, he turns to the target on the way. Nothing else moves him : he has no body for the physics while he lies
+bool CAI_Stalker::crawl(float time_delta)
+{
+	static const float		turn_speed = .6f;
+	static const float		precision = .5f;
+
+	Fvector					way = Fvector().sub(m_crawl_target, Position());
+	way.y					= 0.f;
+	if (!can_crawl() || (way.magnitude() < precision) || (Device.dwTimeGlobal > m_crawl_time))
+		return				(false);
+
+	Fvector					direction;
+	XFORM().transform_dir(direction, m_crawl_direction);
+
+	float					yaw, target_yaw, pitch;
+	direction.getHP(yaw, pitch);
+	way.getHP(target_yaw, pitch);
+	m_crawl_yaw				= angle_normalize_signed(m_crawl_yaw - clampr(angle_normalize_signed(target_yaw - yaw), -turn_speed*time_delta, turn_speed*time_delta));
+
+	float const				step = m_wound_crawl_speed*time_delta;
+	Fvector					position = Fvector().mad(Position(), direction, step);
+	CLevelGraph const		&graph = ai().level_graph();
+	u32 const				vertex_id = graph.check_position_in_direction(ai_location().level_vertex_id(), Position(), position);
+	if (!graph.valid_vertex_id(vertex_id) || !movement().restrictions().accessible(vertex_id))
+		return				(false);
+
+	position.y				= graph.vertex_plane_y(vertex_id, position.x, position.z);
+	Position()				= position;
+	ai_location().level_vertex(vertex_id);
+	m_crawl_distance		+= step;
+	return					(true);
+}
+
+void CAI_Stalker::update_crawl()
+{
+	if (!wounded()) {
+		set_crawl_motion(eCrawlMotionNone);
+		m_crawl_distance	= 0.f;
+		m_crawl_time		= 0;
+		return;
+	}
+
+	if (!crawls()) {
+		// he comes to himself first
+		if (!m_crawl_time)
+			m_crawl_time	= Device.dwTimeGlobal + ::Random.randI(3000, 7000);
+		if (Device.dwTimeGlobal < m_crawl_time)
+			return;
+
+		m_crawl_time		= Device.dwTimeGlobal + ::Random.randI(2000, 4000);
+		m_crawl_pose		= can_crawl() ? lying_pose() : 0;
+		if (!m_crawl_pose || !find_crawl_target(m_crawl_target))
+			return;
+
+		m_crawl_yaw			= movement().m_body.current.yaw;
+		set_crawl_motion(eCrawlMotionIn);
+		Msg("PROBE_WOUNDED %s crawls: pose %d, %.1f m to go, %.1f m behind him", *cName(), m_crawl_pose, m_crawl_target.distance_to(Position()), m_crawl_distance); // PROBE
+		return;
+	}
+
+	if ((m_crawl_motion == eCrawlMotionMove) && !crawl(client_update_fdelta()))
+		set_crawl_motion(eCrawlMotionOut);
+
+	// the head and the back do not turn after what he has looked at
+	movement().m_body.current.yaw	= m_crawl_yaw;
+	movement().m_body.target.yaw	= m_crawl_yaw;
+	movement().m_head.current	= movement().m_body.current;
+	movement().m_head.target	= movement().m_body.current;
 }
