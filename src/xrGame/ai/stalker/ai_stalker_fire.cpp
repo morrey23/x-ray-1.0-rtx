@@ -421,6 +421,7 @@ float CAI_Stalker::evaluate(const CInventoryItem *item) const
 	static float const	draw_distance = 10.f;		// a pistol is drawn when the enemy is so near
 	static float const	hold_distance = 15.f;		// and put away when he is so far
 	static float const	reload_factor = .01f;
+	static float const	launcher_factor = 2.f;		// so much farther a grenade is of no use
 
 	ai().ef_storage().non_alife().member_item() = &item->object();
 	float const			result = ai().ef_storage().m_pfWeaponEffectiveness->ffGetValue();
@@ -428,6 +429,13 @@ float CAI_Stalker::evaluate(const CInventoryItem *item) const
 	// the experienced draw another weapon that is loaded, it is quicker than to reload, and these two are too long for one who is near
 	const CWeapon		*weapon = smart_cast<const CWeapon*>(item);
 	const CEntityAlive	*enemy = memory().enemy().selected();
+	// a rocket waits for a target that is worth it, a grenade is not for one who is near or for a beast
+	if (enemy && weapon && (weapon->ef_weapon_type() == launcher_type)) {
+		float const		distance = launcher_factor*(inventory().ActiveItem() == item ? draw_distance : hold_distance);
+		bool const		useless = !launch_style(*weapon).m_arc || !enemy->human_being() || (Position().distance_to_sqr(enemy->Position()) < _sqr(distance));
+		return			(useless ? reload_factor*result : result);
+	}
+
 	bool const			long_weapon = weapon && ((weapon->ef_weapon_type() == sniper_rifle_type) || (weapon->ef_weapon_type() == machine_gun_type));
 	if (!enemy || !weapon || (weapon->GetAmmoElapsed() && !long_weapon) || (rank_delay() >= 1.f))
 		return				(result);
@@ -1007,6 +1015,12 @@ bool CAI_Stalker::machine_gunner() const
 	return					(has_rifle(*this, machine_gun_type));
 }
 
+// the one who has nothing but a launcher for a main weapon : he keeps behind the others while there are grenades for it
+bool CAI_Stalker::grenadier() const
+{
+	return					(has_rifle(*this, launcher_type) && smart_cast<const CWeapon*>(inventory().ItemFromSlot(RIFLE_SLOT))->GetSuitableAmmoTotal());
+}
+
 // A sniper who has been aiming since then fires when the enemy stands still, or when he can wait no longer : the less experienced, the sooner.
 // A machine gun is fired on the move only in need
 bool CAI_Stalker::good_shot(u32 start_time) const
@@ -1034,7 +1048,7 @@ bool CAI_Stalker::waits_for_enemy() const
 	static const u32		max_wait_time = 90000;
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
-	if (!enemy || !enemy->human_being() || !sniper())
+	if (!enemy || !enemy->human_being() || (!sniper() && !grenadier()))
 		return				(false);
 
 	u32 const				last_time_seen = memory().visual().visible_object_time_last_seen(enemy);
@@ -1323,7 +1337,7 @@ bool CAI_Stalker::worth_grenade(const CWeapon &launcher, const CEntityAlive &ene
 	if (!launch_style(launcher).m_arc) {
 		// a machine gunner in his nest, or there is nothing else to fire with
 		const CAI_Stalker	*stalker = smart_cast<const CAI_Stalker*>(&enemy);
-		return				((best_weapon() == &launcher) || (stalker && stalker->best_weapon() && (stalker->best_weapon()->object().ef_weapon_type() == 10)));
+		return				((best_weapon() == &launcher) || (stalker && stalker->machine_gunner()));
 	}
 
 	if (launcher.ef_weapon_type() == launcher_type)
@@ -1444,6 +1458,11 @@ static bool calc_launch_direction(const CWeapon &launcher, const Fvector &positi
 
 	result = directions[steep];
 	return					(true);
+}
+
+bool CAI_Stalker::launches_rocket() const
+{
+	return					(m_launch.m_weapon && !launch_style(*m_launch.m_weapon).m_arc);
 }
 
 Fvector CAI_Stalker::launch_direction(const Fvector &position) const

@@ -330,6 +330,7 @@ public:
 	bool						under_fire() const;
 	bool						sniper() const;
 	bool						machine_gunner() const;
+	bool						grenadier() const;
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
 	bool						should_change_place() const;
@@ -414,6 +415,7 @@ public:
 	Fvector						launch_direction(const Fvector &position) const;
 	IC		CLaunch						&launch();
 	IC		bool						launches() const;
+	bool						launches_rocket() const;	// he stands in the open for it
 
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;
