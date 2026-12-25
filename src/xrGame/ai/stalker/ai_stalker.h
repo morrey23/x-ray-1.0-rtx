@@ -142,6 +142,8 @@ private:
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
+	float							m_fRankConfusion;	// so many seconds he is lost when a grenade falls near
+	float							m_fRankGrenade;		// how well he knows what to do then, from 0 to 1
 
 	// what his own shots have done to his aim
 private:
@@ -541,6 +543,8 @@ public:
 	const CObject				*grenade() const;
 	Fvector						grenade_position() const;
 	float						grenade_time() const;
+	bool						thinks_of_escape_cover() const;
+	bool						hears_grenade_alarm() const;
 	void						react_on_member_death();
 	bool						member_death_noticed(const CAI_Stalker *member) const;
 	u32							last_member_death_time() const;
@@ -1017,6 +1021,8 @@ public:
 	IC		float						rank_panic() const;
 	IC		float						rank_suppression() const;
 	IC		float						rank_recovery() const;
+	IC		float						rank_confusion() const;
+	IC		float						rank_grenade() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

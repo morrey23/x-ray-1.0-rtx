@@ -1158,13 +1158,18 @@ void CStalkerActionGetDistance::finalize				()
 // CStalkerActionHideFromGrenade
 //////////////////////////////////////////////////////////////////////////
 
+static u32 &PROBE_escape_time(u16 id) { static xr_map<u16,u32> times; return times[id]; } // PROBE
+
 CStalkerActionHideFromGrenade::CStalkerActionHideFromGrenade	(CAI_Stalker *object, LPCSTR action_name) :
-	inherited				(object, action_name)
+	inherited				(object, action_name),
+	m_confusion_end_time	(0)
 {
 }
 
 void CStalkerActionHideFromGrenade::initialize				()
 {
+	static const u32					confusion_interval = 5000;	// he is lost once, a jump on the way and another grenade do not count
+
 	inherited::initialize	();
 
 	m_storage->set_property						(eWorldPropertyUseSuddenness,false);
@@ -1176,6 +1181,14 @@ void CStalkerActionHideFromGrenade::initialize				()
 	object().movement().set_body_state			(eBodyStateStand);
 	object().movement().set_movement_type		(eMovementTypeRun);
 	m_grenade_position.set						(flt_max,flt_max,flt_max);
+
+	if (Device.dwTimeGlobal > m_confusion_end_time + confusion_interval) {
+		m_confusion_end_time			= Device.dwTimeGlobal + iFloor(1000.f*object().rank_confusion());
+		// those who are lost come to themselves when they hear it
+		if (object().agent_manager().member().group_behaviour() && !object().hears_grenade_alarm() && !object().sound().active_sound_type(u32(eStalkerSoundMaskGrenadeAlarm)) && (::Random.randF() < object().rank_grenade()))
+			object().sound().play		(eStalkerSoundGrenadeAlarm);
+		PROBE_escape_time(object().ID()) = Device.dwTimeGlobal; // PROBE
+	}
 
 	m_storage->set_property						(eWorldPropertyInCover,false);
 	m_storage->set_property						(eWorldPropertyLookedOut,false);
@@ -1192,6 +1205,15 @@ void CStalkerActionHideFromGrenade::execute					()
 	if (!object().grenade())
 		return;
 
+	if (Device.dwTimeGlobal < m_confusion_end_time) {
+		if (object().hears_grenade_alarm())
+			m_confusion_end_time		= Device.dwTimeGlobal;
+		else {
+			hesitate					();
+			return;
+		}
+	}
+
 	Fvector const						position = object().grenade_position();
 	bool const							moved = position.distance_to(m_grenade_position) > same_distance;
 	const CCoverPoint					*cover = object().agent_manager().member().member(&object()).cover();
@@ -1199,8 +1221,8 @@ void CStalkerActionHideFromGrenade::execute					()
 		m_grenade_position				= position;
 		cover							= object().find_escape_cover(position);
 	}
-	if (start_level_time() == Device.dwTimeGlobal) // PROBE
-		Msg("PROBE_ESCAPE %d starts, time left %.1f s, grenade at %.1f m, will lie at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, enemy %d",object().ID(),object().grenade_time(),object().grenade()->Position().distance_to(object().Position()),position.distance_to(object().Position()),cover != 0,cover ? cover->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint(),object().memory().enemy().selected() != 0); // PROBE
+	if (moved) // PROBE
+		Msg("PROBE_ESCAPE %d rank %d runs %.2f s after he has seen it, knows %.2f, was lost for %.2f s, thinks that %.1f s are left, grenade at %.1f m, will lie at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, enemy %d",object().ID(),object().Rank(),float(Device.dwTimeGlobal - PROBE_escape_time(object().ID()))/1000.f,object().rank_grenade(),object().rank_confusion(),object().grenade_time(),object().grenade()->Position().distance_to(object().Position()),position.distance_to(object().Position()),cover != 0,cover ? cover->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint(),object().memory().enemy().selected() != 0); // PROBE
 
 	if (cover || moved || object().movement().path_completed()) {
 		CCoverPoint const				place = cover ? *cover : object().find_escape_place(position);
@@ -1221,6 +1243,16 @@ void CStalkerActionHideFromGrenade::finalize				()
 	// the cover that he has left is near the grenade, he takes one where he is
 	if (object().g_Alive())
 		object().best_cover_invalidate	();
+}
+
+// a novice looks at it and does not know what to do, one freezes, another ducks
+void CStalkerActionHideFromGrenade::hesitate				()
+{
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().movement().set_body_state			(object().ID() % 2 ? eBodyStateCrouch : eBodyStateStand);
+	object().sight().setup						(CSightAction(SightManager::eSightTypePosition,object().grenade()->Position(),true));
+	object().CObjectHandler::set_goal			(eObjectActionIdle,object().best_weapon());
 }
 
 // he sits with his back to it and his head down till it goes off

@@ -166,6 +166,16 @@ IC	float CAI_Stalker::rank_recovery							() const
 	return					(m_fRankRecovery);
 }
 
+IC	float CAI_Stalker::rank_confusion							() const
+{
+	return					(m_fRankConfusion);
+}
+
+IC	float CAI_Stalker::rank_grenade								() const
+{
+	return					(m_fRankGrenade);
+}
+
 IC	float CAI_Stalker::melee_hit_power							() const
 {
 	return					(m_melee_hit_power);

@@ -223,6 +223,7 @@ protected:
 
 private:
 	Fvector				m_grenade_position;	// that he has chosen his place for
+	u32					m_confusion_end_time;
 
 public:
 						CStalkerActionHideFromGrenade(CAI_Stalker *object, LPCSTR action_name = "");
@@ -231,6 +232,7 @@ public:
 	virtual void		finalize					();
 
 private:
+			void		hesitate					();
 			void		hide						();
 };
 

@@ -42,6 +42,7 @@ const float DANGER_EXPLOSIVE_DISTANCE		= 10.f;
 const float GRENADE_MIN_FLIGHT_SPEED		= 2.f;		// a slower one rolls and stops soon
 const float GRENADE_MAX_FLIGHT_TIME			= 3.f;
 const float GRENADE_UNKNOWN_TIME			= 1.5f;		// of one that goes off when it hits something
+const float GRENADE_TIME_ERROR				= 1.5f;		// by rank_grenade
 
 // a grenade finds him all attention at 0 and dozing at 1, it is the same for the two of them all the time
 static float grenade_inattention	(const CAI_Stalker &stalker, const CGameObject *grenade)
@@ -160,14 +161,29 @@ Fvector CAI_Stalker::grenade_position	() const
 	return						(result);
 }
 
-// seconds till it goes off
+// seconds till it goes off as he thinks, a novice does not count them
 float CAI_Stalker::grenade_time			() const
 {
 	const CMissile				*missile = smart_cast<const CMissile*>(grenade());
 	if (!missile || (missile->destroy_time() == u32(-1)))
 		return					(GRENADE_UNKNOWN_TIME);
 
-	return						(float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f);
+	return						(float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f + GRENADE_TIME_ERROR*(1.f - rank_grenade()));
+}
+
+// or he just runs away from it
+bool CAI_Stalker::thinks_of_escape_cover	() const
+{
+	return						(grenade_inattention(*this,smart_cast<const CGameObject*>(grenade())) < rank_grenade());
+}
+
+// somebody near cries of it now
+bool CAI_Stalker::hears_grenade_alarm	() const
+{
+	for (const CAI_Stalker *comrade : comrades())
+		if (comrade->sound().active_sound_type(u32(StalkerSpace::eStalkerSoundMaskGrenadeAlarm)) && (Position().distance_to(comrade->Position()) < grenade_alarm_distance()))
+			return				(true);
+	return						(false);
 }
 
 void CAI_Stalker::react_on_grenades		()

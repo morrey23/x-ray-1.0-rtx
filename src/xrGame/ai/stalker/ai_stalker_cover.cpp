@@ -587,10 +587,16 @@ const CCoverPoint *CAI_Stalker::find_escape_cover	(const Fvector &position_to_es
 	static const float					max_distance = 20.f, max_floor_difference = 3.f;
 	static const float					turn_time = .6f;		// he turns to run and sits down at the end
 	static const float					detour_factor = 1.4f;	// of a way that is not straight
-	static const float					max_shoot_factor = .2f;	// thin boards do not help
 	static const float					min_distance = 5.f, near_value = 2.f;	// nobody likes a wall right behind which it lies
 	static const float					heights[] = { .3f, .9f };	// of the one who crouches
 
+	if (!thinks_of_escape_cover()) {
+		agent_manager().location().make_suitable	(this,0);
+		return							(0);
+	}
+
+	// a novice believes that thin boards help
+	float const							max_shoot_factor = .15f + .65f*(1.f - rank_grenade());
 	float const							reach = _min(movement().sprint_speed()*(grenade_time() - turn_time),max_distance);
 	Fvector const						blast = Fvector().set(position_to_escape_from.x,position_to_escape_from.y + .3f,position_to_escape_from.z);
 	CLevelGraph const					&graph = ai().level_graph();
