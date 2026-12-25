@@ -20,27 +20,15 @@ BOOL	CWeaponRG6::net_Spawn				(CSE_Abstract* DC)
 	BOOL l_res = inheritedSG::net_Spawn(DC);
 	if (!l_res) return l_res;
 
-	if (iAmmoElapsed && !getCurrentRocket())
-	{
-		shared_str grenade_name = m_ammoTypes[0];
-		shared_str fake_grenade_name = pSettings->r_string(grenade_name, "fake_grenade_name");
-
-		if (fake_grenade_name.size())
-		{
-			int k=iAmmoElapsed;
-			while (k)
-			{
-				k--;
-				inheritedRL::SpawnRocket(*fake_grenade_name, this);
-			}
-		}
-//			inheritedRL::SpawnRocket(*fake_grenade_name, this);
-	}
-	
-
-	
+	UpdateGrenades	();
 	return l_res;
 };
+
+void CWeaponRG6::net_Destroy()
+{
+	inheritedSG::net_Destroy();
+	ClearRockets();
+}
 
 void CWeaponRG6::Load(LPCSTR section)
 {
@@ -49,29 +37,33 @@ void CWeaponRG6::Load(LPCSTR section)
 }
 #include "inventory.h"
 #include "inventoryOwner.h"
+void CWeaponRG6::UpdateGrenades()
+{
+	UpdateRockets(iAmmoElapsed, pSettings->r_string(m_ammoTypes[m_ammoType], "fake_grenade_name"), this);
+}
+
+// it may be called several times before the state changes, the grenade leaves together with its cartridge
 void CWeaponRG6::FireStart ()
 {
+	UpdateGrenades();
+	// they have not come from the server yet
+	if (iAmmoElapsed && !getRocketCount())
+		return;
 
-	if(GetState() == eIdle	&& getRocketCount() ) 
+	inheritedSG::FireStart ();
+}
+
+void CWeaponRG6::FireTrace(const Fvector& P, const Fvector& D)
+{
+	inheritedSG::FireTrace(P, D);
+	LaunchGrenade(P, D);
+}
+
+void CWeaponRG6::LaunchGrenade(const Fvector& P, const Fvector& D)
+{
+	if(getRocketCount())
 	{
-		inheritedSG::FireStart ();
-	
-		Fvector p1, d; 
-		p1.set(get_LastFP()); 
-		d.set(get_LastFD());
-
-		CEntity* E = smart_cast<CEntity*>(H_Parent());
-		if (E){
-			CInventoryOwner* io		= smart_cast<CInventoryOwner*>(H_Parent());
-			if(NULL == io->inventory().ActiveItem())
-			{
-			Log("current_state", GetState() );
-			Log("next_state", GetNextState());
-			Log("item_sect", cNameSect().c_str());
-			Log("H_Parent", H_Parent()->cNameSect().c_str());
-			}
-			E->g_fireParams (this, p1,d);
-		}
+		Fvector p1 = P, d = D; 
 
 		Fmatrix launch_matrix;
 		launch_matrix.identity();
@@ -119,9 +111,7 @@ void CWeaponRG6::FireStart ()
 		d.normalize();
 		d.mul(m_fLaunchSpeed);
 		VERIFY2(_valid(launch_matrix),"CWeaponRG6::FireStart. Invalid launch_matrix");
-		CRocketLauncher::LaunchRocket(launch_matrix, d, zero_vel);
-
-		CExplosiveRocket* pGrenade = smart_cast<CExplosiveRocket*>(getCurrentRocket());
+		CExplosiveRocket* pGrenade = smart_cast<CExplosiveRocket*>(CRocketLauncher::LaunchRocket(launch_matrix, d, zero_vel));
 		VERIFY(pGrenade);
 		pGrenade->SetInitiator(H_Parent()->ID());
 
@@ -129,23 +119,17 @@ void CWeaponRG6::FireStart ()
 		{
 			NET_Packet P;
 			u_EventGen(P,GE_LAUNCH_ROCKET,ID());
-			P.w_u16(u16(getCurrentRocket()->ID()));
+			P.w_u16(u16(pGrenade->ID()));
 			u_EventSend(P);
 		}
-		dropCurrentRocket();
 	}
 }
 
 u8 CWeaponRG6::AddCartridge		(u8 cnt)
 {
 	u8 t = inheritedSG::AddCartridge(cnt);
-	u8 k = cnt-t;
-	shared_str fake_grenade_name = pSettings->r_string(m_ammoTypes[m_ammoType].c_str(), "fake_grenade_name");
-	while(k){
-		--k;
-		inheritedRL::SpawnRocket(*fake_grenade_name, this);
-	}
-	return k;
+	UpdateGrenades();
+	return t;
 }
 
 void CWeaponRG6::OnEvent(NET_Packet& P, u16 type) 

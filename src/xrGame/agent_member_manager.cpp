@@ -314,20 +314,10 @@ CMemberOrder *CAgentMemberManager::get_member	(const ALife::_OBJECT_ID &object_i
 	return				(&**I);
 }
 
-// where they are now see can_kill_member, here is only where they go
-bool CAgentMemberManager::can_throw_grenade		(const Fvector &location, float danger_radius) const
+// it is only the pause between them, whom it may hurt see CAI_Stalker::can_kill_member_by_grenade
+bool CAgentMemberManager::can_throw_grenade		() const
 {
-	if (Device.dwTimeGlobal <= m_last_throw_time + m_throw_time_interval)
-		return			(false);
-
-	typedef CAgentMemberManager::MEMBER_STORAGE	MEMBER_STORAGE;
-	MEMBER_STORAGE::const_iterator	I = members().begin();
-	MEMBER_STORAGE::const_iterator	E = members().end();
-	for ( ; I != E; ++I)
-		if ((*I)->object().target_cover().position().distance_to_sqr(location) <= _sqr(danger_radius))
-			return					(false);
-
-	return							(true);
+	return							(Device.dwTimeGlobal > m_last_throw_time + m_throw_time_interval);
 }
 
 void CAgentMemberManager::on_throw_completed	()

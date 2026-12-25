@@ -14,11 +14,11 @@ public:
 	virtual		~CWeaponRPG7	();
 
 	virtual BOOL net_Spawn		(CSE_Abstract* DC);
+	virtual void net_Destroy	();
 	virtual void OnStateSwitch	(u32 S);
 	virtual void OnEvent		(NET_Packet& P, u16 type);
 	virtual void ReloadMagazine	();
 	virtual void Load			(LPCSTR section);
-	virtual void switch2_Fire	();
 	virtual	void FireTrace		(const Fvector& P, const Fvector& D);
 	virtual void on_a_hud_attach();
 
@@ -26,6 +26,7 @@ public:
 	virtual void SwitchState	(u32 S);
 
 			void UpdateMissileVisibility	();
+			void LaunchGrenade				();
 	virtual void UnloadMagazine				(bool spawn_ammo = true);
 
 	virtual void net_Import			( NET_Packet& P);				// import from server

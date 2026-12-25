@@ -241,6 +241,11 @@ IC	CAI_Stalker::CLaunch &CAI_Stalker::launch					()
 	return					(m_launch);
 }
 
+IC	bool CAI_Stalker::prepares_launch							() const
+{
+	return					(!!m_launch.m_weapon);
+}
+
 IC	bool CAI_Stalker::launches									() const
 {
 	return					(m_launch.m_fires);

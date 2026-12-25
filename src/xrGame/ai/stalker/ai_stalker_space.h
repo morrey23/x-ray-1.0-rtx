@@ -113,7 +113,6 @@ namespace StalkerSpace {
 	struct SLaunchStyle {
 		float		m_min_distance;			// nearer the grenade is not armed yet, or he kills himself
 		float		m_max_distance;
-		float		m_danger_radius;		// nobody of his own may be so near to the target
 		float		m_miss;					// of a man of the middle rank
 		float		m_aim_time;				// the same, milliseconds
 		float		m_interval;				// the same, between two launches

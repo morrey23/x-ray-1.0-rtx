@@ -890,7 +890,7 @@ void CStalkerActionHoldPosition::execute		()
 
 	bool const							human_being = object().memory().enemy().selected()->human_being();
 	bool const							waits = object().waits_for_enemy();
-	if (completed() && waits) {
+	if ((completed() && waits) || object().should_change_place()) {
 		object().best_cover_invalidate	();
 		return;
 	}
@@ -1701,6 +1701,12 @@ void CStalkerCombatActionThrowGrenade::execute()
 		object().sight().setup(CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position, true));
 	}
 
+	// somebody has come there and the grenade is not in his hand yet
+	if (!m_smoke && (object().inventory().ActiveItem() != grenade) && object().can_kill_member_by_throw(*smart_cast<const CGrenade*>(grenade), enemy_position)) {
+		m_storage->set_property(eWorldPropertyStartedToThrowGrenade, false);
+		return;
+	}
+
 	Fvector const enemy_direction = Fvector().sub(enemy_position, object().Position()).normalize_safe();
 	Fvector const head_direction = Fvector().setHP(-object().movement().m_head.current.yaw, -object().movement().m_head.current.pitch);
 	float const cos_alpha = head_direction.dotproduct(enemy_direction);
@@ -1722,11 +1728,15 @@ void CStalkerCombatActionThrowGrenade::execute()
 
 static const u32	s_max_launch_time			= 20000;	// a rocket is loaded for long
 static const float	s_max_launch_pitch			= PI_DIV_4;	// he does not bend back more, the grenade flies as steep as it needs
+static const u32	s_max_friend_wait_time		= 3000;		// till a friend goes out of the way
+static const u32	s_max_fire_time				= 1500;		// something has come before the barrel at the last moment
+static const u32	s_search_target_interval	= 500;
 
 CStalkerCombatActionLaunchGrenade::CStalkerCombatActionLaunchGrenade	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited							(object,action_name),
 	m_state								(eStatePrepare),
 	m_state_start_time					(0),
+	m_next_search_time					(0),
 	m_count								(0),
 	m_launched_count					(0),
 	m_ammo_elapsed						(0)
@@ -1776,9 +1786,10 @@ void CStalkerCombatActionLaunchGrenade::finalize		()
 
 void CStalkerCombatActionLaunchGrenade::set_state	(EState state)
 {
-	static LPCSTR const names[] = {"prepares","goes","aims","fires"}; CAI_Stalker::CLaunch const &launch = object().launch(); if (launch.m_weapon) Msg("PROBE_LAUNCHER %d %s with %s, target %.1f m off, %s, %s arc, place %.1f m off, loaded %d of %d",object().ID(),names[state],*launch.m_weapon->cNameSect(),launch.m_target.distance_to(object().Position()),launch.m_crouch ? "on a knee" : "standing",launch.m_steep ? "steep" : "flat",launch.m_place.distance_to(object().Position()),launch.m_weapon->GetAmmoElapsed(),m_count); // PROBE
+	static LPCSTR const names[] = {"prepares","goes","aims","fires","waits"}; CAI_Stalker::CLaunch const &launch = object().launch(); if (launch.m_weapon) Msg("PROBE_LAUNCHER %d %s with %s, target %.1f m off, %s, %s arc, place %.1f m off, loaded %d of %d",object().ID(),names[state],*launch.m_weapon->cNameSect(),launch.m_target.distance_to(object().Position()),launch.m_crouch ? "on a knee" : "standing",launch.m_steep ? "steep" : "flat",launch.m_place.distance_to(object().Position()),launch.m_weapon->GetAmmoElapsed(),m_count); // PROBE
 	m_state								= state;
 	m_state_start_time					= Device.dwTimeGlobal;
+	m_next_search_time					= Device.dwTimeGlobal;
 	object().launch().m_fires			= (state == eStateFire);
 	if (state == eStateFire)
 		m_ammo_elapsed					= object().launch().m_weapon->GetAmmoElapsed();
@@ -1832,6 +1843,10 @@ bool CStalkerCombatActionLaunchGrenade::can_go_on	() const
 	if (!enemy || !enemy->g_Alive() || (Device.dwTimeGlobal > start_level_time() + s_max_launch_time) || (object().grenade_launcher() != object().launch().m_weapon))
 		return							(false);
 
+	// the others go in
+	if (!object().agent_manager().plan().can_launch_grenade())
+		return							(false);
+
 	const SLaunchStyle					&style = object().launch_style(*object().launch().m_weapon);
 	if (object().memory().visual().visible_now(enemy) && (object().Position().distance_to_sqr(enemy->Position()) < _sqr(style.m_min_distance)))
 		return							(false);
@@ -1861,13 +1876,13 @@ void CStalkerCombatActionLaunchGrenade::execute		()
 	if ((m_state == eStateFire) && in_hands && (launch.m_weapon->GetAmmoElapsed() < m_ammo_elapsed)) {
 		++m_launched_count;
 		Msg("PROBE_LAUNCHER %d has fired %d of %d at %.1f %.1f %.1f, %.1f m",object().ID(),m_launched_count,m_count,VPUSH(launch.m_target),launch.m_target.distance_to(object().Position())); // PROBE
-		const CEntityAlive				*enemy = object().memory().enemy().selected();
-		// the next one falls near by
-		if (!enemy || (m_launched_count == m_count) || !launch.m_weapon->GetAmmoElapsed() || !object().find_launch(*launch.m_weapon,object().memory().memory(enemy).m_object_params.m_position)) {
+		object().on_grenade_launched	();
+		if ((m_launched_count == m_count) || !launch.m_weapon->GetAmmoElapsed()) {
 			finish						();
 			return;
 		}
-		set_state						(eStateGo);
+		// the next one falls near by, he looks for its target anew
+		set_state						(eStateWait);
 	}
 
 	if (!can_go_on()) {
@@ -1880,12 +1895,22 @@ void CStalkerCombatActionLaunchGrenade::execute		()
 		bool const						aimed = aim();
 		if (aimed && (m_state == eStateAim)) {
 			// a friend has come there, or something is before the barrel
-			if (object().launch_blocked() || object().can_kill_member(launch.m_target,object().launch_style(*launch.m_weapon).m_danger_radius)) {
-				Msg("PROBE_LAUNCHER %d : the way is not free, blocked %d",object().ID(),object().launch_blocked()); // PROBE
-				finish					();
-				return;
-			}
-			set_state					(eStateFire);
+			bool const					blocked = object().launch_blocked();
+			if (blocked) Msg("PROBE_LAUNCHER %d holds: a friend or a thing is in the way to the target %.1f m off",object().ID(),launch.m_target.distance_to(object().Position())); // PROBE
+			set_state					(blocked ? eStateWait : eStateFire);
+		}
+		else if ((m_state == eStateFire) && (Device.dwTimeGlobal >= m_state_start_time + s_max_fire_time))
+			set_state					(eStateWait);
+	}
+	else if (m_state == eStateWait) {
+		if (Device.dwTimeGlobal >= m_next_search_time) {
+			m_next_search_time			= Device.dwTimeGlobal + s_search_target_interval;
+			if (object().find_launch(*launch.m_weapon))
+				set_state				(eStateGo);
+		}
+		if ((m_state == eStateWait) && (Device.dwTimeGlobal >= m_state_start_time + s_max_friend_wait_time)) {
+			finish						();
+			return;
 		}
 	}
 	else {

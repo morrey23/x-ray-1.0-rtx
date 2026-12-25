@@ -189,6 +189,9 @@ public:
 		bool						m_crouch;
 		bool						m_steep;			// the higher of the two arcs
 		bool						m_fires;			// at this very moment
+		u32							m_failed_time;		// when there was no way to the enemy, 0 : never
+		Fvector						m_failed_place;
+		Fvector						m_failed_target;
 	};
 
 private:
@@ -410,6 +413,11 @@ private:
 private:
 	float						fear_value() const;
 	bool						worth_grenade(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &position) const;
+	bool						can_launch_at(const CWeapon &launcher, const CEntityAlive &enemy) const;
+	bool						launch_failed() const;		// from here, not long ago
+	bool						find_launch_target(const CWeapon &launcher, const CEntityAlive &enemy, Fvector &result) const;
+	bool						find_launch_place(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &target);
+	void						add_danger_location(const Fvector &position, float radius);
 	void						can_kill_entity(const Fvector &position, const Fvector &direction, float distance, collide::rq_results& rq_storage);
 	void						can_kill_entity_from(const Fvector &position, Fvector direction, float distance);
 	bool						can_kill_member(const Fvector &position, const Fvector &direction, float distance) const;
@@ -417,7 +425,9 @@ private:
 
 public:
 	bool						can_kill_member();
-	bool						can_kill_member(const Fvector &position, float radius) const;
+	bool						can_kill_member(const Fvector &position, float radius, float time = 0.f) const;
+	bool						can_kill_member_by_grenade(const Fvector &position, float radius, float time) const;
+	bool						can_kill_member_by_throw(const CGrenade &grenade, const Fvector &position) const;
 	bool						can_kill_member_from(const Fvector &position, const Fvector &enemy_position) const;
 	bool						fire_blocked();
 	bool						can_kill_enemy();
@@ -448,13 +458,16 @@ public:
 
 	static const StalkerSpace::SLaunchStyle	&launch_style(const CWeapon &launcher);
 	CWeapon						*grenade_launcher() const;	// that he can fire from, 0 if he has no grenades for it
+	bool						ready_to_launch() const;
 	bool						should_launch_grenade();
+	void						on_grenade_launched();
 	void						on_launch_completed(u32 count);
-	bool						find_launch(CWeapon &launcher, const Fvector &position);
+	bool						find_launch(CWeapon &launcher);
 	bool						launch_blocked();
 	Fvector						launch_position() const;		// of the grenade, as he stands now
 	Fvector						launch_direction(const Fvector &position) const;
 	IC		CLaunch						&launch();
+	IC		bool						prepares_launch() const;	// from the choice of the place to the last shot
 	IC		bool						launches() const;
 	bool						can_give_sign() const;	// nobody sees him, he stands still and his left hand is free
 	bool						launches_rocket() const;	// he stands in the open for it

@@ -83,6 +83,10 @@ static const float	s_min_smoke_way			= 15.f;			// from the enemy, there is no ro
 static const float	s_smoke_way_factor		= .4f;			// of the way, the nearer to the enemy, the more is hidden from him
 static const float	s_max_smoke_distance	= 12.f;			// from him
 
+static const u32	s_launch_start_time		= 1500;			// after the beginning of an attack, nobody launches anything by then
+static const u32	s_max_launch_time		= 7000;			// the same, and they wait no longer
+static const u32	s_burst_time			= 3000;			// after the grenade has left the hand or the barrel
+
 static const u32	s_sign_times[]			= {0,3400,1900,1900,2600,1600};	// of ESign, nearly as long as the motions
 
 static Fvector center					(const CAgentPlanManager::MEMBER_STORAGE &fighters)
@@ -450,6 +454,8 @@ void CAgentPlanManager::choose_plan		()
 		choose_helper					(fighters);
 
 	u32 const							time = Device.dwTimeGlobal - m_start_time;
+	// they go in when the last grenade has burst
+	u32 const							attack_time = _min(time,Device.dwTimeGlobal - object().member().last_throw_time());
 	switch (m_plan) {
 		case ePlanNone : {
 			// they do not waste the time when nobody has noticed them
@@ -514,7 +520,7 @@ void CAgentPlanManager::choose_plan		()
 			break;
 		}
 		case ePlanStrike : {
-			if ((time >= s_strike_time) || (last_death_time(fighters) > m_start_time))
+			if ((attack_time >= s_strike_time) || (last_death_time(fighters) > m_start_time))
 				set_plan				(fighters.size() > 1 ? ePlanBreakAway : ePlanNone,fighters);
 			break;
 		}
@@ -532,7 +538,7 @@ void CAgentPlanManager::choose_plan		()
 		}
 		case ePlanAttack : {
 			// they look for the one whom they have not found there, everybody by himself
-			if ((time >= s_attack_time) && !enemy_lost())
+			if ((attack_time >= s_attack_time) && !enemy_lost())
 				set_plan				(fighters.size() > 1 ? ePlanPress : ePlanNone,fighters);
 			break;
 		}
@@ -947,7 +953,7 @@ bool CAgentPlanManager::in_place		(const CAI_Stalker *stalker) const
 // novices do not wait for the others
 bool CAgentPlanManager::can_attack		() const
 {
-	return								(((m_plan != ePlanPincer) && (m_plan != ePlanSearch) && (m_plan != ePlanRaid) && !waits_for_sign()) || (quality() < s_order_quality));
+	return								(((m_plan != ePlanPincer) && (m_plan != ePlanSearch) && (m_plan != ePlanRaid) && !waits_for_sign() && !waits_for_grenade()) || (quality() < s_order_quality));
 }
 
 bool CAgentPlanManager::need_covering_fire	() const
@@ -1155,6 +1161,36 @@ bool CAgentPlanManager::waits_for_smoke	(const MEMBER_STORAGE &fighters) const
 		std::any_of(fighters.begin(),fighters.end(),[](const CMemberOrder *order) { return !!order->object().smoke_grenade(); }) &&
 		find_smoke_target(position)
 	);
+}
+
+bool CAgentPlanManager::waits_for_grenade	() const
+{
+	if (((m_plan != ePlanAttack) && (m_plan != ePlanStrike)) || (Device.dwTimeGlobal >= m_start_time + s_max_launch_time))
+		return							(false);
+
+	u32 const							last_throw_time = object().member().last_throw_time();
+	if ((last_throw_time >= m_start_time) && (Device.dwTimeGlobal < last_throw_time + s_burst_time))
+		return							(true);
+
+	bool const							just_started = Device.dwTimeGlobal < m_start_time + s_launch_start_time;
+	const MEMBER_STORAGE				&members = object().member().combat_members();
+	return								(std::any_of(members.begin(),members.end(),[just_started](const CMemberOrder *order) {
+		return							(order->object().prepares_launch() || (just_started && order->object().ready_to_launch()));
+	}));
+}
+
+// they come unseen to a raid, a burst would give them away
+bool CAgentPlanManager::can_launch_grenade	() const
+{
+	switch (m_plan) {
+		case ePlanRaid :
+			return						(false);
+		case ePlanAttack :
+		case ePlanStrike :
+			return						(waits_for_grenade());
+		default :
+			return						(true);
+	}
 }
 
 // two of them do not reload at once, novices do

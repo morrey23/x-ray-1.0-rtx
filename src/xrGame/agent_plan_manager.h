@@ -96,6 +96,7 @@ protected:
 			Fvector			side_direction		(u32 side) const;
 			bool			needs_smoke			(const CMemberOrder &order) const;	// he crosses an open place, or cannot defend himself
 			bool			waits_for_smoke		(const MEMBER_STORAGE &fighters) const;
+			bool			waits_for_grenade	() const;	// the attack begins with it, nobody goes in before it has burst
 
 public:
 	IC						CAgentPlanManager	(CAgentManager *object);
@@ -128,6 +129,7 @@ public:
 			CAI_Stalker		*helped				() const;
 			void			on_help_completed	();
 
+			bool			can_launch_grenade	() const;	// before the others go in, not when they are there
 			bool			find_smoke_target	(Fvector &position) const;	// between the enemy and the one who needs it
 	IC		void			on_smoke_thrown		();
 };
