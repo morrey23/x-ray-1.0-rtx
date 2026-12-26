@@ -313,12 +313,12 @@ bool CAgentMemberManager::cry			(const CAI_Stalker *object, u32 internal_type)
 // true if he has said it
 bool CAgentMemberManager::cry_info_phrase	(const CAI_Stalker *object, u32 internal_type)
 {
-	return								(can_cry_info_phrase() && cry(object,internal_type));
+	return								(can_cry_info_phrase() && !object->lies_in_wait() && cry(object,internal_type));
 }
 
 bool CAgentMemberManager::cry_noninfo_phrase	(const CAI_Stalker *object, u32 internal_type)
 {
-	return								((Device.dwTimeGlobal >= m_last_cry_time + iFloor(CRY_INTERVAL/object->rank_delay())) && can_cry_noninfo_phrase() && cry(object,internal_type));
+	return								((Device.dwTimeGlobal >= m_last_cry_time + iFloor(CRY_INTERVAL/object->rank_delay())) && can_cry_noninfo_phrase() && !object->lies_in_wait() && cry(object,internal_type));
 }
 
 bool CAgentMemberManager::waits_for_answer	(const CAI_Stalker *object, u32 internal_type) const

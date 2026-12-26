@@ -940,7 +940,7 @@ void CStalkerActionHoldPosition::execute		()
 
 	bool const							human_being = object().memory().enemy().selected()->human_being();
 	bool const							waits = object().waits_for_enemy();
-	if ((completed() && waits) || object().should_change_place()) {
+	if ((completed() && waits && !object().lies_in_wait()) || object().should_change_place()) {
 		object().best_cover_invalidate	();
 		return;
 	}
@@ -3704,7 +3704,7 @@ void CStalkerCombatActionSmartCover::execute		()
 		return;
 
 	// while he hides he may find that there is a better place now
-	if (object().best_cover(mem_object.m_object_params.m_position) != cover)
+	if ((object().best_cover(mem_object.m_object_params.m_position) != cover) || object().lies_in_wait())
 		return;
 
 	u32									last_time_seen = object().memory().visual().visible_object_time_last_seen(enemy);
@@ -3964,7 +3964,7 @@ bool CStalkerCombatActionSmartCover::stays			() const
 		return							(false);
 
 	bool const							rests = (m_state == eStateIdle) || (m_state == eStateFire) || (m_state == eStateLookout) || (m_state == eStateBlind) || (m_state == eStateReload) || (m_state == eStateDetour);
-	return								(!rests || (Device.dwTimeGlobal < start_level_time() + s_min_time));
+	return								(!rests || object().lies_in_wait() || (Device.dwTimeGlobal < start_level_time() + s_min_time));
 }
 
 bool CStalkerCombatActionSmartCover::looked_out		() const
@@ -4217,13 +4217,18 @@ void CStalkerCombatActionSmartCover::update_state	()
 		return;
 	}
 
-	if ((m_state != eStateIdle) || !enemy || (plan.sign(&object()) != CAgentPlanManager::eSignNone))
+	if ((m_state != eStateIdle) || !enemy || object().lies_in_wait() || (plan.sign(&object()) != CAgentPlanManager::eSignNone))
 		return;
 
 	// while his partner loads his weapon he fires all that he has
 	bool const							covers = plan.covers(&object()), need_covering_fire = covers || plan.need_covering_fire();
 	if (!weapon || (weapon->GetState() == CWeapon::eReload) || (need_reload(*weapon) && (!covers || !weapon->GetAmmoElapsed())))
 		return;
+
+	if (object().springs_ambush()) {
+		set_state						(eStateIdle2Fire);
+		return;
+	}
 
 	if (object().frightened() || object().avoids_enemy())
 		return;

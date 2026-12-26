@@ -106,6 +106,7 @@ void CStalkerCombatPlanner::update				()
 	object().react_on_grenades		();
 	object().update_discovery		();
 	object().update_stance			();
+	object().update_ambush			();
 	if (object().makes_use_of_smoke())
 		CScriptActionPlanner::m_storage.set_property(eWorldPropertyPositionHolded,	true);
 	// nobody steals up to one who is too strong for him

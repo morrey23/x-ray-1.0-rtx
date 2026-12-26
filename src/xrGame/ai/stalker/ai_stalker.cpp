@@ -169,6 +169,8 @@ void CAI_Stalker::reinit()
 	m_shot_count = 0;
 	m_discovery = 0.f;
 	m_discovery_time = 0;
+	m_ambush_time = m_ambush_end_time = m_spring_end_time = 0;
+	m_ambush_distance = 0.f;
 	m_pick_distance = 0.f;
 	m_pick_frame_id = 0;
 
@@ -1625,7 +1627,7 @@ void CAI_Stalker::tell_comrades()
 	static const u32		tell_time = 1000;
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
-	if (!enemy || !memory().visual().visible_now(enemy) || !agent_manager().member().registered_in_combat(this))
+	if (!enemy || lies_in_wait() || !memory().visual().visible_now(enemy) || !agent_manager().member().registered_in_combat(this))
 		return;
 
 	const MemorySpace::CVisibleObject	*seen = memory().visual().visible_object(enemy);

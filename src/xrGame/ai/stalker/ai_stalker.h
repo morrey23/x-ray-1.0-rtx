@@ -447,6 +447,9 @@ public:
 	bool						experienced_sniper() const;
 	bool						undiscovered() const;
 	void						update_discovery();
+	void						update_ambush();
+	bool						lies_in_wait() const;		// for an enemy who does not know of him, see update_ambush
+	bool						springs_ambush() const;		// he comes out and fires at once
 	IC		u32							shot_count() const;
 	float						suppression() const;
 	bool						suppressed() const;
@@ -483,6 +486,10 @@ private:
 	u32					m_shot_count;				// from the place that he has now
 	float				m_discovery;				// how sure the actor is that the sniper is there, from 0 to 1
 	u32					m_discovery_time;			// when he was sure last, 0 : never
+	u32					m_ambush_time;				// not before that he lies in wait again
+	u32					m_ambush_end_time;
+	u32					m_spring_end_time;
+	float				m_ambush_distance;			// so near he lets him come
 	bool				m_can_kill_enemy;
 	float				m_pick_distance;
 	u32					m_pick_frame_id;

@@ -1449,11 +1449,92 @@ bool CAI_Stalker::waits_for_enemy() const
 	static const u32		max_wait_time = 90000;
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (enemy && lies_in_wait())
+		return				(true);
+
 	if (!enemy || !enemy->human_being() || (!sniper() && !grenadier()))
 		return				(false);
 
 	u32 const				last_time_seen = memory().visual().visible_object_time_last_seen(enemy);
 	return					((last_time_seen != u32(-1)) && (Device.dwTimeGlobal < last_time_seen + max_wait_time));
+}
+
+bool CAI_Stalker::lies_in_wait() const
+{
+	return					(Device.dwTimeGlobal < m_ambush_end_time);
+}
+
+bool CAI_Stalker::springs_ambush() const
+{
+	return					(Device.dwTimeGlobal < m_spring_end_time);
+}
+
+// The enemy has got lost and does not know where he is : he stays behind his wall, neither looks out nor fires nor cries, listens, and lets the other one come near
+// or go past him. The more experienced he is, the longer he bears it and the nearer he lets him come, a novice fires too soon. In a squad the others drive the enemy to him
+void CAI_Stalker::update_ambush()
+{
+	static const u32		lost_time = 2500, heard_time = 1000;
+	static const u32		pause_time = 20000;				// from one time to the other
+	static const u32		spring_time = 2500;
+	static const u32		min_time = 8000, max_time = 60000;
+	static const float		max_enemy_distance = 35.f;
+	static const float		near_distance = 5.f, novice_distance = 20.f;
+	static const float		back_distance = 15.f, back_cos = .3f;	// he has gone past and shows his back
+	static const u32		men_for_one = 3;				// so many fight where one of them may hide
+
+	float const				skill = 2.f*rank_cover() - 1.f;
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	MemorySpace::CMemoryInfo const	known = enemy ? memory().memory(enemy) : MemorySpace::CMemoryInfo();
+	float const				distance = known.m_object ? Position().distance_to(known.m_object_params.m_position) : flt_max;
+
+	if (!lies_in_wait()) {
+		// nobody has come, the next time he waits somewhere else
+		if (m_ambush_end_time) {
+			Msg("PROBE_AMBUSH %d rank %d has waited in vain", ID(), Rank()); // PROBE
+			m_ambush_end_time	= 0;
+			m_ambush_time	= Device.dwTimeGlobal + pause_time;
+			best_cover_invalidate();
+			return;
+		}
+
+		bool const			hidden = combat_action(StalkerDecisionSpace::eWorldOperatorInSmartCover) || combat_action(StalkerDecisionSpace::eWorldOperatorHoldPosition);
+		if ((Device.dwTimeGlobal < m_ambush_time) || !hidden || !known.m_object || !enemy->human_being() || (distance > max_enemy_distance))
+			return;
+
+		if (sniper() || grenadier() || machine_gunner() || under_fire() || enemies_see_me())
+			return;
+
+		u32 const			last_time_seen = memory().visual().visible_object_time_last_seen(enemy);
+		if ((last_time_seen == u32(-1)) || (Device.dwTimeGlobal < last_time_seen + lost_time))
+			return;
+
+		m_ambush_time		= Device.dwTimeGlobal + pause_time;
+		CAgentMemberManager::MEMBER_STORAGE const	&members = agent_manager().member().combat_members();
+		u32 const			count = u32(std::count_if(members.begin(), members.end(), [](const CMemberOrder *order) { return (order->object().lies_in_wait()); }));
+		if ((members.size() > 1) && ((count + 1)*men_for_one > members.size()))
+			return;
+
+		if (::Random.randF() > .2f + .6f*skill)
+			return;
+
+		m_ambush_end_time	= Device.dwTimeGlobal + min_time + iFloor(skill*::Random.randF(.6f, 1.f)*float(max_time - min_time));
+		m_ambush_distance	= (near_distance + (1.f - skill)*(novice_distance - near_distance))*::Random.randF(.8f, 1.3f);
+		Msg("PROBE_AMBUSH %d rank %d lies in wait for %.1f s at most, lets him come to %.1f m, enemy %.1f m off, pose %d, %d of them fight", ID(), Rank(), float(m_ambush_end_time - Device.dwTimeGlobal)/1000.f, m_ambush_distance, distance, combat_action(StalkerDecisionSpace::eWorldOperatorInSmartCover) != 0, members.size()); // PROBE
+		return;
+	}
+
+	bool const				sees = enemy && memory().visual().visible_now(enemy);
+	bool const				hears = known.m_sound_info && (Device.dwTimeGlobal < known.m_level_time + heard_time);
+	bool const				shows_back = sees && (distance < back_distance) && (enemy->Direction().dotproduct(Fvector().sub(Position(), enemy->Position()).normalize_safe()) < -back_cos);
+	bool const				springs = shows_back || ((sees || hears) && (distance < m_ambush_distance));
+	if (!springs && enemy && !hit_lately() && !enemies_see_me())
+		return;
+
+	Msg("PROBE_AMBUSH %d rank %d %s, enemy %.1f m off, sees %d hears %d back %d", ID(), Rank(), springs ? "springs" : "is found", distance, sees, hears, shows_back); // PROBE
+	m_ambush_end_time		= 0;
+	m_ambush_time			= Device.dwTimeGlobal + pause_time;
+	if (springs)
+		m_spring_end_time	= Device.dwTimeGlobal + spring_time;
 }
 
 bool CAI_Stalker::experienced_sniper() const
@@ -1489,7 +1570,7 @@ bool CAI_Stalker::should_dash() const
 	static const float		max_stay_time = 12000.f;	// of a man of the middle rank
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
-	if (!m_best_cover || !enemy || !enemy->human_being() || machine_gunner() || limps() || outmatched() || avoids_enemy() || suppressed())
+	if (!m_best_cover || !enemy || !enemy->human_being() || machine_gunner() || limps() || outmatched() || avoids_enemy() || suppressed() || lies_in_wait())
 		return				(false);
 
 	const CAgentPlanManager	&plan = agent_manager().plan();

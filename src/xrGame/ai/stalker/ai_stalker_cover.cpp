@@ -2095,7 +2095,7 @@ void CAI_Stalker::update_best_cover_actuality		(const Fvector &position_to_cover
 	if (!m_best_cover_actual)
 		return;
 
-	if (!m_best_cover)
+	if (!m_best_cover || lies_in_wait())
 		return;
 
 	if (m_best_cover->position().distance_to_sqr(position_to_cover_from) < _sqr(MIN_SUITABLE_ENEMY_DISTANCE)) {
