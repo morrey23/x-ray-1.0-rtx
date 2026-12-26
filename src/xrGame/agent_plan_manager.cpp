@@ -76,6 +76,7 @@ static const float	s_help_time				= 20000.f;		// between two tries to get a woun
 static const u32	s_max_help_time			= 25000;		// the way and the work, something has stopped him
 static const u32	s_max_drag_time			= 45000;		// the same with the way to a safe place
 static const float	s_max_help_distance		= 25.f;
+static const float	s_help_risk				= 2.5f;			// he may be so many times farther from the wounded than the enemy is, his people are behind him
 static const float	s_min_wounded_distance	= 5.f;			// from the enemy to the wounded, nobody goes nearer
 static const float	s_exposed_value			= 10.f;			// so many metres nearer is the one who stays first, if his place hides him
 static const u32	s_min_go_time			= 1500;			// those who go back have started by then
@@ -1117,8 +1118,8 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 		for (const CMemberOrder *order : fighters) {
 			CAI_Stalker					&stalker = order->object();
 			float const					way = stalker.Position().distance_to(comrade.Position());
-			PROBE_far += way >= _min(s_max_help_distance,enemy_distance); PROBE_not_ready += !ready_to_help(stalker); // PROBE
-			if ((way >= _min(s_max_help_distance,enemy_distance)) || !ready_to_help(stalker) || (can_run(&stalker) && runs(*order)))
+			PROBE_far += way >= _min(s_max_help_distance,s_help_risk*enemy_distance); PROBE_not_ready += !ready_to_help(stalker); // PROBE
+			if ((way >= _min(s_max_help_distance,s_help_risk*enemy_distance)) || !ready_to_help(stalker) || (can_run(&stalker) && runs(*order)))
 				continue;
 
 			s32 const					turn = partner_mask(&comrade) & object().member().mask(&stalker) ? 2 : (keeps_back(stalker) ? 0 : 1);
