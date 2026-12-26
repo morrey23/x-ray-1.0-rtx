@@ -98,7 +98,7 @@ bool					can_fire_crouched	(Fvector const& position, Fvector const& enemy_positi
 // which part of the sight comes to the one who crouches or lies there through the leaves before him, 1 if there are none
 float					leaves_factor	(loophole const& place, Fvector const& enemy_position);
 
-// how much light of the sun and the sky there is, measured as the luminocity of an object is; nobody knows where the lamps are
+// how much light there is, measured as the luminocity of an object is
 float					luminocity		(Fvector const& position, CObject* object);
 
 // how wide the one who lies there sees to both sides of the enemy, from 0 to 1

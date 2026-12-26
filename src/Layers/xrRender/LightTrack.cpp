@@ -177,6 +177,12 @@ float	CROS_impl::get_luminocity	()
 	return				(luminocity);
 }
 
+float	CROS_impl::get_luminocity_lamps	(const Fvector& position)
+{
+	const Fvector	value		= calc_lamps_value(position);
+	return				(clampr(_max(value.x, _max(value.y, value.z)), 0.f, 1.f));
+}
+
 void	CROS_impl::update	(IRenderable* O)
 {
 	// clip & verify

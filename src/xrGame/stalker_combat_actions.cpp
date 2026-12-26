@@ -61,6 +61,7 @@ const float	RUN_TO_COVER_DISTANCE	= 3.f;		// nearer than that he walks
 const float	RUN_TO_ENEMY_DISTANCE	= 15.f;		// nearer than that he walks
 const float	WALK_TO_ENEMY_DISTANCE	= 8.f;		// nearer than that he crouches
 const float	SURE_SHOT_DISTANCE		= 4.f;
+const u32	APPROACH_INTERVAL		= 1500;		// between two searches for a dark way, they cost rays
 
 const u32	CROUCH_LOOK_OUT_DELTA	= 5000;
 const u32	SUPPRESSED_STAY_TIME	= 1000;		// under bullets that pass near him, before he looks for another place
@@ -1534,6 +1535,9 @@ void CStalkerActionSuddenAttack::initialize					()
 	bool const									steal_up = detoured || (::Random.randF() < object().rank_cover());
 	m_movement_type								= steal_up ? eMovementTypeWalk : eMovementTypeRun;
 	object().movement().set_movement_type		(m_movement_type);
+	m_approach_cover							= 0;
+	m_approach_distance							= flt_max;
+	m_approach_time								= 0;
 
 	// he does not go straight, the enemy must not meet his eyes. In a raid everybody goes round
 	bool const									raid = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRaid;
@@ -1551,6 +1555,38 @@ void CStalkerActionSuddenAttack::finalize					()
 
 	if (object().g_Alive())
 		object().agent_manager().member().member(&object()).detour	(false);
+}
+
+// straight to the enemy, but the one who steals up and sees him goes from one dark place to the next till he is near
+void CStalkerActionSuddenAttack::approach					(const Fvector &enemy_position, u32 enemy_level_vertex_id)
+{
+	static const float					min_gain = 1.5f;
+	static const float					arrived_distance = 1.5f;	// he does not stop between two places
+
+	float const							distance = object().Position().distance_to(enemy_position);
+	if (m_approach_cover && ((distance < WALK_TO_ENEMY_DISTANCE) || (object().Position().distance_to(m_approach_cover->position()) < arrived_distance)))
+		m_approach_cover				= 0;
+
+	bool const							can_choose = object().steals_up() && object().memory().visual().visible_now(object().memory().enemy().selected());
+	if (!m_approach_cover && can_choose && (distance >= WALK_TO_ENEMY_DISTANCE) && (Device.dwTimeGlobal >= m_approach_time + APPROACH_INTERVAL)) {
+		m_approach_time					= Device.dwTimeGlobal;
+		m_approach_cover				= object().find_approach_cover(enemy_position,_min(distance,m_approach_distance) - min_gain);
+		if (m_approach_cover)
+			m_approach_distance			= m_approach_cover->position().distance_to(enemy_position);
+		Msg								("PROBE_STEAL %d rank %d %.1f m off goes on %s, he is seen here %.2f, there %.2f",object().ID(),object().Rank(),distance,m_approach_cover ? "from place to place" : "straight",object().visible_part(object().Position(),enemy_position),m_approach_cover ? object().visible_part(m_approach_cover->position(),enemy_position) : -1.f); // PROBE
+	}
+
+	if (m_approach_cover) {
+		object().movement().set_level_dest_vertex	(m_approach_cover->level_vertex_id());
+		object().movement().set_desired_position	(&m_approach_cover->position());
+		return;
+	}
+
+	object().movement().set_desired_position	(0);
+	if (object().movement().accessible(enemy_level_vertex_id))
+		object().movement().set_level_dest_vertex	(enemy_level_vertex_id);
+	else
+		object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(enemy_level_vertex_id),enemy_level_vertex_id);
 }
 
 void CStalkerActionSuddenAttack::execute					()
@@ -1596,18 +1632,19 @@ void CStalkerActionSuddenAttack::execute					()
 		// it is better to go on where the other one does not look
 		if ((distance >= WALK_TO_ENEMY_DISTANCE) && object().watched_by(*object().memory().enemy().selected()))
 			order.detour				(true);
+		m_approach_cover				= 0;
 		return;
 	}
 
 	if (order.detour() && detour(mem_object.m_object_params.m_position))
 		order.detour					(false);
 
-	if (!order.detour()) {
-		object().movement().set_desired_position	(0);
-		if (object().movement().accessible(mem_object.m_object_params.m_level_vertex_id))
-			object().movement().set_level_dest_vertex	(mem_object.m_object_params.m_level_vertex_id);
-		else
-			object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(mem_object.m_object_params.m_level_vertex_id),mem_object.m_object_params.m_level_vertex_id);
+	if (!order.detour())
+		approach						(mem_object.m_object_params.m_position,mem_object.m_object_params.m_level_vertex_id);
+	else {
+		// from there he begins anew
+		m_approach_cover				= 0;
+		m_approach_distance				= flt_max;
 	}
 
 	if (order.detour() && object().agent_manager().plan().in_place(&object())) {
@@ -1645,7 +1682,7 @@ void CStalkerActionSuddenAttack::execute					()
 	}
 
 	// he can come no nearer
-	if (!order.detour() && object().movement().path_completed())
+	if (!order.detour() && !m_approach_cover && object().movement().path_completed())
 		m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
 }
 

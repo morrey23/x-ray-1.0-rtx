@@ -101,6 +101,7 @@ public:
 	virtual	void						force_mode(u32 mode) = 0;
 	virtual float						get_luminocity() = 0;
 	virtual float						get_luminocity_hemi() = 0;
+	virtual float						get_luminocity_lamps(const Fvector& position) = 0;	// of the lamps and torches, not only where the object is
 
 	virtual ~IRender_ObjectSpecific() {};
 };

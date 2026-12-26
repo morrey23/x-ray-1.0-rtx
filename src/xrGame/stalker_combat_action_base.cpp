@@ -58,6 +58,7 @@ void CStalkerActionCombatBase::initialize			()
 	m_enemy_moved_time			= 0;
 	m_freeze_start_time			= 0;
 	m_freeze_end_time			= 0;
+	m_freeze_cover				= 0;
 }
 
 void CStalkerActionCombatBase::finalize				()
@@ -304,12 +305,14 @@ bool CStalkerActionCombatBase::detour				(const Fvector &enemy_position)
 	return								(plan.in_place(&object()) && plan.can_attack());
 }
 
-// The one whom he steals up to turns his face to him, or stops and listens : he crouches and stands still, and for a while after the other has looked away.
+// The one whom he steals up to turns his face to him, or stops and listens : he crouches and stands still, or behind what is at arm's length, and for a while after the other has looked away.
 // He does not wait for ever, and after it he chooses his way anew
 bool CStalkerActionCombatBase::freeze				(const CEntityAlive &enemy)
 {
 	static const u32					listen_time = 500;		// after the last step of the enemy
 	static const float					min_speed = .5f;
+	static const float					max_step = 3.f;			// of the most experienced, to something that hides him
+	static const float					arrived_distance = .5f;
 
 	StalkerSpace::SStealthStyle const	style = object().stealth_style();
 	bool const							moves = get_velocity(enemy).magnitude() > min_speed;
@@ -320,8 +323,10 @@ bool CStalkerActionCombatBase::freeze				(const CEntityAlive &enemy)
 	bool const							watched = object().watched_by(enemy);
 	if (watched || listens) {
 		if (!m_freeze_start_time) Msg("PROBE_STEAL %d rank %d stands still : %s, %.1f m off, for %.1f s",object().ID(),object().Rank(),watched ? "the enemy looks at him" : "the enemy has stopped",object().Position().distance_to(enemy.Position()),style.m_freeze_time/1000.f); // PROBE
-		if (!m_freeze_start_time)
+		if (!m_freeze_start_time) {
 			m_freeze_start_time			= Device.dwTimeGlobal;
+			m_freeze_cover				= object().find_dark_cover(object().memory().memory_position(&enemy),0.f,object().rank_cover()*max_step);
+		}
 		m_freeze_end_time				= Device.dwTimeGlobal + iFloor(style.m_freeze_time);
 	}
 
@@ -330,9 +335,15 @@ bool CStalkerActionCombatBase::freeze				(const CEntityAlive &enemy)
 
 	bool const							waits = Device.dwTimeGlobal < m_freeze_end_time;
 	if (waits && (Device.dwTimeGlobal < m_freeze_start_time + iFloor(style.m_patience))) {
-		object().movement().set_nearest_accessible_position	();
+		bool const						hides = m_freeze_cover && (object().Position().distance_to(m_freeze_cover->position()) > arrived_distance);
+		if (hides) {
+			object().movement().set_level_dest_vertex	(m_freeze_cover->level_vertex_id());
+			object().movement().set_desired_position	(&m_freeze_cover->position());
+		}
+		else
+			object().movement().set_nearest_accessible_position	();
 		object().movement().set_body_state			(eBodyStateCrouch);
-		object().movement().set_movement_type		(eMovementTypeStand);
+		object().movement().set_movement_type		(hides ? eMovementTypeWalk : eMovementTypeStand);
 		return							(true);
 	}
 

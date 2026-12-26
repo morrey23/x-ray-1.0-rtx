@@ -807,6 +807,19 @@ float CAI_Stalker::open_part							(const Fvector &position) const
 	return								(smart_cover::open_part(Position(),position,get_enemy_positions(*this),const_cast<CAI_Stalker*>(this)));
 }
 
+// How well the enemy would see him there : 0 behind a wall, little in the dark or behind leaves, 1 in the light.
+// The light costs several rays, a place behind a wall only one
+float CAI_Stalker::visible_part						(const Fvector &position, const Fvector &enemy_position) const
+{
+	CAI_Stalker							*object = const_cast<CAI_Stalker*>(this);
+	smart_cover::loophole				place;
+	place.m_position					= position;
+	if (!place.exposed(enemy_position,object))
+		return							(0.f);
+
+	return								(smart_cover::leaves_factor(place,enemy_position)*_min(smart_cover::luminocity(position,object)/memory().visual().current_state().m_full_luminocity,1.f));
+}
+
 // The next place on the way round the enemy, to where the direction from him leads : he goes from one hidden place to another.
 // 0 : he is there, or there is nothing better than where he stands
 const CCoverPoint *CAI_Stalker::find_detour_cover	(const Fvector &position_to_detour, const Fvector &direction)
@@ -820,6 +833,7 @@ const CCoverPoint *CAI_Stalker::find_detour_cover	(const Fvector &position_to_de
 	static const float					exposed_value = 15.f;		// an enemy sees him there
 	static const float					danger_value = 30.f;		// a grenade or a corpse lies there, or he has been hit there
 	static const float					open_value = 1.f;			// a metre under fire is worth two
+	float const							light_value = stealth_style().m_light_value;	// a place in the light, or a way through it
 
 	float const							enemy_distance = Position().distance_to(position_to_detour);
 	auto								left_distance = [&](const Fvector &position) {
@@ -861,7 +875,9 @@ const CCoverPoint *CAI_Stalker::find_detour_cover	(const Fvector &position_to_de
 
 		Fvector const					&position = candidate.second->position();
 		float const						open_distance = position.distance_to(Position())*smart_cover::open_part(Position(),position,enemy_positions,this);
-		float const						value = candidate.first + open_value*open_distance + exposed_value*float(smart_cover::blind_loophole(position,enemy_positions,this).m_exposed_count) + restrictor.comrades_value(candidate.second);
+		float							value = candidate.first + open_value*open_distance + exposed_value*float(smart_cover::blind_loophole(position,enemy_positions,this).m_exposed_count) + restrictor.comrades_value(candidate.second);
+		if (value < best_value)
+			value						+= light_value*(visible_part(position,position_to_detour) + visible_part(Fvector().average(Position(),position),position_to_detour));
 		if (value >= best_value)
 			continue;
 
@@ -869,6 +885,80 @@ const CCoverPoint *CAI_Stalker::find_detour_cover	(const Fvector &position_to_de
 		best_value						= value;
 	}
 	return								(result);
+}
+
+// The next few metres to the enemy whom he sees : straight on, but round a lit place if that is not much longer.
+// Not farther from the enemy than the given distance, 0 : there is no such place
+const CCoverPoint *CAI_Stalker::find_approach_cover	(const Fvector &enemy_position, float max_enemy_distance)
+{
+	static const float					distance = 6.f;
+	static const u32					max_count = 5;				// the search costs rays, these are the ways up to 45 degrees aside
+	float const							light_value = stealth_style().m_light_value;
+
+	typedef std::pair<float,u32>		CANDIDATE;
+	xr_vector<CANDIDATE>				candidates;
+	for (const CCoverPoint &place : get_covers_around(CCoverPoint(Position(),ai_location().level_vertex_id()),distance)) {
+		float const						enemy_distance = place.position().distance_to(enemy_position);
+		if ((enemy_distance <= max_enemy_distance) && movement().restrictions().accessible(place.level_vertex_id()))
+			candidates.push_back		(CANDIDATE(enemy_distance,place.level_vertex_id()));
+	}
+	std::sort							(candidates.begin(),candidates.end());
+	if (candidates.size() > max_count)
+		candidates.resize				(max_count);
+
+	const CCoverPoint					*result = 0;
+	float								best_value = flt_max;
+	for (const CANDIDATE &candidate : candidates) {
+		if (candidate.first >= best_value)
+			break;
+
+		const CCoverPoint				*cover = ai().cover_manager().cover_point(candidate.second);
+		float const						value = candidate.first + light_value*(visible_part(cover->position(),enemy_position) + visible_part(Fvector().average(Position(),cover->position()),enemy_position));
+		if (value >= best_value)
+			continue;
+
+		result							= cover;
+		best_value						= value;
+	}
+	return								(result);
+}
+
+// The nearest place where the enemy hardly sees him : behind a wall, behind a bush or in the dark, and not nearer to the enemy than he is now.
+// 0 : there is none
+const CCoverPoint *CAI_Stalker::find_dark_cover		(const Fvector &enemy_position, float min_step, float max_step)
+{
+	static const float					max_visible_part = .35f;
+	static const float					max_floor_difference = 3.f;
+	static const u32					max_count = 8;				// the search costs rays
+
+	xr_vector<const CCoverPoint*>		places;
+	xr_vector<CCoverPoint*>				covers;
+	ai().cover_manager().covers().nearest	(Position(),max_step,covers);
+	places.assign						(covers.begin(),covers.end());
+	smart_cover::leaves_covers			(Position(),max_step,enemy_position,places);
+	for (const CCoverPoint &place : get_covers_around(CCoverPoint(Position(),ai_location().level_vertex_id()),max_step))
+		places.push_back				(ai().cover_manager().cover_point(place.level_vertex_id()));
+
+	typedef std::pair<float,const CCoverPoint*>	CANDIDATE;
+	xr_vector<CANDIDATE>				candidates;
+	CStalkerMovementRestrictor const	restrictor(this,true);
+	float const							enemy_distance = Position().distance_to(enemy_position);
+	for (const CCoverPoint *cover : places) {
+		Fvector const					&position = cover->position();
+		float const						step = position.distance_to(Position());
+		if ((step >= min_step) && (_abs(position.y - Position().y) <= max_floor_difference) && (position.distance_to(enemy_position) >= enemy_distance) && movement().restrictions().accessible(position) && restrictor(cover))
+			candidates.push_back		(CANDIDATE(step,cover));
+	}
+	std::sort							(candidates.begin(),candidates.end());
+	candidates.erase					(std::unique(candidates.begin(),candidates.end()),candidates.end());
+	if (candidates.size() > max_count)
+		candidates.resize				(max_count);
+
+	for (const CANDIDATE &candidate : candidates)
+		if (visible_part(candidate.second->position(),enemy_position) <= max_visible_part)
+			return						(candidate.second);
+
+	return								(0);
 }
 
 // The nearest place with something solid between him and the grenade, if he comes there before it goes off, 0 if there is none.

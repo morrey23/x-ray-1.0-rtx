@@ -10,6 +10,8 @@
 
 #include "stalker_base_action.h"
 
+class CCoverPoint;
+
 class CStalkerActionCombatBase : public CStalkerActionBase {
 protected: 
 	typedef CStalkerActionBase inherited;
@@ -28,6 +30,7 @@ private:
 	u32					m_enemy_moved_time;		// the one whom he steals up to has made his last step
 	u32					m_freeze_start_time;	// 0 : he goes
 	u32					m_freeze_end_time;
+	const CCoverPoint	*m_freeze_cover;		// at arm's length, 0 : he stays where he is
 
 public:
 						CStalkerActionCombatBase	(CAI_Stalker *object, LPCSTR action_name = "");

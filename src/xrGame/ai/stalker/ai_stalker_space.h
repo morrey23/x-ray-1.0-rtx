@@ -169,6 +169,7 @@ namespace StalkerSpace {
 		float		m_watch_angle;			// so far from him the enemy looks when he feels that he is watched
 		float		m_freeze_time;			// he does not stir so long after that, milliseconds, below zero he does not stop at all
 		float		m_patience;				// but goes on after so long in any case, the same
+		float		m_light_value;			// so many metres round a lit place he goes
 	};
 
 	enum EBodyAction {

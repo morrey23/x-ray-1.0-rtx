@@ -19,8 +19,8 @@
 using namespace StalkerSpace;
 
 // Of a man who can not do it at all and of the best one. rank_cover() is the way from the first to the second : a novice has passed a third of it, a master all of it
-static const SStealthStyle				s_worst_style = { 1.f, 1.f, 0.f, -800.f, 0.f };
-static const SStealthStyle				s_best_style = { .25f, .55f, PI_DIV_3, 2000.f, 8000.f };
+static const SStealthStyle				s_worst_style = { 1.f, 1.f, 0.f, -800.f, 0.f, 0.f };
+static const SStealthStyle				s_best_style = { .25f, .55f, PI_DIV_3, 2000.f, 8000.f, 8.f };
 
 // from the enemy, on the way from one to the other he goes slower and slower
 static const float						s_far_distance = 15.f;
@@ -35,6 +35,7 @@ SStealthStyle CAI_Stalker::stealth_style			() const
 	result.m_watch_angle				= value(s_worst_style.m_watch_angle,s_best_style.m_watch_angle);
 	result.m_freeze_time				= value(s_worst_style.m_freeze_time,s_best_style.m_freeze_time);
 	result.m_patience					= value(s_worst_style.m_patience,s_best_style.m_patience);
+	result.m_light_value				= value(s_worst_style.m_light_value,s_best_style.m_light_value);
 	return								(result);
 }
 
