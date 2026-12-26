@@ -366,6 +366,26 @@ MotionID CStalkerAnimationManager::assign_sign_animation()
 	return							(m_skeleton_animated->ID_Cycle_Safe(name));
 }
 
+// He stops for a moment, starts again, looks where he goes : the gun would jump from his eye to his hip and to his chest and back within some frames.
+// What he has not wanted for a quarter of a second he has only thought of. Shots, reloading and all the rest come at once
+MotionID CStalkerAnimationManager::steady_torso_animation(const MotionID &wanted)
+{
+	static const u32				s_time = 250;
+
+	if (m_wanted_torso != wanted) {
+		m_wanted_torso				= wanted;
+		m_wanted_torso_time			= Device.dwTimeGlobal;
+	}
+
+	const MotionID					&held = torso().animation();
+	if ((held == wanted) || (Device.dwTimeGlobal >= m_wanted_torso_time + s_time))
+		return						(wanted);
+
+	const xr_vector<MotionID>		&poses = m_data_storage->m_part_animations.A[body_state()].m_torso.A[free_hands() ? 0 : object_slot()].A[6].A;
+	bool const						both = (std::find(poses.begin(), poses.end(), held) != poses.end()) && (std::find(poses.begin(), poses.end(), wanted) != poses.end());
+	return							(both ? held : wanted);
+}
+
 MotionID CStalkerAnimationManager::assign_torso_animation()
 {
 	EBodyState						body_state = this->body_state();

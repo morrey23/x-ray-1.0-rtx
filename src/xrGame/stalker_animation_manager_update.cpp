@@ -212,7 +212,7 @@ IC	void CStalkerAnimationManager::play_head				()
 
 IC	void CStalkerAnimationManager::play_torso				()
 {
-	torso().animation		(assign_torso_animation());
+	torso().animation		(steady_torso_animation(assign_torso_animation()));
 	torso().play			(m_skeleton_animated,torso_play_callback,false,false);
 
 	// some of the motions come in a tenth of a second, the upper body would jump
