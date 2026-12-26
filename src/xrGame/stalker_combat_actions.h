@@ -800,6 +800,9 @@ protected:
 private:
 			void		set_state						(EState state);
 			void		enter							();
+public:
+			void		settle							() const;	// in every frame
+private:
 			void		move							(CBlend *blend);
 			void		update_animation				(CBlend *blend);
 			void		throw_grenade					();

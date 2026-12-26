@@ -1108,6 +1108,8 @@ void CAI_Stalker::UpdateCL()
 					weapon_shot_effector().Update();
 			STOP_PROFILE
 
+			if (const CStalkerCombatActionSmartCover *action = smart_cover_action())
+				action->settle();
 			update_crawl();
 			update_seize();
 			push_things();

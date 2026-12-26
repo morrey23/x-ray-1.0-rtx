@@ -3527,6 +3527,9 @@ static const float	s_come_closer_time					= 10000.f;	// the same, of the most ex
 static const float	s_hide_after_member_death_time		= 4000.f;	// of a man of the middle rank
 static const u32	s_enemy_lost_time					= 1000;		// nobody has seen him for so long
 static const u32	s_enter_time						= 2500;
+static const u32	s_walk_time							= 1700;		// of it he goes to the place with his feet
+static const float	s_max_slide							= .3f;		// nearer than that he is moved there, it is not seen
+static const float	s_slide_speed						= .5f;
 static const float	s_enter_speed						= 1.5f;
 static const u32	s_step_time							= 1500;		// something has stopped him
 static const float	s_step_speed						= 1.6f;
@@ -3721,17 +3724,40 @@ void CStalkerCombatActionSmartCover::execute		()
 	m_storage->set_property				(eWorldPropertyInCover,			false);
 }
 
-void CStalkerCombatActionSmartCover::enter			()
+// the last inches to the place of the pose, in every frame. He slides farther only if there is no way for his feet
+void CStalkerCombatActionSmartCover::settle			() const
 {
+	if ((m_state != eStateEnter) || !m_loophole.m_description)
+		return;
+
 	Fvector								position = object().Position();
 	Fvector								step = Fvector().sub(m_loophole.entry_position(),position);
 	float const							distance = step.magnitude();
-	float const							max_distance = s_enter_speed*object().m_fTimeUpdateDelta;
-	if (distance > max_distance)
-		step.mul						(max_distance/distance);
+	bool const							late = Device.dwTimeGlobal > m_state_start_time + s_walk_time;
+	if (fis_zero(distance) || ((distance > s_max_slide) && !late))
+		return;
+
+	step.mul							(_min((late ? s_enter_speed : s_slide_speed)*object().client_update_fdelta()/distance,1.f));
 	// a body that has come to rest does not carry him
 	object().character_physics_support()->movement()->EnableCharacter	();
 	object().character_physics_support()->movement()->SetPosition	(position.add(step));
+}
+
+void CStalkerCombatActionSmartCover::enter			()
+{
+	Fvector const						place = m_loophole.entry_position();
+	float const							distance = object().Position().distance_to(place);
+	u32 const							vertex_id = ai().level_graph().vertex_id(place);
+	bool const							walks =
+		(distance > s_max_slide) && (Device.dwTimeGlobal <= m_state_start_time + s_walk_time) &&
+		ai().level_graph().valid_vertex_id(vertex_id) && object().movement().restrictions().accessible(vertex_id);
+	if (walks) {
+		object().movement().set_level_dest_vertex	(vertex_id);
+		object().movement().set_desired_position	(&place);
+	}
+	else
+		object().movement().set_nearest_accessible_position	();
+	object().movement().set_movement_type	(walks ? eMovementTypeWalk : eMovementTypeStand);
 
 	MonsterSpace::SBoneRotation const	&body = object().movement().body_orientation();
 	float								yaw, pitch;
@@ -3741,8 +3767,12 @@ void CStalkerCombatActionSmartCover::enter			()
 		object().sight().turning_in_place	(true);
 
 	bool const							entered = (distance < .1f) && (angle_difference(body.current.yaw,-yaw) < PI_DIV_8/2.f);
-	if (entered || (Device.dwTimeGlobal > m_state_start_time + s_enter_time))
-		set_state						(m_loophole.m_description->has_wall() ? eStateIdle : eStateLieDown);
+	if (!entered && (Device.dwTimeGlobal <= m_state_start_time + s_enter_time))
+		return;
+
+	object().movement().set_nearest_accessible_position	();
+	object().movement().set_movement_type	(eMovementTypeStand);
+	set_state							(m_loophole.m_description->has_wall() ? eStateIdle : eStateLieDown);
 }
 
 void CStalkerCombatActionSmartCover::get_up			()
