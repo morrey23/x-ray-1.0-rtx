@@ -7,10 +7,10 @@
 static const float3	PALE	= float3(0.66, 0.67, 0.69);		// of a grenade
 static const float3	DARK	= float3(0.27, 0.28, 0.30);		// of the powder
 static const float	NEAR	= 0.9;		// metres before the eye where it only comes up: a billow is no plate before the face
-static const float	THICK_BILLOW	= 0.95;	// thickness of a metre inside of one of a grenade
-static const float	PALE_BILLOW	= 3.5;	// at most so many times as thick as it all is on the average: the last of a cloud gets thinner and does not vanish piece by piece
-static const float	DARK_BILLOW	= 2.2;	// the same for the powder, that is more even
-static const float	SOFT		= 0.17;		// the edge of a billow: smoke has no skin
+static const float	THICK_BILLOW	= 1.3;	// thickness of a metre inside of one of a grenade
+static const float	PALE_BILLOW	= 4.5;	// at most so many times as thick as it all is on the average: the last of a cloud gets thinner and does not vanish piece by piece
+static const float	DARK_BILLOW	= 2.8;	// the same for the powder, that is more even
+static const float	SOFT		= 0.105;		// the edge of a billow: smoke has no skin
 
 // The hills of get_hills stand in rows along the axes. Every size of them is turned against the one before, or all the rows together look like bricks.
 static const float3x3	TURN	= float3x3(0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64);
@@ -29,7 +29,7 @@ float get_billows(float3 p, out float bright)
 	const float small	= get_hills(mul(TURN, mul(TURN, rolled * 2.9)) + float3(0.10, -0.38, -0.08) * time, unused);
 	const float finest	= get_hills(rolled.zxy * 6.7 + float3(-0.21, -0.55, 0.17) * time, unused);
 	const float sum		= large * 0.42 + middle * 0.32 + small * 0.17 + finest * 0.09;
-	bright	= max(1.08 - 0.6 * (around.y * 0.42 + slope.y * 0.32) - 0.9 * (sum - 0.5), 0.45);		// light goes through it from fold to fold
+	bright	= max(1.1 - 0.9 * (around.y * 0.42 + slope.y * 0.32) - 1.3 * (sum - 0.5), 0.35);		// light goes through it from fold to fold
 	return sum;
 }
 
@@ -40,8 +40,8 @@ float4 get_drifts(float3 p)
 	const float3 at		= mul(TURN, p - float3(wind.x, 0, wind.y) * time * wind.z * 0.5);
 	const float wide	= get_hills(at * 0.31 + float3(0.02, -0.03, 0.01) * time, slope);
 	const float narrow	= get_hills(mul(TURN, at) * 0.83 + float3(-0.03, -0.06, 0.02) * time, other);
-	const float much	= smoothstep(0.22, 0.78, wide * 0.65 + narrow * 0.35);
-	return float4(mul(slope, TURN) * 0.3 + mul(mul(other, TURN), TURN) * 0.12, lerp(0.3, 1.65, much));
+	const float much	= smoothstep(0.32, 0.72, wide * 0.65 + narrow * 0.35);
+	return float4(mul(slope, TURN) * 0.3 + mul(mul(other, TURN), TURN) * 0.12, lerp(0.06, 1.5, much * much));
 }
 
 // As thick as the cells say on the average, but not everywhere the same: there are billows and holes between them, the fewer the more there is of it. So a
