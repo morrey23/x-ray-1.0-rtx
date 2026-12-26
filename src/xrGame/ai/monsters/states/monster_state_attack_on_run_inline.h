@@ -34,7 +34,6 @@ void CStateMonsterAttackOnRunAbstract::initialize()
 	m_enemy_on_right			= !!Random.randI(2);
 	set_phase					(ePhaseClose);
 
-	Msg("PROBE_BEAST %s goes round %s and bites on the run, %.1f m", *object->cName(), *object->EnemyMan.get_enemy()->cName(), object->EnemyMan.get_enemy()->Position().distance_to(object->Position())); // PROBE
 }
 
 TEMPLATE_SPECIALIZATION
@@ -184,7 +183,6 @@ void CStateMonsterAttackOnRunAbstract::update_attack(const Fvector &enemy_positi
 	m_time_attack_end			= time() + u32(1000.f*length);
 	set_phase					(ePhasePass);
 
-	Msg("PROBE_BEAST %s bites %s on the run, %.1f m, at %.1f m/s", *object->cName(), *object->EnemyMan.get_enemy()->cName(), distance, object->control().movement().velocity_current()); // PROBE
 }
 
 // only where he can run straight

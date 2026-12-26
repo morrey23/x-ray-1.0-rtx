@@ -40,11 +40,6 @@
 
 using namespace StalkerSpace;
 
-void PROBE_last_stand(CAI_Stalker &stalker, LPCSTR what) { // PROBE
-	static xr_map<u16,u32> times, bursts; u32 &time = times[stalker.ID()], &count = bursts[stalker.ID()]; if (!strncmp(what, "falls", 5)) { time = Device.dwTimeGlobal; count = 0; } // PROBE
-	if (!strcmp(what, "fires")) ++count; const CEntityAlive *enemy = stalker.memory().enemy().selected(); CWeapon *weapon = smart_cast<CWeapon*>(stalker.inventory().ActiveItem()); // PROBE
-	Msg("PROBE_LASTSTAND %s (%s, rank %d) %s: probability %.2f, %.1f s on the ground, bursts %d, %s with %d rounds, health %.2f, enemy %s %.1f m", *stalker.cName(), *stalker.CharacterInfo().Community().id(), stalker.Rank(), what, stalker.rank_last_stand(), float(Device.dwTimeGlobal - time)/1000.f, count, weapon ? *weapon->cNameSect() : "no weapon", weapon ? weapon->GetSuitableAmmoTotal(true) : 0, stalker.GetfHealth(), enemy ? *enemy->cName() : "-", enemy ? enemy->Position().distance_to(stalker.Position()) : 0.f); } // PROBE
-
 void CAI_Stalker::load_wound_stages(LPCSTR section)
 {
 	m_wound_light_health = READ_IF_EXISTS(pSettings, r_float, section, "wound_light_health", 0.f);
@@ -112,7 +107,6 @@ void CAI_Stalker::update_wound_stage()
 {
 	EWoundStage const		stage = calc_wound_stage();
 	if (stage != m_wound_stage) {
-		static LPCSTR const PROBE_names[] = { "none", "light", "heavy", "down" }; Msg("PROBE_WOUNDED %s: %s -> %s after %.0f s, health %.2f, bleeding %.2f, leg %d, arm %d, rank %d", *cName(), PROBE_names[m_wound_stage], PROBE_names[stage], float(Device.dwTimeGlobal - m_wound_stage_time)/1000.f, GetfHealth(), conditions().BleedingSpeed(), leg_wounded(), arm_wounded(), Rank()); // PROBE
 		// the one who falls is reported by wounded()
 		if (m_wound_stage < stage && (stage == eWoundStageHeavy))
 			notify_comrades();
@@ -120,7 +114,6 @@ void CAI_Stalker::update_wound_stage()
 		// with a badly wounded leg he can not stand any more, the scheme lays him down when he has so little health
 		static float const	fall_health = .08f;
 		if ((stage == eWoundStageHeavy) && leg_wounded() && (::Random.randF() < m_wound_leg_fall)) {
-			Msg("PROBE_WOUNDED %s falls: his leg, health %.2f, rank %d", *cName(), GetfHealth(), Rank()); // PROBE
 			conditions().ChangeHealth(_min(fall_health - GetfHealth(), 0.f));
 		}
 
@@ -198,10 +191,6 @@ void CAI_Stalker::recover()
 	conditions().ChangeHealth(_max(m_wound_help_health - GetfHealth(), 0.f));
 }
 
-void PROBE_heal(CAI_Stalker &stalker, LPCSTR what, LPCSTR medicine, float bleeding) { // PROBE
-	static LPCSTR const stages[] = { "none", "light", "heavy", "down" }; static xr_map<u16,u32> times; u32 &time = times[stalker.ID()]; if (!strcmp(what, "begins")) time = Device.dwTimeGlobal; // PROBE
-	Msg("PROBE_HEAL %s (%s, rank %d) %s: probability %.2f, stage %s, %s, %.1f s, health %.2f, bleeding %.2f", *stalker.cName(), *stalker.CharacterInfo().Community().id(), stalker.Rank(), what, stalker.rank_healing(), stages[stalker.wound_stage()], medicine, float(Device.dwTimeGlobal - time)/1000.f, stalker.GetfHealth(), bleeding); } // PROBE
-
 // He decides once for a wound whether he can do something about it, and anew when it becomes worse. The story needs its people as they are
 void CAI_Stalker::update_healing()
 {
@@ -219,7 +208,6 @@ void CAI_Stalker::update_healing()
 			else if (::Random.randF() < vain_part)
 				m_healing	= eHealingVain;
 		}
-		CInventoryItem *item = medicine(); static LPCSTR const names[] = { "does not think of it", "will try in vain", "will heal himself" }; PROBE_heal(*this, names[m_healing], item ? *item->object().cNameSect() : "has no medicine", conditions().BleedingSpeed()); // PROBE
 	}
 	m_healing_stage			= stage;
 }
@@ -306,7 +294,6 @@ void CAI_Stalker::update_healing_motion(CBlend *blend)
 void CAI_Stalker::on_healing_started()
 {
 	shared_str const		&section = medicine()->object().cNameSect();
-	PROBE_heal(*this, "begins", *section, conditions().BleedingSpeed()); // PROBE
 	if (!pSettings->line_exist(section, "use_sound"))
 		return;
 
@@ -321,7 +308,6 @@ void CAI_Stalker::on_healing_completed()
 	if (!item)
 		return;
 
-	PROBE_heal(*this, m_healing == eHealingGood ? "is done" : "has spent it in vain", *item->object().cNameSect(), conditions().BleedingSpeed()); // PROBE
 	if (m_healing == eHealingGood) {
 		inventory().Eat(item);
 		return;
@@ -336,7 +322,6 @@ void CAI_Stalker::on_healing_broken()
 {
 	if (::Random.randF() >= rank_healing())
 		m_healing			= eHealingNone;
-	string128 why; sprintf_s(why, "breaks off (hit %d, bullets %.2f, enemy near %d, grenade %d), %s", hit_lately(), suppression(), enemy_near(), !!grenade(), m_healing == eHealingNone ? "gives it up" : "will try again"); PROBE_heal(*this, why, "keeps it", conditions().BleedingSpeed()); // PROBE
 }
 
 // in a fight and on his way through the Zone, a scheme of a script that leads him sets his walk itself
@@ -570,7 +555,6 @@ void CAI_Stalker::set_crawl_motion(ECrawlMotion motion)
 	else if (fires)
 		m_crawl_time		= Device.dwTimeGlobal + ::Random.randI(500, 1000);
 
-	if (fires) PROBE_last_stand(*this, "fires"); // PROBE
 	if (fights_on()) {
 		if (fires)
 			CObjectHandler::set_goal(eObjectActionFire1, inventory().ActiveItem(), 2, 4, 3000, 3000);
@@ -859,7 +843,6 @@ void CAI_Stalker::update_feigning()
 	if (!strikes && !gives_up)
 		return;
 
-	Msg("PROBE_FEIGN %d %s after %.1f s, enemy %.1f m", ID(), strikes ? "strikes from behind" : "gives it up", float(Device.dwTimeGlobal - m_wound_stage_time)/1000.f, distance); // PROBE
 	m_feigns				= false;
 	m_crawl_time			= Device.dwTimeGlobal;
 }
@@ -877,7 +860,6 @@ void CAI_Stalker::update_crawl()
 	if (fights_on()) {
 		CWeapon				*weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
 		if (!weapon) {
-			PROBE_last_stand(*this, "gives up"); // PROBE
 			m_fights_on		= false;
 		}
 		else if (!weapon->can_kill())
@@ -905,8 +887,6 @@ void CAI_Stalker::update_crawl()
 
 		m_crawl_yaw			= movement().m_body.current.yaw;
 		set_crawl_motion(motion == eCrawlMotionHeal ? eCrawlMotionHeal : eCrawlMotionIn);
-		if (motion == eCrawlMotionHeal) return; // PROBE
-		Msg("PROBE_WOUNDED %s turns on his belly: pose %d, fights on %d, %.1f m behind him", *cName(), m_crawl_pose, fights_on(), m_crawl_distance); // PROBE
 		return;
 	}
 

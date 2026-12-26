@@ -21,7 +21,6 @@
 #include "detail_path_manager.h"
 #include "memory_manager.h"
 #include "visual_memory_manager.h"
-#include "probe_cost.h" // PROBE
 #include "sound_memory_manager.h"
 #include "enemy_manager.h"
 #include "item_manager.h"
@@ -601,7 +600,6 @@ void CCustomMonster::eye_pp_s2				( )
 
 void CCustomMonster::Exec_Visibility	( )
 {
-	PROBE_COST("eyes"); // PROBE
 	//if (0==Sector())				return;
 	if (!g_Alive())					return;
 

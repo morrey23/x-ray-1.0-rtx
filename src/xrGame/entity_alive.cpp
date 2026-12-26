@@ -616,8 +616,6 @@ void CEntityAlive::ThrowBodyPieces (const SHit& hit, const Fvector& start_pos, u
 	if(!count || IsMyCamera() || (Device.vCameraPosition.distance_to_sqr(start_pos) > _sqr(BLOOD_VISIBLE_DISTANCE)))
 		return;
 
-	CTimer			timer;	// PROBE
-	timer.Start		();		// PROBE
 	const bool		blast = ALife::eHitTypeExplosion == hit.type();
 	const float		force = blast ? GetTearForce(hit) : .7f;
 	const u32		drops = u32(float(count)*m_fBodyPieceDrops);
@@ -645,7 +643,6 @@ void CEntityAlive::ThrowBodyPieces (const SHit& hit, const Fvector& start_pos, u
 			xr_new<CBodyPiece>(Render->model_Create(_GetItem(m_szBodyPieces, (first + i)%kinds, tmp)), CBodyPiece::eSolid, place, velocity, 
 				GetBloodScale()*::Random.randF(.8f, 1.25f)*(blast ? 1.f : .5f), &**m_pBloodSplashVector, m_fBloodMarkSizeMax*.6f);
 	}
-	Msg("PROBE_PIECES %s hit type %d damage %.2f impulse %.0f pieces %d drops %d in %.2f ms", *cName(), hit.type(), hit.damage(), hit.phys_impulse(), count, drops, timer.GetElapsed_sec()*1000.f);	// PROBE
 }
 
 void CEntityAlive::UpdateTornLimbs ()
@@ -669,7 +666,6 @@ void CEntityAlive::UpdateTornLimbs ()
 		velocity.mul(::Random.randF(.5f, 1.f)).mad(Fvector().random_dir(), 1.5f);
 		CBodyPiece::TearLimb(*V, XFORM(), *cNameVisual(), bone, velocity, &**m_pBloodSplashVector, m_fBloodMarkSizeMax);
 		--m_dwTornLimbs;
-		Msg("PROBE_LIMB %s loses %s", *cName(), tmp);	// PROBE
 	}
 	m_dwTornLimbs = 0;
 }

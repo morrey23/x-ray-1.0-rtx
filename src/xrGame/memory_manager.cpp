@@ -194,7 +194,6 @@ void CMemoryManager::update_known_places	()
 			place->m_level_vertex_id	= about_id;
 			break;
 		}
-		Msg("PROBE_KNOWS %d rank %d of %d : %s, %.1f m beside him, %.1f m away", m_stalker->ID(), m_stalker->Rank(), enemy->ID(), hides ? "he hides somewhere there" : (heard ? "has heard" : "only that he is there"), place->m_position.distance_to(enemy->Position()), m_stalker->Position().distance_to(enemy->Position())); // PROBE
 	}
 }
 

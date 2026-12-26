@@ -92,7 +92,6 @@ void CAI_Stalker::remember_explosive_thing	(const CGameObject &thing) const
 		return;
 
 	location.add						(xr_new<CDangerObjectLocation>(&thing,Device.dwTimeGlobal,infinite_interval,CExplosive::GetDangerRadius(*thing.cNameSect()),mask));
-	Msg									("PROBE_THING %d rank %d keeps away from %s, %.1f m from him",ID(),Rank(),*thing.cName(),thing.Position().distance_to(Position())); // PROBE
 }
 
 // it stands near the enemy, he has a free line to it, and neither he nor a friend is hurt when it goes off
@@ -161,7 +160,6 @@ const CExplosiveItem *CAI_Stalker::target_thing	()
 		m_thing_id						= thing->ID();
 		m_thing_end_time				= Device.dwTimeGlobal + max_fire_time;
 		agent_manager().plan().on_thing_used	();
-		Msg								("PROBE_THING %d rank %d fires at %s, %.1f m from him, %.1f m from the enemy %d",ID(),Rank(),*thing->cName(),thing->Position().distance_to(Position()),thing->Position().distance_to(enemy->Position()),enemy->ID()); // PROBE
 		return							(thing);
 	}
 	return								(0);
@@ -332,7 +330,6 @@ bool CAI_Stalker::should_kick_thing			()
 			continue;
 
 		m_kick							= kick;
-		Msg								("PROBE_THING %d rank %d goes to kick %s, %.1f m from him, %.1f m from the enemy %d %s",ID(),Rank(),*thing->cName(),thing->Position().distance_to(Position()),thing->Position().distance_to(enemy->Position()),enemy->ID(),*enemy->cNameSect()); // PROBE
 		return							(true);
 	}
 	return								(false);
@@ -457,8 +454,6 @@ bool CAI_Stalker::find_ledge				()
 		m_ledge							= ledges[i];
 		m_ledge_found					= smart_cover::fits(m_ledge,this);
 	}
-	if (m_ledge_found)
-		Msg								("PROBE_THING %d rank %d goes to climb %.2f m high at %.1f %.1f %.1f, %.1f m from him, %s %.1f m, danger %.2f, %d enemies bite to %.2f, leap to %.2f, %d ledges",ID(),Rank(),get_height(m_ledge),VPUSH(m_ledge.m_finish),Position().distance_to_xz(m_ledge.m_start),*enemy->cNameSect(),enemy->Position().distance_to(Position()),enemy_danger(),memory().enemy().objects().size(),bite_height,leap_height,ledges.size()); // PROBE
 	return								(m_ledge_found);
 }
 
@@ -517,7 +512,6 @@ void CAI_Stalker::push_things				()
 
 		if (rises) {
 			control.SetVelocity			(Fvector().set(velocity.x,0.f,velocity.z));
-			Msg							("PROBE_THING %d is thrown up by %s with %.1f m/s, he stays on the floor",ID(),*thing->cName(),velocity.y); // PROBE
 			rises						= false;
 		}
 		// what he hides behind stands at the end of his way
@@ -535,6 +529,5 @@ void CAI_Stalker::push_things				()
 		shell.Enable					();
 		shell.set_LinearVel				(push.mul(speed).add(Fvector().set(0.f,lift_factor*speed,0.f)));
 		m_next_push_time				= Device.dwTimeGlobal + push_interval;
-		Msg								("PROBE_THING %d pushes %s of %.0f kg aside with %.1f m/s, he goes with %.1f",ID(),*thing->cName(),shell.getMass(),speed,movement().speed()); // PROBE
 	}
 }

@@ -832,7 +832,6 @@ void CObjectActionSwitch::execute			()
 		return;
 
 	object().inventory().Action	(kWPN_FUNC,CMD_START);
-	Msg("PROBE_LAUNCHER %d switches to the %s",object().ID(),m_type ? "launcher" : "rifle"); // PROBE
 }
 
 void CObjectActionSwitch::finalize		()

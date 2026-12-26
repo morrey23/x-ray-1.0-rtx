@@ -245,7 +245,6 @@ void CPseudoGigant::on_activate_control(ControlCom::EControlType type)
 	if (type == ControlCom::eControlJump) {
 		sound().play		(MonsterSound::eMonsterSoundThreaten);
 		m_time_next_threaten = time() + Random.randI(m_threaten_delay_min,m_threaten_delay_max);
-		if (EnemyMan.get_enemy()) Msg("PROBE_BEAST %s jumps at %s, %.1f m", *cName(), *EnemyMan.get_enemy()->cName(), EnemyMan.get_enemy()->Position().distance_to(Position())); // PROBE
 	}
 }
 

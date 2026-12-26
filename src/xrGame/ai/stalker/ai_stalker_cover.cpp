@@ -17,7 +17,6 @@
 #include "../../cover_manager.h"
 #include "../../stalker_movement_restriction.h"
 #include "../../level_graph.h"
-#include "../../probe_cost.h" // PROBE
 #include "../../stalker_movement_manager.h"
 #include "../../stalker_animation_manager.h"
 #include "../../detail_path_manager.h"
@@ -95,7 +94,6 @@ void CAI_Stalker::compute_enemy_distances			(float &minimum_enemy_distance, floa
 
 const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cover_from)
 {
-	PROBE_COST("cover"); // PROBE
 #ifdef _DEBUG
 //	Msg									("* [%6d][%s] search for new cover performed",Device.dwTimeGlobal,*cName());
 #endif
@@ -574,7 +572,6 @@ void CAI_Stalker::update_stance						()
 	if (!enemy)
 		return;
 
-	if (m_stance != previous) { static LPCSTR const names[] = {"holds","attacks","withdraws","flees"}; const CInventoryOwner *owner = smart_cast<const CInventoryOwner*>(enemy); float const distance = Position().distance_to(enemy->Position()); Msg("PROBE_DANGER %d (%s) rank %d worth %.2f with comrades %d against %s rank %d, judged %.2f, has killed %d : danger %.2f of %.2f, %s -> %s, avoids %d, %.1f m, sees %d",ID(),*CharacterInfo().Community().id(),Rank(),fighting_strength(*this),comrades().size(),*enemy->cNameSect(),owner ? owner->Rank() : 0,owner ? judged_strength(*this,*enemy,distance) : 0.f,agent_manager().enemy().victim_count(enemy),enemy_danger(),owner ? 2.5f*agent_manager().plan().courage(this) : 1.f,names[previous],names[m_stance],avoids_enemy(),distance,memory().visual().visible_now(enemy)); } // PROBE
 
 	if (outmatched()) {
 		if (was_outmatched)
@@ -678,14 +675,12 @@ bool CAI_Stalker::frighten							(StalkerSpace::EFright fright)
 
 	m_fright							= fright;
 	m_fright_end_time					= Device.dwTimeGlobal + (ducks ? iFloor(1000.f*_max(grenade_time(),0.f)) : (hides && (fright != StalkerSpace::eFrightGrenade) ? hidden_factor : 1)*::Random.randI(style.m_min_time,style.m_max_time));
-	static LPCSTR const names[] = {"a comrade is killed","a comrade is wounded","a burst from nowhere","a grenade","a beast"}; Msg("PROBE_FRIGHT %d (%s) rank %d nerves %.2f : %s, %s for %d ms",ID(),*CharacterInfo().Community().id(),Rank(),rank_fright(),names[fright],hides ? "stays hidden" : "cowers",m_fright_end_time - Device.dwTimeGlobal); // PROBE
 	return								(true);
 }
 
 // an experienced man is near and knows what to do
 void CAI_Stalker::calm_down							()
 {
-	if (frightened()) Msg("PROBE_FRIGHT %d is calmed down %d ms sooner",ID(),m_fright_end_time - Device.dwTimeGlobal); // PROBE
 	m_fright_end_time					= _min(m_fright_end_time,Device.dwTimeGlobal);
 }
 
@@ -780,7 +775,6 @@ void CAI_Stalker::on_bullet_near					(float power)
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if (!enemy || !memory().visual().visible_now(enemy))
 		frighten						(StalkerSpace::eFrightBullet);
-	Msg("PROBE_SUPPRESSED %d (%s) rank %d goes down, bears %.2f, the last bullet %.2f, looked out %d",ID(),*CharacterInfo().Community().id(),Rank(),rank_suppression(),power,looked_out()); // PROBE
 }
 
 // he has just been hit, bullets pass near him, or the enemy is too near to miss
@@ -922,7 +916,6 @@ const CCoverPoint *CAI_Stalker::find_drag_cover(const CAI_Stalker &wounded) cons
 	}
 	std::sort(candidates.begin(), candidates.end());
 
-	u32						PROBE_blocked = 0, PROBE_open = 0; // PROBE
 	const CCoverPoint		*result = 0;
 	float					best_value = flt_max;
 	for (u32 i = 0; (i < candidates.size()) && (i < max_count) && (candidates[i].first < best_value); ++i) {
@@ -932,12 +925,10 @@ const CCoverPoint *CAI_Stalker::find_drag_cover(const CAI_Stalker &wounded) cons
 		Fvector const		way_finish = Fvector().mad(cover->position(), direction, -finish_distance);
 		u32 const			way_vertex_id = ai().level_graph().check_position_in_direction(vertex_id, start, way_start);
 		if (!ai().level_graph().valid_vertex_id(way_vertex_id) || !can_drag_body(way_start, way_vertex_id, way_finish, s_drag_width, accessible) || !is_free_way(way_start, way_vertex_id, way_finish, object)) {
-			++PROBE_blocked; // PROBE
 			continue;
 		}
 
 		float const			open = smart_cover::open_part(Fvector().mad(cover->position(), direction, -body_length), cover->position(), enemy_positions, object);
-		if (!fis_zero(open)) ++PROBE_open; // PROBE
 		if ((open > start_open - min_open_gain) && (enemy_distance(cover->position()) < enemy_distance(start) + min_distance_gain))
 			continue;
 
@@ -948,7 +939,6 @@ const CCoverPoint *CAI_Stalker::find_drag_cover(const CAI_Stalker &wounded) cons
 		result				= cover;
 		best_value			= value;
 	}
-	Msg("PROBE_DRAG %s %s for %s : %d covers, %d fit, no way to %d, %d in sight, %.1f m", *cName(), result ? "has a place" : "finds no place", *wounded.cName(), covers.size(), candidates.size(), PROBE_blocked, PROBE_open, result ? result->position().distance_to(start) : 0.f); // PROBE
 	return					(result);
 }
 
@@ -1577,8 +1567,6 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 		}
 	}
 
-	CTimer PROBE_timer; PROBE_timer.Start(); // PROBE
-	int P_y = 0, P_near = 0, P_acc = 0, P_restr = 0, P_dir = 0, P_pose = 0; for (const CCoverPoint *c : covers) { float yaw, pitch; Fvector().sub(position_to_cover_from,c->position()).getHP(yaw,pitch); if (ai().level_graph().cover_in_direction(yaw,c->level_vertex_id()) > max_cover_value) ++P_dir; else if (_abs(c->position().y - Position().y) > 3.f) ++P_y; else if (c->position().distance_to_sqr(position_to_cover_from) < _sqr(min_enemy_distance)) ++P_near; else if (!movement().restrictions().accessible(c->position())) ++P_acc; else if (!restrictor(c)) ++P_restr; } // PROBE
 	std::sort							(candidates.begin(),candidates.end());
 	xr_vector<Fvector>					looked;
 	CTimer								search_timer;
@@ -1609,11 +1597,6 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 		try_cover						(candidate.second,candidate.first,try_to_lie ? smart_cover::lying_loophole(position,position_to_cover_from,enemy_positions,weapon,this) : smart_cover::blind_loophole(position,enemy_positions,this));
 	}
 
-	bool const hidden_cover = best_cover && !best_loophole.m_description && !best_loophole.m_exposed_count; // PROBE
-	Msg("PROBE_FIND %d rank %d covers %d : not from there %d, floor %d, near enemy %d, closed %d, taken %d | things %d candidates %d looked %d enemies %d (%.1f m) -> %s hidden %d value %.1f",ID(),Rank(),covers.size(),P_dir,P_y,P_near,P_acc,P_restr,object_covers.size(),candidates.size(),looked.size(),enemy_positions.size(),Position().distance_to(position_to_cover_from),best_cover ? "pose" : "none",hidden_cover != 0,best_value); // PROBE
-	if (sniper && best_cover) Msg("PROBE_SNIPER %d place %.1f m from the enemy, %.1f m higher, leaves %.2f, light %.2f, pose %d, exposed %d, bushes near %d",ID(),best_cover->position().distance_to(position_to_cover_from),best_cover->position().y - position_to_cover_from.y,smart_cover::leaves_factor(best_loophole,position_to_cover_from),smart_cover::luminocity(best_loophole.m_position,this),best_loophole.m_description != 0,best_loophole.m_exposed_count,open_candidates.size()); // PROBE
-	if (best_loophole.m_description && !best_loophole.m_description->has_wall()) Msg("PROBE_LIE %d chose a place to lie, %.1f m from the enemy, view %.2f, exposed %d, gunner %d",ID(),best_loophole.m_position.distance_to(position_to_cover_from),smart_cover::view_part(best_loophole,this),best_loophole.m_exposed_count,gunner); // PROBE
-	Msg("PROBE_PLACE %.2f ms : %d hurry %d smart %d pose %d exposed %d same %d distance %.1f",PROBE_timer.GetElapsed_sec()*1000.f,ID(),hurry,smart,best_loophole.m_description != 0,best_loophole.m_exposed_count,best_cover == m_best_cover,best_cover ? best_cover->position().distance_to(Position()) : -1.f); // PROBE
 
 	m_best_loophole						= best_loophole;
 	m_best_loophole_cover				= best_cover;
@@ -2074,7 +2057,6 @@ void CAI_Stalker::best_cover_can_try_advance		()
 		// if there is no better place, he stays
 		m_last_advance_time				= Device.dwTimeGlobal;
 		m_best_cover_actual				= false;
-		Msg								("PROBE_RANGE %d rank %d looks for a place nearer to the enemy, %.1f m, distracted %d",ID(),Rank(),memory().memory_position(enemy).distance_to(Position()),enemy_distracted()); // PROBE
 		return;
 	}
 
@@ -2158,7 +2140,6 @@ const CCoverPoint *CAI_Stalker::best_cover			(const Fvector &position_to_cover_f
 	m_best_cover_actual					= true;
 
 	const CCoverPoint					*best_cover = find_best_cover(position_to_cover_from);
-	if (memory().enemy().selected() && memory().enemy().selected()->human_being()) { SRange const range = this->range(); static LPCSTR const lines[] = {"back","middle","front"}; Msg("PROBE_RANGE %d rank %d %s (%s, %s line) enemy %.1f m off, wants %.1f / %.1f / %.1f : %s, %s %.1f m from him",ID(),Rank(),best_weapon() ? *best_weapon()->object().cNameSect() : "-",range_style().m_name,lines[range_style().m_line],position_to_cover_from.distance_to(Position()),range.m_min,range.m_best,range.m_max,comes_closer(position_to_cover_from) ? "comes closer" : (keeps_away(position_to_cover_from) ? "keeps away" : "fights here"),best_cover == m_best_cover ? "stays" : "goes to a place",best_cover ? best_cover->position().distance_to(position_to_cover_from) : -1.f); } // PROBE
 	if (best_cover != m_best_cover) {
 		on_best_cover_changed			(best_cover,m_best_cover);
 		m_best_cover					= best_cover;

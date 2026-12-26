@@ -257,7 +257,6 @@ bool CAI_Stalker::should_search_body	()
 
 	m_body_id			= nearest->ID();
 	m_next_search_time	= Device.dwTimeGlobal + max_search_time;
-	Msg					("PROBE_LOOT %d (%s) rank %d greed %.2f goes to the body %s, %.1f m off, %d things for him",ID(),*CharacterInfo().Community().id(),Rank(),m_fRankGreed,*nearest->cName(),min_distance,useful_loot(*nearest).size()); // PROBE
 	return				(true);
 }
 
@@ -278,7 +277,6 @@ void CAI_Stalker::on_search_completed	()
 
 	body->m_searched	= true;
 	for (CInventoryItem *item : useful_loot(*body)) {
-		Msg				("PROBE_LOOT %d takes %s from %s",ID(),*item->object().cName(),*body->cName()); // PROBE
 		transfer_item	(item,body,this);
 	}
 }
@@ -428,7 +426,6 @@ void CAI_Stalker::react_on_grenades		()
 		bool const				near_friend = !enemy && (missile->Position().distance_to(Position()) < FRIENDLY_GRENADE_ALARM_DIST);
 		if (enemy || (near_friend && !sound().play(StalkerSpace::eStalkerSoundFriendlyGrenadeAlarm)))
 			sound().play		(StalkerSpace::eStalkerSoundGrenadeAlarm);
-		if (enemy || near_friend) Msg("PROBE_CRY %d (%s) rank %d : %s grenade, %.1f m off",ID(),*CharacterInfo().Community().id(),Rank(),enemy ? "enemy" : "friendly",missile->Position().distance_to(Position())); // PROBE
 	}
 
 	reaction.clear				();

@@ -83,8 +83,6 @@ void CMonsterEnemyMemory::feel_enemy(const CEntityAlive *enemy, float max_distan
 {
 	if (!enemy || (enemy->Position().distance_to(monster->Position()) > max_distance) || !monster->memory().enemy().useful(enemy)) return;
 
-	if (m_objects.find(enemy) == m_objects.end())
-		Msg("PROBE_BEAST %s feels %s, %.1f m of %.1f", *monster->cName(), *enemy->cName(), enemy->Position().distance_to(monster->Position()), max_distance); // PROBE
 
 	add_enemy					(enemy);
 	monster_squad().get_squad	(monster)->set_home_in_danger();

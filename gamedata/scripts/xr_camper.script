@@ -84,7 +84,6 @@ function evaluator_close_combat:evaluate()
 			local helps = self.object:id() % 2 == 0 and distance < near_distance
 			self.close_combat = hit or helps or (distance < fight_distance and self.object:see(enemy))
 		end
-		if self.close_combat then log(string.format("PROBE_POST %d leaves his post %s, enemy %.0f m", self.object:id(), tostring(db.storage[self.object:id()].active_section), distance)) end -- PROBE
 	end
 
 	if self.close_combat == true then		

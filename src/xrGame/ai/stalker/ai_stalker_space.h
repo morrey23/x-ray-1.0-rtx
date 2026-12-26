@@ -10,8 +10,6 @@
 
 #define	MAX_HEAD_TURN_ANGLE				(1.f*PI_DIV_4)
 
-class CAI_Stalker; // PROBE
-void PROBE_last_stand(CAI_Stalker &stalker, LPCSTR what); // PROBE
 
 namespace StalkerSpace {
 	enum EWoundStage {

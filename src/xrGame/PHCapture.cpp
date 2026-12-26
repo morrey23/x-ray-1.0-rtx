@@ -332,7 +332,6 @@ void CPHCapture::HandUpdate(CObject* object)
 	if(Device.dwTimeGlobal<m_time_near+m_release_time)
 		return;
 
-	Fvector PROBE_v,PROBE_t; m_character->GetVelocity(PROBE_v); m_taget_element->get_LinearVel(PROBE_t); Msg("PROBE_ABDUCT the body is caught and let go : %.2f m from the hand, for %d ms, he runs %.1f m/s, the body %.1f m/s, force %.0f",taget_position.distance_to(capture_bone_position),Device.dwTimeGlobal-m_time_near,PROBE_v.magnitude(),PROBE_t.magnitude(),dSqrt(dDOT(m_joint_feedback.f2,m_joint_feedback.f2))); // PROBE
 	Release();
 }
 

@@ -37,7 +37,6 @@ void CStateChimeraAttackJumpAbstract::initialize()
 	m_time_next_jump			= 0;
 	set_phase					(ePhaseMove);
 
-	Msg("PROBE_BEAST %s goes to leap round %s, %.1f m", *object->cName(), *object->EnemyMan.get_enemy()->cName(), object->EnemyMan.get_enemy()->Position().distance_to(object->Position())); // PROBE
 }
 
 TEMPLATE_SPECIALIZATION
@@ -103,7 +102,6 @@ void CStateChimeraAttackJumpAbstract::set_phase(EPhase phase)
 TEMPLATE_SPECIALIZATION
 void CStateChimeraAttackJumpAbstract::start_jump(u32 delay)
 {
-	Msg("PROBE_BEAST %s leaps %s %s, %.1f m, leap %d", *object->cName(), m_phase == ePhaseAimEnemy ? "at" : "past", *object->EnemyMan.get_enemy()->cName(), object->EnemyMan.get_enemy()->Position().distance_to(object->Position()), m_jumps_count); // PROBE
 
 	++m_jumps_count;
 	m_time_last_jump			= time();

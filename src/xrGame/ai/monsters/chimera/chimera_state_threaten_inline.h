@@ -63,7 +63,6 @@ void CStateChimeraThreatenAbstract::initialize()
 {
 	inherited::initialize	();
 	object->SetUpperState	();
-	Msg("PROBE_BEAST %s threatens %s, %.1f m", *object->cName(), *object->EnemyMan.get_enemy()->cName(), object->EnemyMan.get_enemy()->Position().distance_to(object->Position())); // PROBE
 }
 
 TEMPLATE_SPECIALIZATION

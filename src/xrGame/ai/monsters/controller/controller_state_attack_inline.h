@@ -48,7 +48,6 @@ void CStateControllerAttackAbstract::execute()
 		if ((state_id == eStateAttack_HideInCover) && (current_substate != u32(-1)) && !select_cover())
 			return;
 
-		Msg("PROBE_BEAST %s in cover : %u after %u, sees %d, %.1f m to the enemy, cover in %.1f m", *object->cName(), state_id & 255, current_substate & 255, object->EnemyMan.see_enemy_now(), object->EnemyMan.get_enemy()->Position().distance_to(object->Position()), m_cover_position.distance_to(object->Position())); // PROBE
 		select_state		(state_id);
 	}
 

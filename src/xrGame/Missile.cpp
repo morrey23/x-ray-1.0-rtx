@@ -481,7 +481,6 @@ void CMissile::Throw()
 #endif // #ifndef MASTER_GOLD
 	VERIFY(smart_cast<CEntity*>(H_Parent()));
 	setup_throw_params();
-	if (!smart_cast<CActor*>(H_Parent())) { IKinematics* K = smart_cast<IKinematics*>(H_Parent()->Visual()); Fmatrix hand; hand.mul_43(H_Parent()->XFORM(), K->LL_GetTransform(K->LL_BoneID("bip01_r_hand"))); Fvector place; Fmatrix().invert(H_Parent()->XFORM()).transform_tiny(place, hand.c); Msg("PROBE_RELEASE %d at %d : the hand %.2f %.2f %.2f of him, the grenade starts %.2f m from it", H_Parent()->ID(), Device.dwTimeGlobal, VPUSH(place), hand.c.distance_to(m_throw_matrix.c)); } // PROBE
 
 	m_fake_missile->m_throw_direction = m_throw_direction;
 	m_fake_missile->m_throw_matrix = m_throw_matrix;

@@ -64,7 +64,6 @@ public:
 	IC		const Fvector	&collar			() const	{ return m_collar; }
 			Fvector		back_direction		() const;	// from the pelvis to the collar, along the floor
 			Fmatrix		grip				(StalkerSpace::EHand hand, const Fvector &shoulder) const;	// for a hand of the one who holds him, see CStalkerAnimationManager::reach
-			float		PROBE_depth			() const; // PROBE
 
 private:
 			float		floor				(const Fvector &position) const;

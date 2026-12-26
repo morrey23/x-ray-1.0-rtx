@@ -34,7 +34,6 @@
 #include "../../script_game_object.h"
 #include "../../detail_path_manager.h"
 #include "../../agent_manager.h"
-#include "../../probe_cost.h" // PROBE
 #include "../../agent_corpse_manager.h"
 #include "../../agent_plan_manager.h"
 #include "../../object_handler_planner.h"
@@ -536,7 +535,6 @@ void CAI_Stalker::reload(LPCSTR section)
 
 void CAI_Stalker::Die(CObject* who)
 {
-	if (fights_on()) PROBE_last_stand(*this, "is killed"); // PROBE
 //	movement().on_death();
 
 	notify_on_wounded_or_killed(who);
@@ -1044,7 +1042,6 @@ void CAI_Stalker::destroy_anim_mov_ctrl()
 
 void CAI_Stalker::UpdateCL()
 {
-	PROBE_cost::tell(); PROBE_COST("frame"); // PROBE
 	START_PROFILE("stalker")
 		START_PROFILE("stalker/client_update")
 		VERIFY2(PPhysicsShell() || getEnabled(), *cName());
@@ -1134,9 +1131,7 @@ void CAI_Stalker::UpdateCL()
 				action->settle();
 			update_seize();
 			push_things();
-			CTimer PROBE_timer; PROBE_timer.Start(); // PROBE
 			animation().update_weapon_shift();
-			{ static float PROBE_sum = 0.f, PROBE_max = 0.f; static u32 PROBE_count = 0, PROBE_time = Device.dwTimeGlobal; float const PROBE_one = 1000000.f*PROBE_timer.GetElapsed_sec(); PROBE_sum += PROBE_one; PROBE_max = _max(PROBE_max, PROBE_one); ++PROBE_count; if (Device.dwTimeGlobal > PROBE_time + 10000) { Msg("PROBE_HOLD the weapon and the clothes : %.1f us for a man, the longest %.0f us, %d times in 10 s", PROBE_sum/float(PROBE_count), PROBE_max, PROBE_count); PROBE_sum = PROBE_max = 0.f; PROBE_count = 0; PROBE_time = Device.dwTimeGlobal; } } // PROBE
 		}
 #ifdef DEBUG
 	debug_text();
@@ -1159,26 +1154,8 @@ CPHDestroyable*		CAI_Stalker::ph_destroyable()
 #include "../../enemy_manager.h"
 #include "../../ai_object_location_impl.h"
 
-// who goes with his back to an enemy within 50 metres that sees him, every time that is longer than half a second, and once a minute the sum // PROBE
-static void PROBE_back(CAI_Stalker &man, float dt) { // PROBE
-	struct record { u32 start; string512 text; }; static xr_map<u16,record> records; static float open_time = 0.f, fight_time = 0.f; static u32 sum_time = Device.dwTimeGlobal; // PROBE
-	record &r = records[man.ID()]; const CEntityAlive *enemy = 0; bool const alive = !!man.g_Alive(); // PROBE
-	for (u32 i = 0, n = Level().Objects.o_count(); (i < n) && !enemy && alive && (man.movement().speed() > .3f); ++i) { // PROBE
-		CObject *object = Level().Objects.o_get_by_iterator(i); if (object->Position().distance_to_sqr(man.Position()) > _sqr(50.f)) continue; const CEntityAlive *other = smart_cast<const CEntityAlive*>(object); // PROBE
-		if (!other || (other == &man) || !other->g_Alive() || !man.is_relation_enemy(other) || !other->visual_memory() || !other->visual_memory()->visible_now(&man)) continue; // PROBE
-		float yaw, pitch; Fvector().sub(other->Position(),man.Position()).getHP(yaw,pitch); if (angle_difference(-yaw,man.movement().m_body.current.yaw) > 2.f*PI/3.f) enemy = other; } // PROBE
-	if (alive && man.memory().enemy().selected()) fight_time += dt; if (enemy) open_time += dt; // PROBE
-	if (Device.dwTimeGlobal > sum_time + 60000) { if (fight_time > 0.f) Msg("PROBE_BACK sum : %.1f s with an open back in %.0f s of all men in a fight, %.2f s a minute for a man",open_time,fight_time,60.f*open_time/fight_time); open_time = fight_time = 0.f; sum_time = Device.dwTimeGlobal; } // PROBE
-	if (!enemy) { if (r.text[0]) Msg("%s for %.1f s alive %d",r.text,float(Device.dwTimeGlobal - r.start)/1000.f,alive); r.start = 0; r.text[0] = 0; return; } // PROBE
-	if (!r.start) r.start = Device.dwTimeGlobal; if (r.text[0] || (Device.dwTimeGlobal < r.start + 500)) return; // PROBE
-	LPCSTR action = "-"; if (man.brain().initialized()) { CScriptActionBase *current = &man.brain().current_action(); while (CScriptActionPlannerAction *planner = smart_cast<CScriptActionPlannerAction*>(current)) { if (!planner->initialized()) break; current = &planner->current_action(); } action = typeid(*current).name(); } // PROBE
-	const CWeapon *weapon = smart_cast<const CWeapon*>(man.best_weapon()); const xr_vector<const CEntityAlive*> &known = man.memory().enemy().objects(); // PROBE
-	sprintf_s(r.text,"PROBE_BACK %d rank %d %s enemy %d at %.1f m selected %d known %d seen %d ammo %d state %d mental %d run %d speed %.1f plan %d turn %d",man.ID(),man.Rank(),action,enemy->ID(),enemy->Position().distance_to(man.Position()),man.memory().enemy().selected() == enemy,std::find(known.begin(),known.end(),enemy) != known.end(),man.memory().visual().visible_now(enemy),weapon ? weapon->GetAmmoElapsed() : -1,weapon ? int(weapon->GetState()) : -1,int(man.movement().mental_state()),man.movement().movement_type() == eMovementTypeRun,man.movement().speed(),int(man.agent_manager().plan().current_plan()),man.agent_manager().plan().can_run(&man)); // PROBE
-} // PROBE
-
 void CAI_Stalker::shedule_Update(u32 DT)
 {
-	PROBE_COST("update"); // PROBE
 	START_PROFILE("stalker")
 		START_PROFILE("stalker/schedule_update")
 		VERIFY2(getEnabled() || PPhysicsShell(), *cName());
@@ -1255,7 +1232,6 @@ void CAI_Stalker::shedule_Update(u32 DT)
 				if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
 #endif
 					Think();
-			PROBE_back(*this,dt); // PROBE
 			m_dwLastUpdateTime = Device.dwTimeGlobal;
 			Device.Statistic->AI_Think.End();
 			VERIFY(_valid(Position()));
@@ -1330,7 +1306,6 @@ void CAI_Stalker::spawn_supplies()
 
 void CAI_Stalker::Think()
 {
-	PROBE_COST("think"); // PROBE
 	START_PROFILE("stalker/schedule_update/think")
 		u32							update_delta = Device.dwTimeGlobal - m_dwLastUpdateTime;
 
@@ -1541,7 +1516,6 @@ void CAI_Stalker::on_after_change_team()
 // only a squad has a plan : men of one faction who fight side by side in twos and threes become one squad, after the fight everybody goes back to his own
 void CAI_Stalker::join_comrades()
 {
-	PROBE_COST("join"); // PROBE
 	static const float		max_distance = 40.f;
 	static const u32		max_count = 7;
 
@@ -1601,7 +1575,6 @@ void CAI_Stalker::join_comrades()
 		m_own_squad = g_Squad();
 		m_own_group = g_Group();
 	}
-	Msg("PROBE_JOIN %d (%s) rank %d leaves %d.%d with %d men for %d.%d with %d", ID(), *CharacterInfo().Community().id(), Rank(), g_Squad(), g_Group(), own_count, squad, group, count); // PROBE
 	ChangeTeam				(g_Team(), squad, group);
 }
 
@@ -1624,7 +1597,6 @@ bool CAI_Stalker::hears(const CAI_Stalker &comrade) const
 // round and have to find him themselves
 void CAI_Stalker::tell_comrades()
 {
-	PROBE_COST("tell"); // PROBE
 	static const float		alarm_distance = 80.f;
 	static const u32		tell_time = 1000;
 
@@ -1663,7 +1635,6 @@ void CAI_Stalker::tell_comrades()
 			return;
 		}
 
-		if (!knows) Msg("PROBE_TELL %d (%s) tells %d of %d, %.1f m between them, had an enemy %d", ID(), *CharacterInfo().Community().id(), comrade.ID(), enemy->ID(), comrade.Position().distance_to(Position()), comrade.memory().enemy().selected() ? comrade.memory().enemy().selected()->ID() : -1); // PROBE
 		MemorySpace::CVisibleObject	told = *seen;
 		told.m_self_params.fill(&comrade);
 		told.m_squad_mask.assign(mask | (known ? known->m_squad_mask.get() : 0));

@@ -86,7 +86,6 @@ void CStalkerAnimationManager::update_barrel_lift	()
 	if (target == m_barrel_lift)
 		return;
 
-	if (fis_zero(m_barrel_lift)) Msg("PROBE_BARREL %s raises the barrel at a wall, in %s",*object().cName(),*weapon->cNameSect()); // PROBE
 	float const						step = s_speed*Device.fTimeDelta;
 	m_barrel_lift					+= clampr(target - m_barrel_lift,-step,step);
 

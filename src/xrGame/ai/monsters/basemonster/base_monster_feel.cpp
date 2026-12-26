@@ -274,7 +274,6 @@ void CBaseMonster::Hit_Weapon(CObject *object, const Fvector &speed)
 	else if (CAI_Stalker *stalker = smart_cast<CAI_Stalker*>(object))
 		stalker->DropItemSendMessage	(weapon);
 
-	Msg("PROBE_BEAST %s knocks %s out of the hands of %s", *cName(), *weapon->cName(), *object->cName()); // PROBE
 }
 
 bool CBaseMonster::critical_wound_external_conditions_suitable	()

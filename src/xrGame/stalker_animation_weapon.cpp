@@ -13,7 +13,6 @@
 #include "object_handler_space.h"
 #include "object_handler_planner.h"
 #include "weapon_room.h"
-#include "probe_cost.h" // PROBE
 #include "../Include/xrRender/Kinematics.h"
 
 using namespace StalkerSpace;
@@ -106,7 +105,6 @@ void CStalkerAnimationManager::follow				(EHand hand, Fvector const& shift)
 // shortest way, the barrel looks where it did, and the hands follow it. So does the one on the back
 void CStalkerAnimationManager::update_weapon_shift	()
 {
-	PROBE_COST("weapon shift"); // PROBE
 	static float const				s_max_distance = 25.f;		// from the camera, farther nobody sees it
 	static u32 const				s_unseen_frames = 3;
 	static float const				s_leave_speed = .35f, s_return_speed = .12f, s_softness = 8.f;	// metres in a second, and the part of the rest of the way : it does not stop at once

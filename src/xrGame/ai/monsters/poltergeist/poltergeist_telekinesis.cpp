@@ -269,7 +269,6 @@ struct STeleHitCallback : public SCollisionHitCallback
 		if (flies && (cs <= .5f*min_cs))	return;
 
 		if (flies) {
-			Msg("PROBE_BEAST %s is hit by %s of a poltergeist, contact %.1f m/s, %.2f instead of %.2f", *obj->cName(), *m_object->cName(), cs, m_damage, hl); // PROBE
 			hl				= m_damage;
 		}
 

@@ -377,7 +377,6 @@ void CStateBurerAttackTeleAbstract::HandleGrenades()
 		if (tele_obj) {
 			tele_obj->set_sound				(object->sound_tele_hold, object->sound_tele_throw);
 			object->StartTeleObjectParticle	(grenade);
-			Msg("PROBE_BEAST %s catches %s, %.1f m", *object->cName(), *grenade->cName(), grenade->Position().distance_to(object->Position())); // PROBE
 		}
 	}
 

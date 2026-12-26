@@ -17,7 +17,6 @@
 #include "../../customzone.h"
 #include "../../../Include/xrRender/KinematicsAnimated.h"
 #include "../../agent_manager.h"
-#include "../../probe_cost.h" // PROBE
 #include "../../stalker_animation_manager.h"
 #include "../../stalker_planner.h"
 #include "../../ef_pattern.h"
@@ -483,11 +482,6 @@ void CAI_Stalker::OnItemTake(CInventoryItem *inventory_item)
 	CObjectHandler::OnItemTake(inventory_item);
 	m_item_actuality = false;
 	m_sell_info_actuality = false;
-	if (CWeapon *PROBE_weapon = smart_cast<CWeapon*>(inventory_item)) { // PROBE
-		float const PROBE_aimed = m_fRankDisperison*m_disp_stand_stand, PROBE_own = rad2deg(PROBE_weapon->GetBaseDispersion(1.f)); // PROBE
-		float const PROBE_recoil = _max(10.f - 2.f*9.f*60.f/pSettings->r_float(PROBE_weapon->cNameSect(), "rpm"), 1.f); // PROBE
-		Msg("PROBE_MASTERY %d rank %d %s: difficulty %.2f, clumsiness %.2f, spread of the 1st round %.2f, of the 10th %.2f degrees, %.2f of them its own, delay %.2f", ID(), Rank(), *PROBE_weapon->cNameSect(), PROBE_weapon->GetDifficulty(), clumsiness(*PROBE_weapon), PROBE_own + PROBE_aimed*weapon_dispersion_factor(*PROBE_weapon, 1.f), PROBE_own + PROBE_aimed*weapon_dispersion_factor(*PROBE_weapon, PROBE_recoil), PROBE_own, weapon_delay(*PROBE_weapon)); // PROBE
-	} // PROBE
 }
 
 void CAI_Stalker::OnItemDrop(CInventoryItem *inventory_item)
@@ -1499,7 +1493,6 @@ void CAI_Stalker::notice_torch()
 	if (Device.dwTimeGlobal < m_torch_light_time + iFloor(rank_delay()*reaction_time))
 		return;
 
-	Msg("PROBE_TORCH %d rank %d notices the torch %.1f m behind him, after %d ms, has an enemy %d", ID(), Rank(), distance, Device.dwTimeGlobal - m_torch_light_time, memory().enemy().selected() != 0); // PROBE
 	m_torch_light_time		= 0;
 	memory().make_object_visible_somewhen(g_actor);
 }
@@ -1535,7 +1528,6 @@ void CAI_Stalker::update_ambush()
 	if (!lies_in_wait()) {
 		// nobody has come, the next time he waits somewhere else
 		if (m_ambush_end_time) {
-			Msg("PROBE_AMBUSH %d rank %d has waited in vain", ID(), Rank()); // PROBE
 			m_ambush_end_time	= 0;
 			m_ambush_time	= Device.dwTimeGlobal + pause_time;
 			best_cover_invalidate();
@@ -1564,7 +1556,6 @@ void CAI_Stalker::update_ambush()
 
 		m_ambush_end_time	= Device.dwTimeGlobal + min_time + iFloor(skill*::Random.randF(.6f, 1.f)*float(max_time - min_time));
 		m_ambush_distance	= (near_distance + (1.f - skill)*(novice_distance - near_distance))*::Random.randF(.8f, 1.3f);
-		Msg("PROBE_AMBUSH %d rank %d lies in wait for %.1f s at most, lets him come to %.1f m, enemy %.1f m off, pose %d, %d of them fight", ID(), Rank(), float(m_ambush_end_time - Device.dwTimeGlobal)/1000.f, m_ambush_distance, distance, combat_action(StalkerDecisionSpace::eWorldOperatorInSmartCover) != 0, members.size()); // PROBE
 		return;
 	}
 
@@ -1575,7 +1566,6 @@ void CAI_Stalker::update_ambush()
 	if (!springs && enemy && !hit_lately() && !enemies_see_me())
 		return;
 
-	Msg("PROBE_AMBUSH %d rank %d %s, enemy %.1f m off, sees %d hears %d back %d", ID(), Rank(), springs ? "springs" : "is found", distance, sees, hears, shows_back); // PROBE
 	m_ambush_end_time		= 0;
 	m_ambush_time			= Device.dwTimeGlobal + pause_time;
 	if (springs)
@@ -1657,7 +1647,6 @@ void CAI_Stalker::update_discovery()
 	if ((m_discovery < 1.f) && !near_actor && !fired_at)
 		return;
 
-	if (undiscovered()) Msg("PROBE_DISCOVERED %d %.1f m off, sure %.2f, near %d fired at %d", ID(), Position().distance_to(g_actor->Position()), m_discovery, near_actor, fired_at); // PROBE
 	m_discovery_time		= Device.dwTimeGlobal;
 }
 
@@ -2388,12 +2377,9 @@ bool CAI_Stalker::find_launch_target(const CWeapon &launcher, const CEntityAlive
 		if ((Position().distance_to(result) < launch_min_distance(launcher)) || can_kill_member_by_grenade(result, radius, time))
 			continue;
 
-		if (&offset != offsets) Msg("PROBE_LAUNCHER %d takes a point %.1f m from the enemy %d, a friend is near him", ID(), result.distance_to(position), enemy.ID()); // PROBE
 		return				(true);
 	}
 
-	float PROBE_distance = flt_max; u16 PROBE_id = u16(-1); has_friend(*this, [&](const CEntityAlive &entity) { float const distance = entity.Position().distance_to(position); if ((distance < PROBE_distance) && !is_relation_enemy(&entity)) { PROBE_distance = distance; PROBE_id = entity.ID(); } return false; }); // PROBE
-	Msg("PROBE_LAUNCHER %d holds: friend %d at %.1f m from the enemy %d, radius %.1f", ID(), PROBE_id, PROBE_distance, enemy.ID(), radius); // PROBE
 	return					(false);
 }
 
@@ -2417,30 +2403,26 @@ bool CAI_Stalker::find_launch_place(const CWeapon &launcher, const CEntityAlive 
 
 	float const				radius = launch_radius(launcher);
 	Fvector const			enemy_chest = Fvector().set(enemy_position.x, enemy_position.y + chest_height, enemy_position.z);
-	u32 PROBE_no_arc = 0, PROBE_barrel = 0, PROBE_friend = 0, PROBE_far = 0, PROBE_wall = 0; // PROBE
 	auto					reaches_enemy = [&](const Fvector &burst, const Fvector &direction) {
-		if (burst.distance_to(enemy_chest) > edge_factor*radius) { ++PROBE_far; // PROBE
-			return			(false); } // PROBE
+		if (burst.distance_to(enemy_chest) > edge_factor*radius)
+			return			(false);
 
 		// on this side of what it has hit
 		Fvector const		source = Fvector().mad(burst, direction, -.2f);
 		if (smart_cover::shoot_factor(Fvector().set(source.x, source.y + .2f, source.z), enemy_chest, this) >= min_shoot_factor)
 			return			(true);
 
-		++PROBE_wall; // PROBE
 		return				(false);
 	};
 	auto					suitable = [&](const Fvector &place, const Fvector &aim, bool crouch, bool steep, Fvector &burst) {
 		Fvector const		chest = launch_chest(place, crouch);
 		Fvector				direction;
-		if (!calc_launch_direction(launcher, chest, aim, steep, direction)) { ++PROBE_no_arc; // PROBE
-			return			(false); } // PROBE
-		if (!launch_way_free(chest, direction, this)) { ++PROBE_barrel; // PROBE
-			return			(false); } // PROBE
+		if (!calc_launch_direction(launcher, chest, aim, steep, direction) || !launch_way_free(chest, direction, this))
+			return			(false);
 
 		float const			time = launch_flight_time(launcher, chest, direction, aim);
-		if (friend_on_way(*this, launcher, chest, direction, aim, thinks_of_covers() ? time : 0.f)) { ++PROBE_friend; // PROBE
-			return			(false); } // PROBE
+		if (friend_on_way(*this, launcher, chest, direction, aim, thinks_of_covers() ? time : 0.f))
+			return			(false);
 
 		float const			distance = chest.distance_to(aim);
 		if (!style.m_arc) {
@@ -2503,7 +2485,6 @@ bool CAI_Stalker::find_launch_place(const CWeapon &launcher, const CEntityAlive 
 		}
 	}
 
-	Msg						("PROBE_LAUNCHER %d has no way for %s to %d, %.1f m : no arc %d, something before the barrel %d, a friend on the way %d, bursts too far %d, behind a wall %d", ID(), *launcher.cNameSect(), enemy.ID(), Position().distance_to(target), PROBE_no_arc, PROBE_barrel, PROBE_friend, PROBE_far, PROBE_wall); // PROBE
 	return					(false);
 }
 
@@ -2513,7 +2494,6 @@ void CAI_Stalker::on_weapon_shot_start(CWeapon *weapon)
 	weapon_shot_effector().SetRndSeed(m_weapon_shot_random_seed);
 	weapon_shot_effector().Shot(weapon);
 	++m_shot_count;
-	if ((weapon->ef_weapon_type() == shotgun_type) && memory().enemy().selected()) Msg("PROBE_SHOTGUN %d rank %d fires %s at %.1f m, one shot kills at %.1f m, he waits till %.1f m, action %d, left %d", ID(), Rank(), *weapon->cNameSect(), Position().distance_to(memory().enemy().selected()->Position()), weapon->GetReach(), shot_distance(), int(combat_action_id()), weapon->GetAmmoElapsed()); // PROBE
 
 	static float const		max_recoil = 10.f;
 	m_recoil				= _min(recoil() + 1.f, max_recoil);
@@ -2593,14 +2573,11 @@ void CAI_Stalker::wounded(bool value)
 	if (value)
 		notify_on_wounded_or_killed();
 
-	if (fights_on() && !value) PROBE_last_stand(*this, "gets up"); // PROBE
 	m_wounded = value;
 	// nothing is wrong with his hands when it is his leg
 	static float const			leg_last_stand = .75f;
 	m_fights_on = value && can_fight_on() && (::Random.randF() < (leg_wounded() ? _max(rank_last_stand(), leg_last_stand) : rank_last_stand()));
 	m_feigns = m_fights_on && pSettings->section_exist("communities_feigning") && (::Random.randF() < READ_IF_EXISTS(pSettings, r_float, "communities_feigning", *CharacterInfo().Community().id(), 0.f));
-	if (m_feigns) Msg("PROBE_FEIGN %d (%s, rank %d) lies as if he could do nothing", ID(), *CharacterInfo().Community().id(), Rank()); // PROBE
-	if (value) PROBE_last_stand(*this, m_fights_on ? "falls and fights on" : "falls and lies"); // PROBE
 
 	if (!m_wounded && g_Alive())
 	//	character_physics_support()->CreateCharacterSafe();
@@ -2847,7 +2824,6 @@ bool CAI_Stalker::can_kill_member_by_throw(const CGrenade &grenade, const Fvecto
 // the target is set and the grenade is in its slot then
 bool CAI_Stalker::should_throw_grenade()
 {
-	PROBE_COST("grenade"); // PROBE
 	static const u32		throw_search_interval = 500;
 
 	// do not throw grenades too often
@@ -2912,12 +2888,9 @@ bool CAI_Stalker::should_throw_grenade()
 		throw_target		(position, enemy_vertex_id, const_cast<CEntityAlive*>(enemy));
 		found				= throw_enabled();
 	}
-	bool const				PROBE_straight = found; // PROBE
 	if (!found && !find_throw_target(*grenade, position, enemy_vertex_id, const_cast<CEntityAlive*>(enemy))) {
-		static u32 PROBE_refused = 0; if (!(++PROBE_refused % 20)) Msg("PROBE_THROWN refused %d times, the last by %d, enemy %.1f m, comrades there %d", PROBE_refused, ID(), Position().distance_to(position), can_kill_member_by_throw(*grenade, position)); // PROBE
 		return				(false);
 	}
-	Msg("PROBE_THROWN %d rank %d throws %s, enemy %.1f m, falls %.1f m from him, speed %.1f", ID(), Rank(), PROBE_straight ? "at him" : "to the corner", Position().distance_to(position), m_throw_target_position.distance_to(position), m_throw_velocity.magnitude()); // PROBE
 
 	// do throw grenade
 	take_grenade			(*grenade);

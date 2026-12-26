@@ -138,7 +138,6 @@ void stalker_movement_manager_obstacles::build_level_path					()
 
 		// he goes the way that he had or the last one, and thinks of it again later
 		if (++build_count > max_build_count) {
-			Msg						("PROBE_WAY %d gives up, %d ways round things that move",object().ID(),max_build_count); // PROBE
 			m_last_fail_time		= Device.dwTimeGlobal;
 			m_failed_to_build_path	= true;
 			restore_current_state	();

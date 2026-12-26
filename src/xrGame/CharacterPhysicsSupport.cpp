@@ -471,7 +471,6 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 		m		= MotionID();
 	if (holder && (holder->wounded() || in_jump || K->LL_GetTransform( K->LL_GetBoneRoot() ).c.y < min_motion_height/* || holder->movement().current_params().cover())*/ ))
 		m		= MotionID();
-	Msg("PROBE_DEATH %s kill: wounded %d motion %d hit type %d by %s behind %d", *m_EntityAlife.cName(), holder && holder->wounded(), m.valid(), H.type(), H.who ? *H.who->cName() : "-", H.direction().dotproduct( prev_pose.k ) > .5f); // PROBE
 
 	if( m.valid( ) )//&& cmp( prev_pose, mXFORM ) 
 	{
@@ -628,7 +627,6 @@ void CCharacterPhysicsSupport::in_UpdateCL( )
 		UpdateDeathAnims();
 
 		m_character_shell_control.UpdateFrictionAndJointResistanse( m_pPhysicsShell );
-		if( !m_EntityAlife.g_Alive( ) ) { struct fly { float top; u32 at; Fvector from; bool told, motion; }; static xr_map<u16,fly> PROBE_flies; u32 const ago = Device.dwTimeGlobal - m_EntityAlife.GetLevelDeathTime( ); if( ago < 3000 ) { fly& f = PROBE_flies[m_EntityAlife.ID( )]; if( !f.from.square_magnitude( ) ) { f.from = mXFORM.c; f.motion = is_imotion( m_interactive_motion ); } Fvector v = {0,0,0}; if( !is_imotion( m_interactive_motion ) ) m_pPhysicsShell->get_LinearVel( v ); if( v.magnitude( ) > f.top ) { f.top = v.magnitude( ); f.at = ago; } if( ago > 2500 && !f.told ) { f.told = true; Msg( "PROBE_FLY %s : top speed %.1f m/s at %d ms after the death, %.1f m from there, by a motion %d", *m_EntityAlife.cName( ), f.top, f.at, mXFORM.c.distance_to( f.from ), f.motion ); } } } // PROBE
 
 	} 
 	//else if ( !m_EntityAlife.g_Alive( ) && !m_EntityAlife.use_simplified_visual( ) )
