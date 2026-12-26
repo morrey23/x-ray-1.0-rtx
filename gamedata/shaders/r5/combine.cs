@@ -50,9 +50,9 @@ float3 get_smoked(float3 color, int2 pixel, float2 size)
 float get_passing(float3 p, uint kind, float hemi)
 {
 	const float2 at		= p.xz - clouds_way;
-	const float thin	= smoothstep(0.25, 0.7, get_hills(at / 65) * 0.65 + get_hills(at.yx / 24 + 9) * 0.35);
+	const float thin	= smoothstep(0.25, 0.7, get_hills(at / 38) * 0.65 + get_hills(at.yx / 15 + 9) * 0.35);
 	const float gust	= get_hills(at / 30) * 0.65 + get_hills(at / 11 + float2(31, 0)) * 0.35;
-	const float light	= lerp(1, lerp(0.62, 1.3, thin), dull) * (kind == LEAVES ? 1 + wind.z * 1.8 * (gust * gust - 0.2) : 1);
+	const float light	= lerp(1, lerp(0.5, 1.4, thin), dull) * (kind == LEAVES ? 1 + wind.z * 2.8 * (gust * gust - 0.2) : 1);
 	return lerp(1, light, saturate(hemi * 2.5));
 }
 
