@@ -1770,7 +1770,6 @@ void CPHSimpleCharacter::SCollisionDamageInfo::Reinit()
 	//m_damege_contact;
 
 	m_obj_id =u16(-1);
-	m_hit_callback=NULL;
 	m_contact_velocity=0;
 	is_initiated = false;
 	//float					m_dmc_signum;
@@ -1797,9 +1796,12 @@ CElevatorState*	CPHSimpleCharacter::ElevatorState()
 	return &m_elevator_state;
 }
 
+// it may have been taken from the object since the contact
 SCollisionHitCallback*	CPHSimpleCharacter::HitCallback					()const	
 {
-	return m_collision_damage_info.m_hit_callback;
+	if( m_collision_damage_info.m_obj_id == u16(-1) ) return NULL;
+	CPhysicsShellHolder* object=static_cast<CPhysicsShellHolder*>(Level().Objects.net_Find(m_collision_damage_info.m_obj_id));
+	return object&&!object->getDestroy() ? object->get_collision_hit_callback() : NULL;
 }
 const	float	resolve_depth=0.05f;
 static	float	restrictor_depth=0.f;
