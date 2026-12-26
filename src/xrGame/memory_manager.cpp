@@ -198,6 +198,15 @@ void CMemoryManager::update_known_places	()
 	}
 }
 
+u32 CMemoryManager::own_seen_time		(const CObject *object) const
+{
+	for (const CKnownPlace &place : m_known_places)
+		if (place.m_id == object->ID())
+			return					(place.m_seen_time);
+
+	return							(0);
+}
+
 const CMemoryManager::CKnownPlace *CMemoryManager::known_place	(const CVisibleObject &seen) const
 {
 	if (!m_stalker || seen.visible(m_stalker->agent_manager().member().mask(m_stalker)))

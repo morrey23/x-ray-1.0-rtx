@@ -1273,6 +1273,10 @@ bool CAI_Stalker::fire_make_sense()
 
 	// the one who covers his comrades or goes back keeps the head of the enemy down, whatever he hides behind
 	const CAgentPlanManager	&plan = agent_manager().plan();
+	// a novice goes on firing at where he has lost him, the experienced keeps his rounds, and who has not seen him himself has nothing to fire at
+	if (!plan.covers(this) && !plan.withdraws(this) && (Device.dwTimeGlobal > memory().own_seen_time(enemy) + iFloor(_sqr(rank_delay())*float(FIRE_MAKE_SENSE_INTERVAL))))
+		return				(false);
+
 	if (!plan.covers(this) && !plan.withdraws(this) && (Device.dwTimeGlobal > last_time_seen + WALL_FIRE_INTERVAL)) {
 		// an experienced one knows what can be shot through
 		float const			factor = smart_cover::shoot_factor(eye_matrix.c, memory().memory(enemy).m_object_params.m_position, this);
