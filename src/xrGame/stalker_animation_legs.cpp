@@ -157,6 +157,19 @@ float CStalkerAnimationManager::legs_mixed_part			()
 	return						(blend ? blend->blendAmount/blend->blendPower : 1.f);
 }
 
+// how well he steps where he goes, from 0 to 1 : till the body has turned he would glide
+float CStalkerAnimationManager::legs_turned_part			()
+{
+	static const float			free_angle = PI_DIV_8, max_angle = PI_DIV_2;
+
+	float						yaw,pitch;
+	if (!object().sight().GetDirectionAngles(yaw,pitch))
+		return					(1.f);
+
+	float const					difference = direction_difference(object().movement().body_orientation().current.yaw + yaw,m_previous_speed_direction);
+	return						(clampr((max_angle - difference)/(max_angle - free_angle),0.f,1.f));
+}
+
 // The feet have to step where the body moves : the legs take a new direction at once and the body turns after them while they are mixed.
 // That is no good for more than a quarter of a turn, so between two opposite directions he goes sideways for a moment
 EMovementDirection CStalkerAnimationManager::legs_direction	(float yaw, bool started)
@@ -203,6 +216,9 @@ MotionID CStalkerAnimationManager::legs_move_animation		()
 	if (eMentalStateDanger != movement.mental_state()) {
 		// there are only motions that go forward, whatever he looks at
 		movement.m_body.target.yaw	= yaw;
+		m_current_direction		= eMovementDirectionForward;
+		m_previous_speed_direction	= eMovementDirectionForward;
+		m_start_body_offset		= 0.f;
 		m_target_speed			= movement.speed(eMovementDirectionForward);
 		m_last_non_zero_speed	= m_target_speed;
 

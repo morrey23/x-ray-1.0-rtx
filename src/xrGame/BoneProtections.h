@@ -19,6 +19,7 @@ struct SBoneProtections{
 	void				add(const shared_str& outfit_section, IKinematics* kinematics);
 	float				getBoneProtection(s16 bone_id);
 	float				getBoneArmor(s16 bone_id);
+	static float		getHitFraction(float armor_piercing, float armor);
 	BOOL				getBonePassBullet(s16 bone_id);
 };
 

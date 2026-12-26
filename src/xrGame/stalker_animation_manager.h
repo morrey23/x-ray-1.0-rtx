@@ -146,6 +146,7 @@ private:
 			void					legs_assign_direction	(float switch_factor, const EMovementDirection &direction);
 			void					legs_process_direction	(float yaw);
 			float					legs_mixed_part			();
+			float					legs_turned_part		();
 			EMovementDirection		legs_direction			(float yaw, bool started);
 			MotionID				legs_move_animation		();
 			MotionID				legs_no_move_animation	();
@@ -199,6 +200,7 @@ public:
 	virtual void					update					();
 			void					play_fx					(float power_factor, int fx_index);
 			void 					play_delayed_callbacks	();
+			void					end_interrupted			();
 
 public:
 			void					add_script_animation	(LPCSTR animation, bool hand_usage = false, bool use_movement_controller = false);

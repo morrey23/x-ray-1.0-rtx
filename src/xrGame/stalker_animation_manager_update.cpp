@@ -17,6 +17,10 @@
 #include "weapon.h"
 #include "missile.h"
 #include "stalker_animation_manager_impl.h"
+#include "stalker_planner.h" // PROBE
+#include "../xrEngine/SkeletonMotions.h" // PROBE
+
+static LPCSTR PROBE_name(IKinematicsAnimated& animated, MotionID motion) { if (!motion.valid()) return "-"; accel_map* names = const_cast<shared_motions&>(animated.LL_MotionsSlot(motion.slot)).cycle(); for (auto const& i : *names) if (i.second == motion.idx) return *i.first; names = const_cast<shared_motions&>(animated.LL_MotionsSlot(motion.slot)).fx(); for (auto const& i : *names) if (i.second == motion.idx) return *i.first; return "?"; }
 
 void CStalkerAnimationManager::play_delayed_callbacks	()
 {
@@ -56,6 +60,24 @@ IC	void CStalkerAnimationManager::update_tracks			()
 		return;
 
 	m_skeleton_animated->UpdateTracks	();
+}
+
+// nobody tells the end of a motion that another one has been played over, he would stand in its last pose for ever
+void CStalkerAnimationManager::end_interrupted				()
+{
+	CBlend					blend;
+	blend.CallbackParam		= &object();
+	for (auto const& play : { std::make_pair(&m_script,&script_play_callback), std::make_pair(&m_global,&global_play_callback), std::make_pair(&m_head,&head_play_callback), std::make_pair(&m_torso,&torso_play_callback), std::make_pair(&m_legs,&legs_play_callback) }) {
+		if (!play.first->interrupted())
+			continue;
+
+		{ CBlend* PROBE_b = play.first->blend(); Msg("PROBE_INTERRUPTED %d %s of part %d : state %d, time %.2f of %.2f, stops %d", object().ID(), PROBE_name(*m_skeleton_animated, play.first->animation()), int(play.first - &m_script), PROBE_b->blend_state(), PROBE_b->timeCurrent, PROBE_b->timeTotal, PROBE_b->stop_at_end); }
+		// a motion that goes round has no end
+		if (m_skeleton_animated->LL_GetMotionDef(play.first->animation())->StopAtEnd())
+			play.second		(&blend);
+		else
+			play.first->make_inactual	();
+	}
 }
 
 #ifdef USE_HEAD_BONE_PART_FAKE
@@ -244,9 +266,12 @@ void CStalkerAnimationManager::play_legs					()
 	float					step = 1.f;
 	if (body_state() == eBodyStateStandDamaged)
 		step				= object().movement().mental_state() == eMentalStateFree ? damaged_free_step : damaged_step;
-	legs().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(legs().animation())->Speed()*object().movement().speed_factor()/step;
+	// while he turns he steps on the spot rather than glides aside
+	static const float		min_turn_speed = .15f, min_turn_step = .5f;
+	float const				turned_part = legs_turned_part();
+	legs().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(legs().animation())->Speed()*object().movement().speed_factor()/step*_max(turned_part,min_turn_step);
 
-	object().movement().setup_speed_from_animation	(speed);
+	object().movement().setup_speed_from_animation	(speed*_max(turned_part,min_turn_speed));
 }
 
 void CStalkerAnimationManager::update_impl					()
@@ -255,6 +280,7 @@ void CStalkerAnimationManager::update_impl					()
 		return;
 
 	update_tracks			();
+	end_interrupted			();
 	play_delayed_callbacks	();
 
 	if (play_script())
@@ -271,11 +297,32 @@ void CStalkerAnimationManager::update_impl					()
 	torso().synchronize		(m_skeleton_animated,m_legs);
 }
 
+// PROBE : who does not move at all for longer than two seconds
+static void PROBE_frozen(CAI_Stalker& object, CStalkerAnimationManager& manager, IKinematicsAnimated& animated)
+{
+	struct record { Fvector l, r, h; u32 since; bool told; };
+	static xr_map<u16,record> records;
+	if (!object.g_Alive()) return;
+	IKinematics& bones = *object.Visual()->dcast_PKinematics();
+	record now; now.l = bones.LL_GetTransform(bones.LL_BoneID("bip01_l_foot")).c; now.r = bones.LL_GetTransform(bones.LL_BoneID("bip01_r_foot")).c; now.h = bones.LL_GetTransform(bones.LL_BoneID("bip01_r_hand")).c;
+	record& last = records[object.ID()];
+	if (now.l.distance_to(last.l) + now.r.distance_to(last.r) + now.h.distance_to(last.h) > .002f) { now.since = Device.dwTimeGlobal; now.told = false; last = now; return; }
+	if (last.told || (Device.dwTimeGlobal < last.since + 2000)) return;
+	last.told = true;
+	auto name = [&](CStalkerAnimationPair const& pair) { return PROBE_name(animated, pair.animation()); };
+	auto time = [&](CStalkerAnimationPair const& pair) { return pair.blend() ? pair.blend()->timeCurrent : -1.f; };
+	auto speed = [&](CStalkerAnimationPair const& pair) { return pair.blend() ? pair.blend()->speed : -1.f; };
+	Msg("PROBE_FROZEN %d at %.1f %.1f %.1f, seen %d ago : script %s global %s %.2f x%.2f legs %s %.2f x%.2f torso %s %.2f x%.2f, speed %.2f, controller %d, act %d", object.ID(), VPUSH(object.Position()), Device.dwFrame - object.Visual()->getVisData().hom_frame,
+		name(manager.script()), name(manager.global()), time(manager.global()), speed(manager.global()), name(manager.legs()), time(manager.legs()), speed(manager.legs()), name(manager.torso()), time(manager.torso()), speed(manager.torso()),
+		object.movement().speed(), object.animation_movement_controlled(), object.brain().initialized() ? int(object.brain().current_action_id()) : -1);
+}
+
 void CStalkerAnimationManager::update						()
 {
 	START_PROFILE("stalker/client_update/animations")
 	try {
 		update_impl			();
+		PROBE_frozen(object(), *this, *m_skeleton_animated); // PROBE
 	}
 	catch(...) {
 		Msg					("! error in stalker with visual %s",*object().cNameVisual());

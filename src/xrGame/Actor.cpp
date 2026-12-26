@@ -90,7 +90,7 @@ static Fbox		bbCrouchBox;
 static Fvector	vFootCenter;
 static Fvector	vFootExt;
 
-Flags32			psActorFlags={0};
+Flags32			psActorFlags={AF_FIRE_MERCY | AF_SMOOTH_ARMOR};
 int				psActorSleepTime = 1;
 
 
@@ -195,6 +195,8 @@ CActor::CActor() : CEntityAlive()
 	m_memory				= g_dedicated_server ? 0 : xr_new<CActorMemory>(this);
 	m_bOutBorder			= false;
 	hit_probability			= 1.f;
+	m_fire_start_time		= 0;
+	m_fire_last_time		= 0;
 	m_feel_touch_characters = 0;
 	//-----------------------------------------------------------------------------------
 	m_dwILastUpdateTime		= 0;
@@ -1847,6 +1849,23 @@ void CActor::OnDifficultyChanged	()
 	// hit probability
 	strconcat						(sizeof(tmp),tmp,"hit_probability_",diff_name);
 	hit_probability					= pSettings->r_float(*cNameSect(),tmp);
+}
+
+// a bullet of a man flies at him : what is left of its chance to hit, for he has to understand from where they fire
+float CActor::TakeFire				()
+{
+	static u32 const				s_time = READ_IF_EXISTS(pSettings,r_u32,*cNameSect(),"fire_mercy_time",1500);
+	static u32 const				s_pause = READ_IF_EXISTS(pSettings,r_u32,*cNameSect(),"fire_mercy_pause",8000);
+	static float const				s_probability = READ_IF_EXISTS(pSettings,r_float,*cNameSect(),"fire_mercy_probability",.3f);
+
+	if (!m_fire_last_time || (Device.dwTimeGlobal > m_fire_last_time + s_pause))
+		m_fire_start_time			= Device.dwTimeGlobal;
+	m_fire_last_time				= Device.dwTimeGlobal;
+
+	if (!psActorFlags.test(AF_FIRE_MERCY) || !s_time)
+		return						(1.f);
+
+	return							(s_probability + (1.f - s_probability)*_min(float(Device.dwTimeGlobal - m_fire_start_time)/float(s_time),1.f));
 }
 
 CVisualMemoryManager	*CActor::visual_memory	() const

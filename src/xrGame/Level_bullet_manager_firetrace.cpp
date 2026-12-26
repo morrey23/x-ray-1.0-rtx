@@ -72,7 +72,7 @@ BOOL CBulletManager::test_callback(const collide::ray_defs& rd, CObject* object,
 							float					game_difficulty_hit_probability = actor->HitProbability();
 							CAI_Stalker				*stalker = smart_cast<CAI_Stalker*>(initiator);
 							if (stalker)
-								hpf = stalker->SpecificCharacter().hit_probability_factor();
+								hpf = stalker->SpecificCharacter().hit_probability_factor()*actor->TakeFire();
 
 							float					dist_factor = 1.f;
 							CObject					*weapon_object = Level().Objects.net_Find(bullet->weapon_id);
