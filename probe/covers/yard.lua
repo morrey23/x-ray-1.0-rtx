@@ -34,11 +34,11 @@ function yard.go()
 end
 function yard.storm()
 	yard.soldiers = {}
-	spawn(yard.soldiers, "military", 31, "esc_soldier_respawn_1", yard.from.p, yard.from.lv, { "wpn_ak74", "wpn_abakan", "wpn_spas12", "wpn_pkm", "wpn_ak74", "wpn_abakan" }, { 900, 700, 600, 500, 400, 800 }, { "medkit", "bandage", "grenade_f1", "wpn_pm", "ammo_9x18_fmj" })
+	spawn(yard.soldiers, "military", 21, "esc_soldier_respawn_1", yard.from.p, yard.from.lv, { "wpn_ak74", "wpn_abakan", "wpn_spas12", "wpn_pkm", "wpn_ak74", "wpn_abakan" }, { 900, 700, 600, 500, 400, 800 }, { "medkit", "bandage", "grenade_f1", "wpn_pm", "ammo_9x18_fmj" })
 end
 function yard.guard()
 	yard.bandits = {}
-	spawn(yard.bandits, "bandit", 32, "esc_stalker_respawn_1", yard.center, yard.lv, { "wpn_ak74", "wpn_bm16", "wpn_ak74u", "wpn_ak74", "wpn_toz34" }, { 700, 300, 500, 200, 400 }, { "medkit", "bandage", "grenade_rgd5", "wpn_pm", "ammo_9x18_fmj" })
+	spawn(yard.bandits, "bandit", 22, "esc_stalker_respawn_1", yard.center, yard.lv, { "wpn_ak74", "wpn_bm16", "wpn_ak74u", "wpn_ak74", "wpn_toz34" }, { 700, 300, 500, 200, 400 }, { "medkit", "bandage", "grenade_rgd5", "wpn_pm", "ammo_9x18_fmj" })
 end
 -- they learn of each other, a side that is beaten comes anew
 function yard.look()
