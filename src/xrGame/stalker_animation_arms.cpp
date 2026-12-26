@@ -8,6 +8,7 @@
 #include "stdafx.h"
 #include "stalker_animation_manager.h"
 #include "ai/stalker/ai_stalker.h"
+#include "IKLimbsController.h"
 #include "../Include/xrRender/Kinematics.h"
 
 using namespace StalkerSpace;
@@ -112,11 +113,21 @@ bool CStalkerAnimationManager::arm::wanted			() const
 	return							((Device.dwFrame <= m_frame + 1) && !fis_zero(m_weight));
 }
 
+// before the body is shifted after its feet
 Fmatrix CStalkerAnimationManager::arm::place		() const
 {
-	Fmatrix							world;
+	CIKLimbsController				*legs = m_manager->object().character_ik_controller();
+	Fmatrix							world, result;
 	world.invert					(m_manager->object().XFORM());
-	return							(Fmatrix().mul_43(world,m_place));
+	result.mul_43					(world,m_place);
+	result.c.y						-= legs ? legs->shift() : 0.f;
+	return							(result);
+}
+
+// the aimers lay out bones of their own, see CKinematics::Bone_GetAnimPos
+bool CStalkerAnimationManager::arm::has				(CBoneInstance const* bone, u32 index) const
+{
+	return							(&smart_cast<IKinematics*>(m_manager->m_visual)->LL_GetBoneInstance(m_bones[index]) == bone);
 }
 
 void CStalkerAnimationManager::callback_upper_arm	(CBoneInstance* bone)
@@ -160,9 +171,11 @@ void CStalkerAnimationManager::callback_forearm		(CBoneInstance* bone)
 {
 	arm								&arm = *static_cast<CStalkerAnimationManager::arm*>(bone->callback_param());
 	Fmatrix							&transform = bone->mTransform;
-	Fmatrix							parent;
-	parent.invert					(smart_cast<IKinematics*>(arm.m_manager->m_visual)->LL_GetTransform(arm.m_bones[0]));
-	parent.transform_tiny			(arm.m_offsets[0],transform.c);
+	if (arm.has(bone,1)) {
+		Fmatrix						parent;
+		parent.invert				(smart_cast<IKinematics*>(arm.m_manager->m_visual)->LL_GetTransform(arm.m_bones[0]));
+		parent.transform_tiny		(arm.m_offsets[0],transform.c);
+	}
 	if (!arm.wanted())
 		return;
 
@@ -184,10 +197,12 @@ void CStalkerAnimationManager::callback_hand		(CBoneInstance* bone)
 {
 	arm								&arm = *static_cast<CStalkerAnimationManager::arm*>(bone->callback_param());
 	Fmatrix							&transform = bone->mTransform;
-	Fmatrix							parent;
-	parent.invert					(smart_cast<IKinematics*>(arm.m_manager->m_visual)->LL_GetTransform(arm.m_bones[1]));
-	arm.m_hand.mul_43				(parent,transform);
-	arm.m_offsets[1]				= arm.m_hand.c;
+	if (arm.has(bone,2)) {
+		Fmatrix						parent;
+		parent.invert				(smart_cast<IKinematics*>(arm.m_manager->m_visual)->LL_GetTransform(arm.m_bones[1]));
+		arm.m_hand.mul_43			(parent,transform);
+		arm.m_offsets[1]			= arm.m_hand.c;
+	}
 	if (arm.wanted())
 		turn						(transform,arm.place(),arm.m_weight);
 }

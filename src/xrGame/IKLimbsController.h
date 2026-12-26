@@ -22,6 +22,7 @@ public:
 public:
 			void	PlayLegs					( CBlend *b );
 			void	Update						( );
+			float	shift						( )	const	{ return _object_shift.shift(); }	// of the whole body after his feet, all the bones have it
 private:
 			void	Calculate					( );
 			void	LimbCalculate				(  SCalculateData &cd );

@@ -137,6 +137,7 @@ private:
 
 		bool						wanted					() const;
 		Fmatrix						place					() const;	// in the frame of the object
+		bool						has						(CBoneInstance const* bone, u32 index) const;	// it is what will be drawn
 	};
 
 	arm								m_arms[StalkerSpace::eHandCount];
