@@ -70,6 +70,8 @@
 
 #include "../../trajectories.h"
 #include "../../stalker_combat_actions.h"
+#include "../../motion_room.h"
+#include "../../sight_manager.h"
 #include "../../../xrEngine/Environment.h"
 #include "../../../xrEngine/Wind.h"
 #include "../../gamepersistent.h"
@@ -1573,6 +1575,28 @@ MotionID CAI_Stalker::melee_animation(EMeleeAnimation animation, u32 slot) const
 	string64				name;
 	sprintf_s(name, names[animation], slot);
 	return					(smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(name));
+}
+
+MotionID CAI_Stalker::find_motion(const xr_vector<MotionID> &motions, float max_turn, const CObject *ignore_object)
+{
+	motion_room::request	wish;
+	wish.m_object			= this;
+	wish.m_ignore_object	= ignore_object;
+	wish.m_position			= Position();
+	wish.m_direction		= Fvector().setHP(-movement().m_body.current.yaw, 0.f);
+	wish.m_max_turn			= max_turn;
+	wish.m_min_time			= 0.f;
+	std::copy_if			(motions.begin(), motions.end(), std::back_inserter(wish.m_motions), [](MotionID motion) { return motion.valid(); });
+	if (wish.m_motions.empty())
+		return				(MotionID());
+
+	motion_room::place		place;
+	motion_room::find_place	(wish, place);
+	if (!place.m_direction.similar(wish.m_direction)) {
+		sight().setup		(CSightAction(SightManager::eSightTypeDirection, place.m_direction, true));
+		sight().turning_in_place(true);
+	}
+	return					(place.m_motion);
 }
 
 bool CAI_Stalker::can_start_melee()
