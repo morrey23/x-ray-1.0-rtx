@@ -1,10 +1,10 @@
--- tremble.lua : after fight.lua and arena.lua. tremble.go() : three masters with pistols fall wounded some metres from the actor and fight on from the ground, every frame of
+-- tremble.lua : after fight.lua and arena.lua. tremble.go() : six masters with pistols fall wounded some metres from the actor and fight on from the ground, every frame of
 -- their bones is written for half a minute. tremble.js reads it
 tremble = { ids = {} }
 function tremble.go()
 	fight.stop()
-	for i = 1, 3 do
-		local p, lv = arena.place(148 + i * 3, 104)
+	for i = 1, 6 do
+		local p, lv = arena.place(145 + i * 2.5, 104 + (i % 2) * 2)
 		if p then fight.start(p.x, p.y, p.z, lv, 1, "wpn_pm", "esc_stalker_respawn_1", 950) table.insert(tremble.ids, fight.ids[#fight.ids]) end
 	end
 	db.actor:set_actor_position(vector():set(153, -20.9, 101))
@@ -15,7 +15,17 @@ function tremble.go()
 		if n then n:set_character_community("bandit", 5, 5) n:set_relation(game_object.enemy, db.actor) n:enable_memory_object(db.actor, true) end
 	end
 	wait(2500)
-	for _, id in ipairs(tremble.ids) do local n = level.object_by_id(id) if n and n:alive() then n.health = 0.05 - n.health end end
+	-- without a medicine nobody gets up again
+	for _, id in ipairs(tremble.ids) do
+		local n = level.object_by_id(id)
+		if n and n:alive() then
+			for _, s in ipairs({ "medkit", "medkit_army", "medkit_scientic", "bandage" }) do
+				local o = n:object(s)
+				if o then alife():release(alife():object(o:id()), true) end
+			end
+			n.health = 0.05 - n.health
+		end
+	end
 	tremble.till = time_global() + 32000
 	log("TREMBLE down " .. #tremble.ids)
 	level.add_call(function()
