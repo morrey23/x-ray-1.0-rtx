@@ -99,8 +99,6 @@ public:
 	struct callback_params {
 		Fmatrix const*				m_rotation;
 		CAI_Stalker const*			m_object;
-		CBlend const* const*		m_blend;
-		bool						m_forward;
 
 							callback_params	()
 		{
@@ -111,8 +109,6 @@ public:
 		{
 			m_rotation				= 0;
 			m_object				= 0;
-			m_blend					= 0;
-			m_forward				= false;
 		}
 	}; // struct callback_params
 
@@ -160,7 +156,6 @@ private:
 			MotionID				assign_sign_animation	();
 			MotionID				assign_legs_animation	();
 	const CStalkerAnimationScript	&assign_script_animation();
-			void					clear_unsafe_callbacks	();
 
 public:
 			bool					can_sprint				();
@@ -241,9 +236,6 @@ public:
 public:
 			void					remove_bone_callbacks		();
 			void					assign_bone_callbacks		();
-			void					assign_bone_blend_callbacks	(bool const& forward_direction);
-			bool					forward_blend_callbacks		() const;
-			bool					backward_blend_callbacks	() const;
 };
 
 #include "stalker_animation_manager_inline.h"

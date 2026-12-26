@@ -63,22 +63,3 @@ IC	Fmatrix	const& CSightManager::current_head_rotation		() const
 {
 	return				(m_current.m_head.m_rotation);
 }
-
-IC	void CSightManager::bone_aiming					()
-{
-	m_animation_id		= "";
-	m_aiming_type		= aiming_none;
-}
-
-IC	void CSightManager::bone_aiming					(
-		shared_str const& animation_id,
-		animation_frame_type const animation_frame,
-		aiming_type const aiming_type
-	)
-{
-	VERIFY				(aiming_none != aiming_type);
-
-	m_animation_id		= animation_id;
-	m_animation_frame	= animation_frame;
-	m_aiming_type		= aiming_type;
-}
