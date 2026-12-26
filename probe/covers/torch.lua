@@ -26,10 +26,7 @@ function torch.go()
 	wait(3500)
 	for _, id in ipairs(torch.ids) do local n = level.object_by_id(id) if n then n:script(false, "torch") end end
 	if not db.actor:object("device_torch") then alife():create("device_torch", db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id(), db.actor:id()) wait(500) end
-	local o = db.actor:object("device_torch")
-	local t = o and o:get_torch()
-	if t then t:enable(true) end
-	log(string.format("TORCH is on %s at %d", tostring(t and t:on()), time_global()))
+	log(string.format("TORCH press the key now, %d, the actor has a torch %s", time_global(), tostring(db.actor:object("device_torch") ~= nil)))
 	local seen, till = {}, time_global() + 12000
 	while time_global() < till do
 		for _, id in ipairs(torch.ids) do
