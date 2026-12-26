@@ -65,7 +65,7 @@ float get_balls(float3 p)
 // little aside, a shift in parts of a cell, everywhere another one, and never gets behind a wall by that.
 float2 get_thickness(float3 p, float3 shift)
 {
-	static const float SOFT	= 10;		// a third of a metre
+	static const float SOFT	= 4;		// nearly a metre, a shorter one is seen as a cut
 	const float3 at		= (p - cells_corner) / cell_size;
 	const int3 place	= int3(floor(at));
 	const float3 inside	= at - place;

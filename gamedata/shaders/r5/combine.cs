@@ -20,8 +20,8 @@ float get_ahead(int2 pixel)		// along the view
 	return ahead > 0 ? ahead : 1000;
 }
 
-// Lays the smoke over the picture. Its pixels are larger: of the nine around those count that look as far, or it would hang round every edge. Fewer of them
-// would leave the net of get_noise in it.
+// Lays the smoke over the picture. Its pixels are larger: of the twenty-five around those count that look as far, or it would hang round every edge. Fewer
+// of them would leave the net of get_noise in it.
 float3 get_smoked(float3 color, int2 pixel, float2 size)
 {
 	if (!(layer & SMOKE))
@@ -31,13 +31,13 @@ float3 get_smoked(float3 color, int2 pixel, float2 size)
 	const float ahead	= get_ahead(pixel);
 	float4 sum		= 0;
 	float weight	= 0;
-	for (int y = -1; y <= 1; ++y)
-		for (int x = -1; x <= 1; ++x)
+	for (int y = -2; y <= 2; ++y)
+		for (int x = -2; x <= 2; ++x)
 		{
 			const int2 other	= clamp(middle + int2(x, y), 0, int2(size) / int(VIEW) - 1);
 			const float2 away	= other - at;
 			const float unlike	= get_air_difference(ahead, get_ahead(get_view_pixel(other, size)));
-			const float share	= exp(-dot(away, away)) / (0.01 + unlike * unlike);
+			const float share	= exp(-dot(away, away) * 0.4) / (0.01 + unlike * unlike);
 			sum		+= smoke_view[other] * share;
 			weight	+= share;
 		}

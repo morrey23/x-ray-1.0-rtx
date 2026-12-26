@@ -88,11 +88,11 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (enter_cells(eye, way, part))
 	{
 		const float start	= frac(get_noise(id.xy) + moment * 0.61803399);
-		const uint steps	= layer;
+		const uint steps	= layer * 3 / 2;
 		float before	= 0;
 		for (uint i = 0; i < steps && seen.a > 0.01; ++i)
 		{
-			const float next	= pow((i + 1.0) / steps, 2);
+			const float next	= pow((i + 1.0) / steps, 1.5);		// the last of them must not leap over a billow, or the net of get_noise is seen in it
 			const float t		= part.x + (part.y - part.x) * lerp(before, next, start);
 			float bright;
 			const float2 thickness	= get_smoke(eye + way * t, bright) * smoothstep(0.1, NEAR, t);
