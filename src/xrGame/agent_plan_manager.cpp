@@ -1042,11 +1042,10 @@ void CAgentPlanManager::choose_withdrawal	(const MEMBER_STORAGE &fighters)
 		all_mask						|= mask;
 		// one of every pair goes, the other fires for him
 		squad_mask_type const			partners = partner_mask(&stalker);
-		u32								index = i, count = n;
-		if (partners) {
-			index = u32(std::count_if(members.begin(),members.begin() + i,[&](const MEMBER &member) { return !!(partners & object().member().mask(&member.second->object())); }));
-			count						= 1 + u32(std::count_if(members.begin(),members.end(),[&](const MEMBER &member) { return !!(partners & object().member().mask(&member.second->object())); }));
-		}
+		auto							partner = [&](const MEMBER &member) { return !!(partners & object().member().mask(&member.second->object())); };
+		u32 const						partner_count = std::count_if(members.begin(),members.end(),partner);
+		u32 const						index = partner_count ? std::count_if(members.begin(),members.begin() + i,partner) : i;
+		u32 const						count = partner_count ? partner_count + 1 : n;
 		if (index >= (weak_mask ? count + 1 : count)/2)
 			first_mask					|= mask;
 		// till all the others have passed him
@@ -1377,8 +1376,9 @@ bool CAgentPlanManager::covered			(const CAI_Stalker *stalker) const
 
 bool CAgentPlanManager::covers			(const CAI_Stalker *stalker) const
 {
+	// in a raid nobody fires before the time
 	xr_vector<CAI_Stalker*> const		partners = this->partners(stalker);
-	if (!needs_cover(*stalker) && !stalker->hardly_stands() && std::any_of(partners.begin(),partners.end(),[this](const CAI_Stalker *partner) { return needs_cover(*partner); }))
+	if ((m_plan != ePlanRaid) && !needs_cover(*stalker) && !stalker->hardly_stands() && std::any_of(partners.begin(),partners.end(),[this](const CAI_Stalker *partner) { return needs_cover(*partner); }))
 		return							(true);
 
 	const MEMBER_STORAGE				&members = object().member().combat_members();
@@ -1409,13 +1409,15 @@ float CAgentPlanManager::weight			(const CCoverPoint *cover, const CAI_Stalker *
 		return							((&order->object() != stalker) && !order->detour() && !can_run(&order->object()) && (helper() != &order->object()));
 	};
 	// he passes his partner, wherever the other pairs are
-	squad_mask_type const				partners = partner_mask(stalker);
-	bool const							in_pair = partners && std::any_of(members.begin(),members.end(),[&](const CMemberOrder *order) { return stays(order) && (partners & object().member().mask(&order->object())); });
+	squad_mask_type						partners = 0;
+	for (const CAI_Stalker *partner : this->partners(stalker))
+		if (stays(&object().member().member(partner)))
+			partners					|= object().member().mask(partner);
 
 	Fvector const						position = enemy_position();
 	float								nearest = flt_max, farthest = 0.f;
 	for (const CMemberOrder *order : members) {
-		if (!stays(order) || (in_pair && !(partners & object().member().mask(&order->object()))))
+		if (!stays(order) || (partners && !(partners & object().member().mask(&order->object()))))
 			continue;
 
 		float const						distance = order->object().Position().distance_to(position);
