@@ -26,6 +26,7 @@ static const float			most_smoke			= .9f;		// thickness of a metre: a hand is see
 static const float			least_smoke			= .002f;	// and below this one there is nothing to be seen
 static const float			shot_smoke			= .05f;		// thickness of a cell from one shot: a magazine leaves a haze, only a machine gun that does not stop fills a room
 static const float			ball_fade			= 3.f;		// seconds
+static const float			blast_life			= 2.6f;
 
 struct CEffect_Wind::SKind
 {
@@ -536,6 +537,14 @@ void CEffect_Wind::AddSmoke(const Fvector& place, float shots, float time)
 		in->gain			+= shots * shot_smoke;
 }
 
+void CEffect_Wind::AddBlast(const Fvector& place, float radius)
+{
+	if (blasts.size() >= SmokeBox::BLASTS)
+		blasts.erase		(blasts.begin());
+	const Blast				blast	= { place, radius, 0.f };
+	blasts.push_back		(blast);
+}
+
 // To the cells that lie farther from there, as far as they are known already.
 void CEffect_Wind::BlowSmoke(const Fvector& place, float radius)
 {
@@ -727,7 +736,15 @@ void CEffect_Wind::UpdateSmoke()
 	if (Device.dwPrecacheFrame || ps_smoke_amount <= 0.f) {		// a level begins, or there shall be none
 		smoke.clear			();
 		sources.clear		();
+		blasts.clear		();
 		return;
+	}
+	for (u32 i = 0; i < blasts.size(); ) {
+		blasts[i].age		+= Device.fTimeDelta;
+		if (blasts[i].age < blast_life)
+			++i;
+		else
+			blasts.erase	(blasts.begin() + i);
 	}
 	m_smoke_in				-= Device.fTimeDelta;
 	const bool				is_step	= m_smoke_in <= 0.f;
@@ -754,6 +771,14 @@ void CEffect_Wind::UpdateSmoke()
 	SpreadSmoke				();
 	if (!IsSmokeVolume())
 		ShowSmoke			();
+}
+
+bool CEffect_Wind::HasBlast(const Fvector& place) const
+{
+	for (u32 i = 0; i < blasts.size(); ++i)
+		if (blasts[i].P.distance_to(place) < 3.f * blasts[i].radius)
+			return			true;
+	return					false;
 }
 
 bool CEffect_Wind::IsSmokeVolume() const
@@ -842,6 +867,20 @@ void CEffect_Wind::FillSmoke(SmokeBox& box, const Fvector& eye)
 		box.ball_thickness[box.ball_count++].set(GetThickness(sources[i]), 0.f, 0.f, 0.f);
 		box.low.min			(Fvector().set(middle.x - ball.w, middle.y - ball.w, middle.z - ball.w));
 		box.high.max		(Fvector().set(middle.x + ball.w, middle.y + ball.w, middle.z + ball.w));
+	}
+
+	for (u32 i = 0; i < blasts.size(); ++i) {
+		const Blast&		blast	= blasts[i];
+		if (blast.P.distance_to(eye) > 120.f)
+			continue;
+		// it is there at once, then it only swells and lifts itself, the slower the colder it is
+		const float			radius	= blast.radius * (.2f + .8f * (1.f - expf(-blast.age * 11.f))) * (1.f + .2f * blast.age);
+		const Fvector		middle	= { blast.P.x, blast.P.y + blast.radius * (.3f + .9f * (1.f - expf(-blast.age * .8f))), blast.P.z };
+		const float			all		= radius * 1.35f;		// its edge is torn
+		box.blasts[box.blast_count].set	(middle.x, middle.y, middle.z, radius);
+		box.blast_ages[box.blast_count++].set	(blast.age / blast_life, blast.age, blast.P.x * 1.7f + blast.P.z * 2.3f, 0.f);
+		box.low.min			(Fvector().set(middle.x - all, middle.y - all, middle.z - all));
+		box.high.max		(Fvector().set(middle.x + all, middle.y + all, middle.z + all));
 	}
 
 	// who runs leaves a trace in it, and in the dust that a beam of light shows : there needs to be no smoke for that

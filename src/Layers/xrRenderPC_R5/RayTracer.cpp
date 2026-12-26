@@ -1238,6 +1238,12 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
     const float grey = (light.x + light.y + light.z) / 3.f;
     glow.color.set(_max(0.f, grey + (light.x - grey) * 2.2f), _max(0.f, grey + (light.y - grey) * 2.2f),
         _max(0.f, grey + (light.z - grey) * 2.2f));
+    // no fire is red by itself, however red its picture is
+    if (strstr(glow.name.c_str(), "expl") || strstr(glow.name.c_str(), "fire") || strstr(glow.name.c_str(), "flame"))
+    {
+        glow.color.y = _max(glow.color.y, 0.45f * glow.color.x);
+        glow.color.z = _max(glow.color.z, 0.12f * glow.color.x);
+    }
     glow.color.mul(_min(1.5f, 0.9f * _sqrt(bright)) / _max(glow.color.x, _max(glow.color.y, glow.color.z)));
     glow.core = clampr(1.2f + 1.2f * _sqrt(bright), 1.f, 6.f);
     glow.radius = clampr(0.3f * _sqrt(area), 0.05f, 0.6f);

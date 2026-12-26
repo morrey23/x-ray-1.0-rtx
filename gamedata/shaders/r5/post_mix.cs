@@ -103,10 +103,15 @@ float3 get_mblur(float2 place, float3 sharp)
 }
 
 // What is brighter than white comes slowly up to it: a wall right before the torch, the sun, a flame keep their drawing.
+// Each colour by itself would come to its end alone: of a flame yellow would be left and then white. So a half of it keeps its colour and pales slowly.
 float3 compress(float3 c)
 {
 	static const float KNEE	= 0.75;
-	return select(c < KNEE, c, 1 - (1 - KNEE) * exp(-(c - KNEE) / (1 - KNEE)));
+	const float most	= max(max(c.r, c.g), max(c.b, 0.0001));
+	const float3 each	= select(c < KNEE, c, 1 - (1 - KNEE) * exp(-(c - KNEE) / (1 - KNEE)));
+	const float whole	= most < KNEE ? most : 1 - (1 - KNEE) * exp(-(most - KNEE) / (1 - KNEE));
+	const float3 same	= lerp(c * whole / most, whole, saturate(log2(max(most, 1)) * 0.22));
+	return lerp(each, same, 0.6);
 }
 
 // As on film: what is darker than the middle gets darker still, what is brighter brighter, and the colours stay what they are.

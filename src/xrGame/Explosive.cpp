@@ -379,6 +379,7 @@ void CExplosive::Explode()
 		wind.AddSmoke(pos, 300.f, m_fExplodeDurationMax);
 	else {
 		wind.BlowSmoke(pos, m_fBlastRadius);
+		wind.AddBlast(pos, m_fBlastRadius * .36f);
 		// a metre above the ground the smoke has room to go
 		wind.AddSmoke(Fvector().mad(pos, dir, 1.f), m_fBlastRadius * 11.f);
 	}

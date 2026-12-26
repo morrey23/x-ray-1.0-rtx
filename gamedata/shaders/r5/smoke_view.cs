@@ -71,6 +71,59 @@ float2 get_smoke(float3 p, out float bright)
 	return smoothstep(edge - SOFT, edge + SOFT, get_billows(moved, bright)) * billow * float2(1, pale);
 }
 
+// What burns goes from white over yellow and orange to a dark ember. It is never pure red. As all light here before it is pressed: squares.
+float3 get_fire(float heat)
+{
+	const float3 glows	= lerp(lerp(float3(1, 0.09, 0.008), float3(1, 0.27, 0.035), saturate(heat * 2.6 - 0.5)), float3(1, 0.74, 0.36), saturate(heat * 1.9 - 0.85));
+	return glows * heat * heat * heat * 11;
+}
+
+// A ball of fire on the way of the eye: hot inside and in its folds, with soot around that hides the heat, more and more of it. In begins where it is.
+float4 get_blast(uint number, float3 way, float far, float start, float3 light, out float begins)
+{
+	static const uint STEPS	= 24;
+	const float4 ball	= blasts[number];
+	const float age		= blast_ages[number].x;
+	const float seconds	= blast_ages[number].y;
+	const float3 own	= float3(blast_ages[number].z, 3.1, 7.7);
+	begins	= 1e9;
+	const float3 to		= ball.xyz - eye;
+	const float along	= dot(to, way);
+	const float inside	= pow(ball.w * 1.35, 2) - dot(to, to) + along * along;
+	if (inside <= 0)
+		return float4(0, 0, 0, 1);
+	const float first	= max(along - sqrt(inside), 0);
+	const float last	= min(along + sqrt(inside), far);
+	if (last <= first)
+		return float4(0, 0, 0, 1);
+	begins	= first;
+	const float step	= (last - first) / STEPS;
+	const float cold	= saturate(1.2 - age * 1.7);
+	const float thick	= 6 / ball.w * smoothstep(1, 0.5, age);
+	float4 seen	= float4(0, 0, 0, 1);
+	for (uint i = 0; i < STEPS && seen.a > 0.01; ++i)
+	{
+		const float3 from	= (eye + way * (first + step * (i + start)) - ball.xyz) / ball.w;
+		float3 slope, other;
+		const float3 at		= mul(TURN, from * 1.7 + own - float3(0, seconds * 0.55, 0));
+		const float large	= get_hills(at, slope);
+		const float3 rolled	= mul(TURN, at + slope * 0.35);
+		const float middle	= get_hills(rolled * 2.2 - float3(0, 0, seconds * 0.9), other);
+		const float small	= get_hills(mul(TURN, rolled + other * 0.1) * 5.3, other);
+		const float folds	= large * 0.5 + middle * 0.32 + small * 0.18;
+		const float edge	= length(from * float3(1, 0.9, 1)) + (0.5 - folds) * 1.5;
+		const float much	= smoothstep(1, 0.78, edge);
+		if (much <= 0)
+			continue;
+		const float heat	= saturate((1.35 - 0.75 * edge + (folds - 0.5) * 1.6) * cold);
+		const float stays	= exp(-much * thick * step);
+		const float bright	= max(1.1 - slope.z * 0.5 - (folds - 0.5), 0.3);
+		seen.rgb	+= seen.a * (1 - stays) * (get_fire(heat) + light * bright * DARK * 0.5);
+		seen.a		*= stays;
+	}
+	return seen;
+}
+
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID)
@@ -90,10 +143,26 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float start	= frac(get_noise(id.xy) + moment * 0.61803399);
 		const uint steps	= layer * 3 / 2;
 		float before	= 0;
+		float4 fires[4];
+		float begins[4];
+		for (uint k = 0; k < 4; ++k)
+		{
+			fires[k]	= float4(0, 0, 0, 1);
+			begins[k]	= 1e9;
+			if (k < blast_count)
+				fires[k]	= get_blast(k, way, part.y, start, get_bright(get_smoke(smoke_light, linear_wrap, (pixel + 0.5) / size, max(dot(blasts[k].xyz - eye, way), 0.5) * ahead).rgb), begins[k]);
+		}
 		for (uint i = 0; i < steps && seen.a > 0.01; ++i)
 		{
 			const float next	= pow((i + 1.0) / steps, 1.5);		// the last of them must not leap over a billow, or the net of get_noise is seen in it
 			const float t		= part.x + (part.y - part.x) * lerp(before, next, start);
+			for (uint n = 0; n < blast_count; ++n)
+				if (t >= begins[n] || i + 1 == steps)
+				{
+					seen.rgb	+= seen.a * fires[n].rgb;
+					seen.a		*= fires[n].a;
+					fires[n]	= float4(0, 0, 0, 1);
+				}
 			float bright;
 			const float2 thickness	= get_smoke(eye + way * t, bright) * smoothstep(0.1, NEAR, t);
 			if (thickness.x > 0)

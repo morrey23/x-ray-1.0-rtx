@@ -11,11 +11,14 @@ cbuffer smoke_cells : register(b2)
 	float3	cells_high;
 	uint	stir_count;
 	float	thickest;			// of a metre, at 1023
-	float3	cells_unused;
+	uint	blast_count;
+	float2	cells_unused;
 	float4	balls[8];			// in w how large
 	float4	ball_thickness[8];
 	float4	stirs[6];			// who runs: in w how wide he is
 	float4	stir_ways[6];		// how far he comes in a second
+	float4	blasts[4];			// balls of fire: in w how large
+	float4	blast_ages[4];		// from 0 to 1, in seconds, and something that is its own
 	uint4	cells[1152];		// 10 bits of thickness, 4 of how pale it is, 3 for each side
 };
 
