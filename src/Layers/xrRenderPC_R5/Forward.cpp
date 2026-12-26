@@ -467,9 +467,13 @@ bool CForward::AddParticles(PS::CParticleEffect& effect, float distance)
     if (!batch.count)
         return true;
 
-    // smoke_view.cs draws the ball of fire
+    // smoke_view.cs draws the ball of fire. The glow of it is ten metres wide: its middle tells where it is, a corner is far away
     const CEffect_Wind& wind = *g_pGamePersistent->Environment().eff_Wind;
-    if (wind.IsSmokeVolume() && IsBlast(effect.Name().c_str()) && wind.HasBlast(m_corners[batch.first].p))
+    Fvector middle = m_corners[batch.first].p;
+    for (u32 i = 1; i < 4; ++i)
+        middle.add(m_corners[batch.first + i].p);
+    middle.mul(.25f);
+    if (wind.IsSmokeVolume() && IsBlast(effect.Name().c_str()) && wind.HasBlast(middle))
     {
         m_corners.resize(batch.first);
         return true;
