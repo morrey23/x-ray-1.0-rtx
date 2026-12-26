@@ -113,7 +113,8 @@ _value_type CStalkerPropertyEvaluatorEnemies::evaluate	()
 	if (Device.dwTimeGlobal < m_object->memory().enemy().last_enemy_time() + m_time_to_wait)
 		return			(true);
 
-	return				(false);
+	// the scripts call him back to his work when there are no enemies
+	return				(m_time_to_wait && m_object->should_search_body());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -610,6 +611,20 @@ CStalkerPropertyEvaluatorShouldHelpWounded::CStalkerPropertyEvaluatorShouldHelpW
 _value_type CStalkerPropertyEvaluatorShouldHelpWounded::evaluate	()
 {
 	return						(object().agent_manager().plan().helper() == &object());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldSearchBody
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldSearchBody::CStalkerPropertyEvaluatorShouldSearchBody	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldSearchBody::evaluate	()
+{
+	return						(object().should_search_body());
 }
 
 //////////////////////////////////////////////////////////////////////////

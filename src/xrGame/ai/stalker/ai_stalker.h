@@ -158,6 +158,7 @@ private:
 	float							m_fRankGrenadeMistakes[StalkerSpace::eGrenadeMistakeNone];	// the probability of every mistake then
 	float							m_fRankRoll;		// how often he throws himself behind a cover with a roll, 0 - he can not do it
 	float							m_fRankHealing;		// the probability that he can heal himself
+	float							m_fRankGreed;		// how far he goes to search a body and how much he takes, 0 - he does not
 
 	// what his own shots have done to his aim
 private:
@@ -232,6 +233,11 @@ public:
 private:
 	CKick							m_kick;
 	u32								m_next_kick_time;			// when he looks for a thing to kick again
+
+	// bodies of enemies
+	u16								m_body_id;					// he goes to it and looks through its things
+	u32								m_next_search_time;			// when he gives it up or looks for another one
+	bool							m_searched;					// he is dead, and somebody has done it
 
 	smart_cover::hurdle				m_ledge;					// beasts do not reach him there
 	bool							m_ledge_found;
@@ -522,6 +528,10 @@ public:
 	MotionID					kick_animation(u32 slot) const;
 	void						on_kick_completed(bool kicked);
 
+	bool						should_search_body();
+	CAI_Stalker					*body_to_search() const;
+	void						on_search_completed();
+
 	bool						find_ledge();
 	bool						safe_on_ledge() const;		// of all whom he fights only the one that leaps gets him there
 	IC		const smart_cover::hurdle	&ledge() const;
@@ -549,6 +559,8 @@ public:
 	CGrenade					*smoke_grenade() const;
 	void						take_grenade(CGrenade &grenade);
 	CInventoryItem				*medkit() const;
+	bool						can_search_body(const CAI_Stalker &body) const;
+	xr_vector<CInventoryItem*>	useful_loot(const CAI_Stalker &body) const;
 
 	static const StalkerSpace::SLaunchStyle	&launch_style(const CWeapon &launcher);
 	static float				launch_min_distance(const CWeapon &launcher);	// nearer he kills himself, or the grenade is not armed yet

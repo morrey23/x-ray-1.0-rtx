@@ -88,6 +88,7 @@ namespace StalkerDecisionSpace {
 		eWorldPropertyShouldGrope,
 		eWorldPropertyShouldHelpWounded,
 		eWorldPropertyShouldHeal,
+		eWorldPropertyShouldSearchBody,
 
 		eWorldPropertyLowCover,
 
@@ -183,6 +184,7 @@ namespace StalkerDecisionSpace {
 		eWorldOperatorBlinded,
 		eWorldOperatorHelpWounded,
 		eWorldOperatorHeal,
+		eWorldOperatorSearchBody,
 		eWorldOperatorRunToCover,
 		eWorldOperatorWaitInCover,
 		eWorldOperatorReachEnemyLocation,
