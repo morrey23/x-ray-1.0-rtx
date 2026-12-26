@@ -800,6 +800,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 		m_fRankPanic = m_fRankFright = m_fRankGrenadeMistakes[eGrenadeMistakeDuck] = 0.f;
 	if (pSettings->section_exist("communities_suppression"))
 		m_fRankSuppression *= READ_IF_EXISTS(pSettings, r_float, "communities_suppression", *CharacterInfo().Community().id(), 1.f);
+	m_finishing = pSettings->section_exist("communities_finishing") ? READ_IF_EXISTS(pSettings, r_float, "communities_finishing", *CharacterInfo().Community().id(), .5f) : 1.f;
 	m_healing_readiness = pSettings->section_exist("communities_healing") ? READ_IF_EXISTS(pSettings, r_float, "communities_healing", *CharacterInfo().Community().id(), 1.f) : 1.f;
 	if (pSettings->section_exist("communities_last_stand"))
 		m_fRankLastStand *= READ_IF_EXISTS(pSettings, r_float, "communities_last_stand", *CharacterInfo().Community().id(), 1.f);

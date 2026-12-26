@@ -1101,6 +1101,14 @@ private:
 	Fvector						crawl_direction() const;
 	float						turn_crawl(const Fvector &target, float angle);
 	void						update_feigning();
+
+	// who lies there may be helpless or only look so
+public:
+	bool						spares(const CAI_Stalker &wounded) const;				// he leaves him alone
+	bool						distrusts(const CAI_Stalker &wounded) const;			// he fires at him as at any enemy and does not come near
+	bool						takes_for_wounded(const CAI_Stalker &wounded) const;
+
+private:
 	bool						crawl_step(float step);
 	bool						crawl(float time_delta);
 	void						update_fight();
@@ -1139,6 +1147,7 @@ private:
 	};
 
 	float								m_wound_bandage_bleeding;
+	float								m_finishing;				// how often its people finish a helpless enemy
 	float								m_healing_readiness;		// of his faction, how often its people think of it at all
 	EHealing							m_healing;					// decided once for a wound
 	StalkerSpace::EWoundStage			m_healing_stage;			// of that wound

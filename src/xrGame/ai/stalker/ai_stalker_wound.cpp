@@ -748,6 +748,31 @@ Fvector CAI_Stalker::fight_direction(const Fvector &position) const
 	return					(weapon_shot_effector().IsActive() ? weapon_shot_effector_direction(result) : result);
 }
 
+// two of them always think the same of each other, he does not change his mind in every frame
+static float opinion(const CAI_Stalker &stalker, const CAI_Stalker &other, u32 salt)
+{
+	CRandom					random(s32(u32(stalker.ID())*19349663 ^ u32(other.ID())*73856093 ^ salt));
+	return					(random.randF());
+}
+
+bool CAI_Stalker::spares(const CAI_Stalker &wounded) const
+{
+	return					(wounded.helpless() && (opinion(*this, wounded, 1) >= m_finishing));
+}
+
+// a novice comes up to him and may get a bullet in the back of his head, the experienced makes sure from where he is. Those who finish everybody do it at once
+bool CAI_Stalker::distrusts(const CAI_Stalker &wounded) const
+{
+	static const float		max_share = .8f;			// of the most experienced
+
+	return					(wounded.helpless() && ((m_finishing >= 1.f) || (opinion(*this, wounded, 2) < max_share*(2.f*rank_cover() - 1.f))));
+}
+
+bool CAI_Stalker::takes_for_wounded(const CAI_Stalker &wounded) const
+{
+	return					(wounded.helpless() && !distrusts(wounded));
+}
+
 // He waits till the enemy has passed by and shows his back, then he takes up his weapon. He gives it up when nobody comes or a comrade drags him away
 void CAI_Stalker::update_feigning()
 {

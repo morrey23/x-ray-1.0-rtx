@@ -79,6 +79,10 @@ bool CEnemyManager::useful					(const CEntityAlive *entity_alive) const
 		)
 		return				(false);
 
+	const CAI_Stalker		*stalker = smart_cast<const CAI_Stalker*>(entity_alive);
+	if (stalker && m_stalker && m_stalker->spares(*stalker))
+		return				(false);
+
 	return					(m_useful_callback ? m_useful_callback(m_object->lua_game_object(),entity_alive->lua_game_object()) : true);
 }
 
@@ -96,7 +100,7 @@ float CEnemyManager::evaluate				(const CEntityAlive *object) const
 		m_ready_to_save		= false;
 
 	const CAI_Stalker		*stalker = smart_cast<const CAI_Stalker*>(object);
-	bool					wounded = stalker ? stalker->helpless(&m_object->movement().restrictions()) : false;
+	bool					wounded = stalker ? stalker->helpless(&m_object->movement().restrictions()) && (!m_stalker || !m_stalker->distrusts(*stalker)) : false;
 	if (wounded) {
 		if (m_stalker && m_stalker->agent_manager().enemy().assigned_wounded(object,m_stalker))
 			return			(0.f);
@@ -240,20 +244,26 @@ float CEnemyManager::max_ignore_monster_distance		() const
 	return						(m_max_ignore_distance);
 }
 
+// a beast knows no tricks
+bool CEnemyManager::takes_for_wounded					(const CAI_Stalker &stalker) const
+{
+	return						(m_stalker ? m_stalker->takes_for_wounded(stalker) : stalker.helpless());
+}
+
 bool CEnemyManager::change_from_wounded					(const CEntityAlive *current, const CEntityAlive *previous) const
 {
 	const CAI_Stalker			*current_stalker = smart_cast<const CAI_Stalker*>(current);
 	if (!current_stalker)
 		return					(false);
 
-	if (current_stalker->helpless())
+	if (takes_for_wounded(*current_stalker))
 		return					(false);
 
 	const CAI_Stalker			*previous_stalker = smart_cast<const CAI_Stalker*>(previous);
 	if (!previous_stalker)
 		return					(false);
 
-	if (!previous_stalker->helpless())
+	if (!takes_for_wounded(*previous_stalker))
 		return					(false);
 
 	return						(true);
@@ -305,25 +315,14 @@ void CEnemyManager::on_enemy_change						(const CEntityAlive *previous_enemy)
 
 void CEnemyManager::remove_wounded			()
 {
-	struct no_wounded {
-		IC	static bool	predicate	(const CEntityAlive *enemy)
-		{
-			const CAI_Stalker		*stalker = smart_cast<const CAI_Stalker*>(enemy);
-			if (!stalker)
-				return				(false);
-
-			if (!stalker->helpless())
-				return				(false);
-
-			return					(true);
-		}
-	};
-
 	m_objects.erase				(
 		std::remove_if(
 			m_objects.begin(),
 			m_objects.end(),
-			&no_wounded::predicate
+			[this](const CEntityAlive *enemy) {
+				const CAI_Stalker	*stalker = smart_cast<const CAI_Stalker*>(enemy);
+				return				(stalker && takes_for_wounded(*stalker));
+			}
 		),
 		m_objects.end()
 	);
@@ -336,7 +335,7 @@ void CEnemyManager::process_wounded			(bool &only_wounded)
 	ENEMIES::const_iterator		E = m_objects.end();
 	for ( ; I != E; ++I) {
 		const CAI_Stalker		*stalker = smart_cast<const CAI_Stalker*>(*I);
-		if (stalker && stalker->helpless())
+		if (stalker && takes_for_wounded(*stalker))
 			continue;
 
 		only_wounded			= false;
