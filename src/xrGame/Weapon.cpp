@@ -521,6 +521,11 @@ BOOL CWeapon::net_Spawn(CSE_Abstract* DC)
 	iAmmoElapsed = E->a_elapsed;
 	m_flagsAddOnState = E->m_addon_flags.get();
 	m_ammoType = E->ammo_type;
+	// the record of a weapon may know of a kind of cartridges that the weapon has not
+	if (m_ammoType >= m_ammoTypes.size()) {
+		Msg("! %s has no cartridges of the kind %d, there are %d of them", *cName(), m_ammoType, m_ammoTypes.size());
+		m_ammoType = 0;
+	}
 	SetState(E->wpn_state);
 	SetNextState(E->wpn_state);
 
