@@ -189,7 +189,7 @@ void CStalkerCombatActionKickThing::watch			()
 	CExplosiveItem						*thing = object().thing_to_watch();
 	bool const							hit = object().memory().hit().last_hit_time() > start_level_time();
 	if (!thing || hit || object().suppressed()) {
-		Msg								("PROBE_THING %d stops watching : there %d, hit %d, suppressed %d",object().ID(),thing != 0,hit,object().suppressed()); // PROBE
+		CExplosiveItem *PROBE_thing = smart_cast<CExplosiveItem*>(object().thing_to_kick()); Msg("PROBE_THING %d stops watching : there %d, hit %d, suppressed %d, burns %d",object().ID(),thing != 0,hit,object().suppressed(),PROBE_thing && PROBE_thing->isActive()); // PROBE
 		complete						();
 		return;
 	}

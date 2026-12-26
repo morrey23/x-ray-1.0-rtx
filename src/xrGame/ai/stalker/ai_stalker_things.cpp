@@ -176,7 +176,7 @@ CExplosiveItem *CAI_Stalker::thing_to_watch	() const
 // he has sent it to the enemy
 void CAI_Stalker::watch_thing				(const CPhysicsShellHolder &thing)
 {
-	static const u32					watch_time = 2500;
+	static const u32					watch_time = 4000;			// it burns after some rounds, not after the first one
 
 	if (!get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing)))
 		return;
