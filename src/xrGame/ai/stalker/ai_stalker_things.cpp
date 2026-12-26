@@ -47,7 +47,7 @@ static CExplosiveItem *get_explosive_thing	(CObject *object)
 static CPhysicsShellHolder *get_light_thing	(CObject *object)
 {
 	static const float					max_mass = 80.f;
-	static const float					min_radius = .2f, max_radius = .8f;
+	static const float					min_radius = .2f, max_radius = 1.f;	// a barrel has .9
 
 	CPhysicsShellHolder					*thing = smart_cast<CPhysicObject*>(object);
 	if (!thing)
