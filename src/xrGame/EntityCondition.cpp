@@ -653,8 +653,15 @@ bool CEntityCondition::ApplyInfluence(const SMedicineInfluenceValues& V, const s
 	return true;
 }
 
+// only the actor has boosters that run down, see CActorCondition::UpdateBoosters. The others get at once what one of them gives in all its time
 bool CEntityCondition::ApplyBooster(const SBooster& B, const shared_str& sect)
 {
+	float const amount = B.fBoostValue * B.fBoostTime * (IsGameTypeSingle() ? Level().GetGameTimeFactor() : 1.0f);
+	switch (B.m_type)
+	{
+	case eBoostHpRestore: ChangeHealth(amount); break;
+	case eBoostBleedingRestore: ChangeBleeding(amount); break;
+	}
 	return true;
 }
 
