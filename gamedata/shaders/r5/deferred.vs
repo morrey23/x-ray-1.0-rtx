@@ -113,7 +113,14 @@ surface_point main(uint number : SV_VertexID, uint copy : SV_InstanceID)
 	{
 		// the leaves tremble, all of the tree leans
 		const float above	= max(p.y - ground, 0);
+		const float2 from	= p.xz - float2(to_world[0].w, to_world[2].w);
 		p.xz	+= wind * calc_cyclic(wave.w + dot(p, wave.xyz)) * above * load_place(at + place_offset + 4).x * QUANT + lean * above;
+		// and every branch swings by itself, the farther from the trunk the more. What is near each other lies on the same branch
+		const float reach	= min(length(from), 4) * saturate(above - 0.5);
+		const float own		= dot(from, float2(0.9, 1.3)) + p.y * 0.7;
+		const float when	= wave.w * 6.2831853;
+		p.xz	+= wind * (sin(when + own) * 0.65 + sin(when * 1.73 + own * 2.1) * 0.35) * reach * 3.5;
+		p.y		+= length(wind) * sin(when * 1.21 + own * 1.3) * reach * 2.4;
 	}
 	o.place			= load_place(at + place_offset) * QUANT;
 	const float sky_here	= normal.w * hemi.x + hemi.y;
