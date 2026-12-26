@@ -108,8 +108,10 @@ local function spawn(round, side, what, at)
 		end
 		return
 	end
-	local team = {}
-	arena.join(team, duels.community, side == "a" and 21 or 22, what.section, at[1], at[2], at[3], at[4], what.count, what.rank, what.gun, nil, place.y, not place.restrictors)
+	-- every pair fights by itself, men of one squad would share their enemies and the plan
+	local team, squad = {}, side == "a" and 10 or 11
+	for i, p in ipairs(duels.places) do if p == place then squad = squad + 2 * i end end
+	arena.join(team, duels.community, squad, what.section, at[1], at[2], at[3], at[4], what.count, what.rank, what.gun, nil, place.y, not place.restrictors)
 	arena.look_away(team)
 	for _, id in ipairs(team) do add(round, side, id, what.rank) end
 end
