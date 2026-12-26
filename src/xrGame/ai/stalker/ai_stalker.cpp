@@ -707,6 +707,9 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float novice_rank_clumsiness = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "clumsiness_novice_k", 1.f);
 	static float expirienced_rank_clumsiness = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "clumsiness_experienced_k", 1.f);
 
+	static float novice_rank_burst = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "burst_novice_k", 1.f);
+	static float expirienced_rank_burst = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "burst_experienced_k", 1.f);
+
 	static float novice_rank_confusion = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "confusion_novice_k", 0.f);
 	static float expirienced_rank_confusion = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "confusion_experienced_k", 0.f);
 
@@ -723,33 +726,34 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	// a master begins at 900, see the rating in game_relations.ltx; the original game took everybody over 100 for the best
 	float rank_k = float(Rank()) / 900.f;
 	clamp(rank_k, 0.f, 1.f);
-	m_fRankImmunity = novice_rank_immunity + (expirienced_rank_immunity - novice_rank_immunity) * rank_k;
-	m_fRankDisperison = expirienced_rank_dispersion + (novice_rank_dispersion - expirienced_rank_dispersion) * (1 - rank_k);
+	m_fRankImmunity = rank_value(novice_rank_immunity, expirienced_rank_immunity, rank_k);
+	// every step of the rank makes it narrower by the same part, a master is several times better than a novice
+	float const widest = rank_value(novice_rank_dispersion, expirienced_rank_dispersion, 0.f);
+	float const narrowest = rank_value(novice_rank_dispersion, expirienced_rank_dispersion, 1.f);
+	m_fRankDisperison = widest * powf(narrowest / widest, rank_k);
 
 	// two men of the same rank are not the same : one is quick and careless, another is slow and careful, and they stay so
 	static float rank_spread = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "spread", 0.f);
 	CRandom character(s32(u32(ID())*73856093));
-	auto personal = [&](float novice, float expirienced) {
-		float k = rank_k + character.randFs(rank_spread);
-		clamp(k, 0.f, 1.f);
-		return novice + (expirienced - novice) * k;
-	};
+	auto personal_k = [&]() { return clampr(rank_k + character.randFs(rank_spread), 0.f, 1.f); };
+	auto personal = [&](float novice, float expirienced) { return rank_value(novice, expirienced, personal_k()); };
 	m_fRankVisibility = personal(novice_rank_visibility, expirienced_rank_visibility);
 	m_fRankHearing = personal(novice_rank_hearing, expirienced_rank_hearing);
 	m_fRankSpeed = personal(novice_rank_speed, expirienced_rank_speed);
 	m_fRankDelay = personal(novice_rank_delay, expirienced_rank_delay);
-	m_fRankCover = personal(novice_rank_cover, expirienced_rank_cover);
+	m_fRankCover = _min(personal(novice_rank_cover, expirienced_rank_cover), 1.f);
 	m_fRankPanic = personal(novice_rank_panic, expirienced_rank_panic);
 	m_fRankSuppression = personal(novice_rank_suppression, expirienced_rank_suppression);
 	m_fRankRecovery = _max(personal(novice_rank_recovery, expirienced_rank_recovery), 0.f);
 	m_fRankLastStand = personal(novice_rank_last_stand, expirienced_rank_last_stand);
 	m_fRankClumsiness = personal(novice_rank_clumsiness, expirienced_rank_clumsiness);
+	m_fRankBurst = personal(novice_rank_burst, expirienced_rank_burst);
 	m_fRankConfusion = _max(personal(novice_rank_confusion, expirienced_rank_confusion), 0.f);
 	m_fRankGrenade = clampr(personal(novice_rank_grenade, expirienced_rank_grenade), 0.f, 1.f);
 	m_fRankRoll = clampr(personal(novice_rank_roll, expirienced_rank_roll), 0.f, 1.f);
 	m_fRankHealing = _max(personal(novice_rank_healing, expirienced_rank_healing), min_rank_healing);
 	m_fRankFright = _max(personal(novice_rank_fright, expirienced_rank_fright), 0.f);
-	m_fRankStrength = personal(rank_strength(0), rank_strength(900));
+	m_fRankStrength = rank_strength(iFloor(900.f*personal_k()));
 
 	static LPCSTR const mistakes[] = { "miss", "freeze", "duck", "stray", "return" };	// of EGrenadeMistake
 	for (u32 i = 0; i < eGrenadeMistakeNone; ++i) {

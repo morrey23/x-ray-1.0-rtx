@@ -383,9 +383,10 @@ void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance,
 	if (quick_pistol)
 		min_queue_size = max_queue_size	= 2;
 	else if (weapon && (max_queue_size > 2)) {
-		// a few rounds are enough to a master, the one who cannot hold the weapon does not take the finger off the trigger. Fire that holds
-		// the enemy down is long in any case
-		float const						factor = .6f*object().clumsiness(*weapon) - .2f;
+		// near the enemy a burst has to put him down. At one who is far or has hidden a few rounds are enough to a master, the one who cannot
+		// hold the weapon does not take the finger off the trigger. Fire that holds the enemy down is long in any case
+		float const						far_factor = .6f*object().clumsiness(*weapon) - .2f;
+		float const						factor = distance > object().auto_queue_fire_dist_far() ? _min(far_factor,object().rank_burst()) : object().rank_burst();
 		float const						queue_factor = plan.suppresses(&object()) ? _max(factor,1.f) : factor;
 		min_queue_size					= _max(iFloor(queue_factor*float(min_queue_size)),2);
 		max_queue_size					= _max(iFloor(queue_factor*float(max_queue_size)),3);

@@ -738,7 +738,7 @@ void CScriptGameObject::make_object_visible_somewhen	(CScriptGameObject *object)
 		return;
 	}
 
-	CEntityAlive	*entity_alive = smart_cast<CEntityAlive*>(object);
+	CEntityAlive	*entity_alive = smart_cast<CEntityAlive*>(&object->object());
 	if (!entity_alive) {
 		ai().script_engine().script_log			(ScriptStorage::eLuaMessageTypeError,"CEntityAlive : cannot access class member make_object_visible_somewhen!");
 		return;

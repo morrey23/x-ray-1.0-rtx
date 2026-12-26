@@ -388,11 +388,27 @@ static bool has_ammo								(const CAI_Stalker &stalker)
 	return								(weapon && (weapon->GetAmmoElapsed() || weapon->GetSuitableAmmoTotal()));
 }
 
+// Contrast is how far a novice and a master are from each other : both ends move away from the middle between them, 0 makes everybody equal.
+// Positive numbers move by equal parts, so they stay positive
+float CAI_Stalker::rank_value						(float novice, float experienced, float k)
+{
+	static const float					contrast = READ_IF_EXISTS(pSettings,r_float,"ranks_properties","contrast",1.f);
+
+	if (!fsimilar(contrast,1.f)) {
+		bool const						parts = (novice > 0.f) && (experienced > 0.f);
+		float const						middle = parts ? _sqrt(novice*experienced) : .5f*(novice + experienced);
+		auto							move = [&](float value) { return parts ? middle*powf(value/middle,contrast) : middle + (value - middle)*contrast; };
+		novice							= move(novice);
+		experienced						= move(experienced);
+	}
+	return								(novice + (experienced - novice)*k);
+}
+
 float CAI_Stalker::rank_strength					(u32 rank)
 {
 	static const float					novice = READ_IF_EXISTS(pSettings,r_float,"ranks_properties","strength_novice_k",1.f);
 	static const float					experienced = READ_IF_EXISTS(pSettings,r_float,"ranks_properties","strength_experienced_k",1.f);
-	return								(novice + (experienced - novice)*_min(float(rank)/900.f,1.f));
+	return								(rank_value(novice,experienced,_min(float(rank)/900.f,1.f)));
 }
 
 float CAI_Stalker::torso_armor						() const
