@@ -69,8 +69,9 @@ public:
 			bool					can_cry_noninfo_phrase	() const;
 			bool					cry_info_phrase			(const CAI_Stalker *object, u32 internal_type);
 			bool					cry_noninfo_phrase		(const CAI_Stalker *object, u32 internal_type);
-			bool					can_throw_grenade		(const Fvector &location, float danger_radius) const;
+			bool					can_throw_grenade		() const;
 			void					on_throw_completed		();
+	IC		const u32				&last_throw_time		() const;
 	IC		const u32				&throw_time_interval	() const;
 	IC		void					throw_time_interval		(const u32 &value);
 };

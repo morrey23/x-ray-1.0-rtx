@@ -48,6 +48,7 @@ private:
 		float				m_fall_back;
 		float				m_distance;
 		float				m_help;
+		float				m_courage;
 	};
 
 private:
@@ -79,6 +80,8 @@ protected:
 			bool			in_contact			(const MEMBER_STORAGE &fighters) const;
 			bool			losing				(const MEMBER_STORAGE &fighters) const;
 			CPreference		preference			(const MEMBER_STORAGE &fighters) const;
+			CPreference		preference			(const CAI_Stalker &stalker) const;
+			float			danger				(const MEMBER_STORAGE &fighters) const;	// of the enemies for the squad, as its people see it
 			EPlan			favourite_plan		(const MEMBER_STORAGE &fighters) const;	// by chance, a squad does not do the same every time
 			ESign			choose_sign			(EPlan plan, const MEMBER_STORAGE &fighters) const;
 			bool			waits_for_sign		() const;
@@ -96,6 +99,7 @@ protected:
 			Fvector			side_direction		(u32 side) const;
 			bool			needs_smoke			(const CMemberOrder &order) const;	// he crosses an open place, or cannot defend himself
 			bool			waits_for_smoke		(const MEMBER_STORAGE &fighters) const;
+			bool			waits_for_grenade	() const;	// the attack begins with it, nobody goes in before it has burst
 
 public:
 	IC						CAgentPlanManager	(CAgentManager *object);
@@ -123,11 +127,13 @@ public:
 			float			weight				(const CCoverPoint *cover, const CAI_Stalker *stalker) const;
 			bool			watches_back		(const CAI_Stalker *stalker) const;
 			bool			can_reload			(const CAI_Stalker *stalker) const;
+			float			courage				(const CAI_Stalker *stalker) const;	// so many times stronger may be the enemies whom he is not afraid of
 
 			CAI_Stalker		*helper				() const;	// he goes to a wounded comrade, 0 : nobody does
 			CAI_Stalker		*helped				() const;
 			void			on_help_completed	();
 
+			bool			can_launch_grenade	() const;	// before the others go in, not when they are there
 			bool			find_smoke_target	(Fvector &position) const;	// between the enemy and the one who needs it
 	IC		void			on_smoke_thrown		();
 };

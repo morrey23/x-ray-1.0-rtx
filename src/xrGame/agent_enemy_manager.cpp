@@ -609,6 +609,18 @@ void CAgentEnemyManager::remove_links			(CObject *object)
 		),
 		m_wounded.end()
 	);
+	m_victims.erase					(object->ID());
+}
+
+void CAgentEnemyManager::on_member_killed		(const CEntityAlive *enemy)
+{
+	++m_victims[enemy->ID()];
+}
+
+u32 CAgentEnemyManager::victim_count			(const CEntityAlive *enemy) const
+{
+	VICTIMS::const_iterator			I = m_victims.find(enemy->ID());
+	return							(I == m_victims.end() ? 0 : (*I).second);
 }
 
 void CAgentEnemyManager::update					()

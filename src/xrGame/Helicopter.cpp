@@ -15,6 +15,7 @@
 #include "physicscommon.h"
 //50fps fixed
 float STEP=0.02f;
+static const u32	s_rocket_count = 4;
 
 CHelicopter::CHelicopter()
 {
@@ -153,8 +154,7 @@ BOOL CHelicopter::net_Spawn(CSE_Abstract*	DC)
 		return			(FALSE);
 
 	CPHSkeleton::Spawn((CSE_Abstract*)(DC));
-	for(u32 i=0; i<4; ++i)
-		CRocketLauncher::SpawnRocket(*m_sRocketSection, smart_cast<CGameObject*>(this));
+	UpdateRockets		(s_rocket_count, m_sRocketSection, this);
 
 	// assigning m_animator here
 	CSE_Abstract		*abstract	=(CSE_Abstract*)(DC);
@@ -251,6 +251,7 @@ void CHelicopter::net_Destroy()
 {
 	inherited::net_Destroy				();
 	CExplosive::net_Destroy				();
+	ClearRockets						();
 	CShootingObject::Light_Destroy		();
 	CShootingObject::StopFlameParticles	();
 	CPHSkeleton::RespawnInit			();
@@ -441,10 +442,8 @@ void CHelicopter::shedule_Update(u32 time_delta)
 	if(CPHDestroyable::Destroyed())CPHDestroyable::SheduleUpdate(time_delta);
 	else	CPHSkeleton::Update(time_delta);
 	
-	if(state() != CHelicopter::eDead){
-		for(u32 i=getRocketCount(); i<4; ++i)
-			CRocketLauncher::SpawnRocket(*m_sRocketSection, this);
-	}
+	if(state() != CHelicopter::eDead)
+		UpdateRockets	(s_rocket_count, m_sRocketSection, this);
 	if(m_ready_explode)ExplodeHelicopter();
 }
 

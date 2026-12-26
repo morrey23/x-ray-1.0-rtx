@@ -1,0 +1,8 @@
+// the feet swing along the way he goes when the step is right : the axis of their swing against the direction of the movement, over windows of 12 frames
+const L=require('fs').readFileSync(process.argv[2],'latin1').split('\n');const M={};
+for(const l of L){const m=l.match(/GAZE (\d+) (\d+) head (\S+) gun (\S+) body (\S+) pos (\S+) (\S+) (\S+) seen (\d) feet (\S+) (\S+) (\S+) (\S+)/);if(m)(M[m[2]]=M[m[2]]||[]).push({t:+m[1],body:+m[5],x:+m[6],z:+m[8],f:[+m[10]-m[6],+m[11]-m[8],+m[12]-m[6],+m[13]-m[8]]});}
+const d=(a,b)=>{let x=b-a;while(x>180)x-=360;while(x<-180)x+=360;return x;};let ok=0,bad=[],all=0;
+for(const id in M){const r=M[id];for(let i=12;i<r.length;i+=6){const w=r.slice(i-12,i+1);const T=(w[12].t-w[0].t)/1000;if(T>1||T<.2)continue;const dx=w[12].x-w[0].x,dz=w[12].z-w[0].z,v=Math.hypot(dx,dz)/T;if(v<.8)continue;const dir=Math.atan2(dx,dz)*180/Math.PI;if(Math.abs(d(w[0].body,w[12].body))>25)continue;
+ let xx=0,zz=0,xz=0;const s=w.map(q=>[q.f[0]-q.f[2],q.f[1]-q.f[3]]);const mx=s.reduce((a,q)=>a+q[0],0)/s.length,mz=s.reduce((a,q)=>a+q[1],0)/s.length;for(const q of s){xx+=(q[0]-mx)**2;zz+=(q[1]-mz)**2;xz+=(q[0]-mx)*(q[1]-mz);}
+ if(xx+zz<.05)continue;const ax=.5*Math.atan2(2*xz,zz-xx)*180/Math.PI;let e=Math.abs(d(ax,dir));if(e>90)e=180-e;all++;if(e<30)ok++;else bad.push([e,id,w[0].t,v,d(w[6].body,dir)]);}}
+console.log('окон',all,'шаг вдоль пути',ok,'мимо (>30 гр)',bad.length);for(const b of bad.sort((a,b)=>b[0]-a[0]).slice(0,14))console.log('  боец',b[1],'на',b[2],'шаг мимо пути на',b[0].toFixed(0),'гр, скорость',b[3].toFixed(1),'м/с, идёт под углом',b[4].toFixed(0),'к корпусу');

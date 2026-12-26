@@ -157,6 +157,15 @@ void CExplosive::Load(CInifile *ini, LPCSTR section)
 		m_bDynamicParticles = ini->r_bool(section, "dynamic_explosion_particles");
 }
 
+// the blast ends there, and farther off splinters seldom hit a man
+float CExplosive::GetDangerRadius(LPCSTR section)
+{
+	static const float	man_area = .6f, hit_probability = .01f;
+
+	float const			radius = _sqrt(float(pSettings->r_s32(section, "frags"))*man_area/(4.f*PI*hit_probability));
+	return				(_max(pSettings->r_float(section, "blast_r"), _min(radius, pSettings->r_float(section, "frags_r"))));
+}
+
 void CExplosive::net_Destroy	()
 {
 	m_blasted_objects.clear		();

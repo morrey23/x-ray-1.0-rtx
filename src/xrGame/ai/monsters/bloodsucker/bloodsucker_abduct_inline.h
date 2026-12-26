@@ -6,6 +6,7 @@
 #include "../../../level.h"
 #include "../../../actor.h"
 #include "../../../ai/stalker/ai_stalker.h"
+#include "../../../stalker_movement_manager.h"
 #include "../../../memory_manager.h"
 #include "../../../visual_memory_manager.h"
 #include "../../../smart_cover.h"
@@ -28,6 +29,7 @@
 #define ABDUCT_NEAREST_DIST			6.f			// and none so near
 #define ABDUCT_NEAREST_DIST_DARK	3.5f
 #define ABDUCT_DARK					0.3f		// it is light with so much
+#define ABDUCT_FELLOWS_SLACK		0.6f		// the one whom he has chosen may come so much nearer to them
 // what becomes of him
 #define ABDUCT_MOTION_SEIZE			"norm_critical_hit_torso_0"
 #define ABDUCT_MOTION_HOLD			"wounded_monser_1"
@@ -39,12 +41,15 @@
 #define ABDUCT_SEARCH_DELAY			1000
 #define ABDUCT_HIT_DELAY			5000		// nobody has hit him for so long
 #define ABDUCT_HEALTH				0.5f
+#define ABDUCT_RETRY_DELAY			8000		// when he has not come to the man
 #define ABDUCT_APPROACH_TIME		15000
-#define ABDUCT_SEIZE_DIST			1.5f
-#define ABDUCT_LOSE_DIST			2.5f
-#define ABDUCT_HOLD_DIST			1.f			// the motions are made for it
-#define ABDUCT_HOLD_STEP			0.06f		// he corrects the distance
+#define ABDUCT_APPROACH_HEALTH_LOSS	0.25f		// they fire at the noise that he makes, a few bullets do not stop him
+#define ABDUCT_LEAD_TIME			0.4f		// he runs to where the man will be
+#define ABDUCT_SEIZE_DIST			2.f
+#define ABDUCT_SEIZE_ANGLE			PI_DIV_2
+#define ABDUCT_LOSE_DIST			3.5f
 #define ABDUCT_BLOW_TIME			250			// in the motion that holds the man
+#define ABDUCT_OBEY_TIME			600			// after it, for the one who thinks slowly
 #define ABDUCT_HEALTH_LOSS			0.1f		// he lets the man go
 #define ABDUCT_TAKE_TIME			2500
 #define ABDUCT_LEAP_COUNT			2
@@ -64,7 +69,6 @@ void CStateBloodsuckerAbductAbstract::reinit()
 	inherited::reinit	();
 
 	m_time_search		= 0;
-	m_time_last_abduct	= 0;
 }
 
 TEMPLATE_SPECIALIZATION
@@ -75,6 +79,7 @@ void CStateBloodsuckerAbductAbstract::initialize()
 	const CAI_Stalker	*man = find_victim();
 	m_victim			= man ? man->ID() : u16(-1);
 	m_leap_count		= 0;
+	m_health			= object->conditions().GetHealth();
 
 	object->start_invisible_predator	();
 	object->path().prepare_builder		();
@@ -122,14 +127,13 @@ void CStateBloodsuckerAbductAbstract::critical_finalize()
 
 	m_action							= eActionCompleted;
 	m_victim							= u16(-1);
-	m_time_last_abduct					= time();
+	m_time_search						= _max(m_time_search, time() + ABDUCT_RETRY_DELAY);
 }
 
 TEMPLATE_SPECIALIZATION
 bool CStateBloodsuckerAbductAbstract::check_start_conditions()
 {
 	if (!object->can_abduct() || !object->WantVampire() || object->berserk_always)	return false;
-	if (m_time_last_abduct + object->m_vampire_min_delay > time())					return false;
 	if (object->HitMemory.get_last_hit_time() + ABDUCT_HIT_DELAY > time())			return false;
 	if (object->conditions().GetHealth() < ABDUCT_HEALTH)							return false;
 
@@ -163,52 +167,62 @@ void CStateBloodsuckerAbductAbstract::remove_links(CObject *O)
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerAbductAbstract::execute_approach(CAI_Stalker *man)
 {
-	if (!man || !is_suitable(*man)) {
-		complete						("the man is not alone any more");
+	LPCSTR	hindrance = get_victim_hindrance(man);
+	if (hindrance) {
+		CAI_Stalker						*other = find_victim();
+		Msg("PROBE_ABDUCT %s loses %s : %s, goes for %s", *object->cName(), man ? *man->cName() : "-", hindrance, other ? *other->cName() : "nobody"); // PROBE
+		if (other) {
+			man							= other;
+			m_victim					= other->ID();
+			hindrance					= 0;
+		}
+	}
+
+	if (!hindrance && is_hurt(ABDUCT_APPROACH_HEALTH_LOSS))
+		hindrance						= "hurt";
+	if (!hindrance && (time() > m_time_action + ABDUCT_APPROACH_TIME))
+		hindrance						= "it lasts too long";
+
+	if (hindrance) {
+		if (man) Msg("PROBE_ABDUCT %s could not come to %s : %s, %.1f m after %.1f s, on a path %d, light %.2f, health %.2f of %.2f", *object->cName(), *man->cName(), hindrance, man->Position().distance_to(object->Position()), float(time() - m_time_action)/1000.f, object->control().path_builder().is_moving_on_path(), smart_cover::luminocity(man->Position(), man), object->conditions().GetHealth(), m_health); // PROBE
+		complete						(hindrance);
 		return;
 	}
 
-	if ((time() > m_time_action + ABDUCT_APPROACH_TIME) || (object->HitMemory.get_last_hit_time() > m_time_action)) {
-		complete						("could not come to the man");
+	if (!can_seize(*man)) {
+		run_to							(*man);
 		return;
 	}
 
-	if (can_seize(*man)) {
-		m_place							= man->Position();
-		m_health						= object->conditions().GetHealth();
+	m_place								= man->Position();
+	m_health							= object->conditions().GetHealth();
+	m_time_search						= time() + object->m_vampire_min_delay;
 
-		object->stop_invisible_predator	();
-		object->com_man().ta_activate	(object->anim_triple_abduct);
-		object->sound().play			(CAI_Bloodsucker::eVampireGrasp);
-		select_action					(eActionSeize);
-		return;
-	}
-
-	object->set_action					(ACT_RUN);
-	object->anim().accel_activate		(eAT_Aggressive);
-	object->anim().accel_set_braking	(false);
-	object->path().set_target_point		(man->Position(), man->ai_location().level_vertex_id());
-	object->path().set_rebuild_time		(200);
-	object->path().set_use_covers		(false);
-	object->path().set_distance_to_end	(0.1f);
-	object->path().set_use_dest_orient	(false);
+	object->stop_invisible_predator		();
+	object->com_man().ta_activate		(object->anim_triple_abduct);
+	object->sound().play				(CAI_Bloodsucker::eVampireGrasp);
+	select_action						(eActionSeize);
+	hold								(*man, ABDUCT_MOTION_SEIZE);
+	Msg("PROBE_ABDUCT %s seizes %s, %.1f m, his speed %.1f, afraid %d", *object->cName(), *man->cName(), man->Position().distance_to(object->Position()), man->movement().speed(), man->afraid_of_monster()); // PROBE
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerAbductAbstract::execute_seize(CAI_Stalker *man)
 {
-	if (LPCSTR hindrance = get_hindrance(man)) {
+	if (LPCSTR hindrance = get_hold_hindrance(man)) {
 		break_off						(hindrance);
 		return;
 	}
 
 	const bool	obeys = hold(*man, ABDUCT_MOTION_SEIZE);
 	const float	time_prepare = object->control().animation().motion_time(object->anim_triple_abduct.pool[0], object->Visual());
-	if (time() < m_time_action + u32(1000.f*time_prepare) + ABDUCT_BLOW_TIME)
+	const u32	blow_time = m_time_action + u32(1000.f*time_prepare) + ABDUCT_BLOW_TIME;
+	if (time() < blow_time)
 		return;
 
 	if (!obeys) {
-		break_off						("something else leads the man");
+		if (time() > blow_time + ABDUCT_OBEY_TIME)
+			break_off					("something else leads the man");
 		return;
 	}
 
@@ -220,7 +234,7 @@ void CStateBloodsuckerAbductAbstract::execute_seize(CAI_Stalker *man)
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerAbductAbstract::execute_hold(CAI_Stalker *man)
 {
-	if (LPCSTR hindrance = get_hindrance(man)) {
+	if (LPCSTR hindrance = get_hold_hindrance(man)) {
 		break_off						(hindrance);
 		return;
 	}
@@ -236,8 +250,9 @@ void CStateBloodsuckerAbductAbstract::execute_hold(CAI_Stalker *man)
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerAbductAbstract::execute_take(CAI_Stalker *man)
 {
-	if (!man || is_hurt() || (time() > m_time_action + ABDUCT_TAKE_TIME)) {
-		break_off						(!man ? "the body has vanished" : (is_hurt() ? "hurt" : "could not take the body"));
+	const bool	hurt = is_hurt(ABDUCT_HEALTH_LOSS);
+	if (!man || hurt || (time() > m_time_action + ABDUCT_TAKE_TIME)) {
+		break_off						(!man ? "the body has vanished" : (hurt ? "hurt" : "could not take the body"));
 		return;
 	}
 
@@ -261,8 +276,9 @@ void CStateBloodsuckerAbductAbstract::execute_carry()
 {
 	CPHMovementControl					*movement = object->character_physics_support()->movement();
 	CAI_Stalker							*man = smart_cast<CAI_Stalker*>(Level().Objects.net_Find(m_victim));
-	if (!man || !movement->PHCapture() || !movement->PHCapture()->Captured() || is_hurt()) {
-		break_off						(is_hurt() ? "hurt" : "something has torn the body away");
+	const bool							hurt = is_hurt(ABDUCT_HEALTH_LOSS);
+	if (!man || !movement->PHCapture() || !movement->PHCapture()->Captured() || hurt) {
+		break_off						(hurt ? "hurt" : "something has torn the body away");
 		return;
 	}
 
@@ -328,10 +344,7 @@ CAI_Stalker *CStateBloodsuckerAbductAbstract::find_victim() const
 	const ENEMIES_MAP					&enemies = object->EnemyMemory.get_memory();
 	for (ENEMIES_MAP::const_iterator it = enemies.begin(); it != enemies.end(); ++it) {
 		CAI_Stalker						*man = smart_cast<CAI_Stalker*>(const_cast<CEntityAlive*>(it->first));
-		if (!man || !is_suitable(*man))	continue;
-
-		// he is on his guard
-		if (!object->state_invisible && man->memory().visual().visible_right_now(object))	continue;
+		if (!man || get_victim_hindrance(man))	continue;
 
 		const float						distance = man->Position().distance_to(object->Position());
 		if (distance < best_distance) {
@@ -345,34 +358,37 @@ CAI_Stalker *CStateBloodsuckerAbductAbstract::find_victim() const
 
 // neither the people of the story nor those whom a scheme of a level designer leads
 TEMPLATE_SPECIALIZATION
-bool CStateBloodsuckerAbductAbstract::is_suitable(CAI_Stalker &man) const
+LPCSTR CStateBloodsuckerAbductAbstract::get_victim_hindrance(CAI_Stalker *man) const
 {
-	if (man.getDestroy() || !man.g_Alive() || man.wounded() || man.critically_wounded() || man.invulnerable() || man.seized() || man.IsTalking())	return false;
-	if (man.story_id() != INVALID_STORY_ID)												return false;
-	if (man.spawn_ini() && man.spawn_ini()->section_exist("logic"))						return false;
+	if (!man || man->getDestroy() || !man->g_Alive() || man->wounded())					return "the man is dead or has fallen";
+	if (man->invulnerable() || man->IsTalking() || (man->story_id() != INVALID_STORY_ID))	return "nobody may touch him";
+	if (man->spawn_ini() && man->spawn_ini()->section_exist("logic"))					return "nobody may touch him";
+	if (man->seized())																	return "somebody holds him";
 
-	if (man.Position().distance_to(object->Position()) > ABDUCT_VICTIM_DIST)			return false;
-	if (!object->control().path_builder().accessible(man.ai_location().level_vertex_id()))	return false;
+	if (man->Position().distance_to(object->Position()) > ABDUCT_VICTIM_DIST)			return "too far";
+	if (!object->control().path_builder().accessible(man->ai_location().level_vertex_id()))	return "no way to him";
+	if (man->memory().visual().visible_right_now(object))								return "he sees the beast";
 
-	return (is_alone(man));
+	return (get_fellows_hindrance(*man));
 }
 
 // the darker it is, the bolder he is
 TEMPLATE_SPECIALIZATION
-bool CStateBloodsuckerAbductAbstract::is_alone(CAI_Stalker &man) const
+LPCSTR CStateBloodsuckerAbductAbstract::get_fellows_hindrance(CAI_Stalker &man) const
 {
 	xr_vector<CEntityAlive*>			fellows;
 	get_fellows							(man, ABDUCT_FELLOWS_DIST, fellows);
-	if (fellows.empty())				return true;
+	if (fellows.empty())				return 0;
 
+	const float	slack = man.ID() == m_victim ? ABDUCT_FELLOWS_SLACK : 1.f;
 	const float	dark = 1.f - _min(smart_cover::luminocity(man.Position(), &man)/ABDUCT_DARK, 1.f);
-	if (float(fellows.size()) > ABDUCT_FELLOWS_COUNT + dark*(ABDUCT_FELLOWS_COUNT_DARK - ABDUCT_FELLOWS_COUNT))	return false;
+	if (slack*float(fellows.size()) > ABDUCT_FELLOWS_COUNT + dark*(ABDUCT_FELLOWS_COUNT_DARK - ABDUCT_FELLOWS_COUNT))	return "too many people round him for this light";
 
-	const float	nearest = ABDUCT_NEAREST_DIST + dark*(ABDUCT_NEAREST_DIST_DARK - ABDUCT_NEAREST_DIST);
+	const float	nearest = slack*(ABDUCT_NEAREST_DIST + dark*(ABDUCT_NEAREST_DIST_DARK - ABDUCT_NEAREST_DIST));
 	for (const CEntityAlive *fellow : fellows)
-		if (fellow->Position().distance_to(man.Position()) < nearest)					return false;
+		if (fellow->Position().distance_to(man.Position()) < nearest)					return "his people are too near for this light";
 
-	return true;
+	return 0;
 }
 
 // who would help him
@@ -412,10 +428,53 @@ TEMPLATE_SPECIALIZATION
 bool CStateBloodsuckerAbductAbstract::can_seize(CAI_Stalker &man) const
 {
 	if (object->Position().distance_to(man.Position()) > ABDUCT_SEIZE_DIST)				return false;
-	if (!object->control().direction().is_face_target(&man, PI_DIV_6))					return false;
+
+	// he turns the rest of it while he rises
+	if (!object->control().direction().is_face_target(&man, ABDUCT_SEIZE_ANGLE))		return false;
+
+	// he jumps over something
+	if (!man.character_physics_support()->movement()->CharacterExist())					return false;
+
+	Fvector	from, to;
+	object->Center						(from);
+	man.Center							(to);
+	Fvector								direction = Fvector().sub(to, from);
+	const float	distance = direction.magnitude();
+	if ((distance > EPS_L) && Level().ObjectSpace.RayTest(from, direction.div(distance), distance, collide::rqtStatic, NULL, object))	return false;
 
 	// without the animation he would just hold the man
 	return (object->control().check_start_conditions(ControlCom::eControlTripleAnimation));
+}
+
+// wherever he goes
+TEMPLATE_SPECIALIZATION
+void CStateBloodsuckerAbductAbstract::run_to(CAI_Stalker &man)
+{
+	// he has run past him, a turn on the way back would be too wide
+	if ((object->Position().distance_to(man.Position()) <= ABDUCT_SEIZE_DIST) && !object->control().direction().is_face_target(&man, ABDUCT_SEIZE_ANGLE)) {
+		object->set_action				(ACT_STAND_IDLE);
+		object->dir().face_target		(&man);
+		return;
+	}
+
+	static const float					max_lead = 4.f;		// his path may be an old one
+
+	const CLevelGraph					&graph = ai().level_graph();
+	Fvector								position = man.predict_position(ABDUCT_LEAD_TIME);
+	u32									vertex = position.distance_to(man.Position()) < max_lead ? graph.check_position_in_direction(man.ai_location().level_vertex_id(), man.Position(), position) : u32(-1);
+	if (!graph.valid_vertex_id(vertex) || !object->control().path_builder().accessible(vertex)) {
+		position						= man.Position();
+		vertex							= man.ai_location().level_vertex_id();
+	}
+
+	object->set_action					(ACT_RUN);
+	object->anim().accel_activate		(eAT_Aggressive);
+	object->anim().accel_set_braking	(false);
+	object->path().set_target_point		(position, vertex);
+	object->path().set_rebuild_time		(200);
+	object->path().set_use_covers		(false);
+	object->path().set_distance_to_end	(0.1f);
+	object->path().set_use_dest_orient	(false);
 }
 
 // false : the man does not do what he should
@@ -424,21 +483,16 @@ bool CStateBloodsuckerAbductAbstract::hold(CAI_Stalker &man, LPCSTR motion)
 {
 	object->set_action					(ACT_STAND_IDLE);
 	object->dir().face_target			(&man);
-
-	Fvector	offset = Fvector().sub(man.Position(), object->Position());
-	offset.y							= 0.f;
-	const float	distance = offset.magnitude();
-	if (distance > EPS_L)
-		object->update_pos				(offset.mul(clampr(distance - ABDUCT_HOLD_DIST, -ABDUCT_HOLD_STEP, ABDUCT_HOLD_STEP)/distance));
+	object->hold						(man.Position());
 
 	return (man.seize(object->Position(), motion));
 }
 
 TEMPLATE_SPECIALIZATION
-LPCSTR CStateBloodsuckerAbductAbstract::get_hindrance(CAI_Stalker *man) const
+LPCSTR CStateBloodsuckerAbductAbstract::get_hold_hindrance(CAI_Stalker *man) const
 {
 	if (!man || !man->g_Alive() || man->wounded())										return "the man is dead or has fallen";
-	if (is_hurt())																		return "hurt";
+	if (is_hurt(ABDUCT_HEALTH_LOSS))													return "hurt";
 	if (man->Position().distance_to(object->Position()) > ABDUCT_LOSE_DIST)				return "the man is too far";
 	if (!object->com_man().ta_is_active(object->anim_triple_abduct))					return "no animation";
 
@@ -446,9 +500,9 @@ LPCSTR CStateBloodsuckerAbductAbstract::get_hindrance(CAI_Stalker *man) const
 }
 
 TEMPLATE_SPECIALIZATION
-bool CStateBloodsuckerAbductAbstract::is_hurt() const
+bool CStateBloodsuckerAbductAbstract::is_hurt(float health_loss) const
 {
-	return (object->critically_wounded() || (object->conditions().GetHealth() < m_health - ABDUCT_HEALTH_LOSS));
+	return (object->critically_wounded() || (object->conditions().GetHealth() < m_health - health_loss));
 }
 
 // He becomes unseen before he takes the body : the hand that holds it belongs to the visual

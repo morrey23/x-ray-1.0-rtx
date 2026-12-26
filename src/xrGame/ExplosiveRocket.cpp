@@ -72,6 +72,19 @@ void CExplosiveRocket::OnH_B_Independent(bool just_before_destroy)
 
 void CExplosiveRocket::UpdateCL() 
 {
+	// it does not stay there for ever, whatever has stopped it
+	if(!H_Parent() && (m_time_to_explode > 0.f) && (m_time_to_explode < Device.fTimeGlobal) && !m_explosion_flags.test(flExplodEventSent))
+	{
+		Msg("! grenade [%d][%s] has not burst by itself, state %d, launched %d",ID(),*cNameSect(),m_eState,m_bLaunched);
+		if(eCollide == m_eState)
+			CExplosive::GenExplodeEvent(Position(),Fvector().set(0.f,1.f,0.f));
+		else
+		{
+			m_bLaunched	= true;
+			Contact		(Position(),Fvector().set(0.f,1.f,0.f));
+		}
+	}
+
 	if(eCollide == m_eState)
 	{
 		CExplosive::UpdateCL();

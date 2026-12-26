@@ -64,6 +64,7 @@ void CCustomRocket::reinit		()
 	m_pOwner					= NULL;
 
 	m_vPrevVel.set(0,0,0);
+	m_time_to_explode			= 0.f;
 }
 
 
