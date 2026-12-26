@@ -169,6 +169,8 @@ bool find(float3 origin, float3 way, float level, out place found)
 	return true;
 }
 
+#include "r5\spots.h"
+
 // How much of the light goes on in this direction, 1 would be the same to all sides: haze throws most of it forward.
 float get_phase(float cosine)
 {
@@ -245,13 +247,27 @@ float3 get_share(place at)
 	return min(get_bright(at.albedo) * lumscale, 0.9);
 }
 
-// The light that comes there from around: known from the last frame, or one more ray brings it, from the sky or from the next surface.
+// The light that comes there from around: known from the frames before, or one more ray brings it, from the sky or from the next surface.
 float3 get_around(place at, float level)
 {
 	float3 around;
-	if (recall(at.position, around))
+	uint spot			= NO_SPOT;
+	const bool is_known	= has_spots ? recall(at, around, spot) : recall(at.position, around);
+	if (is_known && (!has_spots || get_random().x > SPOT_ASKED))
 		return around;
 	const float3 way	= get_way(at.normal);
 	place next;
-	return find(at.position, way, level, next) ? get_light(next) * get_share(next) : get_sky(way);
+	float3 light;
+	if (find(at.position, way, level, next))
+	{
+		float3 beyond	= 0;
+		uint other;
+		if (has_spots)
+			recall(next, beyond, other);
+		light	= (get_light(next) + beyond) * get_share(next);
+	}
+	else
+		light	= get_sky(way);
+	remember(spot, light);
+	return is_known ? around : light;
 }

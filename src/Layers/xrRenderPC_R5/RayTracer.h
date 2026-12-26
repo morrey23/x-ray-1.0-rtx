@@ -125,6 +125,7 @@ private:
         PASS_BOUNCE_FILTER,
         PASS_BOUNCE_FILTER_BACK,
         PASS_BOUNCE_SPREAD,
+        PASS_SPOTS_GATHER,
         PASS_MIRROR,
         PASS_MIRROR_GATHER,
         PASS_AIR,
@@ -166,6 +167,11 @@ private:
     {
         MAX_FACES = 1 << 19
     }; // triangles of all the models of a level
+    enum
+    {
+        SPOTS = 1 << 18,
+        SPOT_SIZE = 40
+    }; // as in spots.h
     enum
     {
         FLOOD_SIZE = 512
@@ -369,6 +375,7 @@ private:
     ComPtr<ID3D12PipelineState> m_skinning;
     ComPtr<ID3D12Resource> m_bent_vertices;
     SStructure m_bent_structures[BENT_STRUCTURES]; // where they stand
+    ComPtr<ID3D12Resource> m_spots; // the places of the level that the rays have met, with the light that comes there: spots.h
     ComPtr<ID3D12Resource> m_faces; // of every model that was ever near, they do not change with its pose
     u32 m_face_count;
     xr_vector<SFace> m_new_faces; // the last ones of them, DoBuildModels brings them there

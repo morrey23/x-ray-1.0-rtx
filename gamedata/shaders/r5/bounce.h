@@ -76,7 +76,7 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float3		horizon;		// what the sky looks like there, on the average of all sides
 	float		is_lightning;	// 1 while it burns
 	float3		to_lightning;
-	float		unused2;
+	uint		has_spots;		// spots.h
 	float2		flood_corner;	// of the map of the water, along x and z
 	float2		unused3;
 	lamp		lamps[MAX_LAMPS];

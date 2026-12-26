@@ -110,7 +110,7 @@ struct CRayTracer::SBounce
     Fvector horizon;
     float is_lightning;
     Fvector to_lightning;
-    float unused2;
+    u32 has_spots;
     Fvector2 flood_corner;
     Fvector2 unused3;
     SLamp lamps[MAX_LAMPS];
@@ -269,6 +269,7 @@ bool CRayTracer::CreatePasses()
         { "bounce_filter" },
         { "bounce_filter", "BACK" },
         { "bounce_spread" },
+        { "spots_gather" },
         { "mirror_rays" },
         { "mirror_gather" },
         { "air_rays" },
@@ -930,7 +931,9 @@ bool CRayTracer::BuildScene(SLoading& loading)
         !HW12.CreateCopy(&loading.normals.front(), loading.normals.size() * sizeof(u32), loading.temporary, m_normals) ||
         !HW12.CreateCopy(&surfaces.front(), surfaces.size() * sizeof(SSurface), loading.temporary, m_surfaces) ||
         !HW12.CreateBuffer(MAX_FACES * sizeof(SFace), D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_NONE,
-            D3D12_RESOURCE_STATE_COMMON, m_faces))
+            D3D12_RESOURCE_STATE_COMMON, m_faces) ||
+        !HW12.CreateBuffer(SPOTS * SPOT_SIZE, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+            D3D12_RESOURCE_STATE_COMMON, m_spots))
         return false;
     for (u32 i = 0; i < m_structures.size(); ++i)
         loading.memory += u32(m_structures[i]->GetDesc().Width);
@@ -979,6 +982,7 @@ void CRayTracer::Unload()
         structure = SStructure();
     m_bent_vertices.Reset();
     m_faces.Reset();
+    m_spots.Reset();
     m_face_count = 0;
     m_new_faces.clear();
     m_most_models = 0;
@@ -1612,6 +1616,7 @@ bool CRayTracer::BeginPass()
     HW12.pList->SetComputeRootShaderResourceView(12,
         (m_bent_vertices ? m_bent_vertices : m_faces)->GetGPUVirtualAddress()); // nobody reads it as long as nothing bends
     HW12.pList->SetComputeRootConstantBufferView(13, GetSmokeCells());
+    HW12.pList->SetComputeRootUnorderedAccessView(14, m_spots->GetGPUVirtualAddress());
     D3D12_GPU_DESCRIPTOR_HANDLE views = m_descriptors->GetGPUDescriptorHandleForHeapStart();
     HW12.pList->SetComputeRootDescriptorTable(4, views);
     views.ptr += FIRST_TEXTURE * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -2034,8 +2039,13 @@ void CRayTracer::RenderBounce()
         HW12.pList->SetPipelineState(m_passes[steps[i].pass].Get());
         HW12.pList->Dispatch((m_width / part + 7) / 8, (m_height / part + 7) / 8, 1);
     }
-    const D3D12_RESOURCE_BARRIER done = CHW12::GetTransition(m_bounce.Get(), write, read);
-    HW12.pList->ResourceBarrier(1, &done);
+    D3D12_RESOURCE_BARRIER done[2] = { CHW12::GetTransition(m_bounce.Get(), write, read) };
+    done[1].Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+    done[1].UAV.pResource = m_spots.Get();
+    HW12.pList->ResourceBarrier(2, done);
+    HW12.pList->SetPipelineState(m_passes[PASS_SPOTS_GATHER].Get());
+    HW12.pList->Dispatch(SPOTS / 64, 1, 1);
+    HW12.pList->ResourceBarrier(1, done + 1);
     HW12.EndTime();
     EndPass();
 
@@ -2392,6 +2402,7 @@ bool CRayTracer::DoFillBounce()
         m_flood_corner.set(floorf(Device.vCameraPosition.x / FLOOD_STEP - FLOOD_SIZE / 2) * FLOOD_STEP,
             floorf(Device.vCameraPosition.z / FLOOD_STEP - FLOOD_SIZE / 2) * FLOOD_STEP);
     bounce.flood_corner = m_flood_corner;
+    bounce.has_spots = ps_r2_ls_flags_ext.test(R2FLAGEXT_BOUNCE_MEMORY);
     bounce.is_lightning = environment.eff_Thunderbolt->GetLightning(bounce.to_lightning) ? 1.f : 0.f;
     bounce.to_lightning.sub(Device.vCameraPosition).normalize_safe();
     bounce.haze =
