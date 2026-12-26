@@ -30,6 +30,8 @@ public:
 
 private:
 	const CStalkerVelocityCollection	*m_velocities;
+	u32									m_body_state_time;	// since then he stands or crouches
+	u32									m_go_time;			// when he went for the last time
 
 protected:
 	CStalkerMovementParams				m_current;
@@ -51,6 +53,7 @@ private:
 			bool	script_control					();
 			void	setup_velocities				();
 			void	parse_velocity_mask				();
+			void	calm_down						(MonsterSpace::EBodyState last_body_state, MonsterSpace::EMovementType last_movement_type);
 			void	check_for_bad_path				();
 
 public:

@@ -339,6 +339,23 @@ static void PROBE_slide(CAI_Stalker& object, CStalkerAnimationManager& manager, 
 	records.erase(object.ID());
 }
 
+// PROBE : who changes his pose or the motion of his hands more often than a man does, with what he was busy
+static void PROBE_twitch(CAI_Stalker& object, CStalkerAnimationManager& manager, IKinematicsAnimated& animated)
+{
+	struct change { u32 time; string64 what; };
+	struct record { xr_vector<change> changes; int body; MotionID torso; u32 told; };
+	static xr_map<u16,record> records;
+	record& last = records[object.ID()];
+	int const body = object.movement().body_state(); MotionID const torso = manager.global().animation().valid() ? manager.global().animation() : manager.torso().animation(); u32 const act = object.combat_action_id();
+	if ((body == last.body) && (torso == last.torso)) return;
+	change now; now.time = Device.dwTimeGlobal; if (body != last.body) sprintf_s(now.what, "%s", body ? "UP" : "DOWN"); else sprintf_s(now.what, "%s", PROBE_name(animated, torso)); last.body = body; last.torso = torso;
+	string64 whole; sprintf_s(whole, "%.46s/%d", now.what, act); strcpy_s(now.what, whole);
+	last.changes.push_back(now); while (last.changes.front().time + 2000 < now.time) last.changes.erase(last.changes.begin());
+	if ((last.changes.size() < 6) || (now.time < last.told + 4000)) return;
+	last.told = now.time; string2048 text = ""; for (change const& i : last.changes) { string128 one; sprintf_s(one, " %d:%s", now.time - i.time, i.what); strcat_s(text, one); }
+	Msg("PROBE_TWITCH %d rank %d :%s", object.ID(), object.Rank(), text);
+}
+
 // PROBE : who does not move at all for longer than two seconds
 static void PROBE_frozen(CAI_Stalker& object, CStalkerAnimationManager& manager, IKinematicsAnimated& animated)
 {
@@ -365,6 +382,7 @@ void CStalkerAnimationManager::update						()
 	try {
 		update_impl			();
 		PROBE_frozen(object(), *this, *m_skeleton_animated); // PROBE
+		if (object().g_Alive()) PROBE_twitch(object(), *this, *m_skeleton_animated); // PROBE
 		if (object().g_Alive()) PROBE_slide(object(), *this, *m_skeleton_animated); // PROBE
 		if (object().g_Alive()) PROBE_feet(object(), *this, *m_skeleton_animated, m_previous_speed_direction, m_current_direction); // PROBE
 	}
