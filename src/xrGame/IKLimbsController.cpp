@@ -124,10 +124,13 @@ float	CIKLimbsController::StaticObjectShift			( const SCalculateData cd[max_size
 		return shift;
 }
 
+// lower than that he goes up again with his next step, and does not wait till he stands on both feet
+static const float down_shift_to_correct = .3f;
 bool	CIKLimbsController::PredictObjectShift			(  const SCalculateData cd[max_size] )
 {
 	
 	float predict_time = flt_max;
+	float predict_time_up = flt_max;
 	float predict_shift = 0.f;
 	bool ret = false;
 	const u16 sz =(u16)_bone_chains.size();
@@ -135,17 +138,21 @@ bool	CIKLimbsController::PredictObjectShift			(  const SCalculateData cd[max_siz
 		if( !cd[j].state.foot_step )
 		{
 			float time = cd[j].m_limb->time_to_footstep();
-			if( time < predict_time )
+			float lshift = cd[j].m_limb->footstep_shift();
+			if( lshift < 0.f && time < predict_time )
 			{
-				float lshift = cd[j].m_limb->footstep_shift();
-				if( lshift < 0.f )
-				{
-					predict_time	= time;
-					predict_shift	= lshift;
-					ret = true;
-				}
+				predict_time	= time;
+				predict_shift	= lshift;
+				ret = true;
 			}
+			if( lshift >= 0.f && time < predict_time_up )
+				predict_time_up	= time;
 		} 
+	if( !ret && predict_time_up < flt_max && _object_shift.shift() < -down_shift_to_correct )
+	{
+		predict_time = predict_time_up;
+		ret = true;
+	}
 	if( ret )
 	{
 		if( predict_time < EPS_S )
