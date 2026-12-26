@@ -978,6 +978,7 @@ private:
 	bool						thinks_of_jumps() const;
 	bool						can_roll() const;
 	bool						can_use_smart_covers() const;
+	float						open_back(const CCoverPoint &cover, const Fvector &enemy_position, const xr_vector<const CAI_Stalker*> &comrades) const;
 	float						sniper_value(const Fvector &position, const Fvector &enemy_position) const;
 	bool						can_lie_down() const;
 	smart_cover::loophole		find_loophole(const Fvector &position, const Fvector &position_to_cover_from) const;

@@ -1326,6 +1326,26 @@ float CAI_Stalker::comrades_value					(const Fvector &position, const xr_vector<
 	return								(crowd_value*crowd + (partner_line ? partner_line_value : (line ? line_value : 0.f)) + partner + .5f*(1.f + rank_cover())*side_value*side);
 }
 
+// How open his back is there, from 0 to 1 : no wall is behind him, and none of his own people either. Whoever goes round them comes from that side
+float CAI_Stalker::open_back						(const CCoverPoint &cover, const Fvector &enemy_position, const xr_vector<const CAI_Stalker*> &comrades) const
+{
+	static const float					guard_distance = 15.f;			// a comrade who stands so near behind him looks after his back
+	static const float					guarded_part = .4f;
+
+	float								yaw, pitch, result = 0.f;
+	Fvector().sub						(cover.position(),enemy_position).getHP(yaw,pitch);
+	for (int i = -1; i <= 1; ++i)
+		result							+= ai().level_graph().cover_in_direction(angle_normalize(yaw + float(i)*PI_DIV_4),cover.level_vertex_id())/3.f;
+
+	bool const							guarded = std::any_of(comrades.begin(),comrades.end(),[&](const CAI_Stalker *comrade) {
+		Fvector const					way = Fvector().sub(comrade->target_cover().position(),cover.position());
+		float							comrade_yaw;
+		way.getHP						(comrade_yaw,pitch);
+		return							((way.square_magnitude() > 1.f) && (way.square_magnitude() < _sqr(guard_distance)) && (angle_difference(comrade_yaw,yaw) < PI_DIV_3));
+	});
+	return								(guarded ? guarded_part*result : result);
+}
+
 // what a place lacks for a sniper, in the metres that he would run for a better one
 float CAI_Stalker::sniper_value						(const Fvector &position, const Fvector &enemy_position) const
 {
@@ -1386,6 +1406,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	static const float					lying_factor = .5f;		// the one who lies is not so easily seen
 	static const float					front_value = 8.f;		// the one who has to come nearer comes to an enemy who looks there
 	static const float					range_value = .2f;		// a metre from where his weapon is the best
+	static const float					back_value = 12.f;		// nothing and nobody is behind his back, for the most experienced : a novice forgets it, and nobody has the time for it under fire
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if (!enemy || !enemy->human_being())
@@ -1413,6 +1434,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 
 	CStalkerMovementRestrictor const	restrictor(this,true);
 	xr_vector<Fvector> const			enemy_positions = get_enemy_positions(*this);
+	xr_vector<const CAI_Stalker*> const	comrades = this->comrades();
 	bool const							smart = can_use_smart_covers();
 	const CWeapon						*weapon = smart_cast<const CWeapon*>(best_weapon());
 
@@ -1441,6 +1463,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 			(comes_closer ? front_value*rank_cover()*front_part(cover->position(),*enemy) : 0.f) +
 			danger_value*(1.f - agent_manager().location().danger(cover,this)) +
 			restrictor.comrades_value(cover) +
+			(hurry ? 0.f : back_value*(2.f*rank_cover() - 1.f)*open_back(*cover,position_to_cover_from,comrades)) +
 			plan_value*(1.f - agent_manager().plan().weight(cover,this)) +
 			(sniper ? sniper_value(cover->position(),position_to_cover_from) : 0.f) +
 			(cover != m_best_cover ? change_value : 0.f) +

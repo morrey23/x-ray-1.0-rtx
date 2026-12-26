@@ -1482,8 +1482,10 @@ bool CAgentPlanManager::watches_back	(const CAI_Stalker *stalker) const
 	if (sector(stalker) == eSectorBack)
 		return							(true);
 
+	// a squad that moves has somebody behind it at any time, one that stays needs every barrel if there are but three of them
 	const MEMBER_STORAGE				&members = object().member().combat_members();
-	if (((m_plan != ePlanPress) && (m_plan != ePlanFallBack)) || (members.size() < 3) || (quality() < s_order_quality) || need_covering_fire())
+	u32 const							min_count = (m_plan == ePlanPress) || (m_plan == ePlanFallBack) ? 3 : 4;
+	if ((members.size() < min_count) || (quality() < s_order_quality) || need_covering_fire())
 		return							(false);
 
 	Fvector const						position = enemy_position();
