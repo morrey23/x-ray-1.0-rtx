@@ -54,17 +54,18 @@ void CBaseMonster::UpdateMemory()
 // no path leads to one who has climbed on something, only teeth or a leap may get him there
 bool CBaseMonster::can_reach(const CEntityAlive &enemy)
 {
-	static const float			max_distance = 1.2f, max_height = 1.4f;
+	static const float			max_distance = 1.2f;
 
 	const Fvector				&position = enemy.Position();
 	const u32					vertex_id = enemy.ai_location().level_vertex_id();
 	if (ai().level_graph().valid_vertex_id(vertex_id) &&
 		(ai().level_graph().vertex_position(vertex_id).distance_to_xz(position) < max_distance) &&
-		(position.y - ai().level_graph().vertex_plane_y(vertex_id, position.x, position.z) < max_height) &&
+		(position.y - ai().level_graph().vertex_plane_y(vertex_id, position.x, position.z) < reach_height(eReachLeap)) &&
 		movement().restrictions().accessible(position))
 		return					(true);
 
-	return						(!MeleeChecker.should_stop_melee(&enemy) || can_use_agressive_jump(&enemy));
+	const bool					bites = !MeleeChecker.should_stop_melee(&enemy) && (position.y - Position().y < reach_height(eReachBite));
+	return						(bites || can_use_agressive_jump(&enemy));
 }
 
 // he does not give up at once

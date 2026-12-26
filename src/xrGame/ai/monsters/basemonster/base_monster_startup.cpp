@@ -239,6 +239,14 @@ BOOL CBaseMonster::net_Spawn (CSE_Abstract* DC)
 
 	settings_overrides						();
 
+	// the highest of its bones as it stands, and it stretches itself a little
+	static const float						reach = .2f;
+	xr_vector<Fmatrix>						pose;
+	smart_cast<IKinematics*>(Visual())->LL_GetBindTransform	(pose);
+	m_bite_height							= 0.f;
+	for (const Fmatrix &bone : pose)
+		m_bite_height						= _max(m_bite_height,bone.c.y + reach);
+
 #ifdef PRIQUEL
 	if (GetScriptControl()) {
 		m_control_manager->animation().reset_data	();

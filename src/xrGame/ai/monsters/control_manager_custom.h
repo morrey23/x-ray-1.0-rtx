@@ -74,6 +74,7 @@ public:
 	
 	bool		jump_is_active			();
 	bool		can_jump				(const Fvector &position);
+	float		jump_height				() const;	// of the middle of the one it leaps at, over its own place, 0 if it does not leap
 
 	void		script_jump				(const Fvector &position, float factor);
 	void		script_capture			(ControlCom::EControlType type);

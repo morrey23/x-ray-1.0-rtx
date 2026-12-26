@@ -525,7 +525,7 @@ void CControlAnimationBase::check_hit(MotionID motion, float time_perc)
 	// определить дистанцию до врага
 	Fvector d;
 	d.sub(enemy->Position(),m_object->Position());
-	if (d.magnitude() > params.dist) should_hit = false;
+	if ((d.magnitude() > params.dist) || (d.y > m_object->reach_height(CBaseMonster::eReachBite))) should_hit = false;
 	
 	// проверка на  Field-Of-Hit
 	float my_h,my_p;

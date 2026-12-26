@@ -77,6 +77,7 @@ void CStalkerCombatPlanner::setup				(CAI_Stalker *object, CPropertyStorage *sto
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackMelee, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackClose, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKickThing, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToClimb, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToLaunchGrenade, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToCower, false);
@@ -146,6 +147,7 @@ void CStalkerCombatPlanner::initialize			()
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackMelee, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackClose, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKickThing, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToClimb, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToLaunchGrenade, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToCower, false);
@@ -239,6 +241,7 @@ void CStalkerCombatPlanner::add_evaluators		()
 	add_evaluator			(eWorldPropertyShouldAttackMelee,xr_new<CStalkerPropertyEvaluatorShouldAttackMelee>	(m_object,"should attack melee"));
 	add_evaluator			(eWorldPropertyShouldAttackClose,xr_new<CStalkerPropertyEvaluatorShouldAttackClose>	(m_object,"should attack close"));
 	add_evaluator			(eWorldPropertyShouldKickThing	,xr_new<CStalkerPropertyEvaluatorShouldKickThing>	(m_object,"should kick thing"));
+	add_evaluator			(eWorldPropertyShouldClimb		,xr_new<CStalkerPropertyEvaluatorShouldClimb>		(m_object,"should climb"));
 	add_evaluator			(eWorldPropertyShouldKneel		,xr_new<CStalkerPropertyEvaluatorShouldKneel>		(m_object,"should kneel"));
 	add_evaluator			(eWorldPropertyShouldCower		,xr_new<CStalkerPropertyEvaluatorShouldCower>		(m_object,"should cower"));
 	add_evaluator			(eWorldPropertyShouldGrope		,xr_new<CStalkerPropertyEvaluatorShouldGrope>		(m_object,"should grope"));
@@ -695,10 +698,16 @@ void CStalkerCombatPlanner::add_actions			()
 	add_thing_actions		();
 }
 
-// it has no other conditions, the evaluator has all of them, and whatever he was doing waits
+// they have no other conditions, the evaluators have all of them, and whatever he was doing waits
 void CStalkerCombatPlanner::add_thing_actions	()
 {
-	CStalkerActionBase		*action = xr_new<CStalkerCombatActionKickThing>	(m_object,"kick_thing");
+	CStalkerActionBase		*action = xr_new<CStalkerCombatActionClimb>		(m_object,"climb");
+	add_condition			(action,eWorldPropertyShouldClimb,		true);
+	add_effect				(action,eWorldPropertyShouldClimb,		false);
+	add_operator			(eWorldOperatorClimb,					action);
+
+	action					= xr_new<CStalkerCombatActionKickThing>	(m_object,"kick_thing");
+	add_condition			(action,eWorldPropertyShouldClimb,		false);
 	add_condition			(action,eWorldPropertyShouldKickThing,	true);
 	add_effect				(action,eWorldPropertyShouldKickThing,	false);
 	add_operator			(eWorldOperatorKickThing,				action);
@@ -721,8 +730,10 @@ void CStalkerCombatPlanner::add_thing_actions	()
 		eWorldOperatorAttackClose,
 		eWorldOperatorHelpWounded,
 	};
-	for (EWorldOperators id : operators)
+	for (EWorldOperators id : operators) {
 		add_condition		(&this->action(id),eWorldPropertyShouldKickThing,false);
+		add_condition		(&this->action(id),eWorldPropertyShouldClimb,false);
+	}
 }
 
 void CStalkerCombatPlanner::save(NET_Packet &packet)

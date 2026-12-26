@@ -201,10 +201,10 @@ void CAI_Dog::on_activate_control(ControlCom::EControlType type)
 // he has climbed on a crate, not on a roof
 bool CAI_Dog::can_use_agressive_jump(const CObject *enemy)
 {
-	static const float	min_height = .8f, max_height = 1.7f, jump_height = .8f;
+	static const float	min_height = .8f, jump_height = .8f;
 
 	const float			height = enemy->Position().y - Position().y - (((enemy == g_actor) && g_actor->is_jump()) ? jump_height : 0.f);
-	return				((height > min_height) && (height < max_height) && smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe("jump_ataka_02").valid());
+	return				((height > min_height) && (height < reach_height(eReachLeap)) && !fis_zero(com_man().jump_height()));
 }
 
 void CAI_Dog::HitEntityInJump(const CEntity *pEntity)

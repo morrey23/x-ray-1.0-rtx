@@ -95,6 +95,7 @@ public:
 	virtual	bool	can_jump				(CObject *target);
 			bool	can_jump				(const Fvector &position);	// nothing is in his way
 			bool	has_room				(const Fvector &position, const CObject *target);
+	IC		float	max_height				() const { return m_data.state_glide.motion.valid() ? m_max_height : 0.f; }	// 0 if the library has no motions for it
 
 	// stop/break jump and all of jumping states
 	virtual void	stop					();

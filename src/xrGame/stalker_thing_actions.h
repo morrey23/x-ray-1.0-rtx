@@ -50,6 +50,49 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionClimb
+//////////////////////////////////////////////////////////////////////////
+
+// He fires at the beasts from a place that they do not reach, there is no AI map there. When they are dead or gone he jumps down to where he has begun
+class CStalkerCombatActionClimb : public CStalkerCombatActionJumpOver {
+protected:
+	typedef CStalkerCombatActionJumpOver inherited;
+
+private:
+	enum EState {
+		eStateRunUp,
+		eStateClimb,
+		eStateStay,
+		eStateJumpDown,
+		eStateDown,				// on the floor again
+	};
+
+private:
+	EState				m_state;
+	u32					m_motion_start_time;
+	bool				m_can_jump_down;	// when he looked last
+
+public:
+						CStalkerCombatActionClimb	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize					();
+	virtual void		execute						();
+	virtual void		finalize					();
+			bool		up							() const;
+
+protected:
+	virtual void		complete					();
+
+private:
+			void		run_up						();
+			void		stay						();
+			void		start_motion				(EState state);
+			void		stop_motion					(const Fvector &position);
+			bool		turned						(const Fvector &direction) const;
+			bool		should_come_down			() const;
+			bool		can_jump_down				();
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorShouldKickThing
 //////////////////////////////////////////////////////////////////////////
 
@@ -60,4 +103,17 @@ protected:
 public:
 						CStalkerPropertyEvaluatorShouldKickThing	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
 	virtual _value_type	evaluate									();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldClimb
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldClimb : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+						CStalkerPropertyEvaluatorShouldClimb	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type	evaluate								();
 };

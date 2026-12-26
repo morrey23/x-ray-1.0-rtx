@@ -138,6 +138,13 @@ public:
 
 	virtual void			HitEntity						(const CEntity *pEntity, float fDamage, float impulse, Fvector &dir);
 	virtual	void			HitEntityInJump					(const CEntity *pEntity) {}
+
+	enum EReach {
+		eReachBite,				// from the ground
+		eReachLeap,				// or by a leap, if it leaps
+	};
+			float			reach_height					(EReach reach) const;	// over its own place, of the feet of the one whom it gets
+
 	virtual bool			can_use_agressive_jump			(const CObject *enemy) {return false;}	// from nearby and more often
 
 	virtual	void			on_before_sell					(CInventoryItem *item);
@@ -441,6 +448,7 @@ protected:
 
 	float							m_fSkinArmor;
 	float							m_fHitFracMonster;
+	float							m_bite_height;
 	//////////////////////////////////////////////////////////////////////////
 	// Critical Wounded
 	//////////////////////////////////////////////////////////////////////////

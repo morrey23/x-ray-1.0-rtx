@@ -74,6 +74,14 @@ void CBaseMonster::feel_sound_new(CObject* who, int eType, CSound_UserDataPtr us
 		SoundMemory.HearSound(who,eType,Position,power,Device.dwTimeGlobal);
  	}
 }
+
+float CBaseMonster::reach_height(EReach reach) const
+{
+	static const float	chest_height = .9f;		// it leaps at the middle of a man
+
+	return (reach == eReachLeap ? _max(m_bite_height, m_com_manager.jump_height() - chest_height) : m_bite_height);
+}
+
 #define MAX_LOCK_TIME 2.f
 
 void CBaseMonster::HitEntity(const CEntity *pEntity, float fDamage, float impulse, Fvector &dir)
