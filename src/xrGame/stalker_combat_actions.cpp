@@ -1290,7 +1290,8 @@ void CStalkerActionHideFromGrenade::execute					()
 {
 	static const float					same_distance = 1.5f;	// it has rolled a little
 	static const float					near_distance = .3f;
-	static const float					fall_time = .7f;
+	static const float					fall_time = .4f;		// at the very last moment, a step farther from it is worth more
+	static const u32					min_run_time = 600;		// first of all he runs
 	static const u32					return_time = 1500;		// he has run
 
 	inherited::execute		();
@@ -1366,7 +1367,8 @@ void CStalkerActionHideFromGrenade::execute					()
 
 	// he does not come there any more
 	float const							time = object().grenade_time();
-	bool const							late = (time < fall_time) && (!cover || (object().movement().detail().distance_to_target() > time*object().movement().sprint_speed()));
+	bool const							has_run = Device.dwTimeGlobal > m_confusion_end_time + min_run_time;
+	bool const							late = has_run && (time < fall_time) && (!cover || (object().movement().detail().distance_to_target() > time*object().movement().sprint_speed()));
 	if (!late || !fall())
 		sprint							();
 }
