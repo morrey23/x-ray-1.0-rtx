@@ -892,7 +892,7 @@ xr_vector<CAI_Stalker*> CAgentPlanManager::partners	(const CAI_Stalker *stalker)
 
 bool CAgentPlanManager::needs_cover		(const CAI_Stalker &stalker) const
 {
-	return								((can_run(&stalker) && runs(object().member().member(&stalker))) || (helper() == &stalker));
+	return								((can_run(&stalker) && runs(object().member().member(&stalker))) || weapon_state(stalker,CWeapon::eReload) || stalker.heals() || (helper() == &stalker));
 }
 
 // One after another, the last of them first, and only when somebody is there to cover him.
@@ -1487,10 +1487,17 @@ bool CAgentPlanManager::can_launch_grenade	() const
 	}
 }
 
-// two of them do not reload or heal themselves at once, novices do
+// two of them do not reload or heal themselves at once, novices do. In a pair he asks only his partner : one of the two is always ready to fire
 bool CAgentPlanManager::can_reload		(const CAI_Stalker *stalker) const
 {
-	if ((m_plan == ePlanNone) || (quality() < s_order_quality))
+	if (m_plan == ePlanNone)
+		return							(true);
+
+	xr_vector<CAI_Stalker*> const		partners = this->partners(stalker);
+	if (!partners.empty())
+		return							(std::none_of(partners.begin(),partners.end(),[this](const CAI_Stalker *partner) { return needs_cover(*partner); }));
+
+	if (quality() < s_order_quality)
 		return							(true);
 
 	const MEMBER_STORAGE				&members = object().member().combat_members();

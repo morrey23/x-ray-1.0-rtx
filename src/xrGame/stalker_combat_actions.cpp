@@ -3951,7 +3951,9 @@ void CStalkerCombatActionSmartCover::update_state	()
 	if ((m_state != eStateIdle) || !enemy || (plan.sign(&object()) != CAgentPlanManager::eSignNone))
 		return;
 
-	if (!weapon || (weapon->GetState() == CWeapon::eReload) || need_reload(*weapon))
+	// while his partner loads his weapon he fires all that he has
+	bool const							covers = plan.covers(&object()), need_covering_fire = covers || plan.need_covering_fire();
+	if (!weapon || (weapon->GetState() == CWeapon::eReload) || (need_reload(*weapon) && (!covers || !weapon->GetAmmoElapsed())))
 		return;
 
 	if (object().frightened() || object().avoids_enemy())
@@ -3968,7 +3970,6 @@ void CStalkerCombatActionSmartCover::update_state	()
 	}
 
 	// nobody hides for long while a comrade goes round the enemy or his partner needs him
-	bool const							covers = plan.covers(&object()), need_covering_fire = covers || plan.need_covering_fire();
 	if (!time_is_out && !need_covering_fire)
 		return;
 
