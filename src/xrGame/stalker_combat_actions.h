@@ -466,6 +466,7 @@ private:
 	StalkerSpace::EMeleeAnimation	m_animation;
 	u32					m_slot;				// the weapon in his hands may change before the end
 	bool				m_enemy_hit;		// or missed, this time
+	u32					m_blow_start_time;
 	ref_sound			m_hit_sound;
 
 public:
