@@ -114,7 +114,7 @@ struct CRayTracer::SBounce
     u32 has_spots;
     Fvector2 flood_corner;
     float dull;
-    float unused3;
+    float dew;
     SLamp lamps[MAX_LAMPS];
     SModelSurface models[MAX_MODELS];
     SSmoke puffs[MAX_PUFFS];
@@ -2411,6 +2411,7 @@ bool CRayTracer::DoFillBounce()
     bounce.wind.set(environment.eff_Wind->GetDirection().x, environment.eff_Wind->GetDirection().z,
         environment.wind_strength_factor, 0.f);
     bounce.wetness = environment.eff_Rain->GetWetness();
+    bounce.dew = environment.eff_Rain->GetDew();
     // the map of the water goes with the eye, in large steps
     const Fvector2 centre = { m_flood_corner.x + FLOOD_SIZE * FLOOD_STEP / 2.f,
         m_flood_corner.y + FLOOD_SIZE * FLOOD_STEP / 2.f };

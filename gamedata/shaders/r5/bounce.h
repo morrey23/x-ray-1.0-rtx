@@ -79,7 +79,7 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	uint		has_spots;		// spots.h
 	float2		flood_corner;	// of the map of the water, along x and z
 	float		dull;			// 1 is a grey day without a sun, 0 a night or a sunny day
-	float		unused3;
+	float		dew;			// how many drops hang on the leaves
 	lamp		lamps[MAX_LAMPS];
 	model_surface	models[MAX_MODELS];	// the InstanceID after MODEL and the index of the geometry together say which
 	puff		puffs[MAX_PUFFS];

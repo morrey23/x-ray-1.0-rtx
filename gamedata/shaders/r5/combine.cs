@@ -56,6 +56,26 @@ float get_passing(float3 p, uint kind, float hemi)
 	return lerp(1, light, saturate(hemi * 2.5));
 }
 
+// A drop on a leaf is a small lens: the sky stands in it on its head, so it is light below, and somewhere on it is the sun. As brightness.
+float3 get_drops(float3 p, float3 look, float distance, float3 around, float3 sunshine)
+{
+	static const float STEP	= 0.014;	// metres from one to the next
+	static const float FAR_OFF	= 9;	// where they are too small to be seen
+	const float3 at		= p / STEP;
+	const float3 cell	= floor(at);
+	seed				= uint3(int3(cell));
+	const float2 first	= get_random();
+	const float2 second	= get_random();
+	if (second.y > 0.3 * dew)
+		return 0;
+	const float3 from	= (at - cell - 0.5 - (float3(first, second.x) - 0.5) * 0.4) / lerp(0.2, 0.42, first.x);
+	const float away	= length(from);
+	if (away >= 1)
+		return 0;
+	const float3 normal	= normalize(from - look * sqrt(1 - away * away));
+	return (around * lerp(2.4, 0.2, saturate(normal.y * 0.7 + 0.5)) + sunshine * pow(saturate(dot(normal, normalize(to_sun - look))), 90) * 12) * saturate(2 - distance / FAR_OFF * 2);
+}
+
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID)
@@ -122,7 +142,8 @@ void main(uint3 id : SV_DispatchThreadID)
 		mirrored	= lerp(mirrored, water * get_bright(seen.rgb), is_mirror);
 		reflects	= lerp(reflects, water, is_mirror);
 	}
-	float3 color	= sqrt(get_bright(s.color) * (1 - reflects) * (lit.rgb + around) + shine + mirrored);
+	const float3 drops	= dew > 0 && s.kind == LEAVES && distance < 9 ? get_drops(p, look, distance, around, layer & SUN ? get_bright(sun_color) * (1 - sun_shadow[id.xy]) : 0) : 0;
+	float3 color	= sqrt(get_bright(s.color) * (1 - reflects) * (lit.rgb + around) + shine + mirrored + drops);
 
 	if (puddle > 0)
 	{
