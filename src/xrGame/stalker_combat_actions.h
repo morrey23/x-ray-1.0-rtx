@@ -88,6 +88,8 @@ private:
 	MonsterSpace::EMovementType		m_movement_type;
 	bool							m_affect_properties;
 	bool							m_enable_enemy_change;
+	const CCoverPoint				*m_reload_cover;		// farther off, when the enemy sees the place where he wanted to reload
+	u32								m_reload_cover_time;
 
 public:
 						CStalkerActionGetReadyToKill(bool affect_properties, CAI_Stalker *object, LPCSTR action_name = "");

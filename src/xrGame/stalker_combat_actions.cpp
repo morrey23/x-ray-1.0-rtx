@@ -333,11 +333,16 @@ CStalkerActionGetReadyToKill::CStalkerActionGetReadyToKill(bool affect_propertie
 	inherited(object,action_name)
 {
 	m_affect_properties		= affect_properties;
+	m_reload_cover			= 0;
+	m_reload_cover_time		= 0;
 }
 
 void CStalkerActionGetReadyToKill::initialize	()
 {
 	inherited::initialize								();
+
+	m_reload_cover										= 0;
+	m_reload_cover_time									= 0;
 
 	m_body_state										= object().movement().body_state();
 //	m_movement_type										= Random.randI(2) ? eMovementTypeRun : eMovementTypeWalk;
@@ -398,6 +403,8 @@ void CStalkerActionGetReadyToKill::execute		()
 	Fvector								position = mem_object.m_object_params.m_position;
 
 	const CCoverPoint					*point = object().best_cover(position);
+	if (m_reload_cover)
+		point							= m_reload_cover;
 	if (point) {
 		object().movement().set_level_dest_vertex	(point->level_vertex_id());
 		object().movement().set_desired_position	(&point->position());
@@ -432,12 +439,20 @@ void CStalkerActionGetReadyToKill::execute		()
 			object().sight().setup					(CSightAction(SightManager::eSightTypePosition,position,true));
 	}
 
-	// he reloads on his knee, it is not so easy to hit him
+	// He reloads on his knee where nobody sees him. Whoever sees him there kills him before he is ready : he goes on, out of the sight of the enemy, and loads on the way
+	static const u32					s_reload_cover_interval = 1500;
 	CWeapon								*weapon = smart_cast<CWeapon*>(object().best_weapon());
 	bool const							arrived = !point || (object().movement().path_completed() && (object().Position().distance_to(point->position()) < 1.f));
 	if (arrived && object().memory().enemy().selected()->human_being() && weapon && (weapon->GetState() == CWeapon::eReload)) {
-		object().movement().set_movement_type		(eMovementTypeStand);
-		object().movement().set_body_state			(eBodyStateCrouch);
+		if (object().enemies_see_me() && (Device.dwTimeGlobal > m_reload_cover_time + s_reload_cover_interval)) {
+			m_reload_cover				= object().find_retreat_cover(position);
+			m_reload_cover_time			= Device.dwTimeGlobal;
+			Msg							("PROBE_RELOAD %d rank %d is seen while he reloads %.1f m from the enemy, goes on for %.1f m",object().ID(),object().Rank(),object().Position().distance_to(position),m_reload_cover ? object().Position().distance_to(m_reload_cover->position()) : -1.f); // PROBE
+		}
+		if (!m_reload_cover || (object().Position().distance_to(m_reload_cover->position()) < 1.f)) {
+			object().movement().set_movement_type	(eMovementTypeStand);
+			object().movement().set_body_state		(eBodyStateCrouch);
+		}
 	}
 
 	// a few cartridges are better than none when the enemy is here, see CWeaponShotgun::Action
