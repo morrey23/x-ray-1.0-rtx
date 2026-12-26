@@ -88,6 +88,7 @@ class CStalkerSoundDataVisitor;
 class CWeaponShotEffector;
 struct SBoneProtections;
 class CDangerLocation;
+class CStalkerActionBase;
 class CStalkerCombatActionSmartCover;
 class CRestrictedObject;
 
@@ -151,6 +152,7 @@ private:
 	float							m_fRankGrenade;		// how well he knows what to do then, from 0 to 1
 	float							m_fRankGrenadeMistakes[StalkerSpace::eGrenadeMistakeNone];	// the probability of every mistake then
 	float							m_fRankRoll;		// how often he throws himself behind a cover with a roll, 0 - he can not do it
+	float							m_fRankHealing;		// the probability that he can heal himself
 
 	// what his own shots have done to his aim
 private:
@@ -453,6 +455,7 @@ public:
 	bool						steps_back() const;
 	bool						hip_fire_mode() const;
 	bool						looked_out() const;
+	const CStalkerActionBase	*combat_action(u32 action_id) const;
 	const CStalkerCombatActionSmartCover	*smart_cover_action() const;
 
 	bool						can_start_melee();
@@ -942,7 +945,8 @@ private:
 	// the one who lies crawls away from his enemies, or turns to them and fires
 private:
 	enum ECrawlMotion {
-		eCrawlMotionIn = u32(0),	// he turns on his belly
+		eCrawlMotionHeal = u32(0),	// as he lies, see healing_motion
+		eCrawlMotionIn,				// he turns on his belly
 		eCrawlMotionMove,
 		eCrawlMotionTurn,			// to the enemy, on one place
 		eCrawlMotionAimIn,			// he takes the weapon in both hands
@@ -974,6 +978,7 @@ private:
 	ECrawlMotion				choose_crawl_motion();
 	void						set_crawl_motion(ECrawlMotion motion);
 	MotionID					select_crawl_animation(bool &animation_movement_controller);
+	void						go_on_crawling();
 	void						on_crawl_animation_end();
 	Fvector						crawl_direction() const;
 	float						turn_crawl(const Fvector &target, float angle);
@@ -1002,6 +1007,34 @@ public:
 	void						on_medkit_given();
 	void						recover();
 	IC		bool						crawls() const;
+
+	// he heals himself with what he has, hidden behind a cover or as he lies
+private:
+	enum EHealing {
+		eHealingNone = u32(0),		// he does not think of it
+		eHealingVain,				// he spends the medicine and it does not help
+		eHealingGood,
+	};
+
+	float								m_wound_bandage_bleeding;
+	float								m_healing_readiness;		// of his faction, how often its people think of it at all
+	EHealing							m_healing;					// decided once for a wound
+	StalkerSpace::EWoundStage			m_healing_stage;			// of that wound
+	ref_sound							m_healing_sound;
+
+private:
+	void						update_healing();
+	CInventoryItem				*medicine() const;
+
+public:
+	bool						should_heal();
+	bool						healing_disturbed() const;
+	bool						heals() const;
+	MotionID					healing_motion() const;
+	void						update_healing_motion(CBlend *blend);
+	void						on_healing_started();
+	void						on_healing_completed();
+	void						on_healing_broken();
 
 	// throwing grenades
 private:
@@ -1126,6 +1159,7 @@ public:
 	IC		float						rank_confusion() const;
 	IC		float						rank_grenade() const;
 	IC		float						rank_roll() const;
+	IC		float						rank_healing() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

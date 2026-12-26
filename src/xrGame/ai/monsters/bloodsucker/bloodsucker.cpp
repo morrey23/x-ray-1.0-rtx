@@ -331,10 +331,26 @@ void CAI_Bloodsucker::UpdateCL()
 {
 	inherited::UpdateCL				();
 	CControlledActor::frame_update	();
+	update_hold						();
 	
 	// update vampire need
 	m_vampire_want_value += m_vampire_want_speed * client_update_fdelta();
 	clamp(m_vampire_want_value,0.f,1.f);
+}
+
+
+// he comes right before the man whom he holds or gives way, the motions are made for this distance
+void CAI_Bloodsucker::update_hold()
+{
+	static const float	distance = 1.f, speed = 3.f;
+
+	if (!g_Alive() || !can_abduct() || !com_man().ta_is_active(anim_triple_abduct))	return;
+
+	Fvector			offset = Fvector().sub(m_hold_position, Position());
+	offset.y		= 0.f;
+	const float		current = offset.magnitude(), step = speed*client_update_fdelta();
+	if (_abs(current - distance) > EPS_L)
+		update_pos	(offset.mul(clampr(current - distance, -step, step)/_max(current, EPS_L)));
 }
 
 

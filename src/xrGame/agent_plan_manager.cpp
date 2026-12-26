@@ -144,10 +144,10 @@ static bool goes_last					(const CAI_Stalker &stalker)
 	return								(stalker.machine_gunner() || stalker.waits_for_enemy());
 }
 
-// while another one runs. The one who hardly stands needs help himself, the one who helps is busy, and a grenadier has no bursts
+// while another one runs. The one who hardly stands needs help himself, the one who helps or heals himself is busy, and a grenadier has no bursts
 static bool can_cover					(CAI_Stalker &stalker)
 {
-	return								(stalker.ready_to_kill() && !stalker.hardly_stands() && !stalker.grenadier() && (stalker.agent_manager().plan().helper() != &stalker));
+	return								(stalker.ready_to_kill() && !stalker.hardly_stands() && !stalker.heals() && !stalker.grenadier() && (stalker.agent_manager().plan().helper() != &stalker));
 }
 
 // he can leave the fire to the others. The story needs its people as they are
@@ -996,10 +996,10 @@ bool CAgentPlanManager::need_covering_fire	() const
 		// they come unseen, nobody fires before the time
 		case ePlanRaid :
 			return						(false);
-		// one of them runs or gets a wounded man up, or the machine gun is silent
+		// one of them runs, heals himself or gets a wounded man up, or the machine gun is silent
 		default : {
 			for (const CMemberOrder *order : object().member().combat_members())
-				if ((can_run(&order->object()) && runs(*order)) || order->object().launches_rocket() || (suppresses(&order->object()) && weapon_state(order->object(),CWeapon::eReload)))
+				if ((can_run(&order->object()) && runs(*order)) || order->object().heals() || order->object().launches_rocket() || (suppresses(&order->object()) && weapon_state(order->object(),CWeapon::eReload)))
 					return				(true);
 			return						(helper() || object().member().cover_detouring());
 		}
@@ -1218,7 +1218,7 @@ bool CAgentPlanManager::can_launch_grenade	() const
 	}
 }
 
-// two of them do not reload at once, novices do
+// two of them do not reload or heal themselves at once, novices do
 bool CAgentPlanManager::can_reload		(const CAI_Stalker *stalker) const
 {
 	if ((m_plan == ePlanNone) || (quality() < s_order_quality))
@@ -1226,6 +1226,6 @@ bool CAgentPlanManager::can_reload		(const CAI_Stalker *stalker) const
 
 	const MEMBER_STORAGE				&members = object().member().combat_members();
 	return								(std::none_of(members.begin(),members.end(),[&](const CMemberOrder *order) {
-		return							((&order->object() != stalker) && weapon_state(order->object(),CWeapon::eReload));
+		return							((&order->object() != stalker) && (weapon_state(order->object(),CWeapon::eReload) || order->object().heals()));
 	}));
 }

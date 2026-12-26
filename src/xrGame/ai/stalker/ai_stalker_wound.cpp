@@ -34,6 +34,7 @@
 #include "../../inventory.h"
 #include "../../weapon.h"
 #include "../../effectorshot.h"
+#include "../../clsid_game.h"
 #include "../../../Include/xrRender/Kinematics.h"
 
 using namespace StalkerSpace;
@@ -56,6 +57,7 @@ void CAI_Stalker::load_wound_stages(LPCSTR section)
 	m_wound_recovery_time = READ_IF_EXISTS(pSettings, r_u32, section, "wound_recovery_time", 0);
 	m_wound_recovery_bleeding = READ_IF_EXISTS(pSettings, r_float, section, "wound_recovery_bleeding", 0.f);
 	m_wound_help_health = READ_IF_EXISTS(pSettings, r_float, section, "wound_help_health", .25f);
+	m_wound_bandage_bleeding = READ_IF_EXISTS(pSettings, r_float, section, "wound_bandage_bleeding", .1f);
 	m_wound_crawl_speed = READ_IF_EXISTS(pSettings, r_float, section, "wound_crawl_speed", .35f);
 	m_wound_crawl_distance = READ_IF_EXISTS(pSettings, r_float, section, "wound_crawl_distance", 0.f);
 }
@@ -144,7 +146,7 @@ void CAI_Stalker::update_wound_recovery(float time_delta)
 // A comrade can get him up. The one whom a scheme of a script or the story needs as he is, and the one with whom the actor talks, are not touched
 bool CAI_Stalker::needs_help() const
 {
-	if ((wound_stage() != eWoundStageDown) || !g_Alive() || !wound_recovery_enabled() || (story_id() != INVALID_STORY_ID) || const_cast<CAI_Stalker*>(this)->IsTalking())
+	if ((wound_stage() != eWoundStageDown) || !g_Alive() || heals() || !wound_recovery_enabled() || (story_id() != INVALID_STORY_ID) || const_cast<CAI_Stalker*>(this)->IsTalking())
 		return				(false);
 
 	return					((GetfHealth() < m_wound_heavy_health) && (m_medkit_time <= m_wound_stage_time));
@@ -162,6 +164,147 @@ void CAI_Stalker::recover()
 {
 	conditions().ChangeBleeding(1.f);
 	conditions().ChangeHealth(_max(m_wound_help_health - GetfHealth(), 0.f));
+}
+
+void PROBE_heal(CAI_Stalker &stalker, LPCSTR what, LPCSTR medicine, float bleeding) { // PROBE
+	static LPCSTR const stages[] = { "none", "light", "heavy", "down" }; static xr_map<u16,u32> times; u32 &time = times[stalker.ID()]; if (!strcmp(what, "begins")) time = Device.dwTimeGlobal; // PROBE
+	Msg("PROBE_HEAL %s (%s, rank %d) %s: probability %.2f, stage %s, %s, %.1f s, health %.2f, bleeding %.2f", *stalker.cName(), *stalker.CharacterInfo().Community().id(), stalker.Rank(), what, stalker.rank_healing(), stages[stalker.wound_stage()], medicine, float(Device.dwTimeGlobal - time)/1000.f, stalker.GetfHealth(), bleeding); } // PROBE
+
+// He decides once for a wound whether he can do something about it, and anew when it becomes worse. The story needs its people as they are
+void CAI_Stalker::update_healing()
+{
+	static const float		vain_part = .3f;		// of those who can not do it, the others do not even try
+
+	EWoundStage				stage = wound_stage();
+	if ((stage == eWoundStageNone) && (conditions().BleedingSpeed() > m_wound_bandage_bleeding))
+		stage				= eWoundStageLight;
+
+	if (stage > m_healing_stage) {
+		m_healing			= eHealingNone;
+		if ((story_id() == INVALID_STORY_ID) && (::Random.randF() < m_healing_readiness)) {
+			if (::Random.randF() < rank_healing())
+				m_healing	= eHealingGood;
+			else if (::Random.randF() < vain_part)
+				m_healing	= eHealingVain;
+		}
+		CInventoryItem *item = medicine(); static LPCSTR const names[] = { "does not think of it", "will try in vain", "will heal himself" }; PROBE_heal(*this, names[m_healing], item ? *item->object().cNameSect() : "has no medicine", conditions().BleedingSpeed()); // PROBE
+	}
+	m_healing_stage			= stage;
+}
+
+// the blood is stopped first
+CInventoryItem *CAI_Stalker::medicine() const
+{
+	if (conditions().BleedingSpeed() > m_wound_bandage_bleeding)
+		if (CInventoryItem *bandage = inventory().Get(CLSID_IITEM_BANDAGE, true))
+			return			(bandage);
+
+	return					(GetfHealth() < m_wound_light_health ? medkit() : 0);
+}
+
+// nobody is after him now : neither bullets nor a grenade nor an enemy at hand
+bool CAI_Stalker::healing_disturbed() const
+{
+	return					(hit_lately() || !fis_zero(suppression()) || enemy_near() || grenade());
+}
+
+// Nobody sees him, his hands are free, and nobody else does it for him. In a squad two do not do it at once, as they do not reload
+bool CAI_Stalker::should_heal()
+{
+	if ((m_healing == eHealingNone) || !g_Alive() || critically_wounded() || healing_disturbed() || enemies_see_me())
+		return				(false);
+
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(inventory().ActiveItem());
+	if (weapon && (weapon->GetState() == CWeapon::eReload))
+		return				(false);
+
+	const CAgentPlanManager	&plan = agent_manager().plan();
+	if ((plan.helped() == this) || (plan.helper() == this))
+		return				(false);
+
+	// a scheme of a script that has settings of its own for the wounded needs him as he is
+	if (wounded() ? !wound_recovery_enabled() || IsTalking() : !plan.can_reload(this))
+		return				(false);
+
+	return					(medicine() && healing_motion());
+}
+
+bool CAI_Stalker::heals() const
+{
+	return					((m_crawl_motion == eCrawlMotionHeal) || combat_action(StalkerDecisionSpace::eWorldOperatorHeal));
+}
+
+// on one knee, or in the pose of the scheme. None in a library that has not been made by probe/anims/wounded.js
+MotionID CAI_Stalker::healing_motion() const
+{
+	const CInventoryItem	*item = medicine();
+	if (!item)
+		return				(MotionID());
+
+	bool const				bandage = item->object().CLS_ID == CLSID_IITEM_BANDAGE;
+	string64				name;
+	if (wounded())
+		sprintf_s(name, bandage ? "wounded_bandage_%d" : "wounded_medkit_%d", lying_pose());
+	else
+		strcpy_s(name, bandage ? "cr_bandage_0" : "cr_medkit_0");
+	return					(smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(name));
+}
+
+// a master is quick at it, every part of the body has a blend of its own
+void CAI_Stalker::update_healing_motion(CBlend *blend)
+{
+	if (!blend)
+		return;
+
+	struct tune : public IterateBlendsCallback {
+		MotionID			m_motion;
+		float				m_speed;
+
+		virtual void operator()(CBlend &blend)
+		{
+			if (blend.motionID == m_motion)
+				blend.speed	= m_speed;
+		}
+	}						tune;
+	tune.m_motion			= blend->motionID;
+	tune.m_speed			= 1.f/rank_delay();
+	smart_cast<IKinematicsAnimated*>(Visual())->LL_IterateBlends(tune);
+}
+
+void CAI_Stalker::on_healing_started()
+{
+	shared_str const		&section = medicine()->object().cNameSect();
+	PROBE_heal(*this, "begins", *section, conditions().BleedingSpeed()); // PROBE
+	if (!pSettings->line_exist(section, "use_sound"))
+		return;
+
+	m_healing_sound.create(pSettings->r_string(section, "use_sound"), st_Effect, sg_SourceType);
+	m_healing_sound.play_at_pos(this, Position());
+}
+
+// the medicine does as much as its section says
+void CAI_Stalker::on_healing_completed()
+{
+	CInventoryItem			*item = medicine();
+	if (!item)
+		return;
+
+	PROBE_heal(*this, m_healing == eHealingGood ? "is done" : "has spent it in vain", *item->object().cNameSect(), conditions().BleedingSpeed()); // PROBE
+	if (m_healing == eHealingGood) {
+		inventory().Eat(item);
+		return;
+	}
+
+	item->object().DestroyObject();
+	m_healing				= eHealingNone;
+}
+
+// he keeps the medicine, but the less experienced does not think of it any more
+void CAI_Stalker::on_healing_broken()
+{
+	if (::Random.randF() >= rank_healing())
+		m_healing			= eHealingNone;
+	string128 why; sprintf_s(why, "breaks off (hit %d, bullets %.2f, enemy near %d, grenade %d), %s", hit_lately(), suppression(), enemy_near(), !!grenade(), m_healing == eHealingNone ? "gives it up" : "will try again"); PROBE_heal(*this, why, "keeps it", conditions().BleedingSpeed()); // PROBE
 }
 
 // in a fight and on his way through the Zone, a scheme of a script that leads him sets his walk itself
@@ -198,12 +341,12 @@ float CAI_Stalker::wound_delay() const
 
 // of ECrawlMotion
 static LPCSTR const			crawl_names[] = {
-	"wounded_crawl_in_%d", "wounded_crawl_%d", "wounded_crawl_%d",
+	"", "wounded_crawl_in_%d", "wounded_crawl_%d", "wounded_crawl_%d",
 	"wounded_attack_in_%d", "wounded_attack_%d", "wounded_attack_shoot_%d", "wounded_reload_%d", "wounded_attack_out_%d",
 	"wounded_crawl_out_%d"
 };
 
-// the poses of the badly wounded, the scheme puts him into one of them. 0 : another one, or the library of motions has no crawl, see probe/anims/crawl.js
+// the poses of the badly wounded, the scheme puts him into one of them. 0 : another one, or the library of motions has no crawl, see probe/anims/wounded.js
 u32 CAI_Stalker::lying_pose() const
 {
 	static LPCSTR const		names[] = { "waunded_1_idle_0", "wounded_2_idle_0", "wounded_3_idle_0" };
@@ -342,12 +485,15 @@ bool CAI_Stalker::find_crawl_target(Fvector &result) const
 static u32 const				fight_seen_time = 5000;			// a cover is worth more to him than an enemy whom he has not seen for so long
 static u32 const				fight_known_time = 20000;		// and then there is nobody to fight with
 
-// what he does next on his belly
+// what he does next
 CAI_Stalker::ECrawlMotion CAI_Stalker::choose_crawl_motion()
 {
 	Fvector					position;
 	if (find_fight_target(position, fight_seen_time))
 		return				(eCrawlMotionTurn);
+
+	if (should_heal())
+		return				(eCrawlMotionHeal);
 
 	if (can_crawl() && find_crawl_target(m_crawl_target))
 		return				(eCrawlMotionMove);
@@ -367,6 +513,7 @@ void CAI_Stalker::set_crawl_motion(ECrawlMotion motion)
 	if (!crawls()) {
 		animation().global_selector(CStalkerAnimationManager::AnimationSelector());
 		animation().global_callback(CStalkerAnimationManager::AnimationCallback());
+		animation().global_modifier(CStalkerAnimationManager::AnimationModifier());
 		animation().assign_bone_callbacks();
 		movement().m_head.current	= movement().m_body.current;
 		return;
@@ -392,9 +539,16 @@ void CAI_Stalker::set_crawl_motion(ECrawlMotion motion)
 			CObjectHandler::set_goal(eObjectActionIdle, inventory().ActiveItem());
 	}
 
-	string64				name;
-	sprintf_s(name, crawl_names[motion], m_crawl_pose);
-	m_crawl_animation		= smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(name);
+	if (motion == eCrawlMotionHeal) {
+		m_crawl_animation	= healing_motion();
+		animation().global_modifier(CStalkerAnimationManager::AnimationModifier(this, &CAI_Stalker::update_healing_motion));
+		on_healing_started();
+	}
+	else {
+		string64			name;
+		sprintf_s(name, crawl_names[motion], m_crawl_pose);
+		m_crawl_animation	= smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(name);
+	}
 	animation().global_selector(CStalkerAnimationManager::AnimationSelector(this, &CAI_Stalker::select_crawl_animation));
 	animation().global_callback(CStalkerAnimationManager::AnimationCallback(this, &CAI_Stalker::on_crawl_animation_end));
 }
@@ -403,6 +557,13 @@ MotionID CAI_Stalker::select_crawl_animation(bool &animation_movement_controller
 {
 	animation_movement_controller	= false;
 	return					(m_crawl_animation);
+}
+
+// from his belly : to heal himself he lies down as he lay
+void CAI_Stalker::go_on_crawling()
+{
+	ECrawlMotion const		motion = choose_crawl_motion();
+	set_crawl_motion(motion == eCrawlMotionHeal ? eCrawlMotionOut : motion);
 }
 
 void CAI_Stalker::on_crawl_animation_end()
@@ -414,7 +575,7 @@ void CAI_Stalker::on_crawl_animation_end()
 		m_crawl_direction.sub(skeleton->LL_GetTransform(skeleton->LL_BoneID("bip01_head")).c, skeleton->LL_GetTransform(skeleton->LL_BoneID("bip01_pelvis")).c);
 		m_crawl_direction.y	= 0.f;
 		m_crawl_direction.normalize_safe();
-		set_crawl_motion(choose_crawl_motion());
+		go_on_crawling();
 		break;
 	}
 	case eCrawlMotionAimIn:
@@ -423,11 +584,18 @@ void CAI_Stalker::on_crawl_animation_end()
 		break;
 	}
 	case eCrawlMotionAimOut: {
-		set_crawl_motion(choose_crawl_motion());
+		go_on_crawling();
 		break;
 	}
 	case eCrawlMotionOut: {
-		m_crawl_time		= Device.dwTimeGlobal + ::Random.randI(5000, 12000);
+		m_crawl_time		= Device.dwTimeGlobal + (should_heal() ? 0 : ::Random.randI(5000, 12000));
+		set_crawl_motion(eCrawlMotionNone);
+		break;
+	}
+	case eCrawlMotionHeal: {
+		// a bandage may be not enough, he sees it in a moment
+		on_healing_completed();
+		m_crawl_time		= Device.dwTimeGlobal + 1000;
 		set_crawl_motion(eCrawlMotionNone);
 		break;
 	}
@@ -514,7 +682,7 @@ void CAI_Stalker::update_fight(float time_delta)
 		set_crawl_motion(eCrawlMotionFire);
 	else {
 		m_crawl_time		= Device.dwTimeGlobal + look_time;
-		if (!find_fight_target(position, fight_seen_time) && can_crawl() && find_crawl_target(m_crawl_target))
+		if (!find_fight_target(position, fight_seen_time) && (should_heal() || (can_crawl() && find_crawl_target(m_crawl_target))))
 			set_crawl_motion(eCrawlMotionAimOut);
 	}
 }
@@ -561,11 +729,13 @@ void CAI_Stalker::update_crawl()
 
 		m_crawl_time		= Device.dwTimeGlobal + (fights_on() ? 300 : ::Random.randI(2000, 4000));
 		m_crawl_pose		= lying_pose();
-		if (!m_crawl_pose || (choose_crawl_motion() == eCrawlMotionOut))
+		ECrawlMotion const	motion = m_crawl_pose ? choose_crawl_motion() : eCrawlMotionOut;
+		if (motion == eCrawlMotionOut)
 			return;
 
 		m_crawl_yaw			= movement().m_body.current.yaw;
-		set_crawl_motion(eCrawlMotionIn);
+		set_crawl_motion(motion == eCrawlMotionHeal ? eCrawlMotionHeal : eCrawlMotionIn);
+		if (motion == eCrawlMotionHeal) return; // PROBE
 		Msg("PROBE_WOUNDED %s turns on his belly: pose %d, fights on %d, %.1f m behind him", *cName(), m_crawl_pose, fights_on(), m_crawl_distance); // PROBE
 		return;
 	}
@@ -573,9 +743,18 @@ void CAI_Stalker::update_crawl()
 	float const				time_delta = client_update_fdelta();
 	Fvector					position;
 	switch (m_crawl_motion) {
+	case eCrawlMotionHeal: {
+		if (!healing_disturbed())
+			break;
+
+		on_healing_broken();
+		m_crawl_time		= Device.dwTimeGlobal + ::Random.randI(1000, 3000);
+		set_crawl_motion(eCrawlMotionNone);
+		return;
+	}
 	case eCrawlMotionMove: {
 		if (!crawl(time_delta))
-			set_crawl_motion(find_fight_target(position, fight_known_time) ? eCrawlMotionTurn : eCrawlMotionOut);
+			set_crawl_motion(!should_heal() && find_fight_target(position, fight_known_time) ? eCrawlMotionTurn : eCrawlMotionOut);
 		break;
 	}
 	case eCrawlMotionTurn: {
@@ -598,7 +777,7 @@ void CAI_Stalker::update_crawl()
 	movement().m_body.current.yaw	= m_crawl_yaw;
 	movement().m_body.target.yaw	= m_crawl_yaw;
 	movement().m_head.current	= movement().m_body.current;
-	if (m_crawl_motion != eCrawlMotionIn) {
+	if (m_crawl_motion > eCrawlMotionIn) {
 		float				yaw, pitch;
 		crawl_direction().getHP(yaw, pitch);
 		movement().m_head.current.yaw	= angle_normalize_signed(-yaw);

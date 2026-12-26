@@ -1,4 +1,5 @@
 -- arena.lua : two teams on the arena of the Bar, after fight.lua. arena.start(count, rank, rank2, gun, gun2), the actor watches from above
+-- arena.medkits = true before it : everybody has a medkit and a bandage, by the profiles only one of ten carries a medkit
 arena = arena or {}
 -- nobody is put on the head of another
 local function free(p)
@@ -27,6 +28,7 @@ local function join(team, community, squad, section, x, dx, z, dz, count, rank, 
 			local id = fight.ids[#fight.ids]
 			local n = level.object_by_id(id)
 			if n then n:set_character_community(community, squad, squad) n:set_relation(game_object.friend, db.actor) n:add_restrictions("bar_restrictor,bar_arena_restrictor", "") end	-- the arena is closed for everybody else
+			if n and arena.medkits then for _, s in ipairs({ "medkit", "bandage" }) do alife():create(s, n:position(), n:level_vertex_id(), n:game_vertex_id(), id) end end
 			table.insert(team, id)
 		end
 	end
