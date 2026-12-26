@@ -18,7 +18,7 @@ function beast.start(rank, section, count, gun)
 	for i = 1, math.min(count or 3, #beast.men) do
 		local p, lv = put(beast.men[i])
 		if p and beast.boxes then
-			local box = objects.crate("konteyner_01", p.x, p.z, true, 500)
+			local box = objects.crate("konteyner_01", p.x, p.z)
 			for k = 1, 100 do if box and level.object_by_id(box) then break end wait(50) end
 			wait(500)
 			p.y = p.y + 1.2
@@ -46,8 +46,12 @@ function beast.start(rank, section, count, gun)
 		if not b then log("BEAST it has not come") return end
 		b:add_restrictions("bar_restrictor,bar_arena_restrictor", "")
 		beast.id = id
-		-- it comes to them itself, it does not wait until it hears somebody
-		b:make_object_visible_somewhen(beast.ids[1] and level.object_by_id(beast.ids[1]) or db.actor)
+		-- it comes to them itself, it does not wait until it hears somebody: each to a man of its own, to the actor if there are none. They know of it too
+		b:make_object_visible_somewhen(#beast.ids > 0 and level.object_by_id(beast.ids[(i - 1) % #beast.ids + 1]) or db.actor)
+		for _, man in ipairs(beast.ids) do
+			local n = level.object_by_id(man)
+			if n and n:alive() then n:make_object_visible_somewhen(b) end
+		end
 		log(string.format("BEAST %s %d against %d men of the rank %d", b:section(), id, #beast.ids, rank or 0))
 	end
 end

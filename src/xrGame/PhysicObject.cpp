@@ -34,6 +34,14 @@ BOOL CPhysicObject::net_Spawn(CSE_Abstract* DC)
 	CSE_Abstract			*e	= (CSE_Abstract*)(DC);
 	CSE_ALifeObjectPhysic	*po	= smart_cast<CSE_ALifeObjectPhysic*>(e);
 	R_ASSERT				(po);
+
+	// a section that has a model has given it to Visual() already, see CObject::Load
+	if (!Visual() && !shared_str(po->get_visual()).size()) {
+		Msg					("! physic object %s of the section %s has no model", e->name_replace(), *e->s_name);
+		setID				(e->ID);	// it is taken away by its number, that of the actor is 0
+		return				FALSE;
+	}
+
 	m_type					= EPOType(po->type);
 	m_mass					= po->mass;
 	set_collision_hit_callback	(NULL);

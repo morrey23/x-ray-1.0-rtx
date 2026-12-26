@@ -1,0 +1,25 @@
+; objects.ltx : things of the levels by their models, objects.lua puts them on the arena : objects.crate("box_wood_01", x, z) makes [probe_box_wood_01].
+; The things of the game have their models in the spawn of the level and not in the section, here it is the other way round.
+; give.js adds this file to the end of system.ltx while the probe copy starts, take_back in cover.sh takes it away, the game never has it.
+; The weight is that of the model : the container 130 kg and more, the box 50, the barrels 60, the metal box 15
+
+[probe_konteyner_01]:physic_object
+visual = physics\box\konteyner_01
+
+[probe_box_wood_01]:physic_destroyable_object
+visual = physics\box\box_wood_01
+
+[probe_box_metall_01]:physic_destroyable_object
+visual = physics\box\box_metall_01
+
+[probe_bochka_close_1]:physic_destroyable_object
+visual = physics\balon\bochka_close_1
+
+[probe_bochka_close_3]:physic_destroyable_object
+visual = physics\balon\bochka_close_3
+
+[probe_vedro_01]:physic_destroyable_object
+visual = physics\decor\vedro_01
+
+[probe_stul_wood_01]:physic_destroyable_object
+visual = physics\stul\stul_wood_01
