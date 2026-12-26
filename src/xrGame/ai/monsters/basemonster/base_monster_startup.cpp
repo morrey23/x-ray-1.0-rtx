@@ -39,6 +39,7 @@ void CBaseMonster::Load(LPCSTR section)
 	m_cover_evaluator_close_point	= xr_new<CCoverEvaluatorCloseToEnemy>	(&movement().restrictions());
 
 	MeleeChecker.load				(section);
+	EnemyMemory.load				(section);
 	Morale.load						(section);
 
 	m_pPhysics_support				->in_Load(section);
@@ -142,6 +143,7 @@ void CBaseMonster::reinit()
 	HitMemory.clear						();
 
 	EnemyMan.reinit						();
+	m_time_enemy_accessible				= 0;
 	CorpseMan.reinit					();
 
 	StateMan->reinit					();
