@@ -297,6 +297,7 @@ void CPHElement::TransformPosition(const Fmatrix &form)
 	dBodySetRotation(m_body,dBM);
 	VERIFY_BOUNDARIES2(new_bm.c,phBoundaries,PhysicsRefObject(),"TransformPosition dest pos");
 	dBodySetPosition(m_body,new_bm.c.x,new_bm.c.y,new_bm.c.z);
+	CPHGeometryOwner::clear_motion_history();
 	CPHDisablingFull::Reinit();
 	m_body_interpolation.ResetPositions();
 	m_body_interpolation.ResetRotations();
