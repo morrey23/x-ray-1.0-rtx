@@ -733,8 +733,9 @@ void CScriptGameObject::jump(const Fvector &position, float factor)
 void CScriptGameObject::make_object_visible_somewhen	(CScriptGameObject *object)
 {
 	CAI_Stalker		*stalker = smart_cast<CAI_Stalker*>(&this->object());
-	if (!stalker) {
-		ai().script_engine().script_log			(ScriptStorage::eLuaMessageTypeError,"CAI_Stalker : cannot access class member make_object_visible_somewhen!");
+	CBaseMonster	*monster = smart_cast<CBaseMonster*>(&this->object());
+	if (!stalker && !monster) {
+		ai().script_engine().script_log			(ScriptStorage::eLuaMessageTypeError,"CGameObject : cannot access class member make_object_visible_somewhen!");
 		return;
 	}
 
@@ -744,7 +745,10 @@ void CScriptGameObject::make_object_visible_somewhen	(CScriptGameObject *object)
 		return;
 	}
 
-	stalker->memory().make_object_visible_somewhen	(entity_alive);
+	if (stalker)
+		stalker->memory().make_object_visible_somewhen	(entity_alive);
+	else
+		monster->EnemyMan.add_enemy	(entity_alive);
 }
 
 void CScriptGameObject::sell_condition			(CScriptIniFile *ini_file, LPCSTR section)

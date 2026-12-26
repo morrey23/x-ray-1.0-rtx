@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../../dragged_body.h"
+
 #include "../../../../Include/xrRender/Kinematics.h"
 #include "../../../ai_space.h"
 #include "../../../level_graph.h"
@@ -567,33 +569,7 @@ bool CStateBloodsuckerAbductAbstract::can_leap_to(const Fvector &position) const
 TEMPLATE_SPECIALIZATION
 bool CStateBloodsuckerAbductAbstract::can_drag_to(const Fvector &position) const
 {
-	const CLevelGraph					&graph = ai().level_graph();
-	const Fvector						start = object->Position();
-	const u32							start_vertex = object->ai_location().level_vertex_id();
-
-	Fvector	side;
-	side.sub							(position, start);
-	side.set							(side.z, 0.f, -side.x);
-	side.normalize_safe					();
-
-	static const float					offsets[] = { 0.f, -ABDUCT_DRAG_WIDTH, ABDUCT_DRAG_WIDTH };
-	for (float offset : offsets) {
-		const Fvector					to = Fvector().mad(position, side, offset);
-		if (!graph.valid_vertex_position(to))	return false;
-
-		// he may stand by a wall now
-		Fvector							from = Fvector().mad(start, side, offset);
-		u32								vertex = graph.check_position_in_direction(start_vertex, start, from);
-		if (!graph.valid_vertex_id(vertex)) {
-			from						= start;
-			vertex						= start_vertex;
-		}
-
-		vertex							= graph.check_position_in_direction(vertex, from, to);
-		if (!graph.valid_vertex_id(vertex) || !object->control().path_builder().accessible(vertex))	return false;
-	}
-
-	return true;
+	return (can_drag_body(object->Position(), object->ai_location().level_vertex_id(), position, ABDUCT_DRAG_WIDTH, [this](u32 vertex_id) { return object->control().path_builder().accessible(vertex_id); }));
 }
 
 // far, dark and away from the people

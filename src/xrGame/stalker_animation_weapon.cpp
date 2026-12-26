@@ -104,15 +104,31 @@ float CStalkerAnimationManager::out_of_reach		(EHand hand, Fvector const& place)
 	return							(_max(shoulder.distance_to(place) - length,0.f));
 }
 
-// it has been laid out in the frame of the object before the body is shifted after the feet. Whoever has said in this frame where he wants the hand has it
-void CStalkerAnimationManager::follow				(EHand hand, Fmatrix place)
+// The hand goes with the weapon, the place has been laid out in the frame of the object before the body is shifted after the feet. Who wants the hand for a
+// motion of his own has it till it has come back from there. If nothing pulls it any more it is let go at once : it is where the animation has it
+bool CStalkerAnimationManager::follow				(EHand hand, Fmatrix place, bool pulls)
 {
-	if (m_arms[hand].m_frame == Device.dwFrame)
-		return;
+	arm								&arm = m_arms[hand];
+	if ((arm.m_time == Device.dwTimeGlobal) || (!arm.m_follows && !fis_zero(arm.weight())))
+		return						(false);
+
+	if (!pulls && !arm.m_follows)
+		return						(false);
 
 	CIKLimbsController				*legs = object().character_ik_controller();
 	place.c.y						+= legs ? legs->shift() : 0.f;
-	reach							(hand,Fmatrix().mul_43(object().XFORM(),place),s_reach_weight,s_elbow_hang);
+	reach							(hand,Fmatrix().mul_43(object().XFORM(),place),pulls ? s_reach_weight : 0.f,s_elbow_hang);
+	arm.m_follows					= pulls;
+	return							(pulls);
+}
+
+void CStalkerAnimationManager::release				()
+{
+	for (arm &hand : m_arms)
+		if (hand.m_follows) {
+			hand.m_weight			= 0.f;
+			hand.m_follows			= false;
+		}
 }
 
 // The motions have been made for one body and for a few weapons, his jacket is thicker and his weapon is longer. The weapon goes out of the clothes along the
@@ -136,6 +152,7 @@ void CStalkerAnimationManager::update_weapon_shift	()
 		m_weapon_shift.set			(0.f,0.f,0.f);
 		m_weapon_target				= m_weapon_shift;
 		m_weapon_depth				= m_forend_lift = m_left_hold = 0.f;
+		release						();
 		return;
 	}
 
@@ -209,24 +226,27 @@ void CStalkerAnimationManager::update_weapon_shift	()
 		m_weapon_shift				= m_weapon_target;
 	else
 		m_weapon_shift.mad			(way,_min(_min(speed,s_softness*rest)*Device.fTimeDelta/rest,1.f));
-	if (strapped)
+	if (strapped) {
+		release						();
 		return;
+	}
 
 	// the hands go with it so far as the arms let them
 	chest.transform_dir				(shift,m_weapon_shift);
 	Fmatrix							right = kinematics.LL_GetTransform(m_arms[eHandRight].m_bones[2]), left = kinematics.LL_GetTransform(m_arms[eHandLeft].m_bones[2]);
 	float const						length = shift.magnitude();
-	if (!fis_zero(length)) {
+	if (!fis_zero(length))
 		shift.mul					(_max(1.f - out_of_reach(eHandRight,Fvector().add(right.c,shift))/length,0.f));
-		right.c.add					(shift);
-		follow						(eHandRight,right);
-	}
-	if (!fis_zero(m_left_hold)) {
-		left.c.mad					(shift,m_left_hold).mad(place.j,m_left_hold*m_forend_lift);
-		for (u32 i = 0; i < 3; ++i)
-			left.c.mad				(place.k,-out_of_reach(eHandLeft,left.c));
-		follow						(eHandLeft,left);
-	}
+	right.c.add						(shift);
+	bool const						moved = follow(eHandRight,right,!fis_zero(length));
+
+	left.c.mad						(shift,moved ? m_left_hold : 0.f).mad(place.j,m_left_hold*m_forend_lift);
+	for (u32 i = 0; i < 3; ++i)
+		left.c.mad					(place.k,-out_of_reach(eHandLeft,left.c));
+	follow							(eHandLeft,left,!fis_zero(m_left_hold) && (moved || !fis_zero(m_forend_lift)));
+
+	if (!moved)
+		return;
 
 	object().XFORM().transform_dir	(shift);
 	weapon->XFORM().c.add			(shift);

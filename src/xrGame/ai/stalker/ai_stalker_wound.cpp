@@ -35,6 +35,7 @@
 #include "../../weapon.h"
 #include "../../effectorshot.h"
 #include "../../clsid_game.h"
+#include "../../dragged_body.h"
 #include "../../../Include/xrRender/Kinematics.h"
 
 using namespace StalkerSpace;
@@ -352,11 +353,12 @@ float CAI_Stalker::wound_delay() const
 	return					(hardly_stands() ? m_wound_heavy_delay : m_wound_light_delay);
 }
 
-// of ECrawlMotion
+// of ECrawlMotion : the pose and the weapon
 static LPCSTR const			crawl_names[] = {
 	"", "wounded_crawl_in_%d", "wounded_crawl_%d", "wounded_crawl_%d",
 	"wounded_attack_in_%d", "wounded_attack_%d", "wounded_attack_shoot_%d", "wounded_reload_%d", "wounded_attack_out_%d",
-	"wounded_crawl_out_%d"
+	"wounded_crawl_out_%d",
+	"wounded_drag_in_%d", "wounded_drag_%d", "wounded_drag_aim_%d_%d", "wounded_drag_shoot_%d_%d", "wounded_drag_reload_%d_%d", "wounded_drag_out_%d"
 };
 
 // the poses of the badly wounded, the scheme puts him into one of them. 0 : another one, or the library of motions has no crawl, see probe/anims/wounded.js
@@ -501,6 +503,9 @@ static u32 const				fight_known_time = 20000;		// and then there is nobody to fi
 // what he does next
 CAI_Stalker::ECrawlMotion CAI_Stalker::choose_crawl_motion()
 {
+	if (waits_for_drag())
+		return				(eCrawlMotionOut);
+
 	Fvector					position;
 	if (find_fight_target(position, fight_seen_time))
 		return				(eCrawlMotionTurn);
@@ -520,9 +525,14 @@ void CAI_Stalker::set_crawl_motion(ECrawlMotion motion)
 		return;
 
 	bool const				lay = !crawls();
+	bool const				aims = (motion == eCrawlMotionAim) || (motion == eCrawlMotionDragAim);
+	bool const				fires = (motion == eCrawlMotionFire) || (motion == eCrawlMotionDragFire);
 	m_crawl_motion			= motion;
+	if ((motion < eCrawlMotionDragIn) || (motion > eCrawlMotionDragOut))
+		xr_delete(m_dragged_body);
+
 	// his head looks where it lies, and not where his body does. The weapon does not swing after the left hand while he crawls
-	animation().global_hand_usage((motion != eCrawlMotionAim) && (motion != eCrawlMotionFire) && crawls());
+	animation().global_hand_usage(!aims && !fires && crawls());
 	if (!crawls()) {
 		animation().global_selector(CStalkerAnimationManager::AnimationSelector());
 		animation().global_callback(CStalkerAnimationManager::AnimationCallback());
@@ -537,16 +547,16 @@ void CAI_Stalker::set_crawl_motion(ECrawlMotion motion)
 
 	if (motion == eCrawlMotionMove)
 		m_crawl_time		= Device.dwTimeGlobal + ::Random.randI(4000, 9000);
-	else if (motion == eCrawlMotionAim)
+	else if (aims)
 		m_crawl_time		= Device.dwTimeGlobal + iFloor(rank_delay()*float(::Random.randI(1200, 3000)));
-	else if (motion == eCrawlMotionFire)
+	else if (fires)
 		m_crawl_time		= Device.dwTimeGlobal + ::Random.randI(500, 1000);
 
-	if (motion == eCrawlMotionFire) PROBE_last_stand(*this, "fires"); // PROBE
+	if (fires) PROBE_last_stand(*this, "fires"); // PROBE
 	if (fights_on()) {
-		if (motion == eCrawlMotionFire)
+		if (fires)
 			CObjectHandler::set_goal(eObjectActionFire1, inventory().ActiveItem(), 2, 4, 3000, 3000);
-		else if ((motion == eCrawlMotionAimIn) || (motion == eCrawlMotionAim) || (motion == eCrawlMotionReload))
+		else if (aims || (motion == eCrawlMotionAimIn) || (motion == eCrawlMotionReload) || (motion == eCrawlMotionDragReload))
 			CObjectHandler::set_goal(eObjectActionAimReady1, inventory().ActiveItem());
 		else
 			CObjectHandler::set_goal(eObjectActionIdle, inventory().ActiveItem());
@@ -559,7 +569,7 @@ void CAI_Stalker::set_crawl_motion(ECrawlMotion motion)
 	}
 	else {
 		string64			name;
-		sprintf_s(name, crawl_names[motion], m_crawl_pose);
+		sprintf_s(name, crawl_names[motion], m_crawl_pose, melee_slot() == 1 ? 1 : 2);
 		m_crawl_animation	= smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(name);
 	}
 	animation().global_selector(CStalkerAnimationManager::AnimationSelector(this, &CAI_Stalker::select_crawl_animation));
@@ -600,7 +610,16 @@ void CAI_Stalker::on_crawl_animation_end()
 		go_on_crawling();
 		break;
 	}
-	case eCrawlMotionOut: {
+	case eCrawlMotionDragIn: {
+		set_crawl_motion(eCrawlMotionDrag);
+		break;
+	}
+	case eCrawlMotionDragReload: {
+		set_crawl_motion(eCrawlMotionDragAim);
+		break;
+	}
+	case eCrawlMotionOut:
+	case eCrawlMotionDragOut: {
 		m_crawl_time		= Device.dwTimeGlobal + (should_heal() ? 0 : ::Random.randI(5000, 12000));
 		set_crawl_motion(eCrawlMotionNone);
 		break;
@@ -681,7 +700,7 @@ void CAI_Stalker::update_fight(float time_delta)
 	float const				angle = turn_crawl(position, turn_speed*time_delta);
 	bool const				reloads = weapon->GetState() == CWeapon::eReload;
 	bool const				can_fire = !reloads && weapon->GetAmmoElapsed() && (angle <= fire_angle) && memory().visual().visible_now(memory().enemy().selected());
-	if (angle > max_angle)
+	if ((angle > max_angle) || waits_for_drag())
 		set_crawl_motion(eCrawlMotionAimOut);
 	else if (reloads)
 		set_crawl_motion(eCrawlMotionReload);
@@ -754,6 +773,11 @@ void CAI_Stalker::update_crawl()
 	}
 
 	float const				time_delta = client_update_fdelta();
+	if (m_dragged_body) {
+		update_drag(time_delta);
+		return;
+	}
+
 	Fvector					position;
 	switch (m_crawl_motion) {
 	case eCrawlMotionHeal: {
@@ -773,7 +797,7 @@ void CAI_Stalker::update_crawl()
 	case eCrawlMotionTurn: {
 		static const float	precision = deg2rad(5.f);
 
-		if (!find_fight_target(position, fight_known_time))
+		if (!find_fight_target(position, fight_known_time) || waits_for_drag())
 			set_crawl_motion(eCrawlMotionOut);
 		else if (turn_crawl(position, crawl_turn_speed*time_delta) < precision)
 			set_crawl_motion(eCrawlMotionAimIn);

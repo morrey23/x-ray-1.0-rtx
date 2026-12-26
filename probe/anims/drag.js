@@ -3,10 +3,10 @@
 // norm_drag_in_S, norm_drag_S, norm_drag_out_S : S 0 both hands hold, the weapon is on his back; 1 the left one holds, a pistol in the right one looks over the wounded; 2 the same with a rifle at his side.
 // The wounded lies on his back, his shoulders are lifted, his heels are on the floor : wounded_drag_in_N, wounded_drag_N, wounded_drag_out_N from and to the pose N of the scheme, he holds his wound;
 // wounded_drag_aim_N_S, wounded_drag_shoot_N_S, wounded_drag_reload_N_S he fires over his feet with a pistol (1) or with a longer weapon (2).
-// The engine corrects all of it in every frame, see body_drag.cpp : the hands come to the straps of that very man, the body to the height of the floor and to the way it is dragged.
+// The engine corrects all of it in every frame, see dragged_body.cpp : the hands come to the straps of that very man, the body to the height of the floor and to the way it is dragged.
 const B=require('./body.js'),F=require('./fold.js');
 const [,,lib,visual,out]=process.argv;if(!out){console.log('node drag.js <library.omf> <visual.ogf> <out.omf>');process.exit(1);}
-const {sub,add,mulv,dot,nrm,cross,mix,only,at,inv,rot,Y,smooth,turned}=B,{bones,parent,motion,local,world,limb,follow,low,push,moved,write}=B.open(lib,visual);
+const {sub,add,mulv,dot,nrm,cross,mix,only,at,inv,rot,Y,smooth,turned}=B,{bones,parent,L,motion,local,world,limb,follow,low,push,moved,write}=B.open(lib,visual);
 const X=[1,0,0],Z=[0,0,1],DEG=Math.PI/180,TAU=Math.PI*2,FPS=30;
 const TORSO=['bip01_spine','bip01_spine1','bip01_spine2','bip01_neck','bip01_head'],POSES=['waunded_1_idle_0','wounded_2_idle_0','wounded_3_idle_0'];
 const n=(s,k)=>`bip01_${s}_${k}`,turn=(ax,deg,m)=>F.mul(rot(ax,deg*DEG),m);
@@ -65,7 +65,9 @@ const walk=(S,f)=>{const t=f/FPS,p=t/STEP,q=TAU*p,glance=smooth(Math.max(0,Math.
  if(S===1){const h=world(PISTOL)[n('r','hand')];fingers(l,'r',PISTOL);arm(w,l,'r',at(h,add(w.bip01_r_upperarm.c,[-.02,.06,.44])),[.7,-.7,0]);}
  if(S===2){const s=world(SIDE),h=s[n('r','hand')];fingers(l,'r',SIDE);arm(w,l,'r',at(turn(Y,-24,turn(X,8,h)),add(w.bip01_r_upperarm.c,[.17,-.28,.05])),[.8,-.1,-.8]);}
  return l;};
-for(const S of [0,1,2]){const loop=frames(STEP*CYCLES,f=>walk(S,f)),stands=[RELAXED,PISTOL,RIFLE][S],way=between(stands,loop[0],Math.round(WAY*FPS)+1);push('norm_drag_in_'+S,way,2);push('norm_drag_'+S,loop,0);push('norm_drag_out_'+S,[...way].reverse(),2);
+// when a foot stands, the engine puts it on the floor then
+const SECONDS=STEP*CYCLES,marks=[['Left foot',0],['Right foot',.5]].map(([name,ph])=>{const at=[];for(let k=-1;k<=CYCLES;k++){const a=Math.max(0,(k-ph)*STEP),z=Math.min(SECONDS,(k-ph+STANCE)*STEP);if(z>a)at.push([a,z]);}return{name,at,eol:'\r\n'};});
+for(const S of [0,1,2]){const loop=frames(SECONDS,f=>walk(S,f)),stands=[RELAXED,PISTOL,RIFLE][S],way=between(stands,loop[0],Math.round(WAY*FPS)+1);push('norm_drag_in_'+S,way,2);push('norm_drag_'+S,loop,16);L.defs[L.defs.length-1].marks=marks;push('norm_drag_out_'+S,[...way].reverse(),2);
  const w=world(loop[0]);console.log('norm_drag_'+S,'the left hand',w.bip01_l_hand.c.map(v=>v.toFixed(2)).join(' '),'shoulder',w.bip01_l_upperarm.c.map(v=>v.toFixed(2)).join(' '));}
 console.log('the feet carry him',(STROKE/(STEP*STANCE)).toFixed(2),'metres a second');
 POSES.forEach((pose,i)=>{const a=local(pose,0),wa=world(a),head=heading(wa),x=wa.bip01_pelvis.c[0],z=wa.bip01_pelvis.c[2],there=ls=>ls.map(l=>moved(l,head+Math.PI,x,z)),N=i+1,drag=there(DRAGGED['']),way=between(a,drag[0],Math.round(1.2*FPS)+1);

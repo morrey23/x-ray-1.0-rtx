@@ -84,7 +84,11 @@ void CParticlesPlayer::LoadParticles(IKinematics* K)
 		for (CInifile::SectCIt I = data.Data.begin(); I != data.Data.end(); I++){
 			const CInifile::Item& item = *I;
 			u16 index = K->LL_BoneID(*item.first);
-			R_ASSERT3(index != BI_NONE, "Particles bone not found", *item.first);
+			// the model of the chimera names one that it does not have
+			if (index == BI_NONE) {
+				Msg("! There is no bone %s for particles in the model", *item.first);
+				continue;
+			}
 			Fvector					offs;
 			sscanf(*item.second, "%f,%f,%f", &offs.x, &offs.y, &offs.z);
 			m_Bones.push_back(SBoneInfo(index, offs));

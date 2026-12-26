@@ -417,6 +417,19 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldDragWounded
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldDragWounded : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+							CStalkerPropertyEvaluatorShouldDragWounded	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type		evaluate									();
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorShouldHeal
 //////////////////////////////////////////////////////////////////////////
 
@@ -426,6 +439,19 @@ protected:
 
 public:
 							CStalkerPropertyEvaluatorShouldHeal	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type		evaluate							();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldSearchBody
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldSearchBody : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+							CStalkerPropertyEvaluatorShouldSearchBody	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
 	virtual _value_type		evaluate							();
 };
 

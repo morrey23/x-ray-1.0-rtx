@@ -18,6 +18,7 @@
 #include "inventory.h"
 #include "stalker_animation_manager_impl.h"
 #include "motion_room.h"
+#include "../xrEngine/motion.h"
 
 const float right_forward_angle			= PI_DIV_4;
 const float left_forward_angle			= PI_DIV_4;
@@ -160,6 +161,11 @@ float CStalkerAnimationManager::legs_mixed_speed			()
 float CStalkerAnimationManager::legs_speed				(float path_speed)
 {
 	static const float			min_part = .2f;
+
+	// and a motion of the whole body carries him itself
+	CBlend const* const			blend = global().blend();
+	if (blend && (m_skeleton_animated->LL_GetMotionDef(global().animation())->flags & esmUseFootSteps))
+		return					(motion_room::get_step(object(),global().animation()).magnitude()*blend->speed);
 
 	return						(legs().blend() ? _min(path_speed,_max(legs_mixed_speed(),min_part*path_speed)) : path_speed);
 }

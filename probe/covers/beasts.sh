@@ -22,7 +22,7 @@ case $S in
 	boars) start 2 boar_normal 3;;
 	sucker) start 1 bloodsucker_normal 2;;
 	controller) R=${2:-950}; start 1 m_controller_normal 1;;
-	burer) start 1 burer_normal_indoor 2 false true; for at in "150, 112" "154, 114" "149, 116" "156, 119" "152, 121"; do lua "objects.crate([[box_wood_01]], $at, false, 60)"; done;;
+	burer) start 1 burer_normal_indoor 2 false true; for at in "150, 112" "154, 114" "149, 116" "156, 119" "152, 121"; do lua "objects.crate([[box_wood_01]], $at)"; done;;
 	chimera) R=${2:-950}; start 1 chimera_weak 2;;
 	hide) start 3 dog_normal 0;;
 	*) echo "no such scene"; exit 1;;

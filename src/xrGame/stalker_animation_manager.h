@@ -138,9 +138,10 @@ private:
 		Fmatrix						m_place;				// somebody wants the hand there, in the world
 		float						m_weight;
 		float						m_hang;					// so strong the elbow is drawn to where it hangs by itself
-		u32							m_frame;				// when he has said it
+		bool						m_follows;				// the weapon that is moved out of the clothes, nobody else has said anything
+		u32							m_time;					// when he has said it
 
-		bool						wanted					() const;
+		float						weight					() const;	// it fades when he is silent
 		Fmatrix						place					() const;	// in the frame of the object
 		bool						has						(CBoneInstance const* bone, u32 index) const;	// it is what will be drawn
 	};
@@ -171,7 +172,8 @@ private:
 			void					lay_out_animation		();
 			bool					find_forend				(Fmatrix const& weapon, weapon_room::surface const& surface, float& lift) const;
 			float					out_of_reach			(StalkerSpace::EHand hand, Fvector const& place) const;
-			void					follow					(StalkerSpace::EHand hand, Fmatrix place);
+			bool					follow					(StalkerSpace::EHand hand, Fmatrix place, bool pulls);
+			void					release					();		// both hands
 
 public:
 			void					update_weapon_shift		();

@@ -95,6 +95,7 @@ class CDangerLocation;
 class CStalkerActionBase;
 class CStalkerCombatActionSmartCover;
 class CRestrictedObject;
+class CDraggedBody;
 
 class CAI_Stalker :
 	public CCustomMonster,
@@ -158,6 +159,7 @@ private:
 	float							m_fRankGrenadeMistakes[StalkerSpace::eGrenadeMistakeNone];	// the probability of every mistake then
 	float							m_fRankRoll;		// how often he throws himself behind a cover with a roll, 0 - he can not do it
 	float							m_fRankHealing;		// the probability that he can heal himself
+	float							m_fRankGreed;		// how far he goes to search a body and how much he takes, 0 - he does not
 
 	// what his own shots have done to his aim
 private:
@@ -233,6 +235,11 @@ private:
 	CKick							m_kick;
 	u32								m_next_kick_time;			// when he looks for a thing to kick again
 
+	// bodies of enemies
+	u16								m_body_id;					// he goes to it and looks through its things
+	u32								m_next_search_time;			// when he gives it up or looks for another one
+	bool							m_searched;					// he is dead, and somebody has done it
+
 	smart_cover::hurdle				m_ledge;					// beasts do not reach him there
 	bool							m_ledge_found;
 	u32								m_next_ledge_time;			// when he looks for one again
@@ -246,6 +253,10 @@ private:
 	Fvector							m_seize_position;
 	MotionID						m_seize_motion;
 	u32								m_seize_end_time;
+
+	// by a comrade, while he lies
+	CDraggedBody					*m_dragged_body;
+	u32								m_drag_end_time;
 
 	// best item/ammo selection members
 public:
@@ -523,6 +534,10 @@ public:
 	MotionID					kick_animation(u32 slot) const;
 	void						on_kick_completed(bool kicked);
 
+	bool						should_search_body();
+	CAI_Stalker					*body_to_search() const;
+	void						on_search_completed();
+
 	bool						find_ledge();
 	bool						safe_on_ledge() const;		// of all whom he fights only the one that leaps gets him there
 	IC		const smart_cover::hurdle	&ledge() const;
@@ -550,6 +565,8 @@ public:
 	CGrenade					*smoke_grenade() const;
 	void						take_grenade(CGrenade &grenade);
 	CInventoryItem				*medkit() const;
+	bool						can_search_body(const CAI_Stalker &body) const;
+	xr_vector<CInventoryItem*>	useful_loot(const CAI_Stalker &body) const;
 
 	static const StalkerSpace::SLaunchStyle	&launch_style(const CWeapon &launcher);
 	static float				launch_min_distance(const CWeapon &launcher);	// nearer he kills himself, or the grenade is not armed yet
@@ -575,7 +592,14 @@ public:
 	bool						seize(const Fvector &position, LPCSTR motion);
 	IC		bool						seized() const;
 	IC		const MotionID				&seize_motion() const;
+	bool						drag(const Fvector &collar, float time_delta);
+	IC		const CDraggedBody			*dragged_body() const;	// 0 : nobody drags him
+	void						find_collar(Fvector &position, Fvector &direction) const;
+	const CCoverPoint			*find_drag_cover(const CAI_Stalker &wounded) const;
 private:
+	bool						waits_for_drag() const;
+	void						place_dragged_body();
+	void						update_drag(float time_delta);
 	void						update_seize();
 	void						remember_blow(const Fvector &position);
 
@@ -1039,6 +1063,12 @@ private:
 		eCrawlMotionReload,
 		eCrawlMotionAimOut,
 		eCrawlMotionOut,			// he lies down as he lay
+		eCrawlMotionDragIn,			// on his back, somebody drags him by the collar
+		eCrawlMotionDrag,			// he holds his wound
+		eCrawlMotionDragAim,		// over his feet
+		eCrawlMotionDragFire,
+		eCrawlMotionDragReload,
+		eCrawlMotionDragOut,
 		eCrawlMotionNone,
 	};
 

@@ -56,6 +56,7 @@
 #include "../../alife_human_brain.h"
 #include "../../profiler.h"
 #include "../../BoneProtections.h"
+#include "../../dragged_body.h"
 #include "../../stalker_animation_names.h"
 #include "../../stalker_decision_space.h"
 #include "../../stalker_thing_actions.h"
@@ -87,6 +88,7 @@ m_death_sound_enabled(true)
 	m_power_fx_factor = flt_max;
 	m_wounded = false;
 	m_crawl_motion = eCrawlMotionNone;
+	m_dragged_body = 0;
 #ifdef DEBUG
 	m_debug_planner = 0;
 	m_dbg_hud_draw = false;
@@ -219,6 +221,9 @@ void CAI_Stalker::reinit()
 	m_next_thing_time = 0;
 	m_kick.m_thing_id = u16(-1);
 	m_next_kick_time = 0;
+	m_body_id = u16(-1);
+	m_next_search_time = 0;
+	m_searched = false;
 	m_ledge_found = false;
 	m_next_ledge_time = 0;
 	m_next_push_time = 0;
@@ -731,6 +736,9 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float expirienced_rank_healing = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "healing_experienced_k", 0.f);
 	static float min_rank_healing = .03f;		// nobody is hopeless
 
+	static float novice_rank_greed = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "greed_novice_k", 0.f);
+	static float expirienced_rank_greed = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "greed_experienced_k", 0.f);
+
 	// a master begins at 900, see the rating in game_relations.ltx; the original game took everybody over 100 for the best
 	float rank_k = float(Rank()) / 900.f;
 	clamp(rank_k, 0.f, 1.f);
@@ -771,6 +779,8 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 		m_fRankGrenadeMistakes[i] = _max(personal(READ_IF_EXISTS(pSettings, r_float, "ranks_properties", novice, 0.f), READ_IF_EXISTS(pSettings, r_float, "ranks_properties", expirienced, 0.f)), 0.f);
 	}
 
+	m_fRankGreed = _max(personal(novice_rank_greed, expirienced_rank_greed), 0.f);
+
 	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
 	if (SpecificCharacter().panic_threshold() >= 0.f) {
 		m_panic_threshold = SpecificCharacter().panic_threshold();
@@ -783,6 +793,10 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_healing_readiness = pSettings->section_exist("communities_healing") ? READ_IF_EXISTS(pSettings, r_float, "communities_healing", *CharacterInfo().Community().id(), 1.f) : 1.f;
 	if (pSettings->section_exist("communities_last_stand"))
 		m_fRankLastStand *= READ_IF_EXISTS(pSettings, r_float, "communities_last_stand", *CharacterInfo().Community().id(), 1.f);
+	if (pSettings->section_exist("communities_greed"))
+		m_fRankGreed *= READ_IF_EXISTS(pSettings, r_float, "communities_greed", *CharacterInfo().Community().id(), 1.f);
+	if (story_id() != INVALID_STORY_ID)
+		m_fRankGreed = 0.f;
 
 	sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
 
@@ -819,6 +833,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 
 void CAI_Stalker::net_Destroy()
 {
+	xr_delete(m_dragged_body);
 	inherited::net_Destroy();
 	CInventoryOwner::net_Destroy();
 	m_pPhysics_support->in_NetDestroy();

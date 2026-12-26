@@ -113,7 +113,8 @@ _value_type CStalkerPropertyEvaluatorEnemies::evaluate	()
 	if (Device.dwTimeGlobal < m_object->memory().enemy().last_enemy_time() + m_time_to_wait)
 		return			(true);
 
-	return				(false);
+	// the scripts call him back to his work when there are no enemies
+	return				(m_time_to_wait && m_object->should_search_body());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -613,6 +614,35 @@ _value_type CStalkerPropertyEvaluatorShouldHelpWounded::evaluate	()
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldSearchBody
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldSearchBody::CStalkerPropertyEvaluatorShouldSearchBody	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldSearchBody::evaluate	()
+{
+	return						(object().should_search_body());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldDragWounded
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldDragWounded::CStalkerPropertyEvaluatorShouldDragWounded	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldDragWounded::evaluate	()
+{
+	const CAgentPlanManager		&plan = object().agent_manager().plan();
+	return						((plan.helper() == &object()) && plan.drag_cover());
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorShouldHeal
 //////////////////////////////////////////////////////////////////////////
 
@@ -662,7 +692,7 @@ _value_type CStalkerPropertyEvaluatorInSmartCover::evaluate	()
 		return					(false);
 
 	// he ends what he has begun, and the one who has just left a pose does not take another one at once
-	static u32 const			s_pause = 4000;
+	static u32 const			s_pause = 1500;
 	const CStalkerCombatActionSmartCover	*action = object().smart_cover_action();
 	if (action) {
 		m_last_time				= Device.dwTimeGlobal;
