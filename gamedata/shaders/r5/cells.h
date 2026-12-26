@@ -110,6 +110,12 @@ float2 get_thickness(float3 p)
 	return get_thickness(p, 0);
 }
 
+// How much of what is behind it a ball of fire hides, in its middle.
+float get_blast_cover(uint number)
+{
+	return smoothstep(1, 0.35, blast_ages[number].x);
+}
+
 // What is left of the sight after so much of the way.
 float get_veil(float3 from, float3 way, float length)
 {
@@ -117,10 +123,18 @@ float get_veil(float3 from, float3 way, float length)
 	float2 part	= float2(0, length);
 	if (!enter_cells(from, way, part))
 		return 1;
+	float left	= 1;
+	for (uint k = 0; k < blast_count; ++k)
+	{
+		const float3 to		= blasts[k].xyz - from;
+		const float along	= dot(to, way);
+		const float aside	= sqrt(max(dot(to, to) - along * along, 0)) / blasts[k].w;
+		left	*= 1 - get_blast_cover(k) * smoothstep(0.95, 0.6, aside) * smoothstep(-0.6, 0.2, (length - along) / blasts[k].w);
+	}
 	float thickness	= 0;
 	for (uint i = 0; i < STEPS; ++i)
 		thickness	+= get_thickness(from + way * lerp(part.x, part.y, (i + 0.5) / STEPS)).x;
-	return exp(-thickness * (part.y - part.x) / STEPS);
+	return left * exp(-thickness * (part.y - part.x) / STEPS);
 }
 
 // And of the light: it is thrown from one side to the other in there, and more of it comes out than one can see through. So the smoke shades itself and what
