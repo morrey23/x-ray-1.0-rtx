@@ -64,7 +64,7 @@ const float	SURE_SHOT_DISTANCE		= 4.f;
 const u32	APPROACH_INTERVAL		= 1500;		// between two searches for a dark way, they cost rays
 const float	MIN_DROP_BACK_STEP		= 4.f;		// into the dark, when he has been noticed
 const float	MAX_DROP_BACK_STEP		= 15.f;
-const u32	MAX_DROP_BACK_TIME		= 8000;		// he is still seen after that, there is nothing left but to fire
+const u32	MAX_DROP_BACK_TIME		= 12000;	// he is still seen after that, or can not come there, there is nothing left but to fire
 const u32	MAX_DROP_BACK_COUNT		= 2;		// the third time he fires
 
 const u32	CROUCH_LOOK_OUT_DELTA	= 5000;
@@ -1604,7 +1604,6 @@ bool CStalkerActionSuddenAttack::drop_back					(const CEntityAlive &enemy, const
 {
 	static const float					arrived_distance = 1.f;
 
-	bool const							seen = enemy_see_me();
 	if (!m_dark_cover) {
 		if ((m_drop_back_count == MAX_DROP_BACK_COUNT) || !object().should_drop_back(enemy))
 			return						(false);
@@ -1618,7 +1617,7 @@ bool CStalkerActionSuddenAttack::drop_back					(const CEntityAlive &enemy, const
 		Msg								("PROBE_STEAL %d rank %d is noticed %.1f m off and drops back %.1f m, he is seen here %.2f, there %.2f",object().ID(),object().Rank(),object().Position().distance_to(enemy_position),object().Position().distance_to(m_dark_cover->position()),object().visible_part(object().Position(),enemy_position),object().visible_part(m_dark_cover->position(),enemy_position)); // PROBE
 	}
 
-	if (object().under_fire() || (seen && (Device.dwTimeGlobal >= m_drop_back_time + MAX_DROP_BACK_TIME)))
+	if (object().under_fire() || (Device.dwTimeGlobal >= m_drop_back_time + MAX_DROP_BACK_TIME))
 		return							(false);
 
 	if (object().Position().distance_to(m_dark_cover->position()) > arrived_distance) {
@@ -1636,7 +1635,7 @@ bool CStalkerActionSuddenAttack::drop_back					(const CEntityAlive &enemy, const
 	object().sight().setup				(CSightAction(SightManager::eSightTypePosition,enemy_position,true));
 
 	u32 const							last_time_seen = enemy.visual_memory() ? enemy.visual_memory()->visible_object_time_last_seen(&object()) : u32(-1);
-	if (seen || ((last_time_seen != u32(-1)) && (Device.dwTimeGlobal < last_time_seen + iFloor(object().stealth_style().m_hide_time))))
+	if (enemy_see_me() || ((last_time_seen != u32(-1)) && (Device.dwTimeGlobal < last_time_seen + iFloor(object().stealth_style().m_hide_time))))
 		return							(true);
 
 	m_dark_cover						= 0;
@@ -1666,12 +1665,6 @@ void CStalkerActionSuddenAttack::execute					()
 	if (!mem_object.m_object)
 		return;
 
-	bool								visible_now = object().memory().visual().visible_now(object().memory().enemy().selected());
-	if (visible_now)
-		object().sight().setup			(CSightAction(object().memory().enemy().selected(),true));
-	else
-		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
-
 	bool const							hit = object().memory().hit().last_hit_time() > start_level_time();
 	if (!hit && (m_dark_cover || enemy_see_me()) && drop_back(*object().memory().enemy().selected(),mem_object.m_object_params.m_position))
 		return;
@@ -1685,6 +1678,12 @@ void CStalkerActionSuddenAttack::execute					()
 		m_storage->set_property	(eWorldPropertyEnemyDetoured,	false);
 		return;
 	}
+
+	bool								visible_now = object().memory().visual().visible_now(object().memory().enemy().selected());
+	if (visible_now)
+		object().sight().setup			(CSightAction(object().memory().enemy().selected(),true));
+	else
+		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 
 	CMemberOrder						&order = object().agent_manager().member().member(&object());
 	float const							distance = object().Position().distance_to(mem_object.m_object_params.m_position);

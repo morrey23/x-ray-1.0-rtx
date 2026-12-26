@@ -929,7 +929,8 @@ const CCoverPoint *CAI_Stalker::find_dark_cover		(const Fvector &enemy_position,
 {
 	static const float					max_visible_part = .35f;
 	static const float					max_floor_difference = 3.f;
-	static const u32					max_count = 8;				// the search costs rays
+	static const u32					max_count = 10;				// the search costs rays
+	static const float					same_place_part = .2f;		// of the step, two places that are nearer to each other are equally dark
 	static const float					max_enemy_step = 1.f;		// to the enemy, he is not sent there for more
 
 	// it may be good enough where he is
@@ -952,14 +953,19 @@ const CCoverPoint *CAI_Stalker::find_dark_cover		(const Fvector &enemy_position,
 			candidates.push_back		(CANDIDATE(step,cover));
 	}
 	std::sort							(candidates.begin(),candidates.end());
-	candidates.erase					(std::unique(candidates.begin(),candidates.end()),candidates.end());
-	if (candidates.size() > max_count)
-		candidates.resize				(max_count);
+	xr_vector<Fvector>					looked;
+	for (const CANDIDATE &candidate : candidates) {
+		if (looked.size() == max_count)
+			break;
 
-	for (const CANDIDATE &candidate : candidates)
-		if (visible_part(candidate.second->position(),enemy_position) <= max_visible_part)
+		Fvector const					&position = candidate.second->position();
+		if (std::any_of(looked.begin(),looked.end(),[&](Fvector const &other) { return position.distance_to_sqr(other) < _sqr(same_place_part*max_step); }))
+			continue;
+		looked.push_back				(position);
+
+		if (visible_part(position,enemy_position) <= max_visible_part)
 			return						(candidate.second);
-
+	}
 	return								(0);
 }
 
