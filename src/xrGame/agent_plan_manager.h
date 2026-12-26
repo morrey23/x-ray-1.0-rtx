@@ -37,6 +37,12 @@ public:
 		eSignRadio,							// to those who have gone round and do not see him
 	};
 
+	enum ESector {							// what a man looks after while his partner is beside him and there is nobody to fire at
+		eSectorAll				= u32(0),	// he is alone
+		eSectorAhead,
+		eSectorBack,
+	};
+
 	typedef CAgentMemberManager::MEMBER_STORAGE		MEMBER_STORAGE;
 	typedef CAgentMemberManager::squad_mask_type	squad_mask_type;
 
@@ -121,6 +127,8 @@ public:
 
 			xr_vector<CAI_Stalker*>	partners	(const CAI_Stalker *stalker) const;	// those of his pair who hold their ground
 
+			ESector			sector				(const CAI_Stalker *stalker) const;
+			bool			waits_for_partner	(const CAI_Stalker *stalker) const;	// at a corner on their way round the enemy
 			float			partner_value		(const Fvector &position, const Fvector &partner_position) const;	// what is wrong with a place beside a partner, in the metres that he would run for another one
 			bool			goes_round			(const CAI_Stalker *stalker) const;
 			bool			can_detour			(const CAI_Stalker *stalker) const;

@@ -99,6 +99,7 @@ static const float	s_gunner_value			= 15.f;			// nearer is a machine gunner for 
 static const u32	s_pair_period			= 15000;		// for such a time those who are not strict about it forget their partners
 static const float	s_min_partner_distance	= 4.f;			// one burst must not hit both
 static const float	s_max_partner_distance	= 9.f;			// and each can help the other at once
+static const float	s_sector_distance		= 13.f;			// so near they look after the backs of each other
 static const float	s_near_partner_value	= 10.f;			// a metre nearer than that is worth so many
 static const float	s_far_partner_value		= 2.f;			// and a metre farther
 
@@ -1160,6 +1161,31 @@ Fvector CAgentPlanManager::side_direction	(u32 side) const
 	return								(Fvector().setHP(yaw + (side ? s_detour_angle : -s_detour_angle),0.f));
 }
 
+// they look for the enemy, rest or have done with him : the more experienced one looks where they go, the others to the sides and behind
+CAgentPlanManager::ESector CAgentPlanManager::sector	(const CAI_Stalker *stalker) const
+{
+	if (m_enemy && (m_plan != ePlanSearch) && (m_plan != ePlanRest))
+		return							(eSectorAll);
+
+	xr_vector<CAI_Stalker*> const		partners = this->partners(stalker);
+	if (std::none_of(partners.begin(),partners.end(),[&](const CAI_Stalker *partner) { return partner->Position().distance_to(stalker->Position()) < s_sector_distance; }))
+		return							(eSectorAll);
+
+	bool const							first = std::none_of(partners.begin(),partners.end(),[&](const CAI_Stalker *partner) {
+		return							(partner->Rank() == stalker->Rank() ? partner->ID() < stalker->ID() : partner->Rank() > stalker->Rank());
+	});
+	return								(first ? eSectorAhead : eSectorBack);
+}
+
+// they do not go round a corner one by one, the one who is there first waits till the other has come
+bool CAgentPlanManager::waits_for_partner	(const CAI_Stalker *stalker) const
+{
+	xr_vector<CAI_Stalker*> const		partners = this->partners(stalker);
+	return								(std::any_of(partners.begin(),partners.end(),[&](const CAI_Stalker *partner) {
+		return							(object().member().member(partner).detour() && !partner->movement().path_completed() && (partner->Position().distance_to(stalker->Position()) > s_max_partner_distance));
+	}));
+}
+
 float CAgentPlanManager::partner_value	(const Fvector &position, const Fvector &partner_position) const
 {
 	float const							distance = position.distance_to(partner_position);
@@ -1363,6 +1389,9 @@ float CAgentPlanManager::weight			(const CCoverPoint *cover, const CAI_Stalker *
 // while they fire from their covers the last of them looks after the sides and the back, novices forget about it
 bool CAgentPlanManager::watches_back	(const CAI_Stalker *stalker) const
 {
+	if (sector(stalker) == eSectorBack)
+		return							(true);
+
 	const MEMBER_STORAGE				&members = object().member().combat_members();
 	if (((m_plan != ePlanPress) && (m_plan != ePlanFallBack)) || (members.size() < 3) || (quality() < s_order_quality) || need_covering_fire())
 		return							(false);

@@ -299,7 +299,10 @@ void CStalkerActionRetreatFromEnemy::execute		()
 		}
 		else {
 			aim_ready							();
-			object().sight().setup				(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
+			if (object().agent_manager().plan().watches_back(&object()))
+				look_around						(mem_object.m_object_params.m_position);
+			else
+				object().sight().setup			(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 		}
 	}
 
@@ -1076,7 +1079,15 @@ void CStalkerActionDetourEnemy::execute			()
 		object().movement().set_movement_type	(steal_up ? eMovementTypeWalk : eMovementTypeRun);
 	}
 
-	object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
+	// when a pair looks for the enemy one looks where they go and the other to where he was, at a corner the other looks behind
+	CAgentPlanManager::ESector const	sector = object().agent_manager().plan().sector(&object());
+	bool const							stands = object().movement().path_completed();
+	if ((sector == CAgentPlanManager::eSectorAhead) && !stands)
+		object().sight().setup			(CSightAction(SightManager::eSightTypePathDirection));
+	else if ((sector == CAgentPlanManager::eSectorBack) && stands)
+		look_around						(mem_object.m_object_params.m_position);
+	else
+		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 }
 
 //////////////////////////////////////////////////////////////////////////
