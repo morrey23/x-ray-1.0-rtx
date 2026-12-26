@@ -15,6 +15,7 @@
 
 class CCoverPoint;
 class CGameObject;
+class CDraggedBody;
 
 namespace MonsterSpace {
 	enum EBodyState; 
@@ -624,6 +625,71 @@ private:
 			void		start_animation					();
 			void		update_animation				(CBlend *blend);
 			CInventoryItem	*medkit						() const;	// his own, or that of the wounded
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionDragWounded
+//////////////////////////////////////////////////////////////////////////
+
+// He stands at the head of the wounded, takes him by the collar and goes backwards to a place where nobody sees them
+class CStalkerCombatActionDragWounded : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	enum EState {
+		eStateApproach,
+		eStateTake,
+		eStateSwing,		// round him, if his feet lie to the cover
+		eStateDrag,
+		eStateLay,
+	};
+
+	enum EHold {			// of the motions
+		eHoldBoth,			// his weapon is on his back
+		eHoldPistol,		// in the right hand, the left one holds the collar
+		eHoldWeapon,
+	};
+
+private:
+	EState				m_state;
+	u32					m_state_time;		// near the wounded : when he has come
+	EHold				m_hold;
+	Fvector				m_swing_position;
+	u32					m_swing_vertex_id;
+	float				m_speed;
+	float				m_lean;				// so far he bends more than in the motion, radians
+	float				m_grip;				// the part of the way from the motion to the collar
+	float				m_aim;				// and of the pistol to the enemy
+	Fvector				m_aim_direction;	// in the frame of the object
+
+public:
+						CStalkerCombatActionDragWounded	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		select_state					(EState state);
+			void		complete						(LPCSTR reason);
+			void		approach						(const CAI_Stalker &wounded);
+			EHold		choose_hold						() const;
+			void		prepare_weapon					();
+			bool		weapon_ready					() const;
+			void		start_animation					();
+			EState		choose_way						(const CAI_Stalker &wounded);
+			void		go								(const CAI_Stalker &wounded, const Fvector &position, u32 level_vertex_id);
+			void		stand							(const CAI_Stalker &wounded);
+			void		update_animation				(CBlend *blend);
+			float		reach							(const CDraggedBody &body);
+			bool		find_pistol_target				(Fvector &direction) const;
+			void		update_pistol					(const CBlend &blend, float time_delta);
+			void		fire_pistol						();
+	static	void		callback_spine					(CBoneInstance *bone);
 };
 
 //////////////////////////////////////////////////////////////////////////

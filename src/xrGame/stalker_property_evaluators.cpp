@@ -628,6 +628,21 @@ _value_type CStalkerPropertyEvaluatorShouldSearchBody::evaluate	()
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldDragWounded
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldDragWounded::CStalkerPropertyEvaluatorShouldDragWounded	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldDragWounded::evaluate	()
+{
+	const CAgentPlanManager		&plan = object().agent_manager().plan();
+	return						((plan.helper() == &object()) && plan.drag_cover());
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorShouldHeal
 //////////////////////////////////////////////////////////////////////////
 

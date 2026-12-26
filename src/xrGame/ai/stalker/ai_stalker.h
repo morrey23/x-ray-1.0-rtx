@@ -95,6 +95,7 @@ class CDangerLocation;
 class CStalkerActionBase;
 class CStalkerCombatActionSmartCover;
 class CRestrictedObject;
+class CDraggedBody;
 
 class CAI_Stalker :
 	public CCustomMonster,
@@ -252,6 +253,10 @@ private:
 	Fvector							m_seize_position;
 	MotionID						m_seize_motion;
 	u32								m_seize_end_time;
+
+	// by a comrade, while he lies
+	CDraggedBody					*m_dragged_body;
+	u32								m_drag_end_time;
 
 	// best item/ammo selection members
 public:
@@ -586,7 +591,14 @@ public:
 	bool						seize(const Fvector &position, LPCSTR motion);
 	IC		bool						seized() const;
 	IC		const MotionID				&seize_motion() const;
+	bool						drag(const Fvector &collar, float time_delta);
+	IC		const CDraggedBody			*dragged_body() const;	// 0 : nobody drags him
+	void						find_collar(Fvector &position, Fvector &direction) const;
+	const CCoverPoint			*find_drag_cover(const CAI_Stalker &wounded) const;
 private:
+	bool						waits_for_drag() const;
+	void						place_dragged_body();
+	void						update_drag(float time_delta);
 	void						update_seize();
 	void						remember_blow(const Fvector &position);
 
@@ -1050,6 +1062,12 @@ private:
 		eCrawlMotionReload,
 		eCrawlMotionAimOut,
 		eCrawlMotionOut,			// he lies down as he lay
+		eCrawlMotionDragIn,			// on his back, somebody drags him by the collar
+		eCrawlMotionDrag,			// he holds his wound
+		eCrawlMotionDragAim,		// over his feet
+		eCrawlMotionDragFire,
+		eCrawlMotionDragReload,
+		eCrawlMotionDragOut,
 		eCrawlMotionNone,
 	};
 

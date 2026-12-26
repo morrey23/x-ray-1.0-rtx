@@ -73,6 +73,7 @@ private:
 	squad_mask_type			m_helper_mask;		// who gets a wounded comrade up
 	squad_mask_type			m_helped_mask;		// and whom
 	u32						m_help_time;		// when he has gone, or they have decided to leave the wounded where he is
+	const CCoverPoint		*m_drag_cover;		// he drags him there first, 0 : he gets him up where he lies
 	ESign					m_sign;				// from the beginning of the plan
 	squad_mask_type			m_sign_mask;		// who gives it
 
@@ -163,6 +164,8 @@ public:
 			CAI_Stalker		*helper				() const;	// he goes to a wounded comrade, 0 : nobody does
 			CAI_Stalker		*helped				() const;
 			void			on_help_completed	();
+	IC		const CCoverPoint	*drag_cover		() const;
+			void			on_drag_completed	();
 
 			bool			can_launch_grenade	() const;	// before the others go in, not when they are there
 			bool			find_smoke_target	(Fvector &position) const;	// between the enemy and the one who needs it

@@ -198,16 +198,12 @@ void	CIKLimbsController::ShiftObject( const SCalculateData cd[max_size] )
 
 	//CBoneData &BD=skeleton_animated->LL_GetData(root);
 
-		const float y_shift = _object_shift.shift();
+		// their callbacks have been called, a second time they would turn the bones twice
+		const float y_shift = shift();
 		const u16 bones_count = skeleton_animated->LL_BoneCount();
 		for( u16 i = 0; i < bones_count; ++i )
-			skeleton_animated->LL_GetTransform( i ).c.y += y_shift;
-		
-		for( u16 i = 0; i < bones_count; ++i )
 		{
-			CBoneInstance &bi = skeleton_animated->LL_GetBoneInstance( i );
-			if(bi.callback())
-				bi.callback()( &bi );
+			skeleton_animated->LL_GetTransform( i ).c.y += y_shift;
 			skeleton_animated->LL_GetTransform_R( i ).c.y += y_shift;
 		}
 	//	skeleton_animated->LL_GetTransform(root).c.y += _object_shift.shift();

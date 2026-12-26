@@ -70,6 +70,7 @@ static const float	s_far_distance			= 35.f;			// far enough
 
 static const float	s_help_time				= 20000.f;		// between two tries to get a wounded comrade up
 static const u32	s_max_help_time			= 25000;		// the way and the work, something has stopped him
+static const u32	s_max_drag_time			= 45000;		// the same with the way to a safe place
 static const float	s_max_help_distance		= 25.f;
 static const float	s_min_wounded_distance	= 8.f;			// from the enemy to the wounded, nobody goes nearer
 static const float	s_exposed_value			= 10.f;			// so many metres nearer is the one who stays first, if his place hides him
@@ -232,6 +233,7 @@ void CAgentPlanManager::clear			()
 	m_helper_mask						= 0;
 	m_helped_mask						= 0;
 	m_help_time							= 0;
+	m_drag_cover						= 0;
 	m_sign								= eSignNone;
 	m_sign_mask							= 0;
 }
@@ -1132,6 +1134,7 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 
 	m_helper_mask						= object().member().mask(helper);
 	m_helped_mask						= object().member().mask(helped);
+	m_drag_cover						= helper->find_drag_cover(*helped);
 	m_run_mask							&= ~m_helper_mask;
 	for (squad_mask_type &detour_mask : m_detour_masks)
 		detour_mask						&= ~m_helper_mask;
@@ -1145,8 +1148,10 @@ void CAgentPlanManager::update_helper	()
 	bool const							gone = !object().member().registered_in_combat(&stalker) || stalker.wounded() || stalker.retreating() || stalker.GetScriptControl();
 	bool const							hit = stalker.memory().hit().last_hit_time() > m_help_time;
 	bool const							enemy_near = helped()->Position().distance_to(enemy_position()) < s_min_wounded_distance;
-	bool const							late = Device.dwTimeGlobal > m_help_time + s_max_help_time;
-	if (!useless && !gone && !hit && !stalker.suppressed() && !enemy_near && !late)
+	bool const							late = Device.dwTimeGlobal > m_help_time + (m_drag_cover ? s_max_drag_time : s_max_help_time);
+	// the one who drags does not sit down under fire, only a hit makes him let go
+	bool const							suppressed = !m_drag_cover && stalker.suppressed();
+	if (!useless && !gone && !hit && !suppressed && !enemy_near && !late)
 		return;
 
 	Msg("PROBE_HELP %s breaks off after %.1f s, %.1f m from %s : not needed %d gone %d hit %d suppressed %d enemy near %d late %d",*stalker.cName(),float(Device.dwTimeGlobal - m_help_time)/1000.f,stalker.Position().distance_to(helped()->Position()),*helped()->cName(),useless,gone,hit,stalker.suppressed(),enemy_near,late); // PROBE
@@ -1189,6 +1194,14 @@ void CAgentPlanManager::on_help_completed	()
 {
 	m_helper_mask						= 0;
 	m_helped_mask						= 0;
+	m_drag_cover						= 0;
+}
+
+// now he gets him up
+void CAgentPlanManager::on_drag_completed	()
+{
+	m_drag_cover						= 0;
+	m_help_time							= Device.dwTimeGlobal;
 }
 
 // below zero is the left side of the enemy for the one who looks at him from where the squad was

@@ -219,6 +219,13 @@ Fvector const& motion_room::get_step(CObject& object, MotionID motion)
 	return				s_steps.insert(std::make_pair(id, calc_step(*object.Visual()->dcast_PKinematics(), motion))).first->second;
 }
 
+void motion_room::get_bones(CObject& object, MotionID motion, xr_vector<Fmatrix>& result)
+{
+	IKinematics&		kinematics	= *object.Visual()->dcast_PKinematics();
+	result.assign		(kinematics.LL_BoneCount(), Fidentity);
+	lay_out				(kinematics, *object.Visual()->dcast_PKinematicsAnimated(), motion, 0, kinematics.LL_GetBoneRoot(), Fidentity, result);
+}
+
 //////////////////////////////////////////////////////////////////////////
 // distances
 //////////////////////////////////////////////////////////////////////////
