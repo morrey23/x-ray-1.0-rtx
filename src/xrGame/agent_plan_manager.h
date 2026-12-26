@@ -61,6 +61,7 @@ private:
 	squad_mask_type			m_run_mask;			// whose turn to run is
 	u32						m_run_time;
 	u32						m_smoke_time;		// when they have thrown a smoke grenade
+	u32						m_thing_time;		// when one of them has made use of a thing of the level
 	squad_mask_type			m_helper_mask;		// who gets a wounded comrade up
 	squad_mask_type			m_helped_mask;		// and whom
 	u32						m_help_time;		// when he has gone, or they have decided to leave the wounded where he is
@@ -137,6 +138,8 @@ public:
 			bool			can_launch_grenade	() const;	// before the others go in, not when they are there
 			bool			find_smoke_target	(Fvector &position) const;	// between the enemy and the one who needs it
 	IC		void			on_smoke_thrown		();
+			bool			can_use_thing		() const;	// nobody of them has thought of a barrel not long ago
+	IC		void			on_thing_used		();
 };
 
 #include "agent_plan_manager_inline.h"

@@ -505,6 +505,9 @@ void CStalkerActionKillEnemy::execute			()
 #endif // TEST_MENTAL_STATE
 
 	inherited::execute					();
+
+	if (fire_at_thing())
+		return;
 	
 	object().sight().setup		(CSightAction(object().memory().enemy().selected(),true,true));
 
@@ -911,6 +914,9 @@ void CStalkerActionHoldPosition::execute		()
 	CMemoryInfo							mem_object = object().memory().memory(object().memory().enemy().selected());
 
 	if (!mem_object.m_object)
+		return;
+
+	if (fire_at_thing())
 		return;
 
 	bool const							human_being = object().memory().enemy().selected()->human_being();
@@ -3366,6 +3372,9 @@ void CStalkerCombatActionSmartCover::execute		()
 		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundThrowGrenade);
 		set_state						(eStateThrowStart);
 	}
+
+	if ((m_state == eStateFire) && fire_at_thing())
+		return;
 
 	setup_sight							();
 

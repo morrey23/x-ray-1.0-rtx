@@ -1037,13 +1037,14 @@ bool CAI_Stalker::can_kill_member(const Fvector &position, float radius, float t
 	}));
 }
 
-// The same for a grenade that bursts there in so many seconds, whatever it is thrown with. The experienced leave a margin and think of those who run,
+// The same for a grenade or a barrel that bursts there in so many seconds, he himself too. The experienced leave a margin and think of those who run,
 // a novice only sees who is there now
 bool CAI_Stalker::can_kill_member_by_grenade(const Fvector &position, float radius, float time) const
 {
 	static const float		margin = 2.5f;			// of the most experienced
 
-	return					(can_kill_member(position, radius + rank_cover()*margin, thinks_of_covers() ? time : 0.f));
+	float const				full_radius = radius + rank_cover()*margin;
+	return					((Position().distance_to_sqr(position) < _sqr(full_radius)) || can_kill_member(position, full_radius, thinks_of_covers() ? time : 0.f));
 }
 
 void CAI_Stalker::can_kill_entity_from(const Fvector &position, Fvector direction, float distance)

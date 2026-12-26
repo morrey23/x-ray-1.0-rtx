@@ -35,6 +35,7 @@ public:
 			bool		enemy_see_me				() const;
 			bool		hears_monster				() const;	// that he does not see
 			void		fire						();
+			bool		fire_at_thing				();			// a barrel near the enemy, false if there is none
 			void		aim_ready					();
 			void		aim_ready_force_full		();
 			void		look_around					(const Fvector &enemy_position);
