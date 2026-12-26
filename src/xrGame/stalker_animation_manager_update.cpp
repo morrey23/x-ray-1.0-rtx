@@ -227,8 +227,9 @@ IC	void CStalkerAnimationManager::play_torso				()
 	// The arm is drawn back as long as the grenade needs, by itself it jerks back five times as fast and then again, till the grenade is ready.
 	// It has not come to the very end when the swing begins, otherwise it would begin anew
 	static const u32		margin = 100;
-	if (m_missile && (m_missile->GetState() == CMissile::eThrowStart))
-		blend->speed		= 1000.f*(blend->timeTotal - blend->timeCurrent)/float(m_missile->MotionTimeLeft() + margin);
+	CMissile const* const	missile = smart_cast<CMissile*>(object().inventory().ActiveItem());
+	if (missile && (missile->GetState() == CMissile::eThrowStart))
+		blend->speed		= 1000.f*(blend->timeTotal - blend->timeCurrent)/float(missile->MotionTimeLeft() + margin);
 
 	// the hands keep up with the weapon : CWeapon::GetMotionDelay
 	CWeapon const* const	weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
