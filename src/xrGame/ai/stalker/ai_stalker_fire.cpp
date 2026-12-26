@@ -17,6 +17,7 @@
 #include "../../customzone.h"
 #include "../../../Include/xrRender/KinematicsAnimated.h"
 #include "../../agent_manager.h"
+#include "../../probe_cost.h" // PROBE
 #include "../../stalker_animation_manager.h"
 #include "../../stalker_planner.h"
 #include "../../ef_pattern.h"
@@ -2711,6 +2712,7 @@ bool CAI_Stalker::can_kill_member_by_throw(const CGrenade &grenade, const Fvecto
 // the target is set and the grenade is in its slot then
 bool CAI_Stalker::should_throw_grenade()
 {
+	PROBE_COST("grenade"); // PROBE
 	static const u32		throw_search_interval = 500;
 
 	// do not throw grenades too often

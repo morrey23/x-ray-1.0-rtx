@@ -8,6 +8,7 @@
 #include "stdafx.h"
 #include "pch_script.h"
 #include "agent_plan_manager.h"
+#include "probe_cost.h" // PROBE
 #include "agent_manager.h"
 #include "agent_enemy_manager.h"
 #include "agent_memory_manager.h"
@@ -526,6 +527,7 @@ void CAgentPlanManager::start_plan		(EPlan plan, const MEMBER_STORAGE &fighters)
 
 void CAgentPlanManager::choose_plan		()
 {
+	PROBE_COST("plan"); // PROBE
 	MEMBER_STORAGE const				fighters = this->fighters();
 	const CMemberEnemy					*enemy = find_enemy(fighters);
 	if (!enemy) {

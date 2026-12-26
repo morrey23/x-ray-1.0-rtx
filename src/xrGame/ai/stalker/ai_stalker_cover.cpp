@@ -17,6 +17,7 @@
 #include "../../cover_manager.h"
 #include "../../stalker_movement_restriction.h"
 #include "../../level_graph.h"
+#include "../../probe_cost.h" // PROBE
 #include "../../stalker_movement_manager.h"
 #include "../../stalker_animation_manager.h"
 #include "../../detail_path_manager.h"
@@ -94,6 +95,7 @@ void CAI_Stalker::compute_enemy_distances			(float &minimum_enemy_distance, floa
 
 const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cover_from)
 {
+	PROBE_COST("cover"); // PROBE
 #ifdef _DEBUG
 //	Msg									("* [%6d][%s] search for new cover performed",Device.dwTimeGlobal,*cName());
 #endif

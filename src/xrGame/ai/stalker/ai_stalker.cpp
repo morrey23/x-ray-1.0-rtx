@@ -34,6 +34,7 @@
 #include "../../script_game_object.h"
 #include "../../detail_path_manager.h"
 #include "../../agent_manager.h"
+#include "../../probe_cost.h" // PROBE
 #include "../../agent_corpse_manager.h"
 #include "../../agent_plan_manager.h"
 #include "../../object_handler_planner.h"
@@ -1031,6 +1032,7 @@ void CAI_Stalker::destroy_anim_mov_ctrl()
 
 void CAI_Stalker::UpdateCL()
 {
+	PROBE_cost::tell(); PROBE_COST("frame"); // PROBE
 	START_PROFILE("stalker")
 		START_PROFILE("stalker/client_update")
 		VERIFY2(PPhysicsShell() || getEnabled(), *cName());
@@ -1158,6 +1160,7 @@ static void PROBE_back(CAI_Stalker &man, float dt) { // PROBE
 
 void CAI_Stalker::shedule_Update(u32 DT)
 {
+	PROBE_COST("update"); // PROBE
 	START_PROFILE("stalker")
 		START_PROFILE("stalker/schedule_update")
 		VERIFY2(getEnabled() || PPhysicsShell(), *cName());
@@ -1307,6 +1310,7 @@ void CAI_Stalker::spawn_supplies()
 
 void CAI_Stalker::Think()
 {
+	PROBE_COST("think"); // PROBE
 	START_PROFILE("stalker/schedule_update/think")
 		u32							update_delta = Device.dwTimeGlobal - m_dwLastUpdateTime;
 
@@ -1517,6 +1521,7 @@ void CAI_Stalker::on_after_change_team()
 // only a squad has a plan : men of one faction who fight side by side in twos and threes become one squad, after the fight everybody goes back to his own
 void CAI_Stalker::join_comrades()
 {
+	PROBE_COST("join"); // PROBE
 	static const float		max_distance = 40.f;
 	static const u32		max_count = 7;
 
