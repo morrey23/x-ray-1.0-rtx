@@ -248,3 +248,21 @@ wpn_sig550	2	norm_cover_2_right_attack_idle_0	0	5.2	4	torso:5.2@-0.23 head:3.8@-
 wpn_sig550	2	loophole_5_look_idle_0	0	2.9	4	arm:2.9@-0.26 torso:2.5@-0.26
 wpn_sig550	2	loophole_5_no_look_idle_0	0	0.0	0	
 wpn_sig550	2	loophole_5_reload_0+	0.2	8.2	5	torso:8.2@-0.26
+wpn_sig550	2	loophole_5_grenade_1+	0.5	7.1	13	arm:3.0@-0.22 torso:7.1@0.08 leg:1.5@0.16
+wpn_sig550	2	cr_cover_2_left_idle_0	0	10.7	9	arm:5.9@-0.26 torso:4.6@-0.12 leg:10.7@0.16
+wpn_sig550	2	cr_cover_2_left_attack_idle_0	0	3.6	7	torso:3.6@-0.21 head:2.2@-0.14
+wpn_sig550	2	loophole_1_look_idle_0	0	9.8	11	arm:3.9@-0.26 torso:9.8@0.09 leg:5.3@0.09
+wpn_sig550	2	loophole_1_reload_0+	0.8	6.8	5	leg:6.8@-0.23 torso:6.5@-0.22
+wpn_sig550	2	loophole_1_grenade_1+	0.8	10.5	6	arm:3.0@-0.26 torso:3.9@-0.23 leg:10.5@0.11
+wpn_sig550	2	loophole_1_jump_0+	0.8	4.4	3	arm:4.4@-0.23
+wpn_sig550	2	cr_cover_2_right_idle_0	0	6.6	4	torso:6.6@0.03
+wpn_sig550	2	cr_cover_2_right_attack_idle_0	0	2.5	2	arm:2.5@-0.23
+wpn_sig550	2	loophole_3_look_idle_0	0	8.5	14	torso:8.5@0.07 leg:5.9@-0.23
+wpn_sig550	2	loophole_3_no_look_idle_0	0	0.0	0	
+wpn_sig550	2	loophole_3_reload_0+	0.2	5.7	4	torso:5.7@-0.25
+wpn_sig550	2	loophole_3_grenade_1+	0.8	6.2	7	torso:6.2@-0.22 arm:5.3@-0.23
+wpn_sig550	2	loophole_3_jump_0+	0.8	5.7	4	arm:5.7@-0.26
+wpn_sig550	2	cr_cover_2_up_idle_0	0	9.8	12	leg:3.6@-0.26 arm:4.3@-0.25 torso:9.8@0.12 head:9.5@0.12
+wpn_sig550	2	cr_cover_2_up_attack_idle_0	0	5.8	2	arm:5.8@-0.23
+wpn_sig550	2	loophole_2_look_idle_0	0	6.4	10	arm:6.4@-0.26 torso:4.7@0.10
+wpn_sig550	2	loophole_2_no_look_idle_0	0	0.0	0	

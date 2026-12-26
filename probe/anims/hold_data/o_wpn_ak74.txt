@@ -300,3 +300,7 @@ wpn_groza	8	norm_torso_8_attack_0	0	7.1	23	torso:5.4@-0.13 head:3.5@-0.19 arm:7.
 wpn_groza	8	norm_torso_8_attack_1	0	4.7	23	torso:4.7@-0.21 arm:4.4@-0.34
 wpn_groza	8	norm_torso_8_attack_2	0	5.3	17	torso:4.8@-0.34 arm:5.3@-0.40 head:3.4@-0.19
 wpn_groza	8	norm_torso_8_attack_3	0	9.5	19	torso:9.5@0.08 arm:6.8@-0.26
+wpn_groza	8	norm_torso_8_draw_0	0.5	6.8	8	torso:6.8@-0.34 arm:6.1@-0.29
+wpn_groza	8	norm_torso_8_holster_0	0.5	7.6	17	torso:7.6@0.08
+wpn_groza	8	norm_torso_8_reload_0+	0.2	8.4	13	arm:6.1@-0.11 torso:8.4@-0.13
+wpn_groza	8	cr_torso_8_aim_2	0	8.7	14	torso:8.7@-0.11 arm:3.7@-0.30

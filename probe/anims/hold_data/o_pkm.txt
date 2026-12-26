@@ -276,3 +276,10 @@ wpn_svd	2	norm_cover_2_right_idle_0	0	4.7	11	torso:4.7@-0.22 arm:3.4@-0.27
 wpn_svd	2	norm_cover_2_right_attack_idle_0	0	6.2	12	head:3.6@-0.09 torso:6.2@-0.25 arm:4.9@-0.27
 wpn_svd	2	loophole_5_look_idle_0	0	3.3	10	torso:3.3@-0.27 arm:2.5@-0.27
 wpn_svd	2	loophole_5_no_look_idle_0	0	0.0	0	
+wpn_svd	2	loophole_5_reload_0+	0.2	8.8	15	torso:8.8@-0.23
+wpn_svd	2	loophole_5_grenade_1+	0.5	7.1	23	torso:7.1@0.09 arm:2.9@-0.27 leg:2.0@0.14
+wpn_svd	2	cr_cover_2_left_idle_0	0	10.1	18	torso:4.6@-0.14 arm:6.3@-0.27 leg:10.1@0.14
+wpn_svd	2	cr_cover_2_left_attack_idle_0	0	4.5	16	torso:4.5@-0.22 head:3.0@-0.12
+wpn_svd	2	loophole_1_look_idle_0	0	9.6	17	torso:9.6@0.11 arm:5.0@-0.21
+wpn_svd	2	loophole_1_reload_0+	0.8	9.0	13	arm:6.3@-0.07 torso:9.0@0.01 leg:7.8@-0.23
+wpn_svd	2	loophole_1_grenade_1+	0.5	7.6	18	torso:4.9@-0.21 arm:3.3@-0.25 leg:7.6@0.14

@@ -135,3 +135,10 @@ wpn_g36	2	cr_cover_2_left_attack_idle_0	0	5.7	11	torso:5.7@-0.37 head:2.0@-0.21
 wpn_g36	2	loophole_1_look_idle_0	0	8.3	19	torso:8.3@-0.01 leg:5.2@0.10 arm:3.6@-0.37
 wpn_g36	2	loophole_1_reload_0+	0.8	7.2	16	torso:7.2@-0.05 arm:5.5@-0.10
 wpn_g36	2	loophole_1_grenade_1+	0.8	14.1	10	torso:4.8@-0.37 arm:4.7@-0.36 leg:14.1@0.18
+wpn_g36	2	loophole_1_jump_0+	0.8	6.4	14	arm:6.1@-0.34 torso:6.4@-0.09
+wpn_g36	2	cr_cover_2_right_idle_0	0	7.5	11	head:3.9@0.23 torso:7.0@-0.03 arm:5.9@-0.11 leg:7.5@-0.34
+wpn_g36	2	cr_cover_2_right_attack_idle_0	0	7.7	13	torso:7.7@-0.16 arm:6.3@-0.27 head:5.7@-0.09
+wpn_g36	2	loophole_3_look_idle_0	0	6.7	24	arm:5.4@-0.33 torso:6.7@0.02
+wpn_g36	2	loophole_3_no_look_idle_0	0	0.0	0	
+wpn_g36	2	loophole_3_reload_0+	0.5	6.1	23	torso:6.1@-0.03 arm:2.6@-0.17
+wpn_g36	2	loophole_3_grenade_1+	0.8	6.5	16	arm:5.1@-0.33 torso:5.6@-0.10 leg:6.5@0.11
