@@ -787,6 +787,7 @@ public:
 			bool		looked_out						() const;
 			bool		fires_blindly					() const;
 			bool		can_throw_grenade				() const;	// and does not leave the pose
+			void		settle							() const;	// in every frame
 			bool		can_give_sign					() const;
 			Fvector		throw_position					() const;
 			bool		destination						(Fvector &result) const;	// where he goes when he has given the pose up, false : he stays or nobody knows
@@ -800,9 +801,6 @@ protected:
 private:
 			void		set_state						(EState state);
 			void		enter							();
-public:
-			void		settle							() const;	// in every frame
-private:
 			void		move							(CBlend *blend);
 			void		update_animation				(CBlend *blend);
 			void		throw_grenade					();
