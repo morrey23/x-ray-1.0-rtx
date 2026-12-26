@@ -3635,16 +3635,15 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 // the spine and the shoulders turn the barrel to the enemy while the legs and the back stay at the wall
 void CStalkerCombatActionSmartCover::assign_bone_callbacks	()
 {
-	CStalkerAnimationManager			&animation = object().animation();
+	CSightManager						&sight = object().sight();
 	smart_cover::description const		&description = *m_loophole.m_description;
+	object().animation().assign_bone_callbacks	();
 
-	object().sight().enable				(((m_state != eStateFire2Idle) && (m_state != eStateBlind2Idle)) || description.has_step());
-	animation.remove_bone_callbacks		();
-
-	// the animations of a step have no aim at their ends, he walks with the barrel as it is when he fires
-	if (description.has_step() && ((m_state == eStateIdle2Fire) || (m_state == eStateFire2Idle))) {
-		animation.assign_bone_callbacks	();
-		object().sight().bone_aiming	(description.motion_name("attack_idle"),CSightManager::animation_frame_end,CSightManager::aiming_weapon);
+	// the animations of a step have no aim at their ends, he walks with the barrel as it is when he fires;
+	// without attack_in he just stands up, the bones turn to aim from the pose that he will have then
+	bool const							step = description.has_step() && (m_state == eStateFire2Idle);
+	if (step || ((m_state == eStateIdle2Fire) && (description.has_step() || !motion("attack_in")))) {
+		sight.bone_aiming				(description.motion_name("attack_idle"),CSightManager::animation_frame_end,CSightManager::aiming_weapon);
 		return;
 	}
 
@@ -3653,45 +3652,33 @@ void CStalkerCombatActionSmartCover::assign_bone_callbacks	()
 		case eStateLookout :
 		case eStateLook2Idle : {
 			// the animations turn the head themselves
-			animation.assign_bone_callbacks	();
-			object().sight().bone_aiming	("",CSightManager::animation_frame_none,CSightManager::aiming_eyes);
+			sight.bone_aiming			("",CSightManager::animation_frame_none,CSightManager::aiming_eyes);
 			break;
 		}
 		case eStateIdle2Fire : {
-			// without attack_in he just stands up, the bones turn to aim from the pose that he will have then
-			if (!motion("attack_in")) {
-				animation.assign_bone_callbacks	();
-				object().sight().bone_aiming	(description.motion_name("attack_idle"),CSightManager::animation_frame_end,CSightManager::aiming_weapon);
-				break;
-			}
-
-			animation.assign_bone_blend_callbacks	(true);
-			object().sight().bone_aiming	(description.motion_name("attack_in"),CSightManager::animation_frame_end,CSightManager::aiming_weapon);
+			sight.bone_aiming			(description.motion_name("attack_in"),CSightManager::animation_frame_end,CSightManager::aiming_weapon,true);
 			break;
 		}
 		case eStateFire : {
-			animation.assign_bone_callbacks	();
-			object().sight().bone_aiming	(description.motion_name("attack_idle"),CSightManager::animation_frame_start,CSightManager::aiming_weapon);
+			sight.bone_aiming			(description.motion_name("attack_idle"),CSightManager::animation_frame_start,CSightManager::aiming_weapon);
 			break;
 		}
 		case eStateIdle2Blind : {
-			animation.assign_bone_blend_callbacks	(true);
-			object().sight().bone_aiming	(description.motion_name("no_look_in"),CSightManager::animation_frame_end,CSightManager::aiming_weapon);
+			sight.bone_aiming			(description.motion_name("no_look_in"),CSightManager::animation_frame_end,CSightManager::aiming_weapon,true);
 			break;
 		}
 		case eStateBlind : {
-			animation.assign_bone_callbacks	();
-			object().sight().bone_aiming	(description.motion_name("no_look_idle"),CSightManager::animation_frame_start,CSightManager::aiming_weapon);
+			sight.bone_aiming			(description.motion_name("no_look_idle"),CSightManager::animation_frame_start,CSightManager::aiming_weapon);
 			break;
 		}
 		case eStateFire2Idle :
 		case eStateBlind2Idle : {
-			animation.assign_bone_blend_callbacks	(false);
+			// the aim goes away with the animation that hides him
+			sight.bone_aiming			("",CSightManager::animation_frame_none,CSightManager::aiming_eyes,true);
 			break;
 		}
 		default : {
-			animation.assign_bone_callbacks	();
-			object().sight().bone_aiming	();
+			sight.bone_aiming			();
 			// the head has been following the enemy, the bones must not turn after it
 			object().movement().m_head.current	= object().movement().m_body.current;
 		}

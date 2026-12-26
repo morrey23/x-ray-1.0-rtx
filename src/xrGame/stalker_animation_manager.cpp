@@ -40,6 +40,7 @@ void CStalkerAnimationManager::reinit				()
 	m_direction_start			= 0;
 	m_current_direction			= eMovementDirectionForward;
 	m_target_direction			= eMovementDirectionForward;
+	m_start_body_offset			= 0.f;
 
 	m_change_direction_time		= 0;
 	m_looking_back				= 0;
