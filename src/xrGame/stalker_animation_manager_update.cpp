@@ -220,10 +220,19 @@ IC	void CStalkerAnimationManager::play_torso				()
 	if (torso().blend())
 		torso().blend()->blendAccrue	= _min(torso().blend()->blendAccrue,max_accrue);
 
+	CBlend* const			blend = torso().blend();
+	if (!blend)
+		return;
+
+	// The arm is drawn back as long as the grenade needs, by itself it jerks back five times as fast and then again, till the grenade is ready.
+	// It has not come to the very end when the swing begins, otherwise it would begin anew
+	static const u32		margin = 100;
+	if (m_missile && (m_missile->GetState() == CMissile::eThrowStart))
+		blend->speed		= 1000.f*(blend->timeTotal - blend->timeCurrent)/float(m_missile->MotionTimeLeft() + margin);
+
 	// the hands keep up with the weapon : CWeapon::GetMotionDelay
 	CWeapon const* const	weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
-	CBlend* const			blend = torso().blend();
-	if (!weapon || !blend || (weapon->GetState() != CWeapon::eReload))
+	if (!weapon || (weapon->GetState() != CWeapon::eReload))
 		return;
 
 	blend->speed			= m_skeleton_animated->LL_GetMotionDef(torso().animation())->Speed()/weapon->GetMotionDelay(CWeapon::eReload);
@@ -368,6 +377,7 @@ static void PROBE_twitch(CAI_Stalker& object, CStalkerAnimationManager& manager,
 	record& last = records[object.ID()];
 	int const body = object.movement().body_state(); MotionID const torso = manager.global().animation().valid() ? manager.global().animation() : manager.torso().animation(); u32 const act = object.combat_action_id();
 	if ((body == last.body) && (torso == last.torso)) return;
+	{ static xr_map<u16,u32> PROBE_hands; CMissile* missile = smart_cast<CMissile*>(object.inventory().ActiveItem()); if (missile) PROBE_hands[object.ID()] = Device.dwTimeGlobal; u32 const seen = PROBE_hands[object.ID()]; if (seen && (Device.dwTimeGlobal < seen + 2500)) Msg("PROBE_HANDS %d at %d : %s, grenade in the hand %d state %d, act %d, whole body %d", object.ID(), Device.dwTimeGlobal, PROBE_name(animated, torso), missile ? missile->ID() : 0, missile ? int(missile->GetState()) : -1, act, manager.global().animation().valid()); } // PROBE
 	change now; now.time = Device.dwTimeGlobal; if (body != last.body) sprintf_s(now.what, "%s", body ? "UP" : "DOWN"); else sprintf_s(now.what, "%s", PROBE_name(animated, torso)); last.body = body; last.torso = torso;
 	string64 whole; sprintf_s(whole, "%.46s/%d", now.what, act); strcpy_s(now.what, whole);
 	last.changes.push_back(now); while (last.changes.front().time + 2000 < now.time) last.changes.erase(last.changes.begin());

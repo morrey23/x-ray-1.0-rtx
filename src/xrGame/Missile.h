@@ -38,6 +38,7 @@ public:
 
 	virtual void 			OnAnimationEnd(u32 state);
 	virtual void			OnMotionMark(u32 state, const motion_marks&);
+	virtual float			GetMotionDelay(u32 state) const;
 
 
 	virtual void 			Throw();
@@ -89,7 +90,6 @@ protected:
 protected:
 	void			setup_throw_params();
 public:
-	Fvector const&			throw_point_offset() const { return m_vThrowPoint; }
 	virtual void			activate_physic_shell();
 	virtual void			setup_physic_shell();
 	virtual void			create_physic_shell();

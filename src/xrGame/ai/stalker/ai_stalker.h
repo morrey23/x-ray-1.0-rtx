@@ -462,6 +462,7 @@ public:
 	virtual float						GetWeaponAccuracy() const;
 	virtual float						step_volume() const;
 	virtual float						weapon_delay(const CWeapon &weapon) const;
+	virtual float						missile_delay(u32 state) const;
 	virtual Fvector						weapon_shift(const CWeapon &weapon) const;
 	virtual bool						unlimited_ammo();
 	virtual	void						spawn_supplies();

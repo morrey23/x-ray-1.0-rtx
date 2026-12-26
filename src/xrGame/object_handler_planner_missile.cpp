@@ -78,7 +78,6 @@ void CObjectHandlerPlanner::add_operators		(CMissile *missile)
 	add_condition		(action,id,eWorldPropertyThrowStarted,false);
 	add_effect			(action,id,eWorldPropertyThrowStarted,true);
 	add_operator		(uid(id,eWorldOperatorThrowStart),	action);
-	action->set_inertia_time(1500);
 
 	// fire throw
 	action				= xr_new<CSObjectActionBase>(missile,m_object,&m_storage,"throwing");

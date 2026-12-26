@@ -189,6 +189,10 @@ void CGrenade::Throw()
 	inherited::Throw();
 	m_fake_missile->processing_activate();//@sliph
 	m_thrown = true;
+
+	// it is another one that flies, this one would stay in his hand till the end of the motion
+	if (!smart_cast<CActor*>(H_Parent()))
+		setVisible(FALSE);
 }
 
 // the one that flies comes from the server, not at once
