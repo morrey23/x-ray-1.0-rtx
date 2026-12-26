@@ -39,8 +39,6 @@ void CBloodsuckerStateAttackHideAbstract::initialize()
 	inherited::initialize	();
 
 	m_target_node			= u32(-1);
-
-	object->start_invisible_predator();
 }
 
 TEMPLATE_SPECIALIZATION

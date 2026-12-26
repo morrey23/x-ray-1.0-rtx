@@ -37,8 +37,6 @@ void CStateBloodsuckerPredatorAbstract::initialize()
 {
 	inherited::initialize						();
 
-	object->predator_start						();
-
 	select_camp_point							();
 }
 
@@ -68,7 +66,6 @@ void CStateBloodsuckerPredatorAbstract::finalize()
 {
 	inherited::finalize							();
 
-	object->predator_stop						();
 	object->predator_unfreeze					();
 
 	CMonsterSquad *squad = monster_squad().get_squad(object);
@@ -81,7 +78,6 @@ void CStateBloodsuckerPredatorAbstract::critical_finalize()
 {
 	inherited::critical_finalize				();
 
-	object->predator_stop						();
 	object->predator_unfreeze					();
 
 	CMonsterSquad *squad = monster_squad().get_squad(object);

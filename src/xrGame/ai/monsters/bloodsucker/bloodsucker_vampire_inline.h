@@ -36,7 +36,6 @@ TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireAbstract::initialize()
 {
 	inherited::initialize						();
-	object->start_invisible_predator			();
 
 	enemy	= object->EnemyMan.get_enemy		();
 
@@ -85,7 +84,6 @@ void CStateBloodsuckerVampireAbstract::finalize()
 {
 	inherited::finalize();
 
-	object->stop_invisible_predator	();
 	m_time_last_vampire				= Device.dwTimeGlobal;
 }
 
@@ -94,7 +92,6 @@ void CStateBloodsuckerVampireAbstract::critical_finalize()
 {
 	inherited::critical_finalize	();
 	
-	object->stop_invisible_predator	();
 	m_time_last_vampire				= Device.dwTimeGlobal;
 }
 

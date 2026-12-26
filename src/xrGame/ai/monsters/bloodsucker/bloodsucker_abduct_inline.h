@@ -84,7 +84,6 @@ void CStateBloodsuckerAbductAbstract::initialize()
 	m_target_vertex		= u32(-1);
 	m_health			= object->conditions().GetHealth();
 
-	object->start_invisible_predator	();
 	object->path().prepare_builder		();
 	select_action						(eActionApproach);
 
@@ -124,9 +123,7 @@ void CStateBloodsuckerAbductAbstract::critical_finalize()
 	if (object->com_man().ta_is_active(object->anim_triple_abduct))
 		object->com_man().ta_deactivate	();
 
-	// the hand belongs to the visual, it changes later
 	object->character_physics_support()->movement()->PHReleaseObject();
-	object->stop_invisible_predator		();
 
 	m_action							= eActionCompleted;
 	m_victim							= u16(-1);
@@ -201,7 +198,7 @@ void CStateBloodsuckerAbductAbstract::execute_approach(CAI_Stalker *man)
 	m_health							= object->conditions().GetHealth();
 	m_time_search						= time() + object->m_vampire_min_delay;
 
-	object->stop_invisible_predator		();
+	object->set_visibility_state		(CAI_Bloodsucker::full_visibility);
 	object->com_man().ta_activate		(object->anim_triple_abduct);
 	object->sound().play				(CAI_Bloodsucker::eVampireGrasp);
 	select_action						(eActionSeize);
@@ -328,7 +325,6 @@ void CStateBloodsuckerAbductAbstract::break_off(LPCSTR reason)
 		object->com_man().ta_deactivate	();
 
 	object->character_physics_support()->movement()->PHReleaseObject();
-	object->start_invisible_predator	();
 	object->path().prepare_builder		();
 	select_action						(eActionRetreat);
 }
@@ -513,7 +509,7 @@ TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerAbductAbstract::take(CAI_Stalker &man)
 {
 	object->com_man().ta_deactivate		();
-	object->start_invisible_predator	();
+	object->set_visibility_state		(CAI_Bloodsucker::partial_visibility);
 	object->SatisfyVampire				();
 
 	man.KillEntity						(object->ID());
