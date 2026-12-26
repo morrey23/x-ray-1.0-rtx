@@ -139,14 +139,8 @@ const CExplosiveItem *CAI_Stalker::target_thing	()
 	static const float					search_interval = 700.f;	// of a man of the middle rank
 	static const float					search_radius = 8.f;		// round the enemy
 
-	if (Device.dwTimeGlobal < m_thing_end_time) {
-		CExplosiveItem					*thing = get_explosive_thing(Level().Objects.net_Find(m_thing_id));
-		if (thing && !thing->isActive() && ready_to_kill() && can_fire_at_thing(*thing))
-			return						(thing);
-
-		m_thing_end_time				= 0;
-		return							(0);
-	}
+	if (const CExplosiveItem *thing = thing_to_watch())
+		return							(ready_to_kill() && can_fire_at_thing(*thing) ? thing : 0);
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if ((Device.dwTimeGlobal < m_next_thing_time) || !enemy || !ready_to_kill() || avoids_enemy() || !agent_manager().plan().can_use_thing())
@@ -171,6 +165,25 @@ const CExplosiveItem *CAI_Stalker::target_thing	()
 		return							(thing);
 	}
 	return								(0);
+}
+
+CExplosiveItem *CAI_Stalker::thing_to_watch	() const
+{
+	CExplosiveItem						*thing = Device.dwTimeGlobal < m_thing_end_time ? get_explosive_thing(Level().Objects.net_Find(m_thing_id)) : 0;
+	return								(thing && !thing->isActive() ? thing : 0);
+}
+
+// he has sent it to the enemy
+void CAI_Stalker::watch_thing				(const CPhysicsShellHolder &thing)
+{
+	static const u32					watch_time = 2500;
+
+	if (!get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing)))
+		return;
+
+	m_thing_id							= thing.ID();
+	m_thing_end_time					= Device.dwTimeGlobal + watch_time;
+	agent_manager().plan().on_thing_used	();
 }
 
 static const float	s_kick_reach				= .95f;		// from him to the thing that his sole meets, the same as in kick.js

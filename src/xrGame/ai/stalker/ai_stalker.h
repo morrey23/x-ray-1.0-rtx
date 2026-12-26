@@ -527,6 +527,8 @@ public:
 	bool						thinks_of_thing(const CObject &thing) const;
 	bool						can_fire_at_thing(const CExplosiveItem &thing) const;
 	const CExplosiveItem		*target_thing();
+	CExplosiveItem				*thing_to_watch() const;	// he waits for the moment to fire at it, 0 when it burns
+	void						watch_thing(const CPhysicsShellHolder &thing);
 	void						remember_explosive_thing(const CGameObject &thing) const;
 
 	static float				kick_speed(const CPhysicsShellHolder &thing);

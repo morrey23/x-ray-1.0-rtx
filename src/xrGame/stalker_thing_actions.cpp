@@ -18,6 +18,7 @@
 #include "PHMovementControl.h"
 #include "CharacterPhysicsSupport.h"
 #include "PhysicsShell.h"
+#include "ExplosiveItem.h"
 #include "PHWorld.h"
 #include "level.h"
 #include "../xrEngine/GameMtlLib.h"
@@ -90,6 +91,11 @@ void CStalkerCombatActionKickThing::execute			()
 	if (object().best_weapon())
 		aim_ready						();
 	object().sight().turning_in_place	(true);
+
+	if (m_thing_kicked && !object().animation().global_selector()) {
+		watch							();
+		return;
+	}
 
 	// it may break at the enemy, then he only ends the motion
 	CPhysicsShellHolder					*thing = object().thing_to_kick();
@@ -164,7 +170,33 @@ void CStalkerCombatActionKickThing::update_animation	(CBlend *blend)
 
 void CStalkerCombatActionKickThing::on_animation_end	()
 {
-	complete							();
+	const CPhysicsShellHolder			*thing = object().thing_to_kick();
+	if (m_thing_kicked && thing)
+		object().watch_thing			(*thing);
+
+	if (object().thing_to_watch())
+		unbind_global_selector			();
+	else
+		complete						();
+}
+
+void CStalkerCombatActionKickThing::watch			()
+{
+	CExplosiveItem						*thing = object().thing_to_watch();
+	if (!thing || object().hit_lately() || object().suppressed()) {
+		complete						();
+		return;
+	}
+
+	if (!m_enemy_hit)
+		update_hit						(*thing);
+
+	if (fire_at_thing())
+		return;
+
+	Fvector								center;
+	thing->Center						(center);
+	object().sight().setup				(CSightAction(SightManager::eSightTypePosition,center,true));
 }
 
 void CStalkerCombatActionKickThing::kick				(CPhysicsShellHolder &thing)
