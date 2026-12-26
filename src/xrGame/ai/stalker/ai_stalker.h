@@ -1038,6 +1038,7 @@ private:
 	float								m_wound_light_health;
 	float								m_wound_heavy_health;
 	float								m_wound_heavy_bleeding;
+	float								m_wound_leg_fall;		// the probability that he falls when his leg is badly wounded
 	float								m_wound_light_speed;
 	float								m_wound_heavy_speed;
 	float								m_wound_light_delay;

@@ -50,6 +50,7 @@ void CAI_Stalker::load_wound_stages(LPCSTR section)
 	m_wound_light_health = READ_IF_EXISTS(pSettings, r_float, section, "wound_light_health", 0.f);
 	m_wound_heavy_health = READ_IF_EXISTS(pSettings, r_float, section, "wound_heavy_health", 0.f);
 	m_wound_heavy_bleeding = READ_IF_EXISTS(pSettings, r_float, section, "wound_heavy_bleeding", 1.f);
+	m_wound_leg_fall = READ_IF_EXISTS(pSettings, r_float, section, "wound_leg_fall", 0.f);
 	m_wound_light_speed = READ_IF_EXISTS(pSettings, r_float, section, "wound_light_speed", 1.f);
 	m_wound_heavy_speed = READ_IF_EXISTS(pSettings, r_float, section, "wound_heavy_speed", 1.f);
 	m_wound_light_delay = READ_IF_EXISTS(pSettings, r_float, section, "wound_light_delay", 1.f);
@@ -115,6 +116,13 @@ void CAI_Stalker::update_wound_stage()
 		// the one who falls is reported by wounded()
 		if (m_wound_stage < stage && (stage == eWoundStageHeavy))
 			notify_comrades();
+
+		// with a badly wounded leg he can not stand any more, the scheme lays him down when he has so little health
+		static float const	fall_health = .08f;
+		if ((stage == eWoundStageHeavy) && leg_wounded() && (::Random.randF() < m_wound_leg_fall)) {
+			Msg("PROBE_WOUNDED %s falls: his leg, health %.2f, rank %d", *cName(), GetfHealth(), Rank()); // PROBE
+			conditions().ChangeHealth(_min(fall_health - GetfHealth(), 0.f));
+		}
 
 		if (stage == eWoundStageDown) {
 			StartBloodPool	();
