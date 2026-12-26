@@ -15,6 +15,13 @@
 #include "ai_object_location.h"
 #include "level_graph.h"
 
+// a save keeps how long ago it was, the clock starts anew with the game
+IC	u32 load_level_time							(IReader &packet)
+{
+	u32 const				interval = packet.r_u32();
+	return					(Device.dwTimeGlobal > interval ? Device.dwTimeGlobal - interval : 0);
+}
+
 template <typename T>
 IC	SRotation CObjectParams<T>::orientation	(const T *object) const
 {
