@@ -679,6 +679,7 @@ public:
 	virtual void		initialize						();
 	virtual void		execute							();
 	virtual void		finalize						();
+			bool		stays							() const;	// whatever else he could do now
 			bool		looked_out						() const;
 			bool		fires_blindly					() const;
 			bool		can_throw_grenade				() const;	// and does not leave the pose

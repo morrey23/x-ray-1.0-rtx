@@ -3392,6 +3392,7 @@ void CStalkerCombatActionSmartCover::finalize		()
 {
 	inherited::finalize					();
 
+	Msg									("PROBE_POSE %d leaves after %.1f s in state %d",object().ID(),float(Device.dwTimeGlobal - start_level_time())/1000.f,m_state); // PROBE
 	unbind_global_selector				();
 	m_storage->set_property				(eWorldPropertyStartedToLieDown,false);
 	if (!object().g_Alive())
@@ -3429,7 +3430,8 @@ void CStalkerCombatActionSmartCover::execute		()
 	if (!loophole)
 		return;
 
-	if ((loophole->m_description != m_loophole.m_description) || !loophole->m_position.similar(m_loophole.m_position)) {
+	bool const							other_place = (loophole->m_description != m_loophole.m_description) || !loophole->m_position.similar(m_loophole.m_position);
+	if (!m_loophole.m_description || (other_place && !stays())) {
 		if (m_storage->property(eWorldPropertyStartedToLieDown)) {
 			get_up						();
 			return;
@@ -3451,7 +3453,9 @@ void CStalkerCombatActionSmartCover::execute		()
 	bool const							near_enemy = object().memory().visual().visible_now(enemy) && (object().Position().distance_to_sqr(enemy->Position()) < _sqr(lies ? s_near_lying_distance : MIN_SUITABLE_ENEMY_DISTANCE));
 	bool const							blocked = (m_state == eStateFire) && object().fire_blocked();
 	bool const							known = (m_state == eStateIdle) && object().should_change_place();
-	if (seen || near_enemy || blocked || known || ((m_state == eStateIdle) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object()))) {
+	bool const							no_use = seen || blocked || known || ((m_state == eStateIdle) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object()));
+	if (near_enemy || (no_use && !stays())) {
+		Msg								("PROBE_POSE %d gives up after %.1f s in state %d : near %d seen %d blocked %d known %d",object().ID(),float(Device.dwTimeGlobal - start_level_time())/1000.f,m_state,near_enemy,seen,blocked,known); // PROBE
 		object().best_cover_invalidate	();
 		return;
 	}
@@ -3703,6 +3707,19 @@ void CStalkerCombatActionSmartCover::setup_sight	()
 		object().sight().setup			(CSightAction(enemy,true,true));
 	else
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,object().memory().memory(enemy).m_object_params.m_position,true));
+}
+
+// A pose is worth the trouble only if he remains in it for a while, and a motion that is cut off looks bad. Only the enemy at hand, a grenade or a bullet drives him out
+bool CStalkerCombatActionSmartCover::stays			() const
+{
+	static u32 const					s_min_time = 4000;
+
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	if (!m_loophole.m_description || !enemy || !enemy->human_being() || object().enemy_near() || object().grenade() || (object().memory().hit().last_hit_time() > start_level_time()))
+		return							(false);
+
+	bool const							rests = (m_state == eStateIdle) || (m_state == eStateFire) || (m_state == eStateLookout) || (m_state == eStateBlind) || (m_state == eStateReload) || (m_state == eStateDetour);
+	return								(!rests || (Device.dwTimeGlobal < start_level_time() + s_min_time));
 }
 
 bool CStalkerCombatActionSmartCover::looked_out		() const

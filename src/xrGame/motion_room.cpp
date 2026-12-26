@@ -172,6 +172,53 @@ shape const& motion_room::get_shape(CObject& object, MotionID motion)
 	return				s_shapes.insert(std::make_pair(id, calc_shape(*object.Visual()->dcast_PKinematics(), motion))).first->second;
 }
 
+// the foot that stands goes back under the body
+static Fvector calc_step(IKinematics& kinematics, MotionID motion)
+{
+	static const float	s_max_height = .035f;	// over the lowest place of the foot
+
+	IKinematicsAnimated&	animated	= *smart_cast<IKinematicsAnimated*>(&kinematics);
+	u16 const			root		= kinematics.LL_GetBoneRoot();
+	xr_vector<Fmatrix>	bones(kinematics.LL_BoneCount(), Fidentity);
+	xr_vector<float>	ways[2];				// by x and by z, from key to key
+	for (LPCSTR name : { "bip01_l_foot", "bip01_r_foot" }) {
+		u16 const		foot		= kinematics.LL_BoneID(name);
+		if (foot == BI_NONE)
+			return		Fvector().set(0.f, 0.f, 0.f);
+
+		xr_vector<Fvector>	places;
+		float			lowest		= flt_max;
+		for (u32 key = 0, count = animated.LL_GetMotion(motion, root)->get_count(); key < count; ++key) {
+			lay_out		(kinematics, animated, motion, key, root, Fidentity, bones);
+			places.push_back	(bones[foot].c);
+			lowest		= _min(lowest, bones[foot].c.y);
+		}
+		for (u32 i = 1; i < places.size(); ++i)
+			if (_max(places[i - 1].y, places[i].y) < lowest + s_max_height) {
+				ways[0].push_back	(places[i - 1].x - places[i].x);
+				ways[1].push_back	(places[i - 1].z - places[i].z);
+			}
+	}
+	if (ways[0].empty())
+		return			Fvector().set(0.f, 0.f, 0.f);
+
+	for (xr_vector<float>& way : ways)
+		std::nth_element(way.begin(), way.begin() + way.size()/2, way.end());
+	return				Fvector().set(ways[0][ways[0].size()/2], 0.f, ways[1][ways[1].size()/2]).mul(1.f/SAMPLE_SPF);
+}
+
+Fvector const& motion_room::get_step(CObject& object, MotionID motion)
+{
+	static xr_map<std::pair<shared_str, u32>, Fvector>	s_steps;	// by the models
+
+	std::pair<shared_str, u32> const	id(object.cNameVisual(), motion.val);
+	auto const			found		= s_steps.find(id);
+	if (found != s_steps.end())
+		return			found->second;
+
+	return				s_steps.insert(std::make_pair(id, calc_step(*object.Visual()->dcast_PKinematics(), motion))).first->second;
+}
+
 //////////////////////////////////////////////////////////////////////////
 // distances
 //////////////////////////////////////////////////////////////////////////

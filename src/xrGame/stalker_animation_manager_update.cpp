@@ -17,6 +17,7 @@
 #include "weapon.h"
 #include "missile.h"
 #include "stalker_animation_manager_impl.h"
+#include "motion_room.h"
 #include "stalker_planner.h" // PROBE
 #include "sight_manager.h" // PROBE
 #include "../xrEngine/SkeletonMotions.h" // PROBE
@@ -266,14 +267,11 @@ void CStalkerAnimationManager::play_legs					()
 	if (!legs().blend())
 		return;
 
-	// the feet keep up with the body
-	static const float		damaged_step = .49f, damaged_free_step = .83f;	// a wounded man makes a shorter step than the others
-	float					step = 1.f;
-	if (body_state() == eBodyStateStandDamaged)
-		step				= object().movement().mental_state() == eMentalStateFree ? damaged_free_step : damaged_step;
-	// while he turns he steps on the spot rather than glides aside
-	static const float		min_turn_step = .5f;
-	legs().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(legs().animation())->Speed()*object().movement().speed_factor()/step*_max(object().movement().turn_factor(),min_turn_step);
+	// the feet keep up with the body, but while he turns he steps on the spot rather than glides aside
+	static const float		min_step = .2f, min_turn_step = .5f, min_speed = .3f, max_speed = 2.f;
+	float const				step = motion_room::get_step(object(),legs().animation()).magnitude();
+	if (step > min_step)
+		legs().blend()->speed	= clampr(speed*_max(min_turn_step/object().movement().turn_factor(),1.f)/step,min_speed,max_speed);
 
 	object().movement().setup_speed_from_animation	(speed);
 }
