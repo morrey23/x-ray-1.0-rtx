@@ -28,6 +28,9 @@
 #include "../../visual_memory_manager.h"
 #include "../../stalker_movement_manager.h"
 #include "../../restricted_object.h"
+#include "../../detail_path_manager.h"
+#include "../../PHMovementControl.h"
+#include "../../CharacterPhysicsSupport.h"
 #include "../monsters/basemonster/base_monster.h"
 #include "../../../Include/xrRender/KinematicsAnimated.h"
 
@@ -435,4 +438,73 @@ void CAI_Stalker::on_climb_completed		()
 
 	m_ledge_found						= false;
 	m_next_ledge_time					= Device.dwTimeGlobal + interval;
+}
+
+// What lies right in his way and weighs little he moves aside with his leg, his paths go round the rest. Nor does it throw him up when he steps on it
+void CAI_Stalker::push_things				()
+{
+	static const u32					interval = 100, push_interval = 300;
+	static const float					search_radius = 1.2f;
+	static const float					body_radius = .35f, reach = .3f;	// before his body
+	static const float					min_top = .15f, max_bottom = 1.f;	// over his feet
+	static const float					min_speed = .5f;
+	static const float					speed_factor = 1.3f;		// of his own speed
+	static const float					min_push_speed = 1.5f, max_push_speed = 4.f;
+	static const float					light_mass = 20.f;			// what is heavier goes slower
+	static const float					side_factor = .7f, lift_factor = .1f;
+	static const float					max_rise_speed = 2.f;
+
+	if (Device.dwTimeGlobal < m_next_push_time)
+		return;
+
+	m_next_push_time					= Device.dwTimeGlobal + interval;
+	CPHMovementControl					&control = *character_physics_support()->movement();
+	Fvector const						velocity = get_velocity(*this);
+	bool								rises = velocity.y > max_rise_speed;
+	bool const							moves = !movement().path().empty() && !movement().path_completed() && (movement().speed() > min_speed);
+	if (!control.CharacterExist() || (!moves && !rises))
+		return;
+
+	Fvector const						direction = get_flat_direction(Fvector().set(0.f,0.f,0.f),moves ? movement().detail().direction() : velocity);
+	Fvector const						right = Fvector().set(direction.z,0.f,-direction.x);
+	auto								extensions = [&](CPhysicsShell &shell, const Fvector &axis) {
+		Fvector2						result;		// from him
+		shell.get_Extensions			(axis,axis.dotproduct(Position()),result.x,result.y);
+		return							(result);
+	};
+
+	xr_vector<CObject*>					objects;
+	Level().ObjectSpace.GetNearest		(objects,Position(),search_radius,this);
+	for (CObject *object : objects) {
+		CPhysicsShellHolder				*thing = get_light_thing(object);
+		if (!thing || (thing->ID() == m_kick.m_thing_id))
+			continue;
+
+		CPhysicsShell					&shell = *thing->PPhysicsShell();
+		Fvector2 const					height = extensions(shell,Fvector().set(0.f,1.f,0.f)), way = extensions(shell,direction), side = extensions(shell,right);
+		if ((height.y < min_top) || (height.x > max_bottom) || (way.y < 0.f) || (way.x > body_radius + reach) || (side.x > body_radius) || (side.y < -body_radius))
+			continue;
+
+		if (rises) {
+			control.SetVelocity			(Fvector().set(velocity.x,0.f,velocity.z));
+			Msg							("PROBE_THING %d is thrown up by %s with %.1f m/s, he stays on the floor",ID(),*thing->cName(),velocity.y); // PROBE
+			rises						= false;
+		}
+		// what he hides behind stands at the end of his way
+		if (!moves || (way.x > Position().distance_to_xz(movement().path().back().position)))
+			continue;
+
+		// to the side where the most of it lies
+		Fvector							push = Fvector(direction).mad(right,side.x + side.y < 0.f ? -side_factor : side_factor).normalize();
+		float const						speed = clampr(speed_factor*movement().speed(),min_push_speed,max_push_speed)*_min(_sqrt(light_mass/shell.getMass()),1.f);
+		Fvector							thing_velocity;
+		thing->PHGetLinearVell			(thing_velocity);
+		if (thing_velocity.dotproduct(push) >= speed)
+			continue;
+
+		shell.Enable					();
+		shell.set_LinearVel				(push.mul(speed).add(Fvector().set(0.f,lift_factor*speed,0.f)));
+		m_next_push_time				= Device.dwTimeGlobal + push_interval;
+		Msg								("PROBE_THING %d pushes %s of %.0f kg aside with %.1f m/s, he goes with %.1f",ID(),*thing->cName(),shell.getMass(),speed,movement().speed()); // PROBE
+	}
 }

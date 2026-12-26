@@ -221,6 +221,7 @@ void CAI_Stalker::reinit()
 	m_next_kick_time = 0;
 	m_ledge_found = false;
 	m_next_ledge_time = 0;
+	m_next_push_time = 0;
 
 	m_can_throw_grenades = true;
 	m_throw_time_interval = 20000;
@@ -1084,6 +1085,7 @@ void CAI_Stalker::UpdateCL()
 
 			update_crawl();
 			update_seize();
+			push_things();
 		}
 #ifdef DEBUG
 	debug_text();
