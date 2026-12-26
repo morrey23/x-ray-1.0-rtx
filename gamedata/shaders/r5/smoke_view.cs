@@ -102,7 +102,7 @@ float4 get_blast(uint number, float3 way, float far, float start, float3 light, 
 	const float step	= (last - first) / STEPS;
 	const float hot		= exp(-seconds * COOLS / sqrt(ball.w));
 	// How much of it hides what is behind goes down evenly. Its thickness alone would not: a thick ball stays as it is almost to the end and then goes out.
-	const float hides	= smoothstep(1, 0.2, age);
+	const float hides	= smoothstep(1, 0.35, age);
 	const float thick	= min(-log(max(1 - hides, 0.0001)) * 1.8, 16) / ball.w;
 	const float torn	= age * age * 0.35;		// it is eaten from its edge, the edge gets softer
 	float4 seen	= float4(0, 0, 0, 1);
@@ -124,7 +124,7 @@ float4 get_blast(uint number, float3 way, float far, float start, float3 light, 
 		const float heat	= saturate(hot * (1.7 - 1.5 * puffs + deep * 0.8));
 		const float stays	= exp(-much * thick * step);
 		const float bright	= max(1.1 - slope.z * 0.5, 0.3) * lerp(0.45, 1.1, puffs);
-		seen.rgb	+= seen.a * (1 - stays) * (get_fire(heat) + light * bright * DARK * 0.5);
+		seen.rgb	+= seen.a * (1 - stays) * (get_fire(heat) + light * bright * DARK * 0.28);		// soot is darker than the smoke of a shot
 		seen.a		*= stays;
 	}
 	return seen;
