@@ -33,6 +33,7 @@ class CController : public CBaseMonster {
 	u32					m_psy_fire_delay;
 
 	bool				m_tube_at_once;
+	bool				m_attack_from_cover;		// hides, steps out, strikes and hides again
 
 	
 	//////////////////////////////////////////////////////////////////////////
@@ -144,6 +145,8 @@ public:
 			void	set_psy_fire_delay_zero		();
 			void	set_psy_fire_delay_default	();
 
+			bool	can_attack_from_cover		();
+
 	//-------------------------------------------------------------------
 
 	
@@ -158,7 +161,7 @@ public:
 public:
 	enum EMentalState {
 		eStateIdle,
-		eStateDanger
+		eStateDanger			// stands, the motions of his hands and of his legs are apart
 	} m_mental_state;
 
 	void				set_mental_state			(EMentalState state);
@@ -174,6 +177,8 @@ public:
 #endif
 
 private:
+		bool			runs_to_cover		();
+
 #ifdef _DEBUG	
 		virtual void	debug_on_key		(int key);
 

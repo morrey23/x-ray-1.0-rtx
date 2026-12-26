@@ -73,7 +73,7 @@ ph_skeleton_skin_friction_start = 0.4
 
 Velocity_Stand            = 0,        2.4,            2.4,        1,        1
 Velocity_WalkFwdNormal    = 0.9,        6.0,            6.0,        0.02,    2.0
-Velocity_RunFwdNormal    = 6.0,        4.6,            4.6,        0.25,    1    
+Velocity_RunFwdNormal    = 3.0,        4.6,            4.6,        0.25,    1    ; as his feet go in stand_run_fwd, he runs only to a cover
 Velocity_WalkFwdDamaged    = 0.7,        6.0,            6.0,        0.5,    2.0    
 Velocity_RunFwdDamaged    = 4.0,      4.0,            4.0,        0.2,    1
 Velocity_Drag            = -5.0,        0.01,            0.01,        1,        1
@@ -228,6 +228,7 @@ tube_condition_see_duration    = 500        ; ms he must see the actor before it
 tube_condition_min_delay    = 8000        ; ms between two of them
 
 stamina_hit                = 0.2        ; his slap takes the breath, and the weapon of one who has less than that
+attack_from_cover        = true        ; hides, ducks, steps out, strikes for psy_hit_damage and hides again; false : only walks up
 
 control_fx_texture        = act\act_controller_hit
 control_fx_texture2        = act\act_controller_hit1
@@ -491,6 +492,7 @@ community            = controller
 [controller_tubeman]:m_controller_normal
 $spawn              = "monsters\controllers\controller_tubeman"
 tube_at_once        = true
+attack_from_cover   = false      ; he is there for the tube alone
 tube_damage            = 0.50
 satiety_threshold    = 0.6
 
