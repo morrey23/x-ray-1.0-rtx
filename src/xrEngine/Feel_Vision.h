@@ -26,7 +26,8 @@ namespace Feel
 
 		void						o_new		(CObject* E);
 		void						o_delete	(CObject* E);
-		void						o_trace		(Fvector& P, float dt, float vis_threshold);
+		float						o_transp	(CObject* parent, CObject* O, collide::ray_defs& RD);
+		void						o_trace		(CObject* parent, Fvector& P, float dt, float vis_threshold);
 	public:
 									Vision		();
 		virtual					~	Vision		();
@@ -36,7 +37,8 @@ namespace Feel
 			CObject*			O;
 			collide::ray_cache	Cache;
 			float				Cache_vis;
-			Fvector				cp_LP;
+			Fvector				cp_LP;		// the point that is looked at, on the part bone_id of the object
+			u16					bone_id;
 			Fvector				cp_LR_src;
 			Fvector				cp_LR_dst;
 			Fvector				cp_LAST;	// last point found to be visible
