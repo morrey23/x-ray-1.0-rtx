@@ -1208,13 +1208,13 @@ Fvector CAgentPlanManager::side_direction	(u32 side) const
 	return								(Fvector().setHP(yaw + (side ? s_detour_angle : -s_detour_angle),0.f));
 }
 
-// they look for the enemy, rest or have done with him : the more experienced one looks where they go, the others to the sides and behind
+// they have lost the enemy, rest or have done with him : the more experienced one looks where they go, the others to the sides and behind
 CAgentPlanManager::ESector CAgentPlanManager::sector	(const CAI_Stalker *stalker) const
 {
-	if (m_enemy && (m_plan != ePlanSearch) && (m_plan != ePlanRest))
+	xr_vector<CAI_Stalker*> const		partners = this->partners(stalker);
+	if (partners.empty() || (m_enemy && (m_plan != ePlanRest) && !enemy_lost()))
 		return							(eSectorAll);
 
-	xr_vector<CAI_Stalker*> const		partners = this->partners(stalker);
 	if (std::none_of(partners.begin(),partners.end(),[&](const CAI_Stalker *partner) { return partner->Position().distance_to(stalker->Position()) < s_sector_distance; }))
 		return							(eSectorAll);
 
