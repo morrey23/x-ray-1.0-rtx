@@ -11,12 +11,12 @@
 
 using namespace motion_room;
 
-static const float	s_turn_step			= PI/12.f;
+static const float	s_turn_step			= PI_DIV_6;
 static const u32	s_step_directions	= 8;
 static const float	s_wall_depth		= .05f;		// the clothes, the cheek and the elbows give way
 static const float	s_floor_depth		= .1f;		// a knee and a foot go into the floor by so much in many motions
 static const float	s_max_start_depth	= .2f;		// he may lean on a wall when he begins
-static const u32	s_max_count			= 40;		// of the attempts in a frame, then nobody looks for anything better
+static const u32	s_max_count			= 16;		// of the attempts in a frame, then nobody looks for anything better
 
 //////////////////////////////////////////////////////////////////////////
 // shape
@@ -211,6 +211,7 @@ struct wall {
 	Fbox				m_box;
 
 	bool				is_floor	() const	{ return m_normal.y > M_SQRT1_2; }
+	float				soft_depth	() const	{ return is_floor() ? s_floor_depth : s_wall_depth; }
 	float				height		(Fvector const& position) const	{ return m_normal.dotproduct(Fvector().sub(position, m_points[0])); }	// over its plane
 
 	// is the point over the triangle or under it
@@ -226,9 +227,14 @@ struct wall {
 	}
 };
 
-// how deep the capsule is in the wall
+// how deep the capsule is in the wall, more than it may be
 static float wall_depth(wall const& side, capsule const& part)
 {
+	float const			start		= side.height(part.m_start), finish = side.height(part.m_finish);
+	float const			radius		= part.m_radius - side.soft_depth();
+	if ((_min(start, finish) >= radius) || (_max(start, finish) <= -radius))
+		return			0.f;
+
 	Fbox				box;
 	box.invalidate		();
 	box.modify			(part.m_start);
@@ -237,15 +243,11 @@ static float wall_depth(wall const& side, capsule const& part)
 	if (!box.intersect(side.m_box))
 		return			0.f;
 
-	float const			start		= side.height(part.m_start), finish = side.height(part.m_finish);
-	if ((_min(start, finish) >= part.m_radius) || (_max(start, finish) <= -part.m_radius))
-		return			0.f;
-
 	// it goes through it
 	if ((start < 0.f) != (finish < 0.f)) {
 		Fvector const	crossing	= Fvector().lerp(part.m_start, part.m_finish, start/(start - finish));
 		if (side.covers(crossing))
-			return		part.m_radius - _min(start, finish);
+			return		radius - _min(start, finish);
 	}
 
 	float				distance	= flt_max;
@@ -254,7 +256,7 @@ static float wall_depth(wall const& side, capsule const& part)
 	for (Fvector const& end : { part.m_start, part.m_finish })
 		if (side.covers(end))
 			distance	= _min(distance, _abs(side.height(end)));
-	return				_max(part.m_radius - distance, 0.f);
+	return				_max(radius - distance, 0.f);
 }
 
 // a box with round edges : a crate, a door, a man
@@ -264,6 +266,7 @@ struct thing {
 	float				m_radius;
 };
 
+// the same
 static float thing_depth(thing const& thing, capsule const& part)
 {
 	static const u32	s_count = 4;	// of the points along the capsule
@@ -277,7 +280,7 @@ static float thing_depth(thing const& thing, capsule const& part)
 		Fvector const	outside		= { _abs(point.x) - thing.m_half_size.x, _abs(point.y) - thing.m_half_size.y, _abs(point.z) - thing.m_half_size.z };
 		float const		inside		= _min(_max(outside.x, _max(outside.y, outside.z)), 0.f);
 		float const		distance	= Fvector().set(_max(outside.x, 0.f), _max(outside.y, 0.f), _max(outside.z, 0.f)).magnitude() + inside;
-		result			= _max(result, part.m_radius + thing.m_radius - distance);
+		result			= _max(result, part.m_radius + thing.m_radius - s_wall_depth - distance);
 	}
 	return				result;
 }
@@ -297,7 +300,8 @@ class obstacles {
 
 public:
 						obstacles	(Fvector const& center, Fvector const& half_size, CObject* object, CObject const* ignore_object);
-	float				depth		(capsule const& part) const;
+	// how deep the deepest of them is
+	float				depth		(xr_vector<capsule> const& parts) const;
 	// is there a floor under the position, so far from it at the most
 	bool				has_floor	(Fvector const& position, float max_difference) const;
 	u32					count		() const	{ return m_walls.size() + m_things.size(); }
@@ -418,13 +422,22 @@ void obstacles::add_man(CEntityAlive const& man)
 	m_things.push_back	(body);
 }
 
-float obstacles::depth(capsule const& part) const
+float obstacles::depth(xr_vector<capsule> const& parts) const
 {
+	Fbox				body;
+	body.invalidate		();
+	for (capsule const& part : parts)
+		for (Fvector const& end : { part.m_start, part.m_finish })
+			body.merge	(Fbox().setb(end, Fvector().set(part.m_radius, part.m_radius, part.m_radius)));
+
 	float				result		= 0.f;
 	for (wall const& side : m_walls)
-		result			= _max(result, wall_depth(side, part) - (side.is_floor() ? s_floor_depth : s_wall_depth));
+		if (body.intersect(side.m_box))
+			for (capsule const& part : parts)
+				result	= _max(result, wall_depth(side, part));
 	for (thing const& other : m_things)
-		result			= _max(result, thing_depth(other, part) - s_wall_depth);
+		for (capsule const& part : parts)
+			result		= _max(result, thing_depth(other, part));
 	return				result;
 }
 
@@ -454,14 +467,13 @@ static Fvector turned(Fvector const& direction, float angle)
 }
 
 // till he meets something, flt_max if he does not
-static float free_time(request const& wish, shape const& motion, obstacles const& things, Fvector const& position, Fvector const& direction)
+static float free_time(request const& wish, shape const& motion, way const* led, obstacles const& things, Fvector const& position, Fvector const& direction)
 {
-	Fvector const		step		= Fvector().sub(position, wish.m_position);
 	bool const			on_floor	= !fis_zero(wish.m_max_floor_difference) && things.has_floor(wish.m_position, wish.m_max_floor_difference);
-	float				max_depth	= 0.f;
+	float				max_depth	= wish.m_max_depth;
 	float				time		= -1.f;		// of the last moment when he was free
-	capsule				way;					// of his middle since that moment
-	way.m_radius		= s_wall_depth;
+	Fvector				middle;					// of him then
+	xr_vector<capsule>	parts;
 	for (moment const& now : motion.m_moments) {
 		if (now.m_time > wish.m_finish_time)
 			break;
@@ -469,27 +481,31 @@ static float free_time(request const& wish, shape const& motion, obstacles const
 			continue;
 
 		Fmatrix			transform;
-		transform.set	(turned(direction, PI_DIV_2), Fvector().set(0.f, 1.f, 0.f), direction, wish.m_way ? Fvector().add(wish.m_way(now.m_time), step) : position);
+		transform.set	(turned(direction, PI_DIV_2), Fvector().set(0.f, 1.f, 0.f), direction, led ? (*led)(now.m_time) : position);
 
-		float			depth		= 0.f;
 		Fbox			body;
 		body.invalidate	();
+		parts.clear		();
 		for (capsule const& part : now.m_body) {
-			capsule const	placed	= moved(part, transform);
-			body.modify	(placed.m_start);
-			body.modify	(placed.m_finish);
-			depth		= _max(depth, things.depth(placed));
+			parts.push_back	(moved(part, transform));
+			body.modify	(parts.back().m_start);
+			body.modify	(parts.back().m_finish);
 		}
 		if (wish.m_weapon && !fis_zero(now.m_weapon.m_radius))
-			depth		= _max(depth, things.depth(moved(now.m_weapon, transform)));
+			parts.push_back	(moved(now.m_weapon, transform));
 
+		// he does not go through a thin wall from one moment to the next
 		bool const		first		= time < 0.f;
+		capsule			way;
 		body.getcenter	(way.m_finish);
+		way.m_start		= first ? way.m_finish : middle;
+		way.m_radius	= s_wall_depth;
+		middle			= way.m_finish;
+		parts.push_back	(way);
+
+		float const		depth		= things.depth(parts);
 		if (first)
-			max_depth	= _min(depth, s_max_start_depth);
-		else
-			depth		= _max(depth, things.depth(way));
-		way.m_start		= way.m_finish;
+			max_depth	= _max(max_depth, _min(depth, s_max_start_depth));
 
 		auto			hangs		= [&](Fvector const& support) {
 			Fvector		position;
@@ -512,14 +528,12 @@ static Fbox region(request const& wish)
 		shape const&	volume		= get_shape(*wish.m_object, motion);
 		float const		radius		= volume.m_radius + wish.m_max_step;
 		Fbox const		body		= Fbox().set(-radius, _min(volume.m_bottom, 0.f) - wish.m_max_floor_difference, -radius, radius, volume.m_top, radius);
-		if (!wish.m_way) {
+		if (wish.m_ways.empty())
 			result.merge(Fbox().add(body, wish.m_position));
-			continue;
-		}
-
-		for (moment const& now : volume.m_moments)
-			if ((now.m_time >= wish.m_start_time) && (now.m_time <= wish.m_finish_time))
-				result.merge	(Fbox().add(body, wish.m_way(now.m_time)));
+		for (way const& led : wish.m_ways)
+			for (moment const& now : volume.m_moments)
+				if ((now.m_time >= wish.m_start_time) && (now.m_time <= wish.m_finish_time))
+					result.merge	(Fbox().add(body, led(now.m_time)));
 	}
 	return				result;
 }
@@ -548,14 +562,16 @@ bool motion_room::find_place(request const& wish, place& result)
 	obstacles const		things(center, half_size, wish.m_object, wish.m_ignore_object);
 
 	result.m_motion		= wish.m_motions.front();
+	result.m_way		= 0;
 	result.m_position	= wish.m_position;
 	result.m_direction	= wish.m_direction;
 	result.m_free_time	= -1.f;
-	auto				fits		= [&](MotionID motion, Fvector const& position, Fvector const& direction) {
+	auto				fits		= [&](MotionID motion, u32 way, Fvector const& position, Fvector const& direction) {
 		++attempt_count	();
-		float const		time		= free_time(wish, get_shape(*wish.m_object, motion), things, position, direction);
+		float const		time		= free_time(wish, get_shape(*wish.m_object, motion), wish.m_ways.empty() ? 0 : &wish.m_ways[way], things, position, direction);
 		if (time > result.m_free_time) {
 			result.m_motion		= motion;
+			result.m_way		= way;
 			result.m_position	= position;
 			result.m_direction	= direction;
 			result.m_free_time	= time;
@@ -563,7 +579,11 @@ bool motion_room::find_place(request const& wish, place& result)
 		return			time == flt_max;
 	};
 	auto				any_fits	= [&](Fvector const& position, Fvector const& direction) {
-		return			std::any_of(wish.m_motions.begin(), wish.m_motions.end(), [&](MotionID motion) { return fits(motion, position, direction); });
+		for (MotionID motion : wish.m_motions)
+			for (u32 way = 0; way < _max(u32(wish.m_ways.size()), 1u); ++way)
+				if (fits(motion, way, position, direction))
+					return	true;
+		return			false;
 	};
 	auto				look_round	= [&]() {
 		if (any_fits(wish.m_position, wish.m_direction))
@@ -583,7 +603,7 @@ bool motion_room::find_place(request const& wish, place& result)
 			way.m_finish.mad	(way.m_start, turned(wish.m_direction, PI_MUL_2*float(i)/float(s_step_directions)), wish.m_max_step);
 			way.m_radius		= s_middle_radius;
 			Fvector const	position	= Fvector().set(way.m_finish.x, wish.m_position.y, way.m_finish.z);
-			if (fis_zero(things.depth(way)) && things.has_floor(position, wish.m_max_floor_difference) && any_fits(position, wish.m_direction))
+			if (fis_zero(things.depth(xr_vector<capsule>(1, way))) && things.has_floor(position, wish.m_max_floor_difference) && any_fits(position, wish.m_direction))
 				return	true;
 		}
 		return			false;

@@ -34,6 +34,8 @@ struct shape {
 
 shape const&			get_shape		(CObject& object, MotionID motion);
 
+typedef std::function<Fvector (float)>	way;	// where the object is at the time of the motion
+
 // what he wants to play and what he may do if there is no room for it
 struct request {
 	CObject*			m_object;
@@ -43,22 +45,24 @@ struct request {
 	xr_vector<MotionID>	m_motions;				// the best one is the first
 	float				m_start_time	= 0.f;	// of the motion
 	float				m_finish_time	= flt_max;
-	std::function<Fvector (float)>	m_way;		// where the object is at the time of the motion if it is led, otherwise it stays
+	xr_vector<way>		m_ways;					// if the object is led, the best one is the first, otherwise it stays
 	float				m_max_turn		= 0.f;
 	float				m_max_step		= 0.f;	// aside, before he begins
 	float				m_min_time		= flt_max;	// a part of the motion is enough
+	float				m_max_depth		= 0.f;	// he touches things
 	float				m_max_floor_difference	= .3f;	// of what he stands or lies on, 0 if it does not matter
 	bool				m_weapon		= false;	// it is in his hands
 };
 
 struct place {
 	MotionID			m_motion;
+	u32					m_way;
 	Fvector				m_position;
 	Fvector				m_direction;
 	float				m_free_time;			// of the motion, till he meets something
 };
 
-// the first of : the motion as it is, another one, a turn, a step, the longest part of one
+// the first of : the motion as it is, another way, another motion, a turn, a step, the longest part of one
 bool					find_place		(request const& wish, place& result);
 
 } // namespace motion_room

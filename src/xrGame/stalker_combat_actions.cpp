@@ -2385,9 +2385,11 @@ bool CStalkerCombatActionJumpOver::find_hurdle		()
 	bool const							found = m_hurdle.m_motion == smart_cover::hurdle::eMotionRoll ?
 		smart_cover::find_roll(object().Position(),m_hurdle.m_finish,object().movement().speed(),&object(),hurdle) :
 		smart_cover::find_near_hurdle(object().Position(),direction(),object().jump_speed(),&object(),hurdle);
-	if (found)
-		m_hurdle						= hurdle;
-	return								(found);
+	if (!found || !smart_cover::fits(hurdle,&object()))
+		return							(false);
+
+	m_hurdle							= hurdle;
+	return								(true);
 }
 
 Fvector CStalkerCombatActionJumpOver::direction		() const
