@@ -245,7 +245,7 @@ void CStalkerCombatActionKickThing::complete			()
 
 static const float	s_min_climb_speed			= 1.f;		// of the motions, for a novice
 static const float	s_max_climb_speed			= 1.4f;		// for the most experienced
-static const float	s_climb_max_offset			= .2f;		// from the place that he climbs from, he has come to it then
+static const float	s_climb_max_offset			= .15f;		// from the place that he climbs from, he has come to it then
 static const float	s_climb_max_turn			= PI_DIV_8;
 static const u32	s_climb_look_interval		= 200;
 static const u32	s_max_climb_time			= 3000;		// longer than each of the motions, if the end has been lost he does not hang there for ever
