@@ -48,6 +48,9 @@ void CBloodsuckerStateAttackAbstract::execute()
 	} else if (check_find_enemy_state()) {
 		select_state	(eStateAttack_FindEnemy);
 		selected		= true;
+	} else if (check_attack_on_run_state()) {
+		select_state	(eStateAttack_Attack_On_Run);
+		selected		= true;
 	} else if (check_run_attack_state()) {
 		select_state	(eStateAttack_RunAttack);
 		selected		= true;
@@ -107,7 +110,7 @@ bool CBloodsuckerStateAttackAbstract::check_retreat()
 	if (current_substate == eStateAttack_RunAway)
 		return (get_state_current()->time_started() + RETREAT_TIME > time());
 
-	if (current_substate != eStateAttack_Melee)
+	if ((current_substate != eStateAttack_Melee) && (current_substate != eStateAttack_Attack_On_Run))
 		return false;
 
 	return (
@@ -134,7 +137,7 @@ void CBloodsuckerStateAttackAbstract::setup_substates()
 {
 	state_ptr state = get_state_current();
 
-	if (current_substate == eStateAttack_Melee) {
+	if ((current_substate == eStateAttack_Melee) || (current_substate == eStateAttack_Attack_On_Run)) {
 		m_melee_health			= object->conditions().GetHealth();
 		return;
 	}

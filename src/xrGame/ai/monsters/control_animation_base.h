@@ -63,6 +63,10 @@ protected:
 
 		bool					m_state_attack;
 
+		// played instead of the one of the action until it is cleared
+		EMotionAnim				m_override_animation;
+		u32						m_override_animation_index;
+
 protected:
 
 	ANIM_TO_MOTION_MAP			m_anim_motion_map;
@@ -122,12 +126,19 @@ public:
 	// работа с анимациями атак
 	void		AA_reload				(LPCSTR section);
 	SAAParam	&AA_GetParams			(LPCSTR anim_name);
+	SAAParam	&AA_GetParams			(MotionID motion);
 	SAAParam	&AA_GetParams			(MotionID motion, float time_perc);
 
 	// FX's
 	void		FX_Play					(EHitSide side, float amount);
 
 	MotionID	get_motion_id			(EMotionAnim a, u32 index = u32(-1));
+	float		get_animation_length	(EMotionAnim anim, u32 index);
+	u32			get_animation_variants_count	(EMotionAnim anim);
+
+	void		set_override_animation	(EMotionAnim anim, u32 index = u32(-1));
+	void		clear_override_animation() {set_override_animation(eAnimUndefined);}
+	bool		has_override_animation	() const {return (m_override_animation != eAnimUndefined);}
 
 protected:	
 

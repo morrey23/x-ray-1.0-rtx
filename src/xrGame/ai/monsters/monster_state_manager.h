@@ -16,6 +16,7 @@ public:
 	virtual void	remove_links			(CObject* object) {inherited::remove_links(object);}
 
 	virtual	EMonsterState get_state_type	();
+	virtual bool	check_control_start_conditions	(ControlCom::EControlType type) {return inherited::check_control_start_conditions(type);}
 
 protected:
 			bool	can_eat					();

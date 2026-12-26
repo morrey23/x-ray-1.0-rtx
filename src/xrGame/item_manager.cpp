@@ -50,6 +50,11 @@ bool CItemManager::useful			(const CGameObject *object) const
 	if (!ai().get_level_graph() || !ai().level_graph().valid_vertex_id(object->ai_location().level_vertex_id()))
 		return				(false);
 
+	// it lies where nobody walks, or on a roof over them
+	static float const		reach_height = 2.f;
+	if (!ai().level_graph().inside(object->ai_location().level_vertex_id(),object->Position(),reach_height))
+		return				(false);
+
 	return					(true);
 }
 

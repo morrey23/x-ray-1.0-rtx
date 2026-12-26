@@ -14,27 +14,11 @@ class CPHSkeleton;
 class CCharacterPhysicsSupport;
 class ICollisionDamageInfo;
 class CIKLimbsController;
+// belongs to the one that has got it
 struct SCollisionHitCallback
 {
-	typedef								void					CollisionHitCallbackFun		(CGameObject* obj,float min_cs,float max_cs,float &cs,float &hl,const ICollisionDamageInfo* di,SCollisionHitCallback* slf)		;
-	CollisionHitCallbackFun				*m_collision_hit_callback																																						;
-	void								*m_data																																											;
-	SCollisionHitCallback()
-	{
-		m_collision_hit_callback		=NULL;
-		m_data							=NULL; 
-	}
-	SCollisionHitCallback(CollisionHitCallbackFun* cc,void* data)
-	{
-		VERIFY(cc);
-		m_collision_hit_callback=cc;
-		m_data=data;
-	}
-	void call(CGameObject* obj,float min_cs,float max_cs,float &cs,float &hl,const ICollisionDamageInfo* di)
-	{
-		VERIFY(m_collision_hit_callback);
-		m_collision_hit_callback(obj,min_cs,max_cs,cs,hl,di,this);
-	}
+	virtual								~SCollisionHitCallback		() {}
+	virtual								void					call						(CGameObject* obj,float min_cs,float max_cs,float &cs,float &hl,const ICollisionDamageInfo* di) = 0;
 };
 class CPhysicsShellHolder:  public CGameObject,
 							public CParticlesPlayer

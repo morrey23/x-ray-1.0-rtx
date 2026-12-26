@@ -3474,6 +3474,12 @@
     <ClInclude Include="ai\Monsters\States\monster_state_attack_hide_in_cover_inline.h">
       <Filter>AI\AMonsters\common\monster states\Attack</Filter>
     </ClInclude>
+    <ClInclude Include="ai\Monsters\States\monster_state_attack_on_run.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\States\monster_state_attack_on_run_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
     <ClInclude Include="ai\Monsters\States\monster_state_attack_run_attack.h">
       <Filter>AI\AMonsters\common\monster states\Attack</Filter>
     </ClInclude>

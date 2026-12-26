@@ -14,6 +14,9 @@
 #include "../control_movement_base.h"
 #include "../control_path_builder_base.h"
 #include "../../../PhysicsShell.h"
+#include "../../../actor.h"
+#include "../../../ActorEffector.h"
+#include "../../../ActorCondition.h"
 
 #define HEIGHT_CHANGE_VELOCITY	0.5f
 #define HEIGHT_CHANGE_MIN_TIME	3000
@@ -98,6 +101,19 @@ void CPoltergeist::Load(LPCSTR section)
 	READ_IF_EXISTS(pSettings,r_u32,section,"PsyAura_Fake_Delay", 8000);
 	READ_IF_EXISTS(pSettings,r_float,section,"PsyAura_Fake_MaxAddDist", 90.f);
 
+	m_detection_pp_effector_name		= READ_IF_EXISTS(pSettings,r_string,section,"detection_pp_effector_name", (LPCSTR)0);
+	m_detection_near_range_factor		= READ_IF_EXISTS(pSettings,r_float,section,"detection_near_range_factor", 2.f);
+	m_detection_far_range_factor		= READ_IF_EXISTS(pSettings,r_float,section,"detection_far_range_factor", 1.f);
+	m_detection_far_range				= READ_IF_EXISTS(pSettings,r_float,section,"detection_far_range", 30.f);
+	m_detection_speed_factor			= READ_IF_EXISTS(pSettings,r_float,section,"detection_speed_factor", 4.f);
+	m_detection_loose_speed				= READ_IF_EXISTS(pSettings,r_float,section,"detection_loose_speed", 2.f);
+	m_detection_success_level			= READ_IF_EXISTS(pSettings,r_float,section,"detection_success_level", 10.f);
+	m_detection_max_level				= READ_IF_EXISTS(pSettings,r_float,section,"detection_max_level", 15.f);
+
+	m_fly_around_level					= READ_IF_EXISTS(pSettings,r_float,section,"detection_fly_around_level", 5.f);
+	m_fly_around_distance				= READ_IF_EXISTS(pSettings,r_float,section,"detection_fly_around_distance", 10.f);
+	m_fly_around_change_direction_time	= READ_IF_EXISTS(pSettings,r_float,section,"detection_fly_around_change_direction_time", 5.f);
+
 	LPCSTR polter_type = pSettings->r_string(section,"type");
 	
 	if (xr_strcmp(polter_type,"flamer") == 0) {
@@ -139,6 +155,7 @@ void CPoltergeist::reinit()
 	
 	m_height							= 0.3f;
 	time_height_updated					= 0;
+	m_current_detection_level			= 0.f;
 	
 	EnableHide							();
 }
@@ -191,6 +208,7 @@ void CPoltergeist::ForceFinalAnimation()
 void CPoltergeist::shedule_Update(u32 dt)
 {
 	inherited::shedule_Update(dt);
+	update_detection(dt);
 	CTelekinesis::schedule_update();
 	Energy::schedule_update();
 
@@ -216,6 +234,7 @@ void CPoltergeist::net_Destroy()
 {
 	inherited::net_Destroy();
 	Energy::disable();
+	remove_pp_effector();
 
 	ability()->on_destroy();
 }
@@ -245,9 +264,79 @@ void CPoltergeist::Die(CObject* who)
 void CPoltergeist::Hit(SHit* pHDS)
 {
 	ability()->on_hit(pHDS);
+
+	// now he knows
+	if (Actor() && (pHDS->who == Actor()))
+		m_current_detection_level	= m_detection_max_level;
+
 	inherited::Hit(pHDS);
 }
 
+//////////////////////////////////////////////////////////////////////////
+// Detection
+//////////////////////////////////////////////////////////////////////////
+
+// Who runs is noticed at once, who creeps or stands is forgotten again
+void CPoltergeist::update_detection(u32 dt)
+{
+	if (!g_Alive() || !Actor() || !Actor()->g_Alive() || !EnemyMan.is_enemy(Actor())) {
+		m_current_detection_level	= 0.f;
+		remove_pp_effector			();
+		return;
+	}
+
+	const float	time_passed = float(dt)/1000.f;
+	const float	relative_range = Actor()->Position().distance_to(Position())/m_detection_far_range;
+	if (relative_range < 1.f) {
+		const float	range_factor = relative_range*m_detection_far_range_factor + (1.f - relative_range)*m_detection_near_range_factor;
+		const float	speed = powf(1.f + Actor()->character_physics_support()->movement()->GetVelocityActual(), m_detection_speed_factor) - 1.f;
+		m_current_detection_level	+= time_passed*0.03f*Actor()->conditions().GetHitImmunity(ALife::eHitTypeTelepatic)*range_factor*speed;
+	}
+
+	m_current_detection_level		-= time_passed*m_detection_loose_speed;
+	clamp							(m_current_detection_level, 0.f, m_detection_max_level);
+
+	if (m_current_detection_level > m_fly_around_level)
+		EnemyMan.add_enemy			(Actor());
+
+	Actor()->SetActorVisibility		(ID(), get_post_process_factor());
+	update_pp_effector				();
+}
+
+// the actor is felt, all others are seen as by any beast
+bool CPoltergeist::detected_enemy()
+{
+	const CEntityAlive				*enemy = EnemyMan.get_enemy();
+	return							(enemy && ((enemy != Actor()) || (m_current_detection_level > m_fly_around_level)));
+}
+
+float CPoltergeist::get_post_process_factor()
+{
+	return							(_min(m_current_detection_level/m_detection_success_level, 1.f));
+}
+
+// one for each of them, far from the types of all other effects
+static EEffectorPPType get_pp_type(const CPoltergeist &object)
+{
+	return							(EEffectorPPType((effPoltergeistTeleDetectStartEffect << 16) + object.ID()));
+}
+
+void CPoltergeist::update_pp_effector()
+{
+	if (fis_zero(m_current_detection_level)) {
+		remove_pp_effector			();
+		return;
+	}
+
+	if (m_detection_pp_effector_name && !Actor()->Cameras().GetPPEffector(get_pp_type(*this)))
+		AddEffector					(Actor(), get_pp_type(*this), m_detection_pp_effector_name, GET_KOEFF_FUNC(this, &CPoltergeist::get_post_process_factor));
+}
+
+void CPoltergeist::remove_pp_effector()
+{
+	if (Actor())
+		Actor()->Cameras().RemovePPEffector	(get_pp_type(*this));
+}
 
 
 void CPoltergeist::UpdateHeight()

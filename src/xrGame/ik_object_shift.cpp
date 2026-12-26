@@ -51,6 +51,7 @@ void object_shift::	dbg_draw			( const Fmatrix	&current_pos, const extrapolation
 #endif
 
 
+static const float global_max_shift = 1.f;
 float	object_shift::shift	( ) const
 {
 	float time_global = Device.fTimeGlobal;
@@ -63,6 +64,7 @@ float	object_shift::shift	( float time_global )const
 {
 	float time_passed = time_global - current_time;
 	float lshift = current + delta_shift( time_passed );
+	clamp( lshift, -global_max_shift, global_max_shift );
 	return lshift;
 }
 
@@ -85,10 +87,13 @@ bool square_equation(float a, float b, float c, float &x0, float &x1 )// returns
 	x1 = -b_2a + srt_d_2a;
 	return true;
 }
+static const float half_shift_restrict_up = 0.1f;
+static const float half_shift_restrict_down = 0.15f;
 void	object_shift::set_taget		( float taget_, float time )
 {
 	if( b_freeze )
 			return;
+	clamp( taget_, -global_max_shift, global_max_shift );
 	//if( fsimilar(taget, taget_) )
 	//	return;
 	taget = taget_;
@@ -128,11 +133,11 @@ void	object_shift::set_taget		( float taget_, float time )
 	aaccel = 6.f * ( speed / sq_time - 2.f * x / sq_time / time );
 	
 	float x0, x1;
-	if( square_equation( aaccel/2.f, accel, speed, x0, x1 ) )
+	if( ( x > half_shift_restrict_up || x < -half_shift_restrict_down ) && square_equation( aaccel/2.f, accel, speed, x0, x1 ) )
 	{
 		if( 
-			( ( x0 > 0.f && x0 < time - EPS_S ) && _abs( delta_shift( x0 ) ) > 2.f * x ) ||
-			( ( x1 > 0.f && x1 < time - EPS_S ) && _abs( delta_shift( x1 ) ) > 2.f * x )
+			( ( x0 > 0.f && x0 < time - EPS_S ) && _abs( delta_shift( x0 ) ) > 2.f * _abs( x ) ) ||
+			( ( x1 > 0.f && x1 < time - EPS_S ) && _abs( delta_shift( x1 ) ) > 2.f * _abs( x ) )
 			)
 		{
 			aaccel	= 0.f;

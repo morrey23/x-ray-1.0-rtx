@@ -10,6 +10,7 @@
 #include "../../level.h"
 #include "../../level_debug.h"
 #include "../../cover_manager.h"
+#include "../../graph_engine.h"
 #include "../../ai_object_location.h"
 #include "ai_monster_squad.h"
 #include "ai_monster_squad_manager.h"
@@ -178,6 +179,36 @@ const CCoverPoint *CMonsterCoverManager::find_cover(const Fvector &src_pos, cons
 	m_ce_best->setup	(m_object, dest_pos, min_pos_distance,max_pos_distance,deviation);
 	const CCoverPoint	*point = ai().cover_manager().best_cover(src_pos,30.f,*m_ce_best);
 	return				point;
+}
+
+const CCoverPoint *CMonsterCoverManager::find_nearest_cover(const Fvector &eye_position, float radius, float min_eye_distance)
+{
+	static const float	height = 1.1f;				// he ducks behind it
+	static const float	max_way_factor = 2.f;		// the way there is not much longer than the straight one
+	static const u32	max_vertex_count = 4096;
+
+	xr_vector<CCoverPoint*>	covers;
+	ai().cover_manager().covers().nearest	(m_object->Position(), radius, covers);
+
+	const Fvector		position = m_object->Position();
+	std::sort			(covers.begin(), covers.end(), [&position](const CCoverPoint *a, const CCoverPoint *b) {return (a->position().distance_to_sqr(position) < b->position().distance_to_sqr(position));});
+
+	const CLevelGraph	&graph = ai().level_graph();
+	CMonsterSquad		*squad = monster_squad().get_squad(m_object);
+	for (const CCoverPoint *cover : covers) {
+		const u32		vertex_id = cover->level_vertex_id();
+		if (squad->is_locked_cover(vertex_id) || !m_object->control().path_builder().accessible(vertex_id))	continue;
+
+		Fvector			direction = Fvector().sub(Fvector().set(cover->position()).add(Fvector().set(0.f, height, 0.f)), eye_position);
+		const float		distance = direction.magnitude();
+		if ((distance < min_eye_distance) || !Level().ObjectSpace.RayTest(eye_position, direction.div(distance), distance, collide::rqtStatic, NULL, m_object))	continue;
+
+		xr_vector<u32>	path;
+		if (ai().graph_engine().search(graph, m_object->ai_location().level_vertex_id(), vertex_id, &path, GraphEngineSpace::CBaseParameters(max_way_factor*radius, u32(-1), max_vertex_count)))
+			return		(cover);
+	}
+
+	return				0;
 }
 
 //////////////////////////////////////////////////////////////////////////

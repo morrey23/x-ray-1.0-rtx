@@ -29,6 +29,21 @@ class CPoltergeist :	public CBaseMonster ,
 	CPolterSpecialAbility	*m_flame;
 	CPolterSpecialAbility	*m_tele;
 
+	// Detection : he feels how fast the actor moves, whether he sees him or not
+	LPCSTR					m_detection_pp_effector_name;
+	float					m_detection_near_range_factor;
+	float					m_detection_far_range_factor;
+	float					m_detection_far_range;
+	float					m_detection_speed_factor;
+	float					m_detection_loose_speed;
+	float					m_detection_success_level;		// he strikes
+	float					m_detection_max_level;
+	float					m_current_detection_level;
+
+	float					m_fly_around_level;				// he circles round him
+	float					m_fly_around_distance;
+	float					m_fly_around_change_direction_time;
+
 
 public:
 					CPoltergeist		();
@@ -61,6 +76,12 @@ public:
 	
 	IC		bool	is_hidden			() {return state_invisible;}
 
+	// Detection
+			bool	detected_enemy		();
+	IC		float	get_current_detection_level		() const {return m_current_detection_level;} // PROBE
+	IC		bool	detected_actor		() const {return (m_current_detection_level >= m_detection_success_level);}
+	IC		float	get_fly_around_distance				() const {return m_fly_around_distance;}
+	IC		float	get_fly_around_change_direction_time() const {return m_fly_around_change_direction_time;}
 	
 	// Poltergeist ability
 			void	PhysicalImpulse		(const Fvector &position);
@@ -85,6 +106,11 @@ public:
 private:
 			void	Hide					();
 			void	Show					();
+
+			void	update_detection		(u32 dt);
+			void	update_pp_effector		();
+			void	remove_pp_effector		();
+			float	get_post_process_factor	();
 
 
 public:
@@ -245,6 +271,7 @@ class CPolterTele : public CPolterSpecialAbility {
 	u32					m_pmt_time_object_keep;
 	float				m_pmt_raise_speed;
 	float				m_pmt_fly_velocity;
+	float				m_pmt_object_collision_damage;
 
 	ref_sound			m_sound_tele_hold;
 	ref_sound			m_sound_tele_throw;

@@ -125,7 +125,6 @@ void CPHSimpleCharacter::UpdateDynamicDamage(dContact* c,u16 obj_material_idx,dB
 			m_collision_damage_info.m_dmc_signum=bo1 ? 1.f : -1.f;
 			m_collision_damage_info.m_dmc_type=SCollisionDamageInfo::ctObject;
 			m_collision_damage_info.m_damege_contact=*c;
-			m_collision_damage_info.m_hit_callback=obj->get_collision_hit_callback();
 			m_collision_damage_info.m_obj_id=obj->ID();
 		}
 	}

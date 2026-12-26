@@ -279,6 +279,24 @@ private:
 public:
 			bool			enemy_accessible				();
 
+	// the keys aom_*, see CStateMonsterAttackOnRun
+	struct SAttackOnMoveParams {
+		bool				enabled;
+		float				far_radius;						// he runs round the enemy so far from him
+		float				attack_radius;					// and passes so far to the side of him
+		float				prediction_factor;
+		u32					max_go_close_time;
+		u32					prepare_time;					// of the run round him
+		u32					update_side_period;
+	};
+	const SAttackOnMoveParams	&get_attack_on_move_params	() const {return m_attack_on_move_params;}
+
+private:
+	SAttackOnMoveParams		m_attack_on_move_params;
+			void			load_attack_on_move_params		(LPCSTR section);
+
+public:
+
 	bool					hear_dangerous_sound;
 	bool					hear_interesting_sound;
 

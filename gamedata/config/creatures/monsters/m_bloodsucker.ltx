@@ -96,6 +96,17 @@ as_step                             = 0.3
 Run_Attack_Dist                    = 3.5,        4.5
 Run_Attack_Delay                = 1000,        3000 
 
+; he strikes with the hand that is nearer as he runs past and vanishes. Without the motions in his library he does not
+aom_enabled                        = 1
+aom_animation_left                = stand_run_attack_left_        ; the enemy is on the left
+aom_animation_right                = stand_run_attack_right_
+aom_far_radius                    = 10
+aom_max_go_close_time            = 8
+aom_prepare_time                = 3
+aom_attack_radius                = 0.8
+aom_update_side_period            = 4
+aom_prediction_factor            = 1.2
+
 attack_params                    = m_bloodsucker_attack_params
 
 attack_effector                    = m_bloodsucker_attack_effector
@@ -439,6 +450,8 @@ stand_attack_1 =      0.30,   0.4,       50,        0.0, 2.0, 4.0,     -0.6, 0.6
 vampire_2        =          0.60,        0.5,            50,        0.0, 2.5, 4.50,          -1.2, 1.2, -1.2, 1.2,                  4.5
 ;Right hand Strike
 stand_attack_run_0 =    bloodsucker_run_attack_sect
+stand_run_attack_left_0  =    0.56,        0.4,        50,        3.5, 2.0, 0.5,          -1.2, 1.2, -1.0, 1.0,                  2.5        ; on the run, the left hand
+stand_run_attack_right_0 =    0.48,        0.4,        50,       -3.5, 2.0, 0.5,          -1.2, 1.2, -1.0, 1.0,                  2.5
 
 [bloodsucker_run_attack_sect]
 value1            = 0.20,        0.1,            50,        0.0, 2.5, 4.50,          -1.2, 1.2, -1.2, 1.2,                  4.5
@@ -543,6 +556,8 @@ stand_attack_1 =      0.30,   0.7,      50,        0.0, 2.0, 4.0,     	-0.8, 0.8
 vampire_2   =     	  0.60,   0.7,      50,        0.0, 2.5, 4.50,     -1.2, 1.2, -1.2, 1.2,         4.5
 ;Right hand Strike
 stand_attack_run_0 =    bloodsucker_weak_run_attack_sect
+stand_run_attack_left_0  =    0.56,        0.7,        50,        3.5, 2.0, 0.5,          -1.2, 1.2, -1.0, 1.0,                  2.5        ; on the run, the left hand
+stand_run_attack_right_0 =    0.48,        0.7,        50,       -3.5, 2.0, 0.5,          -1.2, 1.2, -1.0, 1.0,                  2.5
 
 [bloodsucker_weak_run_attack_sect]
 value1            = 0.20,        0.1,            150,        0.0, 0.5, 1.50,          -1.2, 1.2, -1.2, 1.2,                  2.2
@@ -592,6 +607,8 @@ stand_attack_2 =      0.40,   1.2,     50,        -4.0, -2.5, 0.50,   	-1.0, 1.0
 vampire_2   =     	  0.60,   0.8,      50,        0.0, 2.5, 4.50,     -1.2, 1.2, -1.2, 1.2,         	2 ;4.5
 ;Right hand Strike
 stand_attack_run_0 =    bloodsucker_normal_run_attack_sect
+stand_run_attack_left_0  =    0.56,        0.8,        50,        3.5, 2.0, 0.5,          -1.2, 1.2, -1.0, 1.0,                  2.5        ; on the run, the left hand
+stand_run_attack_right_0 =    0.48,        0.8,        50,       -3.5, 2.0, 0.5,          -1.2, 1.2, -1.0, 1.0,                  2.5
 
 [bloodsucker_normal_run_attack_sect]
 value1            = 0.20,        0.2,            250,        0.0, 0.5, 3.00,          -1.2, 1.2, -1.2, 1.2,                  2.2
@@ -644,6 +661,8 @@ stand_attack_2 =      0.40,   1.5,      50,       -4.0, -2.5, 0.50,   	-1.0, 1.0
 vampire_2      =      0.60,   0.9,    	50,        0.0, 2.5, 4.50,     -1.2, 1.2, -1.2, 1.2,         	4.5
 ;Run
 stand_attack_run_0 =    bloodsucker_strong_run_attack_sect
+stand_run_attack_left_0  =    0.56,        0.9,        50,        3.5, 2.0, 0.5,          -1.2, 1.2, -1.0, 1.0,                  2.5        ; on the run, the left hand
+stand_run_attack_right_0 =    0.48,        0.9,        50,       -3.5, 2.0, 0.5,          -1.2, 1.2, -1.0, 1.0,                  2.5
 
 [bloodsucker_strong_run_attack_sect]
 value1            = 0.20,        0.4,            350,        0.0, 0.5, 4.50,          -1.2, 1.2, -1.2, 1.2,                  2.2

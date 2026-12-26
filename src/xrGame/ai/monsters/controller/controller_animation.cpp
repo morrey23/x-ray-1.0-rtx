@@ -4,6 +4,7 @@
 #include "../../../detail_path_manager.h"
 #include "../../../level.h"
 #include "../control_direction_base.h"
+#include "../control_movement_base.h"
 #include "../control_path_builder_base.h"
 #include "controller_direction.h"
 #include "../monster_velocity_space.h"
@@ -52,12 +53,18 @@ void CControllerAnimation::on_stop_control	(ControlCom::EControlType type)
 void CControllerAnimation::on_event(ControlCom::EEventType type, ControlCom::IEventData *data)
 {
 	switch (type) {
-	case ControlCom::eventAnimationEnd:			select_animation(true);	m_state_attack = false; break;
+	case ControlCom::eventAnimationEnd:
+		if (m_controller->m_mental_state == CController::eStateDanger)	break;	// of the motion before
+		select_animation(true);
+		m_state_attack			= false;
+		break;
 	case ControlCom::eventTorsoAnimationEnd:	
 		m_wait_torso_anim_end	= false;
-		select_torso_animation	();
+		if (m_controller->m_mental_state == CController::eStateDanger)	select_torso_animation	();
 		break;
-	case ControlCom::eventLegsAnimationEnd:		select_legs_animation();	break;
+	case ControlCom::eventLegsAnimationEnd:
+		if (m_controller->m_mental_state == CController::eStateDanger)	select_legs_animation	();
+		break;
 	case ControlCom::eventAnimationSignal:	
 		{
 			SAnimationSignalEventData *event_data = (SAnimationSignalEventData *)data;
@@ -73,22 +80,14 @@ void CControllerAnimation::on_event(ControlCom::EEventType type, ControlCom::IEv
 
 void CControllerAnimation::update_frame()
 {
-	
-	inherited::update_frame();
-	return;
+	if (m_controller->m_mental_state == CController::eStateIdle) {
+		inherited::update_frame();
+		return;
+	}
 
-	
-	//if (m_controller->m_mental_state == CController::eStateIdle) {
-	//	inherited::update_frame();
-	//	return;
-	//}
-	//
-	//if (is_moving()) set_path_direction();
-	//
-	//select_legs_animation	();	
-	//select_torso_animation	();	
-	//
-	//select_velocity			();
+	select_legs_animation	();	
+	select_torso_animation	();	
+	m_object->move().stop	();
 }
 
 void CControllerAnimation::load()
@@ -283,10 +282,16 @@ CControllerAnimation::SPathRotations CControllerAnimation::get_path_rotation(flo
 
 void CControllerAnimation::set_body_state(ETorsoActionType torso, ELegsActionType legs)
 {
-	m_current_legs_action		= CControllerAnimation::eLegsTypeStealMotion;
-	m_current_torso_action		= CControllerAnimation::eTorsoSteal;
-	//m_current_legs_action		= legs;
-	//m_current_torso_action		= torso;
+	m_current_legs_action		= legs;
+	m_current_torso_action		= torso;
+}
+
+bool CControllerAnimation::has_psy_attack()
+{
+	return (
+		m_torso[eTorsoPsyAttack].valid() && m_torso[eTorsoIdle].valid() &&
+		m_legs[eLegsStand].valid() && m_legs[eLegsSteal].valid()
+	);
 }
 
 bool CControllerAnimation::is_moving()
@@ -347,13 +352,23 @@ void CControllerAnimation::set_path_params()
 
 void CControllerAnimation::on_switch_controller()
 {
+	SControlAnimationData		*ctrl_data = (SControlAnimationData*)m_man->data(this, ControlCom::eControlAnimation); 
+	if (!ctrl_data) return;		// comes here again when he gets it back, see on_start_control()
+
+	m_wait_torso_anim_end		= false;
+
+	// what is not selected any more must not be played over the rest
 	if (m_controller->m_mental_state == CController::eStateDanger) {
-		m_wait_torso_anim_end	= false;
-		set_body_state			(eTorsoIdle, eLegsTypeStand);
+		ctrl_data->global.init	();
+		ctrl_data->torso.init	();		// somebody else may have played over them
+		ctrl_data->legs.init	();
 
 		select_torso_animation	();
 		select_legs_animation	();
 	} else {
+		ctrl_data->torso.init	();
+		ctrl_data->legs.init	();
+
 		select_animation		(true);
 	}
 }

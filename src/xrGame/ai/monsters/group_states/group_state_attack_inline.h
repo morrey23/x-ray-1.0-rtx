@@ -1,6 +1,7 @@
 #pragma once
 #include "../states/monster_state_attack_melee.h"
 #include "../states/monster_state_attack_run_attack.h"
+#include "../states/monster_state_attack_on_run.h"
 #include "../states/state_hide_from_point.h"
 #include "../states/monster_state_find_enemy.h"
 #include "group_state_squad_move_to_radius.h"
@@ -29,6 +30,7 @@ CStateGroupAttackAbstract::CStateGroupAttack(_Object *obj) : inherited(obj), m_e
 	add_state	(eStateAttack_FindEnemy,		xr_new<CStateMonsterFindEnemy<_Object> >(obj));	
 	add_state	(eStateAttack_MoveToHomePoint,	xr_new<CStateGroupAttackMoveToHomePoint<_Object> >(obj));	
 	add_state	(eStateAttack_HideInCover,		xr_new<CStateMonsterAttackHideInCover<_Object> >(obj));
+	add_state	(eStateAttack_Attack_On_Run,	xr_new<CStateMonsterAttackOnRun<_Object> >(obj));
 	
 	add_state	(eStateCustom,					xr_new<CStateGroupSquadMoveToRadius<_Object> >(obj));
 	add_state	(eStateAttack_AttackHidden,		xr_new<CStateGroupSquadMoveToRadius<_Object> >(obj));
@@ -196,6 +198,15 @@ void CStateGroupAttackAbstract::execute()
 		}
 
 		select_state(eStateAttack_HideInCover);
+	}
+	else if ( aggressive && check_attack_on_run_state() )
+	{
+		if ( object->get_custom_anim_state() )
+		{
+			object->anim_end_reinit();
+		}
+
+		select_state(eStateAttack_Attack_On_Run);
 	}
 	else
 	{
@@ -376,6 +387,17 @@ bool CStateGroupAttackAbstract::check_home_point()
 	}
 
 	return false;
+}
+
+TEMPLATE_SPECIALIZATION
+bool CStateGroupAttackAbstract::check_attack_on_run_state()
+{
+	if ( prev_substate == eStateAttack_Attack_On_Run )
+	{
+		return !get_state(eStateAttack_Attack_On_Run)->check_completion();
+	}
+
+	return get_state(eStateAttack_Attack_On_Run)->check_start_conditions();
 }
 
 TEMPLATE_SPECIALIZATION
