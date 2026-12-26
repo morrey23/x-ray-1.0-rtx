@@ -73,6 +73,7 @@ class CCharacterPhysicsSupport;
 class CWeapon;
 class CGrenade;
 class CExplosiveItem;
+class CPhysicsShellHolder;
 class CCoverPoint;
 class CCoverEvaluatorCloseToEnemy;
 class CCoverEvaluatorFarFromEnemy;
@@ -219,6 +220,18 @@ private:
 	u16								m_thing_id;					// he fires at it
 	u32								m_thing_end_time;
 	u32								m_next_thing_time;			// when he looks for one again
+
+public:
+	struct CKick {
+		u16							m_thing_id;
+		Fvector						m_place;			// he stands there
+		u32							m_level_vertex_id;
+		Fvector						m_direction;		// it flies there
+	};
+
+private:
+	CKick							m_kick;
+	u32								m_next_kick_time;			// when he looks for a thing to kick again
 
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
@@ -487,6 +500,15 @@ public:
 	bool						can_fire_at_thing(const CExplosiveItem &thing) const;
 	const CExplosiveItem		*target_thing();
 	void						remember_explosive_thing(const CGameObject &thing) const;
+
+	static float				kick_speed(const CPhysicsShellHolder &thing);
+	bool						reaches_thing(const CPhysicsShellHolder &thing) const;
+	bool						find_kick(const CPhysicsShellHolder &thing, CKick &result) const;
+	bool						should_kick_thing();
+	CPhysicsShellHolder			*thing_to_kick() const;
+	MotionID					kick_animation(u32 slot) const;
+	void						on_kick_completed(bool kicked);
+
 	bool						attacks_close() const;
 	u32							max_close_shot_count() const;	// from one place, then he disappears
 	const CCoverPoint			*find_close_cover(const CEntityAlive &enemy, float min_step) const;
@@ -1269,6 +1291,10 @@ private:
 public:
 	DECLARE_SCRIPT_REGISTER_FUNCTION
 };
+
+// a man on his own feet or a beast, as fast as it moves now
+Fvector	get_velocity						(const CEntityAlive &entity);
+
 add_to_type_list(CAI_Stalker)
 #undef script_type_list
 #define script_type_list save_type_list(CAI_Stalker)

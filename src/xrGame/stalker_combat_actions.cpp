@@ -2208,7 +2208,7 @@ void CStalkerCombatActionGlobalAnimation::get_up		()
 bool CStalkerCombatActionGlobalAnimation::update_started	(CActionPlannerActionScript<CAI_Stalker> &planner)
 {
 	CPropertyStorage const				&storage = planner.CScriptActionPlanner::m_storage;
-	if (storage.property(eWorldPropertyStartedToJumpOver) && planner.object().animation().global_selector()) {
+	if ((storage.property(eWorldPropertyStartedToJumpOver) || storage.property(eWorldPropertyStartedToKickThing)) && planner.object().animation().global_selector()) {
 		planner.current_action().execute	();
 		return							(true);
 	}
@@ -2737,7 +2737,7 @@ void CStalkerCombatActionAttackMelee::hit_enemy		()
 	if (pushed)
 		shove							(*enemy,direction);
 	else
-		hit								(*enemy,direction);
+		hit								(*enemy,direction,object().melee_hit_power(),s_blow_impulse,"bip01_head");
 	enemy->stun							(object().melee_stun_power(),object().Position());
 
 	if (!m_hit_sound._handle())
@@ -2746,33 +2746,9 @@ void CStalkerCombatActionAttackMelee::hit_enemy		()
 	enemy->Center						(center);
 	m_hit_sound.play_no_feedback		(&object(),0,0.f,&center);
 
-	CActor								*actor = smart_cast<CActor*>(enemy);
-	if (!actor)
-		return;
-
-	actor->lock_accel_for				(s_lock_accel_time);
-	LPCSTR								section = READ_IF_EXISTS(pSettings,r_string,*object().cNameSect(),"actor_hit_effect",0);
-	AddHitEffector						(actor,effBigMonsterHit,section,direction,pushed ? s_shove_shake : s_blow_shake);
-}
-
-void CStalkerCombatActionAttackMelee::hit			(const CEntityAlive &enemy, const Fvector &direction)
-{
-	IKinematics							*kinematics = smart_cast<IKinematics*>(const_cast<CEntityAlive&>(enemy).Visual());
-	u16 const							head = kinematics->LL_BoneID("bip01_head");
-
-	NET_Packet							P;
-	SHit								HS;
-	HS.GenHeader						(GE_HIT,enemy.ID());
-	HS.whoID							= object().ID();
-	HS.weaponID							= object().ID();
-	HS.dir								= direction;
-	HS.power							= object().melee_hit_power();
-	HS.boneID							= enemy.human_being() && (head != BI_NONE) ? head : kinematics->LL_GetBoneRoot();
-	HS.p_in_bone_space					= Fvector().set(0.f,0.f,0.f);
-	HS.impulse							= s_blow_impulse;
-	HS.hit_type							= ALife::eHitTypeStrike;
-	HS.Write_Packet						(P);
-	object().u_EventSend				(P);
+	shake								(*enemy,direction,pushed ? s_shove_shake : s_blow_shake);
+	if (CActor *actor = smart_cast<CActor*>(enemy))
+		actor->lock_accel_for			(s_lock_accel_time);
 }
 
 void CStalkerCombatActionAttackMelee::shove			(CEntityAlive &enemy, const Fvector &direction)

@@ -216,6 +216,8 @@ void CAI_Stalker::reinit()
 	m_next_close_attack_time = 0;
 	m_thing_end_time = 0;
 	m_next_thing_time = 0;
+	m_kick.m_thing_id = u16(-1);
+	m_next_kick_time = 0;
 
 	m_can_throw_grenades = true;
 	m_throw_time_interval = 20000;
