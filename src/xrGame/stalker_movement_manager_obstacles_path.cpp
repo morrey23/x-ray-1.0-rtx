@@ -23,13 +23,15 @@
 #include "ai_debug.h"
 
 static const float check_time_delta	= 1.f;
+static const u32 max_build_count	= 5;		// of ways round what stands there, things that move may be in every one of them and he would look for ever
+static const u32 max_step_count		= 1000;		// along a way, each takes a second
 
 bool stalker_movement_manager_obstacles::simulate_path_navigation	()
 {
 	Fvector							current_position = object().Position();
 	Fvector							previous_position = current_position;
 	u32								current_travel_point = 0;
-	while (!detail().completed(current_position,!detail().state_patrol_path(),current_travel_point)) {
+	for (u32 i = 0; (i < max_step_count) && !detail().completed(current_position,!detail().state_patrol_path(),current_travel_point); ++i) {
 		m_static_obstacles.on_before_query	();
 		m_static_obstacles.query			(current_position,previous_position);
 		
@@ -129,9 +131,19 @@ void stalker_movement_manager_obstacles::build_level_path					()
 	if (!psAI_Flags.test(aiObstaclesAvoidingStatic))
 		m_dynamic_obstacles.inactive_query().copy		(m_dynamic_obstacles.active_query());
 
+	u32								build_count = 0;
 	do {
 		if (m_failed_to_build_path)
 			break;
+
+		// he goes the way that he had or the last one, and thinks of it again later
+		if (++build_count > max_build_count) {
+			Msg						("PROBE_WAY %d gives up, %d ways round things that move",object().ID(),max_build_count); // PROBE
+			m_last_fail_time		= Device.dwTimeGlobal;
+			m_failed_to_build_path	= true;
+			restore_current_state	();
+			break;
+		}
 
 		inherited::build_level_path	();
 
