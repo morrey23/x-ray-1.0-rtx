@@ -7757,6 +7757,9 @@
     <ClCompile Include="Ai\Stalker\ai_stalker_script.cpp">
       <Filter>AI\AMonsters\humans\stalker</Filter>
     </ClCompile>
+    <ClCompile Include="stalker_animation_arms.cpp">
+      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
+    </ClCompile>
     <ClCompile Include="stalker_animation_callbacks.cpp">
       <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
     </ClCompile>

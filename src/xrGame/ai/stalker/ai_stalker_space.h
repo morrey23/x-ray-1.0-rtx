@@ -120,6 +120,12 @@ namespace StalkerSpace {
 		eStanceFlee,						// runs, turns round from time to time and fires
 	};
 
+	enum EHand {
+		eHandLeft = u32(0),
+		eHandRight,
+		eHandCount,
+	};
+
 	enum EMeleeAnimation {
 		eMeleeAnimationBlow	= u32(0),
 		eMeleeAnimationRecover,				// after the blow

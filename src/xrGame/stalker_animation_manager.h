@@ -12,6 +12,7 @@
 #include "stalker_animation_script.h"
 #include "ai_monster_space.h"
 #include "graph_engine_space.h" 
+#include "ai/stalker/ai_stalker_space.h"
 
 class CMotionDef;
 class CBlend;
@@ -121,6 +122,33 @@ private:
 	float							m_barrel_lift;			// the angle that the arms are raised by, there is a wall before the barrel
 	u32								m_barrel_wall_time;		// when it was there for the last time
 	Fmatrix							m_barrel_rotation;		// of the arms, by it
+
+private:
+	struct arm {
+		CStalkerAnimationManager	*m_manager;
+		float						m_side;					// 1 the left one, -1 the right one
+		u16							m_bones[3];				// the upper arm, the forearm and the hand
+		Fvector						m_offsets[2];			// of the forearm and of the hand, in the frame of the bone before them
+		Fmatrix						m_hand;					// in the animation, in the frame of the forearm
+		Fmatrix						m_place;				// somebody wants the hand there, in the world
+		float						m_weight;
+		u32							m_frame;				// when he has said it
+
+		bool						wanted					() const;
+		Fmatrix						place					() const;	// in the frame of the object
+	};
+
+	arm								m_arms[StalkerSpace::eHandCount];
+	u16								m_neck_bone;
+
+private:
+			void					init_arms				();
+	static	void					callback_upper_arm		(CBoneInstance* bone);
+	static	void					callback_forearm		(CBoneInstance* bone);
+	static	void					callback_hand			(CBoneInstance* bone);
+
+public:
+			float					reach					(StalkerSpace::EHand hand, Fmatrix const& place, float weight);
 
 private:
 	IC		bool					strapped				() const;
