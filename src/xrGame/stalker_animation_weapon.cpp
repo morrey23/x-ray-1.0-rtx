@@ -118,7 +118,8 @@ void CStalkerAnimationManager::update_weapon_shift	()
 	CWeapon* const					weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
 	bool const						seen = Device.dwFrame <= m_visual->getVisData().hom_frame + s_unseen_frames;
 	bool const						far_away = Device.vCameraPosition.distance_to_sqr(object().Position()) > _sqr(s_max_distance);
-	if (!seen || !weapon || weapon->IsHidden() || (m_arms[eHandRight].m_bones[2] == BI_NONE) || (far_away && fis_zero(m_weapon_shift.magnitude()) && fis_zero(m_left_hold))) {
+	// the clothes have been measured on a man who stands, not on one who lies
+	if (!seen || !weapon || object().wounded() || weapon->IsHidden() || (m_arms[eHandRight].m_bones[2] == BI_NONE) || (far_away && fis_zero(m_weapon_shift.magnitude()) && fis_zero(m_left_hold))) {
 		m_weapon_shift.set			(0.f,0.f,0.f);
 		m_weapon_target				= m_weapon_shift;
 		m_weapon_depth				= m_forend_lift = m_left_hold = 0.f;

@@ -2437,6 +2437,8 @@ void CAI_Stalker::wounded(bool value)
 	if (fights_on() && !value) PROBE_last_stand(*this, "gets up"); // PROBE
 	m_wounded = value;
 	m_fights_on = value && can_fight_on() && (::Random.randF() < rank_last_stand());
+	m_feigns = m_fights_on && pSettings->section_exist("communities_feigning") && (::Random.randF() < READ_IF_EXISTS(pSettings, r_float, "communities_feigning", *CharacterInfo().Community().id(), 0.f));
+	if (m_feigns) Msg("PROBE_FEIGN %d (%s, rank %d) lies as if he could do nothing", ID(), *CharacterInfo().Community().id(), Rank()); // PROBE
 	if (value) PROBE_last_stand(*this, m_fights_on ? "falls and fights on" : "falls and lies"); // PROBE
 
 	if (!m_wounded && g_Alive())
@@ -2487,7 +2489,7 @@ float CAI_Stalker::missile_throw_force()
 
 void CAI_Stalker::compute_throw_miss(u32 const vertex_id)
 {
-	float const throw_miss_radius = ::Random.randF(2.f, 5.f);
+	float const throw_miss_radius = rank_delay()*::Random.randF(2.f, 5.f);
 	u32 const try_count = 6;
 
 	CLevelGraph const& level_graph = ai().level_graph();
@@ -2622,24 +2624,27 @@ void CAI_Stalker::update_throw_params()
 		return;
 	}
 
-	// with the least force first, the grenade goes high then; under a ceiling he throws it harder and flatter
-	static float const time_factors[] = { 1.f, .65f, .45f };
-	static float const max_speed = 24.f;
+	// An experienced man throws it hard and flat, there is no time to run away from it, and over a wall in a high arc if it can not go straight.
+	// A novice throws it as softly as he can and harder only under a ceiling
+	static float const time_factors[] = { .45f, .65f, 1.f, 1.4f };	// of the flight with the least force
+	static u32 const count = sizeof(time_factors)/sizeof(time_factors[0]);
+	bool const				experienced = rank_delay() < 1.f;
+	float const				max_speed = experienced ? 25.f : 19.f;
 	float const				min_force_time = ThrowMinVelTime(way, ph_world->Gravity());
 	m_throw_enabled = false;
-	for (float factor : time_factors) {
+	for (u32 i = 0; (i < count) && !m_throw_enabled; ++i) {
+		float const			time = time_factors[experienced ? i : (i + 2) % count]*min_force_time;
 		Fvector				velocity = way;
-		TransferenceToThrowVel(velocity, factor*min_force_time, ph_world->Gravity());
-		if ((factor < 1.f) && (velocity.magnitude() > max_speed))
-			break;
+		TransferenceToThrowVel(velocity, time, ph_world->Gravity());
+		if (velocity.magnitude() > max_speed)
+			continue;
 
 		m_throw_velocity = velocity;
-		check_throw_trajectory(factor*min_force_time);
-		if (m_throw_enabled)
-			break;
+		check_throw_trajectory(time);
 	}
 
-	m_throw_velocity.mul(::Random.randF(.99f, 1.01f));
+	float const				error = .015f*rank_delay();
+	m_throw_velocity.mul(::Random.randF(1.f - error, 1.f + error));
 }
 
 static CGrenade *find_grenade(const CInventory &inventory, bool smoke)

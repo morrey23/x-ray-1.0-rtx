@@ -74,7 +74,7 @@ IC	bool CAI_Stalker::fights_on									() const
 
 IC	bool CAI_Stalker::helpless									() const
 {
-	return					(m_wounded && !m_fights_on);
+	return					(m_wounded && (!m_fights_on || m_feigns));
 }
 
 IC	StalkerSpace::EWoundStage CAI_Stalker::wound_stage			() const

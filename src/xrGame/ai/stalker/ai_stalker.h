@@ -1023,6 +1023,7 @@ public:
 	// the one who has fallen may fight on from the ground, for his enemies he is no wounded man then
 private:
 	bool								m_fights_on;
+	bool								m_feigns;		// he can fight on, but lies as if he could not
 
 private:
 	bool						can_fight_on() const;
@@ -1098,8 +1099,10 @@ private:
 	void						on_crawl_animation_end();
 	Fvector						crawl_direction() const;
 	float						turn_crawl(const Fvector &target, float angle);
+	void						update_feigning();
+	bool						crawl_step(float step);
 	bool						crawl(float time_delta);
-	void						update_fight(float time_delta);
+	void						update_fight();
 	void						update_crawl();
 	Fvector						fight_direction(const Fvector &position) const;
 

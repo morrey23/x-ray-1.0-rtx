@@ -657,7 +657,22 @@ float CAI_Stalker::turn_crawl(const Fvector &target, float angle)
 
 static float const			crawl_turn_speed = .6f;
 
-// one step after his head, he turns to the target on the way. Nothing else moves him : he has no body for the physics while he lies
+// after his head. Nothing else moves him : he has no body for the physics while he lies
+bool CAI_Stalker::crawl_step(float step)
+{
+	Fvector					position = Fvector().mad(Position(), crawl_direction(), step);
+	CLevelGraph const		&graph = ai().level_graph();
+	u32 const				vertex_id = graph.check_position_in_direction(ai_location().level_vertex_id(), Position(), position);
+	if (!graph.valid_vertex_id(vertex_id) || !movement().restrictions().accessible(vertex_id))
+		return				(false);
+
+	position.y				= graph.vertex_plane_y(vertex_id, position.x, position.z);
+	Position()				= position;
+	ai_location().level_vertex(vertex_id);
+	return					(true);
+}
+
+// one step, he turns to the target on the way
 bool CAI_Stalker::crawl(float time_delta)
 {
 	static const float		precision = .5f;
@@ -669,27 +684,18 @@ bool CAI_Stalker::crawl(float time_delta)
 
 	turn_crawl(m_crawl_target, crawl_turn_speed*time_delta);
 
-	Fvector const			direction = crawl_direction();
 	float const				step = m_wound_crawl_speed*time_delta;
-	Fvector					position = Fvector().mad(Position(), direction, step);
-	CLevelGraph const		&graph = ai().level_graph();
-	u32 const				vertex_id = graph.check_position_in_direction(ai_location().level_vertex_id(), Position(), position);
-	if (!graph.valid_vertex_id(vertex_id) || !movement().restrictions().accessible(vertex_id))
+	if (!crawl_step(step))
 		return				(false);
 
-	position.y				= graph.vertex_plane_y(vertex_id, position.x, position.z);
-	Position()				= position;
-	ai_location().level_vertex(vertex_id);
 	m_crawl_distance		+= step;
 	return					(true);
 }
 
-// Behind his weapon : a short burst at the one whom he sees, a pause, and he turns a little after him
-void CAI_Stalker::update_fight(float time_delta)
+// Behind his weapon : a short burst at the one whom he sees and a pause. He lies still, to turn after him he has to crawl
+void CAI_Stalker::update_fight()
 {
-	static const float		turn_speed = .25f;
 	static const float		fire_angle = deg2rad(15.f);		// from the barrel, he does not twist himself more
-	static const float		max_angle = deg2rad(30.f);		// then he turns as he crawls
 	static const u32		look_time = 1500;				// he thinks of a cover so often
 
 	const CWeapon			*weapon = smart_cast<const CWeapon*>(inventory().ActiveItem());
@@ -699,10 +705,10 @@ void CAI_Stalker::update_fight(float time_delta)
 		return;
 	}
 
-	float const				angle = turn_crawl(position, turn_speed*time_delta);
+	float const				angle = turn_crawl(position, 0.f);
 	bool const				reloads = weapon->GetState() == CWeapon::eReload;
 	bool const				can_fire = !reloads && weapon->GetAmmoElapsed() && (angle <= fire_angle) && memory().visual().visible_now(memory().enemy().selected());
-	if ((angle > max_angle) || waits_for_drag())
+	if (((angle > fire_angle) && (Device.dwTimeGlobal >= m_crawl_time)) || waits_for_drag())
 		set_crawl_motion(eCrawlMotionAimOut);
 	else if (reloads)
 		set_crawl_motion(eCrawlMotionReload);
@@ -734,6 +740,26 @@ Fvector CAI_Stalker::fight_direction(const Fvector &position) const
 	return					(weapon_shot_effector().IsActive() ? weapon_shot_effector_direction(result) : result);
 }
 
+// He waits till the enemy has passed by and shows his back, then he takes up his weapon. He gives it up when nobody comes or a comrade drags him away
+void CAI_Stalker::update_feigning()
+{
+	static const float		near_distance = 14.f, far_distance = 40.f;
+	static const float		back_cos = -.2f;			// between the look of the enemy and the way to him
+	static const u32		max_time = 90000;
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	Fvector const			way = enemy ? Fvector().sub(Position(), enemy->Position()) : Fvector().set(0.f, 0.f, 0.f);
+	float const				distance = way.magnitude();
+	bool const				strikes = enemy && enemy->g_Alive() && (distance < near_distance) && (way.dotproduct(enemy->Direction()) < back_cos*distance);
+	bool const				gives_up = !enemy || !enemy->g_Alive() || (distance > far_distance) || waits_for_drag() || (Device.dwTimeGlobal > m_wound_stage_time + max_time);
+	if (!strikes && !gives_up)
+		return;
+
+	Msg("PROBE_FEIGN %d %s after %.1f s, enemy %.1f m", ID(), strikes ? "strikes from behind" : "gives it up", float(Device.dwTimeGlobal - m_wound_stage_time)/1000.f, distance); // PROBE
+	m_feigns				= false;
+	m_crawl_time			= Device.dwTimeGlobal;
+}
+
 void CAI_Stalker::update_crawl()
 {
 	if (!wounded()) {
@@ -752,6 +778,12 @@ void CAI_Stalker::update_crawl()
 		}
 		else if (!weapon->can_kill())
 			CObjectHandler::set_goal(eObjectActionDrop, inventory().ActiveItem());
+	}
+
+	if (m_feigns) {
+		update_feigning();
+		if (m_feigns)
+			return;
 	}
 
 	if (!crawls()) {
@@ -801,13 +833,17 @@ void CAI_Stalker::update_crawl()
 
 		if (!find_fight_target(position, fight_known_time) || waits_for_drag())
 			set_crawl_motion(eCrawlMotionOut);
-		else if (turn_crawl(position, crawl_turn_speed*time_delta) < precision)
-			set_crawl_motion(eCrawlMotionAimIn);
+		else {
+			// along an arc, nobody spins on his belly
+			crawl_step(m_wound_crawl_speed*time_delta);
+			if (turn_crawl(position, crawl_turn_speed*time_delta) < precision)
+				set_crawl_motion(eCrawlMotionAimIn);
+		}
 		break;
 	}
 	case eCrawlMotionAim:
 	case eCrawlMotionFire: {
-		update_fight(time_delta);
+		update_fight();
 		break;
 	}
 	}

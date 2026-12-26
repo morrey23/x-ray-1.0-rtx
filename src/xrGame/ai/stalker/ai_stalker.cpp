@@ -191,6 +191,7 @@ void CAI_Stalker::reinit()
 	m_wound_stage_time = 0;
 	m_wound_stagger_time = 0;
 	m_fights_on = false;
+	m_feigns = false;
 	m_wound_recovery_enabled = false;
 	m_medkit_time = 0;
 	m_healing = eHealingNone;
