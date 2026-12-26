@@ -220,6 +220,9 @@ recovery_experienced_k		= 0.008
 last_stand_novice_k			= 0.07		;the probability that he fights on from the ground when he falls, once for every fall
 last_stand_experienced_k	= 0.75
 
+healing_novice_k			= -0.07		;the probability that he can heal himself if he has a medicine, once for a wound : 0.1 at the rank 150, 0.42 at 450, 0.75 at 750
+healing_experienced_k		= 0.92
+
 confusion_novice_k			= 0.9		;so many seconds he is lost when a grenade falls near, till a comrade cries of it. Below zero he is not lost at all
 confusion_experienced_k		= -0.3
 
@@ -249,6 +252,11 @@ suppression_experienced_k	= 0.5
 ;how much the bullets that pass near press a man to the ground, the others have 1. The rank counts too
 [communities_suppression]
 monolith	=	0.2
+zombied		=	0
+
+;how often the people of a faction think of healing themselves, the others have 1. Whether they can do it is a matter of the rank
+[communities_healing]
+monolith	=	0.25
 zombied		=	0
 
 ;how often the people of a faction fight on from the ground when they fall, the others have 1. The rank counts too

@@ -59,6 +59,8 @@ void CHudItem::PlaySound(LPCSTR alias, const Fvector& position)
 
 void CHudItem::renderable_Render()
 {
+	// the body has been drawn before it and has its pose of this frame only now, the place that the update has found is in the hands of the last one
+	dwXF_Frame					= u32(-1);
 	UpdateXForm					();
 	BOOL _hud_render			= ::Render->get_HUD() && GetHUDmode();
 	
