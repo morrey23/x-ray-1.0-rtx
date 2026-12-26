@@ -360,6 +360,7 @@ protected:
 private:
 	enum EState {
 		eStateRun,				// or sits behind a cover
+		eStateReturn,			// thinks that it is over
 		eStateFall,				// on his face, and lies so
 		eStateGetUp,
 	};
@@ -368,6 +369,8 @@ private:
 	EState				m_state;
 	Fvector				m_grenade_position;	// that he has chosen his place for
 	u32					m_confusion_end_time;
+	Fvector				m_start_position;	// where he was when it fell
+	u32					m_start_vertex_id;
 	Fvector				m_fall_start;
 	Fvector				m_fall_direction;
 	u32					m_lie_end_time;
@@ -386,6 +389,7 @@ protected:
 private:
 			void		hesitate						();
 			void		hide							();
+			void		come_back						();
 			void		forget_grenade					();
 			bool		fall							();
 			void		update_animation				(CBlend *blend);

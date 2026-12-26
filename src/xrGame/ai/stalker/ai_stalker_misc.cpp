@@ -81,7 +81,7 @@ static float calc_grenade_radius	(const CObject *grenade)
 }
 
 // a grenade finds him all attention at 0 and dozing at 1, it is the same for the two of them all the time
-static float grenade_inattention	(const CAI_Stalker &stalker, const CGameObject *grenade)
+static float grenade_inattention	(const CAI_Stalker &stalker, const CObject *grenade)
 {
 	CRandom				random(s32(u32(stalker.ID())*73856093 ^ u32(grenade->ID())*19349663));
 	return				(random.randF());
@@ -165,10 +165,19 @@ ALife::ERelationType CAI_Stalker::tfGetRelationType	(const CEntityAlive *tpEntit
 		return inherited::tfGetRelationType(tpEntityAlive);
 }
 
-// a thrown grenade is small and fast, not everyone who looks that way makes it out
-bool CAI_Stalker::can_notice_grenade	(const CGameObject *grenade) const
+// the more he dozes, the greater the folly. The one who has not noticed a grenade himself and is told of it does what he should
+StalkerSpace::EGrenadeMistake CAI_Stalker::grenade_mistake	(const CObject *grenade) const
 {
-	return						(grenade_inattention(*this,grenade) < m_grenade_notice_probability*rank_visibility());
+	if (!grenade)
+		return					(StalkerSpace::eGrenadeMistakeNone);
+
+	float						attention = 1.f - grenade_inattention(*this,grenade);
+	for (u32 i = 0; i < StalkerSpace::eGrenadeMistakeNone; ++i) {
+		attention				-= m_fRankGrenadeMistakes[i];
+		if (attention < 0.f)
+			return				(StalkerSpace::EGrenadeMistake(i));
+	}
+	return						(StalkerSpace::eGrenadeMistakeNone);
 }
 
 // it becomes a danger to him a moment later, he who is on the alert already needs no time
@@ -220,12 +229,6 @@ bool CAI_Stalker::believes_in_grenade	() const
 		return					(calc_grenade_time(missile) > -patience);
 
 	return						(Device.dwTimeGlobal < memory().danger().selected()->time() + iFloor(1000.f*(GRENADE_REST_TIME + patience)));
-}
-
-// or he just runs away from it
-bool CAI_Stalker::thinks_of_escape_cover	() const
-{
-	return						(grenade_inattention(*this,smart_cast<const CGameObject*>(grenade())) < rank_grenade());
 }
 
 // somebody near cries of it now
