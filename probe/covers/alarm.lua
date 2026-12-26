@@ -3,27 +3,23 @@ alarm = { men = {}, from = 0 }
 function alarm.go(community)
 	local center = military.crowd(community, 40)
 	if not center then log("ALARM nobody of " .. community) return end
-	local best, bd
 	alarm.men = {}
+	-- before the face of one of them, where nothing is in the way : the farthest place of those up to nine metres
+	local best, place, far
 	for i = 1, 65534 do
 		local n = level.object_by_id(i)
 		if n and IsStalker(n) and n:alive() and n:id() ~= db.actor:id() and n:character_community() == community and n:position():distance_to(center) < 45 then
 			alarm.men[n:id()] = { busy = n:best_enemy() ~= nil }
-			local d = n:position():distance_to(center)
-			if not bd or d < bd then best, bd = n, d end
+			local d = vector():set(n:direction().x, 0, n:direction().z):normalize()
+			local lv = level.vertex_in_direction(n:level_vertex_id(), d, 9)
+			local q = level.vertex_position(lv)
+			local r = q:distance_to(n:position())
+			if r < 9.5 and (not far or r > far) then best, place, far = n, vector():set(q), r end
 		end
 	end
-	if not best then log("ALARM nobody near") return end
-	local p, d = best:position(), best:direction()
-	for _, r in ipairs({ 9, 7, 5, 3 }) do
-		local q = vector():set(p.x + d.x * r, p.y, p.z + d.z * r)
-		local lv = level.vertex_id(q)
-		if lv and lv < 4294967295 and math.abs(level.vertex_position(lv).y - p.y) < 1.5 then
-			q = level.vertex_position(lv)
-			db.actor:set_actor_position(vector():set(q.x, q.y + 0.1, q.z)) db.actor:set_actor_direction(math.atan2(d.x, -d.z))
-			break
-		end
-	end
+	if not best or far < 3 then log("ALARM nobody of " .. community .. " has room before him") return end
+	db.actor:set_actor_position(vector():set(place.x, place.y + 0.1, place.z))
+	log(string.format("ALARM the actor stands %.1f m before %d of %s", far, best:id(), community))
 	for id, _ in pairs(alarm.men) do level.object_by_id(id):set_relation(game_object.enemy, db.actor) end
 	alarm.from = time_global()
 	level.add_call(function()
