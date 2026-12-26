@@ -17,7 +17,6 @@
 #define PASS_TIME				1000
 #define TOO_CLOSE_TIME			3000	// near him and has not bitten
 #define ATTACK_ANGLE			PI_DIV_6
-#define MAX_ENEMY_HEIGHT		1.2f
 
 TEMPLATE_SPECIALIZATION
 CStateMonsterAttackOnRunAbstract::CStateMonsterAttackOnRun(_Object *obj) : inherited(obj)
@@ -67,7 +66,7 @@ bool CStateMonsterAttackOnRunAbstract::is_enemy_on_ground()
 	const CEntityAlive			*enemy = object->EnemyMan.get_enemy();
 	const u32					vertex_id = enemy->ai_location().level_vertex_id();
 	return						(ai().level_graph().valid_vertex_id(vertex_id) &&
-		(enemy->Position().y - ai().level_graph().vertex_plane_y(vertex_id, enemy->Position().x, enemy->Position().z) < MAX_ENEMY_HEIGHT));
+		(enemy->Position().y - ai().level_graph().vertex_plane_y(vertex_id, enemy->Position().x, enemy->Position().z) < object->reach_height(CBaseMonster::eReachBite)));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -264,6 +263,5 @@ void CStateMonsterAttackOnRunAbstract::execute()
 #undef PASS_TIME
 #undef TOO_CLOSE_TIME
 #undef ATTACK_ANGLE
-#undef MAX_ENEMY_HEIGHT
 #undef TEMPLATE_SPECIALIZATION
 #undef CStateMonsterAttackOnRunAbstract

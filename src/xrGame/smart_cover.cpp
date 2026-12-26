@@ -767,8 +767,8 @@ static const float	s_min_roll_speed	= 1.1f, s_max_roll_speed = 1.5f;	// of the m
 
 // the climb as it is in the motions, probe/anims/climb.js makes them
 static const float	s_climb_heights[]	= { 1.1f, 1.4f, 1.7f };	// of the things, there is a motion for each
-static const float	s_climb_run_up		= .55f;		// from him to the thing
-static const float	s_climb_length		= 1.1f;		// from there to his place on the top
+static const float	s_climb_run_up		= .7f;		// from him to the thing, .15 more than in the motions : he does not come to his place exactly, and nearer he has no room for his arms
+static const float	s_climb_length		= 1.25f;	// from there to his place on the top
 static const float	s_climb_way_start	= .2f, s_climb_way_finish = 1.f;
 static const float	s_climb_rise_start	= .3f, s_climb_rise_finish = .85f;
 static const float	s_climb_finish_time	= 1.45f;	// he stands, a moment before the end of the motion
@@ -1174,7 +1174,7 @@ bool smart_cover::find_ledge(Fvector const& position, Fvector const& direction, 
 
 bool smart_cover::find_jump_down(Fvector const& position, Fvector const& foot, CObject* object, hurdle& result)
 {
-	static const float	s_offset = .5f;				// his leg that is behind does not meet the thing
+	static const float	s_offset = .35f;			// his leg that is behind does not meet the thing
 	static const float	s_step = .35f;				// then
 
 	solid_picker		picker(object);
