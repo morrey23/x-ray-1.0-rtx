@@ -126,6 +126,11 @@ IC	bool CStalkerAnimationManager::hand_usage					() const
 	return							(m_global_hand_usage || !!m_sign.animation() || (!m_global_selector && !m_script_animations.empty() && m_script_animations.front().hand_usage()));
 }
 
+IC	float CStalkerAnimationManager::barrel_lift					() const
+{
+	return							(m_barrel_lift);
+}
+
 IC CStalkerAnimationData const &CStalkerAnimationManager::data_storage	() const
 {
 	VERIFY							(m_data_storage);

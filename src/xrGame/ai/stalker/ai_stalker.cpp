@@ -1306,8 +1306,12 @@ void CAI_Stalker::Think()
 
 void CAI_Stalker::SelectAnimation(const Fvector &view, const Fvector &move, float speed)
 {
-	if (!Device.Paused())
-		animation().update();
+	if (Device.Paused())
+		return;
+
+	animation().update();
+	if (g_Alive())
+		animation().update_barrel_lift();
 }
 
 const SRotation CAI_Stalker::Orientation() const
