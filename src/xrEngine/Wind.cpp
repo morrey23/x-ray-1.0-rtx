@@ -24,6 +24,7 @@ static const float			smoke_step			= .25f;		// seconds
 static const u32			max_smoke			= 1500;		// cells
 static const float			most_smoke			= .9f;		// thickness of a metre: a hand is seen through any of it
 static const float			least_smoke			= .002f;	// and below this one there is nothing to be seen
+static const float			shot_smoke			= .05f;		// thickness of a cell from one shot: a magazine leaves a haze, only a machine gun that does not stop fills a room
 static const float			ball_fade			= 3.f;		// seconds
 
 struct CEffect_Wind::SKind
@@ -532,7 +533,7 @@ void CEffect_Wind::AddSmoke(const Fvector& place, float shots, float time)
 	}
 	Smoke* const			in		= FindSmoke(place);
 	if (in)
-		in->gain			+= shots * .13f;
+		in->gain			+= shots * shot_smoke;
 }
 
 // To the cells that lie farther from there, as far as they are known already.

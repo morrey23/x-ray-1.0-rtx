@@ -380,7 +380,7 @@ void CExplosive::Explode()
 	else {
 		wind.BlowSmoke(pos, m_fBlastRadius);
 		// a metre above the ground the smoke has room to go
-		wind.AddSmoke(Fvector().mad(pos, dir, 1.f), m_fBlastRadius * 6.f);
+		wind.AddSmoke(Fvector().mad(pos, dir, 1.f), m_fBlastRadius * 11.f);
 	}
 
 	//trace frags

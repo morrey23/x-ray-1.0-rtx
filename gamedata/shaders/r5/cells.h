@@ -61,15 +61,16 @@ float get_balls(float3 p)
 	return thickness;
 }
 
-// Even between the middles of the cells, but where a wall is there it ends.
-float2 get_thickness(float3 p)
+// Even between the middles of the cells, but where a wall is there it ends. The cells are as large as a room and stand in rows: whoever sees them asks a
+// little aside, a shift in parts of a cell, everywhere another one, and never gets behind a wall by that.
+float2 get_thickness(float3 p, float3 shift)
 {
 	static const float SOFT	= 10;		// a third of a metre
 	const float3 at		= (p - cells_corner) / cell_size;
 	const int3 place	= int3(floor(at));
 	const float3 inside	= at - place;
 	const uint cell		= get_cell(place);
-	float3 off		= inside - 0.5;
+	float3 off		= clamp(inside - 0.5 + shift, -1, 1);
 	float ends		= 1;
 	if (cell)
 		for (uint axis = 0; axis < 3; ++axis)
@@ -88,7 +89,7 @@ float2 get_thickness(float3 p)
 			}
 		}
 	const int3 side		= int3(sign(off));
-	const float3 share	= abs(off);
+	const float3 share	= abs(off) * abs(off) * (3 - 2 * abs(off));		// no crease in the middle of a cell
 	float2 sum	= 0;
 	for (uint i = 0; i < 8; ++i)
 	{
@@ -99,6 +100,11 @@ float2 get_thickness(float3 p)
 			sum	+= get_thickness(get_cell(place + side * step)) * weight;
 	}
 	return sum * ends + get_balls(p);
+}
+
+float2 get_thickness(float3 p)
+{
+	return get_thickness(p, 0);
 }
 
 // What is left of the sight after so much of the way.
