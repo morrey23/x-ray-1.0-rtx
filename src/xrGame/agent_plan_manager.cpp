@@ -1103,18 +1103,21 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 		return;
 
 	Fvector const						position = enemy_position();
+	u32 PROBE_down = 0, PROBE_near_enemy = 0, PROBE_no_need = 0, PROBE_far = 0, PROBE_not_ready = 0, PROBE_other = 0; // PROBE
 	CAI_Stalker							*helper = 0, *helped = 0;
 	float								distance = 0.f;
 	s32									helper_turn = 0;
 	for (const CMemberOrder *wounded : object().member().members()) {
 		CAI_Stalker						&comrade = wounded->object();
 		float const						enemy_distance = comrade.Position().distance_to(position);
+		if (comrade.wounded()) { ++PROBE_down; PROBE_no_need += !comrade.needs_help(); PROBE_near_enemy += enemy_distance < s_min_wounded_distance; } // PROBE
 		if (!comrade.needs_help() || (enemy_distance < s_min_wounded_distance) || (float(Device.dwTimeGlobal - comrade.wound_stage_time()) < delay(s_think_time)))
 			continue;
 
 		for (const CMemberOrder *order : fighters) {
 			CAI_Stalker					&stalker = order->object();
 			float const					way = stalker.Position().distance_to(comrade.Position());
+			PROBE_far += way >= _min(s_max_help_distance,enemy_distance); PROBE_not_ready += !ready_to_help(stalker); // PROBE
 			if ((way >= _min(s_max_help_distance,enemy_distance)) || !ready_to_help(stalker) || (can_run(&stalker) && runs(*order)))
 				continue;
 
@@ -1132,6 +1135,7 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 			helper_turn					= turn;
 		}
 	}
+	static u32 PROBE_told = 0; if (PROBE_down && (Device.dwTimeGlobal > PROBE_told + 3000)) { PROBE_told = Device.dwTimeGlobal; Msg("PROBE_HELP asked : %d lie, no need %d, near the enemy %d, of %d fighters far %d, not ready %d, plan %d, found %d", PROBE_down, PROBE_no_need, PROBE_near_enemy, fighters.size(), PROBE_far, PROBE_not_ready, m_plan, !!helper); } // PROBE
 	if (!helper)
 		return;
 
@@ -1140,7 +1144,9 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 	bool const							covered = helped->fights_on() || std::any_of(fighters.begin(),fighters.end(),[&](const CMemberOrder *order) {
 		return							((&order->object() != helper) && !order->detour() && can_cover(order->object()));
 	});
-	bool const							sensible = fis_zero(open_part) || (covered && (enemy_held_down() || !sees(*m_enemy,*helper)));
+	static const float					max_open_part = .5f;	// of the way, he runs through it while the others fire
+	bool const							sensible = fis_zero(open_part) || (covered && ((open_part <= max_open_part) || enemy_held_down() || !sees(*m_enemy,*helper)));
+	if (!sensible) { static u32 PROBE_t = 0; if (Device.dwTimeGlobal > PROBE_t + 3000) { PROBE_t = Device.dwTimeGlobal; Msg("PROBE_HELP not sensible : open %.2f, covered %d, held down %d, seen %d", open_part, covered, enemy_held_down(), sees(*m_enemy,*helper)); } } // PROBE
 	if (!sensible && (quality() >= s_order_quality))
 		return;
 
