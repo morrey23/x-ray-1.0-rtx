@@ -79,6 +79,8 @@ public:
 	virtual	float			ffGetRange				()	const			= 0;	
 	
 	virtual bool			human_being				() const			{return	(false);}
+	virtual Fvector			get_new_local_point_on_mesh	(u16& bone_id) const;
+	virtual Fvector			get_point_on_mesh		(u16 bone_id, const Fvector& local_point) const;
 public:
 	//IC	CPHMovementControl*					PMovement					()						{return m_PhysicMovementControl;}
 

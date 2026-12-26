@@ -13,6 +13,7 @@
 #include "GameFont.h"
 
 #include "mp_logging.h"
+#include "bone.h"
 
 #pragma warning(push)
 #pragma warning(disable:4995)
@@ -345,6 +346,23 @@ void	CObject::spatial_move()
 	Center						(spatial.sphere.P);
 	spatial.sphere.R			= Radius();
 	ISpatial::spatial_move		();
+}
+
+Fvector CObject::get_new_local_point_on_mesh	(u16& bone_id) const
+{
+	bone_id						= BI_NONE;
+	return						(Fvector().random_dir().mul(.7f));
+}
+
+// the box, as an ellipsoid
+Fvector CObject::get_point_on_mesh	(u16 bone_id, const Fvector& local_point) const
+{
+	Fvector						center, radius, result;
+	CFORM()->getBBox().getcenter(center);
+	CFORM()->getBBox().getradius(radius);
+	result.mul					(local_point,radius).add(center);
+	XFORM().transform_tiny		(result);
+	return						(result);
 }
 
 CObject::SavedPosition CObject::ps_Element(u32 ID) const
