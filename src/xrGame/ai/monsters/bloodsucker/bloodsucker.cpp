@@ -155,9 +155,13 @@ void CAI_Bloodsucker::Load(LPCSTR section)
 
 	m_vampire_want_speed			= pSettings->r_float(section,"Vampire_Want_Speed");
 	m_vampire_wound					= pSettings->r_float(section,"Vampire_Wound");
-
+	m_vampire_gain_health			= READ_IF_EXISTS(pSettings,r_float,section,"Vampire_GainHealth",0.f);
 
 	invisible_particle_name			= pSettings->r_string(section,"Particle_Invisible");
+	m_full_visibility_radius		= READ_IF_EXISTS(pSettings,r_float,section,"full_visibility_radius",4.f);
+	m_partial_visibility_radius		= READ_IF_EXISTS(pSettings,r_float,section,"partial_visibility_radius",7.f);
+	m_visibility_state_change_min_delay	= READ_IF_EXISTS(pSettings,r_u32,section,"visibility_state_change_min_delay",1000);
+	m_blink_time					= pSettings->r_u32(section,"Invisibility_BlinkTime");
 }
 
 
@@ -165,6 +169,9 @@ void CAI_Bloodsucker::reinit()
 {
 	inherited::reinit			();
 	CControlledActor::reinit	();
+
+	m_visibility_state			= full_visibility;
+	m_visibility_state_last_changed_time	= 0;
 
 	if(CCustomMonster::use_simplified_visual())	return;
 
@@ -299,6 +306,12 @@ void CAI_Bloodsucker::DeactivateVampireEffector()
 	Actor()->Cameras().RemoveCamEffector(eCEVampire);
 }
 
+void CAI_Bloodsucker::SatisfyVampire()
+{
+	m_vampire_want_value			= 0.f;
+	conditions().ChangeHealth		(m_vampire_gain_health);
+}
+
 
 void CAI_Bloodsucker::CheckSpecParams(u32 spec_params)
 {
@@ -366,7 +379,7 @@ void CAI_Bloodsucker::shedule_Update(u32 dt)
 
 void CAI_Bloodsucker::Die(CObject* who)
 {
-	predator_stop				();
+	set_visibility_state		(full_visibility);
 	inherited::Die				(who);
 }
 
@@ -381,6 +394,7 @@ void CAI_Bloodsucker::post_fsm_update()
 	//					(is_state(state, eStatePanic))	|| 
 	//					(is_state(state, eStateHitted));
 
+	update_invisibility			();
 }
 
 bool CAI_Bloodsucker::check_start_conditions(ControlCom::EControlType type)
@@ -414,7 +428,6 @@ void CAI_Bloodsucker::predator_start()
 	sound().play					(CAI_Bloodsucker::eChangeVisibility);
 
 	m_predator						= true;
-	state_invisible					= false;
 }
 
 void CAI_Bloodsucker::predator_stop()
@@ -467,17 +480,27 @@ void CAI_Bloodsucker::HitEntity(const CEntity *pEntity, float fDamage, float imp
 	}
 }
 
-// with a body in his hand he does not run as fast as the unseen do
+// the unseen run faster, but with a body in his hand he does not, and neither walks nor steals so
 void CAI_Bloodsucker::TranslateActionToPathParams()
 {
-	if ((anim().m_tAction != ACT_RUN) || !character_physics_support()->movement()->PHCapture()) {
-		inherited::TranslateActionToPathParams();
-		return;
-	}
+	inherited::TranslateActionToPathParams();
+	if (!state_invisible)		return;
 
-	path().set_velocity_mask	(MonsterMovement::eVelocityParamsRun);
-	path().set_desirable_mask	(MonsterMovement::eVelocityParameterRunNormal);
-	path().enable_path			();
+	switch (anim().m_tAction) {
+		case ACT_RUN:
+			if (!character_physics_support()->movement()->PHCapture())	break;
+			path().set_velocity_mask	(MonsterMovement::eVelocityParamsRun);
+			path().set_desirable_mask	(MonsterMovement::eVelocityParameterRunNormal);
+			break;
+		case ACT_WALK_FWD:
+			path().set_velocity_mask	(MonsterMovement::eVelocityParamsWalk);
+			path().set_desirable_mask	(MonsterMovement::eVelocityParameterWalkNormal);
+			break;
+		case ACT_STEAL:
+			path().set_velocity_mask	(MonsterMovement::eVelocityParamsSteal);
+			path().set_desirable_mask	(MonsterMovement::eVelocityParameterSteal);
+			break;
+	}
 }
 
 bool CAI_Bloodsucker::in_solid_state()
@@ -485,27 +508,102 @@ bool CAI_Bloodsucker::in_solid_state()
 	return true;
 }
 
-void CAI_Bloodsucker::start_invisible_predator()
+// He is drawn neither in the picture nor in the shadows and mirrors while he is not visible : they all ask setVisible()
+void CAI_Bloodsucker::set_visibility_state(visibility_t state)
 {
-	predator_start				();
-	state_invisible				= true;		// predator_start() makes him seen
+	if (state == m_visibility_state)	return;
+
+	Msg("PROBE_BEAST %s is seen %d, was %d : state %u, %.1f m to the nearest, %u ms since a hit, health %.2f", *cName(), state, m_visibility_state, StateMan->get_state_type(), get_nearest_enemy_distance(), time() - HitMemory.get_last_hit_time(), conditions().GetHealth()); // PROBE
+
+	if ((state == full_visibility) != (m_visibility_state == full_visibility))
+		m_visibility_state_last_changed_time	= time();
+	m_visibility_state			= state;
+
+	if (state == full_visibility)
+		predator_stop			();
+	else
+		predator_start			();
+
+	state_invisible				= (state != full_visibility);
+	setVisible					(state != no_visibility);
 }
-void CAI_Bloodsucker::stop_invisible_predator()
+
+void CAI_Bloodsucker::update_invisibility()
 {
-	state_invisible				= false;
-	predator_stop				();
+	// another visual would break off the motion with which he holds somebody
+	if (com_man().ta_is_active() || m_alien_control.active())	return;
+
+	visibility_t				state = calc_visibility_state();
+
+	// he does not change his visual often
+	const bool	is_full = (m_visibility_state == full_visibility);
+	if (((state == full_visibility) != is_full) && (m_visibility_state_last_changed_time + m_visibility_state_change_min_delay > time()))
+		state					= is_full ? full_visibility : partial_visibility;
+
+	set_visibility_state		(state);
+}
+
+CAI_Bloodsucker::visibility_t CAI_Bloodsucker::calc_visibility_state()
+{
+	// the hand that holds a body belongs to the visual
+	if (character_physics_support()->movement()->PHCapture())
+		return					(_max(m_visibility_state, partial_visibility));
+
+	const EMonsterState			state = StateMan->get_state_type();
+	const bool	comes_unseen = (state == eStateCustom_Abduct) || is_state(state, eStateHearInterestingSound);
+	if (!EnemyMan.get_enemy() && !comes_unseen)
+		return					(full_visibility);
+
+	const float					distance = get_nearest_enemy_distance();
+	const bool	was_just_hit = (HitMemory.get_last_hit_time() + m_blink_time > time());
+	if (distance > m_partial_visibility_radius)
+		return					(was_just_hit ? partial_visibility : no_visibility);
+	if ((distance > m_full_visibility_radius) || comes_unseen)
+		return					(partial_visibility);
+
+	switch (state) {
+		// he runs off
+		case eStateAttack_RunAway:
+		case eStateVampire_RunAway:
+		// he lies in wait
+		case eStatePredator_MoveToCover:
+		case eStatePredator_LookOpenPlace:
+		case eStatePredator_Camp:	return (partial_visibility);
+		default:					return (full_visibility);
+	}
+}
+
+// the actor counts even if he is not known to be here
+float CAI_Bloodsucker::get_nearest_enemy_distance()
+{
+	float						result = Actor() ? Actor()->Position().distance_to(Position()) : flt_max;
+
+	const ENEMIES_MAP			&enemies = EnemyMemory.get_memory();
+	for (ENEMIES_MAP::const_iterator it = enemies.begin(); it != enemies.end(); ++it)
+		result					= _min(result, it->first->Position().distance_to(Position()));
+
+	return						(result);
+}
+
+// the scripts find him as everybody can see him, unless they have hidden him themselves : manual_activate() keeps his visual
+void CAI_Bloodsucker::SetScriptControl(const bool bScriptControl, shared_str caScriptName)
+{
+	inherited::SetScriptControl	(bScriptControl, caScriptName);
+	if (m_predator)
+		set_visibility_state	(full_visibility);
 }
 
 void CAI_Bloodsucker::manual_activate()
 {
-	state_invisible = true;
-	setVisible		(FALSE);
+	predator_stop				();
+	m_visibility_state			= no_visibility;
+	state_invisible				= true;
+	setVisible					(FALSE);
 }
 
 void CAI_Bloodsucker::manual_deactivate()
 {
-	state_invisible = false;
-	setVisible		(TRUE);
+	set_visibility_state		(full_visibility);
 }
 
 

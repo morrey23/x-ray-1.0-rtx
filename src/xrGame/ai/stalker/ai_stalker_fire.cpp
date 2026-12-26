@@ -70,6 +70,8 @@
 
 #include "../../trajectories.h"
 #include "../../stalker_combat_actions.h"
+#include "../../motion_room.h"
+#include "../../sight_manager.h"
 #include "../../../xrEngine/Environment.h"
 #include "../../../xrEngine/Wind.h"
 #include "../../gamepersistent.h"
@@ -107,10 +109,14 @@ static u32	 const machine_gun_type = 10;
 static u32	 const sniper_rifle_type = 11;
 static u32	 const launcher_type = 12;			// a whole one, not that under a barrel
 
-// so many times wider he shoots with this weapon than with one that anybody can handle
+// So many times wider he shoots with this weapon than with one that anybody can handle, and so much longer he needs for everything he does with it.
+// With a wounded arm a pistol is easier to hold than what needs both of them
 float CAI_Stalker::clumsiness(const CWeapon &weapon) const
 {
-	return					(1.f + (m_fRankClumsiness - 1.f)*weapon.GetDifficulty());
+	static float const		s_pistol_factor = 1.3f, s_rifle_factor = 1.8f;
+
+	float const				usual = 1.f + (m_fRankClumsiness - 1.f)*weapon.GetDifficulty();
+	return					(arm_wounded() ? usual*(weapon.ef_weapon_type() == pistol_type ? s_pistol_factor : s_rifle_factor) : usual);
 }
 
 float CAI_Stalker::weapon_delay(const CWeapon &weapon) const
@@ -1574,6 +1580,28 @@ MotionID CAI_Stalker::melee_animation(EMeleeAnimation animation, u32 slot) const
 	string64				name;
 	sprintf_s(name, names[animation], slot);
 	return					(smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(name));
+}
+
+MotionID CAI_Stalker::find_motion(const xr_vector<MotionID> &motions, float max_turn, const CObject *ignore_object)
+{
+	motion_room::request	wish;
+	wish.m_object			= this;
+	wish.m_ignore_object	= ignore_object;
+	wish.m_position			= Position();
+	wish.m_direction		= Fvector().setHP(-movement().m_body.current.yaw, 0.f);
+	wish.m_max_turn			= max_turn;
+	wish.m_min_time			= 0.f;
+	std::copy_if			(motions.begin(), motions.end(), std::back_inserter(wish.m_motions), [](MotionID motion) { return motion.valid(); });
+	if (wish.m_motions.empty())
+		return				(MotionID());
+
+	motion_room::place		place;
+	motion_room::find_place	(wish, place);
+	if (!place.m_direction.similar(wish.m_direction)) {
+		sight().setup		(CSightAction(SightManager::eSightTypeDirection, place.m_direction, true));
+		sight().turning_in_place(true);
+	}
+	return					(place.m_motion);
 }
 
 bool CAI_Stalker::can_start_melee()

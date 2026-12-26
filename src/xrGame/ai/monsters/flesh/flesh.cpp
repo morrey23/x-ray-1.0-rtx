@@ -78,6 +78,7 @@ void CAI_Flesh::Load(LPCSTR section)
 
 	anim().AddAnim(eAnimScared,			"stand_scared_",		-1,	&velocity_none,		PS_STAND);
 	anim().AddAnim(eAnimThreaten,		"stand_threaten_",		-1,	&velocity_none,		PS_STAND);
+	anim().AddFXs(						"fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r");
 
 	// define transitions
 	anim().AddTransition(PS_STAND,	PS_LIE,		eAnimStandLieDown,		false);

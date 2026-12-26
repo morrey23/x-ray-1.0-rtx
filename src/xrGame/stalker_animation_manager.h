@@ -50,7 +50,6 @@ private:
 
 private:
 	EMovementDirection				m_previous_speed_direction;
-	float							m_start_body_offset;	// of the body from the way when the legs took this direction
 	u32								m_change_direction_time;
 	mutable int						m_looking_back;
 
@@ -117,7 +116,11 @@ private:
 	callback_params					m_spine_params;
 	callback_params					m_shoulder_params;
 	callback_params					m_head_params;
-	
+
+private:
+	float							m_barrel_lift;			// the angle that the arms are raised by, there is a wall before the barrel
+	Fmatrix							m_barrel_rotation;		// of the arms, by it
+
 private:
 	IC		bool					strapped				() const;
 
@@ -145,7 +148,7 @@ private:
 	IC		float					legs_switch_factor		() const;
 			void					legs_assign_direction	(float switch_factor, const EMovementDirection &direction);
 			void					legs_process_direction	(float yaw);
-			float					legs_mixed_part			();
+			float					legs_mixed_speed		();
 			EMovementDirection		legs_direction			(float yaw, bool started);
 			MotionID				legs_move_animation		();
 			MotionID				legs_no_move_animation	();
@@ -161,6 +164,8 @@ private:
 	const CStalkerAnimationScript	&assign_script_animation();
 
 public:
+			float					legs_turned_part		();
+			float					legs_speed				(float path_speed);
 			bool					can_sprint				();
 			MotionID				assign_global_animation	(bool &animation_movement_controller);
 	IC		bool					non_script_need_update	() const;
@@ -199,6 +204,7 @@ public:
 	virtual void					update					();
 			void					play_fx					(float power_factor, int fx_index);
 			void 					play_delayed_callbacks	();
+			void					end_interrupted			();
 
 public:
 			void					add_script_animation	(LPCSTR animation, bool hand_usage = false, bool use_movement_controller = false);
@@ -239,6 +245,8 @@ public:
 public:
 			void					remove_bone_callbacks		();
 			void					assign_bone_callbacks		();
+			void					update_barrel_lift			();
+	IC		float					barrel_lift					() const;
 };
 
 #include "stalker_animation_manager_inline.h"

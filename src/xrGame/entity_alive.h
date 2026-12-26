@@ -203,8 +203,9 @@ protected:
 	static float				m_fBloodTrailStep;		// from mark to mark, for a wound of 1 and each unit of m_fBloodAmount above 1
 	Fvector						m_vBloodPos;			// where the last of them is, of the dead - where his wound lies
 
-	// under the wound of one who has died and lies still
+	// under the wound of one who lies still, dead or alive
 	void						StartBloodPool			();
+	void						StopBloodPool			();
 	void						UpdateBloodPool			();
 
 	static FactoryPtr<IWallMarkArray>	*m_pBloodPoolVector;

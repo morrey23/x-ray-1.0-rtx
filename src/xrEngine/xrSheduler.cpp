@@ -13,6 +13,7 @@ BOOL			g_bSheduleInProgress	= FALSE	;
 void CSheduler::Initialize		()
 {
 	m_processing_now	= false;
+	m_current_step_obj	= NULL;
 }
 
 void CSheduler::Destroy			()
@@ -137,6 +138,11 @@ bool CSheduler::internal_Unregister	(ISheduled* O, BOOL RT, bool warn_on_not_fou
 				return				(true);
 			}
 		}
+
+		if (m_current_step_obj == O) {
+			m_current_step_obj		= NULL;
+			return					(true);
+		}
 	}
 
 #ifdef DEBUG
@@ -204,6 +210,9 @@ bool CSheduler::Registered		(ISheduled *object) const
 			}
 		}
 	}
+
+	if (!count && (m_current_step_obj == object))
+		count					= 1;
 
 	VERIFY						(!count || (count == 1));
 	return						(count == 1);
@@ -325,6 +334,7 @@ void CSheduler::ProcessStep			()
 		clamp	(dwUpdate,u32(_max(dwMin,u32(20))),dwMax);
 
 
+			m_current_step_obj		= T.Object;
 //			try {
 			T.Object->shedule_Update	(clampr(Elapsed,u32(1),u32(_max(u32(T.Object->shedule.t_max),u32(1000)))) );
 //			} catch (...) {
@@ -336,6 +346,12 @@ void CSheduler::ProcessStep			()
 #ifdef DEBUG
 		u32	execTime				= eTimer.GetElapsed_ms		();
 #endif // DEBUG
+
+		// it may be deleted by now
+		if (!m_current_step_obj)
+			continue;
+
+		m_current_step_obj			= NULL;
 
 		// Fill item structure
 		Item						TNext;

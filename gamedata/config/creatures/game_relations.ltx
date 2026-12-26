@@ -190,6 +190,8 @@ enemy_fight_help_reputation	  = 0
 
 
 [ranks_properties]
+contrast					= 1.0		;how far a novice and a master are from each other in all the pairs below: 1.5 - masters are more terrible and novices weaker, 0.5 - they are nearer to each other, 0 - all are equal
+
 immunities_novice_k			= 1.0
 immunities_experienced_k	= 1.0
 
@@ -199,11 +201,14 @@ visibility_experienced_k	= 1.6
 hearing_novice_k			= 0.7		;how loud the steps and the knocks are to him
 hearing_experienced_k		= 1.5
 
-dispersion_novice_k			= 0.6		;it was 0.1 for everybody whose rank is over 100
-dispersion_experienced_k	= 0.09
+dispersion_novice_k			= 0.6		;with a rifle he hits a man at 25 metres with three or four rounds of ten, it was 0.1 for everybody whose rank is over 100
+dispersion_experienced_k	= 0.2		;with nine of ten
 
 clumsiness_novice_k			= 3.0		;so many times wider he shoots with the hardest weapon, and the less the easier it is: see difficulty of a weapon.
-clumsiness_experienced_k	= 1.6		;It also makes his bursts longer and wider and him slower at aiming and reloading
+clumsiness_experienced_k	= 1.0		;It also makes his bursts wider, and those at a far enemy longer, and him slower at aiming and reloading
+
+burst_novice_k				= 1.2		;how long he fires without a pause at one who is nearer than 30 metres, a part of the bursts in [fire_queue_params]
+burst_experienced_k			= 0.7		;7 to 10 rounds of a rifle, as many as a man in a vest stands
 
 speed_novice_k				= 0.85		;the legs in a fight
 speed_experienced_k			= 1.25

@@ -22,6 +22,13 @@ float SBoneProtections::getBoneArmor(s16 bone_id)
 		return m_default.armor;
 }
 
+// what goes through grows evenly with the bullet : a half if it is just as strong as the armor, four fifths if it is twice as strong
+float SBoneProtections::getHitFraction(float armor_piercing, float armor)
+{
+	float const strength = _sqr(_max(armor_piercing, 0.f)), resistance = _sqr(_max(armor, 0.f));
+	return strength + resistance > EPS_S ? strength/(strength + resistance) : 1.f;
+}
+
 BOOL SBoneProtections::getBonePassBullet(s16 bone_id)
 {
 	storage_it it = m_bones_koeff.find(bone_id);

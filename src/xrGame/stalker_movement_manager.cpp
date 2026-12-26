@@ -21,6 +21,7 @@
 #include "ai_object_location.h"
 #include "stalker_velocity_holder.h"
 #include "stalker_velocity_collection.h"
+#include "stalker_animation_manager.h"
 
 #ifdef DEBUG
 #	include "stalker_decision_space.h"
@@ -420,7 +421,7 @@ void CStalkerMovementManager::parse_velocity_mask	()
 		}
 	}
 	
-	object().m_fCurSpeed	= speed_factor()*current_velocity.linear_velocity;
+	object().m_fCurSpeed	= object().animation().legs_speed(speed_factor()*turn_factor()*current_velocity.linear_velocity);
 	m_body.speed			= current_velocity.real_angular_velocity;
 	set_desirable_speed		(object().m_fCurSpeed);
 
@@ -563,6 +564,7 @@ float CStalkerMovementManager::speed					(const EMovementDirection &movement_dir
 
 	return								(
 		speed_factor()*
+		turn_factor()*
 		m_velocities->velocity	(
 			mental_state(),
 			body_state(),
@@ -579,6 +581,14 @@ float CStalkerMovementManager::speed_factor			() const
 
 	float const							speed = mental_state() == eMentalStateFree ? 1.f : object().rank_speed()*(object().machine_gunner() ? heavy_factor : 1.f);
 	return								(speed*object().wound_speed());
+}
+
+// till his body has turned along the way he nearly stands
+float CStalkerMovementManager::turn_factor			() const
+{
+	static const float					min_factor = .15f;
+
+	return								(_max(object().animation().legs_turned_part(),min_factor));
 }
 
 // as he will run for his life, whatever he does now

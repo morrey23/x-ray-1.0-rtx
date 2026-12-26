@@ -111,7 +111,7 @@ void CSightAction::remove_links					(CObject *object)
 
 bool CSightAction::target_reached				()
 {
-	return				(!!fsimilar(angle_normalize_signed(object().movement().m_head.target.yaw),angle_normalize_signed(object().movement().m_head.current.yaw)));
+	return				(angle_difference(object().movement().m_head.target.yaw,object().movement().m_head.current.yaw) < PI/180.f);
 }
 
 void CSightAction::execute_current_direction	()

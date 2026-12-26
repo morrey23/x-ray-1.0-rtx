@@ -221,9 +221,13 @@ LegsCount                = 2
 damage                    = m_controller_damage
 
 psy_hit_damage            = 0.15;
-tube_damage                = 0.50;
+tube_damage                = 0.30
 tube_at_once            = false
-tube_min_dist            = 10
+tube_min_dist            = 5
+tube_condition_see_duration    = 500        ; ms he must see the actor before it
+tube_condition_min_delay    = 8000        ; ms between two of them
+
+stamina_hit                = 0.2        ; his slap takes the breath, and the weapon of one who has less than that
 
 control_fx_texture        = act\act_controller_hit
 control_fx_texture2        = act\act_controller_hit1

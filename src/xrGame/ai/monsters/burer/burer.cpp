@@ -49,6 +49,7 @@ void CBurer::net_Destroy()
 {
 	inherited::net_Destroy();
 	TScanner::on_destroy();
+	CTelekinesis::deactivate();
 }
 
 void CBurer::reload(LPCSTR section)
@@ -349,7 +350,7 @@ void CBurer::Die(CObject* who)
 	TScanner::on_destroy();
 
 	if (com_man().ta_is_active()) com_man().ta_deactivate();
-	CTelekinesis::Deactivate();
+	CTelekinesis::deactivate();
 }
 
 void CBurer::on_scanning()
@@ -370,6 +371,8 @@ void CBurer::net_Relcase(CObject *O)
 	inherited::net_Relcase		(O);
 
 	TTelekinesis::remove_links	(O);
+
+	if (m_gravi_object.enemy == O) m_gravi_object.deactivate();
 }
 
 

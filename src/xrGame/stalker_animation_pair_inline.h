@@ -27,6 +27,11 @@ IC	bool CStalkerAnimationPair::actual				() const
 	return						(m_actual);
 }
 
+IC	bool CStalkerAnimationPair::interrupted		() const
+{
+	return						(m_actual && m_blend && ((m_blend->blend_state() != CBlend::eAccrue) || !(m_blend->motionID == m_animation) || (m_blend->stop_at_end && !m_blend->stop_at_end_callback)));
+}
+
 IC	bool CStalkerAnimationPair::animation			(const MotionID &animation)
 {
 	VERIFY						(animation.valid());

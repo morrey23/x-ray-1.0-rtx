@@ -5,6 +5,7 @@
 #include "../states/monster_state_find_enemy.h"
 #include "group_state_squad_move_to_radius.h"
 #include "group_state_home_point_attack.h"
+#include "../states/monster_state_attack_hide_in_cover.h"
 #include "group_state_custom.h"
 #include "../ai_monster_squad.h"
 #include "../ai_monster_squad_manager.h"
@@ -27,6 +28,7 @@ CStateGroupAttackAbstract::CStateGroupAttack(_Object *obj) : inherited(obj), m_e
 	add_state	(eStateAttack_RunAway,			xr_new<CStateMonsterHideFromPoint<_Object> >(obj));
 	add_state	(eStateAttack_FindEnemy,		xr_new<CStateMonsterFindEnemy<_Object> >(obj));	
 	add_state	(eStateAttack_MoveToHomePoint,	xr_new<CStateGroupAttackMoveToHomePoint<_Object> >(obj));	
+	add_state	(eStateAttack_HideInCover,		xr_new<CStateMonsterAttackHideInCover<_Object> >(obj));
 	
 	add_state	(eStateCustom,					xr_new<CStateGroupSquadMoveToRadius<_Object> >(obj));
 	add_state	(eStateAttack_AttackHidden,		xr_new<CStateGroupSquadMoveToRadius<_Object> >(obj));
@@ -186,6 +188,15 @@ void CStateGroupAttackAbstract::execute()
 			select_state(eStateAttack_MoveToHomePoint);
 		}
 	} 
+	else if ( get_state(eStateAttack_HideInCover)->check_start_conditions() )
+	{
+		if ( object->get_custom_anim_state() )
+		{
+			object->anim_end_reinit();
+		}
+
+		select_state(eStateAttack_HideInCover);
+	}
 	else
 	{
 		// определить тип атаки

@@ -39,6 +39,7 @@ void CBaseMonster::Load(LPCSTR section)
 	m_cover_evaluator_close_point	= xr_new<CCoverEvaluatorCloseToEnemy>	(&movement().restrictions());
 
 	MeleeChecker.load				(section);
+	EnemyMemory.load				(section);
 	Morale.load						(section);
 
 	m_pPhysics_support				->in_Load(section);
@@ -142,6 +143,7 @@ void CBaseMonster::reinit()
 	HitMemory.clear						();
 
 	EnemyMan.reinit						();
+	m_time_enemy_accessible				= 0;
 	CorpseMan.reinit					();
 
 	StateMan->reinit					();
@@ -205,12 +207,12 @@ BOOL CBaseMonster::net_Spawn (CSE_Abstract* DC)
 	settings_overrides						();
 
 	// the highest of its bones as it stands, and it stretches itself a little
-	static const float						hit_reach = .2f;
+	static const float						reach = .2f;
 	xr_vector<Fmatrix>						pose;
 	smart_cast<IKinematics*>(Visual())->LL_GetBindTransform	(pose);
-	m_hit_height							= 0.f;
+	m_bite_height							= 0.f;
 	for (const Fmatrix &bone : pose)
-		m_hit_height						= _max(m_hit_height,bone.c.y + hit_reach);
+		m_bite_height						= _max(m_bite_height,bone.c.y + reach);
 
 #ifdef PRIQUEL
 	if (GetScriptControl()) {

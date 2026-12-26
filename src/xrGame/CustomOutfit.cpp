@@ -162,7 +162,12 @@ float CCustomOutfit::HitThroughArmor(float hit_power, s16 element, float ap, boo
 			return NewHitPower;
 
 		float BoneArmor = ba*GetCondition();
-		if (/*!fis_zero(ba, EPS) && */(ap > BoneArmor))
+		if (IsGameTypeSingle() && psActorFlags.test(AF_SMOOTH_ARMOR))
+		{
+			NewHitPower *= SBoneProtections::getHitFraction(ap, BoneArmor);
+			add_wound = add_wound && (ap > BoneArmor);
+		}
+		else if (/*!fis_zero(ba, EPS) && */(ap > BoneArmor))
 		{
 			//пуля пробила бронь
 			if (!IsGameTypeSingle())

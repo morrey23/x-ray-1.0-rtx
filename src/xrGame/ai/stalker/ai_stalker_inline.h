@@ -231,6 +231,11 @@ IC	float CAI_Stalker::rank_healing								() const
 	return					(m_fRankHealing);
 }
 
+IC	float CAI_Stalker::rank_burst								() const
+{
+	return					(m_fRankBurst);
+}
+
 IC	float CAI_Stalker::melee_hit_power							() const
 {
 	return					(m_melee_hit_power);

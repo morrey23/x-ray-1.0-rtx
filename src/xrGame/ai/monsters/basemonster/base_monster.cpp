@@ -510,16 +510,16 @@ void CBaseMonster::net_Relcase(CObject *O)
 
 	if (StateMan)			StateMan->remove_links(O);
 	if (EatedCorpse == O)	EatedCorpse = 0;
+	com_man().remove_links	(O);
 
-	// TODO: do not clear, remove only object O
 	if (g_Alive()) {
 		EnemyMemory.remove_links	(O);
 		SoundMemory.remove_links	(O);
 		CorpseMemory.remove_links	(O);
 		HitMemory.remove_hit_info	(O);
 
-		EnemyMan.reinit				();
-		CorpseMan.reinit			();
+		EnemyMan.remove_links		(O);
+		CorpseMan.remove_links		(O);
 
 		UpdateMemory				();
 		

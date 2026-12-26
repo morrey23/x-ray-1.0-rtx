@@ -233,6 +233,11 @@ Invisibility_BlinkTime                                = 300
 Invisibility_BlinkMicroInterval                      = 30
 Invisibility_EnergySpeed                            = 0.05
 
+full_visibility_radius                = 4         ; he is seen when he is as near as that to an enemy, m
+partial_visibility_radius            = 7         ; the air shimmers up to here, farther away nothing is seen
+visibility_state_change_min_delay    = 1000      ; between a shimmer and himself, ms
+; a hit makes the air shimmer for Invisibility_BlinkTime however far he is
+
 
 ;-------------------------------------------------------------------------
 ; Vampire Ability
@@ -241,6 +246,7 @@ Invisibility_EnergySpeed                            = 0.05
 Vampire_Delay            = 40000        ; ms between two tries
 Vampire_Want_Speed        = 0.025        ; the thirst a second, he grabs when it is 1
 Vampire_Wound            = 0.2
+Vampire_GainHealth        = 0.5      ; the blood of a man heals him by so much
 
 ;-------------------------------------------------------------------------
 ; Abduction : he comes unseen to a man who is alone, holds him and leaps away with the body

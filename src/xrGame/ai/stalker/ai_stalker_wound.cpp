@@ -63,18 +63,26 @@ void CAI_Stalker::load_wound_stages(LPCSTR section)
 }
 
 // till the wound has healed
-bool CAI_Stalker::leg_wounded() const
+bool CAI_Stalker::limb_wounded(u32 left, u32 right) const
 {
 	static const float		min_size = .1f;
 
 	xr_vector<CWound*> const	&wounds = conditions().wounds();
 	return					(std::any_of(wounds.begin(), wounds.end(), [&](CWound *wound) {
 		BODY_PART::const_iterator	part = m_bones_body_parts.find(wound->GetBoneNum());
-		return				(
-			(part != m_bones_body_parts.end()) && (wound->TotalSize() > min_size) &&
-			(((*part).second == critical_wound_type_leg_left) || ((*part).second == critical_wound_type_leg_right))
-		);
+		return				((part != m_bones_body_parts.end()) && (wound->TotalSize() > min_size) && (((*part).second == left) || ((*part).second == right)));
 	}));
+}
+
+bool CAI_Stalker::leg_wounded() const
+{
+	return					(limb_wounded(critical_wound_type_leg_left, critical_wound_type_leg_right));
+}
+
+// not in people of the story, they need no wounds
+bool CAI_Stalker::arm_wounded() const
+{
+	return					(!fis_zero(m_wound_light_health) && (story_id() == INVALID_STORY_ID) && limb_wounded(critical_wound_type_hand_left, critical_wound_type_hand_right));
 }
 
 EWoundStage CAI_Stalker::calc_wound_stage() const
@@ -102,10 +110,15 @@ void CAI_Stalker::update_wound_stage()
 {
 	EWoundStage const		stage = calc_wound_stage();
 	if (stage != m_wound_stage) {
-		static LPCSTR const PROBE_names[] = { "none", "light", "heavy", "down" }; Msg("PROBE_WOUNDED %s: %s -> %s after %.0f s, health %.2f, bleeding %.2f, leg %d, rank %d", *cName(), PROBE_names[m_wound_stage], PROBE_names[stage], float(Device.dwTimeGlobal - m_wound_stage_time)/1000.f, GetfHealth(), conditions().BleedingSpeed(), leg_wounded(), Rank()); // PROBE
+		static LPCSTR const PROBE_names[] = { "none", "light", "heavy", "down" }; Msg("PROBE_WOUNDED %s: %s -> %s after %.0f s, health %.2f, bleeding %.2f, leg %d, arm %d, rank %d", *cName(), PROBE_names[m_wound_stage], PROBE_names[stage], float(Device.dwTimeGlobal - m_wound_stage_time)/1000.f, GetfHealth(), conditions().BleedingSpeed(), leg_wounded(), arm_wounded(), Rank()); // PROBE
 		// the one who falls is reported by wounded()
 		if (m_wound_stage < stage && (stage == eWoundStageHeavy))
 			notify_comrades();
+
+		if (stage == eWoundStageDown)
+			StartBloodPool	();
+		else if (m_wound_stage == eWoundStageDown)
+			StopBloodPool	();
 
 		m_wound_stage		= stage;
 		m_wound_stage_time	= Device.dwTimeGlobal;

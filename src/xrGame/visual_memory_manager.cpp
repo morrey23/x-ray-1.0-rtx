@@ -802,24 +802,19 @@ void CVisualMemoryManager::update(float time_delta)
 	STOP_PROFILE
 
 
-	if (m_object && g_actor && m_object->is_relation_enemy(Actor())) {
-		xr_vector<CNotYetVisibleObject>::iterator	I = std::find_if(
-			m_not_yet_visible_objects.begin(),
-			m_not_yet_visible_objects.end(),
-			CNotYetVisibleObjectPredicate(Actor())
-			);
-		if (I != m_not_yet_visible_objects.end()) {
-			SetActorVisibility(
-				m_object->ID(),
-				clampr(
-				(*I).m_value / visibility_threshold(),
-				0.f,
-				1.f
-				)
+	if (m_object && g_actor) {
+		float						visibility = 0.f;
+		if (m_object->is_relation_enemy(Actor())) {
+			xr_vector<CNotYetVisibleObject>::iterator	I = std::find_if(
+				m_not_yet_visible_objects.begin(),
+				m_not_yet_visible_objects.end(),
+				CNotYetVisibleObjectPredicate(Actor())
 				);
+			if (I != m_not_yet_visible_objects.end())
+				visibility			= clampr((*I).m_value / visibility_threshold(), 0.f, 1.f);
 		}
-		else
-			SetActorVisibility(m_object->ID(), 0.f);
+		// one who is no enemy any more is told too
+		SetActorVisibility(m_object->ID(), visibility);
 	}
 
 	STOP_PROFILE
@@ -932,19 +927,13 @@ void CVisualMemoryManager::load(IReader &packet)
 		packet.r_float(object.m_self_params.m_orientation.roll);
 #endif
 #ifdef USE_LEVEL_TIME
-		VERIFY(Device.dwTimeGlobal >= object.m_level_time);
-		object.m_level_time = packet.r_u32();
-		object.m_level_time += Device.dwTimeGlobal;
+		object.m_level_time = load_level_time(packet);
 #endif // USE_LEVEL_TIME
 #ifdef USE_LAST_LEVEL_TIME
-		VERIFY(Device.dwTimeGlobal >= object.m_last_level_time);
-		object.m_last_level_time = packet.r_u32();
-		object.m_last_level_time += Device.dwTimeGlobal;
+		object.m_last_level_time = load_level_time(packet);
 #endif // USE_LAST_LEVEL_TIME
 #ifdef USE_FIRST_LEVEL_TIME
-		VERIFY(Device.dwTimeGlobal >= (*I).m_first_level_time);
-		object.m_first_level_time = packet.r_u32();
-		object.m_first_level_time += Device.dwTimeGlobal;
+		object.m_first_level_time = load_level_time(packet);
 #endif // USE_FIRST_LEVEL_TIME
 		object.m_visible.assign(packet.r_u64());
 

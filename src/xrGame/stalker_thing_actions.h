@@ -70,6 +70,7 @@ private:
 private:
 	EState				m_state;
 	u32					m_motion_start_time;
+	bool				m_can_jump_down;	// when he looked last
 
 public:
 						CStalkerCombatActionClimb	(CAI_Stalker *object, LPCSTR action_name = "");
@@ -88,6 +89,7 @@ private:
 			void		stop_motion					(const Fvector &position);
 			bool		turned						(const Fvector &direction) const;
 			bool		should_come_down			() const;
+			bool		can_jump_down				();
 };
 
 //////////////////////////////////////////////////////////////////////////

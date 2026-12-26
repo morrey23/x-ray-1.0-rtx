@@ -275,7 +275,11 @@ void CControlAnimationBase::FX_Play(EHitSide side, float amount)
 		case eSideRight:	p_str = &anim_it->fxs.right;	break;
 	}
 
-	if (p_str && p_str->size()) smart_cast<IKinematicsAnimated*>(m_object->Visual())->PlayFX(*(*p_str), amount);
+	if (p_str && p_str->size()) {
+		IKinematicsAnimated	*skeleton_animated = smart_cast<IKinematicsAnimated*>(m_object->Visual());
+		MotionID			fx = skeleton_animated->ID_FX_Safe(*(*p_str));
+		if (fx.valid())		skeleton_animated->PlayFX(fx, amount);
+	}
 
 	fx_time_last_play = m_object->m_dwCurrentTime;
 }
@@ -498,7 +502,7 @@ void CControlAnimationBase::check_hit(MotionID motion, float time_perc)
 	// определить дистанцию до врага
 	Fvector d;
 	d.sub(enemy->Position(),m_object->Position());
-	if ((d.magnitude() > params.dist) || (d.y > m_object->hit_height())) should_hit = false;
+	if ((d.magnitude() > params.dist) || (d.y > m_object->reach_height(CBaseMonster::eReachBite))) should_hit = false;
 	
 	// проверка на  Field-Of-Hit
 	float my_h,my_p;

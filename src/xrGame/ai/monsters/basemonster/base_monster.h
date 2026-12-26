@@ -138,7 +138,14 @@ public:
 
 	virtual void			HitEntity						(const CEntity *pEntity, float fDamage, float impulse, Fvector &dir);
 	virtual	void			HitEntityInJump					(const CEntity *pEntity) {}
-			float			hit_height						() const;	// over the floor that it stands on, higher than that it does not bite, flt_max if it jumps
+
+	enum EReach {
+		eReachBite,				// from the ground
+		eReachLeap,				// or by a leap, if it leaps
+	};
+			float			reach_height					(EReach reach) const;	// over its own place, of the feet of the one whom it gets
+
+	virtual bool			can_use_agressive_jump			(const CObject *enemy) {return false;}	// from nearby and more often
 
 	virtual	void			on_before_sell					(CInventoryItem *item);
 			float			GetSatiety						()							{return 0.5f;}
@@ -201,6 +208,7 @@ public:
 	virtual bool			ability_rotation_jump			() {return false;}
 	virtual bool			ability_jump_over_physics		() {return false;}
 	virtual bool			ability_pitch_correction		() {return true;}
+	virtual bool			ability_hide_in_cover			() {return true;}	// from an enemy whom he does not get
 	// ---------------------------------------------------------------------------------
 	
 	virtual void			event_on_step					() {}
@@ -263,6 +271,13 @@ public:
 	bool					check_eated_corpse_draggable	();
 
 	void					SetEnemy						(const CEntityAlive *sent);
+
+private:
+	u32						m_time_enemy_accessible;		// the last time
+			bool			can_reach						(const CEntityAlive &enemy);
+
+public:
+			bool			enemy_accessible				();
 
 	bool					hear_dangerous_sound;
 	bool					hear_interesting_sound;
@@ -338,6 +353,7 @@ public:
 	void				on_kill_enemy				(const CEntity *obj);
 	void				Hit_Psy						(CObject *object, float value);
 	void				Hit_Wound					(CObject *object, float value, const Fvector &dir, float impulse);
+	void				Hit_Weapon					(CObject *object, const Fvector &speed);	// it flies out of his hands
 	CParticlesObject	*PlayParticles				(const shared_str& name, const Fvector &position, const Fvector &dir, BOOL auto_remove = TRUE, BOOL xformed = TRUE);
 	void				load_effector				(LPCSTR section, LPCSTR line, SAttackEffector &effector);
 
@@ -414,7 +430,7 @@ protected:
 
 	float							m_fSkinArmor;
 	float							m_fHitFracMonster;
-	float							m_hit_height;
+	float							m_bite_height;
 	//////////////////////////////////////////////////////////////////////////
 	// Critical Wounded
 	//////////////////////////////////////////////////////////////////////////

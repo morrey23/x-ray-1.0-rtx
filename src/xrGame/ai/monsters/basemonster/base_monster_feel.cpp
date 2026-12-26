@@ -25,6 +25,9 @@
 #include "../../../UI/UIStatic.h"
 #include "../../../ai_object_location.h"
 #include "../../../profiler.h"
+#include "../../../inventory.h"
+#include "../../../weapon.h"
+#include "../../stalker/ai_stalker.h"
 #include "../../../ActorEffector.h"
 #include "../../../../xrEngine/CameraBase.h"
 
@@ -72,9 +75,11 @@ void CBaseMonster::feel_sound_new(CObject* who, int eType, CSound_UserDataPtr us
  	}
 }
 
-float CBaseMonster::hit_height() const
+float CBaseMonster::reach_height(EReach reach) const
 {
-	return m_com_manager.can_jump() ? flt_max : m_hit_height;
+	static const float	chest_height = .9f;		// it leaps at the middle of a man
+
+	return (reach == eReachLeap ? _max(m_bite_height, m_com_manager.jump_height() - chest_height) : m_bite_height);
 }
 
 #define MAX_LOCK_TIME 2.f
@@ -254,6 +259,22 @@ void CBaseMonster::Hit_Wound(CObject *object, float value, const Fvector &dir, f
 	HS.hit_type			= (ALife::eHitTypeWound);											//	P.w_u16		(u16(ALife::eHitTypeWound));
 	HS.Write_Packet(P);
 	u_EventSend	(P);
+}
+
+void CBaseMonster::Hit_Weapon(CObject *object, const Fvector &speed)
+{
+	CInventoryOwner		*owner	= smart_cast<CInventoryOwner*>(object);
+	CWeapon				*weapon	= owner ? smart_cast<CWeapon*>(owner->inventory().ActiveItem()) : 0;
+	if (!weapon)		return;
+
+	weapon->SetActivationSpeedOverride	(speed);
+
+	if (object == Actor())
+		Actor()->g_PerformDrop			();
+	else if (CAI_Stalker *stalker = smart_cast<CAI_Stalker*>(object))
+		stalker->DropItemSendMessage	(weapon);
+
+	Msg("PROBE_BEAST %s knocks %s out of the hands of %s", *cName(), *weapon->cName(), *object->cName()); // PROBE
 }
 
 bool CBaseMonster::critical_wound_external_conditions_suitable	()

@@ -107,6 +107,7 @@ public:
 	//-------------------------------------------------------------------
 
 	virtual	bool	is_relation_enemy	(const CEntityAlive *tpEntityAlive) const;
+	virtual void	HitEntity			(const CEntity *pEntity, float fDamage, float impulse, Fvector &dir);
 	xr_vector<shared_str>				m_friend_community_overrides;
 	void								load_friend_community_overrides	(LPCSTR section);
 	bool								is_community_friend_overrides	(const CEntityAlive *tpEntityAlive) const;
@@ -133,9 +134,12 @@ public:
 			void	tube_fire					();
 			bool	can_tube_fire				();
 			u32		m_time_last_tube;
+			u32		m_tube_condition_see_duration;
+			u32		m_tube_condition_min_delay;
 			
 			float	m_psy_hit_damage;
 			float	m_tube_damage;
+			float	m_stamina_hit;			// of the slap
 
 			void	set_psy_fire_delay_zero		();
 			void	set_psy_fire_delay_default	();

@@ -398,14 +398,13 @@ void		CObjectList::Destroy			( CObject*	O		)
 	if (0==O)								return;
 	net_Unregister							(O);
 
-	VERIFY						( m_crows[1].empty() );
-	m_crows[1].clear_not_free	();
-
-	Objects& crows				= m_crows[0];
-	Objects::iterator _i0		= std::find(crows.begin(),crows.end(),O);
-	if	(_i0!=crows.end()) {
-		crows.erase				(_i0);
-		VERIFY					( std::find(crows.begin(), crows.end(),O) == crows.end() );
+	// the others that wait there, while the game is paused, would never be updated again
+	for (Objects& crows : m_crows) {
+		Objects::iterator _i0	= std::find(crows.begin(),crows.end(),O);
+		if	(_i0!=crows.end()) {
+			crows.erase			(_i0);
+			VERIFY				( std::find(crows.begin(), crows.end(),O) == crows.end() );
+		}
 	}
 
 	// active/inactive

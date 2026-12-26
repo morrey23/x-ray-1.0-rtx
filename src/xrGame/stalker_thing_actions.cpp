@@ -247,15 +247,16 @@ static const float	s_min_climb_speed			= 1.f;		// of the motions, for a novice
 static const float	s_max_climb_speed			= 1.4f;		// for the most experienced
 static const float	s_climb_max_offset			= .2f;		// from the place that he climbs from, he has come to it then
 static const float	s_climb_max_turn			= PI_DIV_8;
-static const float	s_ledge_distance			= 1.f;		// he looks for the thing right before him
+static const u32	s_climb_look_interval		= 200;
 static const u32	s_max_climb_time			= 3000;		// longer than each of the motions, if the end has been lost he does not hang there for ever
 static const float	s_gone_distance				= 30.f;		// so far the beasts have gone
-static const u32	s_gone_time					= 7000;		// nor has he seen them for so long
+static const u32	s_gone_time					= 15000;	// nor has he seen them for so long, they may only hide
 
 CStalkerCombatActionClimb::CStalkerCombatActionClimb	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited							(object,action_name),
 	m_state								(eStateRunUp),
-	m_motion_start_time					(0)
+	m_motion_start_time					(0),
+	m_can_jump_down						(false)
 {
 }
 
@@ -344,13 +345,12 @@ void CStalkerCombatActionClimb::run_up			()
 		return;
 
 	// somebody may be there already
-	if (!smart_cover::find_ledge(ledge.m_start,direction,s_ledge_distance,object().safe_height(),&object(),m_hurdle)) {
-		object().on_climb_completed		();
-		return;
-	}
-
+	m_hurdle							= ledge;
 	m_hurdle.m_start					= object().Position();
-	start_motion						(eStateClimb);
+	if (smart_cover::fits(m_hurdle,&object()))
+		start_motion					(eStateClimb);
+	else
+		object().on_climb_completed		();
 }
 
 // they run round him, he fires at them
@@ -360,7 +360,7 @@ void CStalkerCombatActionClimb::stay			()
 	object().movement().set_body_state		(eBodyStateStand);
 
 	// not on the back of a beast
-	if (should_come_down() && smart_cover::find_jump_down(object().Position(),object().ledge().m_start,&object(),m_hurdle)) {
+	if (should_come_down() && can_jump_down()) {
 		object().sight().setup			(CSightAction(SightManager::eSightTypeDirection,direction(),true));
 		if (object().best_weapon())
 			aim_ready					();
@@ -393,8 +393,7 @@ bool CStalkerCombatActionClimb::should_come_down	() const
 	if (!enemy || !enemy->g_Alive() || object().grenade())
 		return							(true);
 
-	// a man fires at him, or a beast has come that jumps
-	if (object().safe_height() > object().ledge().m_lift)
+	if (!object().safe_on_ledge())
 		return							(true);
 
 	return								(
@@ -404,6 +403,16 @@ bool CStalkerCombatActionClimb::should_come_down	() const
 			(Device.dwTimeGlobal > object().memory().visual().visible_object_time_last_seen(enemy) + s_gone_time)
 		)
 	);
+}
+
+bool CStalkerCombatActionClimb::can_jump_down	()
+{
+	if (Device.dwTimeGlobal < m_next_look_time)
+		return							(m_can_jump_down);
+
+	m_next_look_time					= Device.dwTimeGlobal + s_climb_look_interval;
+	m_can_jump_down						= smart_cover::find_jump_down(object().Position(),object().ledge().m_start,&object(),m_hurdle) && smart_cover::fits(m_hurdle,&object());
+	return								(m_can_jump_down);
 }
 
 bool CStalkerCombatActionClimb::turned			(const Fvector &direction) const
@@ -435,8 +444,9 @@ void CStalkerCombatActionClimb::stop_motion		(const Fvector &position)
 // the motion is over, he is still in it
 void CStalkerCombatActionClimb::complete		()
 {
+	// before he has left the floor something may have stopped him
 	if (m_state == eStateClimb)
-		m_state							= eStateStay;
+		m_state							= m_hurdle.m_finish.similar(m_hurdle.m_start) ? eStateDown : eStateStay;
 	else if (m_state == eStateJumpDown)
 		m_state							= eStateDown;
 }

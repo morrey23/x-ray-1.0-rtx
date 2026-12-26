@@ -739,6 +739,8 @@
     <ClInclude Include="ai\Monsters\States\monster_state_attack_melee.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_melee_inline.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_run.h" />
+    <ClInclude Include="ai\Monsters\States\monster_state_attack_hide_in_cover.h" />
+    <ClInclude Include="ai\Monsters\States\monster_state_attack_hide_in_cover_inline.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_run_attack.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_run_attack_inline.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_run_inline.h" />
@@ -1666,6 +1668,7 @@
     <ClInclude Include="stalker_anomaly_planner.h" />
     <ClInclude Include="stalker_base_action.h" />
     <ClInclude Include="smart_cover.h" />
+    <ClInclude Include="motion_room.h" />
     <ClInclude Include="stalker_combat_actions.h" />
     <ClInclude Include="stalker_thing_actions.h" />
     <ClInclude Include="stalker_combat_actions_inline.h" />
@@ -5499,6 +5502,7 @@
     <ClCompile Include="stalker_anomaly_planner.cpp" />
     <ClCompile Include="stalker_base_action.cpp" />
     <ClCompile Include="smart_cover.cpp" />
+    <ClCompile Include="motion_room.cpp" />
     <ClCompile Include="stalker_combat_actions.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>

@@ -74,10 +74,10 @@ bool CPHSkeleton::Spawn(CSE_Abstract *D)
 	VERIFY					(visual);
 	m_startup_anim			= visual->startup_animation;
 
-	if(po->_flags.test(CSE_PHSkeleton::flSpawnCopy))
+	// the thing it was a part of may have gone from the level
+	CPHSkeleton* source=po->_flags.test(CSE_PHSkeleton::flSpawnCopy) ? smart_cast<CPHSkeleton*>(Level().Objects.net_Find(po->source_id)) : 0;
+	if(source)
 	{
-		CPHSkeleton* source=smart_cast<CPHSkeleton*>(Level().Objects.net_Find(po->source_id));
-		R_ASSERT2(source,"no source");
 		source->UnsplitSingle(this);
 		m_flags.set				(CSE_PHSkeleton::flSpawnCopy,FALSE);
 		po->_flags.set				(CSE_PHSkeleton::flSpawnCopy,FALSE);

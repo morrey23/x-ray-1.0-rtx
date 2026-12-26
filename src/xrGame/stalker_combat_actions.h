@@ -142,6 +142,7 @@ protected:
 private:
 	u32					m_last_change_time;
 	CRandom32			m_crouch_look_out_random;
+	const CCoverPoint	*m_place;					// from which he looks
 
 public:
 						CStalkerActionLookOut		(CAI_Stalker *object, LPCSTR action_name = "");
@@ -435,6 +436,7 @@ protected:
 
 protected:
 	smart_cover::hurdle	m_hurdle;
+	u32					m_next_look_time;	// before himself, while he goes along the floor
 
 public:
 						CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name = "");
@@ -678,6 +680,7 @@ public:
 	virtual void		initialize						();
 	virtual void		execute							();
 	virtual void		finalize						();
+			bool		stays							() const;	// whatever else he could do now
 			bool		looked_out						() const;
 			bool		fires_blindly					() const;
 			bool		can_throw_grenade				() const;	// and does not leave the pose

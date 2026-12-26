@@ -152,6 +152,7 @@ private:
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 	float							m_fRankLastStand;	// the probability that he fights on when he falls
 	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
+	float							m_fRankBurst;		// how long he fires at one who is near, a part of the burst of his weapon
 	float							m_fRankConfusion;	// so many seconds he is lost when a grenade falls near
 	float							m_fRankGrenade;		// how well he knows what to do then, from 0 to 1
 	float							m_fRankGrenadeMistakes[StalkerSpace::eGrenadeMistakeNone];	// the probability of every mistake then
@@ -512,8 +513,8 @@ public:
 	MotionID					kick_animation(u32 slot) const;
 	void						on_kick_completed(bool kicked);
 
-	float						safe_height() const;	// over the floor, no beast of those whom he fights bites him there
 	bool						find_ledge();
+	bool						safe_on_ledge() const;		// of all whom he fights only the one that leaps gets him there
 	IC		const smart_cover::hurdle	&ledge() const;
 	void						on_climb_completed();
 
@@ -525,6 +526,8 @@ public:
 	CWeapon						*melee_weapon() const;
 	u32							melee_slot() const;
 	MotionID					melee_animation(StalkerSpace::EMeleeAnimation animation, u32 slot) const;
+	// the first of them that has room, or the one that goes on for the longest time; he turns for it by so much at the most
+	MotionID					find_motion(const xr_vector<MotionID> &motions, float max_turn, const CObject *ignore_object = 0);
 	IC		float						melee_hit_power() const;
 	IC		float						melee_shove_impulse() const;
 	IC		float						melee_stun_power() const;
@@ -1054,7 +1057,9 @@ private:
 
 private:
 	void						load_wound_stages(LPCSTR section);
+	bool						limb_wounded(u32 left, u32 right) const;
 	bool						leg_wounded() const;
+	bool						arm_wounded() const;
 	StalkerSpace::EWoundStage	calc_wound_stage() const;
 	void						update_wound_stage();
 	void						update_wound_recovery(float time_delta);
@@ -1218,6 +1223,7 @@ public:
 	IC		float						rank_fright() const;
 	IC		float						rank_strength() const;
 	static	float						rank_strength(u32 rank);	// of an ordinary man of this rank
+	static	float						rank_value(float novice, float experienced, float k);	// k : 0 of a novice, 1 of a master
 	IC		float						rank_suppression() const;
 	IC		float						rank_recovery() const;
 	IC		float						rank_last_stand() const;
@@ -1225,6 +1231,7 @@ public:
 	IC		float						rank_grenade() const;
 	IC		float						rank_roll() const;
 	IC		float						rank_healing() const;
+	IC		float						rank_burst() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

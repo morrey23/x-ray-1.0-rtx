@@ -4,6 +4,7 @@
 #include "../controlled_entity.h"
 #include "../../../actor.h"
 #include "../../../ActorEffector.h"
+#include "../../../ActorCondition.h"
 #include "../ai_monster_effector.h"
 #include "../../../hudmanager.h"
 #include "../../../ui.h"
@@ -235,6 +236,11 @@ void CController::Load(LPCSTR section)
 	m_psy_hit_damage	= pSettings->r_float(section,"psy_hit_damage");
 	m_tube_damage		= pSettings->r_float(section,"tube_damage");
 	m_tube_at_once		= !!pSettings->r_bool(section,"tube_at_once");
+
+	m_tube_condition_see_duration	= READ_IF_EXISTS(pSettings, r_u32, section, "tube_condition_see_duration", 1000);
+	m_tube_condition_min_delay		= READ_IF_EXISTS(pSettings, r_u32, section, "tube_condition_min_delay", 10000);
+
+	m_stamina_hit		= READ_IF_EXISTS(pSettings, r_float, section, "stamina_hit", 0.f);
 
 	m_aura->load		(section);
 }
@@ -571,18 +577,13 @@ void CController::set_psy_fire_delay_default()
 // TUBE
 //////////////////////////////////////////////////////////////////////////
 
-#define SEE_ENEMY_DURATION	1000
-#define MIN_DELAY			10000
-#define TUBE_PROBABILITY	20
-
 void CController::tube_fire()
 {
 	m_time_last_tube	= time();
 
-	// missed
-	if (!m_tube_at_once && (Random.randI(100) > TUBE_PROBABILITY)) return;
-
 	control().activate	(ControlCom::eComCustom1);
+
+	Msg("PROBE_BEAST %s aims his mind at the actor, %.1f m, sees him for %d ms", *cName(), Actor()->Position().distance_to(Position()), EnemyMan.see_enemy_duration()); // PROBE
 }
 
 
@@ -598,12 +599,24 @@ bool CController::can_tube_fire()
 		return false;
 	}
 
-	if (m_time_last_tube + MIN_DELAY > time()) return false;
-	if (EnemyMan.see_enemy_duration() < SEE_ENEMY_DURATION) return false;
+	if (m_time_last_tube + m_tube_condition_min_delay > time()) return false;
+	if (EnemyMan.see_enemy_duration() < m_tube_condition_see_duration) return false;
 	if (!m_psy_hit->check_start_conditions()) return false;
-	if (EnemyMan.get_enemy()->Position().distance_to(Position()) < 10.f) return false;
 
 	return true;
+}
+
+void CController::HitEntity(const CEntity *pEntity, float fDamage, float impulse, Fvector &dir)
+{
+	inherited::HitEntity	(pEntity, fDamage, impulse, dir);
+
+	if (!g_Alive() || (pEntity != Actor()) || GodMode())	return;
+
+	Actor()->conditions().PowerHit(m_stamina_hit, false);
+
+	// one who is out of breath does not hold his weapon
+	if (Actor()->conditions().GetPower() < m_stamina_hit)
+		Hit_Weapon			(Actor(), Fvector().mul(Direction(), 4.f).add(Fvector().set(0.f, 2.f, 0.f)));
 }
 
 //////////////////////////////////////////////////////////////////////////

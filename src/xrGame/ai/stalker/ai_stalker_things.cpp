@@ -15,7 +15,7 @@
 #include "../../weapon.h"
 #include "../../inventory.h"
 #include "../../memory_manager.h"
-#include "../../memory_space.h"
+#include "../../memory_space_impl.h"
 #include "../../enemy_manager.h"
 #include "../../agent_manager.h"
 #include "../../agent_plan_manager.h"
@@ -327,23 +327,34 @@ MotionID CAI_Stalker::kick_animation		(u32 slot) const
 	return								(smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(name));
 }
 
-float CAI_Stalker::safe_height				() const
+// how high those whom he fights get him, a man fires at him wherever he is
+static float get_reach_height				(const CAI_Stalker &stalker, CBaseMonster::EReach reach)
 {
 	static const float					max_distance = 60.f;		// those who are farther do not count
 
 	float								result = 0.f;
-	for (const CEntityAlive *enemy : memory().enemy().objects()) {
-		if (!enemy->g_Alive() || (Position().distance_to_sqr(memory().memory_position(enemy)) > _sqr(max_distance)))
+	for (const CEntityAlive *enemy : stalker.memory().enemy().objects()) {
+		if (!enemy->g_Alive() || (stalker.Position().distance_to_sqr(stalker.memory().memory_position(enemy)) > _sqr(max_distance)))
 			continue;
 
-		// a man fires at him wherever he is
 		const CBaseMonster				*monster = smart_cast<const CBaseMonster*>(enemy);
-		result							= _max(result,monster ? monster->hit_height() : flt_max);
+		result							= _max(result,monster ? monster->reach_height(reach) : flt_max);
 	}
 	return								(result);
 }
 
-// He is alone or weak against the beasts : is there a steady thing near him that they can not climb, is he there before them. The answer holds till he looks round again
+static float get_height						(const smart_cover::hurdle &ledge)
+{
+	return								(ledge.m_finish.y - ledge.m_start.y);
+}
+
+bool CAI_Stalker::safe_on_ledge				() const
+{
+	return								(get_reach_height(*this,CBaseMonster::eReachBite) <= get_height(m_ledge));
+}
+
+// He is alone or weak against the beasts : is there a steady thing near him where they do not get him, is he there before them. Where only a leap gets him he is better off
+// against a pack, one of it comes to him at a time. The answer holds till he looks round again
 bool CAI_Stalker::find_ledge				()
 {
 	static const float					search_interval = 500.f;	// of a man of the middle rank
@@ -352,6 +363,8 @@ bool CAI_Stalker::find_ledge				()
 	static const u32					direction_count = 16;
 	static const float					speed = 4.5f, monster_speed = 7.f;
 	static const float					climb_time = .8f;			// they do not reach him any more
+	static const u32					min_pack_size = 2;
+	static const u32					max_attempt_count = 3;
 
 	if (Device.dwTimeGlobal < m_next_ledge_time)
 		return							(m_ledge_found);
@@ -365,9 +378,10 @@ bool CAI_Stalker::find_ledge				()
 	if (!enemy || enemy->human_being() || fis_zero(rank_panic()) || limps() || smart_cover_action())
 		return							(false);
 
-	float const							height = safe_height();
+	float const							bite_height = get_reach_height(*this,CBaseMonster::eReachBite);
+	float const							leap_height = get_reach_height(*this,CBaseMonster::eReachLeap);
 	smart_cover::hurdle					ledge;
-	if (found && smart_cover::find_ledge(m_ledge.m_start,get_flat_direction(m_ledge.m_start,m_ledge.m_finish),near_distance,height,this,ledge)) {
+	if (found && smart_cover::find_ledge(m_ledge.m_start,get_flat_direction(m_ledge.m_start,m_ledge.m_finish),near_distance,bite_height,this,ledge)) {
 		m_ledge							= ledge;
 		m_ledge_found					= true;
 		return							(true);
@@ -377,17 +391,15 @@ bool CAI_Stalker::find_ledge				()
 		return							(false);
 
 	CLevelGraph const					&graph = ai().level_graph();
-	float								best_way = max_distance;
+	bool const							pack = memory().enemy().objects().size() >= min_pack_size;
+	xr_vector<smart_cover::hurdle>		ledges;
 	for (u32 i = 0; i < direction_count; ++i) {
 		Fvector							direction;
 		direction.setHP					(PI_MUL_2*float(i)/float(direction_count),0.f);
-		if (!smart_cover::find_ledge(Position(),direction,max_distance,height,this,ledge))
+		if (!smart_cover::find_ledge(Position(),direction,max_distance,pack ? bite_height : leap_height,this,ledge))
 			continue;
 
 		float const						way = Position().distance_to_xz(ledge.m_start);
-		if (way >= best_way)
-			continue;
-
 		u32 const						vertex_id = graph.check_position_in_direction(ai_location().level_vertex_id(),Position(),ledge.m_start);
 		if (!graph.valid_vertex_id(vertex_id) || !movement().restrictions().accessible(vertex_id))
 			continue;
@@ -398,12 +410,22 @@ bool CAI_Stalker::find_ledge				()
 		if (late)
 			continue;
 
-		best_way						= way;
-		m_ledge							= ledge;
-		m_ledge_found					= true;
+		ledges.push_back				(ledge);
+	}
+
+	// where nobody gets him comes first, then the nearest one; the room for it is asked for only now
+	std::sort							(ledges.begin(),ledges.end(),[&](const smart_cover::hurdle &first, const smart_cover::hurdle &second) {
+		bool const						first_safe = get_height(first) >= leap_height, second_safe = get_height(second) >= leap_height;
+		if (first_safe != second_safe)
+			return						(first_safe);
+		return							(Position().distance_to_xz(first.m_start) < Position().distance_to_xz(second.m_start));
+	});
+	for (u32 i = 0, n = _min(u32(ledges.size()),max_attempt_count); (i < n) && !m_ledge_found; ++i) {
+		m_ledge							= ledges[i];
+		m_ledge_found					= smart_cover::fits(m_ledge,this);
 	}
 	if (m_ledge_found)
-		Msg								("PROBE_THING %d rank %d goes to climb %.2f m high at %.1f %.1f %.1f, %.1f m from him, %s %.1f m, danger %.2f, safe height %.2f",ID(),Rank(),m_ledge.m_lift,VPUSH(m_ledge.m_finish),best_way,*enemy->cNameSect(),enemy->Position().distance_to(Position()),enemy_danger(),height); // PROBE
+		Msg								("PROBE_THING %d rank %d goes to climb %.2f m high at %.1f %.1f %.1f, %.1f m from him, %s %.1f m, danger %.2f, %d enemies bite to %.2f, leap to %.2f, %d ledges",ID(),Rank(),get_height(m_ledge),VPUSH(m_ledge.m_finish),Position().distance_to_xz(m_ledge.m_start),*enemy->cNameSect(),enemy->Position().distance_to(Position()),enemy_danger(),memory().enemy().objects().size(),bite_height,leap_height,ledges.size()); // PROBE
 	return								(m_ledge_found);
 }
 

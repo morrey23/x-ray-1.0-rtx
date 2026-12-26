@@ -16,6 +16,7 @@
 #include "../../ai_object_location.h"
 #include "../../CharacterPhysicsSupport.h"
 #include "../../PHWorld.h"
+#include "../../motion_room.h"
 #ifdef DEBUG
 #include "../../level_debug.h"
 #endif
@@ -121,7 +122,7 @@ void CControlJump::start_jump(const Fvector &point)
 			// check nodes in direction
 			Fvector target_point;
 			target_point.mad(m_object->Position(), m_object->Direction(), dist);
-			prepared = is_way_straight(target_point);
+			prepared = (dist < m_object->Position().distance_to_xz(point)) && is_way_straight(target_point);
 
 			// node is checked, so try to build path
 			if (prepared) {
@@ -417,9 +418,15 @@ void CControlJump::hit_test()
 		m_object->HitEntityInJump(smart_cast<CEntity*>(m_data.target_object));
 }
 
+void CControlJump::remove_links(CObject *O)
+{
+	if (m_data.target_object == O) m_data.target_object = 0;
+}
+
 bool CControlJump::can_jump(CObject *target)
 {
-	if (m_time_next_allowed > Device.dwTimeGlobal) return false;
+	const bool	aggressive		= m_object->can_use_agressive_jump(target);
+	if (m_time_next_allowed > Device.dwTimeGlobal + (aggressive ? 2*m_delay_after_jump/3 : 0)) return false;
 
 	Fvector source_position		= m_object->Position	();
 	Fvector target_position;
@@ -427,7 +434,7 @@ bool CControlJump::can_jump(CObject *target)
 
 	// проверка на dist
 	float dist = source_position.distance_to(target_position);
-	if ((dist < m_min_distance) || (dist > m_max_distance)) return false;
+	if ((dist < (aggressive ? _min(1.f, m_min_distance) : m_min_distance)) || (dist > m_max_distance)) return false;
 
 	// получить вектор направления и его мир угол
 	float		dir_yaw = Fvector().sub(target_position, source_position).getH();
@@ -436,7 +443,7 @@ bool CControlJump::can_jump(CObject *target)
 	// проверка на angle
 	float yaw_current, yaw_target;
 	m_object->control().direction().get_heading(yaw_current, yaw_target);
-	if (angle_difference(yaw_current, dir_yaw) > m_max_angle) return false;
+	if (angle_difference(yaw_current, dir_yaw) > (aggressive ? _max(PI_DIV_6, m_max_angle) : m_max_angle)) return false;
 	
 	// check if target on the same floor etc
 	if (_abs(target_position.y-source_position.y) > m_max_height) return false;
@@ -470,44 +477,48 @@ bool CControlJump::can_jump(CObject *target)
 		}
 	}
 
-	return (!m_check_way || can_jump(get_target(target)));
+	const Fvector	position = get_target(target);
+	return ((!m_check_way || is_way_straight(position)) && has_room(position, target));
 }
 
-// neither a ceiling nor a wall, and he comes down where the level lets him go
+// he comes down where the level lets him go
 bool CControlJump::can_jump(const Fvector &position)
 {
-	static const u32	steps = 8;
-	static const float	feet_height = .5f;		// over a threshold or a stone
+	return ((m_time_next_allowed <= Device.dwTimeGlobal) && is_way_straight(position) && has_room(position, 0));
+}
 
-	if (m_time_next_allowed > Device.dwTimeGlobal)	return false;
-	if (!is_way_straight(position))					return false;
+// neither a ceiling nor a wall is in his way
+bool CControlJump::has_room(const Fvector &position, const CObject *target)
+{
+	static const float	max_depth = .15f;		// he is big and soft
+	static const float	flight_part = .85f;		// of the way, then he touches the one he jumps at
 
-	const Fvector	start = m_object->Position(), way = Fvector().sub(position, start);
-	const float		time = m_object->character_physics_support()->movement()->JumpMinVelTime(position)/m_jump_factor;
-	const float		lift = .5f*ph_world->Gravity()*_sqr(time);
+	const MotionID		motion = m_data.state_glide.motion;
+	if (!motion.valid())
+		return true;
 
-	Fvector			center;
-	m_object->Center(center);
-	const float		heights[] = { feet_height, 2.f*(center.y - start.y) };
+	const Fvector		start = m_object->Position(), way = Fvector().sub(position, start);
+	const float			time = m_object->character_physics_support()->movement()->JumpMinVelTime(position)/(m_data.force_factor > 0 ? m_data.force_factor : m_jump_factor);
+	const float			lift = .5f*ph_world->Gravity()*_sqr(time);
+	const float			length = motion_room::get_shape(*m_object, motion).m_length;
 
-	Fvector			point = start;
-	for (u32 i = 1; i <= steps; ++i) {
-		const float		part = float(i)/float(steps);
-		Fvector			next = Fvector().mad(start, way, part);
-		next.y			+= lift*part*(1.f - part);
-
-		Fvector			direction = Fvector().sub(next, point);
-		const float		distance = direction.magnitude();
-		if (distance > EPS_L) {
-			direction.div(distance);
-			for (float height : heights)
-				if (Level().ObjectSpace.RayTest(Fvector().set(point.x, point.y + height, point.z), direction, distance, collide::rqtStatic, NULL, m_object))
-					return false;
-		}
-		point			= next;
-	}
-
-	return true;
+	motion_room::request	wish;
+	motion_room::place		place;
+	wish.m_object			= m_object;
+	wish.m_ignore_object	= target;
+	wish.m_position			= start;
+	wish.m_direction.set	(way.x, 0.f, way.z).normalize_safe();
+	wish.m_motions.push_back(motion);
+	wish.m_finish_time		= flight_part*length;
+	wish.m_max_depth		= max_depth;
+	wish.m_max_floor_difference	= 0.f;
+	wish.m_ways.push_back	([&](float motion_time) {
+		const float	part = motion_time/length;
+		Fvector		result = Fvector().mad(start, way, part);
+		result.y	+= lift*part*(1.f - part);
+		return result;
+	});
+	return motion_room::find_place(wish, place);
 }
 
 bool CControlJump::is_way_straight(const Fvector &position)

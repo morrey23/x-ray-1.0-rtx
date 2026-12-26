@@ -80,6 +80,8 @@ void CChimera::Load(LPCSTR section)
 	anim().AddAnim(eAnimUpperThreaten,		"stand_up_threaten_",	-1, &velocity_none,			PS_STAND_UPPER);
 	anim().AddAnim(eAnimUpperAttack,			"stand_up_attack_",		-1, &velocity_turn,	PS_STAND_UPPER);
 
+	anim().AddFXs(						"stand_fx_f", "stand_fx_b", "stand_fx_l", "stand_fx_r");
+
 	//////////////////////////////////////////////////////////////////////////
 	// define transitions
 	anim().AddTransition(PS_STAND,			PS_STAND_UPPER,		eAnimStandToUpperStand,		false);

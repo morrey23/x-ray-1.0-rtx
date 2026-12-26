@@ -388,11 +388,27 @@ static bool has_ammo								(const CAI_Stalker &stalker)
 	return								(weapon && (weapon->GetAmmoElapsed() || weapon->GetSuitableAmmoTotal()));
 }
 
+// Contrast is how far a novice and a master are from each other : both ends move away from the middle between them, 0 makes everybody equal.
+// Positive numbers move by equal parts, so they stay positive
+float CAI_Stalker::rank_value						(float novice, float experienced, float k)
+{
+	static const float					contrast = READ_IF_EXISTS(pSettings,r_float,"ranks_properties","contrast",1.f);
+
+	if (!fsimilar(contrast,1.f)) {
+		bool const						parts = (novice > 0.f) && (experienced > 0.f);
+		float const						middle = parts ? _sqrt(novice*experienced) : .5f*(novice + experienced);
+		auto							move = [&](float value) { return parts ? middle*powf(value/middle,contrast) : middle + (value - middle)*contrast; };
+		novice							= move(novice);
+		experienced						= move(experienced);
+	}
+	return								(novice + (experienced - novice)*k);
+}
+
 float CAI_Stalker::rank_strength					(u32 rank)
 {
 	static const float					novice = READ_IF_EXISTS(pSettings,r_float,"ranks_properties","strength_novice_k",1.f);
 	static const float					experienced = READ_IF_EXISTS(pSettings,r_float,"ranks_properties","strength_experienced_k",1.f);
-	return								(novice + (experienced - novice)*_min(float(rank)/900.f,1.f));
+	return								(rank_value(novice,experienced,_min(float(rank)/900.f,1.f)));
 }
 
 float CAI_Stalker::torso_armor						() const
@@ -1572,6 +1588,9 @@ bool CAI_Stalker::find_cover_hurdle					(const CStalkerCombatActionSmartCover &a
 	}
 
 	hurdle.m_animation_speed			= escapes ? max_speed : clampr(1.f/rank_delay(),min_speed,max_speed);
+	if (!smart_cover::fits(hurdle,this))
+		return							(false);
+
 	m_hurdle							= hurdle;
 	return								(true);
 }
@@ -1606,7 +1625,8 @@ bool CAI_Stalker::find_hurdle						()
 	};
 
 	float								best_gain = min_gain;
-	bool								result = false;
+	bool								found = false;
+	smart_cover::hurdle					best_hurdle;
 	auto								try_point = [&](const Fvector &point, float way) {
 		bool const						around = way - Position().distance_to(point) >= min_gain;
 		if (!around && (way != movable_way))
@@ -1634,9 +1654,9 @@ bool CAI_Stalker::find_hurdle						()
 		if (!straight(graph.vertex_id(hurdle.m_finish),hurdle.m_finish,point))
 			return;
 
-		m_hurdle						= hurdle;
+		best_hurdle						= hurdle;
 		best_gain						= gain;
-		result							= true;
+		found							= true;
 	};
 
 	auto const							&path = movement().path();
@@ -1658,7 +1678,14 @@ bool CAI_Stalker::find_hurdle						()
 		if (++i == n)
 			try_point					(position,way);
 	}
-	return								(result || find_roll());
+	if (!found)
+		return							(find_roll());
+
+	if (!smart_cover::fits(best_hurdle,this))
+		return							(false);
+
+	m_hurdle							= best_hurdle;
+	return								(true);
 }
 
 // the last metres to a cover, out of fire or away from a grenade
@@ -1673,10 +1700,16 @@ bool CAI_Stalker::find_roll							()
 	if (!grenade() && (!under_fire() || !enemies_see_me()))
 		return							(false);
 
-	return								(
-		(movement().detail().distance_to_target() <= max_way_factor*Position().distance_to(cover->position())) &&
-		smart_cover::find_roll(Position(),cover->position(),movement().speed(),this,m_hurdle)
-	);
+	smart_cover::hurdle					hurdle;
+	if	(
+			(movement().detail().distance_to_target() > max_way_factor*Position().distance_to(cover->position())) ||
+			!smart_cover::find_roll(Position(),cover->position(),movement().speed(),this,hurdle) ||
+			!smart_cover::fits(hurdle,this)
+		)
+		return							(false);
+
+	m_hurdle							= hurdle;
+	return								(true);
 }
 
 // everybody slows down before a jump to the speed of the animation, but not the one who runs for his life
