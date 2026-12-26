@@ -10,6 +10,7 @@
 #include "ai/stalker/ai_stalker.h"
 #include "IKLimbsController.h"
 #include "bone_turn.h"
+#include "weapon_room.h"
 #include "../Include/xrRender/Kinematics.h"
 
 using namespace StalkerSpace;
@@ -36,6 +37,9 @@ void CStalkerAnimationManager::init_arms			()
 		arm.m_weight				= 0.f;
 		arm.m_hang					= 1.f;
 		arm.m_follows				= false;
+		arm.m_shift.set				(0.f,0.f,0.f);
+		arm.m_offset.set			(0.f,0.f,0.f);
+		arm.m_animation.identity	();
 		arm.m_time					= 0;
 		arm.m_hand.identity			();
 
@@ -64,7 +68,7 @@ float CStalkerAnimationManager::reach				(EHand hand, Fmatrix const& place, floa
 	if (arm.m_bones[2] == BI_NONE)
 		return						(0.f);
 
-	if ((arm.m_time != Device.dwTimeGlobal) || (weight > arm.m_weight)) {
+	if ((arm.m_time != Device.dwTimeGlobal) || arm.m_follows || (weight > arm.m_weight)) {
 		arm.m_place					= place;
 		arm.m_weight				= weight;
 		arm.m_hang					= hang;
@@ -88,12 +92,29 @@ float CStalkerAnimationManager::arm::weight			() const
 // before the body is shifted after its feet
 Fmatrix CStalkerAnimationManager::arm::place		() const
 {
+	if (m_follows) {
+		Fmatrix						result = m_animation;
+		result.c.add				(m_shift);
+		return						(result);
+	}
+
 	CIKLimbsController				*legs = m_manager->object().character_ik_controller();
 	Fmatrix							world, result;
 	world.invert					(m_manager->object().XFORM());
 	result.mul_43					(world,m_place);
 	result.c.y						-= legs ? legs->shift() : 0.f;
 	return							(result);
+}
+
+// Where the hand would be if nobody pulled it, in these very bones : the forearm and the hand are not laid out yet
+void CStalkerAnimationManager::arm::find_animation	(Fmatrix const& upper_arm)
+{
+	IKinematics						&kinematics = *smart_cast<IKinematics*>(m_manager->m_visual);
+	Fmatrix							upper, hand, to_upper;
+	kinematics.Bone_GetAnimPos		(upper,m_bones[0],u8(-1),true);
+	kinematics.Bone_GetAnimPos		(hand,m_bones[2],u8(-1),true);
+	to_upper.invert					(upper);
+	m_animation.mul_43				(upper_arm,Fmatrix().mul_43(to_upper,hand));
 }
 
 // The aimers lay out bones of their own, see CKinematics::Bone_GetAnimPos, and ask where the animation would look : a hand that is held where it was would
@@ -105,16 +126,23 @@ bool CStalkerAnimationManager::arm::has				(CBoneInstance const* bone, u32 index
 
 void CStalkerAnimationManager::callback_upper_arm	(CBoneInstance* bone)
 {
-	arm const						&arm = *static_cast<CStalkerAnimationManager::arm const*>(bone->callback_param());
+	arm								&arm = *static_cast<CStalkerAnimationManager::arm*>(bone->callback_param());
 	Fmatrix							&transform = bone->mTransform;
 
 	// both arms go up about the shoulders and carry the weapon
 	Fvector	const					shoulder = transform.c;
 	transform.mulA_43				(arm.m_manager->m_barrel_rotation);
 	transform.c						= shoulder;
-	float const						weight = arm.weight();
-	if (!arm.has(bone,0) || fis_zero(weight))
+	if (!arm.has(bone,0))
 		return;
+
+	arm.m_offset.set				(0.f,0.f,0.f);
+	float const						weight = arm.weight();
+	if (fis_zero(weight))
+		return;
+
+	if (arm.m_follows)
+		arm.find_animation			(transform);
 
 	float const						upper = arm.m_offsets[0].magnitude(), lower = arm.m_offsets[1].magnitude();
 	Fvector							way = Fvector().sub(arm.place().c,shoulder);
@@ -172,12 +200,19 @@ void CStalkerAnimationManager::callback_hand		(CBoneInstance* bone)
 {
 	arm								&arm = *static_cast<CStalkerAnimationManager::arm*>(bone->callback_param());
 	Fmatrix							&transform = bone->mTransform;
-	if (arm.has(bone,2)) {
-		Fmatrix						parent;
-		parent.invert				(smart_cast<IKinematics*>(arm.m_manager->m_visual)->LL_GetTransform(arm.m_bones[1]));
-		arm.m_hand.mul_43			(parent,transform);
-		arm.m_offsets[1]			= arm.m_hand.c;
-	}
-	if (arm.has(bone,2))
-		turn						(transform,arm.place(),arm.weight());
+	if (!arm.has(bone,2))
+		return;
+
+	Fmatrix							parent;
+	parent.invert					(smart_cast<IKinematics*>(arm.m_manager->m_visual)->LL_GetTransform(arm.m_bones[1]));
+	arm.m_hand.mul_43				(parent,transform);
+	arm.m_offsets[1]				= arm.m_hand.c;
+	float const						weight = arm.weight();
+	if (fis_zero(weight))
+		return;
+
+	turn							(transform,arm.place(),weight);
+	if (arm.m_follows)
+		arm.m_offset.sub			(transform.c,arm.m_animation.c);
+	if (arm.m_offset.magnitude() > weapon_room::s_max_shift + .01f) Msg("PROBE_HAND %s : a hand is %.2f m from where the animation has it, side %.0f",*arm.m_manager->object().cName(),arm.m_offset.magnitude(),arm.m_side); // PROBE
 }
