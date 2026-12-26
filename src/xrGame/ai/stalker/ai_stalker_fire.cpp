@@ -1244,7 +1244,7 @@ void CAI_Stalker::update_discovery()
 }
 
 // 0 if he does not fight from a pose now
-const CStalkerCombatActionSmartCover *CAI_Stalker::smart_cover_action() const
+const CStalkerActionBase *CAI_Stalker::combat_action(u32 action_id) const
 {
 	if (!brain().initialized())
 		return				(0);
@@ -1256,10 +1256,15 @@ const CStalkerCombatActionSmartCover *CAI_Stalker::smart_cover_action() const
 	planner_type			*planner = smart_cast<planner_type*>(&brain().current_action());
 	VERIFY(planner);
 
-	if (!planner->initialized() || (planner->current_action_id() != StalkerDecisionSpace::eWorldOperatorInSmartCover))
+	if (!planner->initialized() || (planner->current_action_id() != action_id))
 		return				(0);
 
-	return					(smart_cast<const CStalkerCombatActionSmartCover*>(&planner->current_action()));
+	return					(smart_cast<const CStalkerActionBase*>(&planner->current_action()));
+}
+
+const CStalkerCombatActionSmartCover *CAI_Stalker::smart_cover_action() const
+{
+	return					(smart_cast<const CStalkerCombatActionSmartCover*>(combat_action(StalkerDecisionSpace::eWorldOperatorInSmartCover)));
 }
 
 // of a smart cover, at this very moment
