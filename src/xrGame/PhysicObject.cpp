@@ -26,6 +26,7 @@ CPhysicObject::CPhysicObject(void)
 
 CPhysicObject::~CPhysicObject(void)
 {
+	set_collision_hit_callback	(NULL);
 }
 
 BOOL CPhysicObject::net_Spawn(CSE_Abstract* DC)
@@ -35,7 +36,7 @@ BOOL CPhysicObject::net_Spawn(CSE_Abstract* DC)
 	R_ASSERT				(po);
 	m_type					= EPOType(po->type);
 	m_mass					= po->mass;
-	m_collision_hit_callback= NULL;
+	set_collision_hit_callback	(NULL);
 	inherited::net_Spawn	(DC);
 	xr_delete(collidable.model);
 	switch(m_type) {
@@ -288,18 +289,12 @@ SCollisionHitCallback*	CPhysicObject::	get_collision_hit_callback ()
 }
 bool					CPhysicObject::	set_collision_hit_callback	(SCollisionHitCallback *cc)	
 {
-	if(!cc)
-	{
-		m_collision_hit_callback=NULL;
-		return true;
-	}
-	if(PPhysicsShell())
-	{
-		VERIFY2(cc->m_collision_hit_callback!=0,"No callback function");
-		m_collision_hit_callback=cc;
-		return true;
-	}
-	else return false;
+	if(cc && !PPhysicsShell())
+		return false;
+
+	xr_delete(m_collision_hit_callback);
+	m_collision_hit_callback=cc;
+	return true;
 }
 
 //////////////////////////////////////////////////////////////////////////

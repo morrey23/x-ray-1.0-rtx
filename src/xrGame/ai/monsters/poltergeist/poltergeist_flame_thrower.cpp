@@ -245,13 +245,14 @@ void CPolterFlame::update_schedule()
 	);
 	
 	// check if we can create another flame
-	if (m_object->g_Alive() && m_object->EnemyMan.get_enemy() && (m_flames.size() < m_count)) {
+	const CEntityAlive	*enemy = m_object->EnemyMan.get_enemy();
+	if (m_object->g_Alive() && enemy && (m_flames.size() < m_count) && ((enemy != Actor()) || m_object->detected_actor())) {
 		// check aura radius and accessibility
-		float dist = m_object->EnemyMan.get_enemy()->Position().distance_to(m_object->Position());
-		if ((dist < m_pmt_aura_radius) && m_object->control().path_builder().accessible(m_object->EnemyMan.get_enemy()->Position())) {
+		float dist = enemy->Position().distance_to(m_object->Position());
+		if ((dist < m_pmt_aura_radius) && m_object->control().path_builder().accessible(enemy->Position())) {
 			// check timing
 			if (m_time_flame_started + m_delay < time()) {
-				create_flame(m_object->EnemyMan.get_enemy());
+				create_flame(enemy);
 			}
 		}
 	}

@@ -1336,18 +1336,12 @@ void		 CCharacterPhysicsSupport::in_NetRelcase(CObject* O)
  
 bool CCharacterPhysicsSupport::set_collision_hit_callback(SCollisionHitCallback* cc)
 {
-	if (!cc)
-	{
-		m_collision_hit_callback = NULL;
-		return true;
-	}
-	if (m_pPhysicsShell)
-	{
-		VERIFY2(cc->m_collision_hit_callback != 0, "No callback function");
-		m_collision_hit_callback = cc;
-		return true;
-	}
-	else return false;
+	if (cc && !m_pPhysicsShell)
+		return false;
+
+	xr_delete(m_collision_hit_callback);
+	m_collision_hit_callback = cc;
+	return true;
 }
 SCollisionHitCallback * CCharacterPhysicsSupport::get_collision_hit_callback()
 {
