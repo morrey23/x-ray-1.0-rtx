@@ -251,6 +251,8 @@ void CBaseMonster::debug_fsm()
 		case eStateBurerAttack_RunAround:				sprintf_s(st,"Attack :: Run Around");			break;
 		case eStateBurerAttack_FaceEnemy:				sprintf_s(st,"Attack :: Face Enemy");			break;
 		case eStateBurerAttack_Melee:					sprintf_s(st,"Attack :: Melee");				break;
+		case eStateBurerAttack_Shield:					sprintf_s(st,"Attack :: Shield");				break;
+		case eStateBurerAttack_AntiAim:					sprintf_s(st,"Attack :: Anti Aim");				break;
 		case eStateBurerScanning:						sprintf_s(st,"Attack :: Scanning");			break;
 		case eStateCustomMoveToRestrictor:				sprintf_s(st,"Moving To Restrictor :: Position not accessible");	break;
 		case eStateSmartTerrainTask:					sprintf_s(st,"ALIFE");	break;

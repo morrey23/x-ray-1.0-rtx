@@ -3921,6 +3921,18 @@
     <ClInclude Include="ai\Monsters\Burer\burer_state_attack_run_around_inline.h">
       <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
     </ClInclude>
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_shield.h">
+      <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_shield_inline.h">
+      <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_antiaim.h">
+      <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_antiaim_inline.h">
+      <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
+    </ClInclude>
     <ClInclude Include="ai\Monsters\Burer\burer_state_attack_tele.h">
       <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
     </ClInclude>

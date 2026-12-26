@@ -580,6 +580,10 @@
     <ClInclude Include="ai\Monsters\Burer\burer_state_attack_melee_inline.h" />
     <ClInclude Include="ai\Monsters\Burer\burer_state_attack_run_around.h" />
     <ClInclude Include="ai\Monsters\Burer\burer_state_attack_run_around_inline.h" />
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_shield.h" />
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_shield_inline.h" />
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_antiaim.h" />
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_antiaim_inline.h" />
     <ClInclude Include="ai\Monsters\Burer\burer_state_attack_tele.h" />
     <ClInclude Include="ai\Monsters\Burer\burer_state_attack_tele_inline.h" />
     <ClInclude Include="ai\Monsters\Burer\burer_state_manager.h" />
