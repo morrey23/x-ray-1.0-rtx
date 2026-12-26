@@ -49,6 +49,7 @@ private:
 		float				m_distance;
 		float				m_help;
 		float				m_courage;
+		float				m_pairs;
 	};
 
 private:
@@ -62,6 +63,7 @@ private:
 	u32						m_run_time;
 	u32						m_smoke_time;		// when they have thrown a smoke grenade
 	u32						m_thing_time;		// when one of them has made use of a thing of the level
+	xr_vector<squad_mask_type>	m_pair_masks;	// two or three who keep together till one of them is killed, clear does not part them
 	squad_mask_type			m_helper_mask;		// who gets a wounded comrade up
 	squad_mask_type			m_helped_mask;		// and whom
 	u32						m_help_time;		// when he has gone, or they have decided to leave the wounded where he is
@@ -70,6 +72,7 @@ private:
 
 protected:
 	IC		CAgentManager	&object				() const;
+			bool			holds_ground		(const CAI_Stalker &stalker) const;
 			MEMBER_STORAGE	fighters			() const;	// the leader is the first
 			float			quality				() const;	// of their work together, by the ranks : .25 of novices, 1.7 of masters
 			const CMemberEnemy	*find_enemy		(const MEMBER_STORAGE &fighters) const;
@@ -91,6 +94,9 @@ protected:
 			bool			choose_detour		(const MEMBER_STORAGE &fighters);
 			void			choose_sides		(const MEMBER_STORAGE &fighters);
 			void			update_detour		(const MEMBER_STORAGE &fighters);
+			void			update_pairs		(const MEMBER_STORAGE &fighters);
+			float			pair_distance		(const CAI_Stalker &stalker, squad_mask_type pair_mask) const;	// to the nearest of them
+			squad_mask_type	partner_mask		(const CAI_Stalker *stalker) const;	// the others of his pair, 0 : he fights by himself
 			void			choose_runner		(const MEMBER_STORAGE &fighters);
 			void			choose_helper		(const MEMBER_STORAGE &fighters);
 			void			update_helper		();
@@ -110,6 +116,8 @@ public:
 			void			remove_links		(CObject *object);
 	IC		EPlan			current_plan		() const;
 			ESign			sign				(const CAI_Stalker *stalker) const;	// that he gives at this moment
+
+			xr_vector<CAI_Stalker*>	partners	(const CAI_Stalker *stalker) const;	// those of his pair who hold their ground
 
 			bool			goes_round			(const CAI_Stalker *stalker) const;
 			bool			can_detour			(const CAI_Stalker *stalker) const;
