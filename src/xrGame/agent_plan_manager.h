@@ -112,6 +112,7 @@ public:
 			Fvector			detour_direction	(const CAI_Stalker *stalker) const;	// from the enemy to the place where he goes
 			bool			in_place			(const CAI_Stalker *stalker) const;	// he has gone round and waits
 			bool			can_attack			() const;
+			bool			can_advance			() const;	// nobody leaves, nobody hides himself
 			bool			need_covering_fire	() const;
 			bool			enemy_held_down		() const;
 			bool			suppresses			(const CAI_Stalker *stalker) const;	// he has a machine gun and fires without a break

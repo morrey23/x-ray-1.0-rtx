@@ -74,6 +74,7 @@ void CStalkerCombatPlanner::setup				(CAI_Stalker *object, CPropertyStorage *sto
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToThrowGrenade, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackMelee, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackClose, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToLaunchGrenade, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToCower, false);
@@ -133,6 +134,7 @@ void CStalkerCombatPlanner::initialize			()
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToThrowGrenade, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackMelee, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackClose, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToLaunchGrenade, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToCower, false);
@@ -220,6 +222,7 @@ void CStalkerCombatPlanner::add_evaluators		()
 	add_evaluator           (eWorldPropertyShouldThrowGrenade, new CStalkerPropertyEvaluatorShouldThrowGrenade  (m_object, "should throw grenade"));
 	add_evaluator			(eWorldPropertyShouldJumpOver	,xr_new<CStalkerPropertyEvaluatorShouldJumpOver>	(m_object,"should jump over"));
 	add_evaluator			(eWorldPropertyShouldAttackMelee,xr_new<CStalkerPropertyEvaluatorShouldAttackMelee>	(m_object,"should attack melee"));
+	add_evaluator			(eWorldPropertyShouldAttackClose,xr_new<CStalkerPropertyEvaluatorShouldAttackClose>	(m_object,"should attack close"));
 	add_evaluator			(eWorldPropertyShouldKneel		,xr_new<CStalkerPropertyEvaluatorShouldKneel>		(m_object,"should kneel"));
 	add_evaluator			(eWorldPropertyShouldCower		,xr_new<CStalkerPropertyEvaluatorShouldCower>		(m_object,"should cower"));
 	add_evaluator			(eWorldPropertyShouldLaunchGrenade,xr_new<CStalkerPropertyEvaluatorShouldLaunchGrenade>	(m_object,"should launch grenade"));
@@ -270,6 +273,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldAttackClose,false);
 	add_effect				(action,eWorldPropertyReadyToKill,		true);
 
 	add_effect				(action,eWorldPropertyInCover,			false);
@@ -292,6 +296,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldAttackClose,false);
 	add_effect				(action,eWorldPropertyReadyToDetour,	true);
 	add_operator			(eWorldOperatorGetReadyToDetour,		action);
 
@@ -308,6 +313,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldAttackClose,false);
 	add_effect				(action,eWorldPropertyPureEnemy,		false);
 
 	add_effect				(action,eWorldPropertyLookedOut,		false);
@@ -331,6 +337,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldAttackClose,false);
 	add_effect				(action,eWorldPropertyInCover,			true);
 	
 	add_effect				(action,eWorldPropertyLookedOut,		false);
@@ -354,6 +361,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldAttackClose,false);
 	add_effect				(action,eWorldPropertyLookedOut,		true);
 	add_operator			(eWorldOperatorLookOut,					action);
 
@@ -373,6 +381,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldAttackClose,false);
 	add_effect				(action,eWorldPropertyInCover,			false);
 	add_effect				(action,eWorldPropertyPositionHolded,	true);
 	add_operator			(eWorldOperatorHoldPosition,			action);
@@ -397,6 +406,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldAttackClose,false);
 	add_effect				(action,eWorldPropertyEnemyDetoured,	true);
 	add_operator			(eWorldOperatorDetourEnemy,				action);
 
@@ -419,6 +429,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(search_planner,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(search_planner,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(search_planner,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(search_planner,eWorldPropertyShouldAttackClose,false);
 	add_effect				(search_planner,eWorldPropertyPureEnemy,		false);
 	add_operator			(eWorldOperatorSearchEnemy,				search_planner);
 
@@ -441,6 +452,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldAttackClose,false);
 	add_effect				(action,eWorldPropertyPureEnemy,		false);
 	add_operator			(eWorldOperatorKillEnemyIfNotVisible,	action);
 
@@ -463,6 +475,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldAttackClose,false);
 	add_effect				(action,eWorldPropertyPureEnemy,		false);
 	add_operator			(eWorldOperatorKillEnemyIfCriticallyWounded,action);
 
@@ -572,6 +585,20 @@ void CStalkerCombatPlanner::add_actions			()
 	add_effect				(action,eWorldPropertyShouldAttackMelee,false);
 	add_operator			(eWorldOperatorAttackMelee,				action);
 
+	action					= xr_new<CStalkerCombatActionAttackClose>	(m_object,"attack_close");
+	add_condition			(action,eWorldPropertyCriticallyWounded,false);
+	add_condition			(action,eWorldPropertyDangerGrenade,	false);
+	add_condition			(action,eWorldPropertyUseSuddenness,	false);
+	add_condition			(action,eWorldPropertyPureEnemy,		true);
+	add_condition			(action,eWorldPropertyPanic,			false);
+	add_condition			(action,eWorldPropertyEnemyWounded,		false);
+	add_condition			(action,eWorldPropertyShouldThrowGrenade, false);
+	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
+	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
+	add_condition			(action,eWorldPropertyShouldAttackClose,true);
+	add_effect				(action,eWorldPropertyShouldAttackClose,false);
+	add_operator			(eWorldOperatorAttackClose,				action);
+
 	action					= xr_new<CStalkerCombatActionLaunchGrenade>	(m_object,"launch_grenade");
 	add_condition			(action,eWorldPropertyCriticallyWounded,false);
 	add_condition			(action,eWorldPropertyDangerGrenade,	false);
@@ -614,6 +641,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldAttackClose,false);
 	add_effect				(action,eWorldPropertyInSmartCover,		false);
 	add_operator			(eWorldOperatorInSmartCover,			action);
 

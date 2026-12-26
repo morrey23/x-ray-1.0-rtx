@@ -42,6 +42,7 @@
 #include "../../weapon.h"
 #include "../../WeaponMagazinedWGrenade.h"
 #include "../../WeaponRPG7.h"
+#include "../../WeaponShotgun.h"
 #include "../../Explosive.h"
 #include "../../MathUtils.h"
 #include "../../agent_plan_manager.h"
@@ -93,6 +94,7 @@ static float const RECOIL_DISPERSION_FACTOR = .1f;			// of every round, for the 
 static float const MAX_DISPERSION = 10.f;					// degrees : whatever has come together, he fires at the enemy and not at the sky
 
 static float const min_throw_distance = 10.f;
+static u32	 const shotgun_type = 9;
 static u32	 const machine_gun_type = 10;
 static u32	 const sniper_rifle_type = 11;
 static u32	 const launcher_type = 12;			// a whole one, not that under a barrel
@@ -461,6 +463,12 @@ void CAI_Stalker::OnItemDrop(CInventoryItem *inventory_item)
 	brain().CStalkerPlanner::m_storage.set_property(StalkerDecisionSpace::eWorldPropertyCriticallyWounded, false);
 }
 
+// automatic, machine guns and sniper ones
+static bool is_rifle(const CWeapon &weapon)
+{
+	return					((weapon.ef_weapon_type() >= 6) && (weapon.ef_weapon_type() <= sniper_rifle_type) && (weapon.ef_weapon_type() != shotgun_type));
+}
+
 // what a weapon is worth against his enemy at this moment
 float CAI_Stalker::evaluate(const CInventoryItem *item) const
 {
@@ -469,6 +477,7 @@ float CAI_Stalker::evaluate(const CInventoryItem *item) const
 	static float const	reload_factor = .01f;
 	static float const	launcher_factor = 2.f;		// so much farther a grenade is of no use
 	static float const	max_clumsiness = 1.7f;		// with it he still trusts himself
+	static float const	shotgun_hold_factor = 1.4f;	// he does not change them all the time
 
 	ai().ef_storage().non_alife().member_item() = &item->object();
 	float const			result = ai().ef_storage().m_pfWeaponEffectiveness->ffGetValue();
@@ -483,6 +492,26 @@ float CAI_Stalker::evaluate(const CInventoryItem *item) const
 		float const		distance = launcher_factor*(inventory().ActiveItem() == item ? draw_distance : hold_distance);
 		bool const		useless = !launch_style(*weapon).m_arc || !enemy->human_being() || (Position().distance_to_sqr(enemy->Position()) < _sqr(distance));
 		return			(useless ? reload_factor*result : result);
+	}
+
+	// a man with a rifle and a shotgun takes the latter for those who are near, for beasts too
+	const CWeaponShotgun	*shotgun = 0;
+	bool					rifle = false;
+	for (const CInventoryItem *other : inventory().m_all) {
+		const CWeapon		*other_weapon = other->can_kill() ? smart_cast<const CWeapon*>(other) : 0;
+		if (!other_weapon)
+			continue;
+
+		if (other_weapon->ef_weapon_type() == shotgun_type)
+			shotgun = smart_cast<const CWeaponShotgun*>(other_weapon);
+		else
+			rifle = rifle || is_rifle(*other_weapon);
+	}
+	if (shotgun && rifle && ((weapon->ef_weapon_type() == shotgun_type) || is_rifle(*weapon))) {
+		float const			distance = (inventory().ActiveItem() == shotgun ? shotgun_hold_factor : 1.f)*shotgun->GetKillDistance();
+		bool const			near_enemy = Position().distance_to_sqr(enemy->Position()) < _sqr(distance);
+		if (near_enemy != (weapon->ef_weapon_type() == shotgun_type))
+			return			(reload_factor*result);
 	}
 
 	// the experienced draw another weapon that is loaded, it is quicker than to reload. A sniper rifle is too long for one who is near,
@@ -1150,15 +1179,65 @@ bool CAI_Stalker::grenadier() const
 	return					(has_rifle(*this, launcher_type) && smart_cast<const CWeapon*>(inventory().ItemFromSlot(RIFLE_SLOT))->GetSuitableAmmoTotal());
 }
 
+// while he holds it : the one who has a rifle too fights from afar as the others do
+bool CAI_Stalker::shotgunner() const
+{
+	return					(has_rifle(*this, shotgun_type));
+}
+
+// a novice fires as soon as it may do some harm, a master when one shot is enough. A beast is faster than he
+float CAI_Stalker::shot_distance() const
+{
+	static const float		factor = .9f;				// of a man of the middle rank
+	static const float		monster_factor = 1.2f;
+
+	const CWeaponShotgun	*weapon = smart_cast<const CWeaponShotgun*>(inventory().ItemFromSlot(RIFLE_SLOT));
+	if (!weapon)
+		return				(flt_max);
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	return					((enemy && !enemy->human_being() ? monster_factor : factor*rank_delay())*weapon->GetKillDistance());
+}
+
+// he looks somewhere else, loads his weapon, is held down by bullets or stunned
+bool CAI_Stalker::enemy_distracted() const
+{
+	static const float		look_angle = PI_DIV_3;
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy)
+		return				(false);
+
+	if (enemy->stunned() || agent_manager().plan().enemy_held_down())
+		return				(true);
+
+	const CInventoryOwner	*owner = smart_cast<const CInventoryOwner*>(enemy);
+	const CWeapon			*weapon = owner ? smart_cast<const CWeapon*>(owner->inventory().ActiveItem()) : 0;
+	if (weapon && (weapon->GetState() == CWeapon::eReload))
+		return				(true);
+
+	float					yaw, pitch, enemy_yaw;
+	Fvector().sub(Position(), enemy->Position()).getHP(yaw, pitch);
+	Fvector(enemy->Direction()).getHP(enemy_yaw, pitch);
+	return					(angle_difference(yaw, enemy_yaw) > look_angle);
+}
+
 // A sniper who has been aiming since then fires when the enemy stands still, or when he can wait no longer : the less experienced, the sooner.
-// A machine gun is fired on the move only in need
+// A machine gun is fired on the move only in need, a shotgun from afar only for comrades, for his life or by a novice, and seldom
 bool CAI_Stalker::good_shot(u32 start_time) const
 {
 	static const float		max_speed = 1.f;			// of the enemy
 	static const float		min_aim_time = 700.f;		// of a man of the middle rank
 	static const float		max_wait_time = 6000.f;		// of the most experienced
+	static const float		far_shot_interval = 4.f;	// seconds, of a man of the middle rank
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (enemy && too_far_to_kill_enemy(enemy->Position())) {
+		const CAgentPlanManager	&plan = agent_manager().plan();
+		bool const			needed = plan.covers(this) || plan.need_covering_fire() || (hit_lately() && enemies_see_me()) || (enemy->human_being() && !thinks_of_covers());
+		return				(needed && (Device.fTimeGlobal > smart_cast<const CWeapon*>(best_weapon())->m_fPredBulletTime + rank_delay()*far_shot_interval));
+	}
+
 	if (!enemy || !enemy->human_being() || (!sniper() && !machine_gunner()) || (best_weapon() != inventory().ItemFromSlot(RIFLE_SLOT)))
 		return				(true);
 
@@ -1243,23 +1322,31 @@ void CAI_Stalker::update_discovery()
 	m_discovery_time		= Device.dwTimeGlobal;
 }
 
+typedef CActionPlannerActionScript<CAI_Stalker>	combat_planner_type;
+
+static combat_planner_type *get_combat_planner(const CAI_Stalker &stalker)
+{
+	if (!stalker.brain().initialized() || (stalker.brain().current_action_id() != StalkerDecisionSpace::eWorldOperatorCombatPlanner))
+		return				(0);
+
+	combat_planner_type		*planner = smart_cast<combat_planner_type*>(&stalker.brain().current_action());
+	VERIFY(planner);
+	return					(planner->initialized() ? planner : 0);
+}
+
+u32 CAI_Stalker::combat_action_id() const
+{
+	combat_planner_type		*planner = get_combat_planner(*this);
+	return					(planner ? planner->current_action_id() : u32(-1));
+}
+
 // 0 if he does not fight from a pose now
 const CStalkerCombatActionSmartCover *CAI_Stalker::smart_cover_action() const
 {
-	if (!brain().initialized())
+	if (combat_action_id() != StalkerDecisionSpace::eWorldOperatorInSmartCover)
 		return				(0);
 
-	if (brain().current_action_id() != StalkerDecisionSpace::eWorldOperatorCombatPlanner)
-		return				(0);
-
-	typedef CActionPlannerActionScript<CAI_Stalker>	planner_type;
-	planner_type			*planner = smart_cast<planner_type*>(&brain().current_action());
-	VERIFY(planner);
-
-	if (!planner->initialized() || (planner->current_action_id() != StalkerDecisionSpace::eWorldOperatorInSmartCover))
-		return				(0);
-
-	return					(smart_cast<const CStalkerCombatActionSmartCover*>(&planner->current_action()));
+	return					(smart_cast<const CStalkerCombatActionSmartCover*>(&get_combat_planner(*this)->current_action()));
 }
 
 // of a smart cover, at this very moment
@@ -1383,6 +1470,65 @@ bool CAI_Stalker::should_attack_melee()
 		return				(false);
 
 	return					((Position().distance_to_sqr(memory().memory(enemy).m_object_params.m_position) < _sqr(max_run_distance)) && !panic());
+}
+
+// With a shotgun he runs out to an enemy who is near : a novice as soon as he can, the others when the enemy has no time for him, or when all attack
+bool CAI_Stalker::should_attack_close()
+{
+	static const u32		known_time = 5000;			// so long ago somebody has seen or heard the enemy
+	static const u32		search_interval = 500;
+	static const float		max_distance = 16.f;		// of a man of the middle rank
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if ((Device.dwTimeGlobal < m_next_close_attack_time) || !enemy || !enemy->human_being() || !enemy->g_Alive() || !shotgunner() || !ready_to_kill())
+		return				(false);
+
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(best_weapon());
+	if (!weapon || (best_weapon() != inventory().ItemFromSlot(RIFLE_SLOT)) || (weapon->GetAmmoElapsed() < _min(weapon->GetAmmoMagSize(), 2)))
+		return				(false);
+
+	MemorySpace::CMemoryInfo	mem_object = memory().memory(enemy);
+	if (!mem_object.m_object || (Device.dwTimeGlobal > mem_object.m_level_time + known_time) || limps() || hardly_stands() || hit_lately() || suppressed())
+		return				(false);
+
+	// he can fire from where he is
+	Fvector const			&position = mem_object.m_object_params.m_position;
+	bool const				visible = memory().visual().visible_now(enemy);
+	if ((Position().distance_to(position) > rank_delay()*max_distance) || (visible && !too_far_to_kill_enemy(position)))
+		return				(false);
+
+	// the squad has its own time for that, and there may be too many of them
+	const CAgentPlanManager	&plan = agent_manager().plan();
+	bool const				reckless = !thinks_of_covers();
+	bool const				all_attack = (plan.current_plan() == CAgentPlanManager::ePlanAttack) || (plan.current_plan() == CAgentPlanManager::ePlanStrike);
+	if (!plan.can_attack() || !plan.can_advance() || (!reckless && !all_attack && (!enemy_distracted() || (fear_value() >= 1.f))))
+		return				(false);
+
+	if (find_close_cover(*enemy, 0.f))
+		return				(true);
+
+	m_next_close_attack_time = Device.dwTimeGlobal + search_interval;
+	return					(false);
+}
+
+bool CAI_Stalker::attacks_close() const
+{
+	return					(combat_action_id() == StalkerDecisionSpace::eWorldOperatorAttackClose);
+}
+
+// a novice fires till he has nothing to fire with
+u32 CAI_Stalker::max_close_shot_count() const
+{
+	static const float		master_delay = .8f, experienced_delay = 1.1f;	// of a rank that is so quick
+
+	return					(rank_delay() < master_delay ? 2 : (rank_delay() <= experienced_delay ? 3 : u32(-1)));
+}
+
+void CAI_Stalker::on_close_attack_completed()
+{
+	static const float		interval = 5000.f;			// of a man of the middle rank
+
+	m_next_close_attack_time = Device.dwTimeGlobal + iFloor(rank_delay()*interval);
 }
 
 void CAI_Stalker::on_melee_completed()
@@ -1948,6 +2094,7 @@ void CAI_Stalker::on_weapon_shot_start(CWeapon *weapon)
 	weapon_shot_effector().SetRndSeed(m_weapon_shot_random_seed);
 	weapon_shot_effector().Shot(weapon);
 	++m_shot_count;
+	if ((weapon->ef_weapon_type() == shotgun_type) && memory().enemy().selected()) Msg("PROBE_SHOTGUN %d rank %d fires %s at %.1f m, one shot kills at %.1f m, he waits till %.1f m, action %d, left %d", ID(), Rank(), *weapon->cNameSect(), Position().distance_to(memory().enemy().selected()->Position()), smart_cast<const CWeaponShotgun*>(weapon)->GetKillDistance(), shot_distance(), int(combat_action_id()), weapon->GetAmmoElapsed()); // PROBE
 
 	static float const		max_recoil = 10.f;
 	m_recoil				= _min(recoil() + 1.f, max_recoil);
@@ -2441,6 +2588,7 @@ bool CAI_Stalker::can_cry_enemy_is_wounded() const
 	case StalkerDecisionSpace::eWorldOperatorKillEnemyIfNotVisible:
 	case StalkerDecisionSpace::eWorldOperatorKillEnemyIfCriticallyWounded:
 	case StalkerDecisionSpace::eWorldOperatorThrowGrenade:
+	case StalkerDecisionSpace::eWorldOperatorAttackClose:
 	case StalkerDecisionSpace::eWorldOperatorGetDistance:
 //	case StalkerDecisionSpace::eWorldOperatorLowCover:
 	case StalkerDecisionSpace::eWorldOperatorInSmartCover:
@@ -2523,7 +2671,8 @@ bool CAI_Stalker::can_kill_enemy()
 	return					(m_can_kill_enemy);
 }
 
-bool CAI_Stalker::too_far_to_kill_enemy(const Fvector &position)
+// with a shotgun, for the others see fire_make_sense
+bool CAI_Stalker::too_far_to_kill_enemy(const Fvector &position) const
 {
-	return					(false);
+	return					(shotgunner() && (best_weapon() == inventory().ItemFromSlot(RIFLE_SLOT)) && (Position().distance_to_sqr(position) > _sqr(shot_distance())));
 }

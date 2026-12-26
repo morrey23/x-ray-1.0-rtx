@@ -198,6 +198,10 @@ private:
 	CLaunch							m_launch;
 	u32								m_next_launch_time;
 
+	// shotguns
+	u32								m_last_advance_time;		// from one cover to another that is nearer to the enemy
+	u32								m_next_close_attack_time;
+
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
 
@@ -366,6 +370,9 @@ public:
 	bool						sniper() const;
 	bool						machine_gunner() const;
 	bool						grenadier() const;
+	bool						shotgunner() const;
+	float						shot_distance() const;		// the one with a shotgun waits till the enemy is so near
+	bool						enemy_distracted() const;
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
 	bool						should_change_place() const;
@@ -437,10 +444,16 @@ public:
 	bool						steps_back() const;
 	bool						hip_fire_mode() const;
 	bool						looked_out() const;
+	u32							combat_action_id() const;	// -1 if he does not fight
 	const CStalkerCombatActionSmartCover	*smart_cover_action() const;
 
 	bool						can_start_melee();
 	bool						should_attack_melee();
+	bool						should_attack_close();
+	bool						attacks_close() const;
+	u32							max_close_shot_count() const;	// from one place, then he disappears
+	const CCoverPoint			*find_close_cover(const CEntityAlive &enemy, float min_step) const;
+	void						on_close_attack_completed();
 	bool						enemy_reached(const CEntityAlive &enemy) const;
 	CWeapon						*melee_weapon() const;
 	u32							melee_slot() const;
@@ -862,6 +875,7 @@ private:
 public:
 	void						best_cover_invalidate();
 	void						best_cover_can_try_advance();
+	bool						can_come_closer() const;
 	bool						best_cover_exposed() const;
 	const CCoverPoint			*best_cover(const Fvector &position_to_cover_from);
 	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
@@ -1113,7 +1127,7 @@ public:
 	IC		void						throw_time_interval(const u32 &value);
 
 public:
-	bool						too_far_to_kill_enemy(const Fvector &position);
+	bool						too_far_to_kill_enemy(const Fvector &position) const;
 
 public:
 	virtual	float						shedule_Scale();

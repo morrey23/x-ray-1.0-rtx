@@ -323,6 +323,36 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionAttackClose
+//////////////////////////////////////////////////////////////////////////
+
+// with a shotgun he runs up to the enemy, fires from a few metres, steps aside after every shot and disappears
+class CStalkerCombatActionAttackClose : public CStalkerActionCombatBase {
+protected:
+	typedef CStalkerActionCombatBase inherited;
+
+private:
+	Fvector				m_place;			// he fires from there
+	Fvector				m_enemy_position;	// when he chose it
+	u32					m_last_seen_time;	// of the enemy
+	u32					m_shot_count;
+	u32					m_left_shot_count;	// then he goes away
+	bool				m_fired;
+
+public:
+						CStalkerCombatActionAttackClose	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+private:
+			bool		arrived							() const;
+			bool		can_go_on						() const;
+			void		choose_place					(float min_step);
+			void		finish							();
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionGlobalAnimation
 //////////////////////////////////////////////////////////////////////////
 
