@@ -1431,7 +1431,7 @@ bool CAI_Stalker::should_change_place() const
 		return				(launch_failed());
 
 	if (!sniper())
-		return				(false);
+		return				(should_dash());
 
 	if (experienced_sniper()) {
 		const CEntityAlive	*enemy = memory().enemy().selected();
@@ -1442,6 +1442,28 @@ bool CAI_Stalker::should_change_place() const
 
 	u32 const				max_shot_count = 2 + ID() % 2;
 	return					(float(m_shot_count)*rank_cover() >= float(max_shot_count));
+}
+
+// The enemy knows this place by now, or nobody is to be seen from it : he runs to another one, see find_best_smart_cover. A master stays nowhere for long
+bool CAI_Stalker::should_dash() const
+{
+	static const float		max_stay_time = 12000.f;	// of a man of the middle rank
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!m_best_cover || !enemy || !enemy->human_being() || machine_gunner() || limps() || outmatched() || avoids_enemy() || suppressed())
+		return				(false);
+
+	const CAgentPlanManager	&plan = agent_manager().plan();
+	switch (plan.current_plan()) {
+	case CAgentPlanManager::ePlanNone:
+	case CAgentPlanManager::ePlanPress:
+	case CAgentPlanManager::ePlanPincer:
+	case CAgentPlanManager::ePlanAttack:
+	case CAgentPlanManager::ePlanStrike:
+		return				(!plan.covers(this) && (Device.dwTimeGlobal > m_left_cover_time + iFloor(rank_delay()*max_stay_time)));
+	default:
+		return				(false);
+	}
 }
 
 // the actor does not know where the experienced sniper is

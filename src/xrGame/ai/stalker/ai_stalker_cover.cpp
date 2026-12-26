@@ -1375,9 +1375,9 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	auto								far_enough = [&](const CCoverPoint *cover) {
 		return							(cover->position().distance_to_sqr(position_to_cover_from) >= _sqr(min_enemy_distance));
 	};
-	// a sniper does not come back to where they have seen him, nor near it
+	// a sniper does not come back to where they have seen him, nor near it, and the others change their place for quite another one if they have the time
 	u32 const							left_interval = this->sniper() ? 60000 : 10000;
-	float const							left_distance = this->sniper() ? 5.f : same_place_distance;
+	float const							left_distance = hurry || limps() ? same_place_distance : 5.f;
 	bool const							left = m_left_cover_time && (Device.dwTimeGlobal < m_left_cover_time + left_interval);
 	auto								cover_value = [&](const CCoverPoint *cover) {
 		float const						enemy_distance = cover->position().distance_to(position_to_cover_from);

@@ -234,7 +234,7 @@ bool CStalkerActionCombatBase::closed				(float angle) const
 // The one decision how to go to a place before the enemy : he keeps his face to him.
 // Before a near one he steps back or aside and fires from the hip. Before one who is far but has a free line to him he runs back and,
 // if nobody covers him, stops running from time to time for a short burst.
-// The one who hurries runs, backwards too, but there is no run sideways and he has to turn; a novice turns his back by mistake
+// The one who hurries runs, backwards and sideways too; a novice turns his back by mistake
 CStalkerActionCombatBase::EWay CStalkerActionCombatBase::go_from_enemy	(const Fvector &destination)
 {
 	static const u32					run_time = 2500, burst_time = 1500;	// half a second of the latter he turns
@@ -242,6 +242,7 @@ CStalkerActionCombatBase::EWay CStalkerActionCombatBase::go_from_enemy	(const Fv
 	static const u32					known_time = 2000;			// so long ago he or a comrade has seen or heard the enemy
 	static const float					corner_distance = 3.f;		// so near a corner is reached at once
 	static const float					behind_cos = -.5f;
+	static const float					max_side_cos = .7f;
 	static const float					turn_factor = .5f;			// of those who do not think of covers at all
 
 	const CEntityAlive					*enemy = object().memory().enemy().selected();
@@ -286,9 +287,11 @@ CStalkerActionCombatBase::EWay CStalkerActionCombatBase::go_from_enemy	(const Fv
 	bool const							burst =
 		!near_enemy && !covered && !novice && object().ready_to_kill() &&
 		((Device.dwTimeGlobal - start_level_time())%(run_time + burst_time) >= run_time);
+	// from one cover to another past the enemy he runs sideways and fires from the hip
+	bool const							dash = human_being && !arrived && !novice && !empty && !object().limps() && (length >= corner_distance) && (_abs(way_cos) < max_side_cos);
 	// nobody turns his back to a beast. The one who limps cannot run, there is nothing to turn for
-	bool const							run = !burst && !object().limps() && (hurry || !near_enemy || !human_being);
-	bool const							turn = human_being && !arrived && !burst && (novice || (run && (way_cos >= behind_cos)));
+	bool const							run = !burst && !object().limps() && (hurry || dash || !near_enemy || !human_being);
+	bool const							turn = human_being && !arrived && !burst && !dash && (novice || (run && (way_cos >= behind_cos)));
 
 	object().movement().set_body_state	(eBodyStateStand);
 	object().movement().set_movement_type	(run || turn ? eMovementTypeRun : eMovementTypeWalk);
@@ -300,7 +303,7 @@ CStalkerActionCombatBase::EWay CStalkerActionCombatBase::go_from_enemy	(const Fv
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,enemy_position,true));
 	else
 		look_around						(enemy_position);
-	return								(near_enemy || burst ? eWayFire : eWayGo);
+	return								(near_enemy || burst || dash ? eWayFire : eWayGo);
 }
 
 // he goes round the enemy from one hidden place to another, true when he is there and the squad attacks

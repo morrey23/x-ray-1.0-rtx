@@ -441,6 +441,7 @@ public:
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
 	bool						should_change_place() const;
+	bool						should_dash() const;
 	bool						experienced_sniper() const;
 	bool						undiscovered() const;
 	void						update_discovery();
