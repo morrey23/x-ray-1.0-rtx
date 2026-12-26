@@ -35,6 +35,8 @@ struct shape {
 shape const&			get_shape		(CObject& object, MotionID motion);
 // how far a motion of the legs that walks on the spot would carry him, metres in a second, in the frame of the object
 Fvector const&			get_step		(CObject& object, MotionID motion);
+// of the first frame of a motion, in the frame of the object
+void					get_bones		(CObject& object, MotionID motion, xr_vector<Fmatrix>& result);
 
 typedef std::function<Fvector (float)>	way;	// where the object is at the time of the motion
 

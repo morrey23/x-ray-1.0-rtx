@@ -39,6 +39,7 @@
 #include "../../BoneProtections.h"
 #include "../../CustomOutfit.h"
 #include "../../agent_plan_manager.h"
+#include "../../dragged_body.h"
 #include "ai_stalker_space.h"
 #include <numeric>
 
@@ -805,6 +806,104 @@ const CCoverPoint *CAI_Stalker::find_retreat_cover	(const Fvector &position_to_r
 float CAI_Stalker::open_part							(const Fvector &position) const
 {
 	return								(smart_cover::open_part(Position(),position,get_enemy_positions(*this),const_cast<CAI_Stalker*>(this)));
+}
+
+static const float		s_drag_width = .45f;		// to both sides of the way, for two of them
+
+// a stair is too steep for that, and nothing that is not on the map of the level may stand there
+static bool is_free_way(const Fvector &start, u32 vertex_id, const Fvector &finish, CObject *object)
+{
+	static const float		step = .7f, max_slope = .45f;
+	static const float		height = .5f;
+
+	const CLevelGraph		&graph = ai().level_graph();
+	Fvector const			way = Fvector().sub(finish, start);
+	u32 const				count = iCeil(_sqrt(_sqr(way.x) + _sqr(way.z))/step);
+	Fvector					position = start;
+	position.y				= graph.vertex_plane_y(vertex_id, start.x, start.z);
+	for (u32 i = 1; i <= count; ++i) {
+		Fvector				next = Fvector().mad(start, way, float(i)/float(count));
+		vertex_id			= graph.check_position_in_direction(vertex_id, position, next);
+		if (!graph.valid_vertex_id(vertex_id))
+			return			(false);
+
+		next.y				= graph.vertex_plane_y(vertex_id, next.x, next.z);
+		if (_abs(next.y - position.y) > max_slope*step)
+			return			(false);
+		position			= next;
+	}
+
+	Fvector const			side = Fvector().set(way.z, 0.f, -way.x).normalize_safe();
+	for (float offset : { 0.f, -s_drag_width, s_drag_width }) {
+		Fvector				from = Fvector().mad(start, side, offset), to = Fvector().mad(position, side, offset);
+		from.y				+= height;
+		to.y				+= height;
+		float const			distance = from.distance_to(to);
+		if (Level().ObjectSpace.RayTest(from, to.sub(from).normalize_safe(), distance, collide::rqtBoth, NULL, object))
+			return			(false);
+	}
+	return					(true);
+}
+
+// The nearest place where both of them are out of sight, by a straight and level way. 0 : there is none, or he lies out of sight already
+const CCoverPoint *CAI_Stalker::find_drag_cover(const CAI_Stalker &wounded) const
+{
+	static const float		min_distance = 3.f, max_distance = 15.f;
+	static const float		turn_value = 4.f;			// to swing him round is worth so many metres
+	static const float		body_length = 1.8f;			// he lies so far behind the one who drags him
+	static const float		start_distance = 1.f;		// from him to the way that is free, the one who drags him is there
+	static const float		finish_distance = .7f;		// from the end of it to the wall
+	static const u32		max_count = 12;				// of the places that he thinks of
+
+	Fvector const			&start = wounded.Position();
+	xr_vector<Fvector> const	enemy_positions = get_enemy_positions(*this);
+	CObject					*object = const_cast<CAI_Stalker*>(this);
+	if (enemy_positions.empty() || fis_zero(smart_cover::open_part(start, start, enemy_positions, object)))
+		return				(0);
+
+	u32 const				vertex_id = wounded.ai_location().level_vertex_id();
+	auto					accessible = [this](u32 id) { return movement().restrictions().accessible(id); };
+	auto					nearer = [&](const Fvector &position) {
+		return				(std::any_of(enemy_positions.begin(), enemy_positions.end(), [&](const Fvector &enemy) { return position.distance_to(enemy) < _min(start.distance_to(enemy), max_distance); }));
+	};
+	CStalkerMovementRestrictor const	restrictor(const_cast<CAI_Stalker*>(this), true, false);
+	Fvector					collar, head_direction;
+	wounded.find_collar(collar, head_direction);
+
+	typedef std::pair<float,const CCoverPoint*>	CANDIDATE;
+	xr_vector<CANDIDATE>	candidates;
+	xr_vector<CCoverPoint*>	covers;
+	ai().cover_manager().covers().nearest(start, max_distance, covers);
+	for (const CCoverPoint *cover : covers) {
+		Fvector				way = Fvector().sub(cover->position(), start);
+		way.y				= 0.f;
+		float const			distance = way.magnitude();
+		if ((distance < min_distance) || nearer(cover->position()) || !restrictor(cover))
+			continue;
+
+		candidates.push_back(CANDIDATE(distance + turn_value*acosf(clampr(way.div(distance).dotproduct(head_direction), -1.f, 1.f))/PI, cover));
+	}
+	std::sort(candidates.begin(), candidates.end());
+
+	u32						PROBE_blocked = 0, PROBE_open = 0; // PROBE
+	const CCoverPoint		*result = 0;
+	for (u32 i = 0; (i < candidates.size()) && (i < max_count) && !result; ++i) {
+		const CCoverPoint	*cover = candidates[i].second;
+		Fvector const		direction = Fvector().sub(cover->position(), start).normalize_safe();
+		Fvector const		way_start = Fvector().mad(start, direction, start_distance);
+		Fvector const		way_finish = Fvector().mad(cover->position(), direction, -finish_distance);
+		u32 const			way_vertex_id = ai().level_graph().check_position_in_direction(vertex_id, start, way_start);
+		if (!ai().level_graph().valid_vertex_id(way_vertex_id) || !can_drag_body(way_start, way_vertex_id, way_finish, s_drag_width, accessible) || !is_free_way(way_start, way_vertex_id, way_finish, object)) {
+			++PROBE_blocked; // PROBE
+			continue;
+		}
+
+		if (fis_zero(smart_cover::open_part(Fvector().mad(cover->position(), direction, -body_length), cover->position(), enemy_positions, object)))
+			result			= cover;
+		else ++PROBE_open; // PROBE
+	}
+	Msg("PROBE_DRAG %s %s for %s : %d covers, %d fit, no way to %d, %d in sight, %.1f m", *cName(), result ? "has a place" : "finds no place", *wounded.cName(), covers.size(), candidates.size(), PROBE_blocked, PROBE_open, result ? result->position().distance_to(start) : 0.f); // PROBE
+	return					(result);
 }
 
 // The next place on the way round the enemy, to where the direction from him leads : he goes from one hidden place to another.

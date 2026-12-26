@@ -95,6 +95,7 @@ static float const DARK_DISPERSION_FACTOR = 2.f;
 static float const STUNNED_DISPERSION_FACTOR = 4.f;
 static float const SUPPRESSED_DISPERSION_FACTOR = 1.f;		// of the suppression, so much is added
 static float const LAST_STAND_DISPERSION_FACTOR = 2.5f;		// from the ground, with a wound
+static float const DRAG_DISPERSION_FACTOR = 1.6f;			// of the one who is dragged, and of the one who drags him and holds a pistol in one hand
 static u32	 const SMOKE_FIRE_INTERVAL = 2500;				// so long a man of the middle rank fires where he has seen the enemy before the smoke
 static float const SMOKE_DISPERSION_FACTOR = 3.f;			// of the blindness, so much is added
 static float const SMOKE_CLEAR_FACTOR = .3f;				// nobody makes out a man through a thicker one
@@ -158,6 +159,8 @@ float CAI_Stalker::GetWeaponAccuracy() const
 		base			*= BLIND_DISPERSION_FACTOR;
 	if (fights_on())
 		base			*= LAST_STAND_DISPERSION_FACTOR;
+	if (m_dragged_body || combat_action(StalkerDecisionSpace::eWorldOperatorDragWounded))
+		base			*= DRAG_DISPERSION_FACTOR;
 
 	// a machine gun is too heavy for the hip, a short weapon is made for it
 	bool const			in_hands = inventory().ActiveItem() && (inventory().ActiveItem() == inventory().ItemFromSlot(RIFLE_SLOT));
@@ -233,7 +236,8 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 		return;
 	}
 
-	if (m_crawl_motion == eCrawlMotionFire) {
+	bool const				drags = animation().global_selector() && combat_action(StalkerDecisionSpace::eWorldOperatorDragWounded);
+	if ((m_crawl_motion == eCrawlMotionFire) || (m_crawl_motion == eCrawlMotionDragFire) || drags) {
 		P = weapon->get_LastFP();
 		D = fight_direction(P);
 		return;

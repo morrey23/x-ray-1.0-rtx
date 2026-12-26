@@ -36,3 +36,8 @@ IC	CAgentPlanManager::EPlan CAgentPlanManager::current_plan	() const
 {
 	return				(m_plan);
 }
+
+IC	const CCoverPoint *CAgentPlanManager::drag_cover	() const
+{
+	return				(m_drag_cover);
+}

@@ -261,6 +261,11 @@ IC	const MotionID &CAI_Stalker::seize_motion					() const
 	return					(m_seize_motion);
 }
 
+IC	const CDraggedBody *CAI_Stalker::dragged_body				() const
+{
+	return					(m_dragged_body);
+}
+
 IC	CAI_Stalker::CLaunch &CAI_Stalker::launch					()
 {
 	return					(m_launch);

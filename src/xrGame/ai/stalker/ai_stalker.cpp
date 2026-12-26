@@ -56,6 +56,7 @@
 #include "../../alife_human_brain.h"
 #include "../../profiler.h"
 #include "../../BoneProtections.h"
+#include "../../dragged_body.h"
 #include "../../stalker_animation_names.h"
 #include "../../stalker_decision_space.h"
 #include "../../agent_member_manager.h"
@@ -86,6 +87,7 @@ m_death_sound_enabled(true)
 	m_power_fx_factor = flt_max;
 	m_wounded = false;
 	m_crawl_motion = eCrawlMotionNone;
+	m_dragged_body = 0;
 #ifdef DEBUG
 	m_debug_planner = 0;
 	m_dbg_hud_draw = false;
@@ -815,6 +817,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 
 void CAI_Stalker::net_Destroy()
 {
+	xr_delete(m_dragged_body);
 	inherited::net_Destroy();
 	CInventoryOwner::net_Destroy();
 	m_pPhysics_support->in_NetDestroy();
