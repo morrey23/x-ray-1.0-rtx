@@ -2840,6 +2840,62 @@ void CStalkerCombatActionStunned::update_animation	(CBlend *blend)
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionBlinded
+//////////////////////////////////////////////////////////////////////////
+
+static const u32	s_grope_time				= 3000;		// some of the motions are longer
+static const u32	s_grope_motion_count		= 3;
+
+CStalkerCombatActionBlinded::CStalkerCombatActionBlinded	(CAI_Stalker *object, LPCSTR action_name) :
+	inherited							(object,action_name)
+{
+}
+
+void CStalkerCombatActionBlinded::initialize		()
+{
+	inherited::initialize				();
+
+	string64							name;
+	sprintf_s							(name,"norm_2_dazzle_light_%d",::Random.randI(s_grope_motion_count));
+	m_motion							= smart_cast<IKinematicsAnimated*>(object().Visual())->ID_Cycle_Safe(name);
+
+	Msg									("PROBE_BLINDED %d rank %d gropes, blindness %.2f",object().ID(),object().Rank(),object().blindness()); // PROBE
+	stop_fighting						();
+	m_storage->set_property				(eWorldPropertyStartedToGrope,	true);
+
+	object().animation().remove_bone_callbacks	();
+	bind_global_selector				(true);
+}
+
+void CStalkerCombatActionBlinded::finalize		()
+{
+	inherited::finalize					();
+
+	m_storage->set_property				(eWorldPropertyStartedToGrope,false);
+	unbind_global_selector				();
+}
+
+void CStalkerCombatActionBlinded::execute		()
+{
+	inherited::execute					();
+
+	// his model has no such animation, the smoke has gone, or somebody is upon him
+	if (!m_motion || !object().blinded() || object().enemy_near() || (Device.dwTimeGlobal > start_level_time() + s_grope_time))
+		m_storage->set_property			(eWorldPropertyStartedToGrope,false);
+}
+
+MotionID CStalkerCombatActionBlinded::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+	return								(m_storage->property(eWorldPropertyStartedToGrope) ? m_motion : MotionID());
+}
+
+void CStalkerCombatActionBlinded::on_animation_end	()
+{
+	m_storage->set_property				(eWorldPropertyStartedToGrope,false);
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionFrightened
 //////////////////////////////////////////////////////////////////////////
 

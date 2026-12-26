@@ -259,7 +259,10 @@ static xr_vector<known_monster> get_monsters		(const CAI_Stalker &stalker)
 
 		MemorySpace::CMemoryInfo		mem_object = stalker.memory().memory(enemy);
 		if (mem_object.m_object)
-			result.push_back			({mem_object.m_object_params.m_position,stalker.agent_manager().enemy().evaluate(enemy,&stalker)/man_probability});
+			result.push_back			({
+				mem_object.m_object_params.m_position,
+				READ_IF_EXISTS(pSettings,r_float,enemy->cNameSect(),"danger_factor",1.f)*stalker.agent_manager().enemy().evaluate(enemy,&stalker)/man_probability
+			});
 	}
 	return								(result);
 }

@@ -529,6 +529,28 @@ private:
 // CStalkerCombatActionFrightened
 //////////////////////////////////////////////////////////////////////////
 
+class CStalkerCombatActionBlinded : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	MotionID			m_motion;			// his left hand is before his eyes
+
+public:
+						CStalkerCombatActionBlinded		(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionFrightened
+//////////////////////////////////////////////////////////////////////////
+
 class CStalkerCombatActionFrightened : public CStalkerCombatActionGlobalAnimation {
 protected:
 	typedef CStalkerCombatActionGlobalAnimation inherited;

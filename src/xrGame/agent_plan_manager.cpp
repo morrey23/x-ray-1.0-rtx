@@ -82,6 +82,7 @@ static const u32	s_smoke_wait_time		= 1500;			// nobody has taken it out by then
 static const u32	s_smoke_throw_time		= 4000;			// something has stopped the one who throws it
 static const float	s_min_smoke_way			= 15.f;			// from the enemy, there is no room for a cloud before him
 static const float	s_smoke_way_factor		= .4f;			// of the way, the nearer to the enemy, the more is hidden from him
+static const float	s_close_smoke_distance	= 4.f;			// before the feet of the enemy, for the one who comes through it with a shotgun
 static const float	s_max_smoke_distance	= 12.f;			// from him
 
 static const u32	s_launch_start_time		= 1500;			// after the beginning of an attack, nobody launches anything by then
@@ -1188,7 +1189,7 @@ bool CAgentPlanManager::find_smoke_target	(Fvector &position) const
 		if (goes_round(&stalker))
 			direction.add				(detour_direction(&stalker)).normalize_safe();
 
-		position.mad					(enemy_position,direction,_min(distance*s_smoke_way_factor,s_max_smoke_distance));
+		position.mad					(enemy_position,direction,goes_first(stalker) && stalker.shotgunner() ? s_close_smoke_distance : _min(distance*s_smoke_way_factor,s_max_smoke_distance));
 		u32 const						level_vertex_id = ai().level_graph().vertex_id(position);
 		if (!ai().level_graph().valid_vertex_id(level_vertex_id))
 			continue;

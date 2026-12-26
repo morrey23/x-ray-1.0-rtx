@@ -70,6 +70,9 @@
 
 #include "../../trajectories.h"
 #include "../../stalker_combat_actions.h"
+#include "../../../xrEngine/Environment.h"
+#include "../../../xrEngine/Wind.h"
+#include "../../gamepersistent.h"
 
 using namespace StalkerSpace;
 
@@ -90,6 +93,9 @@ static float const DARK_DISPERSION_FACTOR = 2.f;
 static float const STUNNED_DISPERSION_FACTOR = 4.f;
 static float const SUPPRESSED_DISPERSION_FACTOR = 1.f;		// of the suppression, so much is added
 static float const LAST_STAND_DISPERSION_FACTOR = 2.5f;		// from the ground, with a wound
+static u32	 const SMOKE_FIRE_INTERVAL = 2500;				// so long a man of the middle rank fires where he has seen the enemy before the smoke
+static float const SMOKE_DISPERSION_FACTOR = 3.f;			// of the blindness, so much is added
+static float const SMOKE_CLEAR_FACTOR = .3f;				// nobody makes out a man through a thicker one
 static float const BLIND_DISPERSION_FACTOR = 5.f;			// he holds the weapon over his head and does not look
 static float const RECOIL_DISPERSION_FACTOR = .1f;			// of every round, for the one who shoots twice as wide with this weapon
 static float const MAX_DISPERSION = 10.f;					// degrees : whatever has come together, he fires at the enemy and not at the sky
@@ -139,6 +145,7 @@ float CAI_Stalker::GetWeaponAccuracy() const
 		base			*= DARK_DISPERSION_FACTOR + (1.f - DARK_DISPERSION_FACTOR)*memory().visual().object_visibility(enemy);
 
 	base				*= 1.f + SUPPRESSED_DISPERSION_FACTOR*suppression();
+	base				*= 1.f + SMOKE_DISPERSION_FACTOR*blindness();
 
 	const CStalkerCombatActionSmartCover	*action = smart_cover_action();
 	if (action && action->fires_blindly())
@@ -1181,6 +1188,11 @@ void CAI_Stalker::update_range_fov(float &new_range, float &new_fov, float start
 	return					(inherited::update_range_fov(new_range, new_fov, range, fov));
 }
 
+static bool smoke_between(const Fvector &from, const Fvector &to)
+{
+	return					(g_pGamePersistent->Environment().eff_Wind->GetClear(from, to) < SMOKE_CLEAR_FACTOR);
+}
+
 bool CAI_Stalker::fire_make_sense()
 {
 	// if we do not have an enemy
@@ -1209,6 +1221,10 @@ bool CAI_Stalker::fire_make_sense()
 		return				(false);
 
 	if (Device.dwTimeGlobal > last_time_seen + FIRE_MAKE_SENSE_INTERVAL)
+		return				(false);
+
+	// into smoke he fires at random for a while, and then only shows where he is
+	if (smoke_between(eye_matrix.c, memory().memory(enemy).m_object_params.m_position) && (Device.dwTimeGlobal > last_time_seen + iFloor(rank_delay()*float(SMOKE_FIRE_INTERVAL))))
 		return				(false);
 
 	// the one who covers his comrades or goes back keeps the head of the enemy down, whatever he hides behind
@@ -1322,7 +1338,11 @@ bool CAI_Stalker::enemy_distracted() const
 	if (!enemy)
 		return				(false);
 
-	if (enemy->stunned() || agent_manager().plan().enemy_held_down())
+	if (enemy->stunned() || enemy->blinded() || agent_manager().plan().enemy_held_down())
+		return				(true);
+
+	// he is not seen while he comes through the smoke
+	if (smoke_between(eye_matrix.c, enemy->Position()))
 		return				(true);
 
 	const CInventoryOwner	*owner = smart_cast<const CInventoryOwner*>(enemy);
@@ -1344,9 +1364,13 @@ bool CAI_Stalker::good_shot(u32 start_time) const
 	static const float		min_aim_time = 700.f;		// of a man of the middle rank
 	static const float		max_wait_time = 6000.f;		// of the most experienced
 	static const float		far_shot_interval = 4.f;	// seconds, of a man of the middle rank
+	static const float		max_far_factor = 1.4f;		// of his distance, farther it is only noise
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
 	if (enemy && too_far_to_kill_enemy(enemy->Position())) {
+		if (Position().distance_to(enemy->Position()) > max_far_factor*shot_distance())
+			return			(false);
+
 		const CAgentPlanManager	&plan = agent_manager().plan();
 		bool const			needed = plan.covers(this) || plan.need_covering_fire() || (hit_lately() && enemies_see_me()) || (enemy->human_being() && !thinks_of_covers());
 		return				(needed && (Device.fTimeGlobal > smart_cast<const CWeapon*>(best_weapon())->m_fPredBulletTime + rank_delay()*far_shot_interval));
@@ -1697,6 +1721,24 @@ void CAI_Stalker::stun(float power, const Fvector &position)
 bool CAI_Stalker::should_kneel() const
 {
 	return					(stunned(m_stun_kneel_time));
+}
+
+bool CAI_Stalker::should_grope() const
+{
+	static const u32		period = 7000, start_time = 1500;	// he begins in the first of these seconds, everybody has his own
+
+	u32 const				time = Device.dwTimeGlobal + ID()*977;
+	if ((time%period > start_time) || smart_cover_action() || seized() || wounded() || enemy_near())
+		return				(false);
+
+	CRandom					random(s32(u32(ID())*73856093 ^ (time/period)*19349663));
+	return					((random.randF() < rank_fright()) && blinded());
+}
+
+bool CAI_Stalker::makes_use_of_smoke() const
+{
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	return					(enemy && enemy->human_being() && (rank_delay() < 1.f) && !limps() && !sniper() && !machine_gunner() && !outmatched() && blinded());
 }
 
 // he has not heard what it was, but he remembers where

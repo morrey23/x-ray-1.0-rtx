@@ -30,6 +30,7 @@ local function join(team, community, squad, section, x, dx, z, dz, count, rank, 
 			local id = fight.ids[#fight.ids]
 			local n = level.object_by_id(id)
 			if n then n:set_character_community(community, squad, squad) n:set_relation(game_object.friend, db.actor) if not open then n:add_restrictions("bar_restrictor,bar_arena_restrictor", "") end end	-- the arena is closed for everybody else
+			if n and arena.smokes and i <= 2 then for k = 1, 2 do alife():create("grenade_gd-05", n:position(), n:level_vertex_id(), n:game_vertex_id(), id) end end
 			if n and arena.medkits then for _, s in ipairs({ "medkit", "bandage" }) do alife():create(s, n:position(), n:level_vertex_id(), n:game_vertex_id(), id) end end
 			table.insert(team, id)
 		end

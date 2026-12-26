@@ -205,7 +205,7 @@ CInventoryItem *CAI_Stalker::medicine() const
 // nobody is after him now : neither bullets nor a grenade nor an enemy at hand
 bool CAI_Stalker::healing_disturbed() const
 {
-	return					(hit_lately() || !fis_zero(suppression()) || enemy_near() || grenade());
+	return					(hit_lately() || suppressed() || enemy_near() || grenade());
 }
 
 // Nobody sees him, his hands are free, and nobody else does it for him. In a squad two do not do it at once, as they do not reload

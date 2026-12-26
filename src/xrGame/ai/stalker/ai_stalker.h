@@ -514,6 +514,8 @@ public:
 
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;
+	bool						should_grope() const;	// a novice in thick smoke covers his eyes with his hand, and after a while again
+	bool						makes_use_of_smoke() const;	// he knows where the enemy is, and the enemy does not know where he goes
 	bool						seize(const Fvector &position, LPCSTR motion);
 	IC		bool						seized() const;
 	IC		const MotionID				&seize_motion() const;

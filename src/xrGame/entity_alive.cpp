@@ -25,6 +25,8 @@
 #include "BodyPiece.h"
 #include "WeaponShotgun.h"
 #include "Actor.h"
+#include "../xrEngine/Environment.h"
+#include "../xrEngine/Wind.h"
 
 #define SMALL_ENTITY_RADIUS		0.6f
 #define BLOOD_VISIBLE_DISTANCE	100.f	// the renderer refuses marks that are farther
@@ -289,6 +291,20 @@ void CEntityAlive::reinit()
 void CEntityAlive::stun		(float power, const Fvector &position)
 {
 	m_stun_end_time			= _max(m_stun_end_time,Device.dwTimeGlobal + iFloor(power*float(m_stun_time)));
+}
+
+float CEntityAlive::GetBlindness	(const Fvector &eyes)
+{
+	static const float		distance = 2.5f;
+
+	const CEffect_Wind		&wind = *g_pGamePersistent->Environment().eff_Wind;
+	if (!wind.GetSmokeCount())
+		return				(0.f);
+
+	float					clear = 0.f;
+	for (u32 i = 0; i < 4; ++i)
+		clear				+= wind.GetClear(eyes,Fvector().set(eyes.x + (i < 2 ? distance*float(1 - int(i%2)*2) : 0.f),eyes.y,eyes.z + (i < 2 ? 0.f : distance*float(1 - int(i%2)*2))));
+	return					(1.f - .25f*clear);
 }
 
 void CEntityAlive::reload		(LPCSTR section)
