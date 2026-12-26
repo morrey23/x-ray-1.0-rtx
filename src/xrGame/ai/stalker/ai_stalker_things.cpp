@@ -104,6 +104,7 @@ bool CAI_Stalker::can_fire_at_thing			(const CExplosiveItem &thing) const
 	static const float					time = 2.f;					// he aims, it burns for a while
 	static const float					hit_gap = .3f;				// the ray meets the thing itself before its middle
 	static const float					range_factor = 1.5f;		// it is bigger than a man and does not run
+	static const float					own_factor = .8f;			// of the radius, he himself steps back while it burns
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	MemorySpace::CMemoryInfo			mem_object = enemy ? memory().memory(enemy) : MemorySpace::CMemoryInfo();
@@ -128,7 +129,7 @@ bool CAI_Stalker::can_fire_at_thing			(const CExplosiveItem &thing) const
 	if (hit && (result.O != &thing) && (result.range < distance - hit_gap))
 		return							(false);
 
-	return								(!can_kill_member_by_grenade(center,radius,time));
+	return								((center.distance_to(Position()) > own_factor*radius) && !can_kill_member(center,radius,thinks_of_covers() ? time : 0.f));
 }
 
 // he fires at it instead of the enemy till it burns, 0 if there is none
