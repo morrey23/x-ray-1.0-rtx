@@ -195,7 +195,7 @@ bool CAI_Stalker::should_search_body	()
 	static float const	search_interval = 1500.f;	// of a man of the middle rank
 	static u32 const	max_search_time = 40000;	// something is in his way, he gives it up
 	static u32 const	failed_interval = 60000;
-	static float const	max_distance = 25.f;		// for the greediest of the novices
+	static float const	max_distance = 60.f;		// for the greediest of the novices
 	static u32 const	max_fight_time = 60000;		// he has thought of other things since then
 	static float const	min_death_time = 1.5f;		// seconds
 	static float const	max_death_time = 180.f;		// it is not of this fight
@@ -246,9 +246,8 @@ bool CAI_Stalker::should_search_body	()
 		float const		death_time = float(s64(Level().GetGameTime() - body->GetGameDeathTime()))/(1000.f*Level().GetGameTimeFactor());
 		if ((distance >= min_distance) || (death_time < min_death_time) || (death_time > max_death_time) || !is_relation_enemy(body))
 			continue;
-		if (!memory().visual().visible_now(body) || !memory().item().useful(body) || !can_search_body(*body) || (std::find(taken.begin(),taken.end(),body->ID()) != taken.end()))
-			continue;
-		if (useful_loot(*body).empty())
+		// he remembers where the enemy has fallen, and what there is to take he will see there
+		if (!memory().item().useful(body) || !can_search_body(*body) || (std::find(taken.begin(),taken.end(),body->ID()) != taken.end()))
 			continue;
 		nearest			= body;
 		min_distance	= distance;
