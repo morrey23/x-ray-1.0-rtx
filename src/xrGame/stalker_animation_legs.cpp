@@ -157,6 +157,20 @@ float CStalkerAnimationManager::legs_mixed_part			()
 	return						(blend ? blend->blendAmount/blend->blendPower : 1.f);
 }
 
+// as fast as the legs step now, from the last motion to this one
+float CStalkerAnimationManager::legs_mixed_speed			()
+{
+	return						(legs().blend() ? (m_target_speed - m_previous_speed)*legs().blend()->blendAmount + m_previous_speed : 0.f);
+}
+
+// The way tells its speed at once, but he goes no faster than the legs step. A part of it is needed for the first step
+float CStalkerAnimationManager::legs_speed				(float path_speed)
+{
+	static const float			min_part = .2f;
+
+	return						(legs().blend() ? _min(path_speed,_max(legs_mixed_speed(),min_part*path_speed)) : path_speed);
+}
+
 // how well he steps where he goes, from 0 to 1 : till the body has turned he would glide
 float CStalkerAnimationManager::legs_turned_part			()
 {

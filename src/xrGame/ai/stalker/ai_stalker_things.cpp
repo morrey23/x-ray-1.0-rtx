@@ -13,7 +13,7 @@
 #include "../../weapon.h"
 #include "../../inventory.h"
 #include "../../memory_manager.h"
-#include "../../memory_space.h"
+#include "../../memory_space_impl.h"
 #include "../../enemy_manager.h"
 #include "../../agent_manager.h"
 #include "../../agent_plan_manager.h"

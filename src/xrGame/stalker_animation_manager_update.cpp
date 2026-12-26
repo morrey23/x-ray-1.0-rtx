@@ -219,8 +219,16 @@ IC	void CStalkerAnimationManager::play_torso				()
 
 	// the hands keep up with the weapon : CWeapon::GetMotionDelay
 	CWeapon const* const	weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
-	if (weapon && torso().blend() && (weapon->GetState() == CWeapon::eReload))
-		torso().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(torso().animation())->Speed()/weapon->GetMotionDelay(CWeapon::eReload);
+	CBlend* const			blend = torso().blend();
+	if (!weapon || !blend || (weapon->GetState() != CWeapon::eReload))
+		return;
+
+	blend->speed			= m_skeleton_animated->LL_GetMotionDef(torso().animation())->Speed()/weapon->GetMotionDelay(CWeapon::eReload);
+
+	// a weapon that needs longer than the hands would make them begin anew at the end
+	static const float		min_speed = .3f;
+	if (blend->stop_at_end && weapon->MotionTimeLeft())
+		blend->speed		= _min(blend->speed,_max(1000.f*(blend->timeTotal - blend->timeCurrent)/float(weapon->MotionTimeLeft()),min_speed));
 }
 
 bool CStalkerAnimationManager::play_sign					()
@@ -244,17 +252,13 @@ void CStalkerAnimationManager::play_legs					()
 	bool					first_time = !legs().animation();
 	bool					result = legs().animation(assign_legs_animation());
 	
-	if (!first_time && !result && legs().blend()) {
-		float				amount = legs().blend()->blendAmount;
-		m_previous_speed	= (m_target_speed - m_previous_speed)*amount + m_previous_speed;
-	}
+	if (!first_time && !result && legs().blend())
+		m_previous_speed	= legs_mixed_speed();
 
 	legs().play				(m_skeleton_animated,legs_play_callback,false,false,!fis_zero(m_target_speed));
-	
-	if (result && legs().blend()) {
-		float				amount = legs().blend()->blendAmount;
-		speed				= (m_target_speed - m_previous_speed)*amount + m_previous_speed;
-	}
+
+	if (result)
+		speed				= legs_mixed_speed();
 
 	if (fis_zero(speed))
 		return;

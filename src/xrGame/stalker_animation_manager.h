@@ -150,6 +150,7 @@ private:
 			void					legs_assign_direction	(float switch_factor, const EMovementDirection &direction);
 			void					legs_process_direction	(float yaw);
 			float					legs_mixed_part			();
+			float					legs_mixed_speed		();
 			EMovementDirection		legs_direction			(float yaw, bool started);
 			MotionID				legs_move_animation		();
 			MotionID				legs_no_move_animation	();
@@ -166,6 +167,7 @@ private:
 
 public:
 			float					legs_turned_part		();
+			float					legs_speed				(float path_speed);
 			bool					can_sprint				();
 			MotionID				assign_global_animation	(bool &animation_movement_controller);
 	IC		bool					non_script_need_update	() const;
