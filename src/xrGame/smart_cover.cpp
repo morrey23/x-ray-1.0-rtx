@@ -632,7 +632,7 @@ float smart_cover::luminocity(Fvector const& position, CObject* object)
 	Fvector				light		= Fvector(environment.ambient).mad(Fvector().set(environment.hemi_color.x, environment.hemi_color.y, environment.hemi_color.z), sky);
 	if (open(Fvector(environment.sun_dir).invert().normalize_safe(), s_sun_distance))
 		light.add		(environment.sun_color);
-	return				clampr(_max(light.x, _max(light.y, light.z)), 0.f, 1.f);
+	return				clampr(_max(light.x, _max(light.y, light.z)) + object->ROS()->get_luminocity_lamps(eyes), 0.f, 1.f);
 }
 
 float smart_cover::view_part(loophole const& place, CObject* object)

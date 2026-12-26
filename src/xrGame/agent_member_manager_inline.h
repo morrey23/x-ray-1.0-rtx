@@ -28,7 +28,8 @@ IC	CAgentMemberManager::CAgentMemberManager(CAgentManager *object):
 m_last_throw_time(0),
 m_throw_time_interval(0),
 m_last_cry_type(u32(-1)),
-m_last_cry_time(0)
+m_last_cry_time(0),
+m_last_cry_object_id(u16(-1))
 {
 	VERIFY				(object);
 	m_object			= object;

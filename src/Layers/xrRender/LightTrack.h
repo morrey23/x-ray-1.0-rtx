@@ -78,6 +78,7 @@ public:
 	virtual	void			force_mode			(u32 mode)		{ MODE = mode;															};
 	virtual float			get_luminocity		();
 	virtual float			get_luminocity_hemi	()				{ return get_hemi();}
+	virtual float			get_luminocity_lamps	(const Fvector& position);
 	virtual float*			get_luminocity_hemi_cube		()				{ return hemi_cube_smooth;}
 
 	void					add					(light*			L);

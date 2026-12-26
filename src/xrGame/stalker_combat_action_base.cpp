@@ -41,6 +41,8 @@ const float hip_fire_angle_difference	= PI_DIV_4;		// from the hip he fires whil
 const float max_aiming_error			= PI/60.f;		// the weapon must have come to where he aims before he begins, or so near to the enemy, metres
 const float max_aiming_miss				= .5f;
 
+extern Fvector get_velocity				(const CEntityAlive &entity);
+
 CStalkerActionCombatBase::CStalkerActionCombatBase	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited	(object,action_name)
 {
@@ -53,6 +55,10 @@ void CStalkerActionCombatBase::initialize			()
 
 	m_start_position			= object().Position();
 	m_turn_value				= ::Random.randF();
+	m_enemy_moved_time			= 0;
+	m_freeze_start_time			= 0;
+	m_freeze_end_time			= 0;
+	m_freeze_cover				= 0;
 }
 
 void CStalkerActionCombatBase::finalize				()
@@ -113,7 +119,8 @@ void CStalkerActionCombatBase::fire					()
 	u32									min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
 	float								distance = enemy_position.distance_to(object_position);
 	// short bursts at one who has hidden, but a comrade who goes round needs all the fire
-	if (!object().memory().visual().visible_now(object().memory().enemy().selected()) && !object().agent_manager().plan().need_covering_fire())
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (!object().memory().visual().visible_now(object().memory().enemy().selected()) && !plan.need_covering_fire() && !plan.covers(&object()))
 		distance						= flt_max;
 	select_queue_params					(distance,min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 	object().CObjectHandler::set_goal	(eObjectActionFire1,object().best_weapon(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
@@ -197,11 +204,17 @@ void CStalkerActionCombatBase::look_around			(const Fvector &enemy_position)
 	static const float					closed_value = .3f;		// a wall is so near that nobody comes from there
 	static const float					angles[] = { 0.f, PI_DIV_2, -PI_DIV_2, PI - PI_DIV_4, PI_DIV_4 - PI };
 
+	// each of a pair has a half of the circle, and they stand back to back
+	CAgentPlanManager::ESector const	sector = object().agent_manager().plan().sector(&object());
+	u32 const							angle_count = sector == CAgentPlanManager::eSectorAll ? sizeof(angles)/sizeof(angles[0]) : 3;
+
 	float								yaw,pitch;
 	Fvector().sub						(enemy_position,object().Position()).getHP(yaw,pitch);
+	if (sector == CAgentPlanManager::eSectorBack)
+		yaw								= angle_normalize(yaw + PI);
 	// comrades do not look to the same side
 	u32 const							look = object().ID() + (Device.dwTimeGlobal - start_level_time())/iFloor(object().rank_delay()*look_time);
-	float const							angle = angle_normalize(yaw + angles[look % (sizeof(angles)/sizeof(angles[0]))]);
+	float const							angle = angle_normalize(yaw + angles[look % angle_count]);
 	if (ai().level_graph().cover_in_direction(angle,object().ai_location().level_vertex_id()) > closed_value)
 		yaw								= angle;
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,0.f),true));
@@ -284,6 +297,11 @@ bool CStalkerActionCombatBase::detour				(const Fvector &enemy_position)
 {
 	const CAgentPlanManager				&plan = object().agent_manager().plan();
 	if (object().movement().path_completed() && !plan.in_place(&object())) {
+		if (plan.waits_for_partner(&object())) {
+			object().movement().set_body_state	(eBodyStateCrouch);
+			return						(false);
+		}
+
 		const CCoverPoint				*point = object().find_detour_cover(enemy_position,plan.detour_direction(&object()));
 		if (point) {
 			object().agent_manager().location().make_suitable	(&object(),point);
@@ -297,6 +315,63 @@ bool CStalkerActionCombatBase::detour				(const Fvector &enemy_position)
 		}
 	}
 	return								(plan.in_place(&object()) && plan.can_attack());
+}
+
+// The one whom he steals up to turns his face to him, or stops and listens : he crouches and stands still, or behind what is at arm's length, and for a while after the other has looked away.
+// He does not wait for ever, and after it he chooses his way anew
+bool CStalkerActionCombatBase::freeze				(const CEntityAlive &enemy)
+{
+	static const u32					listen_time = 500;		// after the last step of the enemy
+	static const float					min_speed = .5f;
+	static const float					max_step = 3.f;			// of the most experienced, to something that hides him
+	static const float					arrived_distance = .5f;
+
+	StalkerSpace::SStealthStyle const	style = object().stealth_style();
+	if (!object().steals_up() || (style.m_freeze_time <= 0.f)) {
+		m_freeze_start_time				= 0;
+		return							(false);
+	}
+
+	// he has gone round and waits for the others, he stands still already
+	if (!m_freeze_start_time && object().agent_manager().plan().in_place(&object()))
+		return							(false);
+
+	bool const							moves = object().memory().visual().visible_now(&enemy) && (get_velocity(enemy).magnitude() > min_speed);
+	if (moves)
+		m_enemy_moved_time				= Device.dwTimeGlobal;
+
+	bool const							listens = !moves && m_enemy_moved_time && (Device.dwTimeGlobal < m_enemy_moved_time + listen_time);
+	bool const							watched = object().watched_by(enemy);
+	if (watched || listens) {
+		if (!m_freeze_start_time) Msg("PROBE_STEAL %d rank %d stands still : %s, %.1f m off, for %.1f s",object().ID(),object().Rank(),watched ? "the enemy looks at him" : "the enemy has stopped",object().Position().distance_to(enemy.Position()),style.m_freeze_time/1000.f); // PROBE
+		if (!m_freeze_start_time) {
+			m_freeze_start_time			= Device.dwTimeGlobal;
+			m_freeze_cover				= object().find_dark_cover(object().memory().memory_position(&enemy),0.f,object().rank_cover()*max_step);
+		}
+		m_freeze_end_time				= Device.dwTimeGlobal + iFloor(style.m_freeze_time);
+	}
+
+	if (!m_freeze_start_time)
+		return							(false);
+
+	bool const							waits = Device.dwTimeGlobal < m_freeze_end_time;
+	if (waits && (Device.dwTimeGlobal < m_freeze_start_time + iFloor(style.m_patience))) {
+		bool const						hides = m_freeze_cover && (object().Position().distance_to(m_freeze_cover->position()) > arrived_distance);
+		if (hides) {
+			object().movement().set_level_dest_vertex	(m_freeze_cover->level_vertex_id());
+			object().movement().set_desired_position	(&m_freeze_cover->position());
+		}
+		else
+			object().movement().set_nearest_accessible_position	();
+		object().movement().set_body_state			(eBodyStateCrouch);
+		object().movement().set_movement_type		(hides ? eMovementTypeWalk : eMovementTypeStand);
+		return							(true);
+	}
+
+	object().movement().set_movement_type	(eMovementTypeWalk);
+	if (!waits)
+		m_freeze_start_time				= 0;
+	return								(false);
 }
 
 void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance, u32 &min_queue_size, u32 &max_queue_size, u32 &min_queue_interval, u32 &max_queue_interval) const

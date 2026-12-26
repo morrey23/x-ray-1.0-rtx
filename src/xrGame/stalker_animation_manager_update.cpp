@@ -20,6 +20,8 @@
 #include "motion_room.h"
 #include "stalker_planner.h" // PROBE
 #include "sight_manager.h" // PROBE
+#include "agent_manager.h" // PROBE
+#include "agent_plan_manager.h" // PROBE
 #include "../xrEngine/SkeletonMotions.h" // PROBE
 
 static LPCSTR PROBE_name(IKinematicsAnimated& animated, MotionID motion) { if (!motion.valid()) return "-"; accel_map* names = const_cast<shared_motions&>(animated.LL_MotionsSlot(motion.slot)).cycle(); for (auto const& i : *names) if (i.second == motion.idx) return *i.first; names = const_cast<shared_motions&>(animated.LL_MotionsSlot(motion.slot)).fx(); for (auto const& i : *names) if (i.second == motion.idx) return *i.first; return "?"; }
@@ -281,6 +283,9 @@ void CStalkerAnimationManager::update_impl					()
 	if (!object().g_Alive())
 		return;
 
+	if (object().movement().speed(object().character_physics_support()->movement()) >= EPS_L)
+		m_move_time			= Device.dwTimeGlobal;
+
 	update_tracks			();
 	end_interrupted			();
 	play_delayed_callbacks	();
@@ -339,6 +344,21 @@ static void PROBE_slide(CAI_Stalker& object, CStalkerAnimationManager& manager, 
 	records.erase(object.ID());
 }
 
+// PROBE : who is carried while his legs do not walk, in windows of a second
+static void PROBE_carried(CAI_Stalker& object, CStalkerAnimationManager& manager, IKinematicsAnimated& animated)
+{
+	struct record { Fvector start; u32 time, frames, idle, changes, stops; MotionID motion; float way, max_step; Fvector last; bool stood; };
+	static xr_map<u16,record> records;
+	record& w = records[object.ID()]; MotionID const motion = manager.legs().animation(); LPCSTR const name = PROBE_name(animated, motion); bool const walks = strstr(name, "walk") || strstr(name, "run") || strstr(name, "escape");
+	bool const stands = manager.standing(); u32 const time = Device.dwTimeGlobal;
+	if (!motion.valid() || (time > w.time + 1500)) { w.start = w.last = object.Position(); w.time = time; w.frames = w.idle = w.changes = w.stops = 0; w.way = w.max_step = 0.f; w.motion = motion; w.stood = stands; return; }
+	float const step = object.Position().distance_to(w.last); w.last = object.Position(); w.way += step; w.max_step = _max(w.max_step, step); ++w.frames; if (!walks && (step > .003f)) ++w.idle; if (!(motion == w.motion)) ++w.changes; w.motion = motion; if (stands != w.stood) ++w.stops; w.stood = stands;
+	if (time < w.time + 1000) return;
+	if ((w.way > .2f) && ((w.idle*4 > w.frames) || (w.stops > 3)))
+		Msg("PROBE_CARRIED %d act %d %s, %s : went %.2f m, %d of %d frames with legs that stand, %d motions, %d stops and starts, the longest step %.2f, type %d wants %d, state %d wants %d, speed %.2f, path done %d, blocked %d, suppressed %d, covers %d", object.ID(), object.combat_action_id(), object.movement().body_state() ? "stands" : "crouches", name, w.way, w.idle, w.frames, w.changes, w.stops, w.max_step, object.movement().movement_type(), object.movement().target_movement_type(), object.movement().body_state(), object.movement().target_body_state(), object.movement().speed(), object.movement().path_completed(), object.fire_blocked(), object.suppressed(), object.agent_manager().plan().covers(&object));
+	w.time = 0;
+}
+
 // PROBE : who changes his pose or the motion of his hands more often than a man does, with what he was busy
 static void PROBE_twitch(CAI_Stalker& object, CStalkerAnimationManager& manager, IKinematicsAnimated& animated)
 {
@@ -383,6 +403,7 @@ void CStalkerAnimationManager::update						()
 		update_impl			();
 		PROBE_frozen(object(), *this, *m_skeleton_animated); // PROBE
 		if (object().g_Alive()) PROBE_twitch(object(), *this, *m_skeleton_animated); // PROBE
+		if (object().g_Alive()) PROBE_carried(object(), *this, *m_skeleton_animated); // PROBE
 		if (object().g_Alive()) PROBE_slide(object(), *this, *m_skeleton_animated); // PROBE
 		if (object().g_Alive()) PROBE_feet(object(), *this, *m_skeleton_animated, m_previous_speed_direction, m_current_direction); // PROBE
 	}

@@ -16,7 +16,7 @@ void CStateBurerAttackAntiAimAbstract::initialize()
 	object->set_script_capture	(false);
 	object->anim().set_override_animation	(eAnimAntiAimAbility);
 
-	const float					length = object->anim().get_animation_length(eAnimAntiAimAbility, u32(-1));
+	const float					length = object->anim().get_animation_length(eAnimAntiAimAbility);
 	m_time_pull					= time() + u32(1000.f*PULL_TIME*length);
 	m_time_anim_end				= time() + u32(1000.f*length);
 }

@@ -37,6 +37,12 @@ public:
 		eSignRadio,							// to those who have gone round and do not see him
 	};
 
+	enum ESector {							// what a man looks after while his partner is beside him and there is nobody to fire at
+		eSectorAll				= u32(0),	// he is alone
+		eSectorAhead,
+		eSectorBack,
+	};
+
 	typedef CAgentMemberManager::MEMBER_STORAGE		MEMBER_STORAGE;
 	typedef CAgentMemberManager::squad_mask_type	squad_mask_type;
 
@@ -49,6 +55,7 @@ private:
 		float				m_distance;
 		float				m_help;
 		float				m_courage;
+		float				m_pairs;
 	};
 
 private:
@@ -59,6 +66,7 @@ private:
 	Fvector					m_direction;		// from the enemy to the squad when the plan began
 	squad_mask_type			m_detour_masks[2];	// who goes round the enemy by the left and by the right side
 	squad_mask_type			m_run_mask;			// whose turn to run is
+	squad_mask_type			m_passed_mask;		// whose turn has been, if there are pairs
 	u32						m_run_time;
 	u32						m_smoke_time;		// when they have thrown a smoke grenade
 	u32						m_thing_time;		// when one of them has made use of a thing of the level
@@ -68,8 +76,15 @@ private:
 	ESign					m_sign;				// from the beginning of the plan
 	squad_mask_type			m_sign_mask;		// who gives it
 
+	// a new plan or another enemy does not change these
+	xr_vector<squad_mask_type>	m_pair_masks;	// two or three who keep together till one of them is killed
+	squad_mask_type			m_avenger_mask;		// whose partner has been killed
+	u16						m_avenged_id;		// by this enemy
+	u32						m_avenge_time;		// then
+
 protected:
 	IC		CAgentManager	&object				() const;
+			bool			holds_ground		(const CAI_Stalker &stalker) const;
 			MEMBER_STORAGE	fighters			() const;	// the leader is the first
 			float			quality				() const;	// of their work together, by the ranks : .25 of novices, 1.7 of masters
 			const CMemberEnemy	*find_enemy		(const MEMBER_STORAGE &fighters) const;
@@ -91,6 +106,11 @@ protected:
 			bool			choose_detour		(const MEMBER_STORAGE &fighters);
 			void			choose_sides		(const MEMBER_STORAGE &fighters);
 			void			update_detour		(const MEMBER_STORAGE &fighters);
+			void			update_pairs		(const MEMBER_STORAGE &fighters);
+			float			pair_distance		(const CAI_Stalker &stalker, squad_mask_type pair_mask) const;	// to the nearest of them
+			squad_mask_type	partner_mask		(const CAI_Stalker *stalker) const;	// the others of his pair, 0 : he fights by himself
+			bool			needs_cover			(const CAI_Stalker &stalker) const;	// he cannot fire now, his partner does it for him
+			void			answer_partner		(const MEMBER_STORAGE &fighters);	// the one who has asked to cover him
 			void			choose_runner		(const MEMBER_STORAGE &fighters);
 			void			choose_helper		(const MEMBER_STORAGE &fighters);
 			void			update_helper		();
@@ -111,25 +131,34 @@ public:
 	IC		EPlan			current_plan		() const;
 			ESign			sign				(const CAI_Stalker *stalker) const;	// that he gives at this moment
 
+			xr_vector<CAI_Stalker*>	partners	(const CAI_Stalker *stalker) const;	// those of his pair who hold their ground
+
+			ESector			sector				(const CAI_Stalker *stalker) const;
+			bool			waits_for_partner	(const CAI_Stalker *stalker) const;	// at a corner on their way round the enemy
+			float			partner_value		(const Fvector &position, const Fvector &partner_position) const;	// what is wrong with a place beside a partner, in the metres that he would run for another one
 			bool			goes_round			(const CAI_Stalker *stalker) const;
 			bool			can_detour			(const CAI_Stalker *stalker) const;
+			bool			can_steal_up		(const CAI_Stalker *stalker) const;	// in a squad, the others do not give him away
 			Fvector			detour_direction	(const CAI_Stalker *stalker) const;	// from the enemy to the place where he goes
 			bool			in_place			(const CAI_Stalker *stalker) const;	// he has gone round and waits
 			bool			can_attack			() const;
 			bool			can_advance			() const;	// nobody leaves, nobody hides himself
 			bool			need_covering_fire	() const;
 			bool			enemy_held_down		() const;
-			bool			suppresses			(const CAI_Stalker *stalker) const;	// he has a machine gun and fires without a break
+			bool			suppresses			(const CAI_Stalker *stalker) const;	// he has a machine gun or avenges his partner, and fires without a break
 			bool			holds_fire			(const CAI_Stalker *stalker) const;	// he has the enemy before him, but waits for the others
 
 			bool			can_run				(const CAI_Stalker *stalker) const;	// to the next cover
 			bool			withdraws			(const CAI_Stalker *stalker) const;	// and this cover is farther from the enemy
 			bool			covered				(const CAI_Stalker *stalker) const;	// he runs and somebody can fire for him
-			bool			covers				(const CAI_Stalker *stalker) const;	// he stays and fires while they go back
+			bool			covers				(const CAI_Stalker *stalker) const;	// he stays and fires while they go back or his partner needs it
 			float			weight				(const CCoverPoint *cover, const CAI_Stalker *stalker) const;
 			bool			watches_back		(const CAI_Stalker *stalker) const;
 			bool			can_reload			(const CAI_Stalker *stalker) const;
 			float			courage				(const CAI_Stalker *stalker) const;	// so many times stronger may be the enemies whom he is not afraid of
+
+			void			on_member_killed	(const CAI_Stalker *member, const CEntityAlive *enemy);
+			bool			avenges				(const CAI_Stalker *stalker, const CEntityAlive *enemy) const;	// for some seconds he presses the one who has killed his partner
 
 			CAI_Stalker		*helper				() const;	// he goes to a wounded comrade, 0 : nobody does
 			CAI_Stalker		*helped				() const;
