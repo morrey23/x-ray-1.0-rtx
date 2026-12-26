@@ -212,14 +212,18 @@ bool CAI_Stalker::find_kick					(const CPhysicsShellHolder &thing, CKick &result
 	static const float					max_way = 1.5f, way_speed = 3.f;
 	static const float					ready_time = .5f;			// he turns and swings his leg
 	static const float					min_enemy_distance = 2.2f;	// nearer than that he strikes himself
-	static const float					min_distance = .8f, max_distance = 5.f;	// from the thing to the enemy
-	static const float					near_distance = 3.f;		// so near to it he need not come nearer
+	static const float					min_distance = .8f;			// from the thing to the enemy
+	static const float					roll_distance = 12.f;		// what goes off need not hit him, it rolls to him and is fired at there
 	static const float					min_approach_speed = .7f;
 	static const float					hit_gap = .4f;
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if (!enemy || !enemy->g_Alive() || !memory().visual().visible_now(enemy))
 		return							(false);
+
+	bool const							rolls = get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing)) != 0;
+	float const							max_distance = rolls ? roll_distance : 5.f;
+	float const							near_distance = rolls ? roll_distance : 3.f;	// so near to it he need not come nearer
 
 	Fvector								center;
 	thing.Center						(center);
