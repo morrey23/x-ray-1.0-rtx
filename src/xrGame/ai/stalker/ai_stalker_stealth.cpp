@@ -19,12 +19,13 @@
 using namespace StalkerSpace;
 
 // Of a man who can not do it at all and of the best one. rank_cover() is the way from the first to the second : a novice has passed a third of it, a master all of it
-static const SStealthStyle				s_worst_style = { 1.f, 1.f, 0.f, -800.f, 0.f, 0.f };
-static const SStealthStyle				s_best_style = { .25f, .55f, PI_DIV_3, 2000.f, 8000.f, 8.f };
+static const SStealthStyle				s_worst_style = { 1.f, 1.f, 0.f, -800.f, 0.f, 0.f, -.4f, 0.f };
+static const SStealthStyle				s_best_style = { .25f, .55f, PI_DIV_3, 2000.f, 8000.f, 8.f, 1.f, 4000.f };
 
 // from the enemy, on the way from one to the other he goes slower and slower
 static const float						s_far_distance = 15.f;
 static const float						s_near_distance = 4.f;
+static const float						s_drop_back_distance = 10.f;	// nearer it is too late to go back
 
 SStealthStyle CAI_Stalker::stealth_style			() const
 {
@@ -36,6 +37,8 @@ SStealthStyle CAI_Stalker::stealth_style			() const
 	result.m_freeze_time				= value(s_worst_style.m_freeze_time,s_best_style.m_freeze_time);
 	result.m_patience					= value(s_worst_style.m_patience,s_best_style.m_patience);
 	result.m_light_value				= value(s_worst_style.m_light_value,s_best_style.m_light_value);
+	result.m_drop_back					= value(s_worst_style.m_drop_back,s_best_style.m_drop_back);
+	result.m_hide_time					= value(s_worst_style.m_hide_time,s_best_style.m_hide_time);
 	return								(result);
 }
 
@@ -77,6 +80,12 @@ bool CAI_Stalker::watched_by						(const CEntityAlive &enemy) const
 		return							(false);
 
 	return								(look.dotproduct(Fvector().sub(Position(),enemy.Position()).normalize_safe()) > _cos(stealth_style().m_watch_angle));
+}
+
+// it is chance, ask once when he is noticed
+bool CAI_Stalker::should_drop_back					(const CEntityAlive &enemy) const
+{
+	return								((Position().distance_to(enemy.Position()) >= s_drop_back_distance) && !under_fire() && !limps() && (::Random.randF() < stealth_style().m_drop_back));
 }
 
 float CAI_Stalker::stealth_speed					() const

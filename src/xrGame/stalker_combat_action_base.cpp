@@ -315,7 +315,7 @@ bool CStalkerActionCombatBase::freeze				(const CEntityAlive &enemy)
 	static const float					arrived_distance = .5f;
 
 	StalkerSpace::SStealthStyle const	style = object().stealth_style();
-	bool const							moves = get_velocity(enemy).magnitude() > min_speed;
+	bool const							moves = object().memory().visual().visible_now(&enemy) && (get_velocity(enemy).magnitude() > min_speed);
 	if (moves)
 		m_enemy_moved_time				= Device.dwTimeGlobal;
 

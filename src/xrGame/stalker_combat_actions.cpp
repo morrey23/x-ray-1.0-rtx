@@ -62,6 +62,10 @@ const float	RUN_TO_ENEMY_DISTANCE	= 15.f;		// nearer than that he walks
 const float	WALK_TO_ENEMY_DISTANCE	= 8.f;		// nearer than that he crouches
 const float	SURE_SHOT_DISTANCE		= 4.f;
 const u32	APPROACH_INTERVAL		= 1500;		// between two searches for a dark way, they cost rays
+const float	MIN_DROP_BACK_STEP		= 4.f;		// into the dark, when he has been noticed
+const float	MAX_DROP_BACK_STEP		= 15.f;
+const u32	MAX_DROP_BACK_TIME		= 8000;		// he is still seen after that, there is nothing left but to fire
+const u32	MAX_DROP_BACK_COUNT		= 2;		// the third time he fires
 
 const u32	CROUCH_LOOK_OUT_DELTA	= 5000;
 const u32	SUPPRESSED_STAY_TIME	= 1000;		// under bullets that pass near him, before he looks for another place
@@ -1540,6 +1544,9 @@ void CStalkerActionSuddenAttack::initialize					()
 	m_approach_cover							= 0;
 	m_approach_distance							= flt_max;
 	m_approach_time								= 0;
+	m_dark_cover								= 0;
+	m_drop_back_time							= 0;
+	m_drop_back_count							= 0;
 
 	// he does not go straight, the enemy must not meet his eyes. In a raid everybody goes round
 	bool const									raid = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRaid;
@@ -1591,6 +1598,54 @@ void CStalkerActionSuddenAttack::approach					(const Fvector &enemy_position, u3
 		object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(enemy_level_vertex_id),enemy_level_vertex_id);
 }
 
+// He has been noticed far from the enemy and nobody has hit him yet : an experienced one does not fire, he runs back into the dark, sits there till they lose him
+// and comes again from another side. False if there is nothing of it
+bool CStalkerActionSuddenAttack::drop_back					(const CEntityAlive &enemy, const Fvector &enemy_position)
+{
+	static const float					arrived_distance = 1.f;
+
+	bool const							seen = enemy_see_me();
+	if (!m_dark_cover) {
+		if ((m_drop_back_count == MAX_DROP_BACK_COUNT) || !object().should_drop_back(enemy))
+			return						(false);
+
+		m_dark_cover					= object().find_dark_cover(enemy_position,MIN_DROP_BACK_STEP,MAX_DROP_BACK_STEP);
+		if (!m_dark_cover)
+			return						(false);
+
+		m_drop_back_time				= Device.dwTimeGlobal;
+		++m_drop_back_count;
+		Msg								("PROBE_STEAL %d rank %d is noticed %.1f m off and drops back %.1f m, he is seen here %.2f, there %.2f",object().ID(),object().Rank(),object().Position().distance_to(enemy_position),object().Position().distance_to(m_dark_cover->position()),object().visible_part(object().Position(),enemy_position),object().visible_part(m_dark_cover->position(),enemy_position)); // PROBE
+	}
+
+	if (object().under_fire() || (seen && (Device.dwTimeGlobal >= m_drop_back_time + MAX_DROP_BACK_TIME)))
+		return							(false);
+
+	if (object().Position().distance_to(m_dark_cover->position()) > arrived_distance) {
+		object().movement().set_level_dest_vertex	(m_dark_cover->level_vertex_id());
+		object().movement().set_desired_position	(&m_dark_cover->position());
+		object().movement().set_body_state		(eBodyStateStand);
+		object().movement().set_movement_type	(eMovementTypeRun);
+		object().sight().setup			(CSightAction(SightManager::eSightTypePathDirection));
+		return							(true);
+	}
+
+	object().movement().set_nearest_accessible_position	();
+	object().movement().set_body_state	(eBodyStateCrouch);
+	object().movement().set_movement_type	(eMovementTypeStand);
+	object().sight().setup				(CSightAction(SightManager::eSightTypePosition,enemy_position,true));
+
+	u32 const							last_time_seen = enemy.visual_memory() ? enemy.visual_memory()->visible_object_time_last_seen(&object()) : u32(-1);
+	if (seen || ((last_time_seen != u32(-1)) && (Device.dwTimeGlobal < last_time_seen + iFloor(object().stealth_style().m_hide_time))))
+		return							(true);
+
+	m_dark_cover						= 0;
+	object().movement().set_movement_type	(eMovementTypeWalk);
+	object().agent_manager().member().member	(&object()).detour	(true);
+	Msg									("PROBE_STEAL %d rank %d has been lost and comes from another side",object().ID(),object().Rank()); // PROBE
+	return								(true);
+}
+
 void CStalkerActionSuddenAttack::execute					()
 {
 #ifdef TEST_MENTAL_STATE
@@ -1617,8 +1672,13 @@ void CStalkerActionSuddenAttack::execute					()
 	else
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 
+	bool const							hit = object().memory().hit().last_hit_time() > start_level_time();
+	if (!hit && (m_dark_cover || enemy_see_me()) && drop_back(*object().memory().enemy().selected(),mem_object.m_object_params.m_position))
+		return;
+
 	// he has been noticed, an ordinary fight begins anew
-	if (enemy_see_me() || (object().memory().hit().last_hit_time() > start_level_time())) {
+	if (hit || m_dark_cover || enemy_see_me()) {
+		Msg						("PROBE_STEAL %d rank %d gives it up %.1f m off : %s",object().ID(),object().Rank(),object().Position().distance_to(mem_object.m_object_params.m_position),hit ? "he is hit" : "he is noticed"); // PROBE
 		m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
 		m_storage->set_property	(eWorldPropertyLookedOut,		false);
 		m_storage->set_property	(eWorldPropertyPositionHolded,	false);

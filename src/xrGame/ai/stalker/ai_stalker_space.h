@@ -170,6 +170,8 @@ namespace StalkerSpace {
 		float		m_freeze_time;			// he does not stir so long after that, milliseconds, below zero he does not stop at all
 		float		m_patience;				// but goes on after so long in any case, the same
 		float		m_light_value;			// so many metres round a lit place he goes
+		float		m_drop_back;			// the probability that he goes back into the dark when he has been noticed, and does not fire
+		float		m_hide_time;			// so long he sits there before he comes again, milliseconds
 	};
 
 	enum EBodyAction {
