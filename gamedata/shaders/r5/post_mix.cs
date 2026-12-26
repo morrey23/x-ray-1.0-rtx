@@ -164,12 +164,23 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (any(id.xy >= uint2(window)))
 		return;
 	const float2 part	= id.xy / window;		// of the frame
-	float3 picture		= get_picture(first_place.xy + part * first_place.zw);
-	if (is_double > 0)
-		picture	= (picture + get_picture(second_place.xy + part * second_place.zw)) * 0.5;
+	const float2 first	= first_place.xy + part * first_place.zw;
+	const float2 second	= second_place.xy + part * second_place.zw;
+	float3 picture;
+	if (is_double > 0 && color.w < 1)
+	{
+		// stunned by a blast: the eyes do not hold the picture, it swims from one place to the other. Two sharp ones would look like stairs at every edge
+		static const uint STEPS	= 8;
+		const float start	= frac(52.9829189 * frac(dot(float2(id.xy), float2(0.06711056, 0.00583715))));
+		picture	= 0;
+		for (uint i = 0; i < STEPS; ++i)
+			picture	+= get_picture(lerp(first, second, (i + start) / STEPS)) / STEPS;
+	}
+	else
+		picture	= is_double > 0 ? (get_picture(first) + get_picture(second)) * 0.5 : get_picture(first);
 
 	picture	= lerp(dot(picture, gray.rgb), picture, gray.w);
 	if (color.w < 1)
-		picture	= lerp(picture * noise.SampleLevel(linear_wrap, noise_place.xy + part * noise_place.zw, noise_level).rgb * 2, picture, color.w);
+		picture	= lerp(picture * lerp(1, noise.SampleLevel(linear_wrap, noise_place.xy + part * noise_place.zw, noise_level).rgb * 2, is_double > 0 ? 0.35 : 1), picture, color.w);
 	finished[id.xy]	= float4(saturate((picture * color.rgb + brightness.rgb) * 2), 1);
 }
