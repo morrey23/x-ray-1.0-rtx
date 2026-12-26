@@ -779,9 +779,12 @@ void CEffect_Wind::UpdateSmoke()
 
 bool CEffect_Wind::HasBlast(const Fvector& place) const
 {
-	for (u32 i = 0; i < blasts.size(); ++i)
-		if (blasts[i].P.distance_to(place) < 3.f * blasts[i].radius)
+	// the pictures of a blast fly up to the ceiling and on
+	for (u32 i = 0; i < blasts.size(); ++i) {
+		const float			reach	= 3.f * blasts[i].radius, height = place.y - blasts[i].P.y;
+		if (blasts[i].P.distance_to_xz(place) < reach && height > -reach && height < 4.f * reach)
 			return			true;
+	}
 	return					false;
 }
 
