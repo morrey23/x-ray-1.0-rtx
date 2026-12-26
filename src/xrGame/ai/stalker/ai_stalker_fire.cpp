@@ -50,6 +50,9 @@
 #include "../../agent_enemy_manager.h"
 #include "../../level_graph.h"
 #include "../../actor.h"
+#include "../../torch.h"
+#include "../../smart_cover.h"
+#include "../../../xrEngine/CameraBase.h"
 #include "../../actor_memory.h"
 #include "../../PHMovementControl.h"
 #include "ai_stalker_space.h"
@@ -1457,6 +1460,47 @@ bool CAI_Stalker::waits_for_enemy() const
 
 	u32 const				last_time_seen = memory().visual().visible_object_time_last_seen(enemy);
 	return					((last_time_seen != u32(-1)) && (Device.dwTimeGlobal < last_time_seen + max_wait_time));
+}
+
+// The light of a torch on him and on the wall before him tells for certain that somebody is behind him, wherever he looks. Not in the light of the day
+void CAI_Stalker::notice_torch()
+{
+	static const float		max_distance = 20.f;
+	static const float		cone_cos = .87f;				// 30 degrees from the middle of the light
+	static const float		max_luminocity = .5f;			// of the full one, that comes from the sky to where he stands
+	static const float		min_part = .3f;					// of the light that gets to him
+	static const float		reaction_time = 500.f;			// of a man of the middle rank
+
+	if (!g_actor || !g_actor->g_Alive() || !is_relation_enemy(g_actor) || memory().visual().visible_now(g_actor) || wounded()) {
+		m_torch_light_time	= 0;
+		return;
+	}
+
+	bool					shines = false;
+	for (CAttachableItem *item : g_actor->attached_objects()) {
+		CTorch const* const	torch = smart_cast<CTorch*>(item);
+		shines				= shines || (torch && torch->torch_active());
+	}
+
+	Fvector					chest, eyes = g_actor->Position();
+	Center					(chest);
+	eyes.y					+= g_actor->CameraHeight();
+	Fvector const			way = Fvector().sub(chest, eyes);
+	float const				distance = way.magnitude();
+	if (!shines || (distance > max_distance) || (way.dotproduct(g_actor->cam_Active()->vDirection) < cone_cos*distance) ||
+		(smart_cover::sky_luminocity(chest, this) > max_luminocity*memory().visual().current_state().m_full_luminocity) || (smart_cover::shoot_factor(eyes, chest, this) < min_part)) {
+		m_torch_light_time	= 0;
+		return;
+	}
+
+	if (!m_torch_light_time)
+		m_torch_light_time	= Device.dwTimeGlobal;
+	if (Device.dwTimeGlobal < m_torch_light_time + iFloor(rank_delay()*reaction_time))
+		return;
+
+	Msg("PROBE_TORCH %d rank %d notices the torch %.1f m behind him, after %d ms, has an enemy %d", ID(), Rank(), distance, Device.dwTimeGlobal - m_torch_light_time, memory().enemy().selected() != 0); // PROBE
+	m_torch_light_time		= 0;
+	memory().make_object_visible_somewhen(g_actor);
 }
 
 bool CAI_Stalker::lies_in_wait() const

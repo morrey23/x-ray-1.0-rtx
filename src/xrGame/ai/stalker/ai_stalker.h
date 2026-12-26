@@ -447,6 +447,7 @@ public:
 	bool						experienced_sniper() const;
 	bool						undiscovered() const;
 	void						update_discovery();
+	void						notice_torch();
 	void						update_ambush();
 	bool						lies_in_wait() const;		// for an enemy who does not know of him, see update_ambush
 	bool						springs_ambush() const;		// he comes out and fires at once
@@ -486,6 +487,7 @@ private:
 	u32					m_shot_count;				// from the place that he has now
 	float				m_discovery;				// how sure the actor is that the sniper is there, from 0 to 1
 	u32					m_discovery_time;			// when he was sure last, 0 : never
+	u32					m_torch_light_time;			// since when the torch of the actor shines on him, 0 : it does not
 	u32					m_ambush_time;				// not before that he lies in wait again
 	u32					m_ambush_end_time;
 	u32					m_spring_end_time;

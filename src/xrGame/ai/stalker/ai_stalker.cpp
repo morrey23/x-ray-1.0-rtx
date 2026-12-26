@@ -169,6 +169,7 @@ void CAI_Stalker::reinit()
 	m_shot_count = 0;
 	m_discovery = 0.f;
 	m_discovery_time = 0;
+	m_torch_light_time = 0;
 	m_ambush_time = m_ambush_end_time = m_spring_end_time = 0;
 	m_ambush_distance = 0.f;
 	m_pick_distance = 0.f;
@@ -1227,6 +1228,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 		STOP_PROFILE
 
 		join_comrades();
+		notice_torch();
 		tell_comrades();
 		update_wound_stage();
 		update_healing();
