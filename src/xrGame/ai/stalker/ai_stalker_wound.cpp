@@ -748,6 +748,67 @@ Fvector CAI_Stalker::fight_direction(const Fvector &position) const
 	return					(weapon_shot_effector().IsActive() ? weapon_shot_effector_direction(result) : result);
 }
 
+static Fvector ground_point(const Fvector &position, CObject *object)
+{
+	static const float		height = .8f, depth = 1.2f;
+
+	Fvector const			start = Fvector().set(position.x, position.y + height, position.z);
+	collide::rq_result		result;
+	bool const				found = Level().ObjectSpace.RayPick(start, Fvector().set(0.f, -1.f, 0.f), height + depth, collide::rqtStatic, result, object);
+	return					(Fvector().set(position.x, found ? start.y - result.range : position.y, position.z));
+}
+
+// The motions know only an even floor: on a slope a half of him hung in the air and the other one was in the ground.
+// He is turned after his body has got its place and its yaw for this frame, slowly, so he lies down along it while he falls and stands upright again when he gets up
+void CAI_Stalker::lie_along_ground()
+{
+	static const float		min_length = .8f;			// from the head to the feet over the floor, he lies then
+	static const float		half_width = .3f;
+	static const float		min_normal = .77f;			// 40 degrees, nobody lies on a steeper one
+	static const float		speed = 4.f;
+
+	Fvector const			up = Fvector().set(0.f, 1.f, 0.f);
+	Fvector					normal = up;
+	float					height = Position().y;
+	if (wounded() && !m_dragged_body && !animation_movement_controlled()) {
+		IKinematics			&skeleton = *smart_cast<IKinematics*>(Visual());
+		auto				bone = [&](LPCSTR name) { return skeleton.LL_GetTransform(skeleton.LL_BoneID(name)).c; };
+		Fvector				head = bone("bip01_head"), feet = Fvector().average(bone("bip01_l_foot"), bone("bip01_r_foot"));
+		head.y				= feet.y = 0.f;
+		Fvector				axis = Fvector().sub(head, feet);
+		if (axis.magnitude() > min_length) {
+			axis.normalize();
+			Fvector const	side = Fvector().set(axis.z, 0.f, -axis.x), middle = Fvector().average(head, feet);
+			Fvector			points[] = { head, feet, Fvector().mad(middle, side, half_width), Fvector().mad(middle, side, -half_width) };
+			Fvector			center = Fvector().set(0.f, 0.f, 0.f);
+			for (Fvector &point : points) {
+				XFORM().transform_tiny(point);
+				point		= ground_point(point, this);
+				center.mad	(point, .25f);
+			}
+			normal.crossproduct(Fvector().sub(points[0], points[1]), Fvector().sub(points[2], points[3])).normalize_safe();
+			if (normal.y < 0.f)
+				normal.invert();
+			if (normal.y < min_normal)
+				normal		= up;
+			else
+				height		= center.y - (normal.x*(Position().x - center.x) + normal.z*(Position().z - center.z))/normal.y;
+		}
+	}
+
+	float const				part = _min(speed*client_update_fdelta(), 1.f);
+	m_ground_normal.lerp	(m_ground_normal, normal, part).normalize_safe();
+	if (m_ground_normal.y > 1.f - EPS_S)
+		return;
+
+	Fmatrix					turn, transform;
+	turn.rotation			(Fvector().crossproduct(up, m_ground_normal).normalize_safe(), acosf(clampr(m_ground_normal.y, -1.f, 1.f)));
+	transform.mul_43		(turn, XFORM());
+	transform.c				= Position();
+	transform.c.y			+= part*(height - transform.c.y);
+	XFORM().set				(transform);
+}
+
 // two of them always think the same of each other, he does not change his mind in every frame
 static float opinion(const CAI_Stalker &stalker, const CAI_Stalker &other, u32 salt)
 {

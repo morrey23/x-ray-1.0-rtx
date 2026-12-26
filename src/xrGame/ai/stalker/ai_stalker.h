@@ -1024,6 +1024,7 @@ public:
 private:
 	bool								m_fights_on;
 	bool								m_feigns;		// he can fight on, but lies as if he could not
+	Fvector								m_ground_normal;	// under the one who lies, up under the others
 
 private:
 	bool						can_fight_on() const;
@@ -1101,6 +1102,7 @@ private:
 	Fvector						crawl_direction() const;
 	float						turn_crawl(const Fvector &target, float angle);
 	void						update_feigning();
+	void						lie_along_ground();
 
 	// who lies there may be helpless or only look so
 public:
