@@ -659,8 +659,8 @@ private:
 	u32					m_swing_vertex_id;
 	float				m_speed;
 	float				m_lean;				// so far he bends more than in the motion, radians
-	float				m_grip;				// the part of the way from the motion to the collar
-	float				m_aim;				// and of the pistol to the enemy
+	float				m_grip_weight;		// the part of the way from the motion to the collar
+	float				m_aim_weight;		// and of the pistol to the enemy
 	Fvector				m_aim_direction;	// in the frame of the object
 
 public:
