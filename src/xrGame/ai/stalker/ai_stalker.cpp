@@ -1214,6 +1214,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 		STOP_PROFILE
 
 		join_comrades();
+		tell_comrades();
 		update_wound_stage();
 		update_healing();
 		update_wound_recovery(dt);
@@ -1587,6 +1588,45 @@ void CAI_Stalker::join_comrades()
 	}
 	Msg("PROBE_JOIN %d (%s) rank %d leaves %d.%d with %d men for %d.%d with %d", ID(), *CharacterInfo().Community().id(), Rank(), g_Squad(), g_Group(), own_count, squad, group, count); // PROBE
 	ChangeTeam				(g_Team(), squad, group);
+}
+
+// a squad sees with the eyes of all its men, but another one that stands beside it does not : the one who sees the enemy tells them of him
+void CAI_Stalker::tell_comrades()
+{
+	PROBE_COST("tell"); // PROBE
+	static const float		max_distance = 15.f;
+	static const u32		tell_time = 1000;
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy || !memory().visual().visible_now(enemy))
+		return;
+
+	const MemorySpace::CVisibleObject	*seen = memory().visual().visible_object(enemy);
+	if (!seen)
+		return;
+
+	CAgentMemberManager::for_each_team_member(g_Team(), [&](const CMemberOrder &order) {
+		CAI_Stalker			&comrade = order.object();
+		if ((&comrade.agent_manager() == &agent_manager()) || !comrade.g_Alive() || (comrade.CharacterInfo().Community().index() != CharacterInfo().Community().index()))
+			return;
+
+		if ((comrade.Position().distance_to_sqr(Position()) > _sqr(max_distance)) || !comrade.is_relation_enemy(enemy))
+			return;
+
+		CVisualMemoryManager	&visual = comrade.memory().visual();
+		MemorySpace::squad_mask_type const	mask = comrade.agent_manager().member().mask(&comrade);
+		const MemorySpace::CVisibleObject	*known = visual.visible_object(enemy);
+		bool const			knows = known && known->m_squad_mask.test(mask);
+		if (knows && (known->m_level_time + tell_time > seen->m_level_time))
+			return;
+
+		if (!knows) Msg("PROBE_TELL %d (%s) tells %d of %d, %.1f m between them, had an enemy %d", ID(), *CharacterInfo().Community().id(), comrade.ID(), enemy->ID(), comrade.Position().distance_to(Position()), comrade.memory().enemy().selected() ? comrade.memory().enemy().selected()->ID() : -1); // PROBE
+		MemorySpace::CVisibleObject	told = *seen;
+		told.m_self_params.fill(&comrade);
+		told.m_squad_mask.assign(mask | (known ? known->m_squad_mask.get() : 0));
+		told.m_visible.assign(known ? known->m_visible.get() : 0);
+		visual.add_visible_object(told);
+	});
 }
 
 float CAI_Stalker::shedule_Scale()

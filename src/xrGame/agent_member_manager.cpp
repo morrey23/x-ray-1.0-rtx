@@ -22,6 +22,11 @@
 #include "enemy_manager.h"
 #include "visual_memory_manager.h"
 #include "ai/stalker/ai_stalker_space.h"
+#include "level.h"
+#include "seniority_hierarchy_holder.h"
+#include "team_hierarchy_holder.h"
+#include "squad_hierarchy_holder.h"
+#include "group_hierarchy_holder.h"
 
 // half of a squad fires at one enemy from the covers, but not less and not more than that
 const u32 MIN_LOOKED_OUT_COUNT				= 2;
@@ -250,6 +255,22 @@ u32 CAgentMemberManager::active_sound_count	(bool only_playing) const
 	}
 
 	return								(active_sound_count);
+}
+
+void CAgentMemberManager::for_each_team_member	(int team_id, const std::function<void(const CMemberOrder&)> &action)
+{
+	for (const CSquadHierarchyHolder *squad : Level().seniority_holder().team(team_id).squads()) {
+		if (!squad)
+			continue;
+
+		for (const CGroupHierarchyHolder *group : squad->groups()) {
+			if (!group || !group->get_agent_manager())
+				continue;
+
+			for (const CMemberOrder *order : group->agent_manager().member().members())
+				action					(*order);
+		}
+	}
 }
 
 // a detour, a reload, a death : they do not wait for the pause after a phrase of another man

@@ -1273,6 +1273,7 @@ public:
 	virtual	void						on_before_change_team();
 	virtual	void						on_after_change_team();
 	void						join_comrades();
+	void						tell_comrades();
 
 public:
 	virtual	void						create_anim_mov_ctrl(CBlend *b, Fmatrix *start_pose, bool local_animation);
