@@ -60,6 +60,7 @@ private:
 	Fvector					m_direction;		// from the enemy to the squad when the plan began
 	squad_mask_type			m_detour_masks[2];	// who goes round the enemy by the left and by the right side
 	squad_mask_type			m_run_mask;			// whose turn to run is
+	squad_mask_type			m_passed_mask;		// whose turn has been, if there are pairs
 	u32						m_run_time;
 	u32						m_smoke_time;		// when they have thrown a smoke grenade
 	u32						m_thing_time;		// when one of them has made use of a thing of the level
@@ -97,6 +98,7 @@ protected:
 			void			update_pairs		(const MEMBER_STORAGE &fighters);
 			float			pair_distance		(const CAI_Stalker &stalker, squad_mask_type pair_mask) const;	// to the nearest of them
 			squad_mask_type	partner_mask		(const CAI_Stalker *stalker) const;	// the others of his pair, 0 : he fights by himself
+			bool			needs_cover			(const CAI_Stalker &stalker) const;	// he cannot fire now, his partner does it for him
 			void			choose_runner		(const MEMBER_STORAGE &fighters);
 			void			choose_helper		(const MEMBER_STORAGE &fighters);
 			void			update_helper		();
@@ -119,6 +121,7 @@ public:
 
 			xr_vector<CAI_Stalker*>	partners	(const CAI_Stalker *stalker) const;	// those of his pair who hold their ground
 
+			float			partner_value		(const Fvector &position, const Fvector &partner_position) const;	// what is wrong with a place beside a partner, in the metres that he would run for another one
 			bool			goes_round			(const CAI_Stalker *stalker) const;
 			bool			can_detour			(const CAI_Stalker *stalker) const;
 			Fvector			detour_direction	(const CAI_Stalker *stalker) const;	// from the enemy to the place where he goes
@@ -133,7 +136,7 @@ public:
 			bool			can_run				(const CAI_Stalker *stalker) const;	// to the next cover
 			bool			withdraws			(const CAI_Stalker *stalker) const;	// and this cover is farther from the enemy
 			bool			covered				(const CAI_Stalker *stalker) const;	// he runs and somebody can fire for him
-			bool			covers				(const CAI_Stalker *stalker) const;	// he stays and fires while they go back
+			bool			covers				(const CAI_Stalker *stalker) const;	// he stays and fires while they go back or his partner needs it
 			float			weight				(const CCoverPoint *cover, const CAI_Stalker *stalker) const;
 			bool			watches_back		(const CAI_Stalker *stalker) const;
 			bool			can_reload			(const CAI_Stalker *stalker) const;

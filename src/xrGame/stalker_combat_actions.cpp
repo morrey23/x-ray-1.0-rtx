@@ -962,7 +962,8 @@ void CStalkerActionHoldPosition::execute		()
 	if (suppressed)
 		object().movement().set_body_state	(eBodyStateCrouch);
 
-	if (!suppressed && (object().agent_manager().plan().need_covering_fire() || object().agent_manager().plan().suppresses(&object())) && fire_make_sense() && object().good_shot(start_level_time())) {
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (!suppressed && (plan.need_covering_fire() || plan.covers(&object()) || plan.suppresses(&object())) && fire_make_sense() && object().good_shot(start_level_time())) {
 		object().agent_manager().member().cry_noninfo_phrase	(&object(),eStalkerSoundNeedBackup);
 		fire						();
 	}
@@ -3966,8 +3967,9 @@ void CStalkerCombatActionSmartCover::update_state	()
 		return;
 	}
 
-	// nobody hides for long while a comrade goes round the enemy
-	if (!time_is_out && !plan.need_covering_fire())
+	// nobody hides for long while a comrade goes round the enemy or his partner needs him
+	bool const							covers = plan.covers(&object()), need_covering_fire = covers || plan.need_covering_fire();
+	if (!time_is_out && !need_covering_fire)
 		return;
 
 	u32 const							last_member_death_time = object().last_member_death_time();
@@ -3983,18 +3985,18 @@ void CStalkerCombatActionSmartCover::update_state	()
 	EState const						look = motion("look_in") ? eStateIdle2Look : eStateLookout;
 	if (object().comes_closer(object().memory().memory_position(enemy)))
 		object().best_cover_can_try_advance	();
-	if (object().too_far_to_kill_enemy(object().memory().memory_position(enemy)) && !plan.need_covering_fire()) {
+	if (object().too_far_to_kill_enemy(object().memory().memory_position(enemy)) && !need_covering_fire) {
 		set_state						((motion("look_in") || motion("look")) && !enemy_seen_lately(object(),s_enemy_found_time) && (::Random.randF() < s_look_chance) ? look : eStateIdle);
 		return;
 	}
 
 	// enough of them fire at this enemy, he waits for his turn, but not a machine gunner
-	if (!object().machine_gunner() && !object().agent_manager().member().can_look_out(enemy)) {
+	if (!object().machine_gunner() && !covers && !object().agent_manager().member().can_look_out(enemy)) {
 		set_state						(eStateIdle);
 		return;
 	}
 
-	bool const							can_look = (motion("look_in") || motion("look")) && !plan.need_covering_fire();
+	bool const							can_look = (motion("look_in") || motion("look")) && !need_covering_fire;
 	float const							look_chance = !enemy_seen_lately(object(),s_enemy_forgotten_time) ? s_look_for_lost_chance : (object().machine_gunner() ? 0.f : s_look_chance);
 	set_state							(can_look && (::Random.randF() < look_chance) ? look : eStateIdle2Fire);
 }

@@ -113,7 +113,8 @@ void CStalkerActionCombatBase::fire					()
 	u32									min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
 	float								distance = enemy_position.distance_to(object_position);
 	// short bursts at one who has hidden, but a comrade who goes round needs all the fire
-	if (!object().memory().visual().visible_now(object().memory().enemy().selected()) && !object().agent_manager().plan().need_covering_fire())
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (!object().memory().visual().visible_now(object().memory().enemy().selected()) && !plan.need_covering_fire() && !plan.covers(&object()))
 		distance						= flt_max;
 	select_queue_params					(distance,min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 	object().CObjectHandler::set_goal	(eObjectActionFire1,object().best_weapon(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);

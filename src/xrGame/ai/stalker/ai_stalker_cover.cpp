@@ -1018,11 +1018,12 @@ static float front_part								(const Fvector &position, const CEntityAlive &ene
 }
 
 // what comrades make a place worse by, in the metres that he would run for another one
-float CAI_Stalker::comrades_value					(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const
+float CAI_Stalker::comrades_value					(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades, const xr_vector<CAI_Stalker*> &partners) const
 {
 	static const float					comrade_distance = 3.f;	// twice as far they do not crowd any more
 	static const float					crowd_value = 10.f;		// a comrade stands there or goes side by side with him
 	static const float					line_value = 12.f;		// one of them is before the barrel of the other
+	static const float					partner_line_value = 30.f;	// the same of his partner, who fires while he runs
 	static const float					side_value = 20.f;		// a comrade is on the same side of the enemy, for the most experienced; two thirds of it for a novice
 	static const float					side_angle = PI_DIV_2;	// and this is quite another side
 
@@ -1032,8 +1033,8 @@ float CAI_Stalker::comrades_value					(const Fvector &position, const xr_vector<
 	float								yaw, pitch;
 	Fvector().sub						(position,enemy_position).getHP(yaw,pitch);
 
-	float								crowd = 0.f, side = 0.f;
-	bool								line = false;
+	float								crowd = 0.f, side = 0.f, partner = 0.f;
+	bool								line = false, partner_line = false;
 	for (const CAI_Stalker *comrade : comrades) {
 		Fvector const					other = comrade->target_cover().position();
 		bool const						same_way = middle.distance_to_sqr(Fvector().average(comrade->Position(),other)) < _sqr(comrade_distance);
@@ -1041,20 +1042,30 @@ float CAI_Stalker::comrades_value					(const Fvector &position, const xr_vector<
 		if (!enemy)
 			continue;
 
-		line							= line || in_line(position,other,enemy_position) || in_line(other,position,enemy_position);
+		bool const						in_the_way = in_line(position,other,enemy_position) || in_line(other,position,enemy_position);
+		line							= line || in_the_way;
+		// a pair is together on one side, and he does not run before the barrel of the other either
+		if (std::find(partners.begin(),partners.end(),comrade) != partners.end()) {
+			partner						= _max(partner,agent_manager().plan().partner_value(position,other));
+			partner_line				= partner_line || in_the_way || in_line(other,middle,enemy_position);
+			continue;
+		}
+
 		float							other_yaw;
 		Fvector().sub					(other,enemy_position).getHP(other_yaw,pitch);
 		side							= _max(side,fade(angle_difference(yaw,other_yaw),side_angle));
 	}
 
 	// against a beast they keep together, and the one who is fired at only hides
-	if (enemy && (!enemy->human_being() || under_fire()))
-		side							= 0.f;
+	if (enemy && (!enemy->human_being() || under_fire())) {
+		side = partner					= 0.f;
+		partner_line					= false;
+	}
 
 	// a neutral man or the actor may be in the way too
 	line								= line || (enemy && can_kill_member_from(position,enemy_position));
 
-	return								(crowd_value*crowd + (line ? line_value : 0.f) + .5f*(1.f + rank_cover())*side_value*side);
+	return								(crowd_value*crowd + (partner_line ? partner_line_value : (line ? line_value : 0.f)) + partner + .5f*(1.f + rank_cover())*side_value*side);
 }
 
 // what a place lacks for a sniper, in the metres that he would run for a better one
