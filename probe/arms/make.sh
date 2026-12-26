@@ -1,0 +1,12 @@
+#!/bin/bash
+# make.sh <folder> : the real files of the game that move the weapon and the hands (weapon_room, stalker_animation_arms, stalker_animation_weapon) with small neighbours
+# instead of the engine, arms.exe is put into the folder. The bones are laid out in the order and as often as CKinematics does it : a feedback from one frame
+# to the next one is seen without the game. run.sh plays all the cases
+H="$(cd "$(dirname "$0")" && pwd)"; SRC="$H/../../src"; O="$1"; mkdir -p "$O"; cp -r "$H/xrGame" "$H/xrEngine" "$H/Include" "$O/"; cp "$SRC/xrEngine/EnnumerateVertices.h" "$O/xrEngine/"
+cp "$SRC"/xrGame/{weapon_room.cpp,weapon_room.h,bone_turn.h,stalker_animation_arms.cpp,stalker_animation_weapon.cpp} "$O/xrGame/"; sed -i "s|SOURCES|$(cygpath -m "$SRC")|" "$O/xrGame/stdafx.h"
+node -e "
+const fs=require('fs');const s=fs.readFileSync(process.argv[1],'latin1').replace(/\r\n/g,'\n');const a=s.indexOf('private:\n\tstruct arm {'),b=s.indexOf('private:\n\tIC\t\tbool\t\t\t\t\tstrapped');if(a<0||b<0)throw 1;
+fs.writeFileSync(process.argv[2],'#pragma once\n#include \"ai/stalker/ai_stalker.h\"\nnamespace weapon_room { struct surface; }\nstruct Pair { bool a; bool animation() const { return a; } };\nclass CStalkerAnimationManager { public: CAI_Stalker* m_object; IRenderVisual* m_visual; Pair m_global; std::vector<int> m_script_animations; Fmatrix m_barrel_rotation; CAI_Stalker& object() const { return *m_object; }\n CStalkerAnimationManager(CAI_Stalker* o, IRenderVisual* v) { memset(this,0,sizeof(*this)); m_object = o; m_visual = v; m_barrel_rotation.identity(); }\n'+s.slice(a,b).replace(/private:/g,'public:')+'};\n');" "$(cygpath -w "$SRC/xrGame/stalker_animation_manager.h")" "$(cygpath -w "$O/xrGame/stalker_animation_manager.h")"
+VC="$(ls -d /c/Program\ Files/Microsoft\ Visual\ Studio/2022/*/VC/Tools/MSVC/* | tail -1)"; K="/c/Program Files (x86)/Windows Kits/10"; V="$(ls "$K/Include" | tail -1)"
+export INCLUDE="$(cygpath -w "$VC/include");$(cygpath -w "$K/Include/$V/ucrt");$(cygpath -w "$K/Include/$V/um");$(cygpath -w "$K/Include/$V/shared")"; export LIB="$(cygpath -w "$VC/lib/x64");$(cygpath -w "$K/Lib/$V/ucrt/x64");$(cygpath -w "$K/Lib/$V/um/x64")"
+cd "$O/xrGame" && "$VC/bin/Hostx64/x64/cl.exe" -nologo -O2 -EHsc -std:c++17 -W1 -Fe:../arms.exe main.cpp weapon_room.cpp stalker_animation_arms.cpp stalker_animation_weapon.cpp 2>&1 | iconv -f CP866 -t UTF-8 | grep -E "error|LNK"; ls "$O/arms.exe"
