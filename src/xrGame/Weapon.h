@@ -334,7 +334,7 @@ protected:
 	virtual	void			StopShotEffector	();
 
 public:
-	float					GetBaseDispersion	(float cartridge_k);
+	float					GetBaseDispersion	(float cartridge_k) const;
 	float					GetFireDispersion	(bool with_cartridge, bool for_crosshair = false);
 	virtual float			GetFireDispersion	(float cartridge_k, bool for_crosshair = false);
 	virtual	int				ShotsFired			() { return 0; }

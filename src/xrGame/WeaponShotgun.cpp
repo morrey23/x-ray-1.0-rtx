@@ -39,10 +39,24 @@ void CWeaponShotgun::Load(LPCSTR section)
 
 }
 
-void CWeaponShotgun::switch2_Fire	()
+// the shot spreads and loses its speed on the way, see random_dir and parabolic_velocity
+float CWeaponShotgun::GetKillDistance() const
 {
-	inherited::switch2_Fire	();
-	bWorking = false;
+	static const float		body_radius = .35f, step = 1.f;
+
+	const SCartridgeParam	&cartridge = (m_magazine.empty() ? m_DefaultCartridge : m_magazine.back()).param_s;
+	float const				power = fvHitPower[egdMaster]*cartridge.kHit*float(cartridge.buckShot);
+	float const				kill_power = _min(1.f, .5f*power);		// one bullet does not kill, a half of what it can do will do
+	float const				sigma = GetBaseDispersion(cartridge.kDisp)/3.f;
+	float const				max_distance = fireDistance*cartridge.kDist;
+	float					distance = step;
+	for ( ; distance < max_distance; distance += step) {
+		float const			hit_part = std::erf(body_radius/(_sqrt(2.f)*sigma*distance));
+		float const			speed_part = _sqrt(_max(1.f - 2.f*cartridge.kAirRes*distance/m_fStartBulletSpeed, 0.f));
+		if (power*hit_part*speed_part < kill_power)
+			break;
+	}
+	return					(distance);
 }
 
 
