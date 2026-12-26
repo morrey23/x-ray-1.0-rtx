@@ -28,6 +28,9 @@
 #include "../../../inventory_item.h"
 #include "../../../xrServer_Objects_ALife.h"
 #include "../ai_monster_squad.h"
+#include "../control_animation_base.h"
+#include "../control_movement_base.h"
+#include "../monster_velocity_space.h"
 
 void CBaseMonster::Load(LPCSTR section)
 {
@@ -51,6 +54,7 @@ void CBaseMonster::Load(LPCSTR section)
 	settings_load					(section);
 
 	control().load					(section);
+	load_attack_on_move_params		(section);
 
 	m_anomaly_detector->load		(section);
 	CoverMan->load					();
@@ -83,6 +87,35 @@ void CBaseMonster::Load(LPCSTR section)
 	}
 
 //	m_force_anti_aim = false;
+}
+
+void CBaseMonster::load_attack_on_move_params(LPCSTR section)
+{
+	SAttackOnMoveParams				&params = m_attack_on_move_params;
+	params.enabled					= !!READ_IF_EXISTS(pSettings, r_bool, section, "aom_enabled", FALSE);
+	if (!params.enabled)			return;
+
+	// a library may have no motions for it
+	LPCSTR							left = pSettings->r_string(section, "aom_animation_left"), right = pSettings->r_string(section, "aom_animation_right");
+	IKinematicsAnimated				*skeleton_animated = smart_cast<IKinematicsAnimated*>(Visual());
+	string128						left_name, right_name;
+	if (!skeleton_animated || !skeleton_animated->ID_Cycle_Safe(strconcat(sizeof(left_name), left_name, left, "0")).valid() ||
+		!skeleton_animated->ID_Cycle_Safe(strconcat(sizeof(right_name), right_name, right, "0")).valid()) {
+		Msg							("! %s has no motions %s and %s, it does not bite on the run", section, left, right);
+		params.enabled				= false;
+		return;
+	}
+
+	params.far_radius				= READ_IF_EXISTS(pSettings, r_float, section, "aom_far_radius", 9.f);
+	params.attack_radius			= READ_IF_EXISTS(pSettings, r_float, section, "aom_attack_radius", .6f);
+	params.prediction_factor		= READ_IF_EXISTS(pSettings, r_float, section, "aom_prediction_factor", 1.3f);
+	params.max_go_close_time		= u32(1000.f*READ_IF_EXISTS(pSettings, r_float, section, "aom_max_go_close_time", 8.f));
+	params.prepare_time				= u32(1000.f*READ_IF_EXISTS(pSettings, r_float, section, "aom_prepare_time", 3.f));
+	params.update_side_period		= u32(1000.f*READ_IF_EXISTS(pSettings, r_float, section, "aom_update_side_period", 4.f));
+
+	SVelocityParam					&velocity_run = move().get_velocity(MonsterMovement::eVelocityParameterRunNormal);
+	anim().AddAnim					(eAnimAttackOnRunLeft,	left,	-1, &velocity_run, PS_STAND);
+	anim().AddAnim					(eAnimAttackOnRunRight,	right,	-1, &velocity_run, PS_STAND);
 }
 
 // if sound is absent just do not load that one

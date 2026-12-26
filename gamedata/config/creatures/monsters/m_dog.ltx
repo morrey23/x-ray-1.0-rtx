@@ -119,11 +119,11 @@ Melee_Rotation_Factor    = 2.6
 ;------------------------------------------------------------------------
                                                
 aom_enabled                                =    1
-aom_animation_left                         =    stand_attack_
-aom_animation_right                       =    stand_attack_
+aom_animation_left                         =    stand_run_attack_        ; the enemy is on the left
+aom_animation_right                       =    stand_run_attack_
 aom_far_radius                            =    6
 aom_max_go_close_time                    =    6
-aom_prepare_time                        =    3
+aom_prepare_time                        =    2            ; he runs round the enemy so long
 aom_attack_radius                        =    0.3
 aom_update_side_period                    =    3
 aom_prediction_factor                    =    1.2
@@ -316,7 +316,7 @@ stand_attack_3 =          0.45,        0.25,        50,        0.0, 1.0, 0.0,   
 ;Jump attack
 jump_ataka_02  =        0.01,        0.15,        100,        0.0, 1.0, 4.0,         -1.8, 1.8, -1.8, 1.8,               1.0
 
-stand_atack_run_0   =    0.5,        0.15,        300,       0.0, 1.0, 1.0,         -1.6, 1.6, -1.6, 1.6,                 3.5
+stand_run_attack_0 =      0.55,        0.30,        60,        0.0, 0.2, 1.0,         -1.2, 1.2, -1.0, 1.0,                 2.4
 
 [m_dog_attack_effector]
 
@@ -480,7 +480,7 @@ stand_attack_3 =          0.45,        0.45,        5,        0.0, 0.1, 1.0,    
 ;Jump attack
 jump_ataka_02  =        0.2,        0.45,        100,       0.0, 1.0, 4.0,         -1.8, 1.8, -1.8, 1.8,               1.0
 
-stand_atack_run_0   =    0.5,        0.45,        300,       0.0, 1.0, 1.0,         -1.6, 1.6, -1.6, 1.6,                 3.5
+stand_run_attack_0 =      0.55,        0.60,        60,        0.0, 0.2, 1.0,         -1.2, 1.2, -1.0, 1.0,                 2.4
 
 ;*********************************************************************************
 ; NORMAL PROFILE
@@ -522,7 +522,7 @@ stand_attack_3 =          0.25,        0.56,        5,        0.0, 0.1, 1.0,    
 ;Jump attack
 jump_ataka_02  =        0.2,        0.55,        100,       0.0, 1.0, 4.0,         -1.8, 1.8, -1.8, 1.8,               1.0
 
-stand_atack_run_0   =    0.5,        0.55,        300,       0.0, 1.0, 1.0,         -1.6, 1.6, -1.6, 1.6,                 3.5
+stand_run_attack_0 =      0.55,        0.70,        60,        0.0, 0.2, 1.0,         -1.2, 1.2, -1.0, 1.0,                 2.4
 
 ;*********************************************************************************
 ; STRONG PROFILE
@@ -564,4 +564,4 @@ stand_attack_3 =          0.2,        0.65,        5,        .0, 0.1, 1.0,      
 ;Jump attack
 jump_ataka_02  =        0.2,        0.65,        100,       0.0, 1.0, 4.0,         -1.8, 1.8, -1.8, 1.8,               1.0
 
-stand_atack_run_0   =    0.5,        0.65,        300,       0.0, 1.0, 1.0,         -1.6, 1.6, -1.6, 1.6,                 3.5
+stand_run_attack_0 =      0.55,        0.85,        60,        0.0, 0.2, 1.0,         -1.2, 1.2, -1.0, 1.0,                 2.4

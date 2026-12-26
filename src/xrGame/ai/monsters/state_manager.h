@@ -1,5 +1,6 @@
 #pragma once
 #include "state_defs.h"
+#include "control_com_defs.h"
 
 class IStateManagerBase {
 public:
@@ -11,4 +12,5 @@ public:
 	virtual	void			critical_finalize		()						= 0;
 	virtual void			remove_links			(CObject* object)		= 0;
 	virtual	EMonsterState	get_state_type			()						= 0;
+	virtual bool			check_control_start_conditions	(ControlCom::EControlType type)	= 0;
 };

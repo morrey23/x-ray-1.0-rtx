@@ -741,6 +741,8 @@
     <ClInclude Include="ai\Monsters\States\monster_state_attack_run.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_hide_in_cover.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_hide_in_cover_inline.h" />
+    <ClInclude Include="ai\Monsters\States\monster_state_attack_on_run.h" />
+    <ClInclude Include="ai\Monsters\States\monster_state_attack_on_run_inline.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_run_attack.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_run_attack_inline.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_run_inline.h" />

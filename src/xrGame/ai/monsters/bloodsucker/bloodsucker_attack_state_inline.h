@@ -72,6 +72,9 @@ void CBloodsuckerStateAttackAbstract::execute()
 	} else if (check_find_enemy_state()) {
 		select_state	(eStateAttack_FindEnemy);
 		selected		= true;
+	} else if (check_attack_on_run_state()) {
+		select_state	(eStateAttack_Attack_On_Run);
+		selected		= true;
 	} else if (check_run_attack_state()) {
 		select_state	(eStateAttack_RunAttack);
 		selected		= true;
@@ -129,9 +132,11 @@ void CBloodsuckerStateAttackAbstract::execute()
 TEMPLATE_SPECIALIZATION
 void CBloodsuckerStateAttackAbstract::update_invisibility()
 {
+	const bool	near_enemy = (object->EnemyMan.get_enemy()->Position().distance_to(object->Position()) < INVIS_DIST_TO_ENEMY);
+
 	if (object->state_invisible) {
 		// check conditions to stop invis
-		if (current_substate == eStateAttack_Melee) {
+		if ((current_substate == eStateAttack_Melee) || ((current_substate == eStateAttack_Attack_On_Run) && near_enemy)) {
 			object->stop_invisible_predator	();
 			m_time_stop_invis				= time();		
 		}
@@ -140,7 +145,7 @@ void CBloodsuckerStateAttackAbstract::update_invisibility()
 		if ((current_substate == eStateAttack_Hide) || (current_substate == eStateAttack_RunAway)) {
 			object->start_invisible_predator();
 		} else 
-		if ((current_substate == eStateAttack_Run) && (object->EnemyMan.get_enemy()->Position().distance_to(object->Position()) > INVIS_DIST_TO_ENEMY)) {
+		if (((current_substate == eStateAttack_Run) || (current_substate == eStateAttack_Attack_On_Run)) && !near_enemy) {
 			if (m_time_stop_invis + INVIS_ACTIVATE_DELAY < time()) 
 				object->start_invisible_predator();
 		}
@@ -154,7 +159,7 @@ bool CBloodsuckerStateAttackAbstract::check_retreat()
 	if (current_substate == eStateAttack_RunAway)
 		return (get_state_current()->time_started() + RETREAT_TIME > time());
 
-	if (current_substate != eStateAttack_Melee)
+	if ((current_substate != eStateAttack_Melee) && (current_substate != eStateAttack_Attack_On_Run))
 		return false;
 
 	return (
@@ -181,7 +186,7 @@ void CBloodsuckerStateAttackAbstract::setup_substates()
 {
 	state_ptr state = get_state_current();
 
-	if (current_substate == eStateAttack_Melee) {
+	if ((current_substate == eStateAttack_Melee) || (current_substate == eStateAttack_Attack_On_Run)) {
 		m_melee_health			= object->conditions().GetHealth();
 		return;
 	}

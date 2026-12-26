@@ -92,6 +92,17 @@ as_step                    = 0.5
 Run_Attack_Dist            = 3.5,        5.5        ; at 6.5 m/s half a metre was passed between two updates
 Run_Attack_Delay        = 1000,        3000
 
+; he charges past the enemy, runs out and charges again from the other side; 0 : he charges once and stays by him
+aom_enabled                = 1
+aom_animation_left        = stand_attack_run_            ; the enemy is on the left
+aom_animation_right        = stand_attack_run_
+aom_far_radius            = 8
+aom_max_go_close_time    = 8
+aom_prepare_time        = 3
+aom_attack_radius        = 0.5
+aom_update_side_period    = 3
+aom_prediction_factor    = 1.2
+
 Melee_Rotation_Factor    = 2.2
 
 hit_type                = wound                ; type of attack

@@ -3,6 +3,7 @@
 #include "monster_state_attack_melee.h"
 #include "monster_state_attack_run.h"
 #include "monster_state_attack_run_attack.h"
+#include "monster_state_attack_on_run.h"
 #include "state_hide_from_point.h"
 #include "monster_state_find_enemy.h"
 #include "monster_state_steal.h"
@@ -33,6 +34,7 @@ CStateMonsterAttackAbstract::CStateMonsterAttack(_Object *obj) : inherited(obj)
 	add_state	(eStateAttackCamp,				xr_new<CStateMonsterAttackCamp<_Object> >		(obj));	
 	add_state	(eStateAttack_MoveToHomePoint,	xr_new<CStateMonsterAttackMoveToHomePoint<_Object> >(obj));	
 	add_state	(eStateAttack_HideInCover,		xr_new<CStateMonsterAttackHideInCover<_Object> >(obj));
+	add_state	(eStateAttack_Attack_On_Run,	xr_new<CStateMonsterAttackOnRun<_Object> >(obj));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -47,6 +49,7 @@ CStateMonsterAttackAbstract::CStateMonsterAttack(_Object *obj, state_ptr state_m
 	add_state	(eStateAttackCamp,				xr_new<CStateMonsterAttackCamp<_Object> >		(obj));	
 	add_state	(eStateAttack_MoveToHomePoint,	state_move2home);
 	add_state	(eStateAttack_HideInCover,		xr_new<CStateMonsterAttackHideInCover<_Object> >(obj));
+	add_state	(eStateAttack_Attack_On_Run,	xr_new<CStateMonsterAttackOnRun<_Object> >(obj));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -61,6 +64,7 @@ CStateMonsterAttackAbstract::CStateMonsterAttack(_Object *obj, state_ptr state_r
 	add_state	(eStateAttackCamp,				xr_new<CStateMonsterAttackCamp<_Object> >		(obj));	
 	add_state	(eStateAttack_MoveToHomePoint,	xr_new<CStateMonsterAttackMoveToHomePoint<_Object> >(obj));	
 	add_state	(eStateAttack_HideInCover,		xr_new<CStateMonsterAttackHideInCover<_Object> >(obj));
+	add_state	(eStateAttack_Attack_On_Run,	xr_new<CStateMonsterAttackOnRun<_Object> >(obj));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -108,6 +112,9 @@ void CStateMonsterAttackAbstract::execute()
 		selected		= true;
 	} else if (check_run_away_state()) {
 		select_state	(eStateAttack_RunAway);
+		selected		= true;
+	} else if (check_attack_on_run_state()) {
+		select_state	(eStateAttack_Attack_On_Run);
 		selected		= true;
 	} else if (check_run_attack_state()) {
 		select_state	(eStateAttack_RunAttack);
@@ -216,6 +223,13 @@ bool CStateMonsterAttackAbstract::check_run_attack_state()
 	}
 
 	return false;
+}
+
+TEMPLATE_SPECIALIZATION
+bool CStateMonsterAttackAbstract::check_attack_on_run_state()
+{
+	if (prev_substate == eStateAttack_Attack_On_Run)	return !get_state(eStateAttack_Attack_On_Run)->check_completion();
+	return get_state(eStateAttack_Attack_On_Run)->check_start_conditions();
 }
 
 TEMPLATE_SPECIALIZATION
