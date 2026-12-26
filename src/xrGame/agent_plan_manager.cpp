@@ -623,6 +623,16 @@ void CAgentPlanManager::choose_plan		()
 			if (order->object().memory().visual().visible_now(m_enemy) && object().member().cry_noninfo_phrase(&order->object(),eStalkerSoundAttackAlliesSingleEnemy))
 				break;
 
+	answer_partner						(fighters);
+
+	for (squad_mask_type pair_mask : m_pair_masks) { // PROBE what everybody of a pair does, once in a second, see probe/covers/pairs.js
+		string512 PROBE_line = ""; const CAI_Stalker *PROBE_first = 0; float PROBE_distance = 0.f; // PROBE
+		for (const CMemberOrder *order : fighters) if (pair_mask & object().member().mask(&order->object())) { // PROBE
+			CAI_Stalker &man = order->object(); const CWeapon *weapon = smart_cast<const CWeapon*>(man.best_weapon()); // PROBE
+			LPCSTR state = weapon_state(man,CWeapon::eReload) ? "loads" : (man.heals() ? "heals" : ((helper() == &man) ? "helps" : (runs(*order) && (man.movement().speed() > 1.5f) ? "runs" : (weapon && (Device.fTimeGlobal < weapon->m_fPredBulletTime + 1.5f) ? "fires" : (man.looked_out() || man.memory().visual().visible_now(m_enemy) ? "aims" : "hides"))))); // PROBE
+			if (PROBE_first) PROBE_distance = _max(PROBE_distance,PROBE_first->Position().distance_to(man.Position())); else PROBE_first = &man; // PROBE
+			sprintf_s(PROBE_line + xr_strlen(PROBE_line),sizeof(PROBE_line) - xr_strlen(PROBE_line),"%s%d %s%s",PROBE_line[0] ? ", " : "",man.ID(),state,can_run(&man) ? "*" : ""); } // PROBE
+		if (PROBE_first) Msg("PROBE_PAIR state %d.%d.%d %s plan %d keeps %d : %s : %.1f m, enemy %.1f m",PROBE_first->g_Team(),PROBE_first->g_Squad(),PROBE_first->g_Group(),*PROBE_first->CharacterInfo().Community().id(),int(m_plan),partner_mask(PROBE_first) != 0,PROBE_line,PROBE_distance,PROBE_first->Position().distance_to(enemy_position())); } // PROBE
 	if (m_plan != previous) { // PROBE
 		static LPCSTR const names[] = {"none","press","pincer","search","attack","raid","strike","break away","fall back","rest"}; const CAI_Stalker &first = fighters.front()->object(); // PROBE
 		Msg("PROBE_PLAN squad %d.%d.%d (%s) %s -> %s : %d men of the quality %.2f against %d, enemy %d %.1f m off, lost %d losing %d",first.g_Team(),first.g_Squad(),first.g_Group(),*first.CharacterInfo().Community().id(),names[previous],names[m_plan],fighters.size(),quality(),object().enemy().enemies().size(),m_enemy->ID(),center(fighters).distance_to(enemy_position()),enemy_lost(),losing(fighters)); // PROBE
@@ -892,6 +902,15 @@ xr_vector<CAI_Stalker*> CAgentPlanManager::partners	(const CAI_Stalker *stalker)
 			if ((mask & object().member().mask(&order->object())) && holds_ground(order->object()))
 				result.push_back		(&order->object());
 	return								(result);
+}
+
+void CAgentPlanManager::answer_partner	(const MEMBER_STORAGE &fighters)
+{
+	CAgentMemberManager					&member = object().member();
+	for (const CMemberOrder *order : fighters)
+		for (const CAI_Stalker *partner : partners(&order->object()))
+			if (member.waits_for_answer(partner,eStalkerSoundBackup) && can_cover(order->object()) && member.cry_info_phrase(&order->object(),eStalkerSoundNeedBackup))
+				return;
 }
 
 bool CAgentPlanManager::needs_cover		(const CAI_Stalker &stalker) const

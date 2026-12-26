@@ -110,6 +110,7 @@ protected:
 			float			pair_distance		(const CAI_Stalker &stalker, squad_mask_type pair_mask) const;	// to the nearest of them
 			squad_mask_type	partner_mask		(const CAI_Stalker *stalker) const;	// the others of his pair, 0 : he fights by himself
 			bool			needs_cover			(const CAI_Stalker &stalker) const;	// he cannot fire now, his partner does it for him
+			void			answer_partner		(const MEMBER_STORAGE &fighters);	// the one who has asked to cover him
 			void			choose_runner		(const MEMBER_STORAGE &fighters);
 			void			choose_helper		(const MEMBER_STORAGE &fighters);
 			void			update_helper		();
