@@ -31,7 +31,9 @@ CStalkerAnimationManager::CStalkerAnimationManager	(CAI_Stalker *object) :
 	m_legs						( object ),
 	m_script					( object ),
 	m_start_new_script_animation( false ),
-	m_global_hand_usage			( false )
+	m_global_hand_usage			( false ),
+	m_barrel_lift				( 0.f ),
+	m_barrel_rotation			( Fidentity )
 {
 }
 

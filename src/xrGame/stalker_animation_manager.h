@@ -117,7 +117,11 @@ private:
 	callback_params					m_spine_params;
 	callback_params					m_shoulder_params;
 	callback_params					m_head_params;
-	
+
+private:
+	float							m_barrel_lift;			// the angle that the arms are raised by, there is a wall before the barrel
+	Fmatrix							m_barrel_rotation;		// of the arms, by it
+
 private:
 	IC		bool					strapped				() const;
 
@@ -241,6 +245,8 @@ public:
 public:
 			void					remove_bone_callbacks		();
 			void					assign_bone_callbacks		();
+			void					update_barrel_lift			();
+	IC		float					barrel_lift					() const;
 };
 
 #include "stalker_animation_manager_inline.h"

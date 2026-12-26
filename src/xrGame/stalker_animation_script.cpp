@@ -61,11 +61,17 @@ void CStalkerAnimationManager::add_script_animation	(LPCSTR animation, bool hand
 
 void CStalkerAnimationManager::add_script_animation	(LPCSTR animation, bool hand_usage, bool use_movement_controller)
 {
+	static LPCSTR const				fall = "idle_to_wounded_";
+
 	const MotionID					&motion = m_skeleton_animated->ID_Cycle_Safe(animation);
 	if (!motion) {
 		ai().script_engine().script_log(eLuaMessageTypeError,"There is no animation %s (object %s)!",animation,*object().cName());
 		return;
 	}
+
+	// the script knows how he falls and lies, but not what is round him
+	if (object().wounded() && (strstr(animation,fall) == animation))
+		object().find_motion		(xr_vector<MotionID>(1,motion),PI_DIV_2);
 
 	m_script_animations.push_back	(CStalkerAnimationScript(motion,hand_usage,use_movement_controller));
 }

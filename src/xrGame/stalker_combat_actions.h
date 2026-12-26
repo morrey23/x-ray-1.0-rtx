@@ -436,6 +436,7 @@ protected:
 
 private:
 	smart_cover::hurdle	m_hurdle;
+	u32					m_next_look_time;	// before himself, while he goes along the floor
 
 public:
 						CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name = "");

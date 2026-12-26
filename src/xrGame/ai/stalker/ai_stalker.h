@@ -484,6 +484,8 @@ public:
 	CWeapon						*melee_weapon() const;
 	u32							melee_slot() const;
 	MotionID					melee_animation(StalkerSpace::EMeleeAnimation animation, u32 slot) const;
+	// the first of them that has room, or the one that goes on for the longest time; he turns for it by so much at the most
+	MotionID					find_motion(const xr_vector<MotionID> &motions, float max_turn, const CObject *ignore_object = 0);
 	IC		float						melee_hit_power() const;
 	IC		float						melee_shove_impulse() const;
 	IC		float						melee_stun_power() const;
