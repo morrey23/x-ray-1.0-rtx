@@ -126,14 +126,14 @@ float CAI_Stalker::weapon_delay(const CWeapon &weapon) const
 	return					(_sqrt(rank_delay()*clumsiness(weapon)));
 }
 
-// The states of a grenade last as long as the hands of the player need. His arm is before him half a second after the beginning of the swing,
-// and he does not hold it drawn back : the more experienced he is, the sooner he throws
+// The states of a grenade last as long as the hands of the player need. The arm of a stalker is before him two tenths of a second after the beginning
+// of the swing, in half a second it would swing anew. He takes the pin out and draws the arm back the sooner, the more experienced he is
 float CAI_Stalker::missile_delay(u32 state) const
 {
-	static float const		s_swing_factor = 1.4f;
+	static float const		s_swing_factor = .55f;
 
 	switch (state) {
-		case CMissile::eThrowStart:	return	(_sqrt(rank_delay())*.9f);
+		case CMissile::eThrowStart:	return	(_sqrt(rank_delay()));
 		case CMissile::eThrow:		return	(s_swing_factor);
 		default:					return	(1.f);
 	}
@@ -2618,7 +2618,7 @@ void CAI_Stalker::update_throw_params()
 		m_throw_position = action->throw_position();
 	else {
 		// where his hand lets it go, also when it is not in his hand yet
-		static Fvector const	s_hand = {.24f, 2.f, .35f};	// to the right, up and to the enemy
+		static Fvector const	s_hand = {.3f, 1.7f, .5f};	// to the right, up and to the enemy
 		Fvector const			to = Fvector().set(m_throw_target_position.x - Position().x, 0.f, m_throw_target_position.z - Position().z).normalize_safe();
 		m_throw_position.set(to.z, 0.f, -to.x).mul(s_hand.x).mad(to, s_hand.z).add(Position());
 		m_throw_position.y		+= s_hand.y;

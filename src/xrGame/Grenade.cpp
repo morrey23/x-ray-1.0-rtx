@@ -277,14 +277,15 @@ void CGrenade::PutNextToSlot()
 
 		VERIFY(pNext != this);
 
-		if (pNext && m_pCurrentInventory->Slot(pNext))
+		// a stalker has thrown one and takes his weapon, he does not take out the next for nothing
+		bool const activate = active && smart_cast<CActor*>(m_pCurrentInventory->GetOwner());
+		if (pNext && m_pCurrentInventory->Slot(pNext, !activate))
 		{
 			pNext->u_EventGen(P, GEG_PLAYER_ITEM2SLOT, pNext->H_Parent()->ID());
 			P.w_u16(pNext->ID());
 //			P.w_u16(pNext->BaseSlot());
 			pNext->u_EventSend(P);
-			// a stalker has thrown one and takes his weapon, he does not take out the next for nothing
-			if (active && smart_cast<CActor*>(m_pCurrentInventory->GetOwner()))
+			if (activate)
 				m_pCurrentInventory->SetActiveSlot(pNext->GetSlot());
 		}
 		else

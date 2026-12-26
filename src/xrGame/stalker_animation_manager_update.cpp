@@ -224,8 +224,8 @@ IC	void CStalkerAnimationManager::play_torso				()
 	if (!blend)
 		return;
 
-	// The arm is drawn back as long as the grenade needs, by itself it jerks back five times as fast and then again, till the grenade is ready.
-	// It has not come to the very end when the swing begins, otherwise it would begin anew
+	// The arm is drawn back as long as the grenade needs : CAI_Stalker::missile_delay. It has not come to the very end when the swing begins,
+	// otherwise it would begin anew
 	static const u32		margin = 100;
 	CMissile const* const	missile = smart_cast<CMissile*>(object().inventory().ActiveItem());
 	if (missile && (missile->GetState() == CMissile::eThrowStart))
