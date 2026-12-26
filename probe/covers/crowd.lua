@@ -12,6 +12,23 @@ function crowd.go(community, distance)
 	give("wpn_groza", 1) give("ammo_9x39_ap", 12) give("wpn_spas12", 1) give("ammo_12x70_buck", 6) give("grenade_f1", 4) give("grenade_gd-05", 2) give("medkit", 3)
 	log(string.format("CROWD %s are at %.1f %.1f %.1f, the actor at %.1f %.1f %.1f", community, c.x, c.y, c.z, o.p.x, o.p.y, o.p.z))
 end
+-- how many of his lives they take : he stands there, what he loses in a frame is given back. Without g_god
+function crowd.measure()
+	crowd.lost, crowd.start, crowd.said, crowd.first = 0, time_global(), time_global(), nil
+	level.add_call(function()
+		local h = db.actor.health
+		if h < 1 then
+			crowd.lost, crowd.first = crowd.lost + 1 - h, crowd.first or time_global()
+			db.actor.health = 1
+			db.actor.bleeding = 1
+		end
+		if time_global() > crowd.said + 10000 then
+			crowd.said = time_global()
+			log(string.format("CROWD lives %.2f in %.0f s, the first hit after %.1f s", crowd.lost, (time_global() - crowd.start) / 1000, crowd.first and (crowd.first - crowd.start) / 1000 or -1))
+		end
+		return false
+	end, function() end)
+end
 -- those who are near learn of him
 function crowd.look()
 	if not crowd.center then return end
