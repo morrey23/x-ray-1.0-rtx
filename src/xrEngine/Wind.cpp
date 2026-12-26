@@ -26,7 +26,7 @@ static const float			most_smoke			= .9f;		// thickness of a metre: a hand is see
 static const float			least_smoke			= .002f;	// and below this one there is nothing to be seen
 static const float			shot_smoke			= .05f;		// thickness of a cell from one shot: a magazine leaves a haze, only a machine gun that does not stop fills a room
 static const float			ball_fade			= 3.f;		// seconds
-static const float			blast_life			= 2.6f;
+static const float			blast_life			= 3.6f;
 static const float			blast_memory		= 9.f;		// the flat pictures of a blast live longer than its fire, they are not to come up after it
 
 struct CEffect_Wind::SKind

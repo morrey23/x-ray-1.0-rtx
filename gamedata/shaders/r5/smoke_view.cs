@@ -101,7 +101,10 @@ float4 get_blast(uint number, float3 way, float far, float start, float3 light, 
 	begins	= first;
 	const float step	= (last - first) / STEPS;
 	const float hot		= exp(-seconds * COOLS / sqrt(ball.w));
-	const float thick	= 16 / ball.w * smoothstep(1, 0.3, age);
+	// How much of it hides what is behind goes down evenly. Its thickness alone would not: a thick ball stays as it is almost to the end and then goes out.
+	const float hides	= smoothstep(1, 0.2, age);
+	const float thick	= min(-log(max(1 - hides, 0.0001)) * 1.8, 16) / ball.w;
+	const float torn	= age * age * 0.35;		// it is eaten from its edge, the edge gets softer
 	float4 seen	= float4(0, 0, 0, 1);
 	for (uint i = 0; i < STEPS && seen.a > 0.01; ++i)
 	{
@@ -115,7 +118,7 @@ float4 get_blast(uint number, float3 way, float far, float start, float3 light, 
 		const float finest	= get_hills(mul(TURN, mul(TURN, rolled)) * 11.3, other);
 		const float puffs	= saturate((abs(large - 0.5) * 0.46 + abs(middle - 0.5) * 0.3 + abs(small - 0.5) * 0.16 + abs(finest - 0.5) * 0.08) * 4.2);
 		const float deep	= 0.42 + 0.72 * puffs - length(from * float3(1, 0.92, 1));		// under the skin of the puff
-		const float much	= smoothstep(0, 0.1, deep);
+		const float much	= smoothstep(torn, torn + 0.1 + age * 0.5, deep);
 		if (much <= 0)
 			continue;
 		const float heat	= saturate(hot * (1.7 - 1.5 * puffs + deep * 0.8));
