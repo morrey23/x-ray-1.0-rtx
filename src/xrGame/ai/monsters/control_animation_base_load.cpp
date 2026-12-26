@@ -34,6 +34,18 @@ void CControlAnimationBase::AddAnim(EMotionAnim ma, LPCSTR tn, int s_id, SVeloci
 	m_anim_storage[ma]		= new_item;
 }
 
+void CControlAnimationBase::AddFXs(LPCSTR fx_front, LPCSTR fx_back, LPCSTR fx_left, LPCSTR fx_right)
+{
+	for (ANIM_ITEM_VECTOR_IT it = m_anim_storage.begin(); it != m_anim_storage.end(); ++it) {
+		if (!(*it)) continue;
+
+		(*it)->fxs.front	= fx_front;
+		(*it)->fxs.back		= fx_back;
+		(*it)->fxs.left		= fx_left;
+		(*it)->fxs.right	= fx_right;
+	}
+}
+
 void CControlAnimationBase::AddTransition(EMotionAnim from, EMotionAnim to, EMotionAnim trans, bool chain, bool skip_aggressive)
 {
 	STransition new_item;

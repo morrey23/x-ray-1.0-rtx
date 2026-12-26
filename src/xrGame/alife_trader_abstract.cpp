@@ -70,9 +70,12 @@ void CSE_ALifeTraderAbstract::spawn_supplies	()
 			LPCSTR						community = *selected_char.Community().id();
 			if (community && pSettings->section_exist("communities_supplies") && pSettings->line_exist("communities_supplies",community)) {
 				LPCSTR					supply = pSettings->r_string("communities_supplies",community);
-				string64				item, probability;
-				string256				supplies;
-				sprintf_s				(supplies,"[spawn]\n%s = 1, prob=%s\n",_GetItem(supply,0,item),_GetItem(supply,1,probability));
+				string64				item, probability, line;
+				string256				supplies = "[spawn]\n";
+				for (int i = 0, n = _GetItemCount(supply); i + 1 < n; i += 2) {
+					sprintf_s			(line,"%s = 1, prob=%s\n",_GetItem(supply,i,item),_GetItem(supply,i + 1,probability));
+					strcat_s			(supplies,line);
+				}
 				dynamic_object->spawn_supplies(supplies);
 			}
 		}

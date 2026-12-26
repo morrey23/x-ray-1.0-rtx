@@ -21,30 +21,6 @@ CBloodsuckerStateAttackAbstract::~CBloodsuckerStateAttack()
 {
 }
 
-TEMPLATE_SPECIALIZATION
-void CBloodsuckerStateAttackAbstract::initialize()
-{
-	inherited_attack::initialize	();
-	m_time_stop_invis		= 0;
-}
-
-TEMPLATE_SPECIALIZATION
-void CBloodsuckerStateAttackAbstract::finalize()
-{
-	inherited::finalize();
-	object->stop_invisible_predator();
-}
-
-TEMPLATE_SPECIALIZATION
-void CBloodsuckerStateAttackAbstract::critical_finalize()
-{
-	inherited::critical_finalize();
-	object->stop_invisible_predator();
-}
-
-#define	INVIS_ACTIVATE_DELAY	3000
-#define INVIS_DIST_TO_ENEMY		5.f
-
 #define RETREAT_TIME			1500		// how long he runs away from the enemy
 #define RETREAT_HEALTH_LOSS		0.15f		// lost in one melee, makes him run
 #define BACKSTAB_TIME			4000		// he goes round the enemy not longer than that
@@ -71,6 +47,9 @@ void CBloodsuckerStateAttackAbstract::execute()
 		selected		= true;
 	} else if (check_find_enemy_state()) {
 		select_state	(eStateAttack_FindEnemy);
+		selected		= true;
+	} else if (check_attack_on_run_state()) {
+		select_state	(eStateAttack_Attack_On_Run);
 		selected		= true;
 	} else if (check_run_attack_state()) {
 		select_state	(eStateAttack_RunAttack);
@@ -106,7 +85,6 @@ void CBloodsuckerStateAttackAbstract::execute()
 
 	// clear behinder var if not melee state selected
 	if (current_substate != eStateAttack_Melee) m_time_start_check_behinder = 0;
-	update_invisibility				();
 	
 	get_state_current()->execute	();
 	prev_substate = current_substate;
@@ -125,28 +103,6 @@ void CBloodsuckerStateAttackAbstract::execute()
 }
 
 
-
-TEMPLATE_SPECIALIZATION
-void CBloodsuckerStateAttackAbstract::update_invisibility()
-{
-	if (object->state_invisible) {
-		// check conditions to stop invis
-		if (current_substate == eStateAttack_Melee) {
-			object->stop_invisible_predator	();
-			m_time_stop_invis				= time();		
-		}
-	} else {
-		// check conditions to start invis
-		if ((current_substate == eStateAttack_Hide) || (current_substate == eStateAttack_RunAway)) {
-			object->start_invisible_predator();
-		} else 
-		if ((current_substate == eStateAttack_Run) && (object->EnemyMan.get_enemy()->Position().distance_to(object->Position()) > INVIS_DIST_TO_ENEMY)) {
-			if (m_time_stop_invis + INVIS_ACTIVATE_DELAY < time()) 
-				object->start_invisible_predator();
-		}
-	}
-}
-
 // a strike that has reached the enemy or a bad wound ends the melee, he runs off unseen
 TEMPLATE_SPECIALIZATION
 bool CBloodsuckerStateAttackAbstract::check_retreat()
@@ -154,7 +110,7 @@ bool CBloodsuckerStateAttackAbstract::check_retreat()
 	if (current_substate == eStateAttack_RunAway)
 		return (get_state_current()->time_started() + RETREAT_TIME > time());
 
-	if (current_substate != eStateAttack_Melee)
+	if ((current_substate != eStateAttack_Melee) && (current_substate != eStateAttack_Attack_On_Run))
 		return false;
 
 	return (
@@ -181,7 +137,7 @@ void CBloodsuckerStateAttackAbstract::setup_substates()
 {
 	state_ptr state = get_state_current();
 
-	if (current_substate == eStateAttack_Melee) {
+	if ((current_substate == eStateAttack_Melee) || (current_substate == eStateAttack_Attack_On_Run)) {
 		m_melee_health			= object->conditions().GetHealth();
 		return;
 	}

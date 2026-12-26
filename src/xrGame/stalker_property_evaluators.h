@@ -417,6 +417,19 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldDragWounded
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldDragWounded : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+							CStalkerPropertyEvaluatorShouldDragWounded	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type		evaluate									();
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorShouldHeal
 //////////////////////////////////////////////////////////////////////////
 
@@ -430,12 +443,28 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldSearchBody
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldSearchBody : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+							CStalkerPropertyEvaluatorShouldSearchBody	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type		evaluate							();
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorInSmartCover
 //////////////////////////////////////////////////////////////////////////
 
 class CStalkerPropertyEvaluatorInSmartCover : public CStalkerPropertyEvaluator {
 protected:
 	typedef CStalkerPropertyEvaluator inherited;
+
+private:
+	u32					m_last_time;	// when he was in a pose
 
 public:
 						CStalkerPropertyEvaluatorInSmartCover	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");

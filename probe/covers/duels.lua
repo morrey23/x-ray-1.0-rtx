@@ -10,11 +10,13 @@ duels.community = duels.community or "stalker"
 -- where they fight at the same time : two ends of every place, the step from one man to another and the height of the floor
 duels.places = {
 	{ name = "arena", y = -21, a = { 142, 4, 90, 4 }, b = { 163, -4, 122, -4 }, restrictors = true },
-	{ name = "yard", y = -1.7, a = { 108.5, 3, 83.3, 3 }, b = { 119, -3, 117.6, -3 } },
-	{ name = "road", y = 0, a = { 164.5, 3, 56, 3 }, b = { 194.6, -3, 56.7, -3 } },
-	{ name = "waste", y = 0, a = { 45.5, 3, 135.8, 3 }, b = { 54.6, -3, 165.2, -3 } },
+	{ name = "yard", y = -1.7, a = { 120, 2, 84, 2 }, b = { 120, -2, 114, -2 } },
+	{ name = "road", y = 0, a = { 156, 2, 60, 2 }, b = { 180, -2, 66, -2 } },
+	{ name = "waste", y = 0, a = { 72, -2, 138, 2 }, b = { 54, 2, 162, -2 } },
+	{ name = "lane", y = 0, a = { 174, 2, 108, 2 }, b = { 198, -2, 108, -2 } },
+	{ name = "field", y = 0, a = { 222, 2, 18, 2 }, b = { 222, -2, 42, -2 } },
 }
-local radius = 55				-- of a place
+local radius = 30				-- of a place
 local quiet_time = 8000		-- they all lie and nobody gets up
 local function say(s, ...) log("DUEL " .. string.format(s, ...)) end
 local function object(id) return id and level.object_by_id(id) end
@@ -39,7 +41,7 @@ local function hook()
 end
 function duels.on_hit(obj, amount, who)
 	local man = duels.men and duels.men[obj:id()]
-	if not man or amount < 1.1 then return end		-- the scratch of arena.wake() is no hit
+	if not man or amount < 1.1 then return end		-- a scratch is no hit
 	man.taken, man.damage_taken = man.taken + 1, man.damage_taken + amount / 100
 	local by = who and duels.men[who:id()]
 	if not by or by == man then return end
@@ -71,12 +73,18 @@ local function clean(round)
 	wait(300)		-- what the dead have dropped is nobody's a moment later
 	for _, id in ipairs(litter(round.place)) do local o = alife():object(id) if o then alife():release(o, true) end end
 end
--- a creature that is no fighter of ours would take part in it
-local function stranger(place)
+-- a creature that is no fighter of ours would take part in it, it goes offline and does not come back. The probe copy is never saved
+local function send_away(place)
+	local count = 0
 	for i = 1, 65534 do
 		local o = level.object_by_id(i)
-		if o and i ~= db.actor:id() and not duels.men[i] and (IsStalker(o) or IsMonster(o)) and o:alive() and distance(o:position(), place) < 40 and math.abs(o:position().y - place.y) < 6 then return o end
+		if o and i ~= db.actor:id() and not duels.men[i] and (IsStalker(o) or IsMonster(o)) and distance(o:position(), place) < 45 and math.abs(o:position().y - place.y) < 8 then
+			count = count + 1
+			alife():set_switch_online(i, false)
+			alife():set_switch_offline(i, true)
+		end
 	end
+	return count
 end
 
 local function add(round, side, id, rank)
@@ -110,8 +118,7 @@ local function begin(round)
 	local place, pair = round.place, round.pair
 	round.ids, round.a, round.b = {}, {}, {}
 	clean(round)
-	local other = not place.restrictors and stranger(place)
-	if other then say("place %s is not empty : %s", place.name, other:name()) return false end
+	if not place.restrictors then send_away(place) end
 	local swap = round.swap
 	spawn(round, "a", pair.a, swap and place.b or place.a)
 	spawn(round, "b", pair.b, swap and place.a or place.b)
@@ -121,8 +128,6 @@ local function begin(round)
 		local n, n2 = object(id), object(id2)
 		if n and n2 then
 			if not pair.a.beast and not pair.b.beast then n:set_relation(game_object.enemy, n2) n2:set_relation(game_object.enemy, n) end
-			if pair.a.beast then n:make_object_visible_somewhen(n2) end
-			if pair.b.beast then n2:make_object_visible_somewhen(n) end
 		end
 	end end
 	round.start_time, round.last_time, round.wake_time = time_global(), time_global(), 0
@@ -213,6 +218,27 @@ function duels.score()
 	get_console():execute("flush")
 end
 
+-- who knows of no enemy hears where the nearest one is : behind a wall they would look for each other half of the time. A scratch would only
+-- frighten a man, a beast feels one
+local function tell(ids, foes)
+	for _, id in ipairs(ids) do
+		local n, near, best = living(id), nil, nil
+		for _, e in ipairs(foes) do
+			local enemy = n and living(e)
+			local d = enemy and enemy:position():distance_to(n:position())
+			if d and (not best or d < best) then near, best = enemy, d end
+		end
+		if near and not n:best_enemy() then
+			if IsStalker(n) then
+				n:make_object_visible_somewhen(near)
+			else
+				local h = hit()
+				h.draftsman, h.type, h.power, h.impulse, h.direction = near, hit.strike, 0.001, 0, n:position():sub(near:position()):normalize()
+				n:hit(h)
+			end
+		end
+	end
+end
 local function step(round)
 	local now = time_global()
 	local dt = math.min(now - round.last_time, 1000) / 1000
@@ -220,7 +246,8 @@ local function step(round)
 	look(round, dt)
 	if now > round.wake_time then
 		round.wake_time = now + 5000
-		if not round.pair.a.beast and not round.pair.b.beast then arena.wake(round.a, round.b) end
+		tell(round.a, round.b)
+		tell(round.b, round.a)
 	end
 	local a, able_a = count(round.a)
 	local b, able_b = count(round.b)
@@ -257,7 +284,11 @@ function duels.start(text, rounds, limit, places)
 	end
 	say("series of %d pairs, %d rounds each, limit %d s, weapon %s, %s of %s, %s", #duels.pairs, rounds, duels.limit, duels.gun, duels.section, duels.community, table.concat(numbers, ", "))
 	local slots, total, number, dud_time = {}, rounds * #duels.pairs, 0, 0
-	for i = 1, math.min(places or 1, #duels.places) do table.insert(slots, { place = duels.places[i] }) end
+	for i = 1, math.min(places or 1, #duels.places) do
+		table.insert(slots, { place = duels.places[i] })
+		if i > 1 then say("place %s : %d of others are sent away", duels.places[i].name, send_away(duels.places[i])) end
+	end
+	wait(3000)
 	while duels.run_id == run_id do
 		local busy = 0
 		if time_global() > dud_time then dud_time = time_global() + 5000 arena.duds() end

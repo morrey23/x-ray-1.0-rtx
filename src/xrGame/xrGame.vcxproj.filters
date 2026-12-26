@@ -3468,6 +3468,18 @@
     <ClInclude Include="ai\Monsters\States\monster_state_attack_run.h">
       <Filter>AI\AMonsters\common\monster states\Attack</Filter>
     </ClInclude>
+    <ClInclude Include="ai\Monsters\States\monster_state_attack_hide_in_cover.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\States\monster_state_attack_hide_in_cover_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\States\monster_state_attack_on_run.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\States\monster_state_attack_on_run_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
     <ClInclude Include="ai\Monsters\States\monster_state_attack_run_attack.h">
       <Filter>AI\AMonsters\common\monster states\Attack</Filter>
     </ClInclude>
@@ -3909,6 +3921,18 @@
     <ClInclude Include="ai\Monsters\Burer\burer_state_attack_run_around_inline.h">
       <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
     </ClInclude>
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_shield.h">
+      <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_shield_inline.h">
+      <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_antiaim.h">
+      <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Burer\burer_state_attack_antiaim_inline.h">
+      <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
+    </ClInclude>
     <ClInclude Include="ai\Monsters\Burer\burer_state_attack_tele.h">
       <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
     </ClInclude>
@@ -3922,6 +3946,18 @@
       <Filter>AI\AMonsters\monsters\Chimera</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\Chimera\chimera_state_manager.h">
+      <Filter>AI\AMonsters\monsters\Chimera</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack.h">
+      <Filter>AI\AMonsters\monsters\Chimera</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack_inline.h">
+      <Filter>AI\AMonsters\monsters\Chimera</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack_jump.h">
+      <Filter>AI\AMonsters\monsters\Chimera</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack_jump_inline.h">
       <Filter>AI\AMonsters\monsters\Chimera</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\Chimera\chimera_state_threaten.h">
@@ -4218,7 +4254,16 @@
     <ClInclude Include="smart_cover.h">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClInclude>
+    <ClInclude Include="motion_room.h">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClInclude>
+    <ClInclude Include="weapon_room.h">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClInclude>
     <ClInclude Include="stalker_combat_actions.h">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClInclude>
+    <ClInclude Include="stalker_thing_actions.h">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClInclude>
     <ClInclude Include="stalker_search_actions.h">
@@ -7715,6 +7760,12 @@
     <ClCompile Include="Ai\Stalker\ai_stalker_script.cpp">
       <Filter>AI\AMonsters\humans\stalker</Filter>
     </ClCompile>
+    <ClCompile Include="stalker_animation_arms.cpp">
+      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
+    </ClCompile>
+    <ClCompile Include="stalker_animation_weapon.cpp">
+      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
+    </ClCompile>
     <ClCompile Include="stalker_animation_callbacks.cpp">
       <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
     </ClCompile>
@@ -7787,7 +7838,19 @@
     <ClCompile Include="smart_cover.cpp">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClCompile>
+    <ClCompile Include="motion_room.cpp">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClCompile>
+    <ClCompile Include="weapon_room.cpp">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClCompile>
+    <ClCompile Include="dragged_body.cpp">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClCompile>
     <ClCompile Include="stalker_combat_actions.cpp">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClCompile>
+    <ClCompile Include="stalker_thing_actions.cpp">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClCompile>
     <ClCompile Include="stalker_search_actions.cpp">
@@ -7887,6 +7950,15 @@
       <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
     </ClCompile>
     <ClCompile Include="Ai\Stalker\ai_stalker_wound.cpp">
+      <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
+    </ClCompile>
+    <ClCompile Include="Ai\Stalker\ai_stalker_drag.cpp">
+      <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
+    </ClCompile>
+    <ClCompile Include="Ai\Stalker\ai_stalker_things.cpp">
+      <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
+    </ClCompile>
+    <ClCompile Include="Ai\Stalker\ai_stalker_stealth.cpp">
       <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
     </ClCompile>
     <ClCompile Include="ai\stalker\ai_stalker_script_entity.cpp">

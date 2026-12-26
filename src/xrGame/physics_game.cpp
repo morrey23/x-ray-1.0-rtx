@@ -76,8 +76,22 @@ public:
 	virtual bool 			obsolete()const{ return false; }
 };
 
+// water is met in every step while something goes through it : one splash at a place, not a fountain. Only the physics asks
+static bool can_splash(const Fvector& position)
+{
+	static const float splash_distance = 0.2f;
+	static const u32 splash_time = 3000;
+	struct splash { Fvector position; u32 time; };
+	static xr_vector<splash> splashes;
 
+	splashes.erase(std::remove_if(splashes.begin(), splashes.end(), [](const splash& it) { return Device.dwTimeGlobal >= it.time + splash_time; }), splashes.end());
+	for (const splash& it : splashes)
+		if (Fvector2().set(it.position.x, it.position.z).distance_to(Fvector2().set(position.x, position.z)) < splash_distance)
+			return false;
 
+	splashes.push_back({ position, Device.dwTimeGlobal });
+	return true;
+}
 
 template<class Pars>
 void  TContactShotMark(CDB::TRI* T, dContactGeom* c)
@@ -140,7 +154,9 @@ void  TContactShotMark(CDB::TRI* T, dContactGeom* c)
 			////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 			if (square_cam_dist<SQUARE_PARTICLE_EFFECT_DIST)
 			{
-				if (vel_cret>Pars::vel_cret_particles && !mtl_pair->CollideParticles.empty())
+				// what one can go through splashes under a grenade too, people make theirs with their steps
+				bool const passable = !!GMLib.GetMaterialByIdx(T->material)->Flags.test(SGameMtl::flPassable) && data->ph_object && (data->ph_object->CastType() != CPHObject::tpCharacter);
+				if (vel_cret>(passable ? Pars::vel_cret_particles / 4.f : Pars::vel_cret_particles) && !mtl_pair->CollideParticles.empty() && (!passable || can_splash(*(Fvector*)c->pos)))
 				{
 					LPCSTR ps_name = *mtl_pair->CollideParticles[::Random.randI(0, mtl_pair->CollideParticles.size())];
 					//отыграть партиклы столкновения материалов

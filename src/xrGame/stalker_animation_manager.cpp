@@ -31,7 +31,18 @@ CStalkerAnimationManager::CStalkerAnimationManager	(CAI_Stalker *object) :
 	m_legs						( object ),
 	m_script					( object ),
 	m_start_new_script_animation( false ),
-	m_global_hand_usage			( false )
+	m_global_hand_usage			( false ),
+	m_barrel_lift				( 0.f ),
+	m_barrel_wall_time			( 0 ),
+	m_barrel_rotation			( Fidentity ),
+	m_weapon_shift				( Fvector().set(0.f,0.f,0.f) ),
+	m_weapon_target				( Fvector().set(0.f,0.f,0.f) ),
+	m_weapon_depth				( 0.f ),
+	m_weapon_strapped			( false ),
+	m_weapon_touch_time			( 0 ),
+	m_weapon_search_time		( 0 ),
+	m_forend_lift				( 0.f ),
+	m_left_hold					( 0.f )
 {
 }
 
@@ -40,12 +51,13 @@ void CStalkerAnimationManager::reinit				()
 	m_direction_start			= 0;
 	m_current_direction			= eMovementDirectionForward;
 	m_target_direction			= eMovementDirectionForward;
-	m_start_body_offset			= 0.f;
+	m_previous_speed_direction	= eMovementDirectionForward;
 
 	m_change_direction_time		= 0;
 	m_looking_back				= 0;
 
 	m_no_move_actual			= false;
+	m_move_time					= 0;
 	
 	m_script_animations.clear	();
 
@@ -65,6 +77,7 @@ void CStalkerAnimationManager::reinit				()
 	m_sign.global_animation		(true);
 	
 	m_call_script_callback		= false;
+	m_call_global_callback		= false;
 
 	m_previous_speed			= 0.f;
 	m_target_speed				= 0.f;
@@ -102,6 +115,7 @@ void CStalkerAnimationManager::reload				()
 #endif
 
 	assign_bone_callbacks		();
+	init_arms					();
 
 #ifdef DEBUG
 	global().set_dbg_info		(*object().cName(),"Global");

@@ -57,15 +57,34 @@ private:
 	//--------------------------------------------------------------------
 	// Invisibility
 	//--------------------------------------------------------------------
+public:
+	enum visibility_t {
+		no_visibility,					// he is not drawn at all
+		partial_visibility,				// the air shimmers where he is
+		full_visibility
+	};
+
+	virtual	bool			can_be_seen					() const {return (m_visibility_state == full_visibility);}
+	virtual	void			SetScriptControl			(const bool bScriptControl, shared_str caScriptName);
+			virtual bool    in_solid_state();
+
+			void			set_visibility_state		(visibility_t state);
+
 private:
 	SMotionVel				invisible_vel;
 	LPCSTR					invisible_particle_name;
 
-public:
-			void			start_invisible_predator	();
-			void			stop_invisible_predator		();
+	float					m_full_visibility_radius;			// load from ltx
+	float					m_partial_visibility_radius;
+	u32						m_visibility_state_change_min_delay;
+	u32						m_blink_time;						// a hit shows him for so long
 
-			virtual bool    in_solid_state();
+	visibility_t			m_visibility_state;
+	u32						m_visibility_state_last_changed_time;
+
+			void			update_invisibility			();
+			visibility_t	calc_visibility_state		();
+			float			get_nearest_enemy_distance	();
 
 	//--------------------------------------------------------------------
 	// Vampire
@@ -81,12 +100,13 @@ public:
 			void			ActivateVampireEffector	();
 			void			DeactivateVampireEffector();
 	IC		bool			WantVampire				() {return (fsimilar(m_vampire_want_value,1.f) == TRUE);}
-	IC		void			SatisfyVampire			() {m_vampire_want_value = 0.f;}
+			void			SatisfyVampire			();
 
 private:
 	float					m_vampire_want_value;
 	float					m_vampire_want_speed;		// load from ltx
 	float					m_vampire_wound;
+	float					m_vampire_gain_health;		// what he drinks heals him
 	
 			void			LoadVampirePPEffector	(LPCSTR section);	
 
@@ -164,8 +184,6 @@ public:
 #endif
 
 #endif
-public:
-	virtual bool	can_be_seen() const { return !state_invisible; }
 
 	DECLARE_SCRIPT_REGISTER_FUNCTION
 };

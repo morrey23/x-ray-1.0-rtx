@@ -5,6 +5,7 @@
 #include "xr_collide_form.h"
 #include "igame_level.h"
 #include "cl_intersect.h"
+#include "bone.h"
 
 namespace Feel {
 
@@ -46,7 +47,7 @@ namespace Feel {
 		I.Cache.verts[1].set	(0,0,0);
 		I.Cache.verts[2].set	(0,0,0);
 		I.fuzzy					= -EPS_S;
-		I.cp_LP.set				(0,0,0);
+		I.cp_LP					= O->get_new_local_point_on_mesh(I.bone_id);
 	}
 	void	Vision::o_delete	(CObject* O)
 	{
@@ -145,37 +146,40 @@ namespace Feel {
 
 		// Copy results and perform traces
 		query				= seen;
-		o_trace				(P,dt,vis_threshold);
+		o_trace				(parent,P,dt,vis_threshold);
 	}
-	void Vision::o_trace	(Fvector& P, float dt, float vis_threshold)	{
+	// doors, crates and people hide what is behind them as walls do, but they move, so they are not in the cache.
+	// The object space would be locked while their bones are calculated, and those ask it for the floor
+	float Vision::o_transp	(CObject* parent, CObject* O, collide::ray_defs& RD)	{
+		float					vis = 1.f;
+		r_spatial.clear_not_free	();
+		g_SpatialSpace->q_ray	(r_spatial,0,STYPE_COLLIDEABLE,RD.start,RD.dir,RD.range);
+		for (ISpatial* spatial : r_spatial) {
+			CObject*			object = spatial->dcast_CObject();
+			if (!object || (object==parent) || (object==O) || !object->CFORM() || (object->CFORM()->Type()!=cftObject))
+				continue;
+
+			RQR.r_clear			();
+			object->CFORM()->_RayQuery	(RD,RQR);
+			for (collide::rq_result const& result : RQR.r_results())
+				vis				*= feel_vision_mtl_transp(result.O,result.element);
+		}
+		return					(vis);
+	}
+	void Vision::o_trace	(CObject* parent, Fvector& P, float dt, float vis_threshold)	{
 		RQR.r_clear			();
 		xr_vector<feel_visible_Item>::iterator I=feel_visible.begin(),E=feel_visible.end();
 		for (; I!=E; I++){
 			if (0==I->O->CFORM())	{ I->fuzzy = -1; continue; }
 
-			// verify relation
-			if (positive(I->fuzzy) && I->O->Position().similar(I->cp_LR_dst,lr_granularity) && P.similar(I->cp_LR_src,lr_granularity))
+			// verify relation : who has parts may crouch, lie down or lean back where he is
+			if ((I->bone_id==BI_NONE) && positive(I->fuzzy) && I->O->Position().similar(I->cp_LR_dst,lr_granularity) && P.similar(I->cp_LR_src,lr_granularity))
 				continue;
 
 			I->cp_LR_dst		= I->O->Position();
 			I->cp_LR_src		= P;
 
-			// Fetch data
-			Fvector				OP;
-			Fmatrix				mE;
-			const Fbox&			B = I->O->CFORM()->getBBox();
-			const Fmatrix&		M = I->O->XFORM();
-
-			// Build OBB + Ellipse and X-form point
-			Fvector				c,r;
-			Fmatrix				T,mR,mS;
-			B.getcenter			(c);
-			B.getradius			(r);
-			T.translate			(c);
-			mR.mul_43			(M,T);
-			mS.scale			(r);
-			mE.mul_43			(mR,mS); 
-			mE.transform_tiny	(OP,I->cp_LP);
+			Fvector				OP = I->O->get_point_on_mesh(I->bone_id,I->cp_LP);
 			I->cp_LAST			= OP;
 
 			// 
@@ -185,7 +189,7 @@ namespace Feel {
 			if (f>fuzzy_guaranteed){
 				D.div						(f);
 				// setup ray defs & feel params
-				collide::ray_defs RD		(P,D,f,CDB::OPT_CULL,collide::rq_target(collide::rqtStatic|collide::rqtObstacle));
+				collide::ray_defs RD		(P,D,f,CDB::OPT_CULL,collide::rqtStatic);
 				SFeelParam	feel_params		(this,&*I,vis_threshold);
 				// check cache
 				if (I->Cache.result&&I->Cache.similar(P,D,f)){
@@ -209,13 +213,14 @@ namespace Feel {
 //						Log("query");
 					}
 				}
+				if (feel_params.vis>=feel_params.vis_threshold)
+					feel_params.vis			*= o_transp(parent,I->O,RD);
 //				Log("Vis",feel_params.vis);
 				if (feel_params.vis<feel_params.vis_threshold){
 					// INVISIBLE, choose next point
 					I->fuzzy				-=	fuzzy_update_novis*dt;
 					clamp					(I->fuzzy,-.5f,1.f);
-					I->cp_LP.random_dir		();
-					I->cp_LP.mul			(.7f);
+					I->cp_LP				= I->O->get_new_local_point_on_mesh(I->bone_id);
 				}else{
 					// VISIBLE
 					I->fuzzy				+=	fuzzy_update_vis*dt;

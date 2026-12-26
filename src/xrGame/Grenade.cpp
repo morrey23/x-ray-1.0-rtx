@@ -49,7 +49,8 @@ void CGrenade::Hit(SHit* pHDS)
 {
 	if (ALife::eHitTypeExplosion == pHDS->hit_type && m_grenade_detonation_threshold_hit<pHDS->damage() && CExplosive::Initiator() == u16(-1))
 	{
-		CExplosive::SetCurrentParentID(pHDS->who->ID());
+		if (pHDS->who)
+			CExplosive::SetCurrentParentID(pHDS->who->ID());
 		Destroy();
 	}
 	inherited::Hit(pHDS);
@@ -278,7 +279,8 @@ void CGrenade::PutNextToSlot()
 			P.w_u16(pNext->ID());
 //			P.w_u16(pNext->BaseSlot());
 			pNext->u_EventSend(P);
-			if (active)
+			// a stalker has thrown one and takes his weapon, he does not take out the next for nothing
+			if (active && smart_cast<CActor*>(m_pCurrentInventory->GetOwner()))
 				m_pCurrentInventory->SetActiveSlot(pNext->GetSlot());
 		}
 		else

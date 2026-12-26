@@ -64,14 +64,21 @@ end
 --' the light that falls on a man, get_luminocity: with less than that he needs his torch to search
 local dark = 0.15
 
---' he has lost his enemy and looks for him
-local function is_searching(stalker)
+--' a torch gives a man away : in a fight he puts it out, with a lower rank he forgets about it
+local min_stealth_rank = 300
+
+--' this one searches in the dark with short glimpses, two seconds of eight
+local min_glimpse_rank = 600
+local glimpse_time, glimpse_interval = 2000, 8000
+
+--' what he does in the fight, nil if he does not fight
+local function combat_action(stalker)
 	local manager = stalker:motivation_action_manager()
 	if not manager:initialized() or manager:current_action_id() ~= stalker_ids.action_combat_planner then
-		return false
+		return nil
 	end
 	local combat = cast_planner(manager:action(stalker_ids.action_combat_planner))
-	return combat:initialized() and combat:current_action_id() == stalker_ids.action_search_enemy
+	return combat:initialized() and combat:current_action_id() or nil
 end
 
 function check_light(stalker)
@@ -124,9 +131,20 @@ function check_light(stalker)
 
 	--'printf("[check_light %s] timezone_passed: light=%s, forced=%s", stalker:name(), tostring(light), tostring(forced))
 	--' The one who searches lights his way, also where the scheme wants no light. The one who steals up or lies in wait does not
-	if not forced and is_searching(stalker) then
+	local action = not forced and combat_action(stalker) or nil
+	if action == stalker_ids.action_search_enemy then
 		light = stalker:body_state() ~= move.crouch and
 			(light or torch:attachable_item_enabled() or stalker:get_luminocity() < dark)
+		if stalker:character_rank() >= min_glimpse_rank then
+			--' his own torch lights him too, so he does not ask again while it is on
+			light = light and (torch:attachable_item_enabled() or stalker:get_luminocity() < dark) and
+				math.mod(time_global() + 1000 * stalker:id(), glimpse_interval) < glimpse_time
+		end
+		forced = true
+	elseif not forced and (action ~= nil or stalker:best_enemy() ~= nil) and
+		stalker:character_rank() >= min_stealth_rank
+	then
+		light = false
 		forced = true
 	end
 

@@ -2,6 +2,7 @@
 // The motions of a beast that we have not got are put after ours, which stay as they are : the beasts of both games have the same bones, nothing has to be folded as it is for people (merge.js).
 // A visual that has its motions inside gets a reference to the library instead, or it would not have the new ones, and their numbers have to be the same in all the visuals of the beast.
 // For the bloodsucker : node merge_beast.js bloodsucker_animations.omf krovosos_animation.omf out/bloodsucker_animations.omf krovosos.ogf out/krovosos/krovosos.ogf "monsters\bloodsucker_animations"
+// For the dogs, who leap with it and smell, dig and howl : node merge_beast.js dog_animation.omf dog_animation.omf(of Call of Pripyat) out/dog_animation.omf dog/dog.ogf out/dog/dog.ogf "monsters\dog_animation"
 // Neither the libraries nor the results belong to the repository, they are files of the games.
 const fs=require('fs');const O=require('./omf.js');
 const [ours,theirs,out,visual,visual_out,ref]=process.argv.slice(2);if(!out||(visual&&!ref)){console.log('node merge_beast.js <ours.omf> <theirs.omf> <out.omf> [<visual.ogf> <out.ogf> <reference>]');process.exit(1);}

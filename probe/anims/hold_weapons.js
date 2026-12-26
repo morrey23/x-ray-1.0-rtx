@@ -1,6 +1,0 @@
-// the weapons of people : their sections with all that tells how they are held
-const fs=require('fs');const dirs=['F:/projects/x-ray rtx/game/gamedata/config/weapons'];const S={};
-for(const d of dirs)for(const f of fs.readdirSync(d).filter(f=>f.endsWith('.ltx'))){let s=null;for(const l of fs.readFileSync(d+'/'+f,'latin1').split(/\r?\n/)){const m=l.match(/^\s*\[([^\]]+)\](?::(.*))?/);if(m){s=m[1].trim().toLowerCase();S[s]={file:f,parents:m[2]?m[2].replace(/;.*/,'').split(',').map(x=>x.trim().toLowerCase()):[],v:{}};continue;}const k=l.replace(/;.*$/,'').match(/^\s*([\w$]+)\s*=\s*(.*?)\s*$/);if(k&&s)S[s].v[k[1].toLowerCase()]=k[2];}}
-const get=(s,k)=>{if(!S[s])return undefined;if(k in S[s].v)return S[s].v[k];for(let i=S[s].parents.length-1;i>=0;i--){const r=get(S[s].parents[i],k);if(r!==undefined)return r;}return undefined;};
-module.exports={S,get};
-if(require.main===module){for(const s in S){if(!/^wpn_/.test(s)||/addon|_m\d+$|_hud$|_up_|_up$/.test(s)||get(s,'animation_slot')===undefined||!get(s,'visual'))continue;console.log(s.padEnd(20),'slot',get(s,'animation_slot'),'type',get(s,'ef_weapon_type'),'hand',get(s,'hand_dependence'),'one',get(s,'single_handed'),'pos',get(s,'position'),'| ori',get(s,'orientation'),'| strap',get(s,'strap_position'),'/',get(s,'strap_orientation'),'| fire',get(s,'fire_point'),'|',get(s,'visual'));}}

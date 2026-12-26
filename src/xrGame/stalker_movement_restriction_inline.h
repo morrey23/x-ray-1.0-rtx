@@ -15,6 +15,7 @@ IC	CStalkerMovementRestrictor::CStalkerMovementRestrictor	(CAI_Stalker *object, 
 	m_use_enemy_info		= use_enemy_info;
 	m_notify_agent_manager	= notify_agent_manager;
 	m_comrades				= object->comrades();
+	m_partners				= m_agent_manager->plan().partners(object);
 	if (use_enemy_info)
 		m_flee_positions	= object->flee_positions();
 }
@@ -33,7 +34,7 @@ IC	bool CStalkerMovementRestrictor::behind_enemy			(const CCoverPoint *cover) co
 
 IC	float CStalkerMovementRestrictor::comrades_value		(const CCoverPoint *cover) const
 {
-	return					(m_object->comrades_value(cover->position(),m_comrades));
+	return					(m_object->comrades_value(cover->position(),m_comrades,m_partners));
 }
 
 IC	float CStalkerMovementRestrictor::weight				(const CCoverPoint *cover) const

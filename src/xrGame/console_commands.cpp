@@ -1348,6 +1348,8 @@ void CCC_RegisterCommands()
 	CMD4(CCC_Integer,			"wpn_aim_toggle",		&b_toggle_weapon_aim, 0, 1);
 
 	CMD3(CCC_Mask,				"g_backrun",			&psActorFlags,	AF_RUN_BACKWARD);
+	CMD3(CCC_Mask,				"g_fire_mercy",			&psActorFlags,	AF_FIRE_MERCY);
+	CMD3(CCC_Mask,				"g_smooth_armor",		&psActorFlags,	AF_SMOOTH_ARMOR);
 
 
 	// alife

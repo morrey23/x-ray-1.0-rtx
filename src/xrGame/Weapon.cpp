@@ -162,6 +162,8 @@ void CWeapon::UpdateXForm()
 	}
 
 	UpdatePosition(mRes);
+	if (m_strapped_mode)
+		XFORM().c.add(parent->weapon_shift(*this));
 }
 
 void CWeapon::UpdateFireDependencies_internal()

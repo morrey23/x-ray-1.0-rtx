@@ -1,0 +1,4 @@
+// node hold_outline.js <section> ... : the outline of a weapon along its barrel, lowest and highest point, and where the palms are on it in the aim
+const C=require('./hold_clip.js');for(const s of process.argv.slice(2)){const g=C.gun(s),b={};for(const p of g.pts){const k=Math.round(p[2]/.04);b[k]??=[9,-9,0];b[k][0]=Math.min(b[k][0],p[1]);b[k][1]=Math.max(b[k][1],p[1]);b[k][2]=Math.max(b[k][2],Math.abs(p[0]));}
+ const w=C.L.get(`norm_torso_${g.slot}_aim_0`,0).w,I=C.inv(C.place(w,g,true));const palm=n=>{const h=w['bip01_'+n+'_hand'].c,k=w['bip01_'+n+'_finger1'].c;return C.app(I,h.map((v,d)=>v+(k[d]-v)*.8));};const f=v=>v.map(x=>(x*100).toFixed(0)).join(' ');
+ console.log(s,'right palm',f(palm('r')),'| left',f(palm('l')),'| z : low..high, half width, cm\n  ',Object.keys(b).map(Number).sort((x,y)=>x-y).map(k=>`${k*4}: ${(b[k][0]*100).toFixed(0)}..${(b[k][1]*100).toFixed(0)}`).join('  '));}

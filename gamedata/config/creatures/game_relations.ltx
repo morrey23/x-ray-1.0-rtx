@@ -190,6 +190,8 @@ enemy_fight_help_reputation	  = 0
 
 
 [ranks_properties]
+contrast					= 1.0		;how far a novice and a master are from each other in all the pairs below: 1.5 - masters are more terrible and novices weaker, 0.5 - they are nearer to each other, 0 - all are equal
+
 immunities_novice_k			= 1.0
 immunities_experienced_k	= 1.0
 
@@ -199,29 +201,36 @@ visibility_experienced_k	= 1.6
 hearing_novice_k			= 0.7		;how loud the steps and the knocks are to him
 hearing_experienced_k		= 1.5
 
-dispersion_novice_k			= 0.6		;it was 0.1 for everybody whose rank is over 100
-dispersion_experienced_k	= 0.09
+dispersion_novice_k			= 0.6		;with a rifle he hits a man at 25 metres with three or four rounds of ten, it was 0.1 for everybody whose rank is over 100
+dispersion_experienced_k	= 0.2		;with nine of ten
 
 clumsiness_novice_k			= 3.0		;so many times wider he shoots with the hardest weapon, and the less the easier it is: see difficulty of a weapon.
-clumsiness_experienced_k	= 1.6		;It also makes his bursts longer and wider and him slower at aiming and reloading
+clumsiness_experienced_k	= 1.0		;It also makes his bursts wider, and those at a far enemy longer, and him slower at aiming and reloading
+
+burst_novice_k				= 1.2		;how long he fires without a pause at one who is nearer than 30 metres, a part of the bursts in [fire_queue_params]
+burst_experienced_k			= 0.6		;7 to 10 rounds of a rifle, as many as a man in a vest stands
 
 speed_novice_k				= 0.85		;the legs in a fight
-speed_experienced_k			= 1.25
+speed_experienced_k			= 1.35
 
 delay_novice_k				= 1.4		;pauses between bursts, time behind a cover
-delay_experienced_k			= 0.6
+delay_experienced_k			= 0.45
 
-cover_novice_k				= 0.35		;the part of a fight when he thinks of a cover
+cover_novice_k				= 0.5		;the part of a fight when he thinks of a cover
 cover_experienced_k			= 1
 
 recovery_novice_k			= -0.004	;of health in a second while he lies wounded, he gets up at 0.1. Below zero he does not recover without help
 recovery_experienced_k		= 0.008
 
+last_chance					= 0.4		;the part of people whom a bullet that would kill them knocks down instead, once in their life, a comrade may help them then. Not in the head
 last_stand_novice_k			= 0.07		;the probability that he fights on from the ground when he falls, once for every fall
 last_stand_experienced_k	= 0.75
 
 healing_novice_k			= -0.07		;the probability that he can heal himself if he has a medicine, once for a wound : 0.1 at the rank 150, 0.42 at 450, 0.75 at 750
 healing_experienced_k		= 0.92
+
+greed_novice_k				= 1.0		;after a fight he goes to search the bodies of his enemies : 25 metres far at 1, and takes three medkits or boxes of a kind,
+greed_experienced_k			= 0.3		;at 0.3 eight metres and one. 0 : he does not
 
 confusion_novice_k			= 0.9		;so many seconds he is lost when a grenade falls near, till a comrade cries of it. Below zero he is not lost at all
 confusion_experienced_k		= -0.3
@@ -268,8 +277,71 @@ zombied		=	0
 
 ;how often the people of a faction think of healing themselves, the others have 1. Whether they can do it is a matter of the rank
 [communities_healing]
-monolith	=	0.25
+monolith	=	0.9
 zombied		=	0
+
+;how greedy the people of a faction are, the others have 1. The rank counts too
+[communities_greed]
+bandit		=	1.4
+military	=	0.5
+dolg		=	0.5
+ecolog		=	0.3
+monolith	=	0
+zombied		=	0
+arena_enemy	=	0
+
+;all that they take from a body. Weapons with a history of their own are not here, somebody may ask the player for them
+[bodies_loot]
+medkit
+medkit_army
+medkit_scientic
+ammo_9x18_fmj
+ammo_9x18_pmm
+ammo_9x19_fmj
+ammo_9x19_pbp
+ammo_11.43x23_fmj
+ammo_11.43x23_hydro
+ammo_12x70_buck
+ammo_12x76_dart
+ammo_12x76_zhekan
+ammo_5.45x39_fmj
+ammo_5.45x39_ap
+ammo_5.56x45_ss190
+ammo_5.56x45_ap
+ammo_9x39_pab9
+ammo_9x39_sp5
+ammo_9x39_ap
+ammo_7.62x54_7h1
+ammo_7.62x54_7h14
+ammo_7.62x54_ap
+wpn_pm
+wpn_pb
+wpn_fort
+wpn_hpsa
+wpn_beretta
+wpn_walther
+wpn_sig220
+wpn_colt1911
+wpn_usp
+wpn_desert_eagle
+wpn_bm16
+wpn_toz34
+wpn_wincheaster1300
+wpn_spas12
+wpn_ak74u
+wpn_mp5
+wpn_ak74
+wpn_abakan
+wpn_l85
+wpn_lr300
+wpn_sig550
+wpn_g36
+wpn_groza
+wpn_fn2000
+wpn_val
+wpn_vintorez
+wpn_svu
+wpn_svd
 
 ;how often the people of a faction fight on from the ground when they fall, the others have 1. The rank counts too
 [communities_last_stand]
@@ -278,8 +350,19 @@ zombied		=	0
 bandit		=	0.5
 ecolog		=	0.5
 
+;the part of those who can fight on from the ground who lie as if they could not, till the enemy turns his back
+[communities_feigning]
+stalker		=	0.4
+monolith	=	0.3
+military	=	0.4
+killer		=	0.6
+ecolog		=	0.3
+dolg		=	0.3
+freedom		=	0.5
+bandit		=	0.8
+
 ;what a squad likes to do with its enemy, by the community of its first man. The greater the number, the more often, 0 is never.
-;Numbers, losses, distance and ranks decide too, a community that is not here has 1, 0.5, 0, 1, 20, 0.7
+;Numbers, losses, distance and ranks decide too, a community that is not here has 1, 0.5, 0, 1, 20, 0.7, 1, 0
 [communities_plans]
 ;				press		- they fire from their covers and move up one after another, the greater the number, the sooner
 ;				pincer		- one or two go round the enemy while the others fire
@@ -288,29 +371,30 @@ ecolog		=	0.5
 ;				distance	- how near to the enemy they move up, metres
 ;				help		- how often somebody goes to a wounded comrade when he has the chance, from 0 to 1
 ;				courage		- so many times 2.5 the enemies may be stronger before a man of them avoids the fight, they are weighed by rank, weapon, armour and number
-;			  	press,	pincer,	raid,	fall_back, distance, help,	courage
+;				pairs		- how strictly they fight in pairs, one runs or loads his weapon while the other fires, 1 : always, 0 : everybody by himself. The other numbers of the pairs are in agent_plan_manager.cpp
+;			  	press,	pincer,	raid,	fall_back, distance, help,	courage, pairs
 ;================================================================
-stalker		=	0.7,	0.2,	0,		1.5,	30,		0.9,		1
-monolith	=	1.5,	1.5,	0,		0,		12,		0,		2
-military	=	1.5,	1.5,	0,		0.5,	15,		0.7,		1.4
-killer		=	0.7,	2,		0.2,	1,		30,		0.4,		1.2
-ecolog		=	0.5,	0.1,	0,		2,		40,		0.9,		0.8
-dolg		=	1.5,	1.5,	0,		0.6,	15,		0.9,		1.4
-freedom		=	0.7,	2,		0,		1,		30,		0.7,		1
-bandit		=	0.3,	0.4,	2,		1.5,	15,		0.2,		0.8
-zombied		=	0,		0,		0,		0,		0,		0,		2
-arena_enemy =	1.5,	1.5,	0,		0.5,	15,		0.7,		1.4
+stalker		=	0.7,	0.6,	0.3,		1.5,	30,		0.9,		1,		0
+monolith	=	1.5,	1.5,	0,		0,		12,		0.8,		2,		1
+military	=	1.5,	1.5,	0.3,		0.5,	15,		0.9,		1.4,	1
+killer		=	0.7,	2,		0.8,	1,		30,		0.8,		1.2,	0.9
+ecolog		=	0.5,	0.3,	0,		2,		40,		0.9,		0.8,	0
+dolg		=	1.5,	1.5,	0.3,		0.6,	15,		0.9,		1.4,	1
+freedom		=	0.7,	2,		0.6,		1,		30,		0.7,		1,		0.4
+bandit		=	0.3,	0.4,	2,		1.5,	15,		0.4,		0.8,	0
+zombied		=	0,		0,		0,		0,		0,		0,		2,		0
+arena_enemy =	1.5,	1.5,	0,		0.5,	15,		0.7,		1.4,	1
 
-;what the people of a faction carry besides the supplies of their profiles : a thing and the part of them who have it, from 0 to 1
+;what the people of a faction carry besides the supplies of their profiles : a thing and the part of them who have it, from 0 to 1, as many things as there are
 [communities_supplies]
-stalker		=	grenade_gd-05,	0.12
-monolith	=	grenade_gd-05,	0.2
-military	=	grenade_gd-05,	0.4
-killer		=	grenade_gd-05,	0.4
-ecolog		=	grenade_gd-05,	0.2
-dolg		=	grenade_gd-05,	0.4
-freedom		=	grenade_gd-05,	0.25
-bandit		=	grenade_gd-05,	0.08
+stalker		=	grenade_gd-05,	0.2,	grenade_rgd5,	0.35,	medkit,	0.35,	bandage,	0.5
+monolith	=	grenade_gd-05,	0.3,	grenade_f1,		0.6,	medkit_army,	0.5,	bandage,	0.6
+military	=	grenade_gd-05,	0.5,	grenade_f1,		0.6,	medkit_army,	0.5,	bandage,	0.6
+killer		=	grenade_gd-05,	0.5,	grenade_f1,		0.6,	medkit_army,	0.4,	bandage,	0.6
+ecolog		=	grenade_gd-05,	0.25,	grenade_rgd5,	0.2,	medkit_scientic,	0.6,	bandage,	0.5
+dolg		=	grenade_gd-05,	0.5,	grenade_f1,		0.6,	medkit_army,	0.4,	bandage,	0.6
+freedom		=	grenade_gd-05,	0.4,	grenade_rgd5,	0.5,	medkit,	0.5,	bandage,	0.6
+bandit		=	grenade_gd-05,	0.15,	grenade_rgd5,	0.35,	medkit,	0.2,	bandage,	0.4
 arena_enemy	=	grenade_gd-05,	0.4
 
 

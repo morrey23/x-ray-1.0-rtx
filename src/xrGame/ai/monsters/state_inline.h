@@ -148,6 +148,13 @@ void CStateAbstract::remove_links(CObject* object)
 }
 
 TEMPLATE_SPECIALIZATION
+bool CStateAbstract::check_control_start_conditions(ControlCom::EControlType type)
+{
+	CSState *state = get_state_current();
+	return (!state || state->check_control_start_conditions(type));
+}
+
+TEMPLATE_SPECIALIZATION
 CStateAbstract *CStateAbstract::get_state_current()
 {
 	if (substates.empty() || (current_substate == u32(-1))) return 0;

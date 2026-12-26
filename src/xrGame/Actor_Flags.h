@@ -15,6 +15,8 @@ enum{
 		AF_FST_PSN_DEATH = (1 << 11),
 		AF_ACTOR_BODY = (1 << 12),
 		AF_GODMODE_RT = (1 << 13),
+		AF_FIRE_MERCY = (1 << 14),		// the first shots at him miss oftener
+		AF_SMOOTH_ARMOR = (1 << 15),	// a part of every bullet goes through his armor
 };
 
 extern Flags32 psActorFlags;

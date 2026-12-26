@@ -56,9 +56,15 @@
 #include "../../alife_human_brain.h"
 #include "../../profiler.h"
 #include "../../BoneProtections.h"
+#include "../../dragged_body.h"
 #include "../../stalker_animation_names.h"
 #include "../../stalker_decision_space.h"
+#include "../../stalker_thing_actions.h"
 #include "../../agent_member_manager.h"
+#include "../../seniority_hierarchy_holder.h"
+#include "../../team_hierarchy_holder.h"
+#include "../../squad_hierarchy_holder.h"
+#include "../../group_hierarchy_holder.h"
 #include "../../location_manager.h"
 
 #ifdef DEBUG
@@ -86,6 +92,7 @@ m_death_sound_enabled(true)
 	m_power_fx_factor = flt_max;
 	m_wounded = false;
 	m_crawl_motion = eCrawlMotionNone;
+	m_dragged_body = 0;
 #ifdef DEBUG
 	m_debug_planner = 0;
 	m_dbg_hud_draw = false;
@@ -184,6 +191,7 @@ void CAI_Stalker::reinit()
 	m_wound_stage_time = 0;
 	m_wound_stagger_time = 0;
 	m_fights_on = false;
+	m_feigns = false;
 	m_wound_recovery_enabled = false;
 	m_medkit_time = 0;
 	m_healing = eHealingNone;
@@ -214,9 +222,22 @@ void CAI_Stalker::reinit()
 	m_next_launch_time = 0;
 	m_last_advance_time = 0;
 	m_next_close_attack_time = 0;
+	m_thing_end_time = 0;
+	m_next_thing_time = 0;
+	m_kick.m_thing_id = u16(-1);
+	m_next_kick_time = 0;
+	m_body_id = u16(-1);
+	m_next_search_time = 0;
+	m_searched = false;
+	m_ledge_found = false;
+	m_next_ledge_time = 0;
+	m_next_push_time = 0;
 
 	m_can_throw_grenades = true;
-	m_throw_time_interval = 20000;
+	m_throw_time_interval = 12000;
+	m_throw_search_time = 0;
+	m_own_squad = -1;
+	m_own_group = -1;
 
 	brain().CStalkerPlanner::m_storage.set_property(StalkerDecisionSpace::eWorldPropertyCriticallyWounded, false);
 
@@ -707,6 +728,9 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float novice_rank_clumsiness = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "clumsiness_novice_k", 1.f);
 	static float expirienced_rank_clumsiness = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "clumsiness_experienced_k", 1.f);
 
+	static float novice_rank_burst = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "burst_novice_k", 1.f);
+	static float expirienced_rank_burst = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "burst_experienced_k", 1.f);
+
 	static float novice_rank_confusion = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "confusion_novice_k", 0.f);
 	static float expirienced_rank_confusion = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "confusion_experienced_k", 0.f);
 
@@ -720,36 +744,42 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float expirienced_rank_healing = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "healing_experienced_k", 0.f);
 	static float min_rank_healing = .03f;		// nobody is hopeless
 
+	static float novice_rank_greed = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "greed_novice_k", 0.f);
+	static float expirienced_rank_greed = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "greed_experienced_k", 0.f);
+
 	// a master begins at 900, see the rating in game_relations.ltx; the original game took everybody over 100 for the best
 	float rank_k = float(Rank()) / 900.f;
 	clamp(rank_k, 0.f, 1.f);
-	m_fRankImmunity = novice_rank_immunity + (expirienced_rank_immunity - novice_rank_immunity) * rank_k;
-	m_fRankDisperison = expirienced_rank_dispersion + (novice_rank_dispersion - expirienced_rank_dispersion) * (1 - rank_k);
+	m_fRankImmunity = rank_value(novice_rank_immunity, expirienced_rank_immunity, rank_k);
+	// every step of the rank makes it narrower by the same part, a master is several times better than a novice
+	float const widest = rank_value(novice_rank_dispersion, expirienced_rank_dispersion, 0.f);
+	float const narrowest = rank_value(novice_rank_dispersion, expirienced_rank_dispersion, 1.f);
+	m_fRankDisperison = widest * powf(narrowest / widest, rank_k);
 
 	// two men of the same rank are not the same : one is quick and careless, another is slow and careful, and they stay so
 	static float rank_spread = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "spread", 0.f);
 	CRandom character(s32(u32(ID())*73856093));
-	auto personal = [&](float novice, float expirienced) {
-		float k = rank_k + character.randFs(rank_spread);
-		clamp(k, 0.f, 1.f);
-		return novice + (expirienced - novice) * k;
-	};
+	auto personal_k = [&]() { return clampr(rank_k + character.randFs(rank_spread), 0.f, 1.f); };
+	auto personal = [&](float novice, float expirienced) { return rank_value(novice, expirienced, personal_k()); };
 	m_fRankVisibility = personal(novice_rank_visibility, expirienced_rank_visibility);
 	m_fRankHearing = personal(novice_rank_hearing, expirienced_rank_hearing);
 	m_fRankSpeed = personal(novice_rank_speed, expirienced_rank_speed);
 	m_fRankDelay = personal(novice_rank_delay, expirienced_rank_delay);
-	m_fRankCover = personal(novice_rank_cover, expirienced_rank_cover);
+	m_fRankCover = _min(personal(novice_rank_cover, expirienced_rank_cover), 1.f);
 	m_fRankPanic = personal(novice_rank_panic, expirienced_rank_panic);
 	m_fRankSuppression = personal(novice_rank_suppression, expirienced_rank_suppression);
 	m_fRankRecovery = _max(personal(novice_rank_recovery, expirienced_rank_recovery), 0.f);
 	m_fRankLastStand = personal(novice_rank_last_stand, expirienced_rank_last_stand);
+	static float const last_chance = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "last_chance", 0.f);
+	m_last_chance = ::Random.randF() < last_chance;
 	m_fRankClumsiness = personal(novice_rank_clumsiness, expirienced_rank_clumsiness);
+	m_fRankBurst = personal(novice_rank_burst, expirienced_rank_burst);
 	m_fRankConfusion = _max(personal(novice_rank_confusion, expirienced_rank_confusion), 0.f);
 	m_fRankGrenade = clampr(personal(novice_rank_grenade, expirienced_rank_grenade), 0.f, 1.f);
 	m_fRankRoll = clampr(personal(novice_rank_roll, expirienced_rank_roll), 0.f, 1.f);
 	m_fRankHealing = _max(personal(novice_rank_healing, expirienced_rank_healing), min_rank_healing);
 	m_fRankFright = _max(personal(novice_rank_fright, expirienced_rank_fright), 0.f);
-	m_fRankStrength = personal(rank_strength(0), rank_strength(900));
+	m_fRankStrength = rank_strength(iFloor(900.f*personal_k()));
 
 	static LPCSTR const mistakes[] = { "miss", "freeze", "duck", "stray", "return" };	// of EGrenadeMistake
 	for (u32 i = 0; i < eGrenadeMistakeNone; ++i) {
@@ -758,6 +788,8 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 		sprintf_s(expirienced, "grenade_%s_experienced_k", mistakes[i]);
 		m_fRankGrenadeMistakes[i] = _max(personal(READ_IF_EXISTS(pSettings, r_float, "ranks_properties", novice, 0.f), READ_IF_EXISTS(pSettings, r_float, "ranks_properties", expirienced, 0.f)), 0.f);
 	}
+
+	m_fRankGreed = _max(personal(novice_rank_greed, expirienced_rank_greed), 0.f);
 
 	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
 	if (SpecificCharacter().panic_threshold() >= 0.f) {
@@ -771,6 +803,10 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_healing_readiness = pSettings->section_exist("communities_healing") ? READ_IF_EXISTS(pSettings, r_float, "communities_healing", *CharacterInfo().Community().id(), 1.f) : 1.f;
 	if (pSettings->section_exist("communities_last_stand"))
 		m_fRankLastStand *= READ_IF_EXISTS(pSettings, r_float, "communities_last_stand", *CharacterInfo().Community().id(), 1.f);
+	if (pSettings->section_exist("communities_greed"))
+		m_fRankGreed *= READ_IF_EXISTS(pSettings, r_float, "communities_greed", *CharacterInfo().Community().id(), 1.f);
+	if (story_id() != INVALID_STORY_ID)
+		m_fRankGreed = 0.f;
 
 	sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
 
@@ -807,6 +843,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 
 void CAI_Stalker::net_Destroy()
 {
+	xr_delete(m_dragged_body);
 	inherited::net_Destroy();
 	CInventoryOwner::net_Destroy();
 	m_pPhysics_support->in_NetDestroy();
@@ -860,14 +897,16 @@ void CAI_Stalker::net_Export(NET_Packet& P)
 
 	P.w_u32(N.dwTimeStamp);
 	P.w_u8(0);
-	P.w_vec3(N.p_pos);
+	// there is no AI map under the one who has climbed on something, after a load he stands on the floor before it
+	const CStalkerCombatActionClimb	*climb = smart_cast<const CStalkerCombatActionClimb*>(combat_action(StalkerDecisionSpace::eWorldOperatorClimb));
+	P.w_vec3(climb && climb->up() ? m_ledge.m_start : N.p_pos);
 	P.w_float /*w_angle8*/(N.o_model);
 	P.w_float /*w_angle8*/(N.o_torso.yaw);
 	P.w_float /*w_angle8*/(N.o_torso.pitch);
 	P.w_float /*w_angle8*/(N.o_torso.roll);
 	P.w_u8(u8(g_Team()));
-	P.w_u8(u8(g_Squad()));
-	P.w_u8(u8(g_Group()));
+	P.w_u8(u8(m_own_squad == -1 ? g_Squad() : m_own_squad));
+	P.w_u8(u8(m_own_group == -1 ? g_Group() : m_own_group));
 
 
 	float					f1 = 0;
@@ -1071,6 +1110,10 @@ void CAI_Stalker::UpdateCL()
 
 			update_crawl();
 			update_seize();
+			push_things();
+			CTimer PROBE_timer; PROBE_timer.Start(); // PROBE
+			animation().update_weapon_shift();
+			{ static float PROBE_sum = 0.f, PROBE_max = 0.f; static u32 PROBE_count = 0, PROBE_time = Device.dwTimeGlobal; float const PROBE_one = 1000000.f*PROBE_timer.GetElapsed_sec(); PROBE_sum += PROBE_one; PROBE_max = _max(PROBE_max, PROBE_one); ++PROBE_count; if (Device.dwTimeGlobal > PROBE_time + 10000) { Msg("PROBE_HOLD the weapon and the clothes : %.1f us for a man, the longest %.0f us, %d times in 10 s", PROBE_sum/float(PROBE_count), PROBE_max, PROBE_count); PROBE_sum = PROBE_max = 0.f; PROBE_count = 0; PROBE_time = Device.dwTimeGlobal; } } // PROBE
 		}
 #ifdef DEBUG
 	debug_text();
@@ -1160,6 +1203,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 			memory().update(dt);
 		STOP_PROFILE
 
+		join_comrades();
 		update_wound_stage();
 		update_healing();
 		update_wound_recovery(dt);
@@ -1306,8 +1350,12 @@ void CAI_Stalker::Think()
 
 void CAI_Stalker::SelectAnimation(const Fvector &view, const Fvector &move, float speed)
 {
-	if (!Device.Paused())
-		animation().update();
+	if (Device.Paused())
+		return;
+
+	animation().update();
+	if (g_Alive())
+		animation().update_barrel_lift();
 }
 
 const SRotation CAI_Stalker::Orientation() const
@@ -1461,6 +1509,72 @@ void CAI_Stalker::on_after_change_team()
 		return;
 
 	agent_manager().member().register_in_combat(this);
+}
+
+// only a squad has a plan : men of one faction who fight side by side in twos and threes become one squad, after the fight everybody goes back to his own
+void CAI_Stalker::join_comrades()
+{
+	static const float		max_distance = 40.f;
+	static const u32		max_count = 7;
+
+	CAgentMemberManager		&member = agent_manager().member();
+	if (!member.registered_in_combat(this)) {
+		if (m_own_group != -1) {
+			ChangeTeam		(g_Team(), m_own_squad, m_own_group);
+			m_own_squad = -1;
+			m_own_group = -1;
+		}
+		return;
+	}
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy || !enemy->human_being() || wounded())
+		return;
+
+	// the lesser goes to the greater, so all of them come to the same one
+	int						squad = g_Squad(), group = g_Group();
+	u32 const				own_count = member.combat_members().size();
+	u32						count = own_count;
+	for (const CSquadHierarchyHolder *squad_holder : Level().seniority_holder().team(g_Team()).squads()) {
+		if (!squad_holder)
+			continue;
+
+		for (const CGroupHierarchyHolder *group_holder : squad_holder->groups()) {
+			if (!group_holder || group_holder->members().empty())
+				continue;
+
+			u32				fighter_count = 0;
+			const CAI_Stalker	*comrade = 0;
+			for (const CEntity *entity : group_holder->members()) {
+				const CAI_Stalker	*stalker = smart_cast<const CAI_Stalker*>(entity);
+				if (!stalker || !stalker->g_Alive() || !group_holder->agent_manager().member().registered_in_combat(stalker))
+					continue;
+
+				++fighter_count;
+				const CEntityAlive	*comrade_enemy = stalker->memory().enemy().selected();
+				if (comrade_enemy && is_relation_enemy(comrade_enemy) && (stalker->Position().distance_to_sqr(Position()) < _sqr(max_distance)))
+					comrade = stalker;
+			}
+			if (!comrade || (comrade->CharacterInfo().Community().index() != CharacterInfo().Community().index()) || (own_count + fighter_count > max_count))
+				continue;
+
+			bool const		lesser_number = (comrade->g_Squad() < squad) || ((comrade->g_Squad() == squad) && (comrade->g_Group() < group));
+			if ((fighter_count > count) || ((fighter_count == count) && lesser_number)) {
+				squad = comrade->g_Squad();
+				group = comrade->g_Group();
+				count = fighter_count;
+			}
+		}
+	}
+	if ((squad == g_Squad()) && (group == g_Group()))
+		return;
+
+	if (m_own_group == -1) {
+		m_own_squad = g_Squad();
+		m_own_group = g_Group();
+	}
+	Msg("PROBE_JOIN %d (%s) rank %d leaves %d.%d with %d men for %d.%d with %d", ID(), *CharacterInfo().Community().id(), Rank(), g_Squad(), g_Group(), own_count, squad, group, count); // PROBE
+	ChangeTeam				(g_Team(), squad, group);
 }
 
 float CAI_Stalker::shedule_Scale()

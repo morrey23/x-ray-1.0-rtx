@@ -510,16 +510,16 @@ void CBaseMonster::net_Relcase(CObject *O)
 
 	if (StateMan)			StateMan->remove_links(O);
 	if (EatedCorpse == O)	EatedCorpse = 0;
+	com_man().remove_links	(O);
 
-	// TODO: do not clear, remove only object O
 	if (g_Alive()) {
 		EnemyMemory.remove_links	(O);
 		SoundMemory.remove_links	(O);
 		CorpseMemory.remove_links	(O);
 		HitMemory.remove_hit_info	(O);
 
-		EnemyMan.reinit				();
-		CorpseMan.reinit			();
+		EnemyMan.remove_links		(O);
+		CorpseMan.remove_links		(O);
 
 		UpdateMemory				();
 		
@@ -594,9 +594,11 @@ void CBaseMonster::load_effector(LPCSTR section, LPCSTR line, SAttackEffector &e
 
 bool CBaseMonster::check_start_conditions(ControlCom::EControlType type)
 {
+	if (!StateMan->check_control_start_conditions(type))	return false;
+
 	if (type == ControlCom::eControlRotationJump) {
 		EMonsterState state = StateMan->get_state_type();
-		if (state != eStateAttack_Run) return false;
+		if ((state != eStateAttack_Run) && (state != eStateAttack_Attack_On_Run)) return false;
 	} if (type == ControlCom::eControlMeleeJump) {
 		EMonsterState state = StateMan->get_state_type();
 		if (!is_state(state, eStateAttack_Run) && !is_state(state, eStateAttack_Melee)) return false;

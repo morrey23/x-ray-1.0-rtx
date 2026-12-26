@@ -55,6 +55,7 @@ public:
 	virtual bool			OnKeyboardAction(int dik, EUIMessages keyboard_action);
 
 	void					UpdateLists_delayed();
+	const CInventoryOwner*	OthersObject() const { return m_pOthersObject; }
 
 protected:
 	bool						m_item_info_view;

@@ -23,6 +23,7 @@ private:
 	bool				m_use_enemy_info;
 	bool				m_notify_agent_manager;
 	xr_vector<const CAI_Stalker*>	m_comrades;
+	xr_vector<CAI_Stalker*>	m_partners;
 	xr_vector<Fvector>	m_flee_positions;
 
 public:

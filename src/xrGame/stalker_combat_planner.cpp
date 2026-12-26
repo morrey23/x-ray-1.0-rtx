@@ -9,6 +9,7 @@
 #include "pch_script.h"
 #include "stalker_combat_planner.h"
 #include "stalker_combat_actions.h"
+#include "stalker_thing_actions.h"
 #include "stalker_danger_property_evaluators.h"
 #include "stalker_decision_space.h"
 #include "stalker_property_evaluators.h"
@@ -75,6 +76,8 @@ void CStalkerCombatPlanner::setup				(CAI_Stalker *object, CPropertyStorage *sto
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackMelee, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackClose, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKickThing, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToClimb, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToLaunchGrenade, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToCower, false);
@@ -143,6 +146,8 @@ void CStalkerCombatPlanner::initialize			()
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackMelee, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToAttackClose, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKickThing, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToClimb, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToLaunchGrenade, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToCower, false);
@@ -171,7 +176,7 @@ void CStalkerCombatPlanner::initialize			()
 
 	m_loaded				= false;
 
-	if (!object().agent_manager().member().combat_members().empty() && (object().agent_manager().plan().current_plan() != CAgentPlanManager::ePlanRaid))
+	if (!object().agent_manager().member().combat_members().empty() && !object().agent_manager().plan().can_steal_up(&object()))
 		CScriptActionPlanner::m_storage.set_property		(eWorldPropertyUseSuddenness,	false);
 
 //  this is possible when i enter combat when it is wait after combat stage
@@ -235,12 +240,16 @@ void CStalkerCombatPlanner::add_evaluators		()
 	add_evaluator			(eWorldPropertyShouldJumpOver	,xr_new<CStalkerPropertyEvaluatorShouldJumpOver>	(m_object,"should jump over"));
 	add_evaluator			(eWorldPropertyShouldAttackMelee,xr_new<CStalkerPropertyEvaluatorShouldAttackMelee>	(m_object,"should attack melee"));
 	add_evaluator			(eWorldPropertyShouldAttackClose,xr_new<CStalkerPropertyEvaluatorShouldAttackClose>	(m_object,"should attack close"));
+	add_evaluator			(eWorldPropertyShouldKickThing	,xr_new<CStalkerPropertyEvaluatorShouldKickThing>	(m_object,"should kick thing"));
+	add_evaluator			(eWorldPropertyShouldClimb		,xr_new<CStalkerPropertyEvaluatorShouldClimb>		(m_object,"should climb"));
 	add_evaluator			(eWorldPropertyShouldKneel		,xr_new<CStalkerPropertyEvaluatorShouldKneel>		(m_object,"should kneel"));
 	add_evaluator			(eWorldPropertyShouldCower		,xr_new<CStalkerPropertyEvaluatorShouldCower>		(m_object,"should cower"));
 	add_evaluator			(eWorldPropertyShouldGrope		,xr_new<CStalkerPropertyEvaluatorShouldGrope>		(m_object,"should grope"));
 	add_evaluator			(eWorldPropertyShouldLaunchGrenade,xr_new<CStalkerPropertyEvaluatorShouldLaunchGrenade>	(m_object,"should launch grenade"));
 	add_evaluator			(eWorldPropertyShouldHelpWounded,xr_new<CStalkerPropertyEvaluatorShouldHelpWounded>	(m_object,"should help wounded"));
+	add_evaluator			(eWorldPropertyShouldDragWounded,xr_new<CStalkerPropertyEvaluatorShouldDragWounded>	(m_object,"should drag wounded"));
 	add_evaluator			(eWorldPropertyShouldHeal		,xr_new<CStalkerPropertyEvaluatorShouldHeal>		(m_object,"should heal"));
+	add_evaluator			(eWorldPropertyShouldSearchBody	,xr_new<CStalkerPropertyEvaluatorShouldSearchBody>	(m_object,"should search body"));
 	add_evaluator			(eWorldPropertyInSmartCover		,xr_new<CStalkerPropertyEvaluatorInSmartCover>		(m_object,"in smart cover"));
 
 }
@@ -509,6 +518,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyDangerGrenade,	false);
 	add_condition			(action,eWorldPropertyPureEnemy,		false);
 	add_condition			(action,eWorldPropertyEnemy,			true);
+	add_condition			(action,eWorldPropertyShouldSearchBody,	false);
 	add_effect				(action,eWorldPropertyEnemy,			false);
 	add_operator			(eWorldOperatorPostCombatWait,			action);
 
@@ -531,6 +541,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyUseSuddenness,	true);
 	add_condition			(action,eWorldPropertyEnemyWounded,		false);
 	add_condition			(action,eWorldPropertyShouldJumpOver,	false);
+	add_condition			(action,eWorldPropertyShouldSearchBody,	false);
 	add_effect				(action,eWorldPropertyEnemy,			false);
 	add_operator			(eWorldOperatorSuddenAttack,			action);
 
@@ -658,15 +669,41 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
 	add_condition			(action,eWorldPropertyShouldHeal,		false);
 	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldDragWounded,false);
 	add_condition			(action,eWorldPropertyShouldHelpWounded,true);
 	add_effect				(action,eWorldPropertyShouldHelpWounded,false);
 	add_operator			(eWorldOperatorHelpWounded,				action);
+
+	// out of the fire first
+	action					= xr_new<CStalkerCombatActionDragWounded>	(m_object,"drag_wounded");
+	add_condition			(action,eWorldPropertyCriticallyWounded,false);
+	add_condition			(action,eWorldPropertyDangerGrenade,	false);
+	add_condition			(action,eWorldPropertyUseSuddenness,	false);
+	add_condition			(action,eWorldPropertyPureEnemy,		true);
+	add_condition			(action,eWorldPropertyPanic,			false);
+	add_condition			(action,eWorldPropertyShouldThrowGrenade, false);
+	add_condition			(action,eWorldPropertyShouldJumpOver,	false);
+	add_condition			(action,eWorldPropertyShouldAttackMelee,false);
+	add_condition			(action,eWorldPropertyShouldHeal,		false);
+	add_condition			(action,eWorldPropertyShouldLaunchGrenade,false);
+	add_condition			(action,eWorldPropertyShouldDragWounded,true);
+	add_effect				(action,eWorldPropertyShouldDragWounded,false);
+	add_operator			(eWorldOperatorDragWounded,				action);
 
 	// it has no other conditions, the evaluator has all of them
 	action					= xr_new<CStalkerCombatActionHeal>	(m_object,"heal");
 	add_condition			(action,eWorldPropertyShouldHeal,		true);
 	add_effect				(action,eWorldPropertyShouldHeal,		false);
 	add_operator			(eWorldOperatorHeal,					action);
+
+	// the fight is over, the wait after it goes on when he has done it
+	action					= xr_new<CStalkerCombatActionSearchBody>	(m_object,"search_body");
+	add_condition			(action,eWorldPropertyCriticallyWounded,false);
+	add_condition			(action,eWorldPropertyDangerGrenade,	false);
+	add_condition			(action,eWorldPropertyPureEnemy,		false);
+	add_condition			(action,eWorldPropertyShouldSearchBody,	true);
+	add_effect				(action,eWorldPropertyShouldSearchBody,	false);
+	add_operator			(eWorldOperatorSearchBody,				action);
 
 	action					= xr_new<CStalkerCombatActionSmartCover>	(m_object,"in_smart_cover");
 	add_condition			(action,eWorldPropertyCriticallyWounded,false);
@@ -688,6 +725,46 @@ void CStalkerCombatPlanner::add_actions			()
 	add_effect				(action,eWorldPropertyInSmartCover,		false);
 	add_operator			(eWorldOperatorInSmartCover,			action);
 
+	add_thing_actions		();
+}
+
+// they have no other conditions, the evaluators have all of them, and whatever he was doing waits
+void CStalkerCombatPlanner::add_thing_actions	()
+{
+	CStalkerActionBase		*action = xr_new<CStalkerCombatActionClimb>		(m_object,"climb");
+	add_condition			(action,eWorldPropertyShouldClimb,		true);
+	add_effect				(action,eWorldPropertyShouldClimb,		false);
+	add_operator			(eWorldOperatorClimb,					action);
+
+	action					= xr_new<CStalkerCombatActionKickThing>	(m_object,"kick_thing");
+	add_condition			(action,eWorldPropertyShouldClimb,		false);
+	add_condition			(action,eWorldPropertyShouldKickThing,	true);
+	add_effect				(action,eWorldPropertyShouldKickThing,	false);
+	add_operator			(eWorldOperatorKickThing,				action);
+
+	static const EWorldOperators	operators[] = {
+		eWorldOperatorGetItemToKill,
+		eWorldOperatorMakeItemKilling,
+		eWorldOperatorRetreatFromEnemy,
+		eWorldOperatorGetReadyToKill,
+		eWorldOperatorGetReadyToDetour,
+		eWorldOperatorKillEnemy,
+		eWorldOperatorTakeCover,
+		eWorldOperatorLookOut,
+		eWorldOperatorHoldPosition,
+		eWorldOperatorDetourEnemy,
+		eWorldOperatorSearchEnemy,
+		eWorldOperatorKillEnemyIfNotVisible,
+		eWorldOperatorKillEnemyIfCriticallyWounded,
+		eWorldOperatorKillEnemyIfPlayerOnThePath,
+		eWorldOperatorAttackClose,
+		eWorldOperatorHelpWounded,
+		eWorldOperatorDragWounded,
+	};
+	for (EWorldOperators id : operators) {
+		add_condition		(&this->action(id),eWorldPropertyShouldKickThing,false);
+		add_condition		(&this->action(id),eWorldPropertyShouldClimb,false);
+	}
 }
 
 void CStalkerCombatPlanner::save(NET_Packet &packet)

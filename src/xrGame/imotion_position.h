@@ -27,7 +27,6 @@ private:
 	virtual	void	move_update	(  );
 			float	motion_collide		( float dt, IKinematicsAnimated& k );
 			void	select_motion		( IKinematicsAnimated& KA );
-			u32		calc_free_moments	( const MotionID& m, IKinematicsAnimated& KA );
 			void	collide_not_move	( IKinematicsAnimated& KA );
 			void	collide_bones		( );
 			void	push_out			( );

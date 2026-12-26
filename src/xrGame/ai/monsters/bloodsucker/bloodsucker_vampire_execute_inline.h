@@ -32,7 +32,7 @@ void CStateBloodsuckerVampireExecuteAbstract::initialize()
 	m_action				= eActionPrepare;
 	time_vampire_started	= 0;
 
-	object->stop_invisible_predator	();
+	object->set_visibility_state	(CAI_Bloodsucker::full_visibility);		// another visual would break off the animation
 
 	m_effector_activated			= false;
 }
@@ -79,8 +79,6 @@ TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireExecuteAbstract::finalize()
 {
 	inherited::finalize();
-
-	object->start_invisible_predator	();
 
 	release_actor							();
 }

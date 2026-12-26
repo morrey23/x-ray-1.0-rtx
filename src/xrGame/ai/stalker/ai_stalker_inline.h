@@ -74,7 +74,7 @@ IC	bool CAI_Stalker::fights_on									() const
 
 IC	bool CAI_Stalker::helpless									() const
 {
-	return					(m_wounded && !m_fights_on);
+	return					(m_wounded && (!m_fights_on || m_feigns));
 }
 
 IC	StalkerSpace::EWoundStage CAI_Stalker::wound_stage			() const
@@ -231,6 +231,11 @@ IC	float CAI_Stalker::rank_healing								() const
 	return					(m_fRankHealing);
 }
 
+IC	float CAI_Stalker::rank_burst								() const
+{
+	return					(m_fRankBurst);
+}
+
 IC	float CAI_Stalker::melee_hit_power							() const
 {
 	return					(m_melee_hit_power);
@@ -254,6 +259,11 @@ IC	bool CAI_Stalker::seized									() const
 IC	const MotionID &CAI_Stalker::seize_motion					() const
 {
 	return					(m_seize_motion);
+}
+
+IC	const CDraggedBody *CAI_Stalker::dragged_body				() const
+{
+	return					(m_dragged_body);
 }
 
 IC	CAI_Stalker::CLaunch &CAI_Stalker::launch					()
@@ -309,6 +319,11 @@ IC	CCoverPoint const* const& CAI_Stalker::current_best_cover	() const
 IC	const smart_cover::hurdle &CAI_Stalker::hurdle				() const
 {
 	return					(m_hurdle);
+}
+
+IC	const smart_cover::hurdle &CAI_Stalker::ledge				() const
+{
+	return					(m_ledge);
 }
 
 IC	void CAI_Stalker::sniper_fire_mode							(bool value)

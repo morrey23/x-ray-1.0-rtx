@@ -120,6 +120,12 @@ namespace StalkerSpace {
 		eStanceFlee,						// runs, turns round from time to time and fires
 	};
 
+	enum EHand {
+		eHandLeft = u32(0),
+		eHandRight,
+		eHandCount,
+	};
+
 	enum EMeleeAnimation {
 		eMeleeAnimationBlow	= u32(0),
 		eMeleeAnimationRecover,				// after the blow
@@ -160,6 +166,18 @@ namespace StalkerSpace {
 		float		m_interval;				// the same, between two launches
 		u32			m_max_count;			// one after another
 		bool		m_arc;					// over his cover, a rocket flies straight
+	};
+
+	// of the one who steals up to an enemy, the more experienced, the better, see CAI_Stalker::stealth_style
+	struct SStealthStyle {
+		float		m_step_volume;			// for the ears of everybody, a part of the usual one
+		float		m_speed;				// beside the enemy, the same
+		float		m_watch_angle;			// so far from him the enemy looks when he feels that he is watched
+		float		m_freeze_time;			// he does not stir so long after that, milliseconds, below zero he does not stop at all
+		float		m_patience;				// but goes on after so long in any case, the same
+		float		m_light_value;			// so many metres round a lit place he goes
+		float		m_drop_back;			// the probability that he goes back into the dark when he has been noticed, and does not fire
+		float		m_hide_time;			// so long he sits there before he comes again, milliseconds
 	};
 
 	enum EBodyAction {

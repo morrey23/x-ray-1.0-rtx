@@ -114,6 +114,8 @@ public:
 	IC float 				GetEntityMorale() const			{ return m_fEntityMorale; }
 
 	IC float 				GetHealthLost() const			{ return m_fHealthLost; }
+	// what is left to him after a hit that would kill him, 0 : nothing, and nothing hurts him for the time after it, seconds
+	IC void					SetLastChance(const float health, const float time)	{ m_fLastChanceHealth = health; m_fInvulnerableTimeDelta = time; }
 
 	virtual bool 			IsLimping() const;
 

@@ -3,7 +3,7 @@
 #   bash duels.sh "900:100 900:100x2 900:100x4 900:450 450:450" 4		ranks and numbers of men
 #   bash duels.sh "100:bloodsucker_normal 450x3:bloodsucker_normal 900:bloodsucker_normal"
 #   bash duels.sh "900@wpn_groza:900 450+bar_dolg_respawn_3:450"		a weapon and a profile, that is an armour, of one side
-# GUN=wpn_ak74 SECTION=esc_stalker_respawn_1 COMMUNITY=stalker : of both sides. PLACES=4 : so many fights at once, the arena and up to three places round the Bar
+# GUN=wpn_ak74 SECTION=esc_stalker_respawn_1 COMMUNITY=stalker : of both sides. PLACES=6 : so many fights at once, the arena and up to five places round the Bar, whose people are sent away
 # NUMBERS="dispersion_novice_k=0.6 dispersion_experienced_k=0.09" : numbers of [ranks_properties] to try, the sources stay as they are
 # It runs from engine_covers/probe/covers or from another folder beside the game.
 # FROM=<folder> : whose library and configs, see cover.sh. OUT=<folder> : where the logs are gathered; the table is made of all of them, so several windows add up. Another set of numbers needs another folder
@@ -23,4 +23,4 @@ for c in "g_god on" "hud_weapon off" "run_string dofile([[$HERE/fight.lua]]) dof
 echo "$(date +%T) the series goes on"
 while sleep 5; do timeout 8 $M console flush >/dev/null 2>&1 || { sleep 3; ps -W | grep -qi xrEngine || break; }; grep -aq "DUEL series is over" "$L" && break; done
 N="$OUT/duels_$(date +%m%d_%H%M%S).log"; grep -aE "DUEL|PROBE_(DEATH|WOUNDED|LASTSTAND)|\.lua:[0-9]+:" "$L" > "$N"; timeout 8 $M console quit >/dev/null 2>&1
-echo "$(date +%T) $N"; grep -aE "\.lua:[0-9]+:|is not empty|has no room" "$N" | sort | uniq -c | head; node duels.js "$OUT"/duels_*.log
+echo "$(date +%T) $N"; grep -aE "\.lua:[0-9]+:|has no room|are sent away" "$N" | sort | uniq -c | head; node duels.js "$OUT"/duels_*.log

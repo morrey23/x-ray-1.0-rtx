@@ -48,6 +48,12 @@ private:
 			bool		CheckTeleStart			();
 			// Выбор подходящих объектов для телекинеза
 			void		SelectObjects			();
+			// he holds nothing any more, all of it flies at the enemy
+			void		ThrowObjects			();
+			void		ThrowObject				(CPhysicsShellHolder *obj);
+
+			// they are caught and thrown back at once
+			void		HandleGrenades			();
 
 			// internal for FindObjects
 			void		FindFreeObjects			(xr_vector<CObject*> &tpObjects, const Fvector &pos);

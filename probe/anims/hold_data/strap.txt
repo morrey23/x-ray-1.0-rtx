@@ -1,0 +1,31 @@
+wpn_abakan          idle_1 37% torso 6/arm 5/leg 4 | walk_1 44% torso 7/arm 6/leg 4 | escape_0 28% torso 8/arm 5
+wpn_ak74            idle_1 40% arm 7/torso 7/leg 3 | walk_1 48% arm 8/torso 7/leg 4 | escape_0 28% torso 8/arm 3
+wpn_ak74u           idle_1 19% torso 6/arm 3/leg 4 | walk_1 19% torso 7 | escape_0 21% torso 7
+wpn_bm16            idle_1 38% torso 4 | walk_1 48% torso 8 | escape_0 32% torso 6
+wpn_fn2000          idle_1 31% torso 10/leg 6/arm 3 | walk_1 29% torso 10/arm 8/leg 3 | escape_0 28% torso 9
+wpn_g36             idle_1 40% torso 8/arm 5/leg 5 | walk_1 43% torso 8/arm 6/leg 5 | escape_0 33% torso 9/arm 4
+wpn_gauss           idle_1 42% torso 5/leg 5/arm 5 | walk_1 45% torso 8/leg 6/arm 3 | escape_0 36% torso 9
+wpn_groza           idle_1 40% torso 12/leg 4 | walk_1 41% torso 12/leg 3 | escape_0 38% torso 12
+wpn_l85             idle_1 29% torso 8/arm 3/leg 5 | walk_1 26% torso 8 | escape_0 25% torso 7
+wpn_lr300           idle_1 38% torso 9/leg 5/arm 4 | walk_1 31% torso 9/arm 6/leg 3 | escape_0 28% torso 9
+wpn_mp5             idle_1 41% leg 5/torso 6/arm 3 | walk_1 32% torso 6 | escape_0 31% torso 7
+wpn_pkm             idle_1 42% torso 8/arm 4/leg 5 | walk_1 43% torso 8/arm 4/leg 7 | escape_0 35% torso 9
+wpn_protecta        idle_1 30% arm 6/torso 5 | walk_1 30% arm 5/torso 8 | escape_0 8% torso 5
+wpn_rg-6            idle_1 47% torso 8/leg 7/arm 4 | walk_1 52% torso 8/arm 4/leg 5 | escape_0 43% torso 9
+wpn_rpg7            idle_1 36% arm 5/torso 6/leg 6 | walk_1 32% arm 5/torso 6/leg 7 | escape_0 32% torso 7
+wpn_sig550          idle_1 48% torso 8/arm 4/leg 3 | walk_1 43% torso 8/arm 4 | escape_0 35% torso 10
+wpn_spas12          idle_1 45% arm 3/torso 6/leg 5 | walk_1 48% torso 8/leg 7/arm 5 | escape_0 39% torso 8
+wpn_svd             idle_1 39% torso 6/leg 5/arm 5 | walk_1 46% torso 7/leg 5/arm 5 | escape_0 25% torso 7
+wpn_svu             idle_1 35% arm 3/torso 5/leg 5 | walk_1 35% torso 6/arm 4/leg 6 | escape_0 31% torso 6
+wpn_toz34           idle_1 31% arm 3/torso 4 | walk_1 36% torso 7/arm 6 | escape_0 26% torso 6
+wpn_val             idle_1 59% torso 4/arm 5 | walk_1 61% torso 7/arm 6 | escape_0 45% torso 5
+wpn_vintorez        idle_1 47% torso 6/arm 3 | walk_1 49% torso 7/arm 5 | escape_0 40% torso 7
+wpn_wincheaster1300  idle_1 36% arm 3/torso 4 | walk_1 45% torso 7/arm 3/leg 5 | escape_0 27% torso 4
+-rw-r--r-- 1 Max 197121 10690 Dec 26 02:36 o_fn2000.txt
+-rw-r--r-- 1 Max 197121 17146 Dec 26 02:36 o_lr300.txt
+-rw-r--r-- 1 Max 197121 18972 Dec 26 02:36 o_pkm.txt
+-rw-r--r-- 1 Max 197121  5384 Dec 26 02:30 o_toz34.txt
+-rw-r--r-- 1 Max 197121  9124 Dec 26 02:32 o_wincheaster.txt
+-rw-r--r-- 1 Max 197121 19879 Dec 26 02:36 o_wpn_ak74.txt
+
+[exited with code 0]

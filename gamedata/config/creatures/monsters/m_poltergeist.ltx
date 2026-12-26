@@ -239,6 +239,20 @@ DynamicObjectsCount		= 32
 vision_free_section			= poltergeist_vision_free
 vision_danger_section		= poltergeist_vision_danger
 
+; Detection : he feels how fast the actor moves
+detection_pp_effector_name                  = poltergeist_detection_effector
+detection_near_range_factor                 = 2         ; what a motion of the actor is worth beside him
+detection_far_range_factor                  = 1         ; and at the end of the range
+detection_far_range                         = 30        ; m
+detection_speed_factor                      = 4.0       ; the power of (1 + speed of the actor)
+detection_loose_speed                       = 2.0       ; is forgotten in a second
+detection_success_level                     = 10.0      ; from here on he throws and burns
+detection_max_level                         = 15.0
+detection_fly_around_level                  = 5.0       ; from here on he circles round the enemy
+detection_fly_around_distance               = 10        ; m
+detection_fly_around_change_direction_time  = 5         ; s
+
+
 ; ЗНАЧЕНИЯ visibility_threshold ДОЛЖНЫ БЫТЬ РАВНЫ для денжера и фри,
 ; иначе возникают артефакты с потерей видимости при переходе от денжера во фри.
 
@@ -371,6 +385,7 @@ Tele_Object_Height                = 2
 Tele_Time_Object_Keep            = 15000
 Tele_Raise_Speed                = 6
 Tele_Delay_Between_Objects_Raise_Time    = 200
+Tele_Collision_Damage            = 0.5        ; the one whom a thrown thing hits, however fast it is
 
 Particles_Damage                = monsters\polter_damage
 Particles_Death                    = monsters\polter_death
@@ -416,8 +431,9 @@ flame_hit_delay            = 200
 flames_count            = 3
 flames_delay            = 2000    ;3500    ;2000
 flame_aura_radius        = 10
+detection_fly_around_distance    = 8        ; he has to be nearer than flame_aura_radius
 
-flame_scan_radius        = 10
+flame_scan_radius        = 0         ; the effect of the detection tells that he is near
 flame_scan_sound            = monsters\burer\burer_scan_affect_0
 flame_scan_effector_section    = m_poltergeist_scan_effector
 flame_scan_delay_min_max    = 5000,10000
@@ -440,6 +456,11 @@ Particles_Hidden                = monsters\polter_linza_00
 
 Hidden_Particles                = monsters\polter_linza_00    ;monsters\polter_hidden
 Sound_Idle                        = monsters\poltergeist\fire_idle_0
+
+[poltergeist_detection_effector]
+pp_eff_name          = psy_antenna.ppe
+pp_eff_cyclic        = 1
+pp_eff_overlap       = true
 
 [m_poltergeist_scan_effector]
 duality_h            = 0.003

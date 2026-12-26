@@ -202,6 +202,13 @@ enum EMotionAnim {
 	eAnimHomeWalkGrowl,
 	eAnimHomeWalkSmelling,
 
+	eAnimAttackOnRunLeft,
+	eAnimAttackOnRunRight,
+
+	eAnimShieldStart,
+	eAnimShieldContinue,
+	eAnimAntiAimAbility,
+
 	eAnimCount,
 	eAnimUndefined			= u32(-1)
 };

@@ -118,6 +118,9 @@ public:
 	ICF const Fvector&					Position			() 			const	{ return renderable.xform.c;		}
 	virtual float						Radius				()			const;
 	virtual const Fbox&					BoundingBox			()			const;
+	// a random point of it in the space of the part that it is on, BI_NONE if there are no parts, and where that point is now
+	virtual Fvector						get_new_local_point_on_mesh	(u16& bone_id)	const;
+	virtual Fvector						get_point_on_mesh			(u16 bone_id, const Fvector& local_point)	const;
 	
 	IC IRender_Sector*					Sector				()					{ return H_Root()->spatial.sector;	}
 	IC IRender_ObjectSpecific*			ROS					()					{ return renderable_ROS();			}

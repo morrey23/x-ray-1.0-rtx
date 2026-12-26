@@ -1,15 +1,19 @@
 #pragma once
 
-#include "controller_state_attack_hide.h"
-#include "controller_state_attack_hide_lite.h"
 #include "controller_state_attack_moveout.h"
 #include "controller_state_attack_camp.h"
 #include "controller_state_attack_fire.h"
-#include "controller_tube.h"
+#include "../states/state_move_to_point.h"
+#include "../monster_cover_manager.h"
+#include "../ai_monster_squad_manager.h"
 
-#define CONTROL_FIRE_PERC 80
-#define CONTROL_TUBE_PERC 20
-
+#define COVER_RADIUS			12.f		// he does not run farther to it
+#define COVER_SEARCH_DELAY		5000
+#define COVER_HIDE_TIME			6000		// something may be in his way
+#define COVER_MIN_ENEMY_DIST	5.f			// nearer than that he walks up to him and strikes with his hands
+#define COVER_MAX_ENEMY_DIST	35.f
+#define COVER_FORGET_TIME		15000		// the enemy does not come, he goes to look for him
+#define COVER_HIT_TIME			2000		// he is under fire
 
 #define TEMPLATE_SPECIALIZATION template <\
 	typename _Object\
@@ -18,169 +22,142 @@
 #define CStateControllerAttackAbstract CStateControllerAttack<_Object>
 
 TEMPLATE_SPECIALIZATION
-CStateControllerAttackAbstract::CStateControllerAttack(_Object *obj, state_ptr state_run, state_ptr state_melee) : inherited(obj)
+CStateControllerAttackAbstract::CStateControllerAttack(_Object *obj) : inherited(obj)
 {
-	add_state	(eStateAttack_HideInCover,		xr_new<CStateControlHide<_Object> >	(obj));
-	add_state	(eStateAttack_HideInCoverLite,	xr_new<CStateControlHideLite<_Object> >	(obj));
-	add_state	(eStateAttack_MoveOut,			xr_new<CStateControlMoveOut<_Object> >	(obj));
-	add_state	(eStateAttack_CampInCover,		xr_new<CStateControlCamp<_Object> >		(obj));
-	add_state	(eStateAttack_ControlFire,		xr_new<CStateControlFire<_Object> >		(obj));
+	add_state	(eStateAttack_HideInCover,	xr_new<CStateMonsterMoveToPointEx<_Object> >(obj));
+	add_state	(eStateAttack_CampInCover,	xr_new<CStateControlCamp<_Object> >		(obj));
+	add_state	(eStateAttack_MoveOut,		xr_new<CStateControlMoveOut<_Object> >	(obj));
+	add_state	(eStateAttack_ControlFire,	xr_new<CStateControlFire<_Object> >		(obj));
+}
 
-	add_state	(eStateAttack_ControlTube,		xr_new<CStateControllerTube<_Object> >	(obj));
-	
+TEMPLATE_SPECIALIZATION
+void CStateControllerAttackAbstract::reinit()
+{
+	inherited::reinit	();
+	m_cover_vertex		= u32(-1);
+	m_time_next_search	= 0;
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateControllerAttackAbstract::execute()
 {
-	EMonsterState state_id = eStateUnknown;
+	if ((current_substate == u32(-1)) || get_state_current()->check_completion()) {
+		const EMonsterState	state_id = get_next_state();
 
-	// Prev == None
-	if (prev_substate == u32(-1))
-		state_id = eStateAttack_HideInCoverLite;
+		// the first one was found by check_start_conditions()
+		if ((state_id == eStateAttack_HideInCover) && (current_substate != u32(-1)) && !select_cover())
+			return;
 
-	// Prev == Hide Cover Lite
-	if (state_id == eStateUnknown) {
-		if (prev_substate == eStateAttack_HideInCoverLite) {
-			if (!get_state_current()->check_completion())
-				state_id = eStateAttack_HideInCoverLite;
-			else if (get_state(eStateAttack_MoveOut)->check_start_conditions())
-				state_id =eStateAttack_MoveOut;
-		}
+		Msg("PROBE_BEAST %s in cover : %u after %u, sees %d, %.1f m to the enemy, cover in %.1f m", *object->cName(), state_id & 255, current_substate & 255, object->EnemyMan.see_enemy_now(), object->EnemyMan.get_enemy()->Position().distance_to(object->Position()), m_cover_position.distance_to(object->Position())); // PROBE
+		select_state		(state_id);
 	}
 
-	// Prev == Move Out
-	if (state_id == eStateUnknown) {
-		if (prev_substate == eStateAttack_MoveOut) {
+	get_state_current()->execute	();
+	prev_substate			= current_substate;
+
+	// he looks back while he runs
+	if (current_substate == eStateAttack_HideInCover)
+		object->custom_dir().head_look_point	(get_head_position(const_cast<CEntityAlive*>(object->EnemyMan.get_enemy())));
+}
+
+TEMPLATE_SPECIALIZATION
+EMonsterState CStateControllerAttackAbstract::get_next_state()
+{
+	switch (current_substate) {
+		case eStateAttack_HideInCover:
+			return			eStateAttack_CampInCover;
+		case eStateAttack_CampInCover:
+			if (!object->EnemyMan.see_enemy_now())
+				return		eStateAttack_MoveOut;
+			// the enemy has come round the corner himself
+		case eStateAttack_MoveOut:
 			if (get_state(eStateAttack_ControlFire)->check_start_conditions())
-				state_id =eStateAttack_ControlFire;
-			else {
-				if (!get_state_current()->check_completion())
-					state_id = eStateAttack_MoveOut;
-				else 
-					state_id = eStateAttack_HideInCover;
-			}
-			
-			//// eStateAttack_ControlTube
-			//bool control_fire_can = get_state(eStateAttack_ControlFire)->check_start_conditions();
-			//bool control_tube_can = get_state(eStateAttack_ControlTube)->check_start_conditions();
-
-			//if (control_fire_can && !control_tube_can) {
-			//	state_id = eStateAttack_ControlFire;
-			//} else if (!control_fire_can && control_tube_can) {
-			//	state_id = eStateAttack_ControlTube;
-			//} else if (control_fire_can && control_tube_can) {
-			//	s32 rand = Random.randI(CONTROL_FIRE_PERC + CONTROL_TUBE_PERC);
-			//	
-			//	if (rand < CONTROL_FIRE_PERC)
-			//		state_id = eStateAttack_ControlFire;
-			//	else 
-			//		state_id = eStateAttack_ControlTube;
-			//} else {
-			//	if (!get_state_current()->check_completion())
-			//		state_id = eStateAttack_MoveOut;
-			//	else 
-			//		state_id = eStateAttack_HideInCover;
-			//}
-		}
+				return		eStateAttack_ControlFire;
 	}
 
-	// Prev == Control Fire
-	if (state_id == eStateUnknown) {
-		if (prev_substate == eStateAttack_ControlFire) {
-			if (!get_state_current()->check_completion())
-				state_id = eStateAttack_ControlFire;
-			else 
-				state_id = eStateAttack_HideInCover;
-
-		}
-	}
-
-	// Prev == Hide Cover
-	if (state_id == eStateUnknown) {
-		if (prev_substate == eStateAttack_HideInCover) {
-			if (!get_state_current()->check_completion())
-				state_id = eStateAttack_HideInCover;
-			else 
-				state_id = eStateAttack_CampInCover;
-
-		}
-	}
-
-	// Prev == Camp In Cover
-	if (state_id == eStateUnknown) {
-		if (prev_substate == eStateAttack_CampInCover) {
-			if (!get_state_current()->check_completion())
-				state_id = eStateAttack_CampInCover;
-			else {
-				if (get_state(eStateAttack_MoveOut)->check_start_conditions())
-					state_id = eStateAttack_MoveOut;	
-				else 
-					state_id = eStateAttack_HideInCoverLite;
-			}
-		}
-	}
-
-
-
-	if (state_id == eStateUnknown) {
-		state_id = eStateAttack_HideInCover;
-	}
-
-	select_state		(state_id);
-	get_state_current()->execute();
-	prev_substate		= current_substate;
+	return					eStateAttack_HideInCover;
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateControllerAttackAbstract::setup_substates()
 {
-	//state_ptr state = get_state_current();
+	if (current_substate != eStateAttack_HideInCover)	return;
 
-	//if (current_substate == eStateFaceEnemy) {
-	//	SStateDataLookToPoint data;
+	SStateDataMoveToPointEx	data;
+	data.point				= m_cover_position;
+	data.vertex				= m_cover_vertex;
+	data.action.action		= ACT_RUN;
+	data.action.time_out	= COVER_HIDE_TIME;
+	data.completion_dist	= 0.f;		// get exactly to the point
+	data.time_to_rebuild	= 0;		// do not rebuild
+	data.accelerated		= true;
+	data.braking			= false;
+	data.accel_type 		= eAT_Aggressive;
+	data.action.sound_type	= MonsterSound::eMonsterSoundAggressive;
+	data.action.sound_delay = object->db().m_dwAttackSndDelay;
 
-	//	data.point				= object->EnemyMan.get_enemy_position();
-	//	data.action.action		= ACT_STAND_IDLE;
-
-	//	state->fill_data_with(&data, sizeof(SStateDataLookToPoint));
-	//
-	//	object->sound().play(MonsterSound::eMonsterSoundAggressive, 0,0,object->db().m_dwAttackSndDelay);
-	//	return;
-	//}
+	get_state_current()->fill_data_with	(&data, sizeof(SStateDataMoveToPointEx));
 }
 
 TEMPLATE_SPECIALIZATION
-void CStateControllerAttackAbstract::check_force_state() 
+bool CStateControllerAttackAbstract::check_start_conditions()
 {
-	//if (current_substate == eStateRun) {
-	//	float dist_to_enemy = object->Position().distance_to(object->EnemyMan.get_enemy_position());
-	//	if (dist_to_enemy > 10.f) {
-	//		get_state_current()->critical_finalize();
-	//		current_substate = u32(-1);
-	//	}
-	//}
+	if (!object->can_attack_from_cover() || (m_time_next_search > time()))	return false;
+
+	// he has met the enemy
+	if (!object->EnemyMan.see_enemy_now() && (object->HitMemory.get_last_hit_time() + COVER_HIT_TIME < time()))	return false;
+
+	const float	distance = object->EnemyMan.get_enemy()->Position().distance_to(object->Position());
+	if ((distance < COVER_MIN_ENEMY_DIST) || (distance > COVER_MAX_ENEMY_DIST))	return false;
+
+	m_time_next_search		= time() + COVER_SEARCH_DELAY;
+	return					(select_cover());
 }
 
 TEMPLATE_SPECIALIZATION
-void CStateControllerAttackAbstract::initialize()
+bool CStateControllerAttackAbstract::check_completion()
 {
-	inherited::initialize();
-	object->set_mental_state(CController::eStateDanger);
+	if (m_cover_vertex == u32(-1))	return true;
+	if (object->EnemyMan.get_enemy()->Position().distance_to(object->Position()) < COVER_MIN_ENEMY_DIST)	return true;
+
+	return					(object->EnemyMan.get_enemy_time_last_seen() + COVER_FORGET_TIME < time());
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateControllerAttackAbstract::finalize()
 {
-	inherited::finalize();
-	object->set_mental_state(CController::eStateIdle);
+	critical_finalize		();
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateControllerAttackAbstract::critical_finalize()
 {
-	inherited::critical_finalize();
-	object->set_mental_state(CController::eStateIdle);
+	inherited::critical_finalize	();
+	leave_cover				();
+	m_time_next_search		= time() + COVER_SEARCH_DELAY;
+}
+
+TEMPLATE_SPECIALIZATION
+bool CStateControllerAttackAbstract::select_cover()
+{
+	leave_cover				();
+
+	const CCoverPoint		*point = object->CoverMan->find_nearest_cover(get_head_position(const_cast<CEntityAlive*>(object->EnemyMan.get_enemy())), COVER_RADIUS, COVER_MIN_ENEMY_DIST);
+	if (!point)				return false;
+
+	m_cover_position		= point->position();
+	m_cover_vertex			= point->level_vertex_id();
+	monster_squad().get_squad(object)->lock_cover	(m_cover_vertex);
+	return					true;
+}
+
+TEMPLATE_SPECIALIZATION
+void CStateControllerAttackAbstract::leave_cover()
+{
+	if (m_cover_vertex == u32(-1))	return;
+
+	monster_squad().get_squad(object)->unlock_cover	(m_cover_vertex);
+	m_cover_vertex			= u32(-1);
 }
 
 #undef TEMPLATE_SPECIALIZATION

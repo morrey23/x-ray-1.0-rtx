@@ -1281,7 +1281,7 @@ function on_death( obj_id )
 
 	if sim then
 		local obj     = sim:object( obj_id )
-		local strn_id = obj:smart_terrain_id()
+		local strn_id = obj and obj:smart_terrain_id() or 65535	-- he may be released already
 
 		if strn_id ~= 65535 then
 			sim:object( strn_id ).gulag:clear_dead(obj_id)

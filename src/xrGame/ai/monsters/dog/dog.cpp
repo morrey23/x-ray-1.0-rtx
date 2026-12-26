@@ -7,6 +7,8 @@
 #include "../monster_home.h"
 #include "../../../date_time.h"
 #include "../../../level.h"
+#include "../../../actor.h"
+#include "../../../sound_player.h"
 #include "../../../../Include/xrRender/KinematicsAnimated.h"
 
 #ifdef _DEBUG
@@ -30,6 +32,9 @@ CAI_Dog::~CAI_Dog()
 
 void CAI_Dog::Load(LPCSTR section)
 {
+	if (pSettings->line_exist(section, "jump_max_height"))
+		com_man().add_ability(ControlCom::eControlJump);
+
 	inherited::Load	(section);
 
 	m_anim_factor			= READ_IF_EXISTS(pSettings, r_u32, section, "anim_factor", 50);
@@ -153,6 +158,9 @@ void CAI_Dog::reinit()
 	com_man().add_rotation_jump_data("1","2","3","4", PI_DIV_2);
 	com_man().add_rotation_jump_data("5","6","7","8", deg(179));
 	com_man().add_melee_jump_data("5","jump_right_0");
+
+	if (pSettings->line_exist(*cNameSect(), "jump_max_height") && smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe("jump_ataka_02").valid())
+		com_man().load_jump_data(0,"jump_ataka_01","jump_ataka_02","jump_ataka_03", MonsterMovement::eVelocityParameterRunNormal, MonsterMovement::eVelocityParameterRunNormal, 0);
 }
 
 
@@ -170,6 +178,39 @@ void CAI_Dog::UpdateCL()
 u32 CAI_Dog::get_attack_rebuild_time()
 {
 	return 100 + u32(25.f*EnemyMan.get_enemy()->Position().distance_to(Position()));
+}
+
+bool CAI_Dog::check_start_conditions(ControlCom::EControlType type)
+{
+	if (!inherited::check_start_conditions(type))	return false;
+
+	if (type == ControlCom::eControlJump)
+		return (is_state(StateMan->get_state_type(), eStateAttack) && EnemyMan.get_enemy() && can_use_agressive_jump(EnemyMan.get_enemy()));
+
+	return true;
+}
+
+void CAI_Dog::on_activate_control(ControlCom::EControlType type)
+{
+	if (type == ControlCom::eControlJump) {
+		sound().play	(MonsterSound::eMonsterSoundAggressive);
+		if (EnemyMan.get_enemy()) Msg("PROBE_BEAST %s leaps at %s, %.1f m away and %.1f m higher", *cName(), *EnemyMan.get_enemy()->cName(), EnemyMan.get_enemy()->Position().distance_to_xz(Position()), EnemyMan.get_enemy()->Position().y - Position().y); // PROBE
+	}
+}
+
+// he has climbed on a crate, not on a roof
+bool CAI_Dog::can_use_agressive_jump(const CObject *enemy)
+{
+	static const float	min_height = .8f, jump_height = .8f;
+
+	const float			height = enemy->Position().y - Position().y - (((enemy == g_actor) && g_actor->is_jump()) ? jump_height : 0.f);
+	return				((height > min_height) && (height < reach_height(eReachLeap)) && !fis_zero(com_man().jump_height()));
+}
+
+void CAI_Dog::HitEntityInJump(const CEntity *pEntity)
+{
+	SAAParam			&params = anim().AA_GetParams("jump_ataka_02");
+	HitEntity			(pEntity, params.hit_power, params.impulse, params.impulse_dir);
 }
 
 bool CAI_Dog::is_night()

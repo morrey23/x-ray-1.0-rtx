@@ -95,6 +95,8 @@ public:
 
 			void		set_path_params		();
 			void		on_switch_controller	();
+
+			bool		has_psy_attack		();		// not every visual has the motions
 private:
 			void		select_velocity		();
 			void		set_path_direction	();

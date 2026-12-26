@@ -900,7 +900,8 @@ void CEntityAlive::UpdateBloodDrops()
 // whoever walks and bleeds marks his way, the more he bleeds the denser : he can be followed
 void CEntityAlive::UpdateBloodTrail()
 {
-	if(m_BloodWounds.empty() || (m_fBloodAmount <= 1.f))
+	// from under the one who lies it flows by itself
+	if(m_BloodWounds.empty() || (m_fBloodAmount <= 1.f) || (BI_NONE != m_BloodPoolBone))
 		return;
 
 	float blood_size = 0.f;
@@ -956,6 +957,12 @@ void CEntityAlive::StartBloodPool()
 		m_BloodPoolBone	= (*it)->GetBoneNum();
 	}
 	m_vBloodPos = Position();
+}
+
+// he has got up, or it does not bleed any more
+void CEntityAlive::StopBloodPool()
+{
+	m_BloodPoolBone = BI_NONE;
 }
 
 void CEntityAlive::UpdateBloodPool()
@@ -1163,6 +1170,88 @@ Fvector CEntityAlive::predict_position	(const float &time_to_check) const
 Fvector CEntityAlive::target_position	() const
 {
 	return						(Position());
+}
+
+// of a part that shots meet, others are not looked at
+static float surface_area(IKinematics& kinematics, u16 bone_id)
+{
+	SBoneShape const&		shape = kinematics.LL_GetData(bone_id).shape;
+	if (!kinematics.LL_GetBoneVisible(bone_id) || shape.flags.is(SBoneShape::sfNoPickable))
+		return				(0.f);
+
+	switch (shape.type) {
+		case SBoneShape::stBox : {
+			Fvector const&	half_size = shape.box.m_halfsize;
+			return			(8.f*(half_size.x*half_size.y + half_size.y*half_size.z + half_size.z*half_size.x));
+		}
+		case SBoneShape::stSphere :
+			return			(4.f*PI*_sqr(shape.sphere.R));
+		case SBoneShape::stCylinder :
+			return			(2.f*PI*shape.cylinder.m_radius*(shape.cylinder.m_radius + shape.cylinder.m_height));
+		default :
+			return			(0.f);
+	}
+}
+
+// a big part is chosen oftener than a small one : of the one who leans out of a cover only that much is seen
+Fvector CEntityAlive::get_new_local_point_on_mesh	(u16& bone_id) const
+{
+	IKinematics* const		kinematics = smart_cast<IKinematics*>(Visual());
+	u16 const				count = kinematics ? kinematics->LL_BoneCount() : 0;
+	float					area = 0.f;
+	for (u16 i=0; i<count; ++i)
+		area				+= surface_area(*kinematics,i);
+
+	if (fis_zero(area))
+		return				(inherited::get_new_local_point_on_mesh(bone_id));
+
+	area					= ::Random.randF(area);
+	bone_id					= 0;
+	for (u16 i=0; (i<count) && (area>=0.f); ++i) {
+		float const			part_area = surface_area(*kinematics,i);
+		if (fis_zero(part_area))
+			continue;
+
+		bone_id				= i;
+		area				-= part_area;
+	}
+
+	// a bit deeper than the surface, or his soles are under the floor
+	static float const		depth_factor = .9f;
+	SBoneShape const&		shape = kinematics->LL_GetData(bone_id).shape;
+	Fvector					direction = Fvector().random_dir(), result;
+	switch (shape.type) {
+		case SBoneShape::stBox : {
+			Fmatrix			transform;
+			shape.box.xform_full		(transform);
+			transform.transform_tiny	(result,direction.mul(depth_factor));
+			break;
+		}
+		case SBoneShape::stSphere :
+			result.mad		(shape.sphere.P,direction,shape.sphere.R*depth_factor);
+			break;
+		case SBoneShape::stCylinder : {
+			Fvector const&	axis = shape.cylinder.m_direction;
+			Fvector const	side = Fvector().crossproduct(axis,direction).normalize_safe();
+			result.mad		(shape.cylinder.m_center,axis,shape.cylinder.m_height*depth_factor*::Random.randF(-.5f,.5f));
+			result.mad		(side,shape.cylinder.m_radius*depth_factor);
+			break;
+		}
+	}
+	return					(result);
+}
+
+Fvector CEntityAlive::get_point_on_mesh	(u16 bone_id, const Fvector& local_point) const
+{
+	IKinematics* const		kinematics = smart_cast<IKinematics*>(Visual());
+	if (!kinematics || (bone_id >= kinematics->LL_BoneCount()))
+		return				(inherited::get_point_on_mesh(bone_id,local_point));
+
+	Fvector					result;
+	kinematics->CalculateBones					();
+	kinematics->LL_GetTransform(bone_id).transform_tiny	(result,local_point);
+	XFORM().transform_tiny	(result);
+	return					(result);
 }
 
 void	CEntityAlive::		create_anim_mov_ctrl	( CBlend *b, Fmatrix *start_pose, bool local_animation )

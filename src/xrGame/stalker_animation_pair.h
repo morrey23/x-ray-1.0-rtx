@@ -69,6 +69,7 @@ public:
 			void			synchronize				(IKinematicsAnimated *skeleton_animated, const CStalkerAnimationPair &stalker_animation_pair) const;
 			MotionID		select					(const ANIM_VECTOR &array, const ANIMATION_WEIGHTS *weights = 0);
 	IC		bool			actual					() const;
+	IC		bool			interrupted				() const;	// somebody has played over it, its end will not be told
 	IC		bool			animation				(const MotionID &animation);
 	IC		const MotionID	&animation				() const;
 	IC		CBlend * const&	blend					() const;

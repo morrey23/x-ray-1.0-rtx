@@ -49,7 +49,7 @@ void CDestroyablePhysicsObject::net_Destroy()
 
 BOOL CDestroyablePhysicsObject::net_Spawn(CSE_Abstract* DC)
 {
-	BOOL res=inherited::net_Spawn(DC);
+	if (!inherited::net_Spawn(DC)) return FALSE;
 	IKinematics		*K=smart_cast<IKinematics*>(Visual());
 	CInifile* ini=K->LL_UserData();
 	//R_ASSERT2(ini->section_exist("destroyed"),"destroyable_object must have -destroyed- section in model user data");
@@ -66,7 +66,7 @@ BOOL CDestroyablePhysicsObject::net_Spawn(CSE_Abstract* DC)
 	}
 	CParticlesPlayer::LoadParticles(K);
 	RunStartupAnim(DC);
-	return res;
+	return TRUE;
 }
 
 //void CDestroyablePhysicsObject::Hit							(float P,Fvector &dir,CObject *who,s16 element,Fvector p_in_object_space, float impulse,  ALife::EHitType hit_type)
@@ -98,7 +98,7 @@ void CDestroyablePhysicsObject::Destroy()
 {
 	VERIFY(!ph_world->Processing());
 	const CGameObject *who_object = smart_cast<const CGameObject*>(FatalHit().initiator());
-	callback(GameObject::eDeath)(lua_game_object(),who_object  ? who_object : 0);
+	callback(GameObject::eDeath)(lua_game_object(),who_object  ? who_object->lua_game_object() : 0);
 	CPHDestroyable::Destroy(ID(),"physic_destroyable_object");
 	if(m_destroy_sound._handle())
 	{

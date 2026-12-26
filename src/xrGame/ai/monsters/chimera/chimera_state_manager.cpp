@@ -8,7 +8,7 @@
 #include "../control_path_builder_base.h"
 
 #include "../states/monster_state_rest.h"
-#include "../states/monster_state_attack.h"
+#include "chimera_state_attack.h"
 #include "../states/monster_state_panic.h"
 #include "../states/monster_state_eat.h"
 #include "../states/monster_state_hear_int_sound.h"
@@ -21,7 +21,7 @@ CStateManagerChimera::CStateManagerChimera(CChimera *obj) : inherited(obj)
 {
 	add_state(eStateRest,					xr_new<CStateMonsterRest<CChimera> >					(obj));
 	add_state(eStatePanic,					xr_new<CStateMonsterPanic<CChimera> >					(obj));
-	add_state(eStateAttack,					xr_new<CStateMonsterAttack<CChimera> >					(obj));
+	add_state(eStateAttack,					xr_new<CStateChimeraAttack<CChimera> >					(obj));
 	add_state(eStateEat,					xr_new<CStateMonsterEat<CChimera> >						(obj));
 	add_state(eStateHearInterestingSound,	xr_new<CStateMonsterHearInterestingSound<CChimera> >	(obj));
 	add_state(eStateHearDangerousSound,		xr_new<CStateMonsterHearDangerousSound<CChimera> >		(obj));

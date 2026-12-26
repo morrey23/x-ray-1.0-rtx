@@ -13,6 +13,9 @@
 #include "stalker_movement_manager.h"
 #include "game_object_space.h"
 #include "effectorshot.h"
+#include "smart_cover.h"
+#include "inventory.h"
+#include "weapon.h"
 
 typedef CStalkerAnimationManager::callback_params	callback_params;
 
@@ -55,6 +58,44 @@ static void	 callback_rotation		(CBoneInstance* bone)
 	R_ASSERT						( _valid( bone->mTransform ) );
 }
 
+// He does not push the barrel into a wall or a crate, he raises it. He can not fire there anyway
+void CStalkerAnimationManager::update_barrel_lift	()
+{
+	static float const				s_lift = 50.f*PI/180.f, s_speed = 1.5f;		// radians, in a second
+	static float const				s_length = .95f, s_near_length = .65f;		// from the shoulder to the muzzle and a little farther, half of the way up is enough there
+	static u32 const				s_hold_time = 700;							// so long he keeps it up when the wall is behind him : he runs past many edges
+	static float const				s_height = .15f;							// of the eyes over the shoulders
+	static float const				s_max_shoot_factor = .5f;					// leaves and grass are no wall
+
+	float							target = 0.f;
+	CWeapon* const					weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
+	bool const						holds = weapon && !object().CObjectHandler::weapon_strapped(weapon) && (weapon->GetState() != CWeapon::eReload) && !hand_usage();
+	Fvector const					direction = Fvector().setHP(-object().movement().m_head.current.yaw,-object().movement().m_head.current.pitch);
+	if (holds && !m_global.animation() && m_script_animations.empty() && (object().movement().mental_state() != MonsterSpace::eMentalStateFree)) {
+		Fvector						start = object().eye_matrix.c;
+		start.y						-= s_height;
+		auto						closed = [&](float length) { return smart_cover::shoot_factor(start,Fvector().mad(start,direction,length),&object()) < s_max_shoot_factor; };
+		if (closed(s_length)) {
+			target					= closed(s_near_length) ? s_lift : .5f*s_lift;
+			m_barrel_wall_time		= Device.dwTimeGlobal;
+		}
+		else if (m_barrel_wall_time && (Device.dwTimeGlobal < m_barrel_wall_time + s_hold_time))
+			target					= m_barrel_lift;
+	}
+	if (target == m_barrel_lift)
+		return;
+
+	if (fis_zero(m_barrel_lift)) Msg("PROBE_BARREL %s raises the barrel at a wall, in %s",*object().cName(),*weapon->cNameSect()); // PROBE
+	float const						step = s_speed*Device.fTimeDelta;
+	m_barrel_lift					+= clampr(target - m_barrel_lift,-step,step);
+
+	Fmatrix							world;
+	world.invert					(object().XFORM());
+	Fvector							forward;
+	world.transform_dir				(forward,direction);
+	m_barrel_rotation.rotation		(Fvector().crossproduct(forward,Fvector().set(0.f,1.f,0.f)).normalize_safe(),m_barrel_lift);
+}
+
 void CStalkerAnimationManager::assign_bone_callbacks	()
 {
 	IKinematics						*kinematics = smart_cast<IKinematics*>(m_visual);
@@ -85,7 +126,7 @@ void CStalkerAnimationManager::assign_bone_callbacks	()
 
 	int								spine_bone = kinematics->LL_BoneID(pSettings->r_string(section,"bone_spin"));
 	kinematics->LL_GetBoneInstance	( u16(spine_bone) ).set_callback( bctCustom, &callback_rotation, &m_spine_params);
-	
+
 //	remove_bone_callbacks	();
 }
 

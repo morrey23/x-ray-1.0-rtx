@@ -379,6 +379,11 @@ bool CControlManagerCustom::can_jump(const Fvector &position)
 	return (m_jump && m_jump->can_jump(position));
 }
 
+float CControlManagerCustom::jump_height() const
+{
+	return (m_jump ? m_jump->max_height() : 0.f);
+}
+
 void CControlManagerCustom::script_capture(ControlCom::EControlType type)
 {
 	if (!m_man->check_start_conditions(type)) return;
@@ -630,5 +635,7 @@ void CControlManagerCustom::critical_wound(LPCSTR anim)
 }
 //////////////////////////////////////////////////////////////////////////
 
-
-
+void CControlManagerCustom::remove_links(CObject *O)
+{
+	if (m_jump) m_jump->remove_links(O);
+}

@@ -31,8 +31,14 @@
 #include "../../agent_enemy_manager.h"
 #include "../../missile.h"
 #include "../../CustomRocket.h"
+#include "../../ExplosiveItem.h"
 #include "../../phworld.h"
 #include "../../trajectories.h"
+#include "../../medkit.h"
+#include "../../weapon.h"
+#include "../../HUDManager.h"
+#include "../../UIGameSP.h"
+#include "../../ui/UICarBodyWnd.h"
 
 const u32 TOLLS_INTERVAL					= 2000;
 const u32 TOLLS_MAX_INTERVAL				= 8000;
@@ -53,6 +59,10 @@ const float GRENADE_RADIUS_MARGIN			= 3.f;
 // seconds till it goes off
 static float calc_grenade_time		(const CObject *grenade)
 {
+	// a barrel that burns
+	if (const CExplosiveItem *thing = smart_cast<const CExplosiveItem*>(grenade))
+		return			(const_cast<CExplosiveItem*>(thing)->Time());
+
 	const CMissile		*missile = smart_cast<const CMissile*>(grenade);
 	return				(missile && (missile->destroy_time() != u32(-1)) ? float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f : GRENADE_UNKNOWN_TIME);
 }
@@ -92,7 +102,7 @@ bool CAI_Stalker::useful		(const CItemManager *manager, const CGameObject *objec
 	const CExplosive	*explosive = smart_cast<const CExplosive*>(object);
 
 	if (explosive && (explosive->CurrentParentID() == 0xffff) && smart_cast<const CInventoryItem*>(object))
-		agent_manager().location().add	(xr_new<CDangerObjectLocation>(object,Device.dwTimeGlobal,DANGER_INFINITE_INTERVAL,DANGER_EXPLOSIVE_DISTANCE));
+		remember_explosive_thing	(*object);
 
 	if (explosive && (explosive->CurrentParentID() != 0xffff)) {
 		agent_manager().explosive().register_explosive(explosive,object);
@@ -129,6 +139,149 @@ float CAI_Stalker::evaluate		(const CItemManager *manager, const CGameObject *ob
 	float				distance = Position().distance_to_sqr(object->Position());
 	distance			= !fis_zero(distance) ? distance : EPS_L;
 	return				(distance);
+}
+
+// nobody has searched it, and the actor does not do it now
+bool CAI_Stalker::can_search_body	(const CAI_Stalker &body) const
+{
+	if (body.g_Alive() || body.getDestroy() || body.m_searched)
+		return			(false);
+
+	const CUIGameSP		*ui = smart_cast<const CUIGameSP*>(HUD().GetUI()->UIGame());
+	return				(!ui || !ui->UICarBodyMenu->IsShown() || (ui->UICarBodyMenu->OthersObject() != &body));
+}
+
+// what he takes from a body : only what the list allows, a story may ask for the rest, and no more than he can use
+xr_vector<CInventoryItem*> CAI_Stalker::useful_loot	(const CAI_Stalker &body) const
+{
+	static float const	greedy_count = 2.f;		// so many more of a kind the greedy want to have
+
+	u32 const			enough_count = 1 + iFloor(m_fRankGreed*greedy_count);
+	bool				weapon_found = false;
+	TIItemContainer		things = inventory().m_all;
+	xr_vector<CInventoryItem*>	result;
+	for (CInventoryItem *item : body.inventory().m_all) {
+		const shared_str	&section = item->object().cNameSect();
+		if (item->object().getDestroy() || item->IsQuestItem() || (item->object().story_id() != INVALID_STORY_ID))
+			continue;
+
+		if (!pSettings->section_exist("bodies_loot") || !pSettings->line_exist("bodies_loot",section) || !item->useful_for_NPC())
+			continue;
+
+		if (smart_cast<CWeapon*>(item)) {
+			if (weapon_found || !const_cast<CAI_Stalker*>(this)->can_take(item))
+				continue;
+			weapon_found	= true;
+		}
+		else {
+			bool const		fits = smart_cast<CMedkit*>(item) || std::any_of(things.begin(),things.end(),[&](CInventoryItem *thing) {
+				const CWeapon	*weapon = smart_cast<CWeapon*>(thing);
+				return		(weapon && (std::find(weapon->m_ammoTypes.begin(),weapon->m_ammoTypes.end(),section) != weapon->m_ammoTypes.end()));
+			});
+			u32 const		count = (u32)std::count_if(things.begin(),things.end(),[&](CInventoryItem *thing) { return thing->object().cNameSect() == section; });
+			if (!fits || (count >= enough_count))
+				continue;
+		}
+
+		things.push_back	(item);
+		result.push_back	(item);
+	}
+	return				(result);
+}
+
+// the fight is over for all of his squad, one of them stands guard. The answer holds till he looks round again
+bool CAI_Stalker::should_search_body	()
+{
+	static float const	search_interval = 1500.f;	// of a man of the middle rank
+	static u32 const	max_search_time = 40000;	// something is in his way, he gives it up
+	static u32 const	failed_interval = 60000;
+	static float const	max_distance = 25.f;		// for the greediest of the novices
+	static u32 const	max_fight_time = 60000;		// he has thought of other things since then
+	static float const	min_death_time = 1.5f;		// seconds
+	static float const	max_death_time = 180.f;		// it is not of this fight
+
+	if (Device.dwTimeGlobal < m_next_search_time)
+		return			(body_to_search() != 0);
+
+	bool const			failed = body_to_search() != 0;
+	m_next_search_time	= Device.dwTimeGlobal + (failed ? failed_interval : iFloor(rank_delay()*search_interval));
+	m_body_id			= u16(-1);
+	if (failed || fis_zero(m_fRankGreed) || wounded() || hardly_stands() || IsTalking())
+		return			(false);
+
+	const CEnemyManager	&enemy = memory().enemy();
+	if (enemy.selected() || !enemy.last_enemy_time() || (Device.dwTimeGlobal > enemy.last_enemy_time() + max_fight_time))
+		return			(false);
+
+	bool				alone = true, guarded = false;
+	xr_vector<u16>		taken;
+	auto				add = [&](const CAI_Stalker &other) { if (other.g_Alive() && other.body_to_search()) taken.push_back(other.m_body_id); };
+	for (const CMemberOrder *order : agent_manager().member().members()) {
+		const CAI_Stalker	&member = order->object();
+		if ((&member == this) || !member.g_Alive())
+			continue;
+		if (member.memory().enemy().selected())
+			return		(false);
+		alone			= false;
+		guarded			= guarded || (!member.wounded() && !member.body_to_search());
+		add				(member);
+	}
+	if (!alone && !guarded)
+		return			(false);
+
+	const CAI_Stalker	*nearest = 0;
+	float				min_distance = m_fRankGreed*max_distance;
+	xr_vector<const CAI_Stalker*>	bodies;
+	for (const MemorySpace::CVisibleObject &object : memory().visual().objects()) {
+		const CAI_Stalker	*other = smart_cast<const CAI_Stalker*>(object.m_object);
+		if (!other)
+			continue;
+		if (other->g_Alive())
+			add			(*other);
+		else
+			bodies.push_back	(other);
+	}
+	for (const CAI_Stalker *body : bodies) {
+		float const		distance = body->Position().distance_to(Position());
+		float const		death_time = float(s64(Level().GetGameTime() - body->GetGameDeathTime()))/(1000.f*Level().GetGameTimeFactor());
+		if ((distance >= min_distance) || (death_time < min_death_time) || (death_time > max_death_time) || !is_relation_enemy(body))
+			continue;
+		if (!memory().visual().visible_now(body) || !memory().item().useful(body) || !can_search_body(*body) || (std::find(taken.begin(),taken.end(),body->ID()) != taken.end()))
+			continue;
+		if (useful_loot(*body).empty())
+			continue;
+		nearest			= body;
+		min_distance	= distance;
+	}
+	if (!nearest)
+		return			(false);
+
+	m_body_id			= nearest->ID();
+	m_next_search_time	= Device.dwTimeGlobal + max_search_time;
+	Msg					("PROBE_LOOT %d (%s) rank %d greed %.2f goes to the body %s, %.1f m off, %d things for him",ID(),*CharacterInfo().Community().id(),Rank(),m_fRankGreed,*nearest->cName(),min_distance,useful_loot(*nearest).size()); // PROBE
+	return				(true);
+}
+
+// that he has chosen, 0 if there is none or if somebody else was quicker
+CAI_Stalker *CAI_Stalker::body_to_search	() const
+{
+	CAI_Stalker			*body = smart_cast<CAI_Stalker*>(Level().Objects.net_Find(m_body_id));
+	return				(body && can_search_body(*body) ? body : 0);
+}
+
+void CAI_Stalker::on_search_completed	()
+{
+	CAI_Stalker			*body = body_to_search();
+	m_body_id			= u16(-1);
+	m_next_search_time	= 0;
+	if (!body)
+		return;
+
+	body->m_searched	= true;
+	for (CInventoryItem *item : useful_loot(*body)) {
+		Msg				("PROBE_LOOT %d takes %s from %s",ID(),*item->object().cName(),*body->cName()); // PROBE
+		transfer_item	(item,body,this);
+	}
 }
 
 bool CAI_Stalker::useful		(const CEnemyManager *manager, const CEntityAlive *object) const
@@ -272,7 +425,7 @@ void CAI_Stalker::react_on_grenades		()
 //		Msg						("%6d : Stalker %s : grenade reaction",Device.dwTimeGlobal,*m_object->cName());
 		CEntityAlive			*initiator = smart_cast<CEntityAlive*>(Level().Objects.net_Find(reaction.m_grenade->CurrentParentID()));
 		// it saves their lives and does not wait for anybody's silence. Not every faction has words for a grenade of their own
-		bool const				enemy = is_relation_enemy(initiator);
+		bool const				enemy = initiator && is_relation_enemy(initiator);
 		bool const				near_friend = !enemy && (missile->Position().distance_to(Position()) < FRIENDLY_GRENADE_ALARM_DIST);
 		if (enemy || (near_friend && !sound().play(StalkerSpace::eStalkerSoundFriendlyGrenadeAlarm)))
 			sound().play		(StalkerSpace::eStalkerSoundGrenadeAlarm);

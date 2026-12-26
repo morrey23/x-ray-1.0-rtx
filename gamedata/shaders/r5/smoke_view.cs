@@ -7,8 +7,9 @@
 static const float3	PALE	= float3(0.66, 0.67, 0.69);		// of a grenade
 static const float3	DARK	= float3(0.27, 0.28, 0.30);		// of the powder
 static const float	NEAR	= 0.9;		// metres before the eye where it only comes up: a billow is no plate before the face
-static const float	PALE_BILLOW	= 1.1;	// thickness of a metre inside of one
-static const float	DARK_BILLOW	= 3;	// times as thick as it all is on the average: that of the powder is more even
+static const float	THICK_BILLOW	= 1.1;	// thickness of a metre inside of one of a grenade
+static const float	PALE_BILLOW	= 5;	// at most so many times as thick as it all is on the average: the last of a cloud gets thinner and does not vanish piece by piece
+static const float	DARK_BILLOW	= 3;	// the same for the powder, that is more even
 
 // The small billows roll round the large ones. All of it drifts, rises and goes with the wind. In bright how light is a billow there: most light comes from
 // above, and little of it into the folds.
@@ -31,7 +32,7 @@ float2 get_smoke(float3 p, out float bright)
 {
 	float2 thickness	= get_thickness(p);
 	bright	= 1;
-	if (thickness.x < 0.004)
+	if (thickness.x < 0.0002)
 		return 0;
 	float3 moved	= p;
 	for (uint i = 0; i < stir_count; ++i)
@@ -45,8 +46,8 @@ float2 get_smoke(float3 p, out float bright)
 		moved		-= stir_ways[i].xyz * much * 0.25;
 	}
 	const float pale	= thickness.y / thickness.x;
-	const float billow	= max(lerp(min(thickness.x * DARK_BILLOW, thickest), PALE_BILLOW, pale), thickness.x * 1.02);
-	const float share	= clamp(thickness.x / billow, 0.02, 0.97);
+	const float billow	= max(min(thickness.x * lerp(DARK_BILLOW, PALE_BILLOW, pale), lerp(thickest, THICK_BILLOW, pale)), thickness.x * 1.02);
+	const float share	= min(thickness.x / billow, 0.97);
 	const float edge	= 0.5 - 0.0616 * log(share / (1 - share));		// so much of get_billows is above it
 	return smoothstep(edge - 0.07, edge + 0.07, get_billows(moved, bright)) * billow * float2(1, pale);
 }

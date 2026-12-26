@@ -24,13 +24,15 @@ IC	bool CStalkerAnimationManager::standing										() const
 	CAI_Stalker				&obj = object();
 	CStalkerMovementManager	&movement = obj.movement();
 	
-	if (movement.speed(obj.character_physics_support()->movement()) < EPS_L)
-		return				(true);
-
 	if (eMovementTypeStand == movement.movement_type())
 		return				(true);
 
-	return					(false);
+	if (movement.speed() < EPS_L)
+		return				(true);
+
+	// something holds him : while he only turns or slows down he still goes
+	static u32 const		s_hold_time = 400;
+	return					(Device.dwTimeGlobal > m_move_time + s_hold_time);
 }
 
 IC	void CStalkerAnimationManager::fill_object_info								()

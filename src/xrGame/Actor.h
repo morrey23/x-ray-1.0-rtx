@@ -239,6 +239,8 @@ protected:
 	// Death
 	float					hit_slowmo;
 	float					hit_probability;
+	u32						m_fire_start_time;			// since then they fire at him, with no long pause
+	u32						m_fire_last_time;
 
 	// media
 	SndShockEffector*		m_sndShockEffector;
@@ -776,6 +778,7 @@ public:
 	void						OnDifficultyChanged				();
 
 	IC float					HitProbability					() {return hit_probability;}
+	float						TakeFire						();
 	virtual	CVisualMemoryManager*visual_memory					() const;
 
 	virtual	BOOL				BonePassBullet					(int boneID);

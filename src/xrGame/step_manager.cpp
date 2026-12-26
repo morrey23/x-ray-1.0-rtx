@@ -130,7 +130,8 @@ void CStepManager::update()
 			{
 				Fvector sound_pos = m_object->Position();
 				sound_pos.y += 0.5;
-				GET_RANDOM(mtl_pair->StepSounds).play_no_feedback(m_object,0,0,&sound_pos,&m_step_info.params.step[i].power);
+				float volume = m_step_info.params.step[i].power*step_volume();
+				GET_RANDOM(mtl_pair->StepSounds).play_no_feedback(m_object,0,0,&sound_pos,&volume);
 			}
 
 			// Играть партиклы

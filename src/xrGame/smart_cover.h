@@ -23,7 +23,6 @@ struct description {
 	float				m_step;		// so far to the right he goes himself to fire, 0 if the animations lean him out
 	Fvector				m_throw_point;	// his left hand when a grenade leaves it : to the right, over the floor, to the enemy
 	Fvector2			m_blind_point;	// the barrel when he fires blindly : to the right, over the floor
-	float				m_jump_height;	// of the thing that he can jump over right from the pose
 	float				m_entry;	// so far forward he goes while he lies down, 0 if he need not
 	bool				m_crouch;
 	bool				m_facing;	// he is turned to the wall, not with his back to it
@@ -99,7 +98,7 @@ bool					can_fire_crouched	(Fvector const& position, Fvector const& enemy_positi
 // which part of the sight comes to the one who crouches or lies there through the leaves before him, 1 if there are none
 float					leaves_factor	(loophole const& place, Fvector const& enemy_position);
 
-// how much light of the sun and the sky there is, measured as the luminocity of an object is; nobody knows where the lamps are
+// how much light there is, measured as the luminocity of an object is
 float					luminocity		(Fvector const& position, CObject* object);
 
 // how wide the one who lies there sees to both sides of the enemy, from 0 to 1
@@ -116,6 +115,8 @@ struct hurdle {
 	enum EMotion {
 		eMotionJump,
 		eMotionRoll,
+		eMotionClimb,		// he stays on the top of it
+		eMotionJumpDown,	// from there
 	};
 
 	EMotion				m_motion;
@@ -134,20 +135,26 @@ struct hurdle {
 	// where he is at this time of the motion
 	Fvector				position	(IKinematicsAnimated& animated, float time) const;
 	MotionID			motion		(IKinematicsAnimated& animated) const;
+	bool				flies		(float time) const;	// or he has the floor under him
 };
 
-// is there a hurdle on the straight way to the target, he may have to run up to it first; the faster he runs, the earlier he jumps and the farther he flies
+// is there a hurdle on the straight way to the target and a floor behind it, he may have to run up to it first; the faster he runs, the earlier he jumps and the farther he flies
 bool					find_hurdle		(Fvector const& position, Fvector const& target, float speed, CObject* object, hurdle& result);
 // the same for the one who stands right before it and jumps at once
 bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, float speed, CObject* object, hurdle& result);
-// is there room for a roll from the start to the finish
+// may he roll from the start to the finish
 bool					find_roll		(Fvector const& start, Fvector const& finish, float speed, CObject* object, hurdle& result);
-
-// is there room before him for the one who falls on his face
-bool					can_fall		(Fvector const& position, Fvector const& direction, CObject* object);
 
 // the same for the one who hides behind it in a pose, he need not run up
 bool					find_cover_hurdle	(loophole const& place, CObject* object, hurdle& result);
+// is there on the straight way, so far at most, a steady thing with a flat top that he can climb and jump down from, and that is higher than so much
+bool					find_ledge		(Fvector const& position, Fvector const& direction, float range, float min_height, CObject* object, hurdle& result);
+// from the top to the floor, over the place that he has climbed from
+bool					find_jump_down	(Fvector const& position, Fvector const& foot, CObject* object, hurdle& result);
+// is there room for the jump, the roll or the climb that one of these has found, and how high he has to fly
+bool					fits			(hurdle& result, CObject* object);
+// has nobody and nothing come in his way since then
+bool					still_fits		(hurdle const& way, float time, CObject* object);
 
 // the covers behind crates, barrels and other things that the level knows nothing about
 void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);
