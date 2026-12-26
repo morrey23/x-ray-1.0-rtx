@@ -47,6 +47,7 @@ public:
 			void		aim_ready					();
 			void		aim_ready_force_full		();
 			void		look_around					(const Fvector &enemy_position);
+			bool		closed						(float angle) const;
 			EWay		go_from_enemy				(const Fvector &destination);
 			bool		detour						(const Fvector &enemy_position);
 			bool		freeze						(const CEntityAlive &enemy);	// true while he must not stir

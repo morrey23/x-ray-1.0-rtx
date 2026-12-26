@@ -68,12 +68,14 @@ const u32	MAX_DROP_BACK_TIME		= 12000;	// he is still seen after that, or can no
 const u32	MAX_DROP_BACK_COUNT		= 2;		// the third time he fires
 
 const u32	CROUCH_LOOK_OUT_DELTA	= 5000;
+const u32	LOOK_AT_WALL_TIME		= 3000;		// that hides the enemy, then he looks where somebody may come from
 const u32	SUPPRESSED_STAY_TIME	= 1000;		// under bullets that pass near him, before he looks for another place
 const float	NEAR_STAY_TIME			= 1200.f;	// he fires at the one who comes too near for his weapon, then goes away, of a man of the middle rank
 
 const float	STUNNED_ENEMY_DISTANCE	= 4.f;		// so near he comes to him
 const u32	STUNNED_ENEMY_TIME		= 1000;		// if he does not come to himself sooner
 const float	MIN_CROUCH_DISTANCE		= 8.f;		// an enemy who is nearer is met standing
+const float	MAX_WALK_VALUE			= .6f;		// who thinks of covers more than that always runs to them, a novice walks sometimes
 const float	UNDER_FIRE_RUN_FACTOR	= 2.f;		// so many times more often people run to a cover under fire
 const float	HIDE_AFTER_HIT_TIME		= 5000.f;	// behind a cover, of a man of the middle rank
 
@@ -630,7 +632,7 @@ void CStalkerActionTakeCover::initialize		()
 	// an experienced man runs with his face to the enemy and fires from the hip, a novice walks
 	bool const									can_run = object().agent_manager().plan().can_run(&object());
 	// and so does the one whose weapon is made for it
-	m_min_run_value								= can_run || (object().range_style().m_line == eLineFront) ? 0.f : ::Random.randF();
+	m_min_run_value								= can_run || (object().range_style().m_line == eLineFront) ? 0.f : ::Random.randF(MAX_WALK_VALUE);
 
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
@@ -950,7 +952,12 @@ void CStalkerActionHoldPosition::execute		()
 		if (!waits && !too_far && (current_cover(m_object) < 3.f))
 			m_storage->set_property		(eWorldPropertyLookedOut,false);
 
-		object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
+		float						yaw, pitch;
+		Fvector().sub				(mem_object.m_object_params.m_position,object().Position()).getHP(yaw,pitch);
+		if ((Device.dwTimeGlobal > start_level_time() + LOOK_AT_WALL_TIME) && closed(yaw) && !object().memory().visual().visible_now(object().memory().enemy().selected()))
+			look_around				(mem_object.m_object_params.m_position);
+		else
+			object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 	}
 	else if (hears_monster())
 		object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));

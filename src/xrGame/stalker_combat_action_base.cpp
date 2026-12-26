@@ -201,7 +201,6 @@ void CStalkerActionCombatBase::aim_ready_force_full	()
 void CStalkerActionCombatBase::look_around			(const Fvector &enemy_position)
 {
 	static const float					look_time = 1000.f;		// of a man of the middle rank
-	static const float					closed_value = .3f;		// a wall is so near that nobody comes from there
 	static const float					angles[] = { 0.f, PI_DIV_2, -PI_DIV_2, PI - PI_DIV_4, PI_DIV_4 - PI };
 
 	// each of a pair has a half of the circle, and they stand back to back
@@ -214,10 +213,22 @@ void CStalkerActionCombatBase::look_around			(const Fvector &enemy_position)
 		yaw								= angle_normalize(yaw + PI);
 	// comrades do not look to the same side
 	u32 const							look = object().ID() + (Device.dwTimeGlobal - start_level_time())/iFloor(object().rank_delay()*look_time);
-	float const							angle = angle_normalize(yaw + angles[look % angle_count]);
-	if (ai().level_graph().cover_in_direction(angle,object().ai_location().level_vertex_id()) > closed_value)
+	for (u32 i = 0; i < angle_count; ++i) {
+		float const						angle = angle_normalize(yaw + angles[(look + i) % angle_count]);
+		if (closed(angle))
+			continue;
 		yaw								= angle;
+		break;
+	}
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,0.f),true));
+}
+
+// a wall is so near that nobody comes from there
+bool CStalkerActionCombatBase::closed				(float angle) const
+{
+	static const float					closed_value = .3f;
+
+	return								(ai().level_graph().cover_in_direction(angle,object().ai_location().level_vertex_id()) <= closed_value);
 }
 
 // The one decision how to go to a place before the enemy : he keeps his face to him.

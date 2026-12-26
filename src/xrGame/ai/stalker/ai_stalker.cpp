@@ -1108,7 +1108,7 @@ void CAI_Stalker::UpdateCL()
 			update_seize();
 			push_things();
 			CTimer PROBE_timer; PROBE_timer.Start(); // PROBE
-			animation().update_weapon_shift();
+//			animation().update_weapon_shift();	// in work : when he loads his weapon on his knee the hand creeps over his head
 			{ static float PROBE_sum = 0.f, PROBE_max = 0.f; static u32 PROBE_count = 0, PROBE_time = Device.dwTimeGlobal; float const PROBE_one = 1000000.f*PROBE_timer.GetElapsed_sec(); PROBE_sum += PROBE_one; PROBE_max = _max(PROBE_max, PROBE_one); ++PROBE_count; if (Device.dwTimeGlobal > PROBE_time + 10000) { Msg("PROBE_HOLD the weapon and the clothes : %.1f us for a man, the longest %.0f us, %d times in 10 s", PROBE_sum/float(PROBE_count), PROBE_max, PROBE_count); PROBE_sum = PROBE_max = 0.f; PROBE_count = 0; PROBE_time = Device.dwTimeGlobal; } } // PROBE
 		}
 #ifdef DEBUG
