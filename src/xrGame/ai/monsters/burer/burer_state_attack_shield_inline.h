@@ -28,7 +28,7 @@ void CStateBurerAttackShieldAbstract::initialize()
 	object->ActivateShield		();
 	object->anim().set_override_animation	(eAnimShieldStart);
 
-	m_time_anim_end				= time() + u32(1000.f*object->anim().get_animation_length(eAnimShieldStart, u32(-1)));
+	m_time_anim_end				= time() + u32(1000.f*object->anim().get_animation_length(eAnimShieldStart));
 	m_time_next_particle		= 0;
 
 	Msg("PROBE_BEAST %s raises the shield against %s, health %.2f", *object->cName(), *object->EnemyMan.get_enemy()->cName(), object->conditions().GetHealth()); // PROBE

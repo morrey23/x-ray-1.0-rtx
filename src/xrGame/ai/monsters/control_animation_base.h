@@ -133,12 +133,11 @@ public:
 	void		FX_Play					(EHitSide side, float amount);
 
 	MotionID	get_motion_id			(EMotionAnim a, u32 index = u32(-1));
-	float		get_animation_length	(EMotionAnim anim, u32 index);
+	float		get_animation_length	(EMotionAnim anim, u32 index = u32(-1));
 	u32			get_animation_variants_count	(EMotionAnim anim);
 
 	void		set_override_animation	(EMotionAnim anim, u32 index = u32(-1));
 	void		clear_override_animation() {set_override_animation(eAnimUndefined);}
-	bool		has_override_animation	() const {return (m_override_animation != eAnimUndefined);}
 
 protected:	
 
