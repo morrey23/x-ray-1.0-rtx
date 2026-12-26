@@ -723,12 +723,15 @@ CStalkerActionLookOut::CStalkerActionLookOut(CAI_Stalker *object, LPCSTR action_
 {
 	m_crouch_look_out_random.seed				(u32(CPU::QPC() & 0xffffffff));
 	m_last_change_time							= 0;
+	m_place										= 0;
 }
 
 void CStalkerActionLookOut::initialize		()
 {
 	inherited::initialize						();
-	
+
+	m_place										= 0;
+
 	bool const									human_being = object().memory().enemy().selected()->human_being();
 	if (!human_being || (Device.dwTimeGlobal >= m_last_change_time + CROUCH_LOOK_OUT_DELTA)) {
 		// nobody crouches before a beast
@@ -830,17 +833,20 @@ void CStalkerActionLookOut::execute		()
 		return;
 	}
 
-	// comrades do not go out to the same place
-	object().m_ce_close->setup			(position,0.f,170.f,10.f);
-	const CCoverPoint					*point = ai().cover_manager().best_cover(object().Position(),10.f,*object().m_ce_close,CStalkerMovementRestrictor(m_object,true,false));
-	if (!point || (point->position().similar(object().Position()) && object().movement().path_completed())) {
+	// Comrades do not go out to the same place. He chooses it once : a step away from the near one it is the best again, and he would go there and back for ever
+	bool const							arrived = m_place && object().movement().path_completed() && m_place->position().similar(object().Position());
+	if (!m_place) {
 		object().m_ce_close->setup		(position,0.f,170.f,10.f);
-		point							= ai().cover_manager().best_cover(object().Position(),30.f,*object().m_ce_close,CStalkerMovementRestrictor(m_object,true,false));
+		m_place							= ai().cover_manager().best_cover(object().Position(),10.f,*object().m_ce_close,CStalkerMovementRestrictor(m_object,true,false));
+		if (!m_place || m_place->position().similar(object().Position())) {
+			object().m_ce_close->setup	(position,0.f,170.f,10.f);
+			m_place						= ai().cover_manager().best_cover(object().Position(),30.f,*object().m_ce_close,CStalkerMovementRestrictor(m_object,true,false));
+		}
 	}
 
-	if (point) {
-		object().movement().set_level_dest_vertex	(point->level_vertex_id());
-		object().movement().set_desired_position	(&point->position());
+	if (m_place && !arrived) {
+		object().movement().set_level_dest_vertex	(m_place->level_vertex_id());
+		object().movement().set_desired_position	(&m_place->position());
 	}
 	else {
 		object().movement().set_nearest_accessible_position	();

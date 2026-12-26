@@ -79,6 +79,7 @@ public:
 			void	set_nearest_accessible_position	(Fvector desired_position, u32 level_vertex_id);
 			float	speed							(const EMovementDirection &movement_direction);
 			float	speed_factor					() const;
+			float	turn_factor						() const;
 			float	sprint_speed					() const;
 			void	setup_speed_from_animation		(const float &speed);
 

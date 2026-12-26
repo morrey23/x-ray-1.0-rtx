@@ -146,7 +146,6 @@ private:
 			void					legs_assign_direction	(float switch_factor, const EMovementDirection &direction);
 			void					legs_process_direction	(float yaw);
 			float					legs_mixed_part			();
-			float					legs_turned_part		();
 			EMovementDirection		legs_direction			(float yaw, bool started);
 			MotionID				legs_move_animation		();
 			MotionID				legs_no_move_animation	();
@@ -162,6 +161,7 @@ private:
 	const CStalkerAnimationScript	&assign_script_animation();
 
 public:
+			float					legs_turned_part		();
 			bool					can_sprint				();
 			MotionID				assign_global_animation	(bool &animation_movement_controller);
 	IC		bool					non_script_need_update	() const;

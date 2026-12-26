@@ -1013,7 +1013,9 @@ private:
 
 private:
 	void						load_wound_stages(LPCSTR section);
+	bool						limb_wounded(u32 left, u32 right) const;
 	bool						leg_wounded() const;
+	bool						arm_wounded() const;
 	StalkerSpace::EWoundStage	calc_wound_stage() const;
 	void						update_wound_stage();
 	void						update_wound_recovery(float time_delta);

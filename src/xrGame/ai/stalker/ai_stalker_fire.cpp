@@ -107,10 +107,14 @@ static u32	 const machine_gun_type = 10;
 static u32	 const sniper_rifle_type = 11;
 static u32	 const launcher_type = 12;			// a whole one, not that under a barrel
 
-// so many times wider he shoots with this weapon than with one that anybody can handle
+// So many times wider he shoots with this weapon than with one that anybody can handle, and so much longer he needs for everything he does with it.
+// With a wounded arm a pistol is easier to hold than what needs both of them
 float CAI_Stalker::clumsiness(const CWeapon &weapon) const
 {
-	return					(1.f + (m_fRankClumsiness - 1.f)*weapon.GetDifficulty());
+	static float const		s_pistol_factor = 1.3f, s_rifle_factor = 1.8f;
+
+	float const				usual = 1.f + (m_fRankClumsiness - 1.f)*weapon.GetDifficulty();
+	return					(arm_wounded() ? usual*(weapon.ef_weapon_type() == pistol_type ? s_pistol_factor : s_rifle_factor) : usual);
 }
 
 float CAI_Stalker::weapon_delay(const CWeapon &weapon) const

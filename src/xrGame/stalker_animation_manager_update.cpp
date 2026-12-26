@@ -18,6 +18,7 @@
 #include "missile.h"
 #include "stalker_animation_manager_impl.h"
 #include "stalker_planner.h" // PROBE
+#include "sight_manager.h" // PROBE
 #include "../xrEngine/SkeletonMotions.h" // PROBE
 
 static LPCSTR PROBE_name(IKinematicsAnimated& animated, MotionID motion) { if (!motion.valid()) return "-"; accel_map* names = const_cast<shared_motions&>(animated.LL_MotionsSlot(motion.slot)).cycle(); for (auto const& i : *names) if (i.second == motion.idx) return *i.first; names = const_cast<shared_motions&>(animated.LL_MotionsSlot(motion.slot)).fx(); for (auto const& i : *names) if (i.second == motion.idx) return *i.first; return "?"; }
@@ -267,11 +268,10 @@ void CStalkerAnimationManager::play_legs					()
 	if (body_state() == eBodyStateStandDamaged)
 		step				= object().movement().mental_state() == eMentalStateFree ? damaged_free_step : damaged_step;
 	// while he turns he steps on the spot rather than glides aside
-	static const float		min_turn_speed = .15f, min_turn_step = .5f;
-	float const				turned_part = legs_turned_part();
-	legs().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(legs().animation())->Speed()*object().movement().speed_factor()/step*_max(turned_part,min_turn_step);
+	static const float		min_turn_step = .5f;
+	legs().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(legs().animation())->Speed()*object().movement().speed_factor()/step*_max(object().movement().turn_factor(),min_turn_step);
 
-	object().movement().setup_speed_from_animation	(speed*_max(turned_part,min_turn_speed));
+	object().movement().setup_speed_from_animation	(speed);
 }
 
 void CStalkerAnimationManager::update_impl					()
@@ -295,6 +295,22 @@ void CStalkerAnimationManager::update_impl					()
 	play_legs				();
 
 	torso().synchronize		(m_skeleton_animated,m_legs);
+}
+
+// PROBE : who steps not where he goes, once in a quarter of a second
+static void PROBE_feet(CAI_Stalker& object, CStalkerAnimationManager& manager, IKinematicsAnimated& animated, int direction, int wished)
+{
+	struct record { Fvector position; u32 time; };
+	static xr_map<u16,record> records;
+	record& last = records[object.ID()];
+	if (Device.dwTimeGlobal < last.time + 250) return;
+	Fvector way = Fvector().sub(object.Position(), last.position); float const seconds = float(Device.dwTimeGlobal - last.time)/1000.f; bool const fresh = seconds < .5f;
+	last.position = object.Position(); last.time = Device.dwTimeGlobal; way.y = 0.f;
+	if (!fresh || (way.magnitude() < .4f*seconds) || !manager.legs().animation().valid()) return;
+	static float const angles[] = { 0.f, PI, PI_DIV_2, -PI_DIV_2 };
+	float yaw = 0.f, pitch, real_yaw = way.getH(); bool const known = object.sight().GetDirectionAngles(yaw, pitch);
+	float const body = object.movement().body_orientation().current.yaw, slip = rad2deg(angle_difference(body + real_yaw, angles[direction]));
+	if (slip > 40.f) Msg("PROBE_FEET %d %s slip %.0f : goes %.0f, path %.0f (%d), body %.0f, head %.0f, steps %d, wants %d, mental %d move %d speed %.1f of %.1f, turn %.2f", object.ID(), PROBE_name(animated, manager.legs().animation()), slip, rad2deg(-real_yaw), rad2deg(-yaw), known, rad2deg(body), rad2deg(object.movement().head_orientation().current.yaw), direction, wished, object.movement().mental_state(), object.movement().movement_type(), way.magnitude()/seconds, object.movement().speed(), object.movement().turn_factor());
 }
 
 // PROBE : who does not move at all for longer than two seconds
@@ -323,6 +339,7 @@ void CStalkerAnimationManager::update						()
 	try {
 		update_impl			();
 		PROBE_frozen(object(), *this, *m_skeleton_animated); // PROBE
+		if (object().g_Alive()) PROBE_feet(object(), *this, *m_skeleton_animated, m_previous_speed_direction, m_current_direction); // PROBE
 	}
 	catch(...) {
 		Msg					("! error in stalker with visual %s",*object().cNameVisual());

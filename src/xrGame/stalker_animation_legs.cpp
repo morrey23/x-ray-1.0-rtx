@@ -199,9 +199,6 @@ EMovementDirection CStalkerAnimationManager::legs_direction	(float yaw, bool sta
 
 MotionID CStalkerAnimationManager::legs_move_animation		()
 {
-	bool const					started = m_no_move_actual;
-	m_no_move_actual			= false;
-
 	CStalkerMovementManager		&movement = object().movement();
 
 	VERIFY						(
@@ -209,9 +206,15 @@ MotionID CStalkerAnimationManager::legs_move_animation		()
 		(movement.mental_state() != eMentalStateFree)
 	);
 
+	// he has been told to go, but there is no way yet
 	float						yaw,pitch;
-	object().sight().GetDirectionAngles(yaw,pitch);
+	if (!object().sight().GetDirectionAngles(yaw,pitch))
+		return					(legs_no_move_animation());
+
 	yaw							= angle_normalize_signed(-yaw);
+
+	bool const					started = m_no_move_actual;
+	m_no_move_actual			= false;
 
 	if (eMentalStateDanger != movement.mental_state()) {
 		// there are only motions that go forward, whatever he looks at
