@@ -50,6 +50,7 @@
 #include "../../agent_enemy_manager.h"
 #include "../../level_graph.h"
 #include "../../actor.h"
+#include "../../memory_space_impl.h"
 #include "../../torch.h"
 #include "../../smart_cover.h"
 #include "../../../xrEngine/CameraBase.h"
