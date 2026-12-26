@@ -869,7 +869,8 @@ static bool is_free_way(const Fvector &start, u32 vertex_id, const Fvector &fini
 	return					(true);
 }
 
-// The nearest place where both of them are out of sight, by a straight and level way. 0 : there is none, or he lies out of sight already
+// The nearest place where both of them are out of sight, by a straight and level way. If there is none, where they are seen less or at least farther from the enemy.
+// 0 : nothing is better than here, or he lies out of sight already
 const CCoverPoint *CAI_Stalker::find_drag_cover(const CAI_Stalker &wounded) const
 {
 	static const float		min_distance = 3.f, max_distance = 15.f;
@@ -877,13 +878,23 @@ const CCoverPoint *CAI_Stalker::find_drag_cover(const CAI_Stalker &wounded) cons
 	static const float		body_length = 1.8f;			// he lies so far behind the one who drags him
 	static const float		start_distance = 1.f;		// from him to the way that is free, the one who drags him is there
 	static const float		finish_distance = .7f;		// from the end of it to the wall
-	static const u32		max_count = 12;				// of the places that he thinks of
+	static const u32		max_count = 40;				// of the places that he thinks of, he does it once
+	static const float		open_value = 20.f;			// to be seen there as well as in the open is worse by so many metres
+	static const float		min_open_gain = .25f, min_distance_gain = 5.f;	// or it is not worth the trouble
 
 	Fvector const			&start = wounded.Position();
 	xr_vector<Fvector> const	enemy_positions = get_enemy_positions(*this);
 	CObject					*object = const_cast<CAI_Stalker*>(this);
-	if (enemy_positions.empty() || fis_zero(smart_cover::open_part(start, start, enemy_positions, object)))
+	float const				start_open = enemy_positions.empty() ? 0.f : smart_cover::open_part(start, start, enemy_positions, object);
+	if (fis_zero(start_open))
 		return				(0);
+
+	auto					enemy_distance = [&](const Fvector &position) {
+		float				nearest = flt_max;
+		for (const Fvector &enemy : enemy_positions)
+			nearest			= _min(nearest, position.distance_to(enemy));
+		return				(nearest);
+	};
 
 	u32 const				vertex_id = wounded.ai_location().level_vertex_id();
 	auto					accessible = [this](u32 id) { return movement().restrictions().accessible(id); };
@@ -911,7 +922,8 @@ const CCoverPoint *CAI_Stalker::find_drag_cover(const CAI_Stalker &wounded) cons
 
 	u32						PROBE_blocked = 0, PROBE_open = 0; // PROBE
 	const CCoverPoint		*result = 0;
-	for (u32 i = 0; (i < candidates.size()) && (i < max_count) && !result; ++i) {
+	float					best_value = flt_max;
+	for (u32 i = 0; (i < candidates.size()) && (i < max_count) && (candidates[i].first < best_value); ++i) {
 		const CCoverPoint	*cover = candidates[i].second;
 		Fvector const		direction = Fvector().sub(cover->position(), start).normalize_safe();
 		Fvector const		way_start = Fvector().mad(start, direction, start_distance);
@@ -922,9 +934,17 @@ const CCoverPoint *CAI_Stalker::find_drag_cover(const CAI_Stalker &wounded) cons
 			continue;
 		}
 
-		if (fis_zero(smart_cover::open_part(Fvector().mad(cover->position(), direction, -body_length), cover->position(), enemy_positions, object)))
-			result			= cover;
-		else ++PROBE_open; // PROBE
+		float const			open = smart_cover::open_part(Fvector().mad(cover->position(), direction, -body_length), cover->position(), enemy_positions, object);
+		if (!fis_zero(open)) ++PROBE_open; // PROBE
+		if ((open > start_open - min_open_gain) && (enemy_distance(cover->position()) < enemy_distance(start) + min_distance_gain))
+			continue;
+
+		float const			value = candidates[i].first + open_value*open;
+		if (value >= best_value)
+			continue;
+
+		result				= cover;
+		best_value			= value;
 	}
 	Msg("PROBE_DRAG %s %s for %s : %d covers, %d fit, no way to %d, %d in sight, %.1f m", *cName(), result ? "has a place" : "finds no place", *wounded.cName(), covers.size(), candidates.size(), PROBE_blocked, PROBE_open, result ? result->position().distance_to(start) : 0.f); // PROBE
 	return					(result);
