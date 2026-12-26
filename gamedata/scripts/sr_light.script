@@ -64,8 +64,12 @@ end
 --' the light that falls on a man, get_luminocity: with less than that he needs his torch to search
 local dark = 0.15
 
---' he steals up in the dark, with a lower rank he forgets about his torch
+--' a torch gives a man away : in a fight he puts it out, with a lower rank he forgets about it
 local min_stealth_rank = 300
+
+--' this one searches in the dark with short glimpses, two seconds of eight
+local min_glimpse_rank = 600
+local glimpse_time, glimpse_interval = 2000, 8000
 
 --' what he does in the fight, nil if he does not fight
 local function combat_action(stalker)
@@ -131,8 +135,13 @@ function check_light(stalker)
 	if action == stalker_ids.action_search_enemy then
 		light = stalker:body_state() ~= move.crouch and
 			(light or torch:attachable_item_enabled() or stalker:get_luminocity() < dark)
+		if stalker:character_rank() >= min_glimpse_rank then
+			--' his own torch lights him too, so he does not ask again while it is on
+			light = light and (torch:attachable_item_enabled() or stalker:get_luminocity() < dark) and
+				math.mod(time_global() + 1000 * stalker:id(), glimpse_interval) < glimpse_time
+		end
 		forced = true
-	elseif (action == stalker_ids.action_sudden_attack or action == stalker_ids.action_detour_enemy) and
+	elseif not forced and (action ~= nil or stalker:best_enemy() ~= nil) and
 		stalker:character_rank() >= min_stealth_rank
 	then
 		light = false
