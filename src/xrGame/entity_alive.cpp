@@ -900,7 +900,8 @@ void CEntityAlive::UpdateBloodDrops()
 // whoever walks and bleeds marks his way, the more he bleeds the denser : he can be followed
 void CEntityAlive::UpdateBloodTrail()
 {
-	if(m_BloodWounds.empty() || (m_fBloodAmount <= 1.f))
+	// from under the one who lies it flows by itself
+	if(m_BloodWounds.empty() || (m_fBloodAmount <= 1.f) || (BI_NONE != m_BloodPoolBone))
 		return;
 
 	float blood_size = 0.f;
@@ -956,6 +957,12 @@ void CEntityAlive::StartBloodPool()
 		m_BloodPoolBone	= (*it)->GetBoneNum();
 	}
 	m_vBloodPos = Position();
+}
+
+// he has got up, or it does not bleed any more
+void CEntityAlive::StopBloodPool()
+{
+	m_BloodPoolBone = BI_NONE;
 }
 
 void CEntityAlive::UpdateBloodPool()
