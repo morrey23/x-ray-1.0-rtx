@@ -277,7 +277,7 @@ void CAI_Stalker::react_on_grenades		()
 //		Msg						("%6d : Stalker %s : grenade reaction",Device.dwTimeGlobal,*m_object->cName());
 		CEntityAlive			*initiator = smart_cast<CEntityAlive*>(Level().Objects.net_Find(reaction.m_grenade->CurrentParentID()));
 		// it saves their lives and does not wait for anybody's silence. Not every faction has words for a grenade of their own
-		bool const				enemy = is_relation_enemy(initiator);
+		bool const				enemy = initiator && is_relation_enemy(initiator);
 		bool const				near_friend = !enemy && (missile->Position().distance_to(Position()) < FRIENDLY_GRENADE_ALARM_DIST);
 		if (enemy || (near_friend && !sound().play(StalkerSpace::eStalkerSoundFriendlyGrenadeAlarm)))
 			sound().play		(StalkerSpace::eStalkerSoundGrenadeAlarm);

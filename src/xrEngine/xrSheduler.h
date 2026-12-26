@@ -29,6 +29,7 @@ private:
 	xr_vector<Item>			ItemsProcessed	;
 	xr_vector<ItemReg>		Registration	;
 	bool					m_processing_now;
+	ISheduled*				m_current_step_obj;		// NULL when it has unregistered in its own update
 
 	IC void			Push	(Item& I);
 	IC void			Pop		();
