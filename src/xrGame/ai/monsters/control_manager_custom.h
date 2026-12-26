@@ -74,6 +74,7 @@ public:
 	
 	bool		jump_is_active			();
 	bool		can_jump				(const Fvector &position);
+	CControlJump	*get_jump_control	() {return m_jump;}
 
 	void		script_jump				(const Fvector &position, float factor);
 	void		script_capture			(ControlCom::EControlType type);

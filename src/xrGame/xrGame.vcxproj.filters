@@ -3948,6 +3948,18 @@
     <ClInclude Include="ai\Monsters\Chimera\chimera_state_manager.h">
       <Filter>AI\AMonsters\monsters\Chimera</Filter>
     </ClInclude>
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack.h">
+      <Filter>AI\AMonsters\monsters\Chimera</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack_inline.h">
+      <Filter>AI\AMonsters\monsters\Chimera</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack_jump.h">
+      <Filter>AI\AMonsters\monsters\Chimera</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack_jump_inline.h">
+      <Filter>AI\AMonsters\monsters\Chimera</Filter>
+    </ClInclude>
     <ClInclude Include="ai\Monsters\Chimera\chimera_state_threaten.h">
       <Filter>AI\AMonsters\monsters\Chimera\state threaten</Filter>
     </ClInclude>

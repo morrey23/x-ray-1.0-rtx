@@ -590,6 +590,10 @@
     <ClInclude Include="ai\Monsters\Cat\cat.h" />
     <ClInclude Include="ai\Monsters\Cat\cat_state_manager.h" />
     <ClInclude Include="ai\Monsters\Chimera\chimera.h" />
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack.h" />
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack_inline.h" />
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack_jump.h" />
+    <ClInclude Include="ai\Monsters\Chimera\chimera_state_attack_jump_inline.h" />
     <ClInclude Include="ai\Monsters\Chimera\chimera_state_hunting.h" />
     <ClInclude Include="ai\Monsters\Chimera\chimera_state_hunting_come_out.h" />
     <ClInclude Include="ai\Monsters\Chimera\chimera_state_hunting_come_out_inline.h" />

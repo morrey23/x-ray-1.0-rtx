@@ -103,6 +103,9 @@ public:
 
 SControlJumpData	&setup_data				() {return m_data;}
 
+			float	get_min_distance		() const {return m_min_distance;}
+			float	get_max_distance		() const {return m_max_distance;}
+
 private:	
 			// service routines		
 			// build path after jump 

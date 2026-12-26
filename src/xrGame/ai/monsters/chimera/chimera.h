@@ -5,7 +5,20 @@
 class CChimera : public CBaseMonster {
 	typedef		CBaseMonster	inherited;
 
+public:
+	struct SAttackParams {
+		float	attack_radius;			// she goes round the enemy and comes down beside him within it
+		u32		num_attack_jumps;		// so many leaps at him, then so many past him
+		u32		num_prepare_jumps;
+		u32		attack_jump_timeout;	// after a leap at him
+		u32		prepare_jump_timeout;	// after a leap past him
+		u32		stealth_timeout;		// she waits so long behind him if he does not see her
+	};
+
+private:
 	bool		b_upper_state;
+
+	SAttackParams		m_attack_params;
 
 	
 	SVelocityParam		m_fsVelocityWalkUpper;
@@ -28,6 +41,8 @@ public:
 	virtual bool	check_start_conditions		(ControlCom::EControlType type);
 
 	IC		void	SetUpperState				(bool state = true) {b_upper_state = state;}
+
+	const SAttackParams	&get_attack_params		() const {return m_attack_params;}
 	
 	DECLARE_SCRIPT_REGISTER_FUNCTION
 };
