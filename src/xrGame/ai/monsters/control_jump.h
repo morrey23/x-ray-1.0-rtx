@@ -99,6 +99,8 @@ public:
 	// stop/break jump and all of jumping states
 	virtual void	stop					();
 
+			void	remove_links			(CObject *O);
+
 SControlJumpData	&setup_data				() {return m_data;}
 
 private:	

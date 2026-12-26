@@ -418,6 +418,11 @@ void CControlJump::hit_test()
 		m_object->HitEntityInJump(smart_cast<CEntity*>(m_data.target_object));
 }
 
+void CControlJump::remove_links(CObject *O)
+{
+	if (m_data.target_object == O) m_data.target_object = 0;
+}
+
 bool CControlJump::can_jump(CObject *target)
 {
 	if (m_time_next_allowed > Device.dwTimeGlobal) return false;

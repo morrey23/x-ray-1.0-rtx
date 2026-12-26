@@ -69,3 +69,11 @@ void CMonsterCorpseManager::reinit()
 	time_last_seen	= 0;
 }
 
+void CMonsterCorpseManager::remove_links(CObject *O)
+{
+	if (corpse != O)	return;
+
+	corpse			= 0;
+	forced			= false;
+}
+

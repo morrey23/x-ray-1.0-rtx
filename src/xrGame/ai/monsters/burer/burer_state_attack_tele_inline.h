@@ -93,15 +93,8 @@ void CStateBurerAttackTeleAbstract::finalize()
 {
 	inherited::finalize				();
 
-	tele_objects.clear				();
 	object->DeactivateShield		();
-
-	// clear particles on active objects
-	if (object->CTelekinesis::is_active()) {
-		for (u32 i=0; i<object->CTelekinesis::get_objects_count(); i++) {
-			object->StopTeleObjectParticle(object->CTelekinesis::get_object_by_index(i).get_object());
-		}
-	}
+	ReleaseObjects					();
 
 	// отменить запрет на взятие скриптом
 	object->set_script_capture			(true);
@@ -113,17 +106,8 @@ void CStateBurerAttackTeleAbstract::critical_finalize()
 	inherited::critical_finalize		();
 
 	object->com_man().ta_pointbreak		();
-	object->CTelekinesis::Deactivate	();
 	object->DeactivateShield			();
-
-	tele_objects.clear					();
-
-	// clear particles on active objects
-	if (object->CTelekinesis::is_active()) {
-		for (u32 i=0; i<object->CTelekinesis::get_objects_count(); i++) {
-			object->StopTeleObjectParticle(object->CTelekinesis::get_object_by_index(i).get_object());
-		}
-	}
+	ReleaseObjects						();
 	
 	// отменить запрет на взятие скриптом
 	object->set_script_capture			(true);
@@ -192,6 +176,7 @@ void CStateBurerAttackTeleAbstract::FindObjects	()
 	
 
 	// оставить уникальные объекты
+	std::sort						(tele_objects.begin(), tele_objects.end());
 	tele_objects.erase				(
 		std::unique(
 			tele_objects.begin(),
@@ -219,8 +204,7 @@ void CStateBurerAttackTeleAbstract::ExecuteTeleContinue()
 	bool object_found = false;
 	CTelekineticObject tele_object;
 
-	u32 i=0;
-	while (i < object->CTelekinesis::get_objects_count()) {
+	for (u32 i=0; i<object->CTelekinesis::get_objects_total_count(); i++) {
 		tele_object = object->CTelekinesis::get_object_by_index(i);
 
 		if ((tele_object.get_state() == TS_Keep) && (tele_object.time_keep_started + 1500 < Device.dwTimeGlobal)) {
@@ -228,8 +212,7 @@ void CStateBurerAttackTeleAbstract::ExecuteTeleContinue()
 			object_found = true;
 			break;
 
-		} else i++;
-
+		}
 	}
 
 	if (object_found) {
@@ -250,6 +233,10 @@ TEMPLATE_SPECIALIZATION
 void CStateBurerAttackTeleAbstract::ExecuteTeleFire()
 {
 	object->com_man().ta_pointbreak();
+	object->DeactivateShield		();
+
+	// it may have been deleted since it was chosen
+	if (!object->CTelekinesis::is_active_object(selected_object)) return;
 
 	Fvector enemy_pos;
 	enemy_pos	= get_head_position(const_cast<CEntityAlive*>(object->EnemyMan.get_enemy()));
@@ -257,7 +244,6 @@ void CStateBurerAttackTeleAbstract::ExecuteTeleFire()
 
 	object->StopTeleObjectParticle	(selected_object);
 	object->sound().play			(CBurer::eMonsterSoundTeleAttack);
-	object->DeactivateShield		();
 }
 
 TEMPLATE_SPECIALIZATION
@@ -350,12 +336,20 @@ void CStateBurerAttackTeleAbstract::SelectObjects()
 
 		object->StartTeleObjectParticle		(obj);
 
-		// удалить из списка
-		tele_objects[i] = tele_objects[tele_objects.size()-1];
-		tele_objects.pop_back();
-
 		if (object->CTelekinesis::get_objects_count() >= object->m_tele_max_handled_objects) break;
 	}
+
+	tele_objects.clear();
+}
+
+// what is still in the air falls, an interrupted burer leaves nothing there
+TEMPLATE_SPECIALIZATION
+void CStateBurerAttackTeleAbstract::ReleaseObjects()
+{
+	for (u32 i=0; i<object->CTelekinesis::get_objects_total_count(); i++)
+		object->StopTeleObjectParticle(object->CTelekinesis::get_object_by_index(i).get_object());
+
+	object->CTelekinesis::deactivate();
 }
 
 

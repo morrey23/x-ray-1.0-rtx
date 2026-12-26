@@ -337,6 +337,7 @@ public:
 	void				on_kill_enemy				(const CEntity *obj);
 	void				Hit_Psy						(CObject *object, float value);
 	void				Hit_Wound					(CObject *object, float value, const Fvector &dir, float impulse);
+	void				Hit_Weapon					(CObject *object, const Fvector &speed);	// it flies out of his hands
 	CParticlesObject	*PlayParticles				(const shared_str& name, const Fvector &position, const Fvector &dir, BOOL auto_remove = TRUE, BOOL xformed = TRUE);
 	void				load_effector				(LPCSTR section, LPCSTR line, SAttackEffector &effector);
 

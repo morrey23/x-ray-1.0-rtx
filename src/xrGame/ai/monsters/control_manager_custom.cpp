@@ -630,5 +630,7 @@ void CControlManagerCustom::critical_wound(LPCSTR anim)
 }
 //////////////////////////////////////////////////////////////////////////
 
-
-
+void CControlManagerCustom::remove_links(CObject *O)
+{
+	if (m_jump) m_jump->remove_links(O);
+}

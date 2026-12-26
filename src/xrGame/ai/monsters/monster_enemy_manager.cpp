@@ -186,6 +186,16 @@ void CMonsterEnemyManager::reinit()
 	script_enemy				();
 }
 
+void CMonsterEnemyManager::remove_links(CObject *O)
+{
+	if (enemy == O) {
+		enemy					= 0;
+		forced					= false;
+	}
+	if (prev_enemy == O)		prev_enemy = 0;
+	if (m_script_enemy == O)	script_enemy();
+}
+
 
 void CMonsterEnemyManager::add_enemy(const CEntityAlive *enemy)
 {
