@@ -12,7 +12,7 @@
 
 ## Animations
 
-Some motions need a library that is made from your own copies of Shadow of Chernobyl and Call of Pripyat; it is not in the repository, because the files belong to the games. Without it the game runs, but nobody rolls, crawls, fires from the ground or treats himself. The scripts are in `probe/anims`, their first lines tell how to run them: `merge.js`, then `wounded.js`, then `leaps.js`; `merge_beast.js` for the bloodsucker. Keep the old `stalker_animation.omf`.
+The library of the stalkers `gamedata/meshes/actors/stalker_animation.omf` is the one of Shadow of Chernobyl with motions of Call of Pripyat and with our own: the roll, the jump, the crawl, the fire from the ground, the treatment. The bloodsucker has the motions of the swamp one. The scripts that have made them are in `probe/anims`.
 
 `probe/covers` holds the scenes and the measures: `arena.sh`, `military.sh`, `duels.sh`.
 
@@ -30,4 +30,4 @@ Some motions need a library that is made from your own copies of Shadow of Chern
 - **Звери.** Кровосос хватает игрока и утаскивает людей, псевдогигант прыгает, химера угрожает, стаи охотятся вместе.
 - **Дым и кровь.** Дым выстрелов и гранат объёмный и скрывает людей друг от друга, взрыв рвёт тело.
 
-**Анимации.** Часть движений берётся из библиотеки, которую нужно собрать из своих копий «Теней Чернобыля» и «Зова Припяти». В репозитории её нет: это файлы игр. Без неё игра работает, но никто не кувыркается, не ползает, не стреляет лёжа и не лечится. Скрипты лежат в `probe/anims`, как запускать, сказано в их первых строках: `merge.js`, затем `wounded.js`, затем `leaps.js`; для кровососа `merge_beast.js`. Старую `stalker_animation.omf` сохраните.
+**Анимации.** Библиотека сталкеров `gamedata/meshes/actors/stalker_animation.omf` — это библиотека «Теней Чернобыля» с движениями из «Зова Припяти» и с нашими: кувырок, прыжок, ползание, стрельба лёжа, лечение. У кровососа движения болотного. Скрипты, которыми они собраны, лежат в `probe/anims`.
