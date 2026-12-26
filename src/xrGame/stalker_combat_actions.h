@@ -433,7 +433,7 @@ class CStalkerCombatActionJumpOver : public CStalkerCombatActionGlobalAnimation 
 protected:
 	typedef CStalkerCombatActionGlobalAnimation inherited;
 
-private:
+protected:
 	smart_cover::hurdle	m_hurdle;
 
 public:
@@ -444,14 +444,16 @@ public:
 
 protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		complete						();
 
-private:
-			bool		find_hurdle						();
+protected:
 			Fvector		direction						() const;
 			void		set_destination					(const Fvector &position);
 			void		jump							();
+
+private:
+			bool		find_hurdle						();
 			void		move							(CBlend *blend);
-			void		complete						();
 };
 
 //////////////////////////////////////////////////////////////////////////

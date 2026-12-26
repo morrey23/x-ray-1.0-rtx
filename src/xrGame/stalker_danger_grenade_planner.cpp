@@ -39,6 +39,7 @@ void CStalkerDangerGrenadePlanner::initialize				()
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyLookedAround,false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToJumpOver,false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKickThing,false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToClimb,false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToLieDown,false);
 }
 

@@ -2178,7 +2178,8 @@ void CStalkerCombatActionGlobalAnimation::get_up		()
 bool CStalkerCombatActionGlobalAnimation::update_started	(CActionPlannerActionScript<CAI_Stalker> &planner)
 {
 	CPropertyStorage const				&storage = planner.CScriptActionPlanner::m_storage;
-	if ((storage.property(eWorldPropertyStartedToJumpOver) || storage.property(eWorldPropertyStartedToKickThing)) && planner.object().animation().global_selector()) {
+	bool const							moves = storage.property(eWorldPropertyStartedToJumpOver) || storage.property(eWorldPropertyStartedToKickThing);
+	if ((moves && planner.object().animation().global_selector()) || storage.property(eWorldPropertyStartedToClimb)) {
 		planner.current_action().execute	();
 		return							(true);
 	}
@@ -2452,7 +2453,8 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 
 	// the frame ends with this position, whatever the movement manager has put there
 	object().NET_Last.p_pos				= m_hurdle.position(*smart_cast<IKinematicsAnimated*>(object().Visual()),blend->timeCurrent);
-	object().NET_Last.p_pos.y			+= s_jump_blend_lift*4.f*blend->blendAmount*(1.f - blend->blendAmount);
+	if (m_hurdle.m_motion != smart_cover::hurdle::eMotionClimb)
+		object().NET_Last.p_pos.y		+= s_jump_blend_lift*4.f*blend->blendAmount*(1.f - blend->blendAmount);
 
 	if (blend->timeCurrent >= m_hurdle.m_finish_time)
 		complete						();

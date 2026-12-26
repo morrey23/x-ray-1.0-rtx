@@ -71,6 +71,12 @@ void CBaseMonster::feel_sound_new(CObject* who, int eType, CSound_UserDataPtr us
 		SoundMemory.HearSound(who,eType,Position,power,Device.dwTimeGlobal);
  	}
 }
+
+float CBaseMonster::hit_height() const
+{
+	return m_com_manager.can_jump() ? flt_max : m_hit_height;
+}
+
 #define MAX_LOCK_TIME 2.f
 
 void CBaseMonster::HitEntity(const CEntity *pEntity, float fDamage, float impulse, Fvector &dir)

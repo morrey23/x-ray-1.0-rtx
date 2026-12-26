@@ -28,6 +28,7 @@
 #include "../../visual_memory_manager.h"
 #include "../../stalker_movement_manager.h"
 #include "../../restricted_object.h"
+#include "../monsters/basemonster/base_monster.h"
 #include "../../../Include/xrRender/KinematicsAnimated.h"
 
 using namespace StalkerSpace;
@@ -324,4 +325,92 @@ MotionID CAI_Stalker::kick_animation		(u32 slot) const
 	string64							name;
 	sprintf_s							(name,"norm_kick_%d",slot);
 	return								(smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(name));
+}
+
+float CAI_Stalker::safe_height				() const
+{
+	static const float					max_distance = 60.f;		// those who are farther do not count
+
+	float								result = 0.f;
+	for (const CEntityAlive *enemy : memory().enemy().objects()) {
+		if (!enemy->g_Alive() || (Position().distance_to_sqr(memory().memory_position(enemy)) > _sqr(max_distance)))
+			continue;
+
+		// a man fires at him wherever he is
+		const CBaseMonster				*monster = smart_cast<const CBaseMonster*>(enemy);
+		result							= _max(result,monster ? monster->hit_height() : flt_max);
+	}
+	return								(result);
+}
+
+// He is alone or weak against the beasts : is there a steady thing near him that they can not climb, is he there before them. The answer holds till he looks round again
+bool CAI_Stalker::find_ledge				()
+{
+	static const float					search_interval = 500.f;	// of a man of the middle rank
+	static const float					min_danger = .7f;			// one is as strong as he is
+	static const float					max_distance = 7.f, near_distance = 1.5f;
+	static const u32					direction_count = 16;
+	static const float					speed = 4.5f, monster_speed = 7.f;
+	static const float					climb_time = .8f;			// they do not reach him any more
+
+	if (Device.dwTimeGlobal < m_next_ledge_time)
+		return							(m_ledge_found);
+
+	bool const							found = m_ledge_found;
+	m_next_ledge_time					= Device.dwTimeGlobal + iFloor(rank_delay()*search_interval);
+	m_ledge_found						= false;
+
+	// the fearless fight as they are
+	const CEntityAlive					*enemy = memory().enemy().selected();
+	if (!enemy || enemy->human_being() || fis_zero(rank_panic()) || limps() || smart_cover_action())
+		return							(false);
+
+	float const							height = safe_height();
+	smart_cover::hurdle					ledge;
+	if (found && smart_cover::find_ledge(m_ledge.m_start,get_flat_direction(m_ledge.m_start,m_ledge.m_finish),near_distance,height,this,ledge)) {
+		m_ledge							= ledge;
+		m_ledge_found					= true;
+		return							(true);
+	}
+
+	if ((enemy_danger() < min_danger) || (!thinks_of_covers() && !afraid_of_monster()))
+		return							(false);
+
+	CLevelGraph const					&graph = ai().level_graph();
+	float								best_way = max_distance;
+	for (u32 i = 0; i < direction_count; ++i) {
+		Fvector							direction;
+		direction.setHP					(PI_MUL_2*float(i)/float(direction_count),0.f);
+		if (!smart_cover::find_ledge(Position(),direction,max_distance,height,this,ledge))
+			continue;
+
+		float const						way = Position().distance_to_xz(ledge.m_start);
+		if (way >= best_way)
+			continue;
+
+		u32 const						vertex_id = graph.check_position_in_direction(ai_location().level_vertex_id(),Position(),ledge.m_start);
+		if (!graph.valid_vertex_id(vertex_id) || !movement().restrictions().accessible(vertex_id))
+			continue;
+
+		bool const						late = (way > near_distance) && std::any_of(memory().enemy().objects().begin(),memory().enemy().objects().end(),[&](const CEntityAlive *monster) {
+			return						(memory().memory_position(monster).distance_to(ledge.m_start)/monster_speed < way/speed + climb_time);
+		});
+		if (late)
+			continue;
+
+		best_way						= way;
+		m_ledge							= ledge;
+		m_ledge_found					= true;
+	}
+	if (m_ledge_found)
+		Msg								("PROBE_THING %d rank %d goes to climb %.2f m high at %.1f %.1f %.1f, %.1f m from him, %s %.1f m, danger %.2f, safe height %.2f",ID(),Rank(),m_ledge.m_lift,VPUSH(m_ledge.m_finish),best_way,*enemy->cNameSect(),enemy->Position().distance_to(Position()),enemy_danger(),height); // PROBE
+	return								(m_ledge_found);
+}
+
+void CAI_Stalker::on_climb_completed		()
+{
+	static const u32					interval = 6000;
+
+	m_ledge_found						= false;
+	m_next_ledge_time					= Device.dwTimeGlobal + interval;
 }

@@ -775,6 +775,18 @@ static const float	s_min_roll_length	= 2.4f, s_max_roll_length = 3.9f;	// he sli
 static const float	s_roll_finish_time	= .967f;	// he is in the pose of the one who crouches
 static const float	s_min_roll_speed	= 1.1f, s_max_roll_speed = 1.5f;	// of the motion
 
+// the climb as it is in the motions, probe/anims/climb.js makes them
+static const float	s_climb_heights[]	= { 1.1f, 1.4f, 1.7f };	// of the things, there is a motion for each
+static const float	s_climb_run_up		= .55f;		// from him to the thing
+static const float	s_climb_length		= 1.1f;		// from there to his place on the top
+static const float	s_climb_way_start	= .2f, s_climb_way_finish = 1.f;
+static const float	s_climb_rise_start	= .3f, s_climb_rise_finish = .85f;
+static const float	s_climb_finish_time	= 1.45f;	// he stands, a moment before the end of the motion
+
+// the jump down is the second half of the jump over a wall
+static const float	s_jump_down_start_time	= .85f;	// his legs are up
+static const float	s_jump_down_lift	= .12f;
+
 static carried_way	s_roll_way;
 
 // probe/anims/leaps.js makes both motions, a library that has not got them has no such jumps
@@ -797,12 +809,33 @@ static MotionID run_up_motion(IKinematicsAnimated& animated)
 	return				animated.ID_Cycle_Safe("norm_jump_over_0");
 }
 
+static MotionID climb_motion(IKinematicsAnimated& animated, float height)
+{
+	u32					nearest		= 0;
+	for (u32 i = 1; i < std::size(s_climb_heights); ++i)
+		if (_abs(s_climb_heights[i] - height) < _abs(s_climb_heights[nearest] - height))
+			nearest		= i;
+
+	string32			name;
+	sprintf_s			(name, "norm_climb_%d", nearest);
+	return				animated.ID_Cycle_Safe(name);
+}
+
 MotionID hurdle::motion(IKinematicsAnimated& animated) const
 {
 	if (m_motion == eMotionRoll)
 		return			roll_motion(animated);
+	if (m_motion == eMotionClimb)
+		return			climb_motion(animated, m_lift);
 
 	return				m_description ? m_description->motion(animated, "jump") : run_up_motion(animated);
+}
+
+// slow at both ends
+static float smooth_part(float time, float start, float finish)
+{
+	float const			part		= clampr((time - start)/(finish - start), 0.f, 1.f);
+	return				part*part*(3.f - 2.f*part);
 }
 
 Fvector hurdle::position(IKinematicsAnimated& animated, float time) const
@@ -810,6 +843,22 @@ Fvector hurdle::position(IKinematicsAnimated& animated, float time) const
 	Fvector				result;
 	if (m_motion == eMotionRoll)
 		return			result.lerp(m_start, m_finish, key_part(s_roll_way, time/SAMPLE_SPF));
+
+	if (m_motion == eMotionClimb) {
+		result.lerp		(m_start, m_finish, smooth_part(time, s_climb_way_start, s_climb_way_finish));
+		result.y		= m_start.y + (m_finish.y - m_start.y)*smooth_part(time, s_climb_rise_start, s_climb_rise_finish);
+		return			result;
+	}
+
+	if (m_motion == eMotionJumpDown) {
+		if (time >= s_landing_time)
+			return		result.lerp(m_landing, m_finish, _min((time - s_landing_time)/(s_finish_time - s_landing_time), 1.f));
+
+		float const		flight		= _max((time - s_jump_down_start_time)/(s_landing_time - s_jump_down_start_time), 0.f);
+		result.lerp		(m_start, m_landing, flight);
+		result.y		= m_landing.y + (m_start.y - m_landing.y)*(1.f - _sqr(flight)) + s_jump_down_lift*_sin(PI*flight);
+		return			result;
+	}
 
 	float const			length		= m_start.distance_to_xz(m_finish);
 	float const			landing_part	= m_start.distance_to_xz(m_landing)/length;
@@ -834,11 +883,10 @@ Fvector hurdle::position(IKinematicsAnimated& animated, float time) const
 }
 
 // of the floor or of the thing that stands there, over the position
-static float surface_height(solid_picker& picker, Fvector const& position, Fvector const& direction, float way, float offset)
+static float surface_height(solid_picker& picker, Fvector const& position, Fvector const& direction, float way, float offset, float look_height = 1.75f)
 {
-	static const float	s_look_height = 1.75f;
-	Fvector const		eyes		= Fvector().mad(above(position, s_look_height), direction, way).mad(right_of(direction), offset);
-	return				s_look_height - picker.pick(eyes, s_down, s_look_height + 1.f);
+	Fvector const		eyes		= Fvector().mad(above(position, look_height), direction, way).mad(right_of(direction), offset);
+	return				look_height - picker.pick(eyes, s_down, look_height + 1.f);
 }
 
 // there is a floor where he lands, not the edge of a roof
@@ -1066,11 +1114,35 @@ bool smart_cover::find_cover_hurdle(loophole const& place, CObject* object, hurd
 	return				valid_finish(result.m_finish) && !occupied(position, direction, length, object);
 }
 
+// straight across the thing if its side is flat, otherwise along the ray
+static Fvector across_side(solid_picker& picker, Fvector const& eyes, Fvector const& ray, float near_side)
+{
+	static const float	s_min_side_cos = .65f;		// how askew it may stand
+
+	Fvector const		side		= right_of(ray).mul(s_half_width);
+	float const			side_range	= near_side + 2.f*s_half_width;
+	float const			left_side	= picker.pick(Fvector().sub(eyes, side), ray, side_range);
+	float const			right_side	= picker.pick(Fvector().add(eyes, side), ray, side_range);
+	if (_max(left_side, right_side) >= side_range)
+		return			ray;
+
+	Fvector const		across		= right_of(Fvector(side).mul(2.f).mad(ray, right_side - left_side)).normalize().invert();
+	return				across.dotproduct(ray) > s_min_side_cos ? across : ray;
+}
+
+// the place that he begins from, its height is that of the floor there
+static bool find_floor(solid_picker& picker, Fvector& position)
+{
+	static const float	s_look_height = .7f;
+	float const			floor		= s_look_height - picker.pick(above(position, s_look_height), s_down, 2.f*s_look_height);
+	position.y			+= floor;
+	return				_abs(floor) <= s_floor_difference;
+}
+
 bool smart_cover::find_hurdle(Fvector const& position, Fvector const& target, float speed, CObject* object, hurdle& result)
 {
 	static const float	s_look_distance = 6.f;
 	static const float	s_tall_height = 1.5f;		// nobody jumps over such a thing
-	static const float	s_min_side_cos = .65f;		// how askew it may stand
 
 	Fvector				ray			= Fvector().sub(target, position);
 	ray.y				= 0.f;
@@ -1089,27 +1161,107 @@ bool smart_cover::find_hurdle(Fvector const& position, Fvector const& target, fl
 	if (picker.pick(above(position, s_tall_height), ray, near_side + s_body_radius) < near_side + s_body_radius)
 		return			false;
 
-	// he jumps straight across it if its side is flat
-	Fvector				direction	= ray;
-	Fvector const		side		= right_of(ray).mul(s_half_width);
-	float const			side_range	= near_side + 2.f*s_half_width;
-	float const			left_side	= picker.pick(Fvector().sub(knee, side), ray, side_range);
-	float const			right_side	= picker.pick(Fvector().add(knee, side), ray, side_range);
-	if (_max(left_side, right_side) < side_range) {
-		Fvector			across		= right_of(Fvector(side).mul(2.f).mad(ray, right_side - left_side)).normalize().invert();
-		if (across.dotproduct(ray) > s_min_side_cos)
-			direction	= across;
-	}
-
 	// he jumps from where he is if he can, otherwise he has to run up
+	Fvector const		direction	= across_side(picker, knee, ray, near_side);
 	if (find_near_hurdle(position, direction, speed, object, result))
 		return			true;
 
 	Fvector				start		= Fvector().mad(position, ray, near_side).mad(direction, -s_run_up);
-	float const			floor		= .7f - picker.pick(above(start, .7f), s_down, 1.4f);
-	if (_abs(floor) > s_floor_difference)
+	return				find_floor(picker, start) && find_near_hurdle(start, direction, speed, object, result);
+}
+
+// it does not move under the one who stands on it
+static bool is_steady(CObject* thing)
+{
+	static const float	s_min_mass = 150.f, s_min_radius = 1.2f;	// a container weighs little, but it is broad
+	CPhysicsShellHolder*	holder	= smart_cast<CPhysicsShellHolder*>(thing);
+	return				!thing || (holder && holder->PPhysicsShell() && ((holder->PPhysicsShell()->getMass() >= s_min_mass) || (holder->Radius() >= s_min_radius)));
+}
+
+bool smart_cover::find_ledge(Fvector const& position, Fvector const& direction, float range, float min_height, CObject* object, hurdle& result)
+{
+	static const float	s_look_height = .8f;		// everything that is high enough is higher than that
+	static const float	s_max_height = 1.8f;
+	static const float	s_eyes_height = 2.2f;
+	static const float	s_top_start = .1f, s_top_finish = .9f, s_top_step = .2f;	// from its near side, he stands in the middle of it
+	static const float	s_top_half_width = .3f;
+	static const float	s_max_top_difference = .12f;
+	static const float	s_body_heights[] = { .5f, 1.2f, 1.9f };		// over the top, nothing is in his way there
+
+	IKinematicsAnimated*	animated	= smart_cast<IKinematicsAnimated*>(object->Visual());
+	if (!animated || !climb_motion(*animated, min_height) || !run_up_motion(*animated))
 		return			false;
 
-	start.y				+= floor;
-	return				find_near_hurdle(start, direction, speed, object, result);
+	solid_picker		picker(object);
+	Fvector const		eyes		= above(position, s_look_height);
+	float const			near_side	= picker.pick(eyes, direction, range);
+	if (near_side >= range)
+		return			false;
+
+	Fvector const		across		= across_side(picker, eyes, direction, near_side);
+	result.m_start.mad	(position, direction, near_side).mad(across, -s_climb_run_up);
+	if (!find_floor(picker, result.m_start) || !valid_finish(result.m_start))
+		return			false;
+
+	auto				height		= [&](float way, float offset) { return surface_height(picker, result.m_start, across, s_climb_run_up + way, offset, s_eyes_height); };
+	float const			top			= height(s_climb_length - s_climb_run_up, 0.f);
+	if ((top < min_height) || (top > s_max_height))
+		return			false;
+	for (float way = s_top_start; way < s_top_finish + EPS_L; way += s_top_step)
+		for (float offset : { 0.f, s_top_half_width, -s_top_half_width })
+			if ((_abs(height(way, offset) - top) > s_max_top_difference) || !is_steady(picker.object()))
+				return	false;
+
+	// on the way up and there
+	float const			length		= s_climb_run_up + s_top_finish;
+	if (!picker.free(above(result.m_start, s_look_height), above(result.m_start, top + s_body_heights[2])))
+		return			false;
+	for (float body_height : s_body_heights)
+		for (float offset : { s_top_half_width, -s_top_half_width })
+			if (picker.pick(Fvector().mad(above(result.m_start, top + body_height), right_of(across), offset), across, length) < length)
+				return	false;
+
+	result.m_motion		= hurdle::eMotionClimb;
+	result.m_description	= 0;
+	result.m_finish.mad	(above(result.m_start, top), across, s_climb_length);
+	result.m_landing	= result.m_finish;
+	result.m_start_time	= 0.f;
+	result.m_finish_time	= s_climb_finish_time;
+	result.m_run_up		= 0.f;
+	result.m_speed		= 0.f;
+	result.m_animation_speed	= 1.f;
+	result.m_lift		= top;
+	result.m_movable	= false;
+	return				!occupied(result.m_start, across, s_climb_length, object);
+}
+
+bool smart_cover::find_jump_down(Fvector const& position, Fvector const& landing, CObject* object, hurdle& result)
+{
+	static const float	s_step = .35f;				// after it, if there is room
+
+	Fvector const		way			= Fvector().set(landing.x - position.x, 0.f, landing.z - position.z);
+	float const			length		= way.magnitude();
+	if (length < EPS_L)
+		return			false;
+
+	solid_picker		picker(object);
+	Fvector const		direction	= Fvector(way).div(length);
+	float				floor;
+	result.m_motion		= hurdle::eMotionJumpDown;
+	result.m_description	= 0;
+	result.m_start		= position;
+	result.m_landing	= landing;
+	result.m_finish		= landing;
+	if (can_land(picker, landing, direction, s_step, floor))
+		result.m_finish.mad	(above(landing, floor), direction, s_step);
+	if (!valid_finish(result.m_finish))
+		result.m_finish	= landing;
+	result.m_start_time	= s_jump_down_start_time;
+	result.m_finish_time	= s_finish_time;
+	result.m_run_up		= 0.f;
+	result.m_speed		= 0.f;
+	result.m_animation_speed	= 1.f;
+	result.m_lift		= 0.f;
+	result.m_movable	= false;
+	return				!occupied(position, direction, length, object);
 }

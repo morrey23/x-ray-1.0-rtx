@@ -232,6 +232,10 @@ private:
 	CKick							m_kick;
 	u32								m_next_kick_time;			// when he looks for a thing to kick again
 
+	smart_cover::hurdle				m_ledge;					// beasts do not reach him there
+	bool							m_ledge_found;
+	u32								m_next_ledge_time;			// when he looks for one again
+
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
 
@@ -507,6 +511,11 @@ public:
 	CPhysicsShellHolder			*thing_to_kick() const;
 	MotionID					kick_animation(u32 slot) const;
 	void						on_kick_completed(bool kicked);
+
+	float						safe_height() const;	// over the floor, no beast of those whom he fights bites him there
+	bool						find_ledge();
+	IC		const smart_cover::hurdle	&ledge() const;
+	void						on_climb_completed();
 
 	bool						attacks_close() const;
 	u32							max_close_shot_count() const;	// from one place, then he disappears

@@ -116,6 +116,8 @@ struct hurdle {
 	enum EMotion {
 		eMotionJump,
 		eMotionRoll,
+		eMotionClimb,		// he stays on the top of it
+		eMotionJumpDown,	// from there
 	};
 
 	EMotion				m_motion;
@@ -142,6 +144,11 @@ bool					find_hurdle		(Fvector const& position, Fvector const& target, float spe
 bool					find_near_hurdle	(Fvector const& position, Fvector const& direction, float speed, CObject* object, hurdle& result);
 // is there room for a roll from the start to the finish
 bool					find_roll		(Fvector const& start, Fvector const& finish, float speed, CObject* object, hurdle& result);
+
+// is there on the straight way, so far at most, a steady thing with a flat top that he can climb and that is higher than so much
+bool					find_ledge		(Fvector const& position, Fvector const& direction, float range, float min_height, CObject* object, hurdle& result);
+// from the top to a place on the floor
+bool					find_jump_down	(Fvector const& position, Fvector const& landing, CObject* object, hurdle& result);
 
 // is there room before him for the one who falls on his face
 bool					can_fall		(Fvector const& position, Fvector const& direction, CObject* object);

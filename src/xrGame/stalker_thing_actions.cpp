@@ -14,6 +14,9 @@
 #include "sight_manager.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
+#include "visual_memory_manager.h"
+#include "PHMovementControl.h"
+#include "CharacterPhysicsSupport.h"
 #include "PhysicsShell.h"
 #include "PHWorld.h"
 #include "level.h"
@@ -237,8 +240,227 @@ void CStalkerCombatActionKickThing::complete			()
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionClimb
+//////////////////////////////////////////////////////////////////////////
+
+static const float	s_min_climb_speed			= 1.f;		// of the motions, for a novice
+static const float	s_max_climb_speed			= 1.4f;		// for the most experienced
+static const float	s_climb_max_offset			= .2f;		// from the place that he climbs from, he has come to it then
+static const float	s_climb_max_turn			= PI_DIV_8;
+static const float	s_ledge_distance			= 1.f;		// he looks for the thing right before him
+static const u32	s_max_climb_time			= 3000;		// longer than each of the motions, if the end has been lost he does not hang there for ever
+static const float	s_gone_distance				= 30.f;		// so far the beasts have gone
+static const u32	s_gone_time					= 7000;		// nor has he seen them for so long
+
+CStalkerCombatActionClimb::CStalkerCombatActionClimb	(CAI_Stalker *object, LPCSTR action_name) :
+	inherited							(object,action_name),
+	m_state								(eStateRunUp),
+	m_motion_start_time					(0)
+{
+}
+
+void CStalkerCombatActionClimb::initialize		()
+{
+	CStalkerCombatActionGlobalAnimation::initialize	();
+
+	m_state								= eStateRunUp;
+	stop_fighting						();
+}
+
+void CStalkerCombatActionClimb::finalize		()
+{
+	CStalkerCombatActionGlobalAnimation::finalize	();
+
+	bool const							was_up = up();
+	m_storage->set_property				(eWorldPropertyStartedToClimb,false);
+	if (!was_up || !object().g_Alive()) {
+		unbind_global_selector			();
+		return;
+	}
+
+	// Something has stopped him half way. From the top he goes down himself, his path begins on the floor
+	Fvector const						position = object().Position();
+	bool const							moves = (m_state == eStateClimb) || (m_state == eStateJumpDown);
+	stop_motion							(!moves ? position : position.distance_to_sqr(m_hurdle.m_finish) < position.distance_to_sqr(m_hurdle.m_start) ? m_hurdle.m_finish : m_hurdle.m_start);
+	set_destination						(object().ledge().m_start);
+	object().on_climb_completed			();
+}
+
+// he is not on the floor now
+bool CStalkerCombatActionClimb::up				() const
+{
+	return								((m_state == eStateClimb) || (m_state == eStateStay) || (m_state == eStateJumpDown));
+}
+
+void CStalkerCombatActionClimb::execute			()
+{
+	CStalkerCombatActionGlobalAnimation::execute	();
+	object().sight().turning_in_place	(true);
+
+	if ((m_state == eStateClimb) || (m_state == eStateJumpDown)) {
+		if (Device.dwTimeGlobal <= m_motion_start_time + s_max_climb_time)
+			return;
+
+		complete						();
+	}
+
+	if (!!object().animation().global_selector()) {
+		stop_motion						(m_hurdle.m_finish);
+		if (m_state == eStateDown) {
+			m_storage->set_property		(eWorldPropertyStartedToClimb,false);
+			set_destination				(m_hurdle.m_finish);
+			object().on_climb_completed	();
+			return;
+		}
+	}
+
+	if (m_state == eStateStay)
+		stay							();
+	else if (m_state == eStateRunUp)
+		run_up							();
+}
+
+void CStalkerCombatActionClimb::run_up			()
+{
+	const smart_cover::hurdle			&ledge = object().ledge();
+	Fvector								direction = Fvector().sub(ledge.m_finish,ledge.m_start);
+	direction.y							= 0.f;
+	direction.normalize_safe			();
+
+	set_destination						(ledge.m_start);
+	object().movement().set_body_state	(eBodyStateStand);
+	if (object().best_weapon())
+		aim_ready						();
+
+	bool const							arrived = object().Position().distance_to_xz(ledge.m_start) <= s_climb_max_offset;
+	object().movement().set_movement_type	(arrived ? eMovementTypeStand : eMovementTypeRun);
+	if (!arrived) {
+		object().sight().setup			(CSightAction(SightManager::eSightTypePathDirection,true,true));
+		return;
+	}
+
+	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,direction,true));
+	if (!turned(direction))
+		return;
+
+	// somebody may be there already
+	if (!smart_cover::find_ledge(ledge.m_start,direction,s_ledge_distance,object().safe_height(),&object(),m_hurdle)) {
+		object().on_climb_completed		();
+		return;
+	}
+
+	m_hurdle.m_start					= object().Position();
+	start_motion						(eStateClimb);
+}
+
+// they run round him, he fires at them
+void CStalkerCombatActionClimb::stay			()
+{
+	object().movement().set_movement_type	(eMovementTypeStand);
+	object().movement().set_body_state		(eBodyStateStand);
+
+	// not on the back of a beast
+	if (should_come_down() && smart_cover::find_jump_down(object().Position(),object().ledge().m_start,&object(),m_hurdle)) {
+		object().sight().setup			(CSightAction(SightManager::eSightTypeDirection,direction(),true));
+		if (object().best_weapon())
+			aim_ready					();
+		if (turned(direction()))
+			start_motion				(eStateJumpDown);
+		return;
+	}
+
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	if (!enemy)
+		return;
+
+	if (object().memory().visual().visible_now(enemy))
+		object().sight().setup			(CSightAction(enemy,true,true));
+	else
+		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,object().memory().memory_position(enemy),true));
+
+	if (!object().best_weapon())
+		return;
+
+	if (object().good_shot(start_level_time()))
+		fire							();
+	else
+		aim_ready						();
+}
+
+bool CStalkerCombatActionClimb::should_come_down	() const
+{
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	if (!enemy || !enemy->g_Alive() || object().grenade())
+		return							(true);
+
+	// a man fires at him, or a beast has come that jumps
+	if (object().safe_height() > object().ledge().m_lift)
+		return							(true);
+
+	return								(
+		!object().memory().visual().visible_now(enemy) &&
+		(
+			(object().Position().distance_to_sqr(object().memory().memory_position(enemy)) > _sqr(s_gone_distance)) ||
+			(Device.dwTimeGlobal > object().memory().visual().visible_object_time_last_seen(enemy) + s_gone_time)
+		)
+	);
+}
+
+bool CStalkerCombatActionClimb::turned			(const Fvector &direction) const
+{
+	float								yaw, pitch;
+	direction.getHP						(yaw,pitch);
+	return								(angle_difference(object().movement().body_orientation().current.yaw,-yaw) <= s_climb_max_turn);
+}
+
+void CStalkerCombatActionClimb::start_motion	(EState state)
+{
+	m_state								= state;
+	m_motion_start_time					= Device.dwTimeGlobal;
+	m_hurdle.m_animation_speed			= clampr(1.f/object().rank_delay(),s_min_climb_speed,s_max_climb_speed);
+	m_storage->set_property				(eWorldPropertyStartedToClimb,true);
+	jump								();
+	Msg									("PROBE_THING %d %s, %.2f m",object().ID(),state == eStateClimb ? "climbs" : "jumps down",_abs(m_hurdle.m_finish.y - m_hurdle.m_start.y)); // PROBE
+}
+
+// he stands on his own feet again
+void CStalkerCombatActionClimb::stop_motion		(const Fvector &position)
+{
+	unbind_global_selector				();
+	object().Position()					= position;
+	if (!object().wounded())
+		object().character_physics_support()->CreateCharacterSafe	();
+}
+
+// the motion is over, he is still in it
+void CStalkerCombatActionClimb::complete		()
+{
+	if (m_state == eStateClimb)
+		m_state							= eStateStay;
+	else if (m_state == eStateJumpDown)
+		m_state							= eStateDown;
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorShouldKickThing
 //////////////////////////////////////////////////////////////////////////
+
+// every motion of the whole body is ended first
+static bool is_busy						(CAI_Stalker &object, const CPropertyStorage &storage)
+{
+	return								(
+		object.critically_wounded() ||
+		!!object.animation().global_selector() ||
+		storage.property(eWorldPropertyStartedToThrowGrenade) ||
+		storage.property(eWorldPropertyStartedToLaunchGrenade) ||
+		storage.property(eWorldPropertyStartedToJumpOver) ||
+		storage.property(eWorldPropertyStartedToAttackMelee) ||
+		storage.property(eWorldPropertyStartedToKneel) ||
+		storage.property(eWorldPropertyStartedToCower) ||
+		storage.property(eWorldPropertyStartedToHeal) ||
+		storage.property(eWorldPropertyStartedToLieDown)
+	);
+}
 
 CStalkerPropertyEvaluatorShouldKickThing::CStalkerPropertyEvaluatorShouldKickThing	(CAI_Stalker *object, LPCSTR evaluator_name) :
 	inherited							(object ? object->lua_game_object() : 0,evaluator_name)
@@ -253,19 +475,19 @@ _value_type CStalkerPropertyEvaluatorShouldKickThing::evaluate	()
 	if (m_storage->property(eWorldPropertyStartedToKickThing))
 		return							(true);
 
-	// every motion of the whole body is ended first
-	if (
-		!!object().animation().global_selector() ||
-		m_storage->property(eWorldPropertyStartedToThrowGrenade) ||
-		m_storage->property(eWorldPropertyStartedToLaunchGrenade) ||
-		m_storage->property(eWorldPropertyStartedToJumpOver) ||
-		m_storage->property(eWorldPropertyStartedToAttackMelee) ||
-		m_storage->property(eWorldPropertyStartedToKneel) ||
-		m_storage->property(eWorldPropertyStartedToCower) ||
-		m_storage->property(eWorldPropertyStartedToHeal) ||
-		m_storage->property(eWorldPropertyStartedToLieDown)
-	)
-		return							(false);
+	return								(!is_busy(object(),*m_storage) && object().should_kick_thing());
+}
 
-	return								(object().should_kick_thing());
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldClimb
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldClimb::CStalkerPropertyEvaluatorShouldClimb	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited							(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldClimb::evaluate	()
+{
+	return								(!is_busy(object(),*m_storage) && object().find_ledge());
 }

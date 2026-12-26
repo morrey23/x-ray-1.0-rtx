@@ -138,6 +138,7 @@ public:
 
 	virtual void			HitEntity						(const CEntity *pEntity, float fDamage, float impulse, Fvector &dir);
 	virtual	void			HitEntityInJump					(const CEntity *pEntity) {}
+			float			hit_height						() const;	// over the floor that it stands on, higher than that it does not bite, flt_max if it jumps
 
 	virtual	void			on_before_sell					(CInventoryItem *item);
 			float			GetSatiety						()							{return 0.5f;}
@@ -413,6 +414,7 @@ protected:
 
 	float							m_fSkinArmor;
 	float							m_fHitFracMonster;
+	float							m_hit_height;
 	//////////////////////////////////////////////////////////////////////////
 	// Critical Wounded
 	//////////////////////////////////////////////////////////////////////////

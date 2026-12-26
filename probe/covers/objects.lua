@@ -2,6 +2,7 @@
 -- objects.item("explosive_barrel", x, z) : a thing that has a section of its own : explosive_barrel, explosive_barrel_low, explosive_fuelcan, explosive_mobiltank, explosive_tank
 -- objects.crate("box_wood_01", x, z) : a thing of the level by its model, objects.models tells the folders. fight.stop() takes all of them away
 -- objects.before(ids, { x, z }) : light things before these men
+-- objects.pack("dog_normal", 4, { x, z }), then objects.hunt(beast.ids) : a pack of beasts
 -- objects.barrels() : barrels beside the places of both teams, call it after arena.start
 objects = objects or {}
 objects.models = { box_wood_01 = "box", box_1a = "box", box_metall_01 = "box", konteyner_01 = "box", bochka_close_1 = "balon", bochka_close_3 = "balon", vedro_01 = "decor", stul_wood_01 = "stul" }
@@ -45,6 +46,28 @@ function objects.before(ids, from)
 			for k, far in ipairs({ 1.6, 4 }) do
 				if (i + k) % 3 == 0 then objects.item("explosive_barrel", p.x + d.x * far, p.z + d.z * far) else objects.crate(models[(i + k) % #models + 1], p.x + d.x * far, p.z + d.z * far) end
 			end
+		end
+	end
+end
+-- a pack : more beasts round the place { x, z }, after beast.start
+function objects.pack(section, count, at)
+	for i = 1, count do
+		local p, lv = arena.place(at[1] + 1.5 * (i % 3), at[2] + 1.5 * math.floor(i / 3))
+		if p then
+			local id = alife():create(section, p, lv, db.actor:game_vertex_id()).id
+			table.insert(fight.ids, id)
+			table.insert(objects.beasts, id)
+		end
+	end
+end
+objects.beasts = {}
+-- they know at once where the men are, and nobody comes out of the arena
+function objects.hunt(ids)
+	for k, id in ipairs(objects.beasts) do
+		local b, n = level.object_by_id(id), level.object_by_id(ids[(k - 1) % #ids + 1])
+		if b and b:alive() then
+			b:add_restrictions("bar_restrictor,bar_arena_restrictor", "")
+			if n then b:make_object_visible_somewhen(n) end
 		end
 	end
 end
