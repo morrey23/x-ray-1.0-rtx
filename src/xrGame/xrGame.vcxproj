@@ -1679,6 +1679,7 @@
     <ClInclude Include="stalker_base_action.h" />
     <ClInclude Include="smart_cover.h" />
     <ClInclude Include="motion_room.h" />
+    <ClInclude Include="weapon_room.h" />
     <ClInclude Include="stalker_combat_actions.h" />
     <ClInclude Include="stalker_thing_actions.h" />
     <ClInclude Include="stalker_combat_actions_inline.h" />
@@ -5470,6 +5471,7 @@
     <ClCompile Include="stalker_alife_planner.cpp" />
     <ClCompile Include="stalker_alife_task_actions.cpp" />
     <ClCompile Include="stalker_animation_arms.cpp" />
+    <ClCompile Include="stalker_animation_weapon.cpp" />
     <ClCompile Include="stalker_animation_callbacks.cpp" />
     <ClCompile Include="stalker_animation_data.cpp" />
     <ClCompile Include="stalker_animation_data_storage.cpp" />
@@ -5528,6 +5530,7 @@
     <ClCompile Include="stalker_base_action.cpp" />
     <ClCompile Include="smart_cover.cpp" />
     <ClCompile Include="motion_room.cpp" />
+    <ClCompile Include="weapon_room.cpp" />
     <ClCompile Include="stalker_combat_actions.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>

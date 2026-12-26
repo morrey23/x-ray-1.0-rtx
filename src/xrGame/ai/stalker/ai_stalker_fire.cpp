@@ -124,6 +124,11 @@ float CAI_Stalker::weapon_delay(const CWeapon &weapon) const
 	return					(_sqrt(rank_delay()*clumsiness(weapon)));
 }
 
+Fvector CAI_Stalker::weapon_shift(const CWeapon &weapon) const
+{
+	return					(animation().weapon_shift());
+}
+
 float CAI_Stalker::recoil() const
 {
 	static float const		fall_speed = 2.f;			// rounds in a second

@@ -125,6 +125,7 @@ public:
 
 
 	virtual	void				UpdateXForm			()						= 0;
+			void				ForceUpdateXForm	()						{ dwXF_Frame = u32(-1); UpdateXForm(); }	// its owner has laid out his bones anew
 
 	u32							PlayHUDMotion		(const shared_str& M, BOOL bMixIn, CHudItem*  W, u32 state);
 	u32							PlayHUDMotion_noCB	(const shared_str& M, BOOL bMixIn);
