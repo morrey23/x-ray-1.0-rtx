@@ -18,7 +18,7 @@ function beast.start(rank, section, count, gun)
 	for i = 1, math.min(count or 3, #beast.men) do
 		local p, lv = put(beast.men[i])
 		if p and beast.boxes then
-			local box = objects.crate("konteyner_01", p.x, p.z, true, 500)
+			local box = objects.crate("konteyner_01", p.x, p.z)
 			for k = 1, 100 do if box and level.object_by_id(box) then break end wait(50) end
 			wait(500)
 			p.y = p.y + 1.2
