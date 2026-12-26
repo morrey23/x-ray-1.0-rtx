@@ -1181,6 +1181,7 @@ CStalkerActionHideFromGrenade::CStalkerActionHideFromGrenade	(CAI_Stalker *objec
 	inherited				(object, action_name),
 	m_state					(eStateRun),
 	m_confusion_end_time	(0),
+	m_start_vertex_id		(u32(-1)),
 	m_lie_end_time			(0)
 {
 }
@@ -1203,9 +1204,13 @@ void CStalkerActionHideFromGrenade::initialize				()
 	m_state										= eStateRun;
 
 	if (Device.dwTimeGlobal > m_confusion_end_time + confusion_interval) {
-		// the one who cowers has had his fright then
-		bool const						frightened = object().frighten(eFrightGrenade);
-		m_confusion_end_time			= Device.dwTimeGlobal + (frightened ? 0 : iFloor(1000.f*object().rank_confusion()));
+		// the one who cowers has had his fright then, the one who freezes stands so till it goes off
+		bool const						freezes = object().grenade_mistake(object().grenade()) == eGrenadeMistakeFreeze;
+		bool const						frightened = !freezes && object().frighten(eFrightGrenade);
+		float const						confusion = freezes ? _max(object().grenade_time(),0.f) : object().rank_confusion();
+		m_confusion_end_time			= Device.dwTimeGlobal + (frightened ? 0 : iFloor(1000.f*confusion));
+		m_start_position				= object().Position();
+		m_start_vertex_id				= object().ai_location().level_vertex_id();
 		// those who are lost come to themselves when they hear it
 		if (!frightened && object().agent_manager().member().group_behaviour() && !object().hears_grenade_alarm() && !object().sound().active_sound_type(u32(eStalkerSoundMaskGrenadeAlarm)) && (::Random.randF() < object().rank_grenade()))
 			object().sound().play		(eStalkerSoundGrenadeAlarm);
@@ -1223,6 +1228,7 @@ void CStalkerActionHideFromGrenade::execute					()
 	static const float					same_distance = 1.5f;	// it has rolled a little
 	static const float					near_distance = .3f;
 	static const float					fall_time = .7f;
+	static const u32					return_time = 1500;		// he has run
 
 	inherited::execute		();
 
@@ -1236,6 +1242,11 @@ void CStalkerActionHideFromGrenade::execute					()
 
 	if (!object().believes_in_grenade()) {
 		forget_grenade					();
+		return;
+	}
+
+	if (m_state == eStateReturn) {
+		come_back						();
 		return;
 	}
 
@@ -1263,6 +1274,11 @@ void CStalkerActionHideFromGrenade::execute					()
 
 	// a roll ends a little beside it
 	bool const							arrived = object().movement().path_completed() || (cover && (cover->position().distance_to(object().Position()) < near_distance));
+
+	if ((object().grenade_mistake(object().grenade()) == eGrenadeMistakeReturn) && ((arrived && !moved) || (Device.dwTimeGlobal > m_confusion_end_time + return_time))) {
+		m_state							= eStateReturn;
+		return;
+	}
 
 	// nothing hides him, but it does not reach him here
 	bool const							far_enough = !cover && (object().Position().distance_to(position) > object().grenade_radius());
@@ -1335,6 +1351,20 @@ void CStalkerActionHideFromGrenade::hide					()
 	object().sight().setup						(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,-head_angle),true));
 	object().sight().turning_in_place			(true);
 	object().CObjectHandler::set_goal			(eObjectActionIdle,object().best_weapon());
+}
+
+// he goes to where he was as if it had gone off already
+void CStalkerActionHideFromGrenade::come_back				()
+{
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().movement().set_body_state			(eBodyStateStand);
+	object().movement().set_movement_type		(eMovementTypeRun);
+	object().movement().set_nearest_accessible_position	(m_start_position,m_start_vertex_id);
+	object().sight().setup						(CSightAction(SightManager::eSightTypePathDirection,true,true));
+	object().CObjectHandler::set_goal			(eObjectActionIdle,object().best_weapon());
+
+	if (object().Position().distance_to(m_start_position) < 1.f)
+		forget_grenade					();
 }
 
 // The end of the motion of the one who is hit in the belly : he bends and falls on his face, there is no other fall on the face that is so fast
