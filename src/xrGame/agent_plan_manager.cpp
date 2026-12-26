@@ -72,7 +72,7 @@ static const float	s_held_down_factor		= .5f;			// of the time before they do so
 static const float	s_near_distance			= 20.f;			// it is time to give ground
 static const float	s_far_distance			= 35.f;			// far enough
 
-static const float	s_help_time				= 20000.f;		// between two tries to get a wounded comrade up
+static const float	s_help_time				= 10000.f;		// between two tries to get a wounded comrade up
 static const u32	s_max_help_time			= 25000;		// the way and the work, something has stopped him
 static const u32	s_max_drag_time			= 45000;		// the same with the way to a safe place
 static const float	s_max_help_distance		= 25.f;
@@ -1098,8 +1098,8 @@ void CAgentPlanManager::choose_withdrawal	(const MEMBER_STORAGE &fighters)
 // The experienced wait until the way is hidden, or until the others can cover it and nobody looks there. Novices think long and go without a look
 void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 {
-	// they storm, come near unseen or leave
-	bool const							busy = (m_plan != ePlanNone) && (m_plan != ePlanPress) && (m_plan != ePlanPincer) && (m_plan != ePlanSearch);
+	// they come near unseen or are far away already. Those who give ground take him with them
+	bool const							busy = (m_plan == ePlanRaid) || (m_plan == ePlanRest);
 	if (busy || (float(Device.dwTimeGlobal - m_help_time) < delay(s_help_time)))
 		return;
 
