@@ -57,6 +57,7 @@ static const float	s_max_lean_speed	= 1.2f;
 static const float	s_rise_speed		= .15f;		// he stands up again as far as his hands let him
 static const float	s_pistol_rank		= .5f;		// of those who fire on the way
 static const float	s_pistol_time		= .35f;		// he raises it and lowers it
+static const float	s_pistol_speed		= 8.f;		// so quickly it comes to another enemy, the part of the way in a second
 static const float	s_max_pistol_yaw	= PI_DIV_4;
 static const float	s_max_pistol_pitch	= PI_DIV_6;
 
@@ -86,8 +87,8 @@ void CStalkerCombatActionDragWounded::initialize		()
 	m_hold								= choose_hold();
 	m_speed								= 0.f;
 	m_lean								= 0.f;
-	m_grip								= 0.f;
-	m_aim								= 0.f;
+	m_grip_weight						= 0.f;
+	m_aim_weight						= 0.f;
 	select_state						(eStateApproach);
 }
 
@@ -332,15 +333,15 @@ void CStalkerCombatActionDragWounded::update_animation	(CBlend *blend)
 		tune_blends						(*blend,0.f,flt_max,blend->blendAccrue,m_speed/_max(motion_room::get_step(object(),blend->motionID).magnitude(),EPS_L));
 	}
 
-	m_grip								= clampr(m_grip + (leads ? time_delta : -time_delta)/s_grip_time,0.f,1.f);
-	float const							missing = body && !fis_zero(m_grip) ? reach(*body) : 0.f;
+	m_grip_weight						= clampr(m_grip_weight + (leads ? time_delta : -time_delta)/s_grip_time,0.f,1.f);
+	float const							missing = body && !fis_zero(m_grip_weight) ? reach(*body) : 0.f;
 	float const							lean = leads && (missing > EPS_L) ? _min(missing*s_lean_factor,s_max_lean_speed) : -s_rise_speed;
 	m_lean								= clampr(m_lean + lean*time_delta,0.f,s_max_lean);
 	if (m_hold == eHoldPistol)
 		update_pistol					(*blend,time_delta);
 
 	static xr_map<u16,u32> PROBE_times; u32 &PROBE_time = PROBE_times[object().ID()]; if (leads && (Device.dwTimeGlobal > PROBE_time + 1000)) { PROBE_time = Device.dwTimeGlobal; // PROBE
-		Msg("PROBE_DRAG %s %s : speed %.2f, grip %.2f, the hand is %.3f m from the collar, lean %.0f, collar %.2f m from where it should be, body %.2f m in the floor, %.1f m to go",*object().cName(),*wounded.cName(),m_speed,m_grip,missing,rad2deg(m_lean),body->collar().distance_to(collar),body->PROBE_depth(),object().Position().distance_to(plan.drag_cover() ? plan.drag_cover()->position() : object().Position())); } // PROBE
+		Msg("PROBE_DRAG %s %s : speed %.2f, grip %.2f, the hand is %.3f m from the collar, lean %.0f, collar %.2f m from where it should be, body %.2f m in the floor, %.1f m to go",*object().cName(),*wounded.cName(),m_speed,m_grip_weight,missing,rad2deg(m_lean),body->collar().distance_to(collar),body->PROBE_depth(),object().Position().distance_to(plan.drag_cover() ? plan.drag_cover()->position() : object().Position())); } // PROBE
 }
 
 // how far the hand that is the farthest does not reach
@@ -353,7 +354,7 @@ float CStalkerCombatActionDragWounded::reach		(const CDraggedBody &body)
 	for (u32 hand = eHandLeft; hand < u32(m_hold == eHoldBoth ? eHandCount : eHandRight); ++hand) {
 		Fvector							shoulder;
 		object().XFORM().transform_tiny	(shoulder,skeleton->LL_GetTransform(skeleton->LL_BoneID(arms[hand])).c);
-		result							= _max(result,object().animation().reach(EHand(hand),body.grip(EHand(hand),shoulder),m_grip));
+		result							= _max(result,object().animation().reach(EHand(hand),body.grip(EHand(hand),shoulder),m_grip_weight));
 	}
 	return								(result);
 }
@@ -380,26 +381,29 @@ bool CStalkerCombatActionDragWounded::find_pistol_target	(Fvector &direction) co
 // the right hand turns with the barrel as it holds the pistol in the motion
 void CStalkerCombatActionDragWounded::update_pistol	(const CBlend &blend, float time_delta)
 {
-	bool const							aims = find_pistol_target(m_aim_direction);
-	m_aim								= clampr(m_aim + (aims ? time_delta : -time_delta)/s_pistol_time,0.f,1.f);
-	if (fis_zero(m_aim))
+	Fvector								direction;
+	bool const							aims = find_pistol_target(direction);
+	if (aims)
+		m_aim_direction.lerp			(fis_zero(m_aim_weight) ? direction : m_aim_direction,direction,_min(s_pistol_speed*time_delta,1.f)).normalize_safe();
+	m_aim_weight						= clampr(m_aim_weight + (aims ? time_delta : -time_delta)/s_pistol_time,0.f,1.f);
+	if (fis_zero(m_aim_weight))
 		return;
 
 	IKinematics							*skeleton = smart_cast<IKinematics*>(object().Visual());
-	int									left, hand, finger;
-	object().g_WeaponBones				(left,hand,finger);
-	u16 const							shoulder = skeleton->LL_BoneID("bip01_r_upperarm");
+	int									left, right, finger;		// the weapon lies from the second one to the third one, see CWeapon::UpdateXForm
+	object().g_WeaponBones				(left,right,finger);
+	u16 const							shoulder = skeleton->LL_BoneID("bip01_r_upperarm"), hand = skeleton->LL_BoneID("bip01_r_hand");
 	xr_vector<Fmatrix>					bones;
 	motion_room::get_bones				(object(),blend.motionID,bones);
 
 	Fmatrix								turn, place = bones[hand];
 	turn.identity						();
-	bone_turn::turn						(turn,Fvector().sub(bones[finger].c,bones[hand].c),m_aim_direction,1.f);
+	bone_turn::turn						(turn,Fvector().sub(bones[finger].c,bones[right].c),m_aim_direction,1.f);
 	place.c.sub							(bones[shoulder].c);
 	place.mulA_43						(turn);
 	place.c.add							(skeleton->LL_GetTransform(shoulder).c);
 	place.mulA_43						(object().XFORM());
-	object().animation().reach			(eHandRight,place,m_aim);
+	object().animation().reach			(eHandRight,place,m_aim_weight);
 }
 
 // a shot now and then, over the one whom he drags
@@ -413,7 +417,7 @@ void CStalkerCombatActionDragWounded::fire_pistol	()
 	// he has no hand to reload it
 	Fvector								direction;
 	bool const							loaded = !!pistol->GetAmmoElapsed();
-	bool const							fires = loaded && (m_aim >= 1.f) && find_pistol_target(direction) && !object().can_kill_member();
+	bool const							fires = loaded && (m_aim_weight >= 1.f) && find_pistol_target(direction) && !object().can_kill_member();
 	object().CObjectHandler::set_goal	(fires ? eObjectActionFire1 : (loaded ? eObjectActionAimReady1 : eObjectActionIdle),item,1,2,1200,2500);
 }
 
