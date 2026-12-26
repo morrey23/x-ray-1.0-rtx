@@ -3923,6 +3923,15 @@ bool CStalkerCombatActionSmartCover::can_fire_blindly	() const
 	return								(!object().can_kill_member(position,s_blind_fire_friend_radius) && !object().can_kill_member_from(object().Position(),position) && m_loophole.can_fire_blindly(position,&object()));
 }
 
+bool CStalkerCombatActionSmartCover::try_to_fire_blindly	()
+{
+	if ((::Random.randF() <= s_blind_fire_rank_factor*object().rank_cover()) || !can_fire_blindly())
+		return							(false);
+
+	set_state							(eStateIdle2Blind);
+	return								(true);
+}
+
 void CStalkerCombatActionSmartCover::setup_sight	()
 {
 	const CEntityAlive					*enemy = object().memory().enemy().selected();
@@ -4217,8 +4226,7 @@ void CStalkerCombatActionSmartCover::update_state	()
 			return;
 
 		m_blind_fire_time				= Device.dwTimeGlobal + ::Random.randI(1500,3000);
-		if ((::Random.randF() > s_blind_fire_rank_factor*object().rank_cover()) && can_fire_blindly())
-			set_state					(eStateIdle2Blind);
+		try_to_fire_blindly				();
 		return;
 	}
 
@@ -4244,9 +4252,10 @@ void CStalkerCombatActionSmartCover::update_state	()
 		return;
 	}
 
-	// enough of them fire at this enemy, he waits for his turn, but not a machine gunner
+	// enough of them fire at this enemy, he waits for his turn or only puts the barrel out, but not a machine gunner
 	if (!object().machine_gunner() && !covers && !avenges && !object().agent_manager().member().can_look_out(enemy)) {
-		set_state						(eStateIdle);
+		if (!try_to_fire_blindly())
+			set_state					(eStateIdle);
 		return;
 	}
 

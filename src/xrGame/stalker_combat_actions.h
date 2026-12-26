@@ -805,6 +805,7 @@ private:
 			void		update_animation				(CBlend *blend);
 			void		throw_grenade					();
 			bool		can_fire_blindly				() const;
+			bool		try_to_fire_blindly				();
 			void		setup_sight						();
 			void		play_hide_sound					();
 
