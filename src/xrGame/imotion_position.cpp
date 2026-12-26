@@ -304,7 +304,11 @@ void	imotion_position::state_end( )
 	shell->setForce( Fvector().set( 0.f, 0.f, 0.f ) );
 	shell->setTorque( Fvector().set( 0.f, 0.f, 0.f ) );
 
-	shell->AnimToVelocityState( end_delta, default_l_limit * 10, default_w_limit * 10 );
+	// The speed is what the motion does in its last hundredth of a second, a jerk there threw the body away at eighteen metres in a second.
+	// Nobody who falls is faster than that
+	static const float max_fall_speed = 4.f, max_turn_speed = 8.f;
+	{ Fvector PROBE_v; shell->AnimToVelocityState( end_delta, default_l_limit * 10, default_w_limit * 10 ); shell->get_LinearVel( PROBE_v ); if( PROBE_v.magnitude( ) > max_fall_speed ) Msg( "PROBE_DEATH %s would fly at %.1f m/s : %.1f %.1f %.1f", *obj->cName( ), PROBE_v.magnitude( ), VPUSH( PROBE_v ) ); } // PROBE
+	shell->AnimToVelocityState( end_delta, max_fall_speed, max_turn_speed );
 #ifdef	DEBUG
 	dbg_draw_state_end( shell );
 #endif
