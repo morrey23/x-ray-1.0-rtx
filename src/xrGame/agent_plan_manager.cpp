@@ -40,8 +40,8 @@ static const u32	s_start_time			= 12000;		// nobody has gone in so long, there w
 static const u32	s_wait_time				= 30000;		// the others wait for those who go round
 static const u32	s_attack_time			= 10000;
 static const u32	s_strike_time			= 8000;
-static const u32	s_rest_time				= 25000;		// of those who have broken away
-static const u32	s_max_rest_time			= 75000;		// the same, there are few of them left
+static const u32	s_rest_time				= 8000;		// of those who have broken away
+static const u32	s_max_rest_time			= 25000;		// the same, there are few of them left
 static const u32	s_death_time			= 20000;		// a comrade has fallen not long ago
 static const float	s_death_value			= .5f;			// so many times more enemies
 static const float	s_losing_odds			= 2.f;			// enemies for a man, for those who give ground neither easily nor hard
@@ -623,7 +623,7 @@ void CAgentPlanManager::choose_plan		()
 		}
 		case ePlanRest : {
 			if ((time >= s_max_rest_time) || ((time >= s_rest_time) && !losing(fighters)))
-				start_plan				((fighters.size() > 1) && (danger(fighters) < s_too_strong_danger) ? ePlanRaid : ePlanNone,fighters);
+				start_plan				((fighters.size() > 1) && (danger(fighters) < s_too_strong_danger) ? favourite_plan(fighters) : ePlanNone,fighters);
 			break;
 		}
 		case ePlanAttack : {
