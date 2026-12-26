@@ -212,20 +212,31 @@ blood_limit			= 30
 blood_limit_all			= 120
 
 ;брызги
-;что добавляет попадание силой nominal_hit на каждую единицу blood_amount сверх 1: пятен, всплесков частиц, угол конуса вдоль выстрела (градусы)
-splash				= 2.0, 0.6, 25
+;что добавляет попадание силой nominal_hit на каждую единицу blood_amount сверх 1: пятен, всплесков частиц, угол конуса вдоль выстрела (градусы), кусков тела
+;куски от выстрела - только от дробовика в упор (splash_near), считается каждая дробина
+splash				= 2.0, 0.6, 25, 0.05
 splash_particles		= hit_fx\hit_flesh_01,hit_fx\hit_flesh_02,hit_fx\hit_flesh_02a	;только те, что кончаются сами
-;то же для попадания в голову и для взрыва, от которого умирают (угол меньше 90)
-splash_head			= 3.5, 1.2, 40
-splash_head_particles		= hit_fx\hit_flesh_headshot
-splash_blast			= 4.0, 0.3, 75
-splash_blast_particles		= anomaly2\body_tear_00	;не anomaly2\body_tear_01 и _02: они не кончаются, игра упадёт
+;то же для попадания в голову и для взрыва, который разрывает тело (угол меньше 90)
+splash_head			= 3.5, 1.2, 40, 0.08
+splash_head_particles		= blood\head		;наши, из particles_blood.xr; были hit_fx\hit_flesh_headshot
+splash_blast			= 4.0, 0.25, 75, 3.5
+splash_blast_particles		= blood\burst		;были anomaly2\body_tear_00
 splash_wallmarks		= wm\wm_blood_1,wm\wm_blood_1_1,wm\wm_blood_1_3,wm\wm_blood_2,wm\wm_blood_3
 splash_marks_max		= 12			;не больше пятен от одного попадания
 splash_bursts_max		= 3			;не больше всплесков частиц от одного попадания
 splash_dist			= 3.5			;(м) как далеко летят брызги; что ни во что не попало, падает на пол
 splash_near			= 5.0, 1.5		;выстрел ближе стольких метров сильнее во столько раз
 max_hit				= 1.0			;попадание сильнее этого брызгает не больше
+
+;куски тела: летят, бьются о стены и пол, пачкают их кровью, катятся и лежат. Модели и частицы делают probe\blood\pieces.js и particles.js
+;взрыв слабее этого тело не рвёт, только убивает: граната Ф-1 (3.0) рвёт до 4 м, РГД-5 (1.5) - в метре; вдвое сильнее - вдвое больше кусков
+tear_hit			= 1.25
+pieces				= gore\meat_1,gore\bone_2,gore\skin_1,gore\meat_3,gore\gut_1,gore\meat_2,gore\bone_1,gore\skin_2	;берутся по кругу с любого места
+piece_drop			= gore\drop_1		;капля: летит с кусками и оставляет пятно там, где упала
+piece_drops			= 1.7			;столько капель на каждый кусок
+pieces_max			= 14			;не больше кусков от одного попадания
+pieces_limit			= 60			;не больше лежит на всём уровне, лишние самые старые уходят в землю
+pieces_time			= 90			;столько секунд лежит кусок
 
 ;след раненого на ходу: капли и мазки
 blood_trail_step		= 0.8			;(м) от пятна до пятна при ране размером 1 на единицу blood_amount сверх 1; рана вдвое меньше - вдвое реже

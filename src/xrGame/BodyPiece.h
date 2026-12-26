@@ -1,0 +1,66 @@
+#pragma once
+
+#include "../xrEngine/PS_instance.h"
+#include "../xrEngine/xr_collide_defs.h"
+
+class IWallMarkArray;
+class IRenderVisual;
+
+// What is torn from a body : a lump of meat, a bone, a rag, a drop of blood. It flies, strikes the walls and the floor and leaves blood on them,
+// rolls, lies and is gone after a time. It is no object of the game : nobody runs into it, and neither the server nor the saves know of it
+class CBodyPiece : public CPS_Instance
+{
+	typedef CPS_Instance	inherited;
+
+public:
+	enum EKind
+	{
+		eSolid,			// rolls and stays for a while
+		eDrop,			// flies with its head ahead and is gone when it strikes
+	};
+
+	// place : from the model to the world, but for the size. It owns the visual
+							CBodyPiece			(IRenderVisual* visual, EKind kind, const Fmatrix& place, const Fvector& velocity, float size, IWallMarkArray* marks, float mark_size);
+
+	virtual void			Play				(bool)						{}
+	virtual bool			shedule_Needed		()							{return true;}
+	virtual float			shedule_Scale		()							{return 0.f;}
+	virtual shared_str		shedule_Name		() const					{return shared_str("body_piece");}
+	virtual void			shedule_Update		(u32 dt);
+	virtual void			renderable_Render	();
+
+	static void				Load				(LPCSTR section);
+
+protected:
+	virtual					~CBodyPiece			();
+
+private:
+	void					Fly					(float time);
+	void					Roll				(float time);
+	void					Strike				(const Fvector& dir, const collide::rq_result& surface);
+	void					Turn				(const Fvector& axis, float angle);
+	bool					Settle				(float time);		// true : its flattest side is on the floor
+	void					UpdatePlace			();
+	float					GetExtent			(const Fvector& dir) const;
+	Fvector					GetNormal			(const Fvector& dir, const collide::rq_result& surface) const;	// against dir
+
+	enum EState {eFlies, eRolls, eLies};
+
+	EKind					m_kind;
+	EState					m_state;
+	Fmatrix					m_turn;				// only how it is turned
+	Fvector					m_position;			// of its middle
+	Fvector					m_middle;			// where that is in the model
+	Fvector					m_half;				// its half size along its axes, in metres
+	float					m_size;				// of the model
+	Fvector					m_velocity;
+	Fvector					m_spin;				// around this, radians in a second
+	Fvector					m_normal;			// of the floor under it
+	IWallMarkArray*			m_marks;
+	float					m_mark_size;
+	u32						m_marks_left;
+
+	static xr_vector<CBodyPiece*>	m_Pieces;	// that stay, the oldest are the first
+	static u32				m_dwLimit;			// of them in the level
+	static u32				m_dwLifeTime;
+};

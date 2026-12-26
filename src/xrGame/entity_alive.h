@@ -113,6 +113,8 @@ protected:
 	static  void				LoadBloodyWallmarks		(LPCSTR section);
 public:	
 	static  void				UnloadBloodyWallmarks	();
+	// on a triangle of the level that is met there, if blood stays on such a one
+	static  void				PlaceBloodWallmark		(const collide::rq_result& surface, const Fvector& pos, float wallmark_size, IWallMarkArray *pwallmarks_vector);
 
 	void						ClearBloodWounds		() {m_BloodWounds.clear();};
 protected:
@@ -122,6 +124,8 @@ protected:
 														IWallMarkArray *pwallmarks_vector,
 														float level = -1.f, collide::rq_target target = collide::rqtBoth);
 	void						BloodySplash			(const SHit& hit, const Fvector& start_pos);
+	void						ThrowBodyPieces			(const SHit& hit, const Fvector& start_pos, u32 count);
+	bool						CanBeTorn				(const SHit& hit) const;
 	bool						SpendBlood				(const Fvector& pos);
 	float						GetBloodScale			() const;	// 1 for a man
 
@@ -145,6 +149,7 @@ protected:
 		float			marks;
 		float			bursts;		// of particles
 		float			angle;		// of the cone along the shot
+		float			pieces;		// of the body
 		LPCSTR			particles;
 
 		void			load		(LPCSTR section, LPCSTR line, LPCSTR particles_line);
@@ -157,6 +162,13 @@ protected:
 	static float						m_fBloodSplashDistance;
 	static Fvector2						m_BloodSplashNear;			// a shot from nearer than x is stronger y times
 	static float						m_fMaxHit;					// a stronger one splashes no more than this
+
+	// CBodyPiece
+	static LPCSTR						m_szBodyPieces;				// models, a name for each
+	static LPCSTR						m_szBodyPieceDrop;
+	static u32							m_dwBodyPiecesMax;			// of one hit
+	static float						m_fBodyPieceDrops;			// for each piece
+	static float						m_fTearHit;					// a blast that is weaker leaves the body whole
 
 	//текстурки капель крови
 	static FactoryPtr<IWallMarkArray>	*m_pBloodDropsVector;
