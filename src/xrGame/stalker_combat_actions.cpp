@@ -678,7 +678,7 @@ void CStalkerActionTakeCover::execute		()
 	// a sniper whom nobody has noticed creeps the last metres, and so does the one who hides from a strong enemy
 	bool const							creep = (object().sniper() || object().avoids_enemy()) && !object().enemies_see_me() && !under_fire && (object().movement().detail().distance_to_target() <= CREEP_DISTANCE);
 	object().movement().set_body_state			(creep ? eBodyStateCrouch : eBodyStateStand);
-	object().movement().set_movement_type		(run && !creep && (under_fire || !near_cover) ? eMovementTypeRun : eMovementTypeWalk);
+	object().movement().set_movement_type		(run && !creep && (under_fire || !near_cover || object().enemies_see_me()) ? eMovementTypeRun : eMovementTypeWalk);
 
 	Fvector								position = mem_object.m_object_params.m_position;
 	const CCoverPoint					*point = object().best_cover(position);

@@ -692,7 +692,7 @@ _value_type CStalkerPropertyEvaluatorInSmartCover::evaluate	()
 		return					(false);
 
 	// he ends what he has begun, and the one who has just left a pose does not take another one at once
-	static u32 const			s_pause = 4000;
+	static u32 const			s_pause = 1500;
 	const CStalkerCombatActionSmartCover	*action = object().smart_cover_action();
 	if (action) {
 		m_last_time				= Device.dwTimeGlobal;

@@ -1319,7 +1319,7 @@ smart_cover::loophole CAI_Stalker::find_loophole	(const Fvector &position, const
 const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_to_cover_from)
 {
 	static const float					min_enemy_distance = 8.f, max_cover_value = .7f;
-	static const u32					max_count = 8, max_lying_count = 16;	// the search costs rays
+	static const u32					max_count = 24, max_lying_count = 16;	// the search costs rays, and on a large level most of the near places have no pose
 	static const float					same_place_distance = 1.5f;	// the same walls are seen from there
 	static const float					side_distances[] = { 3.f, 6.f, 12.f, 20.f };	// a few steps aside, the last two are for the one who lies down
 	static const float					min_side_cos = -.9f, max_side_cos = .3f;	// neither back along the line of fire nor at the enemy
@@ -1352,7 +1352,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	float const							near_value = keeps_away(position_to_cover_from) ? 2.5f : 1.f;	// or to go from him
 	float const							best_distance = outmatched() ? 0.f : range().m_best;
 	float const							exposed_value = hurry ? 30.f : (sniper ? 25.f : 15.f);	// an enemy sees him there
-	float const							blind_value = hurry ? 0.f : 30.f;		// there is no pose for him
+	float const							blind_value = hurry ? 12.f : 30.f;		// there is no pose for him
 	// a metre under fire is worth so many more, the one who gives ground has time for a hidden way
 	float const							open_value = sniper || agent_manager().plan().withdraws(this) ? 4.f : 2.f;
 
@@ -1502,6 +1502,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 		}
 	}
 
+	CTimer PROBE_timer; PROBE_timer.Start(); // PROBE
 	int P_y = 0, P_near = 0, P_acc = 0, P_restr = 0, P_dir = 0, P_pose = 0; for (const CCoverPoint *c : covers) { float yaw, pitch; Fvector().sub(position_to_cover_from,c->position()).getHP(yaw,pitch); if (ai().level_graph().cover_in_direction(yaw,c->level_vertex_id()) > max_cover_value) ++P_dir; else if (_abs(c->position().y - Position().y) > 3.f) ++P_y; else if (c->position().distance_to_sqr(position_to_cover_from) < _sqr(min_enemy_distance)) ++P_near; else if (!movement().restrictions().accessible(c->position())) ++P_acc; else if (!restrictor(c)) ++P_restr; } // PROBE
 	std::sort							(candidates.begin(),candidates.end());
 	xr_vector<Fvector>					looked;
@@ -1535,7 +1536,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	Msg("PROBE_FIND %d rank %d covers %d : not from there %d, floor %d, near enemy %d, closed %d, taken %d | things %d candidates %d looked %d enemies %d (%.1f m) -> %s hidden %d value %.1f",ID(),Rank(),covers.size(),P_dir,P_y,P_near,P_acc,P_restr,object_covers.size(),candidates.size(),looked.size(),enemy_positions.size(),Position().distance_to(position_to_cover_from),best_cover ? "pose" : "none",hidden_cover != 0,best_value); // PROBE
 	if (sniper && best_cover) Msg("PROBE_SNIPER %d place %.1f m from the enemy, %.1f m higher, leaves %.2f, light %.2f, pose %d, exposed %d, bushes near %d",ID(),best_cover->position().distance_to(position_to_cover_from),best_cover->position().y - position_to_cover_from.y,smart_cover::leaves_factor(best_loophole,position_to_cover_from),smart_cover::luminocity(best_loophole.m_position,this),best_loophole.m_description != 0,best_loophole.m_exposed_count,open_candidates.size()); // PROBE
 	if (best_loophole.m_description && !best_loophole.m_description->has_wall()) Msg("PROBE_LIE %d chose a place to lie, %.1f m from the enemy, view %.2f, exposed %d, gunner %d",ID(),best_loophole.m_position.distance_to(position_to_cover_from),smart_cover::view_part(best_loophole,this),best_loophole.m_exposed_count,gunner); // PROBE
-	Msg("PROBE_PLACE %d hurry %d smart %d pose %d exposed %d same %d distance %.1f",ID(),hurry,smart,best_loophole.m_description != 0,best_loophole.m_exposed_count,best_cover == m_best_cover,best_cover ? best_cover->position().distance_to(Position()) : -1.f); // PROBE
+	Msg("PROBE_PLACE %.2f ms : %d hurry %d smart %d pose %d exposed %d same %d distance %.1f",PROBE_timer.GetElapsed_sec()*1000.f,ID(),hurry,smart,best_loophole.m_description != 0,best_loophole.m_exposed_count,best_cover == m_best_cover,best_cover ? best_cover->position().distance_to(Position()) : -1.f); // PROBE
 
 	m_best_loophole						= best_loophole;
 	m_best_loophole_cover				= best_cover;
