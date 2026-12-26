@@ -34,11 +34,34 @@ public:
 	void							AddDust			(const Fvector& place, const Fvector& normal, LPCSTR material);
 	// The gas of the powder before a muzzle: much is 0 after a single shot and 1 in a long burst.
 	void							AddSmoke		(const Fvector& place, const Fvector& way, float much);
-	// What stays of it in the air, as much as after so many shots of a rifle, and for how many seconds it goes on to come out there.
+	// What stays of it in the air, as much as after so many shots of a rifle. What goes on to come out for some seconds is the pale smoke of a grenade.
 	void							AddSmoke		(const Fvector& place, float shots, float time = 0.f);
+	void							BlowSmoke		(const Fvector& place, float radius);		// away from there, by a blast
 	// How much of the sight gets through the smoke on this way: 1 is clear.
 	float							GetClear		(const Fvector& from, const Fvector& to) const;
 	u32								GetSmokeCount	() const	{ return smoke.size(); }
+	u32								GetDustCount	() const	{ return dust.size(); }
+
+	// The smoke around the eye for a renderer that draws it as a volume: the constants of cells.h in the shaders of R5.
+	struct	SmokeBox
+	{
+		enum						{ WIDTH = 24, HEIGHT = 8, CELLS = WIDTH * HEIGHT * WIDTH, BALLS = 8, STIRS = 6 };
+		Fvector						corner;			// of the first cell
+		float						cell;			// metres
+		Fvector						low;			// between these two there is all of it, there is none if they are the wrong way round
+		u32							ball_count;
+		Fvector						high;
+		u32							stir_count;
+		float						most;			// thickness of a metre of it, at 255 in a cell
+		float						unused	[3];
+		Fvector4					balls	[BALLS];	// at the grenades: where, and how large
+		Fvector4					ball_thickness	[BALLS];	// of a metre, in x
+		Fvector4					stirs	[STIRS];	// who runs through it: where, and how wide he is
+		Fvector4					stir_ways	[STIRS];	// and how far he comes in a second
+		u32							cells	[CELLS];	// x goes first, then z: a byte of thickness, 4 bits of how pale it is, 3 for each side: where it ends there
+	};
+	void							FillSmoke		(SmokeBox& box, const Fvector& eye);
+	bool							IsSmokeVolume	() const;	// somebody draws it so, no puffs have to stand for it
 
 private:
 	enum	EKind					{ kLeaf, kPaper, kStraw, kPlate, kTwig, KINDS };
@@ -81,16 +104,20 @@ private:
 	{
 		Fvector						P;				// a free place there: the smoke has come to it
 		float						amount;			// how much sight a metre of it takes, as long as it is thin
+		float						pale;			// so much of that is out of a grenade
 		float						gain;			// what the cells around give and take in this step
+		float						pale_gain;
+		float						room	[SIDES];	// from P to a wall, flt_max as long as none is known
 		u8							asked;			// a bit for each side: a ray has looked there
-		u8							walls;			// and has met a wall
+		u8							walls;			// and nothing gets through
 		bool						is_open;		// to the sky
 	};
-	struct	Source
+	struct	Source					// a grenade: a ball of thick smoke grows over it and feeds the cells
 	{
 		Fvector						P;
 		float						shots;			// in a second
-		float						life;
+		float						age;
+		float						life;			// of what comes out, the ball fades after it
 	};
 
 	bool							Born			(Item& item, EKind kind) const;
@@ -102,9 +129,14 @@ private:
 	void							UpdateSmoke		();
 	void							SpreadSmoke		();
 	void							ShowSmoke		();
+	Smoke*							FindSmoke		(const Fvector& place);		// the cell there, a new one if there is none; NULL if there are too many
 	Smoke*							FindNext		(u64 cell, Smoke& from, u32 side, float flow, int& rays);
 	static u64						GetCell			(const Fvector& place);
 	static float					GetThickness	(const Smoke& in);			// of a metre of it
+	static float					GetThickness	(const Source& ball);
+	static Fvector4					GetBall			(const Source& source);		// its middle and its radius
+	static void						Move			(Smoke& from, Smoke& to, float flow);
+	static bool						HasDoor			(const Fvector& from, const Fvector& to, int& rays);
 	static bool						IsOpen			(const Fvector& place);		// to the sky
 	void							UpdateSound		();
 
@@ -121,6 +153,7 @@ private:
 	xr_map<u64, Smoke>				smoke;			// by GetCell
 	xr_vector<Source>				sources;
 	float							m_smoke_in;		// seconds until it moves again
+	u32								m_volume_frame;	// Device.dwFrame that a renderer last took it as a volume in
 };
 
 extern ENGINE_API float				ps_wind_speed;	// instead of the weather's, below zero is the weather
