@@ -2,8 +2,9 @@
 const {ini}=require('./ini.js');const R=ini('ranks_properties');for(const a of process.argv.slice(2)){const m=a.match(/^(\w+)=(.*)$/);if(m)R[m[1]]=m[2];}
 const num=(r,k)=>parseFloat(String(r[k]||'0').split(',').pop());const Q=ini('fire_queue_params'),ST=ini('stalker');
 const gauss=s=>{let u=0;while(!u)u=Math.random();return s*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random());};
-// geo=1 : equal steps are equal parts and not equal differences, when both ends are above zero; contrast=x stretches the way between the ends round its middle
-const lerp=(n,k)=>{const a=num(R,n+'_novice_k'),b=num(R,n+'_experienced_k'),c=+(R.contrast||1);k=.5+(k-.5)*c;return +R.geo&&a>0&&b>0?a*Math.pow(b/a,k):a+(b-a)*k;};
+// as CAI_Stalker::rank_value : contrast moves both ends away from the middle between them, positive ones by equal parts; the spread changes by equal parts from rank to rank too
+const ends=n=>{const a=num(R,n+'_novice_k'),b=num(R,n+'_experienced_k'),c=R.contrast===undefined?1:+R.contrast;if(a>0&&b>0){const m=Math.sqrt(a*b);return[m*Math.pow(a/m,c),m*Math.pow(b/m,c)];}const m=(a+b)/2;return[m+(a-m)*c,m+(b-m)*c];};
+const lerp=(n,k)=>{const[a,b]=ends(n);return a+(b-a)*k;},steps=(n,k)=>{const[a,b]=ends(n);return a*Math.pow(b/a,k);};
 const cl=(x,a,b)=>Math.min(Math.max(x,a),b);
 const powder=a=>{let r=1;for(const[k,v]of[['9x18',.4],['9x19',.5],['11.43x23',.5],['9x39',.7],['12x7',2],['7.62x54',1.7],['pkm',1.7],['gauss',0]])if(a.includes(k))r=v;return r;};
 function weapon(s){const w=ini(s),A=ini(w.ammo_class.split(',')[0].trim());return{s,hit:num(w,'hit_power')*num(A,'k_hit'),rpm:num(w,'rpm'),disp:num(w,'fire_dispersion_base')*num(A,'k_disp'),speed:num(w,'bullet_speed'),mag:num(w,'ammo_mag_size'),type:num(w,'ef_weapon_type'),ap:num(A,'k_ap'),n:num(A,'buck_shot'),prob:num(w,'hit_probability_gd_novice')||1,
@@ -15,8 +16,8 @@ function part(x,y,crouch){const h=crouch?1.2:1.75,m=crouch?.6:.95;const z=m+y;x=
 function shot(dispDeg,d,crouch){const a=cl(gauss(1)*dispDeg/3/.7975,-dispDeg,dispDeg),t=Math.PI*Math.random(),r=Math.tan(a*Math.PI/180)*d;return part(r*Math.sin(t),r*Math.cos(t),crouch);}
 function npcDamage(w,p,a){if(!p)return 0;const b=p===2?a.head:a.body;return w.hit*(w.ap>b?Math.max((w.ap-b)/w.ap,.1):.1)*(p===2?4:p===3?.55:1);}
 const actorImm={novice:.15,stalker:.5,veteran:.75,master:1};
-function man(rank,w,spread=0){const k=cl(rank/900,0,1),pk=()=>cl(k+(Math.random()*2-1)*spread,0,1);const clum=1+(lerp('clumsiness',pk())-1)*w.difficulty,delay=lerp('delay',pk());return{rank,w,disp:lerp('dispersion',k),clum,delay,vis:lerp('visibility',pk()),aim:.5*Math.sqrt(delay*clum)};}
-function queue(m,d,hip){const p={5:'pstl',9:'shtg',10:'mchg',11:'snp'}[m.w.type]||'auto';let dist=hip?0:d;if(p==='pstl'&&m.delay<1)dist*=.5;const z=dist>30?'far':dist>15?'medium':'close';let a=num(Q,`${p}_min_queue_size_${z}`),b=num(Q,`${p}_max_queue_size_${z}`);if(p==='pstl'&&m.delay<1)a=b=2;else if(b>2){const f=Math.max(.6*m.clum-.2,dist<=30&&R.burst_near?+R.burst_near:0);a=Math.max(Math.floor(f*a),2);b=Math.max(Math.floor(f*b),3);}
+function man(rank,w,spread=0){const k=cl(rank/900,0,1),pk=()=>cl(k+(Math.random()*2-1)*spread,0,1);const clum=1+(lerp('clumsiness',pk())-1)*w.difficulty,delay=lerp('delay',pk());return{rank,w,disp:steps('dispersion',k),burst:R.burst_novice_k?lerp('burst',pk()):0,clum,delay,vis:lerp('visibility',pk()),aim:.5*Math.sqrt(delay*clum)};}
+function queue(m,d,hip){const p={5:'pstl',9:'shtg',10:'mchg',11:'snp'}[m.w.type]||'auto';let dist=hip?0:d;if(p==='pstl'&&m.delay<1)dist*=.5;const z=dist>30?'far':dist>15?'medium':'close';let a=num(Q,`${p}_min_queue_size_${z}`),b=num(Q,`${p}_max_queue_size_${z}`);if(p==='pstl'&&m.delay<1)a=b=2;else if(b>2){const old=.6*m.clum-.2,f=!m.burst?old:dist>30?Math.min(old,m.burst):m.burst;a=Math.max(Math.floor(f*a),2);b=Math.max(Math.floor(f*b),3);}
  return{a,b,p:num(Q,`${p}_min_queue_interval_${z}`)*m.delay/1000,q:num(Q,`${p}_max_queue_interval_${z}`)*m.delay/1000};}
 // the spread of the i-th round of a burst, degrees. stance : 3 he stands and aims, 2 crouches, 10 from the hip
 function disp(m,i,stance){const rec=Math.max(1+(i)*(1-2*60/m.w.rpm),1);return Math.min(m.w.disp+m.disp*stance*m.clum*(1+.1*(m.clum-1)*rec),10);}

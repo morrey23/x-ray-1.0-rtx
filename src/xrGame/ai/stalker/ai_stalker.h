@@ -150,6 +150,7 @@ private:
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 	float							m_fRankLastStand;	// the probability that he fights on when he falls
 	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
+	float							m_fRankBurst;		// how long he fires at one who is near, a part of the burst of his weapon
 	float							m_fRankConfusion;	// so many seconds he is lost when a grenade falls near
 	float							m_fRankGrenade;		// how well he knows what to do then, from 0 to 1
 	float							m_fRankGrenadeMistakes[StalkerSpace::eGrenadeMistakeNone];	// the probability of every mistake then
@@ -1181,6 +1182,7 @@ public:
 	IC		float						rank_fright() const;
 	IC		float						rank_strength() const;
 	static	float						rank_strength(u32 rank);	// of an ordinary man of this rank
+	static	float						rank_value(float novice, float experienced, float k);	// k : 0 of a novice, 1 of a master
 	IC		float						rank_suppression() const;
 	IC		float						rank_recovery() const;
 	IC		float						rank_last_stand() const;
@@ -1188,6 +1190,7 @@ public:
 	IC		float						rank_grenade() const;
 	IC		float						rank_roll() const;
 	IC		float						rank_healing() const;
+	IC		float						rank_burst() const;
 	IC		const u32					&throw_time_interval() const;
 	IC		void						throw_time_interval(const u32 &value);
 

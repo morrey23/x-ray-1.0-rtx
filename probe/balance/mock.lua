@@ -40,7 +40,7 @@ function sim:create(section, p, lv, gv, owner) nextid = nextid + 1 local id = ne
 	local e = { id = id, rank = 0 } function e:set_rank(r) self.rank = r objects_rank = r if objects[id] then objects[id].rank = r end end
 	local o = new(id, section, vector():set(p), cls) if owner then o.owner = objects[owner] if isgun then objects[owner].w = o end end
 	return e end
-function sim:create_ammo() end
+function sim:create_ammo() end function sim:set_switch_online(i, v) if not v then objects[i] = nil end end function sim:set_switch_offline() end
 function sim:object(id) return objects[id] and { id = id } end
 function sim:release(o) objects[o.id] = nil end
 function alife() return sim end

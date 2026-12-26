@@ -3316,7 +3316,8 @@ void CStalkerCombatActionHeal::on_animation_end	()
 // CStalkerCombatActionSmartCover
 //////////////////////////////////////////////////////////////////////////
 
-static const u32	s_wait_enemy_in_smart_cover_time	= 30000;
+static const float	s_wait_enemy_in_smart_cover_time	= 30000.f;
+static const float	s_wait_enemy_rank_factor			= .7f;		// a master waits nine seconds
 static const float	s_come_closer_time					= 10000.f;	// the same, of the most experienced with a shotgun
 static const float	s_hide_after_member_death_time		= 4000.f;	// of a man of the middle rank
 static const u32	s_enemy_lost_time					= 1000;		// nobody has seen him for so long
@@ -3488,9 +3489,13 @@ void CStalkerCombatActionSmartCover::execute		()
 	bool const							waits = object().waits_for_enemy();
 	if ((last_time_seen == u32(-1)) || (waits && (last_time_seen < start_level_time())))
 		last_time_seen					= start_level_time();
-	// with a shotgun it is no use to wait where he is
-	bool const							comes_closer = object().comes_closer(mem_object.m_object_params.m_position) && object().agent_manager().plan().can_detour(&object());
-	if ((m_state != eStateDetour) && (Device.dwTimeGlobal < last_time_seen + (comes_closer ? iFloor(object().rank_cover()*s_come_closer_time) : s_wait_enemy_in_smart_cover_time)))
+	// with a shotgun it is no use to wait where he is, and the experienced does not sit behind a wall for long when nobody shows himself.
+	// In a squad the plan says who may go
+	bool const							alone = (object().agent_manager().member().combat_members().size() < 2) && !waits && !object().limps() && !object().outmatched();
+	float								wait_time = s_wait_enemy_in_smart_cover_time;
+	if (alone || object().agent_manager().plan().can_detour(&object()))
+		wait_time						= object().comes_closer(mem_object.m_object_params.m_position) ? object().rank_cover()*s_come_closer_time : wait_time*(1.f - s_wait_enemy_rank_factor*object().rank_cover());
+	if ((m_state != eStateDetour) && (Device.dwTimeGlobal < last_time_seen + iFloor(wait_time)))
 		return;
 
 	if (waits) {
