@@ -5447,6 +5447,7 @@
     </ClCompile>
     <ClCompile Include="stalker_alife_planner.cpp" />
     <ClCompile Include="stalker_alife_task_actions.cpp" />
+    <ClCompile Include="stalker_animation_arms.cpp" />
     <ClCompile Include="stalker_animation_callbacks.cpp" />
     <ClCompile Include="stalker_animation_data.cpp" />
     <ClCompile Include="stalker_animation_data_storage.cpp" />

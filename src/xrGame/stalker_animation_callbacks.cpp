@@ -58,16 +58,6 @@ static void	 callback_rotation		(CBoneInstance* bone)
 	R_ASSERT						( _valid( bone->mTransform ) );
 }
 
-static LPCSTR const	s_arm_bones[]		= { "bip01_l_upperarm", "bip01_r_upperarm" };
-
-// both arms go up about the shoulders and carry the weapon
-static void	 callback_barrel_lift	(CBoneInstance* bone)
-{
-	Fvector	const position			= bone->mTransform.c;
-	bone->mTransform.mulA_43		(*static_cast<Fmatrix const*>( bone->callback_param() ));
-	bone->mTransform.c				= position;
-}
-
 // He does not push the barrel into a wall or a crate, he raises it. He can not fire there anyway
 void CStalkerAnimationManager::update_barrel_lift	()
 {
@@ -131,12 +121,6 @@ void CStalkerAnimationManager::assign_bone_callbacks	()
 	int								spine_bone = kinematics->LL_BoneID(pSettings->r_string(section,"bone_spin"));
 	kinematics->LL_GetBoneInstance	( u16(spine_bone) ).set_callback( bctCustom, &callback_rotation, &m_spine_params);
 
-	for (LPCSTR name : s_arm_bones) {
-		u16 const					arm_bone = kinematics->LL_BoneID(name);
-		if (arm_bone != BI_NONE)
-			kinematics->LL_GetBoneInstance	(arm_bone).set_callback(bctCustom, &callback_barrel_lift, &m_barrel_rotation);
-	}
-
 //	remove_bone_callbacks	();
 }
 
@@ -161,10 +145,4 @@ void CStalkerAnimationManager::remove_bone_callbacks	()
 
 	int								spin_bone = kinematics->LL_BoneID(pSettings->r_string(section,"bone_spin"));
 	kinematics->LL_GetBoneInstance	(u16(spin_bone)).set_callback(bctCustom,0,0);
-
-	for (LPCSTR name : s_arm_bones) {
-		u16 const					arm_bone = kinematics->LL_BoneID(name);
-		if (arm_bone != BI_NONE)
-			kinematics->LL_GetBoneInstance	(arm_bone).set_callback(bctCustom,0,0);
-	}
 }

@@ -105,6 +105,7 @@ void CStalkerAnimationManager::reload				()
 #endif
 
 	assign_bone_callbacks		();
+	init_arms					();
 
 #ifdef DEBUG
 	global().set_dbg_info		(*object().cName(),"Global");
