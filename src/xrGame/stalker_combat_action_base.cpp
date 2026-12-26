@@ -113,7 +113,8 @@ void CStalkerActionCombatBase::fire					()
 	u32									min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
 	float								distance = enemy_position.distance_to(object_position);
 	// short bursts at one who has hidden, but a comrade who goes round needs all the fire
-	if (!object().memory().visual().visible_now(object().memory().enemy().selected()) && !object().agent_manager().plan().need_covering_fire())
+	const CAgentPlanManager				&plan = object().agent_manager().plan();
+	if (!object().memory().visual().visible_now(object().memory().enemy().selected()) && !plan.need_covering_fire() && !plan.covers(&object()))
 		distance						= flt_max;
 	select_queue_params					(distance,min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 	object().CObjectHandler::set_goal	(eObjectActionFire1,object().best_weapon(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
@@ -197,11 +198,17 @@ void CStalkerActionCombatBase::look_around			(const Fvector &enemy_position)
 	static const float					closed_value = .3f;		// a wall is so near that nobody comes from there
 	static const float					angles[] = { 0.f, PI_DIV_2, -PI_DIV_2, PI - PI_DIV_4, PI_DIV_4 - PI };
 
+	// each of a pair has a half of the circle, and they stand back to back
+	CAgentPlanManager::ESector const	sector = object().agent_manager().plan().sector(&object());
+	u32 const							angle_count = sector == CAgentPlanManager::eSectorAll ? sizeof(angles)/sizeof(angles[0]) : 3;
+
 	float								yaw,pitch;
 	Fvector().sub						(enemy_position,object().Position()).getHP(yaw,pitch);
+	if (sector == CAgentPlanManager::eSectorBack)
+		yaw								= angle_normalize(yaw + PI);
 	// comrades do not look to the same side
 	u32 const							look = object().ID() + (Device.dwTimeGlobal - start_level_time())/iFloor(object().rank_delay()*look_time);
-	float const							angle = angle_normalize(yaw + angles[look % (sizeof(angles)/sizeof(angles[0]))]);
+	float const							angle = angle_normalize(yaw + angles[look % angle_count]);
 	if (ai().level_graph().cover_in_direction(angle,object().ai_location().level_vertex_id()) > closed_value)
 		yaw								= angle;
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,0.f),true));
@@ -284,6 +291,11 @@ bool CStalkerActionCombatBase::detour				(const Fvector &enemy_position)
 {
 	const CAgentPlanManager				&plan = object().agent_manager().plan();
 	if (object().movement().path_completed() && !plan.in_place(&object())) {
+		if (plan.waits_for_partner(&object())) {
+			object().movement().set_body_state	(eBodyStateCrouch);
+			return						(false);
+		}
+
 		const CCoverPoint				*point = object().find_detour_cover(enemy_position,plan.detour_direction(&object()));
 		if (point) {
 			object().agent_manager().location().make_suitable	(&object(),point);

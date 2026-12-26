@@ -26,6 +26,7 @@
 #include "movement_manager.h"
 #include "agent_manager.h"
 #include "agent_enemy_manager.h"
+#include "agent_plan_manager.h"
 
 static const u32 ENEMY_INERTIA_TIME_TO_SOMEBODY	= 3000;
 static const u32 ENEMY_INERTIA_TIME_TO_ACTOR	= 0;
@@ -113,6 +114,10 @@ float CEnemyManager::evaluate				(const CEntityAlive *object) const
 		else
 			penalty			-= 500.f;
 	}
+
+	// he has killed the partner of the one who decides
+	if (m_stalker && m_stalker->agent_manager().plan().avenges(m_stalker,object))
+		penalty				-= 1500.f;
 
 	// if we see object
 	if (m_object->memory().visual().visible_now(object))
@@ -389,6 +394,10 @@ bool CEnemyManager::need_update				(const bool &only_wounded) const
 
 	// somebody else has come up to him, behind his back it may be
 	if (enable_enemy_change() && !too_close(selected()) && std::any_of(m_objects.begin(),m_objects.end(),[this](const CEntityAlive *enemy) { return too_close(enemy); }))
+		return					(true);
+
+	// or has killed his partner
+	if (enable_enemy_change() && m_stalker && std::any_of(m_objects.begin(),m_objects.end(),[this](const CEntityAlive *enemy) { return (enemy != selected()) && m_stalker->agent_manager().plan().avenges(m_stalker,enemy); }))
 		return					(true);
 
 	u32 const					last_hit_time = m_object->memory().hit().last_hit_time();

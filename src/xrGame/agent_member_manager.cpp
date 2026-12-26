@@ -30,6 +30,7 @@ const u32 MAX_LOOKED_OUT_COUNT				= 3;
 // of a squad of the middle rank, novices shout more often and masters seldom
 const float CRY_INTERVAL					= 6000.f;	// before a phrase that only makes a noise
 const float SAME_CRY_INTERVAL				= 10000.f;	// before another man says the same
+const u32 ANSWER_TIME						= 5000;		// later it is no answer any more
 const float CALM_DISTANCE					= 15.f;		// so far the voice of an experienced man helps the frightened
 
 class CMemberPredicate2 {
@@ -279,6 +280,7 @@ bool CAgentMemberManager::cry			(const CAI_Stalker *object, u32 internal_type)
 	Msg("PROBE_CRY %d (%s) rank %d : %s, plan %d, %d men, enemy %d stunned %d, sees him %d, under fire %d, goes round %d, silent for %.1f s",object->ID(),*object->CharacterInfo().Community().id(),object->Rank(),names[internal_type],int(this->object().plan().current_plan()),combat_members().size(),enemy ? enemy->ID() : -1,enemy && enemy->stunned(),enemy && object->memory().visual().visible_now(enemy),object->under_fire(),member(object).detour(),float(Device.dwTimeGlobal - m_last_cry_time)/1000.f); // PROBE
 	m_last_cry_type						= internal_type;
 	m_last_cry_time						= Device.dwTimeGlobal;
+	m_last_cry_object_id				= object->ID();
 
 	if (fis_zero(object->rank_fright()) && !object->retreating())
 		for (const CMemberOrder *order : members())
@@ -296,6 +298,11 @@ bool CAgentMemberManager::cry_info_phrase	(const CAI_Stalker *object, u32 intern
 bool CAgentMemberManager::cry_noninfo_phrase	(const CAI_Stalker *object, u32 internal_type)
 {
 	return								((Device.dwTimeGlobal >= m_last_cry_time + iFloor(CRY_INTERVAL/object->rank_delay())) && can_cry_noninfo_phrase() && cry(object,internal_type));
+}
+
+bool CAgentMemberManager::waits_for_answer	(const CAI_Stalker *object, u32 internal_type) const
+{
+	return								((m_last_cry_object_id == object->ID()) && (m_last_cry_type == internal_type) && (Device.dwTimeGlobal < m_last_cry_time + ANSWER_TIME));
 }
 
 MemorySpace::squad_mask_type CAgentMemberManager::mask	(const ALife::_OBJECT_ID &object_id) const

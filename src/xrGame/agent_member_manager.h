@@ -32,6 +32,7 @@ private:
 	u32								m_throw_time_interval;
 	u32								m_last_cry_type;
 	u32								m_last_cry_time;
+	u16								m_last_cry_object_id;
 
 protected:
 	IC		CAgentManager			&object					() const;
@@ -69,6 +70,7 @@ public:
 			bool					can_cry_noninfo_phrase	() const;
 			bool					cry_info_phrase			(const CAI_Stalker *object, u32 internal_type);
 			bool					cry_noninfo_phrase		(const CAI_Stalker *object, u32 internal_type);
+			bool					waits_for_answer		(const CAI_Stalker *object, u32 internal_type) const;	// to this phrase of his, nobody has said anything after it
 			bool					can_throw_grenade		() const;
 			void					on_throw_completed		();
 	IC		const u32				&last_throw_time		() const;
