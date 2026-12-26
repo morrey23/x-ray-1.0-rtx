@@ -27,7 +27,7 @@ float CWeapon::GetFireDispersion(bool with_cartridge, bool for_crosshair)
 	return GetFireDispersion(m_fCurrentCartirdgeDisp, for_crosshair);
 }
 
-float CWeapon::GetBaseDispersion(float cartridge_k)
+float CWeapon::GetBaseDispersion(float cartridge_k) const
 {
 	return fireDispersionBase * cur_silencer_koef.fire_dispersion * cartridge_k * GetConditionDispersionFactor();
 }

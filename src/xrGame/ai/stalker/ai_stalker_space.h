@@ -126,10 +126,35 @@ namespace StalkerSpace {
 		eMeleeAnimationShove,
 	};
 
+	enum ELine {
+		eLineBack			= u32(0),		// behind the others, never the first
+		eLineMiddle,
+		eLineFront,							// goes first and round the enemy
+	};
+
+	// Where a man fights with a weapon of a class : the distances are parts of the reach of the weapon itself, see CWeapon::GetReach
+	struct SRangeStyle {
+		LPCSTR		m_name;
+		float		m_min;
+		float		m_best;
+		float		m_max;
+		float		m_hip_factor;			// of the spread on the run and from the hip
+		ELine		m_line;					// of the squad
+		bool		m_comes_closer;			// to an enemy who is farther than the maximum
+		bool		m_keeps_away;			// leaves when the enemy comes nearer than the minimum
+		bool		m_has_bursts;			// that cover the others
+	};
+
+	// the same of a man at this moment, metres
+	struct SRange {
+		float		m_min;
+		float		m_best;
+		float		m_max;
+	};
+
 	// how a launcher is used, every kind has a style of its own
 	struct SLaunchStyle {
-		float		m_min_distance;			// nearer the grenade is not armed yet, or he kills himself
-		float		m_max_distance;
+		float		m_max_distance;			// farther he does not try, whatever the grenade can
 		float		m_miss;					// of a man of the middle rank
 		float		m_aim_time;				// the same, milliseconds
 		float		m_interval;				// the same, between two launches
