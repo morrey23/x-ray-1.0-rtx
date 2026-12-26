@@ -225,6 +225,16 @@ protected:
 
 private:
 	MonsterSpace::EMovementType		m_movement_type;	// near the enemy
+	const CCoverPoint				*m_approach_cover;	// the end of the next metres to him, 0 : he goes straight
+	float							m_approach_distance;	// from it to the enemy, the next one has to be nearer
+	u32								m_approach_time;	// when it was looked for
+	const CCoverPoint				*m_dark_cover;		// where he goes back to, 0 : he comes nearer
+	u32								m_drop_back_time;
+	u32								m_drop_back_count;
+
+private:
+			void		approach					(const Fvector &enemy_position, u32 enemy_level_vertex_id);
+			bool		drop_back					(const CEntityAlive &enemy, const Fvector &enemy_position);
 
 public:
 						CStalkerActionSuddenAttack	(CAI_Stalker *object, LPCSTR action_name = "");

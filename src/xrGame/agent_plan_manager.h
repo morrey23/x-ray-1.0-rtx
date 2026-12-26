@@ -138,6 +138,7 @@ public:
 			float			partner_value		(const Fvector &position, const Fvector &partner_position) const;	// what is wrong with a place beside a partner, in the metres that he would run for another one
 			bool			goes_round			(const CAI_Stalker *stalker) const;
 			bool			can_detour			(const CAI_Stalker *stalker) const;
+			bool			can_steal_up		(const CAI_Stalker *stalker) const;	// in a squad, the others do not give him away
 			Fvector			detour_direction	(const CAI_Stalker *stalker) const;	// from the enemy to the place where he goes
 			bool			in_place			(const CAI_Stalker *stalker) const;	// he has gone round and waits
 			bool			can_attack			() const;

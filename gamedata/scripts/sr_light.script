@@ -64,14 +64,17 @@ end
 --' the light that falls on a man, get_luminocity: with less than that he needs his torch to search
 local dark = 0.15
 
---' he has lost his enemy and looks for him
-local function is_searching(stalker)
+--' he steals up in the dark, with a lower rank he forgets about his torch
+local min_stealth_rank = 300
+
+--' what he does in the fight, nil if he does not fight
+local function combat_action(stalker)
 	local manager = stalker:motivation_action_manager()
 	if not manager:initialized() or manager:current_action_id() ~= stalker_ids.action_combat_planner then
-		return false
+		return nil
 	end
 	local combat = cast_planner(manager:action(stalker_ids.action_combat_planner))
-	return combat:initialized() and combat:current_action_id() == stalker_ids.action_search_enemy
+	return combat:initialized() and combat:current_action_id() or nil
 end
 
 function check_light(stalker)
@@ -124,9 +127,15 @@ function check_light(stalker)
 
 	--'printf("[check_light %s] timezone_passed: light=%s, forced=%s", stalker:name(), tostring(light), tostring(forced))
 	--' The one who searches lights his way, also where the scheme wants no light. The one who steals up or lies in wait does not
-	if not forced and is_searching(stalker) then
+	local action = not forced and combat_action(stalker) or nil
+	if action == stalker_ids.action_search_enemy then
 		light = stalker:body_state() ~= move.crouch and
 			(light or torch:attachable_item_enabled() or stalker:get_luminocity() < dark)
+		forced = true
+	elseif (action == stalker_ids.action_sudden_attack or action == stalker_ids.action_detour_enemy) and
+		stalker:character_rank() >= min_stealth_rank
+	then
+		light = false
 		forced = true
 	end
 

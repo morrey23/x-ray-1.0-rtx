@@ -663,7 +663,7 @@ void CAI_Stalker::update_best_item_info()
 			m_best_item_to_kill->can_kill()
 			) {
 
-			if (!memory().enemy().selected())
+			if (!memory().enemy().selected() || keeps_weapon())
 				return;
 
 			ai().ef_storage().non_alife().member() = this;
