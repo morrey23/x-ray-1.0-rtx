@@ -4218,6 +4218,9 @@
     <ClInclude Include="smart_cover.h">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClInclude>
+    <ClInclude Include="motion_room.h">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClInclude>
     <ClInclude Include="stalker_combat_actions.h">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClInclude>
@@ -7782,6 +7785,9 @@
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat</Filter>
     </ClCompile>
     <ClCompile Include="smart_cover.cpp">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClCompile>
+    <ClCompile Include="motion_room.cpp">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClCompile>
     <ClCompile Include="stalker_combat_actions.cpp">
