@@ -399,17 +399,12 @@ static void PROBE_frozen(CAI_Stalker& object, CStalkerAnimationManager& manager,
 void CStalkerAnimationManager::update						()
 {
 	START_PROFILE("stalker/client_update/animations")
-	try {
-		update_impl			();
-		PROBE_frozen(object(), *this, *m_skeleton_animated); // PROBE
-		if (object().g_Alive()) PROBE_twitch(object(), *this, *m_skeleton_animated); // PROBE
-		if (object().g_Alive()) PROBE_carried(object(), *this, *m_skeleton_animated); // PROBE
-		if (object().g_Alive()) PROBE_slide(object(), *this, *m_skeleton_animated); // PROBE
-		if (object().g_Alive()) PROBE_feet(object(), *this, *m_skeleton_animated, m_previous_speed_direction, m_current_direction); // PROBE
-	}
-	catch(...) {
-		Msg					("! error in stalker with visual %s",*object().cNameVisual());
-		throw;
-	}
+	// it was caught here and thrown again, so nobody could see where it had happened
+	update_impl			();
+	PROBE_frozen(object(), *this, *m_skeleton_animated); // PROBE
+	if (object().g_Alive()) PROBE_twitch(object(), *this, *m_skeleton_animated); // PROBE
+	if (object().g_Alive()) PROBE_carried(object(), *this, *m_skeleton_animated); // PROBE
+	if (object().g_Alive()) PROBE_slide(object(), *this, *m_skeleton_animated); // PROBE
+	if (object().g_Alive()) PROBE_feet(object(), *this, *m_skeleton_animated, m_previous_speed_direction, m_current_direction); // PROBE
 	STOP_PROFILE
 }
