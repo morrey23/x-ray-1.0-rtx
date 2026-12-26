@@ -116,8 +116,10 @@ void CAI_Stalker::update_wound_stage()
 		if (m_wound_stage < stage && (stage == eWoundStageHeavy))
 			notify_comrades();
 
-		if (stage == eWoundStageDown)
+		if (stage == eWoundStageDown) {
 			StartBloodPool	();
+			m_last_chance	= false;
+		}
 		else if (m_wound_stage == eWoundStageDown)
 			StopBloodPool	();
 

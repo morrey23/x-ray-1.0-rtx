@@ -152,6 +152,7 @@ private:
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 	float							m_fRankLastStand;	// the probability that he fights on when he falls
+	bool							m_last_chance;		// the bullet that would kill him knocks him down, once in his life
 	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
 	float							m_fRankBurst;		// how long he fires at one who is near, a part of the burst of his weapon
 	float							m_fRankConfusion;	// so many seconds he is lost when a grenade falls near

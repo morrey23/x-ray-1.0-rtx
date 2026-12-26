@@ -768,6 +768,8 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankSuppression = personal(novice_rank_suppression, expirienced_rank_suppression);
 	m_fRankRecovery = _max(personal(novice_rank_recovery, expirienced_rank_recovery), 0.f);
 	m_fRankLastStand = personal(novice_rank_last_stand, expirienced_rank_last_stand);
+	static float const last_chance = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "last_chance", 0.f);
+	m_last_chance = ::Random.randF() < last_chance;
 	m_fRankClumsiness = personal(novice_rank_clumsiness, expirienced_rank_clumsiness);
 	m_fRankBurst = personal(novice_rank_burst, expirienced_rank_burst);
 	m_fRankConfusion = _max(personal(novice_rank_confusion, expirienced_rank_confusion), 0.f);

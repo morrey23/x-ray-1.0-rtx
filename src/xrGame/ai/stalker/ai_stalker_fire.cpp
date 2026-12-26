@@ -364,6 +364,12 @@ void CAI_Stalker::Hit(SHit* pHDS)
 	}
 	HDS.power = hit_power;
 
+	// not every man is dead at once : he falls, and a comrade may drag him away. Nothing saves from a bullet in the head
+	static float const		last_chance_health = .05f, last_chance_time = 1.5f;
+	bool const				bullet = (HDS.hit_type == ALife::eHitTypeFireWound) || (HDS.hit_type == ALife::eHitTypeExplosion);
+	bool const				head = (HDS.bone() != BI_NONE) && (HDS.bone() == smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect(), "bone_head")));
+	conditions().SetLastChance(m_last_chance && bullet && !head && !wounded() ? last_chance_health : 0.f, last_chance_time);
+
 	if (g_Alive())
 	{
 		bool already_critically_wounded = critically_wounded();
