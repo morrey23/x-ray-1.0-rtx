@@ -22,6 +22,7 @@ float ps_r5_light_size = 0.04f; // a bulb
 float ps_r5_bounce_lumscale = 1.3f;
 float ps_r5_air_haze = 1.f;
 float ps_r5_cloud_shade = 0.65f;
+int ps_r5_smoke_volume = 2;
 int ps_r5_scene_height = 720;
 
 // params in rays.h
@@ -216,6 +217,9 @@ CRayTracer::CRayTracer()
     m_air_frame = u32(-1);
     m_smoke_frame = u32(-1);
     m_has_smoke = false;
+    m_cells_frame = u32(-1);
+    m_has_volume = false;
+    m_view_frame = u32(-1);
     m_sun_frame = u32(-1);
     m_lit_frame = u32(-1);
     m_flash_time = -1.f;
@@ -270,6 +274,7 @@ bool CRayTracer::CreatePasses()
         { "air_rays" },
         { "air_gather" },
         { "smoke_rays" },
+        { "smoke_view" },
         { "combine" },
         { "flood", "GROUND" },
         { "flood" },
@@ -303,7 +308,7 @@ bool CRayTracer::CreateTargets()
         ComPtr<ID3D12Resource>* texture;
         DXGI_FORMAT format;
         u32 part; // of the size of the frame
-    } inner[26] = {
+    } inner[27] = {
         {          &m_between[0],       DXGI_FORMAT_R16G16_FLOAT,   1 },
         {          &m_between[1],       DXGI_FORMAT_R16G16_FLOAT,   1 },
         {         &m_gathered[0], DXGI_FORMAT_R16G16B16A16_FLOAT,   2 },
@@ -330,8 +335,9 @@ bool CRayTracer::CreateTargets()
         {             &m_ways[1], DXGI_FORMAT_R16G16B16A16_FLOAT,   2 },
         {     &m_ways_history[0], DXGI_FORMAT_R16G16B16A16_FLOAT,   2 },
         {     &m_ways_history[1], DXGI_FORMAT_R16G16B16A16_FLOAT,   2 },
+        {          &m_smoke_view, DXGI_FORMAT_R16G16B16A16_FLOAT, VIEW },
     };
-    for (u32 i = 0; i < 26; ++i)
+    for (u32 i = 0; i < 27; ++i)
         if (!HW12.CreateTarget(inner[i].format, width / inner[i].part, height / inner[i].part, *inner[i].texture))
             return false;
     if (!HW12.CreateTarget(full, smoke_width, smoke_height, m_smoke) ||
@@ -375,13 +381,14 @@ void CRayTracer::CreateViews()
             m_position.Get(), m_light.Get(), RImplementation.Post.GetExposure(), m_lamp_sum.Get(), m_lamp_share.Get(),
             m_lamp_history[1 - now].Get(), m_lamp_history[now].Get(), RImplementation.Post.GetDistance(1 - now),
             m_shadow.Get(), m_smoke_history[1 - now].Get(), m_ways[0].Get(), m_ways[1].Get(),
-            m_ways_history[1 - now].Get(), m_ground.Get(), m_flood.Get(), m_motion.Get() };
+            m_ways_history[1 - now].Get(), m_ground.Get(), m_flood.Get(), m_motion.Get(), m_smoke.Get(),
+            m_smoke_view.Get() };
         ID3D12Resource* bounce_written[BOUNCE_WRITTEN] = { m_gathered[0].Get(), m_gathered[1].Get(),
             m_history[now].Get(), m_history_distance[now].Get(), m_bounce.Get(), m_seen.Get(),
             m_mirror_history[now].Get(), m_mirror.Get(), m_air.Get(), m_air_history[now].Get(),
             RImplementation.Post.GetImage(), m_surface.Get(), m_lamp_sum.Get(), m_lamp_share.Get(),
             m_lamp_history[now].Get(), m_smoke_history[now].Get(), m_smoke.Get(), m_ways[0].Get(), m_ways[1].Get(),
-            m_ways_history[now].Get(), m_ground.Get(), m_flood.Get() };
+            m_ways_history[now].Get(), m_ground.Get(), m_flood.Get(), m_smoke_view.Get() };
         for (u32 i = 0; i < BOUNCE_READ; ++i, descriptor.ptr += step)
             HW12.pDevice->CreateShaderResourceView(bounce_read[i], bounce_read[i] == m_light.Get() ? &shine : nullptr,
                 descriptor);
@@ -1561,6 +1568,11 @@ bool CRayTracer::IsSmokeEnabled() const
     return m_static_instances && ps_r2_ls_flags_ext.test(R2FLAGEXT_SMOKE_RAYS);
 }
 
+bool CRayTracer::IsVolumeEnabled() const
+{
+    return IsSmokeEnabled() && ps_r5_smoke_volume > 0;
+}
+
 bool CRayTracer::HasAir() const
 {
     return m_air_frame == Device.dwFrame;
@@ -1588,6 +1600,7 @@ bool CRayTracer::BeginPass()
     HW12.pList->SetComputeRootShaderResourceView(11, m_faces->GetGPUVirtualAddress());
     HW12.pList->SetComputeRootShaderResourceView(12,
         (m_bent_vertices ? m_bent_vertices : m_faces)->GetGPUVirtualAddress()); // nobody reads it as long as nothing bends
+    HW12.pList->SetComputeRootConstantBufferView(13, GetSmokeCells());
     D3D12_GPU_DESCRIPTOR_HANDLE views = m_descriptors->GetGPUDescriptorHandleForHeapStart();
     HW12.pList->SetComputeRootDescriptorTable(4, views);
     views.ptr += FIRST_TEXTURE * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -2116,7 +2129,8 @@ void CRayTracer::Combine()
     SRays rays;
     FillRays(rays);
     rays.layer = (m_lit_frame == Device.dwFrame ? 1 : 0) | (m_sun_frame == Device.dwFrame ? 2 : 0) |
-        (m_history_frame == Device.dwFrame ? 4 : 0); // LAMPS, SUN and BOUNCE of combine.cs
+        (m_history_frame == Device.dwFrame ? 4 : 0) |
+        (m_view_frame == Device.dwFrame ? 8 : 0); // LAMPS, SUN, BOUNCE and SMOKE of combine.cs
     HW12.BeginTime(CHW12::TIME_COMBINE);
     HW12.pList->SetComputeRoot32BitConstants(0, sizeof(rays) / 4, &rays, 0);
     HW12.pList->ResourceBarrier(5, before);
@@ -2165,11 +2179,31 @@ void CRayTracer::RenderAir()
     m_air_frame = Device.dwFrame;
 }
 
+D3D12_GPU_VIRTUAL_ADDRESS CRayTracer::GetSmokeCells()
+{
+    ComPtr<ID3D12Resource>& cells = m_frames[HW12.GetFrame()].cells;
+    if (m_cells_frame != Device.dwFrame)
+    {
+        CEffect_Wind::SmokeBox box;
+        ZeroMemory(&box, sizeof(box));
+        box.low.set(1.f, 1.f, 1.f);
+        if (IsVolumeEnabled())
+            g_pGamePersistent->Environment().eff_Wind->FillSmoke(box, Device.vCameraPosition);
+        m_has_volume = box.low.x <= box.high.x;
+        CHECK_OR_EXIT(HW12.FillUpload(&box, sizeof(box), HW12.GetTemporary(), cells),
+            "DirectX 12 has no memory for the smoke, see the log.");
+        m_cells_frame = Device.dwFrame;
+    }
+    return cells->GetGPUVirtualAddress();
+}
+
 void CRayTracer::RenderSmoke()
 {
     const CEnvironment& environment = g_pGamePersistent->Environment();
+    GetSmokeCells();
     if (!IsSmokeEnabled() ||
-        !(m_has_smoke || RImplementation.Forward.HasMeshes() || environment.CurrentEnv->rain_density > 0.f))
+        !(m_has_smoke || m_has_volume || environment.eff_Wind->GetDustCount() || RImplementation.Forward.HasMeshes() ||
+            environment.CurrentEnv->rain_density > 0.f))
         return;
     PIX_EVENT(RAYS_SMOKE);
     if (!BeginPass())
@@ -2209,6 +2243,21 @@ void CRayTracer::RenderSmoke()
     HW12.pList->SetPipelineState(m_passes[PASS_SMOKE].Get());
     HW12.pList->Dispatch((u32(size.Width) + 7) / 8, (size.Height + 7) / 8, 1);
     HW12.pList->ResourceBarrier(3, after);
+    if (m_has_volume)
+    {
+        const u32 steps[] = { 0, 12, 20, 32 };
+        const D3D12_RESOURCE_BARRIER begin = CHW12::GetTransition(m_smoke_view.Get(), read, write);
+        const D3D12_RESOURCE_BARRIER end = CHW12::GetTransition(m_smoke_view.Get(), write, read);
+        rays.extent[0] = m_width / VIEW;
+        rays.extent[1] = m_height / VIEW;
+        rays.layer = steps[ps_r5_smoke_volume];
+        HW12.pList->SetComputeRoot32BitConstants(0, sizeof(rays) / 4, &rays, 0);
+        HW12.pList->ResourceBarrier(1, &begin);
+        HW12.pList->SetPipelineState(m_passes[PASS_SMOKE_VIEW].Get());
+        HW12.pList->Dispatch((rays.extent[0] + 7) / 8, (rays.extent[1] + 7) / 8, 1);
+        HW12.pList->ResourceBarrier(1, &end);
+        m_view_frame = Device.dwFrame;
+    }
     HW12.EndTime();
     EndPass();
     m_smoke_frame = Device.dwFrame;

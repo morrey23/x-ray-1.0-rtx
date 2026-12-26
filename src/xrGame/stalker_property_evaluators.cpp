@@ -411,7 +411,10 @@ CStalkerPropertyEvaluatorCriticallyWounded::CStalkerPropertyEvaluatorCriticallyW
 
 _value_type CStalkerPropertyEvaluatorCriticallyWounded::evaluate	()
 {
-	return						(m_storage->property(eWorldPropertyStartedToKneel) || m_storage->property(eWorldPropertyStartedToCower) || object().critically_wounded() || object().should_cower());
+	return						(
+		m_storage->property(eWorldPropertyStartedToKneel) || m_storage->property(eWorldPropertyStartedToCower) || m_storage->property(eWorldPropertyStartedToGrope) ||
+		object().critically_wounded() || object().should_cower() || object().should_grope()
+	);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -440,6 +443,20 @@ CStalkerPropertyEvaluatorShouldCower::CStalkerPropertyEvaluatorShouldCower	(CAI_
 _value_type CStalkerPropertyEvaluatorShouldCower::evaluate	()
 {
 	return						(m_storage->property(eWorldPropertyStartedToCower) || object().should_cower());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldGrope
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldGrope::CStalkerPropertyEvaluatorShouldGrope	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited		(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldGrope::evaluate	()
+{
+	return						(m_storage->property(eWorldPropertyStartedToGrope) || object().should_grope());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -534,6 +551,30 @@ _value_type CStalkerPropertyEvaluatorShouldAttackMelee::evaluate	()
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldAttackClose
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldAttackClose::CStalkerPropertyEvaluatorShouldAttackClose	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldAttackClose::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToAttackClose))
+		return					(true);
+
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_storage->property(eWorldPropertyStartedToLaunchGrenade) || object().critically_wounded())
+		return					(false);
+
+	// while he gets up his chance is over
+	if (m_storage->property(eWorldPropertyStartedToLieDown) || m_storage->property(eWorldPropertyStartedToHeal))
+		return					(false);
+
+	return						(object().should_attack_close());
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorShouldLaunchGrenade
 //////////////////////////////////////////////////////////////////////////
 
@@ -547,7 +588,7 @@ _value_type CStalkerPropertyEvaluatorShouldLaunchGrenade::evaluate	()
 	if (m_storage->property(eWorldPropertyStartedToLaunchGrenade))
 		return					(true);
 
-	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_storage->property(eWorldPropertyStartedToAttackMelee) || object().critically_wounded())
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_storage->property(eWorldPropertyStartedToAttackClose) || object().critically_wounded())
 		return					(false);
 
 	// it is not worth getting up

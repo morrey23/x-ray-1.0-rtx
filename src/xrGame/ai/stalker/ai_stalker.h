@@ -53,6 +53,8 @@ namespace StalkerSpace {
 	enum EStance;
 	enum EMeleeAnimation;
 	struct SLaunchStyle;
+	struct SRangeStyle;
+	struct SRange;
 };
 
 namespace smart_cover {
@@ -193,7 +195,8 @@ public:
 		CWeapon						*m_weapon;			// 0 if he does not launch anything
 		Fvector						m_place;			// he fires from there
 		u32							m_level_vertex_id;
-		Fvector						m_target;
+		Fvector						m_target;			// he aims there
+		Fvector						m_burst;			// and there it goes off, something may be on the way
 		bool						m_crouch;
 		bool						m_steep;			// the higher of the two arcs
 		bool						m_fires;			// at this very moment
@@ -205,6 +208,10 @@ public:
 private:
 	CLaunch							m_launch;
 	u32								m_next_launch_time;
+
+	// shotguns
+	u32								m_last_advance_time;		// from one cover to another that is nearer to the enemy
+	u32								m_next_close_attack_time;
 
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
@@ -381,6 +388,13 @@ public:
 	bool						sniper() const;
 	bool						machine_gunner() const;
 	bool						grenadier() const;
+	bool						shotgunner() const;
+	const StalkerSpace::SRangeStyle	&range_style() const;		// of his main weapon
+	StalkerSpace::SRange		range() const;
+	bool						comes_closer(const Fvector &enemy_position) const;	// it is too far for his weapon
+	bool						keeps_away(const Fvector &enemy_position) const;	// it is too near
+	float						shot_distance() const;		// the one with a shotgun waits till the enemy is so near
+	bool						enemy_distracted() const;
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
 	bool						should_change_place() const;
@@ -433,8 +447,8 @@ private:
 	bool						worth_grenade(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &position) const;
 	bool						can_launch_at(const CWeapon &launcher, const CEntityAlive &enemy) const;
 	bool						launch_failed() const;		// from here, not long ago
-	bool						find_launch_target(const CWeapon &launcher, const CEntityAlive &enemy, Fvector &result) const;
-	bool						find_launch_place(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &target);
+	bool						find_launch_target(const CWeapon &launcher, const CEntityAlive &enemy, Fvector &enemy_position, Fvector &result) const;
+	bool						find_launch_place(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &enemy_position, const Fvector &target);
 	void						add_danger_location(const Fvector &position, float radius);
 	void						can_kill_entity(const Fvector &position, const Fvector &direction, float distance, collide::rq_results& rq_storage);
 	void						can_kill_entity_from(const Fvector &position, Fvector direction, float distance);
@@ -455,11 +469,17 @@ public:
 	bool						steps_back() const;
 	bool						hip_fire_mode() const;
 	bool						looked_out() const;
+	u32							combat_action_id() const;	// -1 if he does not fight
 	const CStalkerActionBase	*combat_action(u32 action_id) const;
 	const CStalkerCombatActionSmartCover	*smart_cover_action() const;
 
 	bool						can_start_melee();
 	bool						should_attack_melee();
+	bool						should_attack_close();
+	bool						attacks_close() const;
+	u32							max_close_shot_count() const;	// from one place, then he disappears
+	const CCoverPoint			*find_close_cover(const CEntityAlive &enemy, float min_step) const;
+	void						on_close_attack_completed();
 	bool						enemy_reached(const CEntityAlive &enemy) const;
 	CWeapon						*melee_weapon() const;
 	u32							melee_slot() const;
@@ -476,6 +496,7 @@ public:
 	CInventoryItem				*medkit() const;
 
 	static const StalkerSpace::SLaunchStyle	&launch_style(const CWeapon &launcher);
+	static float				launch_min_distance(const CWeapon &launcher);	// nearer he kills himself, or the grenade is not armed yet
 	CWeapon						*grenade_launcher() const;	// that he can fire from, 0 if he has no grenades for it
 	bool						ready_to_launch() const;
 	bool						should_launch_grenade();
@@ -493,6 +514,8 @@ public:
 
 	virtual	void						stun(float power, const Fvector &position);
 	bool						should_kneel() const;
+	bool						should_grope() const;	// a novice in thick smoke covers his eyes with his hand, and after a while again
+	bool						makes_use_of_smoke() const;	// he knows where the enemy is, and the enemy does not know where he goes
 	bool						seize(const Fvector &position, LPCSTR motion);
 	IC		bool						seized() const;
 	IC		const MotionID				&seize_motion() const;
@@ -880,6 +903,7 @@ private:
 public:
 	void						best_cover_invalidate();
 	void						best_cover_can_try_advance();
+	bool						can_come_closer() const;
 	bool						best_cover_exposed() const;
 	const CCoverPoint			*best_cover(const Fvector &position_to_cover_from);
 	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
@@ -1164,7 +1188,7 @@ public:
 	IC		void						throw_time_interval(const u32 &value);
 
 public:
-	bool						too_far_to_kill_enemy(const Fvector &position);
+	bool						too_far_to_kill_enemy(const Fvector &position) const;
 
 public:
 	virtual	float						shedule_Scale();

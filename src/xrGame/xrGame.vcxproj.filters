@@ -5619,6 +5619,9 @@
     <ClInclude Include="InventoryBox.h">
       <Filter>Core\Client\Objects\inventory_box</Filter>
     </ClInclude>
+    <ClInclude Include="BodyPiece.h">
+      <Filter>Core\Client\Particles</Filter>
+    </ClInclude>
     <ClInclude Include="ParticlesObject.h">
       <Filter>Core\Client\Particles</Filter>
     </ClInclude>
@@ -8998,6 +9001,9 @@
     </ClCompile>
     <ClCompile Include="InventoryBox.cpp">
       <Filter>Core\Client\Objects\inventory_box</Filter>
+    </ClCompile>
+    <ClCompile Include="BodyPiece.cpp">
+      <Filter>Core\Client\Particles</Filter>
     </ClCompile>
     <ClCompile Include="ParticlesObject.cpp">
       <Filter>Core\Client\Particles</Filter>

@@ -61,7 +61,6 @@ IC	void CStalkerAnimationManager::update_tracks			()
 #ifdef USE_HEAD_BONE_PART_FAKE
 IC	void CStalkerAnimationManager::play_script_impl			()
 {
-	clear_unsafe_callbacks	();
 	global().reset			();
 	torso().reset			();
 	m_sign.reset			();
@@ -93,7 +92,6 @@ IC	void CStalkerAnimationManager::play_script_impl			()
 #else // USE_HEAD_BONE_PART_FAKE
 IC	void CStalkerAnimationManager::play_script_impl			()
 {
-	clear_unsafe_callbacks	();
 	global().reset			();
 	head().reset			();
 	torso().reset			();
@@ -171,7 +169,6 @@ bool CStalkerAnimationManager::play_global					()
 	bool					animation_movement_controller = false;
 	const MotionID			&global_animation = assign_global_animation(animation_movement_controller);
 	if (!global_animation) {
-		clear_unsafe_callbacks	();
 		global().reset		();
 		return				(false);
 	}
@@ -191,6 +188,11 @@ IC	void CStalkerAnimationManager::play_torso				()
 {
 	torso().animation		(assign_torso_animation());
 	torso().play			(m_skeleton_animated,torso_play_callback,false,false);
+
+	// some of the motions come in a tenth of a second, the upper body would jump
+	static const float		max_accrue = 4.f;
+	if (torso().blend())
+		torso().blend()->blendAccrue	= _min(torso().blend()->blendAccrue,max_accrue);
 
 	// the hands keep up with the weapon : CWeapon::GetMotionDelay
 	CWeapon const* const	weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());

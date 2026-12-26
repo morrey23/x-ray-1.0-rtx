@@ -38,5 +38,6 @@ water_point main(uint number : SV_VertexID)
 	o.from_eye	= p.xyz - eye_position;
 	o.light		= color.rgb + hemi_color * (0.5 + 0.5 * N.y) * normal.w + sun_color * dot(N, -sun_way) * color.w + ambient;
 	o.clear		= get_clear(o.position.w);
+	o.veil		= get_veil(eye_position, normalize(o.from_eye), length(o.from_eye));
 	return o;
 }

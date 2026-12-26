@@ -50,6 +50,7 @@ private:
 
 private:
 	EMovementDirection				m_previous_speed_direction;
+	float							m_start_body_offset;	// of the body from the way when the legs took this direction
 	u32								m_change_direction_time;
 	mutable int						m_looking_back;
 
@@ -99,8 +100,6 @@ public:
 	struct callback_params {
 		Fmatrix const*				m_rotation;
 		CAI_Stalker const*			m_object;
-		CBlend const* const*		m_blend;
-		bool						m_forward;
 
 							callback_params	()
 		{
@@ -111,8 +110,6 @@ public:
 		{
 			m_rotation				= 0;
 			m_object				= 0;
-			m_blend					= 0;
-			m_forward				= false;
 		}
 	}; // struct callback_params
 
@@ -148,6 +145,8 @@ private:
 	IC		float					legs_switch_factor		() const;
 			void					legs_assign_direction	(float switch_factor, const EMovementDirection &direction);
 			void					legs_process_direction	(float yaw);
+			float					legs_mixed_part			();
+			EMovementDirection		legs_direction			(float yaw, bool started);
 			MotionID				legs_move_animation		();
 			MotionID				legs_no_move_animation	();
 
@@ -160,7 +159,6 @@ private:
 			MotionID				assign_sign_animation	();
 			MotionID				assign_legs_animation	();
 	const CStalkerAnimationScript	&assign_script_animation();
-			void					clear_unsafe_callbacks	();
 
 public:
 			bool					can_sprint				();
@@ -241,9 +239,6 @@ public:
 public:
 			void					remove_bone_callbacks		();
 			void					assign_bone_callbacks		();
-			void					assign_bone_blend_callbacks	(bool const& forward_direction);
-			bool					forward_blend_callbacks		() const;
-			bool					backward_blend_callbacks	() const;
 };
 
 #include "stalker_animation_manager_inline.h"

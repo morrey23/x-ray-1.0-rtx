@@ -2,10 +2,13 @@
 #define ROOT "RootConstants(num32BitConstants=6, b0), CBV(b1), SRV(t0, visibility=SHADER_VISIBILITY_VERTEX), SRV(t1, visibility=SHADER_VISIBILITY_VERTEX), " \
 	"DescriptorTable(SRV(t2, numDescriptors=5, flags=DATA_VOLATILE)), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
+	"CBV(b2), " \
 	"StaticSampler(s0, filter=FILTER_ANISOTROPIC, maxAnisotropy=8), " \
 	"StaticSampler(s1, filter=FILTER_MIN_MAG_MIP_LINEAR, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP), " \
 	"StaticSampler(s2, filter=FILTER_ANISOTROPIC, maxAnisotropy=8, addressU=TEXTURE_ADDRESS_CLAMP, addressV=TEXTURE_ADDRESS_CLAMP), " \
 	"StaticSampler(s3, filter=FILTER_MIN_MAG_MIP_LINEAR)"
+
+#include "r5\cells.h"
 
 cbuffer draw : register(b0)		// CForward::SDraw
 {
@@ -29,6 +32,7 @@ static const uint	FARTHEST	= 512;	// behind everything, as the sun
 static const uint	NEAREST		= 1024;	// before everything: the lens of the eye shows it
 static const uint	PLAIN		= 2048;	// it has no texture: a doorway that is so far away that the room behind it is not drawn
 static const uint	COLORLESS	= 4096;	// its texture tells only how much of it there is: particle_alphaonly.ps
+static const uint	ADDED		= 8192;	// to the picture, whatever its alpha says
 static const uint	SOFT		= 1;	// of water: the ground is seen through it
 
 cbuffer frame : register(b1)	// CForward::SParams; the names that watermove.h asks for are those of the game
@@ -75,6 +79,7 @@ struct particle_point
 	float	clear		: TEXCOORD2;	// 0 is all fog
 	float4	color		: COLOR0;
 	float3	from_eye	: TEXCOORD3;
+	float	veil		: TEXCOORD4;	// what the smoke before it leaves of the sight: get_veil
 	float4	position	: SV_Position;
 };
 
@@ -88,6 +93,7 @@ struct water_point
 	float3	from_eye	: TEXCOORD5;
 	float3	light		: COLOR0;
 	float	clear		: COLOR1;		// 0 is all fog
+	float	veil		: COLOR2;
 	float4	position	: SV_Position;
 };
 

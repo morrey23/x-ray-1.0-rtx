@@ -1,0 +1,90 @@
+// DX12: the smoke as the eye sees it, a volume with billows and torn edges, one pixel for four of the frame: combine.cs lays it over the picture. On the way
+// of the eye the places lie the closer the nearer they are; the light at each of them is that of smoke_rays.cs, with the shadows of the walls and of the
+// smoke itself in it. It comes out as brightness that the eye sees, in alpha is what is left of all that is behind.
+#include "r5\bounce.h"
+#include "r5\smoke.h"
+
+static const float3	PALE	= float3(0.66, 0.67, 0.69);		// of a grenade
+static const float3	DARK	= float3(0.27, 0.28, 0.30);		// of the powder
+static const float	NEAR	= 0.9;		// metres before the eye where it only comes up: a billow is no plate before the face
+static const float	PALE_BILLOW	= 1.1;	// thickness of a metre inside of one
+static const float	DARK_BILLOW	= 3;	// times as thick as it all is on the average: that of the powder is more even
+
+// The small billows roll round the large ones. All of it drifts, rises and goes with the wind. In bright how light is a billow there: most light comes from
+// above, and little of it into the folds.
+float get_billows(float3 p, out float bright)
+{
+	const float3 at		= p - float3(wind.x, 0, wind.y) * time * wind.z * 0.8;
+	float3 around, slope, unused;
+	const float large	= get_hills(at * 0.42 + float3(0.03, -0.07, 0.02) * time, around);
+	const float3 rolled	= at + around * 0.4;
+	const float middle	= get_hills(rolled * 1.25 + float3(-0.05, -0.16, 0.06) * time, slope);
+	const float small	= get_hills(rolled * 3.3 + float3(0.10, -0.38, -0.08) * time, unused);
+	const float sum		= large * 0.45 + middle * 0.35 + small * 0.2;
+	bright	= max(1 - 0.9 * (around.y * 0.45 + slope.y * 0.35) - 1.2 * (sum - 0.5), 0.2);
+	return sum;
+}
+
+// As thick as the cells say on the average, but not everywhere the same: there are billows and holes between them, the fewer the more there is of it. So a
+// cloud is torn at its edge, and what is left of it hangs in shreds.
+float2 get_smoke(float3 p, out float bright)
+{
+	float2 thickness	= get_thickness(p);
+	bright	= 1;
+	if (thickness.x < 0.004)
+		return 0;
+	float3 moved	= p;
+	for (uint i = 0; i < stir_count; ++i)
+	{
+		static const float LASTS	= 0.7;		// seconds that the trace stays behind him
+		const float3 from	= p - stirs[i].xyz;
+		const float ago		= clamp(-dot(from, stir_ways[i].xyz) / dot(stir_ways[i].xyz, stir_ways[i].xyz), 0, LASTS);
+		const float3 aside	= from + stir_ways[i].xyz * ago;
+		const float much	= exp(-dot(aside, aside) / (stirs[i].w * stirs[i].w)) * (1 - ago / LASTS);
+		thickness	*= 1 - 0.7 * much;
+		moved		-= stir_ways[i].xyz * much * 0.25;
+	}
+	const float pale	= thickness.y / thickness.x;
+	const float billow	= max(lerp(min(thickness.x * DARK_BILLOW, thickest), PALE_BILLOW, pale), thickness.x * 1.02);
+	const float share	= clamp(thickness.x / billow, 0.02, 0.97);
+	const float edge	= 0.5 - 0.0616 * log(share / (1 - share));		// so much of get_billows is above it
+	return smoothstep(edge - 0.07, edge + 0.07, get_billows(moved, bright)) * billow * float2(1, pale);
+}
+
+[RootSignature(ROOT)]
+[numthreads(8, 8, 1)]
+void main(uint3 id : SV_DispatchThreadID)
+{
+	if (any(id.xy >= extent))
+		return;
+	const float2 size	= get_size();
+	const int2 pixel	= get_view_pixel(id.xy, size);
+	const float3 path	= get_way_from_eye(pixel, size);
+	const float far		= length(path);
+	const float3 way	= path / far;
+	const float ahead	= dot(way, normalize(get_way_from_eye(0.5, 0.5)));
+	float4 seen	= float4(0, 0, 0, 1);
+	float2 part	= float2(0, depth[pixel] < HUD ? 0 : depth[pixel] < 1 ? far : 1000);
+	if (enter_cells(eye, way, part))
+	{
+		const float start	= frac(get_noise(id.xy) + moment * 0.61803399);
+		const uint steps	= layer;
+		float before	= 0;
+		for (uint i = 0; i < steps && seen.a > 0.01; ++i)
+		{
+			const float next	= pow((i + 1.0) / steps, 2);
+			const float t		= part.x + (part.y - part.x) * lerp(before, next, start);
+			float bright;
+			const float2 thickness	= get_smoke(eye + way * t, bright) * smoothstep(0.1, NEAR, t);
+			if (thickness.x > 0)
+			{
+				const float stays	= exp(-thickness.x * (part.y - part.x) * (next - before));
+				const float3 light	= get_smoke(smoke_light, linear_wrap, (pixel + 0.5) / size, t * ahead).rgb;
+				seen.rgb	+= seen.a * (1 - stays) * get_bright(light) * bright * lerp(DARK, PALE, thickness.y / thickness.x);
+				seen.a		*= stays;
+			}
+			before	= next;
+		}
+	}
+	smoke_view_out[id.xy]	= seen;
+}

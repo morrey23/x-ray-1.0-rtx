@@ -25,6 +25,8 @@ class	CStateBloodsuckerAbduct : public CState<_Object> {
 
 	u16					m_victim;				// ID, the man may be deleted at any moment
 	Fvector				m_place;				// where he was seized
+	Fvector				m_target;				// he drags the body there
+	u32					m_target_vertex;
 
 	u32					m_time_search;			// not before it
 
@@ -69,8 +71,13 @@ private:
 			bool		is_hurt					(float health_loss) const;
 			void		take					(CAI_Stalker &man);
 			bool		leap					(CAI_Stalker &man);
-			bool		find_landing			(CAI_Stalker &man, Fvector &position) const;
+			void		drag					(CAI_Stalker &man);
 			void		run_away				();
+
+			typedef bool (CStateBloodsuckerAbduct<_Object>::*check_place)(const Fvector &position) const;
+			bool		can_leap_to				(const Fvector &position) const;
+			bool		can_drag_to				(const Fvector &position) const;
+			bool		find_place				(CAI_Stalker &man, float distance, check_place check, Fvector &position, u32 &vertex_id) const;
 };
 
 #include "bloodsucker_abduct_inline.h"

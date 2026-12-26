@@ -1,0 +1,133 @@
+// The smoke that the game keeps in cells of some metres, for all who look through it or light it: CEffect_Wind::SmokeBox. Over a grenade there is a thick
+// ball beside, and who runs through it leaves a trace. A cell knows where a wall ends it: smoke does not come through.
+static const int3	CELLS	= int3(24, 8, 24);
+
+cbuffer smoke_cells : register(b2)
+{
+	float3	cells_corner;		// of the first one
+	float	cell_size;
+	float3	cells_low;			// between these two there is all of it, there is none if they are the wrong way round
+	uint	ball_count;
+	float3	cells_high;
+	uint	stir_count;
+	float	thickest;			// of a metre, at 255
+	float3	cells_unused;
+	float4	balls[8];			// in w how large
+	float4	ball_thickness[8];
+	float4	stirs[6];			// who runs: in w how wide he is
+	float4	stir_ways[6];		// how far he comes in a second
+	uint4	cells[1152];		// a byte of thickness, 4 bits of how pale it is, 3 bits for each side
+};
+
+bool has_cells()
+{
+	return cells_low.x <= cells_high.x;
+}
+
+// Leaves the part of the way that can lead through smoke. False if there is none.
+bool enter_cells(float3 from, float3 way, inout float2 part)
+{
+	if (!has_cells())
+		return false;
+	const float3 slow	= 1 / ((step(0, way) * 2 - 1) * max(abs(way), 0.00001));
+	const float3 a		= (cells_low - from) * slow;
+	const float3 b		= (cells_high - from) * slow;
+	const float3 first	= min(a, b);
+	const float3 last	= max(a, b);
+	part	= float2(max(part.x, max(first.x, max(first.y, first.z))), min(part.y, min(last.x, min(last.y, last.z))));
+	return part.y > part.x;
+}
+
+uint get_cell(int3 place)
+{
+	if (any(place < 0) || any(place >= CELLS))
+		return 0;
+	const uint index	= place.x + (place.z + place.y * CELLS.z) * CELLS.x;
+	return cells[index >> 2][index & 3];
+}
+
+// Of a metre: exp(-thickness) of the light comes out behind it. In y so much of that is the pale smoke of a grenade.
+float2 get_thickness(uint cell)
+{
+	const float share	= (cell & 255) / 255.0;
+	return share * share * thickest * float2(1, (cell >> 8 & 15) / 15.0);
+}
+
+float get_balls(float3 p)
+{
+	float thickness	= 0;
+	for (uint i = 0; i < ball_count; ++i)
+		thickness	+= ball_thickness[i].x * smoothstep(1, 0.45, length(p - balls[i].xyz) / balls[i].w);
+	return thickness;
+}
+
+// Even between the middles of the cells, but where a wall is there it ends.
+float2 get_thickness(float3 p)
+{
+	static const float SOFT	= 10;		// a third of a metre
+	const float3 at		= (p - cells_corner) / cell_size;
+	const int3 place	= int3(floor(at));
+	const float3 inside	= at - place;
+	const uint cell		= get_cell(place);
+	float3 off		= inside - 0.5;
+	float ends		= 1;
+	if (cell)
+		for (uint axis = 0; axis < 3; ++axis)
+		{
+			const uint high	= cell >> (12 + axis * 6) & 7;
+			const uint low	= cell >> (15 + axis * 6) & 7;
+			if (high < 7)
+			{
+				ends		*= saturate(((high + 1) / 7.0 - inside[axis]) * SOFT + 0.5);
+				off[axis]	= min(off[axis], 0);
+			}
+			if (low > 0)
+			{
+				ends		*= saturate((inside[axis] - (low - 1) / 7.0) * SOFT + 0.5);
+				off[axis]	= max(off[axis], 0);
+			}
+		}
+	const int3 side		= int3(sign(off));
+	const float3 share	= abs(off);
+	float2 sum	= 0;
+	for (uint i = 0; i < 8; ++i)
+	{
+		const int3 step		= int3(i & 1, i >> 1 & 1, i >> 2);
+		const float3 parts	= lerp(1 - share, share, step);
+		const float weight	= parts.x * parts.y * parts.z;
+		if (weight > 0)
+			sum	+= get_thickness(get_cell(place + side * step)) * weight;
+	}
+	return sum * ends + get_balls(p);
+}
+
+// What is left of the sight after so much of the way.
+float get_veil(float3 from, float3 way, float length)
+{
+	static const uint STEPS	= 8;
+	float2 part	= float2(0, length);
+	if (!enter_cells(from, way, part))
+		return 1;
+	float thickness	= 0;
+	for (uint i = 0; i < STEPS; ++i)
+		thickness	+= get_thickness(from + way * lerp(part.x, part.y, (i + 0.5) / STEPS)).x;
+	return exp(-thickness * (part.y - part.x) / STEPS);
+}
+
+// And of the light: it is thrown from one side to the other in there, and more of it comes out than one can see through. So the smoke shades itself and what
+// is behind it. The cells as they are do for that.
+float get_shade(float3 from, float3 way, float length)
+{
+	static const uint STEPS		= 6;
+	static const float SHARE	= 0.35;
+	float2 part	= float2(0, length);
+	if (!enter_cells(from, way, part))
+		return 1;
+	float thickness	= 0;
+	for (uint i = 0; i < STEPS; ++i)
+	{
+		const float3 p	= from + way * lerp(part.x, part.y, (i + 0.5) / STEPS);
+		thickness	+= get_thickness(get_cell(int3(floor((p - cells_corner) / cell_size)))).x + get_balls(p);
+	}
+	return exp(-thickness * (part.y - part.x) / STEPS * SHARE);
+}

@@ -15,6 +15,7 @@
 
 #include "../control_animation_base.h"
 #include "../control_movement_base.h"
+#include "../control_path_builder_base.h"
 #include "../control_rotation_jump.h"
 
 #include "../../../sound_player.h"
@@ -464,6 +465,19 @@ void CAI_Bloodsucker::HitEntity(const CEntity *pEntity, float fDamage, float imp
 		u16 bone_id = smart_cast<IKinematics*>(Actor()->Visual())->LL_BoneID("bip01_head");
 		Actor()->conditions().AddWound(m_vampire_wound, ALife::eHitTypeWound, bone_id);
 	}
+}
+
+// with a body in his hand he does not run as fast as the unseen do
+void CAI_Bloodsucker::TranslateActionToPathParams()
+{
+	if ((anim().m_tAction != ACT_RUN) || !character_physics_support()->movement()->PHCapture()) {
+		inherited::TranslateActionToPathParams();
+		return;
+	}
+
+	path().set_velocity_mask	(MonsterMovement::eVelocityParamsRun);
+	path().set_desirable_mask	(MonsterMovement::eVelocityParameterRunNormal);
+	path().enable_path			();
 }
 
 bool CAI_Bloodsucker::in_solid_state()

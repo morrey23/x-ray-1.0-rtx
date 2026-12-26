@@ -54,6 +54,8 @@
 #define ABDUCT_TAKE_TIME			2500
 #define ABDUCT_LEAP_COUNT			2
 #define ABDUCT_CARRY_TIME			8000
+#define ABDUCT_DRAG_DIST			15.f		// straight on
+#define ABDUCT_DRAG_WIDTH			0.8f		// to both sides of the way, the body needs it
 #define ABDUCT_RETREAT_TIME			4000
 
 TEMPLATE_SPECIALIZATION
@@ -79,6 +81,7 @@ void CStateBloodsuckerAbductAbstract::initialize()
 	const CAI_Stalker	*man = find_victim();
 	m_victim			= man ? man->ID() : u16(-1);
 	m_leap_count		= 0;
+	m_target_vertex		= u32(-1);
 	m_health			= object->conditions().GetHealth();
 
 	object->start_invisible_predator	();
@@ -290,7 +293,7 @@ void CStateBloodsuckerAbductAbstract::execute_carry()
 		return;
 	}
 
-	run_away							();
+	drag								(*man);
 }
 
 TEMPLATE_SPECIALIZATION
@@ -525,7 +528,8 @@ bool CStateBloodsuckerAbductAbstract::leap(CAI_Stalker &man)
 	++m_leap_count;
 
 	Fvector	position;
-	if (!find_landing(man, position))
+	u32	vertex_id;
+	if (!find_place(man, object->m_abduct_distance, &CStateBloodsuckerAbductAbstract::can_leap_to, position, vertex_id))
 		return false;
 
 	object->com_man().script_jump		(position, -1.f);
@@ -533,13 +537,77 @@ bool CStateBloodsuckerAbductAbstract::leap(CAI_Stalker &man)
 	return true;
 }
 
+// along open straight ways, at a corner the body would be caught
+TEMPLATE_SPECIALIZATION
+void CStateBloodsuckerAbductAbstract::drag(CAI_Stalker &man)
+{
+	static const float					arrive_distance = 1.5f;
+
+	if ((m_target_vertex == u32(-1)) || (m_target.distance_to(object->Position()) < arrive_distance))
+		if (!find_place(man, ABDUCT_DRAG_DIST, &CStateBloodsuckerAbductAbstract::can_drag_to, m_target, m_target_vertex))
+			m_target_vertex				= u32(-1);
+
+	if (m_target_vertex == u32(-1))
+		run_away						();
+	else {
+		object->set_action				(ACT_RUN);
+		object->path().set_target_point	(m_target, m_target_vertex);
+		object->path().set_rebuild_time	(1000);
+		object->path().set_use_covers	(false);
+		object->path().set_distance_to_end	(0.5f);
+		object->path().set_use_dest_orient	(false);
+	}
+
+	object->anim().accel_activate		(eAT_Calm);
+	object->anim().accel_set_braking	(false);
+}
+
+TEMPLATE_SPECIALIZATION
+bool CStateBloodsuckerAbductAbstract::can_leap_to(const Fvector &position) const
+{
+	return (object->com_man().can_jump(position));
+}
+
+TEMPLATE_SPECIALIZATION
+bool CStateBloodsuckerAbductAbstract::can_drag_to(const Fvector &position) const
+{
+	const CLevelGraph					&graph = ai().level_graph();
+	const Fvector						start = object->Position();
+	const u32							start_vertex = object->ai_location().level_vertex_id();
+
+	Fvector	side;
+	side.sub							(position, start);
+	side.set							(side.z, 0.f, -side.x);
+	side.normalize_safe					();
+
+	static const float					offsets[] = { 0.f, -ABDUCT_DRAG_WIDTH, ABDUCT_DRAG_WIDTH };
+	for (float offset : offsets) {
+		const Fvector					to = Fvector().mad(position, side, offset);
+		if (!graph.valid_vertex_position(to))	return false;
+
+		// he may stand by a wall now
+		Fvector							from = Fvector().mad(start, side, offset);
+		u32								vertex = graph.check_position_in_direction(start_vertex, start, from);
+		if (!graph.valid_vertex_id(vertex)) {
+			from						= start;
+			vertex						= start_vertex;
+		}
+
+		vertex							= graph.check_position_in_direction(vertex, from, to);
+		if (!graph.valid_vertex_id(vertex) || !object->control().path_builder().accessible(vertex))	return false;
+	}
+
+	return true;
+}
+
 // far, dark and away from the people
 TEMPLATE_SPECIALIZATION
-bool CStateBloodsuckerAbductAbstract::find_landing(CAI_Stalker &man, Fvector &position) const
+bool CStateBloodsuckerAbductAbstract::find_place(CAI_Stalker &man, float max_distance, check_place check, Fvector &position, u32 &vertex_id) const
 {
 	static const u32					directions = 12;
 	static const float					parts[] = { 1.f, .75f, .5f };
 	static const float					dark_value = 10.f;		// it is worth so many metres
+	static const float					ahead_value = 6.f;		// he does not swing the body round
 
 	xr_vector<CEntityAlive*>			fellows;
 	get_fellows							(man, ABDUCT_ALARM_DIST, fellows);
@@ -550,7 +618,7 @@ bool CStateBloodsuckerAbductAbstract::find_landing(CAI_Stalker &man, Fvector &po
 
 	for (u32 i = 0; i < directions; ++i) {
 		for (float part : parts) {
-			Fvector						point = Fvector().mad(start, Fvector().setHP(PI_MUL_2*float(i)/float(directions), 0.f), part*object->m_abduct_distance);
+			Fvector						point = Fvector().mad(start, Fvector().setHP(PI_MUL_2*float(i)/float(directions), 0.f), part*max_distance);
 			if (!graph.valid_vertex_position(point))	continue;
 
 			const u32					vertex = graph.check_position_in_direction(object->ai_location().level_vertex_id(), start, point);
@@ -561,10 +629,14 @@ bool CStateBloodsuckerAbductAbstract::find_landing(CAI_Stalker &man, Fvector &po
 			for (const CEntityAlive *fellow : fellows)
 				distance				= _min(distance, fellow->Position().distance_to(point));
 
-			const float					value = distance + part*object->m_abduct_distance - dark_value*smart_cover::luminocity(point, object);
-			if ((value > best_value) && object->com_man().can_jump(point)) {
+			float						value = distance + point.distance_to(m_place) - dark_value*smart_cover::luminocity(point, object);
+			if (m_leap_count > 1)
+				value					+= ahead_value*Fvector().sub(point, start).normalize_safe().dotproduct(object->Direction());
+
+			if ((value > best_value) && (this->*check)(point)) {
 				best_value				= value;
 				position				= point;
+				vertex_id				= vertex;
 			}
 		}
 	}

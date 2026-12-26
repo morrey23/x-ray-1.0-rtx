@@ -1,0 +1,112 @@
+wpn_bm16	3	norm_torso_3_walk_1	0.2	8.1	18	torso:8.1@0.16
+wpn_bm16	3	norm_torso_3_idle_0	0	0.0	0	
+wpn_bm16	3	norm_torso_3_idle_1	0	6.4	32	torso:6.4@0.16
+wpn_bm16	3	norm_torso_3_hello_0+	0	6.5	36	torso:6.5@0.37
+wpn_bm16	3	norm_torso_3_escape_0	0	0.0	0	
+wpn_bm16	3	cr_raciya_3_talk_0+	0	0.0	0	
+wpn_bm16	3	norm_torso_3_run_0	0.2	0.0	0	
+wpn_bm16	3	norm_torso_3_run_1	0.2	6.3	13	torso:6.3@0.16
+wpn_bm16	3	norm_torso_3_walk_0	0.2	0.0	0	
+wpn_bm16	3	cr_torso_3_check_corps_0+	0	0.0	0	
+wpn_bm16	3	cr_torso_3_aim_0	0	0.0	0	
+wpn_bm16	3	cr_torso_3_aim_1	0	0.0	0	
+wpn_bm16	3	cr_torso_3_aim_3	0	0.0	0	
+wpn_bm16	3	cr_torso_3_attack_0	0	0.0	0	
+wpn_bm16	3	cr_torso_3_attack_1	0	0.0	0	
+wpn_bm16	3	cr_torso_3_attack_2	0	0.0	0	
+wpn_bm16	3	cr_torso_3_attack_3	0	0.0	0	
+wpn_bm16	3	cr_torso_3_draw_0	0.2	0.0	0	
+wpn_bm16	3	cr_torso_3_holster_0	0.2	0.0	0	
+wpn_bm16	3	cr_torso_3_reload_0+	0.2	0.0	0	
+wpn_bm16	3	norm_torso_3_aim_0	0	0.0	0	
+wpn_bm16	3	norm_torso_3_aim_1	0	3.5	7	torso:3.5@-0.10
+wpn_bm16	3	norm_torso_3_attack_0	0	0.0	0	
+wpn_bm16	3	norm_torso_3_attack_1	0	3.5	2	torso:3.5@-0.11
+wpn_bm16	3	norm_torso_3_attack_2	0	0.0	0	
+wpn_bm16	3	norm_torso_3_attack_3	0	0.0	0	
+wpn_bm16	3	norm_torso_3_draw_0	0.2	0.0	0	
+wpn_bm16	3	norm_torso_3_holster_0	0.5	10.1	13	torso:10.1@0.16
+wpn_bm16	3	norm_torso_3_reload_0+	0.2	0.0	0	
+wpn_bm16	3	cr_torso_3_aim_2	0	0.0	0	
+wpn_bm16	3	norm_torso_3_aim_2	0	4.3	5	torso:4.3@-0.13
+wpn_bm16	3	norm_torso_3_aim_3	0	0.0	0	
+wpn_bm16	3	gop_stop_3_0+	0	0.0	0	
+wpn_bm16	3	uhodi_3_0+	0	0.0	0	
+wpn_bm16	3	jump_down_0+	0.2	0.0	0	
+wpn_bm16	3	cr_idle_3_1	0	0.0	0	
+wpn_spas12	9	norm_torso_9_escape_0	0	0.0	0	
+wpn_spas12	9	norm_torso_9_hello_0+	0	5.8	10	torso:5.8@0.10
+wpn_spas12	9	norm_torso_9_idle_0	0	0.0	0	
+wpn_spas12	9	norm_torso_9_idle_1	0	5.8	9	torso:5.8@0.10
+wpn_spas12	9	norm_torso_9_walk_1	0.2	9.3	8	torso:9.3@0.16
+wpn_spas12	9	cr_raciya_9_talk_0+	0	0.0	0	
+wpn_spas12	9	norm_torso_9_run_1	0.8	8.0	3	torso:8.0@0.18
+wpn_spas12	9	norm_torso_9_run_0	0.2	0.0	0	
+wpn_spas12	9	norm_torso_9_walk_0	0.2	0.0	0	
+wpn_spas12	9	cr_torso_9_check_corps_0+	0	0.0	0	
+wpn_spas12	9	cr_torso_9_aim_0	0	0.0	0	
+wpn_spas12	9	cr_torso_9_aim_1	0	0.0	0	
+wpn_spas12	9	cr_torso_9_aim_3	0	0.0	0	
+wpn_spas12	9	cr_torso_9_attack_0	0	0.0	0	
+wpn_spas12	9	cr_torso_9_attack_1	0	0.0	0	
+wpn_spas12	9	cr_torso_9_attack_2	0	0.0	0	
+wpn_spas12	9	cr_torso_9_attack_3	0	0.0	0	
+wpn_spas12	9	cr_torso_9_draw_0	0.2	0.0	0	
+wpn_spas12	9	cr_torso_9_holster_0	0.2	0.0	0	
+wpn_spas12	9	cr_torso_9_reload_0+	0.2	0.0	0	
+wpn_spas12	9	cr_torso_9_reload_1+	0.2	0.0	0	
+wpn_spas12	9	cr_torso_9_reload_2+	0.2	0.0	0	
+wpn_spas12	9	norm_torso_9_aim_0	0	0.0	0	
+wpn_spas12	9	norm_torso_9_aim_1	0	0.0	0	
+wpn_spas12	9	norm_torso_9_attack_0	0	0.0	0	
+wpn_spas12	9	norm_torso_9_attack_1	0	0.0	0	
+wpn_spas12	9	norm_torso_9_attack_2	0	0.0	0	
+wpn_spas12	9	norm_torso_9_attack_3	0	0.0	0	
+wpn_spas12	9	norm_torso_9_draw_0	0.8	3.0	1	torso:3.0@-0.00
+wpn_spas12	9	norm_torso_9_holster_0	0.2	0.0	0	
+wpn_spas12	9	norm_torso_9_reload_0+	0.2	0.0	0	
+wpn_spas12	9	norm_torso_9_reload_1+	0.2	0.0	0	
+wpn_spas12	9	norm_torso_9_reload_2+	0.2	0.0	0	
+wpn_spas12	9	cr_torso_9_aim_2	0	0.0	0	
+wpn_spas12	9	norm_torso_9_aim_2	0	2.0	1	torso:2.0@-0.03
+wpn_spas12	9	norm_torso_9_aim_3	0	4.7	1	torso:4.7@-0.00
+wpn_spas12	9	gop_stop_9_0+	0	0.0	0	
+wpn_spas12	9	uhodi_9_0+	0	0.0	0	
+wpn_spas12	9	jump_down_0+	0.2	0.0	0	
+wpn_spas12	9	cr_idle_9_1	0	0.0	0	
+wpn_toz34	3	norm_torso_3_walk_1	0.2	10.3	9	torso:10.3@0.22
+wpn_toz34	3	norm_torso_3_idle_0	0	0.0	0	
+wpn_toz34	3	norm_torso_3_idle_1	0	7.8	24	torso:7.8@0.22 arm:2.5@-0.24
+wpn_toz34	3	norm_torso_3_hello_0+	0	5.0	18	torso:5.0@0.31
+wpn_toz34	3	norm_torso_3_escape_0	0	0.0	0	
+wpn_toz34	3	cr_raciya_3_talk_0+	0	0.0	0	
+wpn_toz34	3	norm_torso_3_run_0	0.5	6.7	17	arm:6.7@-0.24
+wpn_toz34	3	norm_torso_3_run_1	0.2	7.6	21	torso:7.6@0.22 arm:5.0@-0.18
+wpn_toz34	3	norm_torso_3_walk_0	0.2	0.0	0	
+wpn_toz34	3	cr_torso_3_check_corps_0+	0	3.2	5	arm:3.2@-0.27
+wpn_toz34	3	cr_torso_3_aim_0	0	4.5	25	arm:4.5@-0.21 torso:4.3@-0.21
+wpn_toz34	3	cr_torso_3_aim_1	0	2.9	1	arm:2.9@-0.19
+wpn_toz34	3	cr_torso_3_aim_3	0	0.0	0	
+wpn_toz34	3	cr_torso_3_attack_0	0	4.5	25	arm:4.5@-0.21 torso:4.3@-0.21
+wpn_toz34	3	cr_torso_3_attack_1	0	2.9	1	arm:2.9@-0.19
+wpn_toz34	3	cr_torso_3_attack_2	0	4.2	20	arm:4.2@-0.21
+wpn_toz34	3	cr_torso_3_attack_3	0	2.5	1	leg:2.5@-0.13
+wpn_toz34	3	cr_torso_3_draw_0	0.5	5.5	17	arm:5.5@-0.21
+wpn_toz34	3	cr_torso_3_holster_0	0.5	5.9	20	torso:5.9@-0.25 arm:3.2@-0.24
+wpn_toz34	3	cr_torso_3_reload_0+	0.2	4.6	4	leg:4.6@-0.30
+wpn_toz34	3	norm_torso_3_aim_0	0	5.7	17	torso:5.7@-0.21
+wpn_toz34	3	norm_torso_3_aim_1	0	6.1	10	torso:4.8@-0.08 arm:6.1@-0.25
+wpn_toz34	3	norm_torso_3_attack_0	0	6.9	21	torso:6.9@-0.32
+wpn_toz34	3	norm_torso_3_attack_1	0	5.1	9	torso:5.1@-0.08 arm:4.5@-0.27
+wpn_toz34	3	norm_torso_3_attack_2	0	6.5	17	torso:6.5@-0.32 arm:5.7@-0.32
+wpn_toz34	3	norm_torso_3_attack_3	0	0.0	0	
+wpn_toz34	3	norm_torso_3_draw_0	0.5	4.2	5	arm:4.2@-0.14
+wpn_toz34	3	norm_torso_3_holster_0	0.5	10.9	9	torso:10.9@0.25
+wpn_toz34	3	norm_torso_3_reload_0+	0.5	7.6	14	torso:7.6@-0.21
+wpn_toz34	3	cr_torso_3_aim_2	0	8.6	10	leg:8.6@-0.32 arm:2.6@-0.24
+wpn_toz34	3	norm_torso_3_aim_2	0	5.7	9	torso:5.0@-0.07 arm:5.7@-0.28
+wpn_toz34	3	norm_torso_3_aim_3	0	0.0	0	
+wpn_toz34	3	gop_stop_3_0+	0	5.7	17	torso:5.7@-0.21
+wpn_toz34	3	uhodi_3_0+	0	5.7	17	torso:5.7@-0.21
+wpn_toz34	3	jump_down_0+	0.2	0.0	0	
+wpn_toz34	3	cr_idle_3_1	0	6.9	8	leg:6.9@-0.28

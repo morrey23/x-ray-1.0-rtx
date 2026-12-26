@@ -44,6 +44,7 @@ void CStalkerDangerPlanner::setup				(CAI_Stalker *object, CPropertyStorage *sto
 
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToKneel, false);
 	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToCower, false);
+	CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToGrope, false);
 
 	clear					();
 	add_evaluators			();
@@ -87,6 +88,7 @@ void CStalkerDangerPlanner::add_evaluators		()
 	add_evaluator			(eWorldPropertyCriticallyWounded	,xr_new<CStalkerPropertyEvaluatorCriticallyWounded>	(m_object,"critically wounded"));
 	add_evaluator			(eWorldPropertyShouldKneel			,xr_new<CStalkerPropertyEvaluatorShouldKneel>		(m_object,"should kneel"));
 	add_evaluator			(eWorldPropertyShouldCower			,xr_new<CStalkerPropertyEvaluatorShouldCower>		(m_object,"should cower"));
+	add_evaluator			(eWorldPropertyShouldGrope			,xr_new<CStalkerPropertyEvaluatorShouldGrope>		(m_object,"should grope"));
 }
 
 void CStalkerDangerPlanner::add_actions			()
@@ -123,6 +125,7 @@ void CStalkerDangerPlanner::add_actions			()
 	add_condition			(combat_action,eWorldPropertyCriticallyWounded,true);
 	add_condition			(combat_action,eWorldPropertyShouldKneel,	false);
 	add_condition			(combat_action,eWorldPropertyShouldCower,	false);
+	add_condition			(combat_action,eWorldPropertyShouldGrope,	false);
 	add_effect				(combat_action,eWorldPropertyCriticallyWounded,false);
 	add_operator			(eWorldOperatorCriticallyWounded,			combat_action);
 
@@ -138,4 +141,12 @@ void CStalkerDangerPlanner::add_actions			()
 	add_effect				(combat_action,eWorldPropertyShouldCower,	false);
 	add_effect				(combat_action,eWorldPropertyCriticallyWounded,false);
 	add_operator			(eWorldOperatorFrightened,					combat_action);
+
+	combat_action			= xr_new<CStalkerCombatActionBlinded>	(m_object,"blinded");
+	add_condition			(combat_action,eWorldPropertyShouldKneel,	false);
+	add_condition			(combat_action,eWorldPropertyShouldCower,	false);
+	add_condition			(combat_action,eWorldPropertyShouldGrope,	true);
+	add_effect				(combat_action,eWorldPropertyShouldGrope,	false);
+	add_effect				(combat_action,eWorldPropertyCriticallyWounded,false);
+	add_operator			(eWorldOperatorBlinded,						combat_action);
 }

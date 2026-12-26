@@ -911,6 +911,7 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r5_actor_shadow",				&ps_r2_ls_flags_ext,		R2FLAGEXT_ACTOR_SHADOW);
 	CMD4(CCC_Float,		"r5_air_haze",					&ps_r5_air_haze,			0.f,	5.f);
 	CMD4(CCC_Float,		"r5_cloud_shade",				&ps_r5_cloud_shade,			0.f,	1.f);
+	CMD4(CCC_Integer,	"r5_smoke_volume",				&ps_r5_smoke_volume,		0,		3);
 	CMD4(CCC_Float,		"r5_relief",					&ps_r5_relief,				0.f,	0.1f);
 	CMD4(CCC_Float,		"r5_contrast",					&ps_r5_contrast,			1.f,	2.f);
 	CMD4(CCC_Float,		"r5_glow",						&ps_r5_glow,				0.f,	1.f);
