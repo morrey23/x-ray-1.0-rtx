@@ -44,6 +44,7 @@ static const u32	s_kick_approach_time		= 1500;		// he gives it up if he has not 
 static const u32	s_max_kick_time				= 3000;		// with the approach, if the end of the motion has been lost he does not stand so for ever
 static const float	s_kick_min_lift				= .15f;		// of the speed, on the ground the friction would stop it at once
 static const float	s_kick_max_lift				= .4f;
+static const float	s_roll_max_lift				= .7f;		// of what goes off, it has to come far
 static const float	s_thing_min_hit_speed		= 3.f;		// a thing that only rolls hurts nobody
 static const float	s_thing_hit_energy			= 2000.f;	// that takes the whole health, a crate of ten kilograms has four hundred
 static const float	s_thing_min_hit_power		= .1f;
@@ -222,7 +223,8 @@ void CStalkerCombatActionKickThing::kick				(CPhysicsShellHolder &thing)
 	const CEntityAlive					*enemy = object().memory().enemy().selected();
 	float const							speed = CAI_Stalker::kick_speed(thing);
 	float const							time = (enemy ? thing.Position().distance_to_xz(enemy->Position()) : 0.f)/speed;
-	float const							lift = clampr(ph_world->Gravity()*time/2.f,s_kick_min_lift*speed,s_kick_max_lift*speed);
+	float const							max_lift = smart_cast<const CExplosiveItem*>(&thing) ? s_roll_max_lift : s_kick_max_lift;
+	float const							lift = clampr(ph_world->Gravity()*time/2.f,s_kick_min_lift*speed,max_lift*speed);
 
 	CPhysicsShell						&shell = *thing.PPhysicsShell();
 	shell.Enable						();

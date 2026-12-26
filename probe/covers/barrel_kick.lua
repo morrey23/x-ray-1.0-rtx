@@ -2,6 +2,8 @@
 barrel = { a = {}, b = {}, rounds = 0 }
 function barrel.round()
 	for _, team in ipairs({ barrel.a, barrel.b }) do for _, id in ipairs(team) do local o = alife():object(id) if o then alife():release(o, true) end end end
+	-- the barrels of the last round would lie in the way
+	for i = 1, 65534 do local o = level.object_by_id(i) if o and o:section() == "explosive_barrel" and o:position():distance_to(db.actor:position()) < 40 then alife():release(alife():object(i), true) end end
 	barrel.a, barrel.b, barrel.rounds = {}, {}, barrel.rounds + 1
 	arena.join(barrel.a, "arena_enemy", 1, "esc_soldier_respawn_1", 150, 4, 100, 4, 2, 900)
 	arena.join(barrel.b, "stalker", 2, "esc_stalker_respawn_1", 150, 4, 110, 4, 2, 100)
