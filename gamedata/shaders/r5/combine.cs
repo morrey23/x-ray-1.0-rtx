@@ -45,6 +45,17 @@ float3 get_smoked(float3 color, int2 pixel, float2 size)
 	return sum.a > 0.998 ? color : get_pressed(sqrt(pow(get_unpressed(color), 2) * sum.a + sum.rgb));
 }
 
+// The wind is seen on the land. On a grey day the clouds are thinner here and thicker there, and the light and the dark of them go over the hills. Leaves and
+// grass show the gusts by themselves: where one passes they lie down and turn up their pale side. As CEffect_Wind::GetSpeed. hemi: under a roof there is nothing of it
+float get_passing(float3 p, uint kind, float hemi)
+{
+	const float2 at		= p.xz - clouds_way;
+	const float thin	= smoothstep(0.25, 0.7, get_hills(at / 65) * 0.65 + get_hills(at.yx / 24 + 9) * 0.35);
+	const float gust	= get_hills(at / 30) * 0.65 + get_hills(at / 11 + float2(31, 0)) * 0.35;
+	const float light	= lerp(1, lerp(0.62, 1.3, thin), dull) * (kind == LEAVES ? 1 + wind.z * 1.8 * (gust * gust - 0.2) : 1);
+	return lerp(1, light, saturate(hemi * 2.5));
+}
+
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID)
@@ -87,7 +98,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (layer & BOUNCE)
 	{
 		// not from a sky that may be behind the wall
-		around		= bounce_in[id.xy].rgb;
+		around		= bounce_in[id.xy].rgb * get_passing(p, s.kind, hemi);
 		mirrored	= around * bounce_in[id.xy].a;
 	}
 	else
