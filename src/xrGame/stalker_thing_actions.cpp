@@ -93,6 +93,7 @@ void CStalkerCombatActionKickThing::execute			()
 		aim_ready						();
 	object().sight().turning_in_place	(true);
 
+	if (m_thing_kicked) { CPhysicsShellHolder *PROBE_thing = object().thing_to_kick(); static u32 PROBE_time = 0; if (PROBE_thing && (Device.dwTimeGlobal > PROBE_time + 60)) { PROBE_time = Device.dwTimeGlobal; Fvector v; PROBE_thing->PHGetLinearVell(v); const Fvector &p = PROBE_thing->Position(); Msg("PROBE_FLIGHT %d %d : %.2f %.2f %.2f, velocity %.2f %.2f %.2f, up %.2f, active %d, limits", Device.dwTimeGlobal, PROBE_thing->ID(), p.x, p.y, p.z, v.x, v.y, v.z, PROBE_thing->XFORM().j.y, PROBE_thing->PPhysicsShell()->isEnabled()); } } // PROBE
 	if (m_thing_kicked && !object().animation().global_selector()) {
 		watch							();
 		return;
