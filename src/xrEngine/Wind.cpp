@@ -27,6 +27,7 @@ static const float			least_smoke			= .002f;	// and below this one there is nothi
 static const float			shot_smoke			= .05f;		// thickness of a cell from one shot: a magazine leaves a haze, only a machine gun that does not stop fills a room
 static const float			ball_fade			= 3.f;		// seconds
 static const float			blast_life			= 2.6f;
+static const float			blast_memory		= 9.f;		// the flat pictures of a blast live longer than its fire, they are not to come up after it
 
 struct CEffect_Wind::SKind
 {
@@ -539,8 +540,6 @@ void CEffect_Wind::AddSmoke(const Fvector& place, float shots, float time)
 
 void CEffect_Wind::AddBlast(const Fvector& place, float radius)
 {
-	if (blasts.size() >= SmokeBox::BLASTS)
-		blasts.erase		(blasts.begin());
 	const Blast				blast	= { place, radius, 0.f };
 	blasts.push_back		(blast);
 }
@@ -741,7 +740,7 @@ void CEffect_Wind::UpdateSmoke()
 	}
 	for (u32 i = 0; i < blasts.size(); ) {
 		blasts[i].age		+= Device.fTimeDelta;
-		if (blasts[i].age < blast_life)
+		if (blasts[i].age < blast_memory)
 			++i;
 		else
 			blasts.erase	(blasts.begin() + i);
@@ -869,9 +868,9 @@ void CEffect_Wind::FillSmoke(SmokeBox& box, const Fvector& eye)
 		box.high.max		(Fvector().set(middle.x + ball.w, middle.y + ball.w, middle.z + ball.w));
 	}
 
-	for (u32 i = 0; i < blasts.size(); ++i) {
+	for (u32 i = blasts.size(); i-- && box.blast_count < SmokeBox::BLASTS; ) {		// the last ones come first
 		const Blast&		blast	= blasts[i];
-		if (blast.P.distance_to(eye) > 120.f)
+		if (blast.age >= blast_life || blast.P.distance_to(eye) > 120.f)
 			continue;
 		// it is there at once, then it only swells and lifts itself, the slower the colder it is
 		const float			radius	= blast.radius * (.2f + .8f * (1.f - expf(-blast.age * 11.f))) * (1.f + .2f * blast.age);

@@ -78,10 +78,12 @@ float3 get_fire(float heat)
 	return glows * heat * heat * heat * 11;
 }
 
-// A ball of fire on the way of the eye: hot inside and in its folds, with soot around that hides the heat, more and more of it. In begins where it is.
+// A ball of fire on the way of the eye. It is made of puffs with sharp folds between them: the soot lies on the puffs, the heat is seen in the folds, longer
+// than anywhere else. The larger it is, the slower it cools down; what is left is a puff of soot that thins out. In begins where it is.
 float4 get_blast(uint number, float3 way, float far, float start, float3 light, out float begins)
 {
-	static const uint STEPS	= 24;
+	static const uint STEPS	= 32;
+	static const float COOLS	= 3.6;		// how fast a ball of a metre loses its heat
 	const float4 ball	= blasts[number];
 	const float age		= blast_ages[number].x;
 	const float seconds	= blast_ages[number].y;
@@ -98,26 +100,27 @@ float4 get_blast(uint number, float3 way, float far, float start, float3 light, 
 		return float4(0, 0, 0, 1);
 	begins	= first;
 	const float step	= (last - first) / STEPS;
-	const float cold	= saturate(1.2 - age * 1.7);
-	const float thick	= 6 / ball.w * smoothstep(1, 0.5, age);
+	const float hot		= exp(-seconds * COOLS / sqrt(ball.w));
+	const float thick	= 16 / ball.w * smoothstep(1, 0.3, age);
 	float4 seen	= float4(0, 0, 0, 1);
 	for (uint i = 0; i < STEPS && seen.a > 0.01; ++i)
 	{
 		const float3 from	= (eye + way * (first + step * (i + start)) - ball.xyz) / ball.w;
 		float3 slope, other;
-		const float3 at		= mul(TURN, from * 1.7 + own - float3(0, seconds * 0.55, 0));
+		const float3 at		= mul(TURN, from * 1.9 + own - float3(0, seconds * 0.7, 0));
 		const float large	= get_hills(at, slope);
-		const float3 rolled	= mul(TURN, at + slope * 0.35);
-		const float middle	= get_hills(rolled * 2.2 - float3(0, 0, seconds * 0.9), other);
-		const float small	= get_hills(mul(TURN, rolled + other * 0.1) * 5.3, other);
-		const float folds	= large * 0.5 + middle * 0.32 + small * 0.18;
-		const float edge	= length(from * float3(1, 0.9, 1)) + (0.5 - folds) * 1.5;
-		const float much	= smoothstep(1, 0.78, edge);
+		const float3 rolled	= mul(TURN, at + slope * 0.4);
+		const float middle	= get_hills(rolled * 2.3 - float3(0, 0, seconds * 1.1), other);
+		const float small	= get_hills(mul(TURN, rolled + other * 0.12) * 5.1 - float3(0, 0, seconds * 1.6), other);
+		const float finest	= get_hills(mul(TURN, mul(TURN, rolled)) * 11.3, other);
+		const float puffs	= saturate((abs(large - 0.5) * 0.46 + abs(middle - 0.5) * 0.3 + abs(small - 0.5) * 0.16 + abs(finest - 0.5) * 0.08) * 4.2);
+		const float deep	= 0.42 + 0.72 * puffs - length(from * float3(1, 0.92, 1));		// under the skin of the puff
+		const float much	= smoothstep(0, 0.1, deep);
 		if (much <= 0)
 			continue;
-		const float heat	= saturate((1.35 - 0.75 * edge + (folds - 0.5) * 1.6) * cold);
+		const float heat	= saturate(hot * (1.7 - 1.5 * puffs + deep * 0.8));
 		const float stays	= exp(-much * thick * step);
-		const float bright	= max(1.1 - slope.z * 0.5 - (folds - 0.5), 0.3);
+		const float bright	= max(1.1 - slope.z * 0.5, 0.3) * lerp(0.45, 1.1, puffs);
 		seen.rgb	+= seen.a * (1 - stays) * (get_fire(heat) + light * bright * DARK * 0.5);
 		seen.a		*= stays;
 	}
