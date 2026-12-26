@@ -121,7 +121,8 @@ struct hurdle {
 	EMotion				m_motion;
 	description const*	m_description	= 0;	// of the pose that he leaves by the jump, 0 if he runs up to the thing
 	Fvector				m_start;		// he runs from there
-	Fvector				m_finish;		// on the floor behind it
+	Fvector				m_landing;		// on the floor behind it
+	Fvector				m_finish;		// a step farther, the next motion begins there
 	float				m_start_time;	// of the motion, the farther the wall, the longer he runs up to it
 	float				m_finish_time;
 	float				m_run_up;		// from the start to the place where he leans on it

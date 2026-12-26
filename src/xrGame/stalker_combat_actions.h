@@ -390,6 +390,7 @@ protected:
 private:
 	enum EState {
 		eStateRun,				// or sits behind a cover
+		eStateReturn,			// thinks that it is over
 		eStateFall,				// on his face, and lies so
 		eStateGetUp,
 	};
@@ -398,6 +399,8 @@ private:
 	EState				m_state;
 	Fvector				m_grenade_position;	// that he has chosen his place for
 	u32					m_confusion_end_time;
+	Fvector				m_start_position;	// where he was when it fell
+	u32					m_start_vertex_id;
 	Fvector				m_fall_start;
 	Fvector				m_fall_direction;
 	u32					m_lie_end_time;
@@ -416,6 +419,7 @@ protected:
 private:
 			void		hesitate						();
 			void		hide							();
+			void		come_back						();
 			void		forget_grenade					();
 			bool		fall							();
 			void		update_animation				(CBlend *blend);
@@ -580,6 +584,31 @@ private:
 			void		start_animation					();
 			void		update_animation				(CBlend *blend);
 			CInventoryItem	*medkit						() const;	// his own, or that of the wounded
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionHeal
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionHeal : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	MotionID			m_motion;			// of the medicine that he has begun with
+
+public:
+						CStalkerCombatActionHeal		(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		start_animation					();
 };
 
 //////////////////////////////////////////////////////////////////////////

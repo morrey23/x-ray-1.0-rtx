@@ -1452,13 +1452,19 @@ u32 CAI_Stalker::combat_action_id() const
 	return					(planner ? planner->current_action_id() : u32(-1));
 }
 
+// 0 if he does something else now
+const CStalkerActionBase *CAI_Stalker::combat_action(u32 action_id) const
+{
+	if (combat_action_id() != action_id)
+		return				(0);
+
+	return					(smart_cast<const CStalkerActionBase*>(&get_combat_planner(*this)->current_action()));
+}
+
 // 0 if he does not fight from a pose now
 const CStalkerCombatActionSmartCover *CAI_Stalker::smart_cover_action() const
 {
-	if (combat_action_id() != StalkerDecisionSpace::eWorldOperatorInSmartCover)
-		return				(0);
-
-	return					(smart_cast<const CStalkerCombatActionSmartCover*>(&get_combat_planner(*this)->current_action()));
+	return					(smart_cast<const CStalkerCombatActionSmartCover*>(combat_action(StalkerDecisionSpace::eWorldOperatorInSmartCover)));
 }
 
 // of a smart cover, at this very moment
@@ -1625,7 +1631,7 @@ bool CAI_Stalker::should_attack_close()
 
 bool CAI_Stalker::attacks_close() const
 {
-	return					(combat_action_id() == StalkerDecisionSpace::eWorldOperatorAttackClose);
+	return					(!!combat_action(StalkerDecisionSpace::eWorldOperatorAttackClose));
 }
 
 // a novice fires till he has nothing to fire with

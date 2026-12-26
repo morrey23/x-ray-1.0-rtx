@@ -629,6 +629,7 @@ bool CAI_Stalker::frighten							(StalkerSpace::EFright fright)
 	static const SFright				frights[] = { { 1.f, 900, 1800 }, { .7f, 800, 1500 }, { .5f, 800, 1300 }, { 1.f, 500, 1000 }, { 1.f, 600, 1400 } };	// of EFright
 	static const u32					interval = 90000;	// it is funny when he does it all the time
 	static const u32					hidden_factor = 3;	// it costs nothing to stay behind a wall, if there is no grenade there
+	bool const							ducks = (fright == StalkerSpace::eFrightGrenade) && (grenade_mistake(grenade()) == StalkerSpace::eGrenadeMistakeDuck);	// till it goes off
 
 	if (!g_Alive() || wounded() || retreating() || launches() || critically_wounded() || enemy_at_hand(*this))
 		return							(false);
@@ -639,11 +640,11 @@ bool CAI_Stalker::frighten							(StalkerSpace::EFright fright)
 		return							(false);
 
 	const SFright						&style = frights[fright];
-	if ((m_fright_end_time && (Device.dwTimeGlobal < m_fright_end_time + interval)) || (::Random.randF() >= rank_fright()*style.m_value))
+	if (!ducks && ((m_fright_end_time && (Device.dwTimeGlobal < m_fright_end_time + interval)) || (::Random.randF() >= rank_fright()*style.m_value)))
 		return							(false);
 
 	m_fright							= fright;
-	m_fright_end_time					= Device.dwTimeGlobal + (hides && (fright != StalkerSpace::eFrightGrenade) ? hidden_factor : 1)*::Random.randI(style.m_min_time,style.m_max_time);
+	m_fright_end_time					= Device.dwTimeGlobal + (ducks ? iFloor(1000.f*_max(grenade_time(),0.f)) : (hides && (fright != StalkerSpace::eFrightGrenade) ? hidden_factor : 1)*::Random.randI(style.m_min_time,style.m_max_time));
 	static LPCSTR const names[] = {"a comrade is killed","a comrade is wounded","a burst from nowhere","a grenade","a beast"}; Msg("PROBE_FRIGHT %d (%s) rank %d nerves %.2f : %s, %s for %d ms",ID(),*CharacterInfo().Community().id(),Rank(),rank_fright(),names[fright],hides ? "stays hidden" : "cowers",m_fright_end_time - Device.dwTimeGlobal); // PROBE
 	return								(true);
 }
@@ -861,7 +862,7 @@ const CCoverPoint *CAI_Stalker::find_escape_cover	(const Fvector &position_to_es
 	static const float					min_distance = 5.f, near_value = 2.f;	// nobody likes a wall right behind which it lies
 	static const float					heights[] = { .3f, .9f };	// of the one who crouches
 
-	if (!thinks_of_escape_cover()) {
+	if (grenade_mistake(grenade()) == StalkerSpace::eGrenadeMistakeStray) {
 		agent_manager().location().make_suitable	(this,0);
 		return							(0);
 	}
@@ -928,6 +929,9 @@ CCoverPoint CAI_Stalker::find_escape_place			(const Fvector &position_to_escape_
 {
 	static const float					distances[] = { 15.f, 8.f, 4.f };
 
+	if (grenade_mistake(grenade()) == StalkerSpace::eGrenadeMistakeStray)
+		return							(find_stray_place(position_to_escape_from));
+
 	CCoverPoint const					center(Position(),ai_location().level_vertex_id());
 	CStalkerMovementRestrictor const	restrictor(this,true);
 	CCoverPoint							result = center;
@@ -942,6 +946,36 @@ CCoverPoint CAI_Stalker::find_escape_place			(const Fvector &position_to_escape_
 			best_value					= value;
 		}
 	return								(result);
+}
+
+// where a man who has lost his head runs : to a comrade, or aside and not away, the same way all the time. Where he is if he can not
+CCoverPoint CAI_Stalker::find_stray_place			(const Fvector &position_to_escape_from) const
+{
+	static const float					comrade_probability = .5f, max_comrade_distance = 20.f, near_distance = 1.5f;
+	static const float					open_distance = 8.f, min_angle = PI_DIV_3, max_angle = 2.f*PI_DIV_3;
+
+	const CAI_Stalker					*nearest = 0;
+	float								nearest_distance = max_comrade_distance;
+	for (const CAI_Stalker *comrade : comrades())
+		if (comrade->Position().distance_to(Position()) < nearest_distance) {
+			nearest						= comrade;
+			nearest_distance			= comrade->Position().distance_to(Position());
+		}
+
+	CRandom								random(s32(u32(ID())*19349663 ^ u32(grenade()->ID())*73856093));
+	bool const							to_comrade = (random.randF() < comrade_probability) && nearest;
+	float								yaw, pitch;
+	Fvector().sub						(Position(),to_comrade ? nearest->Position() : position_to_escape_from).getHP(yaw,pitch);
+	if (!to_comrade)
+		yaw								+= (random.randI(2) ? 1.f : -1.f)*random.randF(min_angle,max_angle);
+
+	const CAI_Stalker					&start = to_comrade ? *nearest : *this;
+	CLevelGraph const					&graph = ai().level_graph();
+	u32 const							vertex_id = graph.check_position_in_direction(start.ai_location().level_vertex_id(),start.Position(),Fvector().mad(start.Position(),Fvector().setHP(yaw,0.f),to_comrade ? near_distance : open_distance));
+	if (!graph.valid_vertex_id(vertex_id) || !movement().restrictions().accessible(vertex_id))
+		return							(CCoverPoint(Position(),ai_location().level_vertex_id()));
+
+	return								(CCoverPoint(graph.vertex_position(vertex_id),vertex_id));
 }
 
 // does the other one stand before the barrel of the one who fires from the position

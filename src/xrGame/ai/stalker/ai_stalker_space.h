@@ -104,6 +104,15 @@ namespace StalkerSpace {
 		eFrightMonster,						// a beast that is too strong for him has appeared
 	};
 
+	enum EGrenadeMistake {					// of the one before whom a grenade falls, how often he makes them is in game_relations.ltx, grenade_..._k
+		eGrenadeMistakeMiss = u32(0),		// does not notice it
+		eGrenadeMistakeFreeze,				// stands and looks at it
+		eGrenadeMistakeDuck,				// squats where he is and covers his head
+		eGrenadeMistakeStray,				// runs where nothing hides him, or to his comrades
+		eGrenadeMistakeReturn,				// decides too soon that it is over and comes back
+		eGrenadeMistakeNone,
+	};
+
 	enum EStance {							// against his enemies, by their danger for him, see CAI_Stalker::enemy_danger
 		eStanceHold = u32(0),				// lets them come and fires
 		eStanceAttack,						// comes near himself, round a beast
