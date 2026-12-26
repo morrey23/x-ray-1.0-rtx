@@ -13,6 +13,9 @@ IC	CAgentPlanManager::CAgentPlanManager		(CAgentManager *object)
 	m_object			= object;
 	m_smoke_time		= 0;
 	m_thing_time		= 0;
+	m_avenger_mask		= 0;
+	m_avenged_id		= u16(-1);
+	m_avenge_time		= 0;
 	clear				();
 }
 

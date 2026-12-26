@@ -70,12 +70,17 @@ private:
 	u32						m_run_time;
 	u32						m_smoke_time;		// when they have thrown a smoke grenade
 	u32						m_thing_time;		// when one of them has made use of a thing of the level
-	xr_vector<squad_mask_type>	m_pair_masks;	// two or three who keep together till one of them is killed, clear does not part them
 	squad_mask_type			m_helper_mask;		// who gets a wounded comrade up
 	squad_mask_type			m_helped_mask;		// and whom
 	u32						m_help_time;		// when he has gone, or they have decided to leave the wounded where he is
 	ESign					m_sign;				// from the beginning of the plan
 	squad_mask_type			m_sign_mask;		// who gives it
+
+	// a new plan or another enemy does not change these
+	xr_vector<squad_mask_type>	m_pair_masks;	// two or three who keep together till one of them is killed
+	squad_mask_type			m_avenger_mask;		// whose partner has been killed
+	u16						m_avenged_id;		// by this enemy
+	u32						m_avenge_time;		// then
 
 protected:
 	IC		CAgentManager	&object				() const;
@@ -138,7 +143,7 @@ public:
 			bool			can_advance			() const;	// nobody leaves, nobody hides himself
 			bool			need_covering_fire	() const;
 			bool			enemy_held_down		() const;
-			bool			suppresses			(const CAI_Stalker *stalker) const;	// he has a machine gun and fires without a break
+			bool			suppresses			(const CAI_Stalker *stalker) const;	// he has a machine gun or avenges his partner, and fires without a break
 			bool			holds_fire			(const CAI_Stalker *stalker) const;	// he has the enemy before him, but waits for the others
 
 			bool			can_run				(const CAI_Stalker *stalker) const;	// to the next cover
@@ -149,6 +154,9 @@ public:
 			bool			watches_back		(const CAI_Stalker *stalker) const;
 			bool			can_reload			(const CAI_Stalker *stalker) const;
 			float			courage				(const CAI_Stalker *stalker) const;	// so many times stronger may be the enemies whom he is not afraid of
+
+			void			on_member_killed	(const CAI_Stalker *member, const CEntityAlive *enemy);
+			bool			avenges				(const CAI_Stalker *stalker, const CEntityAlive *enemy) const;	// for some seconds he presses the one who has killed his partner
 
 			CAI_Stalker		*helper				() const;	// he goes to a wounded comrade, 0 : nobody does
 			CAI_Stalker		*helped				() const;

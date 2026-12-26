@@ -102,6 +102,8 @@ static const float	s_max_partner_distance	= 9.f;			// and each can help the othe
 static const float	s_sector_distance		= 13.f;			// so near they look after the backs of each other
 static const float	s_near_partner_value	= 10.f;			// a metre nearer than that is worth so many
 static const float	s_far_partner_value		= 2.f;			// and a metre farther
+static const float	s_partner_help_factor	= 1.5f;			// so many times oftener he goes to his partner than to another wounded one
+static const u32	s_avenge_time			= 8000;
 
 static const u32	s_sign_times[]			= {0,3400,1900,1900,2600,1600};	// of ESign, nearly as long as the motions
 
@@ -253,6 +255,7 @@ void CAgentPlanManager::update_masks	(const squad_mask_type &mask)
 		object().memory().update_memory_mask	(mask,pair_mask);
 	object().memory().update_memory_mask	(mask,m_run_mask);
 	object().memory().update_memory_mask	(mask,m_passed_mask);
+	object().memory().update_memory_mask	(mask,m_avenger_mask);
 	object().memory().update_memory_mask	(mask,m_helper_mask);
 	object().memory().update_memory_mask	(mask,m_helped_mask);
 	object().memory().update_memory_mask	(mask,m_sign_mask);
@@ -903,7 +906,7 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 	CPreference const					value = preference(fighters);
 	u32 const							time = Device.dwTimeGlobal - m_run_time;
 	bool const							pause = float(time) < clampr(danger(fighters),.5f,1.f)*delay(s_run_time)/_max(value.m_press,EPS_L);
-	if (pause && ((time < s_min_go_time) || m_pair_masks.empty()))
+	if (pause && ((time < s_min_go_time) || (m_pair_masks.empty() && !m_avenger_mask)))
 		return;
 
 	Fvector const						position = enemy_position();
@@ -927,7 +930,8 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 
 		squad_mask_type const			mask = object().member().mask(&stalker), partners = partner_mask(&stalker);
 		bool const						passed = m_passed_mask & mask, second = !passed && (m_passed_mask & partners);
-		if (passed || (pause && !second))
+		bool const						avenges = this->avenges(&stalker,m_enemy);
+		if (!avenges && (passed || (pause && !second)))
 			continue;
 
 		float const						distance = stalker.Position().distance_to(position);
@@ -936,7 +940,7 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 			continue;
 
 		// a machine gunner or a grenadier goes only when there is nobody else
-		s32 const						turn = second ? 3 : (goes_first(stalker) ? 2 : (keeps_back(stalker) ? 0 : 1));
+		s32 const						turn = avenges ? 4 : (second ? 3 : (goes_first(stalker) ? 2 : (keeps_back(stalker) ? 0 : 1)));
 		if (!result || (turn == result_turn ? distance > result_distance : turn > result_turn)) {
 			result						= order;
 			result_distance				= distance;
@@ -974,7 +978,7 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 	m_run_time							= Device.dwTimeGlobal;
 	// he looks for another cover now, but if there is no better one he stays
 	result->object().on_cover_blocked	(result->cover());
-	Msg("PROBE_PLAN squad %d.%d.%d %d runs forward, %.1f m from the enemy, %s",result->object().g_Team(),result->object().g_Squad(),result->object().g_Group(),result->object().ID(),result_distance,partners ? (result_turn == 3 ? "the second of a pair" : "the first of a pair") : "by himself"); // PROBE
+	Msg("PROBE_PLAN squad %d.%d.%d %d runs forward, %.1f m from the enemy, %s",result->object().g_Team(),result->object().g_Squad(),result->object().g_Group(),result->object().ID(),result_distance,result_turn == 4 ? "avenges his partner" : (partners ? (result_turn == 3 ? "the second of a pair" : "the first of a pair") : "by himself")); // PROBE
 }
 
 bool CAgentPlanManager::gone_far		(const MEMBER_STORAGE &fighters) const
@@ -1051,7 +1055,7 @@ void CAgentPlanManager::choose_withdrawal	(const MEMBER_STORAGE &fighters)
 		}
 }
 
-// The nearest one gets a wounded comrade up, if he has nothing else to do and is there sooner than the enemy; those who keep back go when there is nobody else.
+// His partner or else the nearest one gets a wounded comrade up, if he has nothing else to do and is there sooner than the enemy; those who keep back go when there is nobody else.
 // The experienced wait until the way is hidden, or until the others can cover it and nobody looks there. Novices think long and go without a look
 void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 {
@@ -1063,6 +1067,7 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 	Fvector const						position = enemy_position();
 	CAI_Stalker							*helper = 0, *helped = 0;
 	float								distance = 0.f;
+	s32									helper_turn = 0;
 	for (const CMemberOrder *wounded : object().member().members()) {
 		CAI_Stalker						&comrade = wounded->object();
 		float const						enemy_distance = comrade.Position().distance_to(position);
@@ -1075,8 +1080,8 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 			if ((way >= _min(s_max_help_distance,enemy_distance)) || !ready_to_help(stalker) || (can_run(&stalker) && runs(*order)))
 				continue;
 
-			bool const					helper_keeps_back = helper && keeps_back(*helper);
-			if (helper && (keeps_back(stalker) == helper_keeps_back ? way >= distance : !helper_keeps_back))
+			s32 const					turn = partner_mask(&comrade) & object().member().mask(&stalker) ? 2 : (keeps_back(stalker) ? 0 : 1);
+			if (helper && (turn == helper_turn ? way >= distance : turn < helper_turn))
 				continue;
 
 			// while they look for the enemy everybody goes round
@@ -1086,6 +1091,7 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 			helper						= &stalker;
 			helped						= &comrade;
 			distance					= way;
+			helper_turn					= turn;
 		}
 	}
 	if (!helper)
@@ -1101,8 +1107,9 @@ void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
 		return;
 
 	m_help_time							= Device.dwTimeGlobal;
-	bool const							goes = ::Random.randF() < preference(fighters).m_help;
-	Msg("PROBE_HELP %s (%s, rank %d) %s to %s, %.1f m, enemy %.1f m from him, open %.2f of the way, covered %d (fights on %d) held down %d, quality %.2f plan %d",*helper->cName(),*helper->CharacterInfo().Community().id(),helper->Rank(),goes ? "goes" : "does not go",*helped->cName(),distance,helped->Position().distance_to(position),open_part,covered,helped->fights_on(),enemy_held_down(),quality(),m_plan); // PROBE
+	bool const							partner = helper_turn == 2;
+	bool const							goes = ::Random.randF() < (partner ? s_partner_help_factor : 1.f)*preference(fighters).m_help;
+	Msg("PROBE_HELP %s (%s, rank %d) %s to %s%s, %.1f m, enemy %.1f m from him, open %.2f of the way, covered %d (fights on %d) held down %d, quality %.2f plan %d",*helper->cName(),*helper->CharacterInfo().Community().id(),helper->Rank(),goes ? "goes" : "does not go",partner ? "his partner " : "",*helped->cName(),distance,helped->Position().distance_to(position),open_part,covered,helped->fights_on(),enemy_held_down(),quality(),m_plan); // PROBE
 	if (!goes)
 		return;
 
@@ -1127,6 +1134,28 @@ void CAgentPlanManager::update_helper	()
 
 	Msg("PROBE_HELP %s breaks off after %.1f s, %.1f m from %s : not needed %d gone %d hit %d suppressed %d enemy near %d late %d",*stalker.cName(),float(Device.dwTimeGlobal - m_help_time)/1000.f,stalker.Position().distance_to(helped()->Position()),*helped()->cName(),useless,gone,hit,stalker.suppressed(),enemy_near,late); // PROBE
 	on_help_completed					();
+}
+
+// the brave ones press the one who has done it, the others have enough to do with themselves
+void CAgentPlanManager::on_member_killed	(const CAI_Stalker *member, const CEntityAlive *enemy)
+{
+	squad_mask_type						mask = 0;
+	for (const CAI_Stalker *partner : partners(member))
+		if (!partner->hardly_stands() && !partner->outmatched() && !partner->frightened() && (::Random.randF() >= partner->rank_fright())) {
+			mask						|= object().member().mask(partner);
+			Msg("PROBE_PAIR %d rank %d avenges his partner %d, the enemy %d is %.1f m off",partner->ID(),partner->Rank(),member->ID(),enemy->ID(),partner->Position().distance_to(enemy->Position())); // PROBE
+		}
+	if (!mask)
+		return;
+
+	m_avenger_mask						= mask;
+	m_avenged_id						= enemy->ID();
+	m_avenge_time						= Device.dwTimeGlobal;
+}
+
+bool CAgentPlanManager::avenges			(const CAI_Stalker *stalker, const CEntityAlive *enemy) const
+{
+	return								(m_avenger_mask && enemy && (enemy->ID() == m_avenged_id) && (Device.dwTimeGlobal < m_avenge_time + s_avenge_time) && (m_avenger_mask & object().member().mask(stalker)));
 }
 
 CAI_Stalker *CAgentPlanManager::helper	() const
@@ -1300,7 +1329,7 @@ bool CAgentPlanManager::enemy_held_down	() const
 
 bool CAgentPlanManager::suppresses		(const CAI_Stalker *stalker) const
 {
-	return								((m_plan != ePlanNone) && (m_plan != ePlanRaid) && stalker->machine_gunner());
+	return								((m_plan != ePlanNone) && (m_plan != ePlanRaid) && (stalker->machine_gunner() || avenges(stalker,stalker->memory().enemy().selected())));
 }
 
 // until the attack begins, if he has not been noticed. Novices fire as soon as they see somebody

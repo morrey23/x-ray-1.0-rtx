@@ -3923,7 +3923,9 @@ void CStalkerCombatActionSmartCover::update_state	()
 	CWeapon								*weapon = smart_cast<CWeapon*>(object().best_weapon());
 	u32 const							last_hit_time = object().memory().hit().last_hit_time();
 	bool const							time_is_out = Device.dwTimeGlobal > m_state_end_time;
-	bool const							frightened = object().frightened() || object().suppressed() || (last_hit_time > m_state_start_time) || (object().last_member_death_time() > m_state_start_time);
+	CAgentPlanManager const				&plan = object().agent_manager().plan();
+	bool const							avenges = plan.avenges(&object(),enemy);
+	bool const							frightened = object().frightened() || object().suppressed() || (last_hit_time > m_state_start_time) || (!avenges && (object().last_member_death_time() > m_state_start_time));
 
 	if (m_state == eStateFire) {
 		// the experienced stays leaned out as long as nobody knows where he is
@@ -3958,7 +3960,6 @@ void CStalkerCombatActionSmartCover::update_state	()
 		return;
 	}
 
-	CAgentPlanManager const				&plan = object().agent_manager().plan();
 	if ((m_state != eStateIdle) || !enemy || (plan.sign(&object()) != CAgentPlanManager::eSignNone))
 		return;
 
@@ -3980,12 +3981,12 @@ void CStalkerCombatActionSmartCover::update_state	()
 		return;
 	}
 
-	// nobody hides for long while a comrade goes round the enemy or his partner needs him
-	if (!time_is_out && !need_covering_fire)
+	// nobody hides for long while a comrade goes round the enemy, his partner needs him or has been killed
+	if (!time_is_out && !need_covering_fire && !avenges)
 		return;
 
 	u32 const							last_member_death_time = object().last_member_death_time();
-	if (last_member_death_time && (Device.dwTimeGlobal < last_member_death_time + iFloor(object().rank_delay()*s_hide_after_member_death_time)))
+	if (!avenges && last_member_death_time && (Device.dwTimeGlobal < last_member_death_time + iFloor(object().rank_delay()*s_hide_after_member_death_time)))
 		return;
 
 	if ((plan.current_plan() != CAgentPlanManager::ePlanNone) && plan.can_detour(&object()) && object().ready_to_detour() && !object().memory().visual().visible_now(enemy)) {
@@ -4003,7 +4004,7 @@ void CStalkerCombatActionSmartCover::update_state	()
 	}
 
 	// enough of them fire at this enemy, he waits for his turn, but not a machine gunner
-	if (!object().machine_gunner() && !covers && !object().agent_manager().member().can_look_out(enemy)) {
+	if (!object().machine_gunner() && !covers && !avenges && !object().agent_manager().member().can_look_out(enemy)) {
 		set_state						(eStateIdle);
 		return;
 	}
