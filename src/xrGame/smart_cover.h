@@ -133,6 +133,7 @@ struct hurdle {
 	// where he is at this time of the motion
 	Fvector				position	(IKinematicsAnimated& animated, float time) const;
 	MotionID			motion		(IKinematicsAnimated& animated) const;
+	bool				flies		(float time) const;	// or he has the floor under him
 };
 
 // is there a hurdle on the straight way to the target and a floor behind it, he may have to run up to it first; the faster he runs, the earlier he jumps and the farther he flies
@@ -146,6 +147,8 @@ bool					find_roll		(Fvector const& start, Fvector const& finish, float speed, C
 bool					find_cover_hurdle	(loophole const& place, CObject* object, hurdle& result);
 // is there room for the jump or the roll that one of these has found, and how high he has to fly
 bool					fits			(hurdle& result, CObject* object);
+// has nobody and nothing come in his way since then
+bool					still_fits		(hurdle const& way, float time, CObject* object);
 
 // the covers behind crates, barrels and other things that the level knows nothing about
 void					object_covers	(Fvector const& position, float radius, Fvector const& enemy_position, CObject* object, xr_vector<CCoverPoint const*>& result);

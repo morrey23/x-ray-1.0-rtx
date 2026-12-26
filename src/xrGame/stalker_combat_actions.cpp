@@ -2313,9 +2313,11 @@ static const float	s_jump_blend_lift			= .12f;		// half way from the run to the 
 static const u32	s_jump_run_up_time			= 2500;		// he gives it up if he has not jumped by then
 static const u32	s_jump_sprint_time			= 1200;		// the one who flees has no time to stand before it
 static const float	s_jump_max_turn				= PI_DIV_4;	// he turns the rest on the run
+static const u32	s_jump_look_interval		= 100;
 
 CStalkerCombatActionJumpOver::CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name) :
-	inherited							(object,action_name)
+	inherited							(object,action_name),
+	m_next_look_time					(0)
 {
 }
 
@@ -2474,8 +2476,23 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 	object().NET_Last.p_pos				= m_hurdle.position(*smart_cast<IKinematicsAnimated*>(object().Visual()),blend->timeCurrent);
 	object().NET_Last.p_pos.y			+= s_jump_blend_lift*4.f*blend->blendAmount*(1.f - blend->blendAmount);
 
-	if (blend->timeCurrent >= m_hurdle.m_finish_time)
+	if (blend->timeCurrent >= m_hurdle.m_finish_time) {
 		complete						();
+		return;
+	}
+
+	// a man, a door or a crate : he stops before it, in the air it is too late
+	if ((Device.dwTimeGlobal < m_next_look_time) || m_hurdle.flies(blend->timeCurrent))
+		return;
+
+	m_next_look_time					= Device.dwTimeGlobal + s_jump_look_interval;
+	if (smart_cover::still_fits(m_hurdle,blend->timeCurrent,&object()))
+		return;
+
+	Msg									("PROBE_JUMP %d stops at %.2f of %.2f s, something is in the way",object().ID(),blend->timeCurrent,m_hurdle.m_finish_time); // PROBE
+	m_hurdle.m_start					= m_hurdle.position(*smart_cast<IKinematicsAnimated*>(object().Visual()),blend->timeCurrent);
+	m_hurdle.m_finish					= m_hurdle.m_start;
+	complete							();
 }
 
 void CStalkerCombatActionJumpOver::complete		()

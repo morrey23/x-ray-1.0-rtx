@@ -951,42 +951,60 @@ bool smart_cover::find_cover_hurdle(loophole const& place, CObject* object, hurd
 	return				valid_finish(result.m_finish);
 }
 
-bool smart_cover::fits(hurdle& result, CObject* object)
+// the first of the flights that has room, 0 if there is none
+static hurdle const* find_flight(xr_vector<hurdle> const& flights, float start_time, float finish_time, CObject* object)
 {
 	static const float	s_foot_depth	= .1f;		// the legs are bent by the IK, and his hand is on the wall
 
 	IKinematicsAnimated&	animated	= *smart_cast<IKinematicsAnimated*>(object->Visual());
-	bool const			rolls		= result.m_motion == hurdle::eMotionRoll;
-
+	hurdle const&		first		= flights.front();
 	motion_room::request	wish;
 	wish.m_object		= object;
-	wish.m_position		= result.m_start;
-	wish.m_direction.sub	(result.m_finish, result.m_start);
+	wish.m_position		= first.m_start;
+	wish.m_direction.sub	(first.m_finish, first.m_start);
 	wish.m_direction.y	= 0.f;
 	wish.m_direction.normalize	();
-	wish.m_motions.assign	(1, result.motion(animated));
-	wish.m_start_time	= result.m_start_time;
-	wish.m_finish_time	= result.m_finish_time;
+	wish.m_motions.assign	(1, first.motion(animated));
+	wish.m_start_time	= start_time;
+	wish.m_finish_time	= finish_time;
 	wish.m_max_depth	= s_foot_depth;
-	if (rolls)
+	if (first.m_motion == hurdle::eMotionRoll)
 		wish.m_max_floor_difference	= .15f;
-
-	// he flies as low as he can
-	xr_vector<hurdle>	flights;
-	for (float lift : { s_min_lift, 0.f, s_max_lift })
-		if (!rolls || fis_zero(lift)) {
-			flights.push_back	(result);
-			flights.back().m_lift	= lift;
-		}
 	for (hurdle const& flight : flights)
 		wish.m_ways.push_back	([&animated, &flight](float time) { return flight.position(animated, time); });
 
 	motion_room::place	place;
-	if (!motion_room::find_place(wish, place))
+	return				motion_room::find_place(wish, place) ? &flights[place.m_way] : 0;
+}
+
+bool smart_cover::fits(hurdle& result, CObject* object)
+{
+	// he flies as low as he can
+	xr_vector<hurdle>	flights;
+	for (float lift : { s_min_lift, 0.f, s_max_lift })
+		if ((result.m_motion != hurdle::eMotionRoll) || fis_zero(lift)) {
+			flights.push_back	(result);
+			flights.back().m_lift	= lift;
+		}
+
+	hurdle const*		flight		= find_flight(flights, result.m_start_time, result.m_finish_time, object);
+	if (!flight)
 		return			false;
 
-	result				= flights[place.m_way];
+	result				= *flight;
 	return				true;
+}
+
+bool hurdle::flies(float time) const
+{
+	return				(m_motion == eMotionJump) && (m_description || (time >= s_hand_time));
+}
+
+bool smart_cover::still_fits(hurdle const& way, float time, CObject* object)
+{
+	static const float	s_look_time	= .4f;		// of the motion
+
+	return				find_flight(xr_vector<hurdle>(1, way), time, _min(time + s_look_time, way.m_finish_time), object) != 0;
 }
 
 bool smart_cover::find_hurdle(Fvector const& position, Fvector const& target, float speed, CObject* object, hurdle& result)
