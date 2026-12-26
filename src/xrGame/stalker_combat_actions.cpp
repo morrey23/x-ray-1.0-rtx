@@ -2471,6 +2471,8 @@ static const float	s_shove_start_time			= .3f;		// his left hand is at the shoul
 static const float	s_shove_hit_time			= .65f;		// his arm is straight
 static const float	s_shove_finish_time			= 1.f;
 static const float	s_shove_lift				= .2f;		// up, on the ground the friction stops him half way
+static const u32	s_max_blow_time				= 2500;		// longer than the slowest of them, if its end has been lost he does not strike for ever
+static const float	s_max_blow_distance			= 2.7f;		// the enemy has gone, there is nobody to strike
 static const float	s_blow_impulse				= 100.f;	// for the dead, the living stay where they are
 static const float	s_blow_shake				= .5f;		// of the camera
 static const float	s_shove_shake				= .3f;
@@ -2480,7 +2482,8 @@ CStalkerCombatActionAttackMelee::CStalkerCombatActionAttackMelee	(CAI_Stalker *o
 	inherited							(object,action_name),
 	m_animation							(eMeleeAnimationBlow),
 	m_slot								(0),
-	m_enemy_hit							(false)
+	m_enemy_hit							(false),
+	m_blow_start_time					(0)
 {
 }
 
@@ -2518,10 +2521,19 @@ void CStalkerCombatActionAttackMelee::execute		()
 {
 	inherited::execute					();
 
-	if (!m_storage->property(eWorldPropertyStartedToAttackMelee) && !!object().animation().global_selector())
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	if (m_storage->property(eWorldPropertyStartedToAttackMelee)) {
+		bool const						late = Device.dwTimeGlobal > m_blow_start_time + s_max_blow_time;
+		bool const						gone = !enemy || !enemy->g_Alive() || !object().memory().visual().visible_now(enemy) || (object().Position().distance_to_sqr(enemy->Position()) > _sqr(s_max_blow_distance));
+		if (late || gone) {
+			Msg							("PROBE_MELEE %d breaks off after %d ms, late %d, enemy gone %d, %.1f m, animation %d slot %d, selector %d, blend %d",object().ID(),Device.dwTimeGlobal - m_blow_start_time,late,gone,enemy ? object().Position().distance_to(enemy->Position()) : -1.f,int(m_animation),m_slot,!!object().animation().global_selector(),object().animation().global().blend() != 0); // PROBE
+			stop_animation				();
+			return;
+		}
+	}
+	else if (!!object().animation().global_selector())
 		stop_animation					();
 
-	const CEntityAlive					*enemy = object().memory().enemy().selected();
 	if (!enemy)
 		return;
 
@@ -2576,7 +2588,9 @@ void CStalkerCombatActionAttackMelee::start_animation	()
 	m_animation							= shove ? eMeleeAnimationShove : eMeleeAnimationBlow;
 	m_slot								= object().melee_slot();
 	m_enemy_hit							= false;
+	m_blow_start_time					= Device.dwTimeGlobal;
 	m_storage->set_property				(eWorldPropertyStartedToAttackMelee,true);
+	Msg									("PROBE_MELEE %d begins, animation %d slot %d, %s in his hands, %.1f m, ready to fire %d",object().ID(),int(m_animation),m_slot,object().inventory().ActiveItem() ? *object().inventory().ActiveItem()->object().cNameSect() : "nothing",object().Position().distance_to(object().memory().enemy().selected()->Position()),object().ready_to_kill()); // PROBE
 
 	object().movement().set_nearest_accessible_position	();
 	object().movement().set_movement_type		(eMovementTypeStand);
