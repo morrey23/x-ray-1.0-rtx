@@ -1593,15 +1593,16 @@ void CAI_Stalker::join_comrades()
 	ChangeTeam				(g_Team(), squad, group);
 }
 
-// a squad sees with the eyes of all its men, but another one that stands beside it does not : the one who sees the enemy tells them of him
+// a squad shares an enemy only among those of its men who fight already, and another squad beside it learns nothing : the one who sees him
+// raises the alarm. Not at once, he has to begin to fight himself, whoever kills him before that is not betrayed
 void CAI_Stalker::tell_comrades()
 {
 	PROBE_COST("tell"); // PROBE
-	static const float		max_distance = 15.f;
+	static const float		max_distance = 30.f;		// of a voice
 	static const u32		tell_time = 1000;
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
-	if (!enemy || !memory().visual().visible_now(enemy))
+	if (!enemy || !memory().visual().visible_now(enemy) || !agent_manager().member().registered_in_combat(this))
 		return;
 
 	const MemorySpace::CVisibleObject	*seen = memory().visual().visible_object(enemy);
@@ -1610,7 +1611,7 @@ void CAI_Stalker::tell_comrades()
 
 	CAgentMemberManager::for_each_team_member(g_Team(), [&](const CMemberOrder &order) {
 		CAI_Stalker			&comrade = order.object();
-		if ((&comrade.agent_manager() == &agent_manager()) || !comrade.g_Alive() || (comrade.CharacterInfo().Community().index() != CharacterInfo().Community().index()))
+		if ((&comrade == this) || !comrade.g_Alive() || (comrade.CharacterInfo().Community().index() != CharacterInfo().Community().index()))
 			return;
 
 		if ((comrade.Position().distance_to_sqr(Position()) > _sqr(max_distance)) || !comrade.is_relation_enemy(enemy))
@@ -1622,6 +1623,12 @@ void CAI_Stalker::tell_comrades()
 		bool const			knows = known && known->m_squad_mask.test(mask);
 		if (knows && (known->m_level_time + tell_time > seen->m_level_time))
 			return;
+
+		// the squad has one memory for all
+		if (known == seen) {
+			comrade.memory().make_object_visible_somewhen(enemy);
+			return;
+		}
 
 		if (!knows) Msg("PROBE_TELL %d (%s) tells %d of %d, %.1f m between them, had an enemy %d", ID(), *CharacterInfo().Community().id(), comrade.ID(), enemy->ID(), comrade.Position().distance_to(Position()), comrade.memory().enemy().selected() ? comrade.memory().enemy().selected()->ID() : -1); // PROBE
 		MemorySpace::CVisibleObject	told = *seen;
