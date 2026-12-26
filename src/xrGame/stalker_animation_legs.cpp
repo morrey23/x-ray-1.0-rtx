@@ -17,6 +17,7 @@
 #include "missile.h"
 #include "inventory.h"
 #include "stalker_animation_manager_impl.h"
+#include "motion_room.h"
 
 const float right_forward_angle			= PI_DIV_4;
 const float left_forward_angle			= PI_DIV_4;
@@ -253,17 +254,17 @@ MotionID CStalkerAnimationManager::legs_move_animation		()
 	m_target_speed				= movement.speed(speed_direction);
 	m_last_non_zero_speed		= m_target_speed;
 
-	return						(
-		m_data_storage->m_part_animations.A[
-			body_state()
-		].m_movement.A[
-			movement.movement_type()
-		].A[
-			speed_direction
-		].A[
-			0
-		]
-	);
+	auto						motion = [&](EBodyState state) {
+		return					(m_data_storage->m_part_animations.A[state].m_movement.A[movement.movement_type()].A[speed_direction].A[0]);
+	};
+
+	// the steps aside of a wounded man go nearly forward in the library, he takes those of the others and makes them slower
+	static const float			max_step_difference = PI_DIV_8;
+	MotionID const				result = motion(body_state());
+	if ((body_state() == eBodyStateStandDamaged) && (direction_difference(motion_room::get_step(object(),result).getH(),speed_direction) > max_step_difference))
+		return					(motion(eBodyStateStand));
+
+	return						(result);
 }
 
 MotionID CStalkerAnimationManager::legs_no_move_animation	()
