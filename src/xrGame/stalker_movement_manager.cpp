@@ -518,38 +518,44 @@ void CStalkerMovementManager::set_nearest_accessible_position(Fvector desired_po
 	set_desired_position		(&desired_position);
 }
 
-// In a fight his mind changes several times in a second, the body does not follow every change : who has just sat down does not get up at once, who has just
-// stopped does not start, who has just turned to the enemy does not flee again. Only a bullet makes him duck or run at any time, and a grenade changes everything
+// In a fight his mind changes several times in a second, and the path still wants what he thought before. The body does not follow every change : who has just
+// sat down does not get up at once, who has just stopped does not start, who has just turned to the enemy does not flee again. Only a bullet makes him duck
+// or run at any time, and a grenade changes everything
 void CStalkerMovementManager::calm_down				(const CStalkerMovementParams &last)
 {
 	static u32 const			s_body_time = 1200, s_gait_time = 700, s_stop_time = 600, s_panic_time = 2000;
 
 	u32 const					time = Device.dwTimeGlobal;
-	bool const					free = (m_target.m_mental_state == eMentalStateFree) || object().grenade();
+	bool const					free = (m_current.m_mental_state == eMentalStateFree) || (last.m_mental_state == eMentalStateFree) || object().grenade();
 	bool const					hit = object().hit_lately();
 
 	if (last.m_mental_state == eMentalStatePanic)
 		m_panic_time			= time;
-	else if (!free && (m_target.m_mental_state == eMentalStatePanic) && m_panic_time && (time < m_panic_time + s_panic_time))
+	else if (!free && (m_current.m_mental_state == eMentalStatePanic) && m_panic_time && (time < m_panic_time + s_panic_time))
 		m_current.m_mental_state	= eMentalStateDanger;
 
-	if (m_target.m_body_state != last.m_body_state) {
-		bool const				ducks = hit && (m_target.m_body_state == eBodyStateCrouch);
+	if (m_current.m_body_state != last.m_body_state) {
+		bool const				ducks = hit && (m_current.m_body_state == eBodyStateCrouch) && (time >= m_body_state_time + s_body_time/2);
 		if (free || ducks || (m_current.m_mental_state == eMentalStatePanic) || (time >= m_body_state_time + s_body_time))
 			m_body_state_time	= time;
 		else
 			m_current.m_body_state	= last.m_body_state;
 	}
 
-	if (m_target.m_movement_type != last.m_movement_type) {
-		bool const				starts = last.m_movement_type == eMovementTypeStand;
-		bool const				runs = m_target.m_movement_type == eMovementTypeRun;
-		bool const				at_once = free || (m_target.m_movement_type == eMovementTypeStand) || (runs && (starts || hit));
-		if (at_once || (time >= m_gait_time + (starts ? s_stop_time : s_gait_time)))
-			m_gait_time			= time;
-		else
-			m_current.m_movement_type	= last.m_movement_type;
+	if (m_current.m_movement_type == last.m_movement_type)
+		return;
+
+	bool const					starts = last.m_movement_type == eMovementTypeStand;
+	bool const					runs = m_current.m_movement_type == eMovementTypeRun;
+	bool const					at_once = free || (m_current.m_movement_type == eMovementTypeStand) || (runs && (starts || hit));
+	if (at_once || (time >= m_gait_time + (starts ? s_stop_time : s_gait_time))) {
+		m_gait_time				= time;
+		return;
 	}
+
+	m_current.m_movement_type	= last.m_movement_type;
+	if (starts)
+		setup_speed_from_animation	(0.f);
 }
 
 void CStalkerMovementManager::update					(u32 time_delta)
@@ -560,7 +566,6 @@ void CStalkerMovementManager::update					(u32 time_delta)
 	VERIFY						((m_target.m_mental_state != eMentalStateFree) || (m_target.m_body_state != eBodyStateCrouch));
 	CStalkerMovementParams const	last = m_current;
 	m_current					= m_target;
-	calm_down					(last);
 
 	// a wounded man runs only when he flees, and the one who hardly stands does not run at all
 	if ((m_current.m_mental_state == eMentalStatePanic) && object().hardly_stands())
@@ -581,6 +586,7 @@ void CStalkerMovementManager::update					(u32 time_delta)
 		update_path				();
 
 	parse_velocity_mask			();
+	calm_down					(last);
 
 	check_for_bad_path			();
 }
