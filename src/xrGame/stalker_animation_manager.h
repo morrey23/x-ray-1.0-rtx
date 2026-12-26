@@ -50,6 +50,7 @@ private:
 
 private:
 	EMovementDirection				m_previous_speed_direction;
+	float							m_start_body_offset;	// of the body from the way when the legs took this direction
 	u32								m_change_direction_time;
 	mutable int						m_looking_back;
 
@@ -144,6 +145,8 @@ private:
 	IC		float					legs_switch_factor		() const;
 			void					legs_assign_direction	(float switch_factor, const EMovementDirection &direction);
 			void					legs_process_direction	(float yaw);
+			float					legs_mixed_part			();
+			EMovementDirection		legs_direction			(float yaw, bool started);
 			MotionID				legs_move_animation		();
 			MotionID				legs_no_move_animation	();
 

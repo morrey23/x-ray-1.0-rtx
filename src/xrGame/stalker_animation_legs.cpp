@@ -20,10 +20,12 @@
 
 const float right_forward_angle			= PI_DIV_4;
 const float left_forward_angle			= PI_DIV_4;
+const float direction_hysteresis		= PI_DIV_6*.5f;		// at an angle between two directions he does not hesitate
 //const float standing_turn_angle			= PI_DIV_6;
 const float epsilon						= EPS_L;
 
-const u32	direction_switch_interval 	= 500;
+const u32	direction_switch_interval 	= 200;		// it was 500, and the body followed the path there and back
+const float	min_mixed_part				= .7f;		// of the last change, before the next one
 
 const u32	need_look_back_time_delay	= 0;
 
@@ -33,6 +35,12 @@ const float direction_angles[]			= {
 	PI_DIV_2,	//	eMovementDirectionLeft
 	-PI_DIV_2	//	eMovementDirectionRight
 };
+
+// of the body or the head from the direction in which the legs would go straight
+static float direction_difference							(float offset, EMovementDirection direction)
+{
+	return						(angle_difference(offset,direction_angles[direction]));
+}
 
 void CStalkerAnimationManager::legs_play_callback			(CBlend *blend)
 {
@@ -127,7 +135,9 @@ void CStalkerAnimationManager::legs_process_direction		(float yaw)
 
 	float						difference = angle_difference(yaw,head_current);
 
-	if (difference <= test_angle_forward)
+	if (direction_difference(head_current - yaw,m_current_direction) <= PI_DIV_4 + direction_hysteresis)
+		legs_assign_direction			(switch_factor,m_current_direction);
+	else if (difference <= test_angle_forward)
 		legs_assign_direction			(switch_factor,eMovementDirectionForward);
 	else {
 		if (difference > test_angle_backward)
@@ -138,12 +148,45 @@ void CStalkerAnimationManager::legs_process_direction		(float yaw)
 			else
 				legs_assign_direction	(switch_factor,eMovementDirectionRight);
 	}
-	
-	movement.m_body.target.yaw	= yaw + direction_angles[m_current_direction];
+}
+
+// how much of the last motion of the legs is in what is seen, from 0 to 1
+float CStalkerAnimationManager::legs_mixed_part			()
+{
+	const CBlend				*blend = legs().blend();
+	return						(blend ? blend->blendAmount/blend->blendPower : 1.f);
+}
+
+// The feet have to step where the body moves : the legs take a new direction at once and the body turns after them while they are mixed.
+// That is no good for more than a quarter of a turn, so between two opposite directions he goes sideways for a moment
+EMovementDirection CStalkerAnimationManager::legs_direction	(float yaw, bool started)
+{
+	if (!started && ((m_previous_speed_direction == m_current_direction) || (legs_mixed_part() < min_mixed_part)))
+		return					(m_previous_speed_direction);
+
+	const CStalkerMovementManager	&movement = object().movement();
+	float const					body_offset = movement.body_orientation().current.yaw - yaw;
+	float const					head_offset = movement.head_orientation().current.yaw - yaw;
+	float const					max_difference = PI_DIV_4 + (started ? direction_hysteresis : PI_DIV_2);
+	if (direction_difference(body_offset,m_current_direction) <= max_difference)
+		return					(m_current_direction);
+
+	EMovementDirection			result = m_current_direction;
+	float						best = flt_max;
+	for (EMovementDirection direction : { eMovementDirectionForward, eMovementDirectionBackward, eMovementDirectionLeft, eMovementDirectionRight }) {
+		float const				value = direction_difference(head_offset,direction);
+		if ((value >= best) || (direction_difference(body_offset,direction) > max_difference))
+			continue;
+
+		result					= direction;
+		best					= value;
+	}
+	return						(result);
 }
 
 MotionID CStalkerAnimationManager::legs_move_animation		()
 {
+	bool const					started = m_no_move_actual;
 	m_no_move_actual			= false;
 
 	CStalkerMovementManager		&movement = object().movement();
@@ -153,7 +196,13 @@ MotionID CStalkerAnimationManager::legs_move_animation		()
 		(movement.mental_state() != eMentalStateFree)
 	);
 
+	float						yaw,pitch;
+	object().sight().GetDirectionAngles(yaw,pitch);
+	yaw							= angle_normalize_signed(-yaw);
+
 	if (eMentalStateDanger != movement.mental_state()) {
+		// there are only motions that go forward, whatever he looks at
+		movement.m_body.target.yaw	= yaw;
 		m_target_speed			= movement.speed(eMovementDirectionForward);
 		m_last_non_zero_speed	= m_target_speed;
 
@@ -173,37 +222,15 @@ MotionID CStalkerAnimationManager::legs_move_animation		()
 		);
 	}
 
-	float						yaw,pitch;
-	object().sight().GetDirectionAngles(yaw,pitch);
-
-	yaw							= angle_normalize_signed(-yaw);;
 	legs_process_direction		(yaw);
 
-	float						body_current = movement.body_orientation().current.yaw;
-	bool						left = left_angle(yaw,body_current);
-	float						test_angle_forward = right_forward_angle;
-	float						test_angle_backward = left_forward_angle;
-	if (left) {
-		test_angle_forward		= left_forward_angle;
-		test_angle_backward		= right_forward_angle;
-	}
-	test_angle_backward			= PI - test_angle_backward;
+	EMovementDirection const	speed_direction = legs_direction(yaw,started);
+	bool const					changed = started || (m_previous_speed_direction != speed_direction);
+	if (changed)
+		m_start_body_offset		= angle_normalize_signed(movement.body_orientation().current.yaw - yaw);
 
-	EMovementDirection			speed_direction;
-	float						difference = angle_difference(yaw,body_current);
-
-	if (difference <= test_angle_forward)
-		speed_direction			= eMovementDirectionForward;
-	else {
-		if (difference > test_angle_backward)
-			speed_direction		= eMovementDirectionBackward;
-		else {
-			if (left)
-				speed_direction	= eMovementDirectionLeft;
-			else
-				speed_direction	= eMovementDirectionRight;
-		}
-	}
+	float const					mixed_part = changed ? 0.f : legs_mixed_part();
+	movement.m_body.target.yaw	= yaw + m_start_body_offset + mixed_part*angle_normalize_signed(direction_angles[speed_direction] - m_start_body_offset);
 
 	if (m_previous_speed_direction != speed_direction) {
 		if (m_change_direction_time < Device.dwTimeGlobal)
