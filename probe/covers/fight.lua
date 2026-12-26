@@ -46,7 +46,7 @@ end
 -- a grenade that is in the air when its owner is taken away never goes off, and everybody hides from it
 function fight.stop()
 	for i = 1, 65534 do local o = level.object_by_id(i) if o and not o:parent() and string.find(o:section(), "fake_missile") then o:explode(0) end end
-	for _, id in ipairs(fight.ids) do local o = alife():object(id) if o then alife():release(o, true) end end
+	for _, id in ipairs(fight.ids or {}) do local o = alife():object(id) if o then alife():release(o, true) end end
 	fight.ids = {}
 end
 log("FIGHT loaded")
