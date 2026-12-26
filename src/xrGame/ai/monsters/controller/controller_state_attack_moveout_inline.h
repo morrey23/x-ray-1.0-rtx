@@ -18,6 +18,7 @@ void CStateControlMoveOutAbstract::initialize()
 	m_last_time_look_point_updated	= 0;
 
 	m_state							= eMoveToNodeEnemyLastSeen;
+	m_target_position.set			(flt_max,flt_max,flt_max);
 
 	m_current_delay					= DEFAULT_LOOK_POINT_CHANGE_DELAY;
 
@@ -32,12 +33,12 @@ void CStateControlMoveOutAbstract::execute()
 	update_target_point						();
 
 	object->path().set_target_point			(m_target_position, m_target_node);	
-	object->path().set_rebuild_time			(20000);
+	object->path().set_rebuild_time			(1000);
 	object->path().set_distance_to_end		(0.f);
 	object->path().set_use_covers			(false);
 
 
-	object->anim().m_tAction				= ACT_STEAL;
+	object->set_action						(ACT_WALK_FWD);		// the motion of his steal has only legs
 	object->anim().accel_deactivate			();
 	object->anim().accel_set_braking		(false);
 	object->set_state_sound					(MonsterSound::eMonsterSoundAggressive);
@@ -73,7 +74,7 @@ TEMPLATE_SPECIALIZATION
 void CStateControlMoveOutAbstract::update_target_point()
 {
 	if (m_state == eMoveToNodeEnemyLastSeen) {
-		if (object->Position().similar(m_target_position,0.05f)) m_state = eMoveToLastEnemyLocation;
+		if (object->Position().distance_to_xz(m_target_position) < 0.5f) m_state = eMoveToLastEnemyLocation;
 	}
 	
 	if (m_state == eMoveToNodeEnemyLastSeen) {

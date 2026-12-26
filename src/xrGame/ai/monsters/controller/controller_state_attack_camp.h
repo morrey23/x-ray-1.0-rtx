@@ -9,6 +9,7 @@ class CStateControlCamp : public CState<_Object> {
 	
 	float			m_target_angle;
 	u32				m_time_next_updated;
+	u32				m_time_camp;
 
 public:
 
@@ -17,6 +18,8 @@ public:
 
 	virtual void	initialize				();
 	virtual void	execute					();
+	virtual void	finalize				();
+	virtual void	critical_finalize		();
 	virtual bool	check_completion		();
 	virtual bool	check_start_conditions	();
 

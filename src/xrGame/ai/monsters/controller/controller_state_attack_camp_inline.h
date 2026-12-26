@@ -10,12 +10,16 @@
 #define TRACE_STATIC_DIST			3.f
 #define TIME_POINT_CHANGE_MIN		2000
 #define TIME_POINT_CHANGE_MAX		5000
+#define TIME_CAMP_MIN				1500
+#define TIME_CAMP_MAX				4000		// nobody knows when he will step out
 
 
 TEMPLATE_SPECIALIZATION
 void CStateControlCampAbstract::initialize()
 {
 	inherited::initialize			();
+	object->set_mental_state		(CController::eStateDanger);
+	m_time_camp						= Random.randI(TIME_CAMP_MIN,TIME_CAMP_MAX);
 
 	float angle			= ai().level_graph().vertex_cover_angle(object->ai_location().level_vertex_id(),deg(10), std::greater<float>());
 	
@@ -67,12 +71,27 @@ TEMPLATE_SPECIALIZATION
 void CStateControlCampAbstract::execute()
 {
 	update_target_angle						();
+	object->set_action						(ACT_STAND_IDLE);
 
 	Fvector point;
 	point.mad								(object->Position(),Fvector().setHP(m_target_angle, 0.f), 3.f);
 	
 	object->custom_dir().head_look_point	(point);
 	object->custom_anim().set_body_state	(CControllerAnimation::eTorsoIdle,CControllerAnimation::eLegsTypeSteal);
+}
+
+TEMPLATE_SPECIALIZATION
+void CStateControlCampAbstract::finalize()
+{
+	inherited::finalize				();
+	object->set_mental_state		(CController::eStateIdle);
+}
+
+TEMPLATE_SPECIALIZATION
+void CStateControlCampAbstract::critical_finalize()
+{
+	inherited::critical_finalize	();
+	object->set_mental_state		(CController::eStateIdle);
 }
 
 TEMPLATE_SPECIALIZATION
@@ -86,7 +105,7 @@ TEMPLATE_SPECIALIZATION
 bool CStateControlCampAbstract::check_completion()
 {
 	if (object->EnemyMan.see_enemy_now()) return true;
-	if (time_state_started + 2000 < time()) return true;
+	if (time_state_started + m_time_camp < time()) return true;
 
 	return false;
 }
