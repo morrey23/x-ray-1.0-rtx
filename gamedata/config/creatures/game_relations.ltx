@@ -226,8 +226,20 @@ healing_experienced_k		= 0.92
 confusion_novice_k			= 0.9		;so many seconds he is lost when a grenade falls near, till a comrade cries of it. Below zero he is not lost at all
 confusion_experienced_k		= -0.3
 
-grenade_novice_k			= 0.0		;how well he knows what to do then, from 0 to 1 : how often he looks for a cover and does not just run away,
-grenade_experienced_k		= 1.6		;how thin a box he takes for a cover, how wrong he is about the time that is left, how often he cries
+grenade_novice_k			= 0.0		;how well he knows what to do then, from 0 to 1 : how thin a box he takes for a cover, how wrong he is about
+grenade_experienced_k		= 1.6		;the time that is left, how often he cries
+
+;the probabilities of his mistakes before a grenade, one for every man and every grenade, below zero there is none. The rest of 1 is for the right thing : he runs to a cover and hides
+grenade_miss_novice_k		= 0.15		;does not notice it himself, a comrade who cries tells him of it
+grenade_miss_experienced_k	= -0.2
+grenade_freeze_novice_k		= 0.2		;stands and looks at it till a comrade cries
+grenade_freeze_experienced_k	= -0.25
+grenade_duck_novice_k		= 0.2		;squats where he is and covers his head
+grenade_duck_experienced_k	= -0.25
+grenade_stray_novice_k		= 0.3		;runs the wrong way : into the open, past a cover, to his comrades
+grenade_stray_experienced_k	= -0.3
+grenade_return_novice_k		= 0.12		;decides too soon that it is over and comes back
+grenade_return_experienced_k	= 0.0
 
 roll_novice_k				= -0.7		;how often he throws himself behind a cover with a roll, from under fire or away from a grenade. Below zero he can not do it
 roll_experienced_k			= 1.3

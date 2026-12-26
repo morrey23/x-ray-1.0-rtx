@@ -146,6 +146,19 @@ void CKinematics::CLBone( const CBoneData* bd, CBoneInstance &bi, const Fmatrix 
 		}
 		bi.mRenderTransform.mul_43(bi.mTransform,bd->m2b_transform);
 	}
+	else
+	{
+		// It shrinks into the joint it hangs on and the skin that it shares with its neighbour closes there, else that would reach to the feet of the model
+		const u16				ParentID			= bd->GetParentID();
+		bi.mTransform.mul_43	(*parent,bd->bind_transform);
+		if ( ParentID==BI_NONE || LL_GetBoneVisible(ParentID) )
+		{
+			bi.mTransform.i.mul	(EPS_L);
+			bi.mTransform.j.mul	(EPS_L);
+			bi.mTransform.k.mul	(EPS_L);
+		}
+		bi.mRenderTransform.mul_43(bi.mTransform,bd->m2b_transform);
+	}
 }
 
 void	CKinematics::Bone_GetAnimPos(Fmatrix& pos,u16 id,u8 mask_channel, bool ignore_callbacks)

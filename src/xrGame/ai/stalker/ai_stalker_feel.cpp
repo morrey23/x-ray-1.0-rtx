@@ -30,7 +30,7 @@ BOOL CAI_Stalker::feel_vision_isRelevant(CObject* O)
 	if (!E && !I)	return	(FALSE);
 //	if (E && (E->g_Team() == g_Team()))			return FALSE;
 	CGrenade*		G = smart_cast<CGrenade*>		(O);
-	if (G && (G->CurrentParentID() != 0xffff) && !can_notice_grenade(G))	return	(FALSE);
+	if (G && (G->CurrentParentID() != 0xffff) && (grenade_mistake(G) == StalkerSpace::eGrenadeMistakeMiss))	return	(FALSE);
 	return(TRUE);
 }
 

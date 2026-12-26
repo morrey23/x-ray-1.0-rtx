@@ -150,6 +150,7 @@ private:
 	float							m_fRankClumsiness;	// so many times wider he shoots with the weapon that is the hardest of all
 	float							m_fRankConfusion;	// so many seconds he is lost when a grenade falls near
 	float							m_fRankGrenade;		// how well he knows what to do then, from 0 to 1
+	float							m_fRankGrenadeMistakes[StalkerSpace::eGrenadeMistakeNone];	// the probability of every mistake then
 	float							m_fRankRoll;		// how often he throws himself behind a cover with a roll, 0 - he can not do it
 	float							m_fRankHealing;		// the probability that he can heal himself
 
@@ -182,7 +183,6 @@ private:
 	float							m_melee_stun_power;
 	u32								m_last_melee_time;
 
-	float							m_grenade_notice_probability;
 	float							m_grenade_min_delay;
 	float							m_grenade_max_delay;
 	float							m_grenade_alarm_distance;
@@ -600,7 +600,7 @@ public:
 	virtual	void						update_range_fov(float &new_range, float &new_fov, float start_range, float start_fov);
 	void __stdcall				update_object_handler();
 	bool						zoom_state() const;
-	bool						can_notice_grenade(const CGameObject *grenade) const;
+	StalkerSpace::EGrenadeMistake	grenade_mistake(const CObject *grenade) const;
 	IC		float						grenade_alarm_distance() const;	// so far he hears a comrade who cries of it
 	void						notice_grenade(const CEntityAlive *initiator, const CGameObject *grenade) const;
 	void						react_on_grenades();
@@ -609,7 +609,6 @@ public:
 	float						grenade_time() const;
 	float						grenade_radius() const;
 	bool						believes_in_grenade() const;
-	bool						thinks_of_escape_cover() const;
 	bool						hears_grenade_alarm() const;
 	void						react_on_member_death();
 	bool						member_death_noticed(const CAI_Stalker *member) const;
@@ -860,6 +859,7 @@ public:
 	const CCoverPoint			*find_detour_cover(const Fvector &position_to_detour, const Fvector &direction);
 	const CCoverPoint			*find_escape_cover(const Fvector &position_to_escape_from);
 	CCoverPoint					find_escape_place(const Fvector &position_to_escape_from);
+	CCoverPoint					find_stray_place(const Fvector &position_to_escape_from) const;
 
 private:
 	bool						thinks_of_covers() const;
