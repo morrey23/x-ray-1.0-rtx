@@ -56,6 +56,8 @@ static const float	s_order_quality			= .5f;			// worse squads do not wait for ea
 static const float	s_detour_angle			= 5.f*PI/9.f;	// a bit behind the enemy
 static const float	s_min_detour_distance	= 10.f;
 static const float	s_max_detour_distance	= 70.f;
+static const float	s_rank_angle			= PI;			// so much farther round the enemy the best of them goes instead of one who can not steal up at all
+static const float	s_unnoticed_value		= 2.f;			// so many times oftener they go round an enemy who has noticed nobody
 static const u32	s_max_way_count			= 4;			// the search costs rays
 
 static const float	s_run_distance			= 3.f;			// a cover that is nearer is reached
@@ -364,6 +366,8 @@ CAgentPlanManager::EPlan CAgentPlanManager::favourite_plan	(const MEMBER_STORAGE
 	// novices seldom think of anything but the fire
 	CPreference							value = preference(fighters);
 	value.m_pincer						*= _min(quality(),1.f);
+	if (std::all_of(fighters.begin(),fighters.end(),[this](const CMemberOrder *order) { return unnoticed(*m_enemy,order->object()); }))
+		value.m_pincer					*= s_unnoticed_value;
 	// the weak neither go to the strong nor steal up to them, they stay behind their covers; the strong are bolder
 	bool const							fearless = fis_zero(fighters.front()->object().rank_panic());
 	float const							confidence = fearless ? 1.f : clampr(s_too_strong_danger - danger(fighters),0.f,1.5f);
@@ -594,11 +598,11 @@ void CAgentPlanManager::choose_plan		()
 		for (const CMemberOrder *order : fighters) if (!can_change_enemy()) for (u32 side = 0; side < 2; ++side) if (m_detour_masks[side] & object().member().mask(&order->object())) Msg("PROBE_PLAN squad %d.%d.%d %d goes round by the %s",first.g_Team(),first.g_Squad(),first.g_Group(),order->object().ID(),side ? "right" : "left"); } // PROBE
 }
 
-// who has the shortest hidden way round, the two do not take the same side
+// the most experienced of them, if the way of another one is not much shorter, the two do not take the same side
 bool CAgentPlanManager::choose_detour	(const MEMBER_STORAGE &fighters)
 {
 	struct way {
-		float							m_angle;		// that is left to go
+		float							m_angle;		// that is left to go, less for the experienced
 		u32								m_side;
 		CMemberOrder					*m_order;
 	};
@@ -612,13 +616,8 @@ bool CAgentPlanManager::choose_detour	(const MEMBER_STORAGE &fighters)
 	for (CMemberOrder *order : fighters)
 		if (ready_to_go_round(order->object()) && (helper() != &order->object()))
 			for (u32 side = 0; side < 2; ++side)
-				ways.push_back			({angle_difference(detour_angle(order->object().Position()),side ? s_detour_angle : -s_detour_angle),side,order});
-	// the leader sends the others
-	const CMemberOrder					*leader = fighters.front();
-	std::sort							(ways.begin(),ways.end(),[leader](const way &way0, const way &way1) {
-		if ((way0.m_order == leader) != (way1.m_order == leader))
-			return						(way1.m_order == leader);
-
+				ways.push_back			({angle_difference(detour_angle(order->object().Position()),side ? s_detour_angle : -s_detour_angle) - s_rank_angle*order->object().rank_cover(),side,order});
+	std::sort							(ways.begin(),ways.end(),[](const way &way0, const way &way1) {
 		bool const						first0 = goes_first(way0.m_order->object()), first1 = goes_first(way1.m_order->object());
 		return							(first0 != first1 ? first0 : way0.m_angle < way1.m_angle);
 	});
@@ -977,6 +976,12 @@ bool CAgentPlanManager::can_detour		(const CAI_Stalker *stalker) const
 		default :
 			return						(false);
 	}
+}
+
+// the one who goes round the enemy while the others draw his eyes with their fire. In a raid everybody does it, and nobody fires before the time
+bool CAgentPlanManager::can_steal_up	(const CAI_Stalker *stalker) const
+{
+	return								((m_plan == ePlanRaid) || (((m_plan == ePlanPincer) || (m_plan == ePlanAttack)) && goes_round(stalker)));
 }
 
 Fvector CAgentPlanManager::detour_direction	(const CAI_Stalker *stalker) const

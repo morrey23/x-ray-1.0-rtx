@@ -1075,8 +1075,10 @@ void CStalkerActionDetourEnemy::execute			()
 		bool const							near_cover =
 			(object().movement().movement_type() != eMovementTypeStand) &&
 			(object().Position().distance_to(object().movement().desired_position()) < RUN_TO_COVER_DISTANCE);
-		bool const							steal_up = (m_movement_type == eMovementTypeWalk) && near_cover && !enemy_see_me();
-		object().movement().set_body_state		(steal_up ? eBodyStateCrouch : eBodyStateStand);
+		// far from him the fire of the others is louder than his steps
+		float const							enemy_distance = object().Position().distance_to(mem_object.m_object_params.m_position);
+		bool const							steal_up = (m_movement_type == eMovementTypeWalk) && (near_cover || (enemy_distance < RUN_TO_ENEMY_DISTANCE)) && !enemy_see_me();
+		object().movement().set_body_state		(steal_up && (near_cover || (enemy_distance < WALK_TO_ENEMY_DISTANCE)) ? eBodyStateCrouch : eBodyStateStand);
 		object().movement().set_movement_type	(steal_up ? eMovementTypeWalk : eMovementTypeRun);
 	}
 }
@@ -1597,9 +1599,8 @@ void CStalkerActionSuddenAttack::execute					()
 
 	inherited::execute		();
 
-	// comrades give him away, but not the one who has gone round the enemy : they draw the fire. In a raid nobody fires before the time
-	bool const							raid = object().agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRaid;
-	if ((object().agent_manager().member().combat_members().size() > 1) && !m_storage->property(eWorldPropertyEnemyDetoured) && !raid)
+	// comrades give him away, but not the one who has gone round the enemy : they draw the fire
+	if ((object().agent_manager().member().combat_members().size() > 1) && !m_storage->property(eWorldPropertyEnemyDetoured) && !object().agent_manager().plan().can_steal_up(&object()))
 		m_storage->set_property	(eWorldPropertyUseSuddenness,false);
 
 	if (!object().memory().enemy().selected())
