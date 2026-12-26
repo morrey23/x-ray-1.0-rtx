@@ -63,6 +63,7 @@ const float	SURE_SHOT_DISTANCE		= 4.f;
 
 const u32	CROUCH_LOOK_OUT_DELTA	= 5000;
 const u32	SUPPRESSED_STAY_TIME	= 1000;		// under bullets that pass near him, before he looks for another place
+const float	NEAR_STAY_TIME			= 1200.f;	// he fires at the one who comes too near for his weapon, then goes away, of a man of the middle rank
 
 const float	STUNNED_ENEMY_DISTANCE	= 4.f;		// so near he comes to him
 const u32	STUNNED_ENEMY_TIME		= 1000;		// if he does not come to himself sooner
@@ -528,7 +529,9 @@ void CStalkerActionKillEnemy::execute			()
 	// they fire at each other, it is time to hide, for the one who has been hit here at once
 	bool const						hit = object().memory().hit().last_hit_time() > start_level_time();
 	bool const						too_far = enemy->human_being() && object().too_far_to_kill_enemy(enemy->Position()) && !object().agent_manager().plan().covers(&object());
-	bool const						can_leave = object().grenadier() || too_far || (completed() && !object().agent_manager().plan().covers(&object())) || (suppressed && (Device.dwTimeGlobal > start_level_time() + SUPPRESSED_STAY_TIME));
+	bool const						comes_closer = enemy->human_being() && object().comes_closer(enemy->Position());
+	bool const						too_near = object().keeps_away(enemy->Position()) && (Device.dwTimeGlobal > start_level_time() + iFloor(object().rank_delay()*NEAR_STAY_TIME));
+	bool const						can_leave = object().grenadier() || too_far || too_near || (completed() && !object().agent_manager().plan().covers(&object())) || (suppressed && (Device.dwTimeGlobal > start_level_time() + SUPPRESSED_STAY_TIME));
 	bool const						fired_enough = object().shotgunner() && (object().shot_count() >= object().max_close_shot_count());
 	if (enemy->human_being() && (hit || fired_enough || object().should_change_place() || (can_leave && object().enemies_see_me()))) {
 		object().best_cover_invalidate	();
@@ -550,10 +553,10 @@ void CStalkerActionKillEnemy::execute			()
 	}
 
 	// nobody has noticed him, he steals up
-	if (too_far)
+	if (comes_closer)
 		object().best_cover_can_try_advance	();
 
-	if (completed() || too_far) {
+	if (completed() || comes_closer) {
 		if (mem_object.m_object) {
 			object().best_cover		(mem_object.m_object_params.m_position);
 		}
@@ -614,7 +617,8 @@ void CStalkerActionTakeCover::initialize		()
 	m_body_state								= object().movement().body_state();
 	// an experienced man runs with his face to the enemy and fires from the hip, a novice walks
 	bool const									can_run = object().agent_manager().plan().can_run(&object());
-	m_min_run_value								= can_run ? 0.f : ::Random.randF();
+	// and so does the one whose weapon is made for it
+	m_min_run_value								= can_run || (object().range_style().m_line == eLineFront) ? 0.f : ::Random.randF();
 
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
@@ -917,7 +921,7 @@ void CStalkerActionHoldPosition::execute		()
 	}
 
 	bool const							too_far = human_being && object().too_far_to_kill_enemy(mem_object.m_object_params.m_position);
-	if (completed() && too_far)
+	if (completed() && human_being && object().comes_closer(mem_object.m_object_params.m_position))
 		object().best_cover_can_try_advance	();
 
 	if (human_being && !object().agent_manager().plan().watches_back(&object())) {
@@ -3213,7 +3217,7 @@ void CStalkerCombatActionSmartCover::execute		()
 	if ((last_time_seen == u32(-1)) || (waits && (last_time_seen < start_level_time())))
 		last_time_seen					= start_level_time();
 	// with a shotgun it is no use to wait where he is
-	bool const							comes_closer = object().too_far_to_kill_enemy(mem_object.m_object_params.m_position) && object().agent_manager().plan().can_detour(&object());
+	bool const							comes_closer = object().comes_closer(mem_object.m_object_params.m_position) && object().agent_manager().plan().can_detour(&object());
 	if ((m_state != eStateDetour) && (Device.dwTimeGlobal < last_time_seen + (comes_closer ? iFloor(object().rank_cover()*s_come_closer_time) : s_wait_enemy_in_smart_cover_time)))
 		return;
 
@@ -3711,8 +3715,9 @@ void CStalkerCombatActionSmartCover::update_state	()
 
 	// with a shotgun he does not lean out before an enemy who is far, he waits for the moment to come nearer
 	EState const						look = motion("look_in") ? eStateIdle2Look : eStateLookout;
-	if (object().too_far_to_kill_enemy(object().memory().memory_position(enemy)) && !plan.need_covering_fire()) {
+	if (object().comes_closer(object().memory().memory_position(enemy)))
 		object().best_cover_can_try_advance	();
+	if (object().too_far_to_kill_enemy(object().memory().memory_position(enemy)) && !plan.need_covering_fire()) {
 		set_state						((motion("look_in") || motion("look")) && !enemy_seen_lately(object(),s_enemy_found_time) && (::Random.randF() < s_look_chance) ? look : eStateIdle);
 		return;
 	}

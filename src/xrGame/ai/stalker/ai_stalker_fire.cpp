@@ -73,6 +73,8 @@
 
 using namespace StalkerSpace;
 
+extern const float MIN_SUITABLE_ENEMY_DISTANCE;
+
 static float const DANGER_DISTANCE = 3.f;
 static u32	 const DANGER_INTERVAL = 120000;
 
@@ -89,11 +91,11 @@ static float const STUNNED_DISPERSION_FACTOR = 4.f;
 static float const SUPPRESSED_DISPERSION_FACTOR = 1.f;		// of the suppression, so much is added
 static float const LAST_STAND_DISPERSION_FACTOR = 2.5f;		// from the ground, with a wound
 static float const BLIND_DISPERSION_FACTOR = 5.f;			// he holds the weapon over his head and does not look
-static float const HEAVY_HIP_DISPERSION_FACTOR = 2.5f;
 static float const RECOIL_DISPERSION_FACTOR = .1f;			// of every round, for the one who shoots twice as wide with this weapon
 static float const MAX_DISPERSION = 10.f;					// degrees : whatever has come together, he fires at the enemy and not at the sky
 
 static float const min_throw_distance = 10.f;
+static u32	 const pistol_type = 5;
 static u32	 const shotgun_type = 9;
 static u32	 const machine_gun_type = 10;
 static u32	 const sniper_rifle_type = 11;
@@ -144,10 +146,10 @@ float CAI_Stalker::GetWeaponAccuracy() const
 	if (fights_on())
 		base			*= LAST_STAND_DISPERSION_FACTOR;
 
-	// a machine gun is too heavy for the hip
+	// a machine gun is too heavy for the hip, a short weapon is made for it
 	bool const			in_hands = inventory().ActiveItem() && (inventory().ActiveItem() == inventory().ItemFromSlot(RIFLE_SLOT));
-	if (in_hands && machine_gunner() && hip_fire_mode())
-		base			*= HEAVY_HIP_DISPERSION_FACTOR;
+	if (in_hands && hip_fire_mode())
+		base			*= range_style().m_hip_factor;
 
 	bool const			stands = movement().body_state() == eBodyStateStand;
 	bool const			moves = !movement().path_completed();
@@ -463,10 +465,126 @@ void CAI_Stalker::OnItemDrop(CInventoryItem *inventory_item)
 	brain().CStalkerPlanner::m_storage.set_property(StalkerDecisionSpace::eWorldPropertyCriticallyWounded, false);
 }
 
-// automatic, machine guns and sniper ones
-static bool is_rifle(const CWeapon &weapon)
+// neither a pistol nor a launcher
+static bool is_long(const CWeapon &weapon)
 {
-	return					((weapon.ef_weapon_type() >= 6) && (weapon.ef_weapon_type() <= sniper_rifle_type) && (weapon.ef_weapon_type() != shotgun_type));
+	return					((weapon.ef_weapon_type() > pistol_type) && (weapon.ef_weapon_type() < launcher_type));
+}
+
+//												name			min		best	max		hip		line			closer	away	bursts
+static const SRangeStyle	s_shotgun_range		= { "shotgun",		.2f,	.3f,	.5f,	.7f,	eLineFront,		true,	false,	false };
+static const SRangeStyle	s_pistol_range		= { "pistol",		.17f,	.35f,	.5f,	1.f,	eLineMiddle,	true,	false,	true };
+static const SRangeStyle	s_short_range		= { "short",		.28f,	.55f,	.85f,	.6f,	eLineFront,		true,	false,	true };	// submachine guns and carbines
+static const SRangeStyle	s_rifle_range		= { "rifle",		.32f,	.6f,	.95f,	1.f,	eLineMiddle,	false,	false,	true };
+static const SRangeStyle	s_sniper_range		= { "sniper",		.5f,	.7f,	1.5f,	1.5f,	eLineBack,		false,	true,	true };
+static const SRangeStyle	s_machine_gun_range	= { "machine gun",	.6f,	1.f,	1.45f,	2.5f,	eLineBack,		false,	true,	true };
+static const SRangeStyle	s_launcher_range	= { "launcher",		.5f,	.65f,	.85f,	1.f,	eLineBack,		false,	true,	false };
+
+static const u32			sniper_main_type = 3;		// of the config, a vintorez too : it is nearer and quieter
+static const u32			short_animation_slot = 8;	// it is held as a short one
+
+static const SRangeStyle &range_style_of(const CWeapon &weapon)
+{
+	if (weapon.ef_weapon_type() <= pistol_type)
+		return				(s_pistol_range);
+	if (weapon.ef_weapon_type() == shotgun_type)
+		return				(s_shotgun_range);
+	if (weapon.ef_weapon_type() == machine_gun_type)
+		return				(s_machine_gun_range);
+	if (weapon.ef_weapon_type() == launcher_type)
+		return				(s_launcher_range);
+	if (weapon.ef_main_weapon_type() == sniper_main_type)
+		return				(s_sniper_range);
+
+	return					(weapon.animation_slot() == short_animation_slot ? s_short_range : s_rifle_range);
+}
+
+static float launch_max_distance(const CWeapon &launcher);
+
+static SRange range_of(const CWeapon &weapon)
+{
+	static const float		max_reach = 100.f;		// farther nobody sees anything
+
+	const SRangeStyle		&style = range_style_of(weapon);
+	float const				reach = _min(weapon.ef_weapon_type() == launcher_type ? launch_max_distance(weapon) : weapon.GetReach(), max_reach);
+	return					{ style.m_min*reach, style.m_best*reach, style.m_max*reach };
+}
+
+// how many metres it is too near or too far for this weapon
+static float range_error(const CWeapon &weapon, float distance)
+{
+	SRange const			range = range_of(weapon);
+	return					(_max(_max(range.m_min - distance, distance - range.m_max), 0.f));
+}
+
+// in his hands, or on his back while he has a pistol in them
+static const CWeapon *main_weapon(const CAI_Stalker &stalker)
+{
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(stalker.inventory().ItemFromSlot(RIFLE_SLOT));
+	return					(weapon ? weapon : smart_cast<const CWeapon*>(stalker.best_weapon()));
+}
+
+const SRangeStyle &CAI_Stalker::range_style() const
+{
+	const CWeapon			*weapon = main_weapon(*this);
+	return					(weapon ? range_style_of(*weapon) : s_pistol_range);
+}
+
+// the shotgun of the enemy if he has seen it in his hands
+static const CWeapon *enemy_shotgun(const CAI_Stalker &stalker)
+{
+	const CEntityAlive		*enemy = stalker.memory().enemy().selected();
+	const CInventoryOwner	*owner = smart_cast<const CInventoryOwner*>(enemy);
+	if (!owner || (stalker.memory().visual().visible_object_time_last_seen(enemy) == u32(-1)))
+		return				(0);
+
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(owner->inventory().ActiveItem());
+	return					(weapon && (weapon->ef_weapon_type() == shotgun_type) ? weapon : 0);
+}
+
+// a novice is mistaken by a half, another time in another way, a master hardly at all
+SRange CAI_Stalker::range() const
+{
+	static const float		max_mistake = .7f;		// of the one who does not think at all
+	static const u32		period = 30000;
+
+	const CWeapon			*weapon = main_weapon(*this);
+	if (!weapon)
+		return				{ MIN_SUITABLE_ENEMY_DISTANCE, 10.f, 170.f };
+
+	CRandom					random(s32(u32(ID())*83492791 ^ (Device.dwTimeGlobal/period)*19349663));
+	float const				factor = 1.f + (1.f - _min(rank_cover(), 1.f))*random.randFs(max_mistake);
+	SRange					result = range_of(*weapon);
+	result.m_min			*= factor;
+	result.m_best			*= factor;
+	result.m_max			*= factor;
+
+	// a shotgun must not come near, those who go to the enemy themselves do not think of it
+	const CWeapon			*shotgun = (range_style().m_line != eLineFront) && thinks_of_covers() ? enemy_shotgun(*this) : 0;
+	if (shotgun) {
+		result.m_min		= _max(result.m_min, shotgun->GetReach());
+		result.m_best		= _max(result.m_best, result.m_min);
+		result.m_max		= _max(result.m_max, 1.5f*result.m_min);
+	}
+	return					(result);
+}
+
+bool CAI_Stalker::comes_closer(const Fvector &enemy_position) const
+{
+	return					(range_style().m_comes_closer && (Position().distance_to(enemy_position) > (shotgunner() ? shot_distance() : range().m_max)));
+}
+
+// long before it is too late
+bool CAI_Stalker::keeps_away(const Fvector &enemy_position) const
+{
+	static const float		near_factor = .6f;		// of the minimum
+
+	float const				distance = Position().distance_to(enemy_position);
+	if (range_style().m_keeps_away && (distance < near_factor*range().m_min))
+		return				(true);
+
+	const CWeapon			*shotgun = (range_style().m_line != eLineFront) && thinks_of_covers() ? enemy_shotgun(*this) : 0;
+	return					(shotgun && (distance < shotgun->GetReach()));
 }
 
 // what a weapon is worth against his enemy at this moment
@@ -477,7 +595,8 @@ float CAI_Stalker::evaluate(const CInventoryItem *item) const
 	static float const	reload_factor = .01f;
 	static float const	launcher_factor = 2.f;		// so much farther a grenade is of no use
 	static float const	max_clumsiness = 1.7f;		// with it he still trusts himself
-	static float const	shotgun_hold_factor = 1.4f;	// he does not change them all the time
+	static float const	hold_error = 5.f;			// metres, he does not change them all the time
+	static float const	monster_error = 5.f;		// a shotgun is better against a beast
 
 	ai().ef_storage().non_alife().member_item() = &item->object();
 	float const			result = ai().ef_storage().m_pfWeaponEffectiveness->ffGetValue();
@@ -494,24 +613,18 @@ float CAI_Stalker::evaluate(const CInventoryItem *item) const
 		return			(useless ? reload_factor*result : result);
 	}
 
-	// a man with a rifle and a shotgun takes the latter for those who are near, for beasts too
-	const CWeaponShotgun	*shotgun = 0;
-	bool					rifle = false;
-	for (const CInventoryItem *other : inventory().m_all) {
-		const CWeapon		*other_weapon = other->can_kill() ? smart_cast<const CWeapon*>(other) : 0;
-		if (!other_weapon)
-			continue;
-
-		if (other_weapon->ef_weapon_type() == shotgun_type)
-			shotgun = smart_cast<const CWeaponShotgun*>(other_weapon);
-		else
-			rifle = rifle || is_rifle(*other_weapon);
-	}
-	if (shotgun && rifle && ((weapon->ef_weapon_type() == shotgun_type) || is_rifle(*weapon))) {
-		float const			distance = (inventory().ActiveItem() == shotgun ? shotgun_hold_factor : 1.f)*shotgun->GetKillDistance();
-		bool const			near_enemy = Position().distance_to_sqr(enemy->Position()) < _sqr(distance);
-		if (near_enemy != (weapon->ef_weapon_type() == shotgun_type))
-			return			(reload_factor*result);
+	// of two long weapons he takes the one that suits the distance
+	if (is_long(*weapon)) {
+		float const			distance = Position().distance_to(enemy->Position());
+		auto				error = [&](const CWeapon &other) {
+			float const		result = range_error(other, distance) + (!enemy->human_being() && (other.ef_weapon_type() != shotgun_type) ? monster_error : 0.f);
+			return			(inventory().ActiveItem() == &other ? result - hold_error : result);
+		};
+		for (const CInventoryItem *other : inventory().m_all) {
+			const CWeapon	*other_weapon = other != item ? smart_cast<const CWeapon*>(other) : 0;
+			if (other_weapon && is_long(*other_weapon) && other_weapon->can_kill() && (error(*other_weapon) < error(*weapon)))
+				return		(reload_factor*result);
+		}
 	}
 
 	// the experienced draw another weapon that is loaded, it is quicker than to reload. A sniper rifle is too long for one who is near,
@@ -1165,7 +1278,8 @@ static bool has_rifle(const CAI_Stalker &stalker, u32 type)
 
 bool CAI_Stalker::sniper() const
 {
-	return					(has_rifle(*this, sniper_rifle_type));
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(inventory().ItemFromSlot(RIFLE_SLOT));
+	return					(weapon && (&range_style_of(*weapon) == &s_sniper_range));
 }
 
 bool CAI_Stalker::machine_gunner() const
@@ -1196,7 +1310,7 @@ float CAI_Stalker::shot_distance() const
 		return				(flt_max);
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
-	return					((enemy && !enemy->human_being() ? monster_factor : factor*rank_delay())*weapon->GetKillDistance());
+	return					((enemy && !enemy->human_being() ? monster_factor : factor*rank_delay())*weapon->GetReach());
 }
 
 // he looks somewhere else, loads his weapon, is held down by bullets or stunned
@@ -1272,8 +1386,6 @@ bool CAI_Stalker::experienced_sniper() const
 // the experienced goes away when he is discovered, the others count their shots, and a novice does not think of it for a long time
 bool CAI_Stalker::should_change_place() const
 {
-	static const float		min_enemy_distance = 15.f;
-
 	// no arc goes from here
 	if (grenadier())
 		return				(launch_failed());
@@ -1283,7 +1395,7 @@ bool CAI_Stalker::should_change_place() const
 
 	if (experienced_sniper()) {
 		const CEntityAlive	*enemy = memory().enemy().selected();
-		bool const			enemy_comes = enemy && memory().visual().visible_now(enemy) && (Position().distance_to_sqr(enemy->Position()) < _sqr(min_enemy_distance));
+		bool const			enemy_comes = enemy && memory().visual().visible_now(enemy) && keeps_away(enemy->Position());
 		// from a new place he fires at least once
 		return				(enemy_comes || (m_shot_count && (enemies_see_me() || !undiscovered())));
 	}
@@ -2128,7 +2240,7 @@ void CAI_Stalker::on_weapon_shot_start(CWeapon *weapon)
 	weapon_shot_effector().SetRndSeed(m_weapon_shot_random_seed);
 	weapon_shot_effector().Shot(weapon);
 	++m_shot_count;
-	if ((weapon->ef_weapon_type() == shotgun_type) && memory().enemy().selected()) Msg("PROBE_SHOTGUN %d rank %d fires %s at %.1f m, one shot kills at %.1f m, he waits till %.1f m, action %d, left %d", ID(), Rank(), *weapon->cNameSect(), Position().distance_to(memory().enemy().selected()->Position()), smart_cast<const CWeaponShotgun*>(weapon)->GetKillDistance(), shot_distance(), int(combat_action_id()), weapon->GetAmmoElapsed()); // PROBE
+	if ((weapon->ef_weapon_type() == shotgun_type) && memory().enemy().selected()) Msg("PROBE_SHOTGUN %d rank %d fires %s at %.1f m, one shot kills at %.1f m, he waits till %.1f m, action %d, left %d", ID(), Rank(), *weapon->cNameSect(), Position().distance_to(memory().enemy().selected()->Position()), weapon->GetReach(), shot_distance(), int(combat_action_id()), weapon->GetAmmoElapsed()); // PROBE
 
 	static float const		max_recoil = 10.f;
 	m_recoil				= _min(recoil() + 1.f, max_recoil);

@@ -53,6 +53,8 @@ namespace StalkerSpace {
 	enum EStance;
 	enum EMeleeAnimation;
 	struct SLaunchStyle;
+	struct SRangeStyle;
+	struct SRange;
 };
 
 namespace smart_cover {
@@ -385,6 +387,10 @@ public:
 	bool						machine_gunner() const;
 	bool						grenadier() const;
 	bool						shotgunner() const;
+	const StalkerSpace::SRangeStyle	&range_style() const;		// of his main weapon
+	StalkerSpace::SRange		range() const;
+	bool						comes_closer(const Fvector &enemy_position) const;	// it is too far for his weapon
+	bool						keeps_away(const Fvector &enemy_position) const;	// it is too near
 	float						shot_distance() const;		// the one with a shotgun waits till the enemy is so near
 	bool						enemy_distracted() const;
 	bool						waits_for_enemy() const;

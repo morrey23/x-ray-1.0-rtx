@@ -80,40 +80,15 @@ void CAI_Stalker::compute_enemy_distances			(float &minimum_enemy_distance, floa
 	minimum_enemy_distance				= MIN_SUITABLE_ENEMY_DISTANCE;
 	maximum_enemy_distance				= 170.f;
 
-	// he keeps away with a pistol in his hands too, and so does the one who is afraid of them
-	if (sniper() || machine_gunner() || outmatched()) {
+	if (outmatched()) {
 		minimum_enemy_distance			= 30.f;
 		return;
 	}
 
-	if (grenadier()) {
-		minimum_enemy_distance			= 25.f;
-		maximum_enemy_distance			= 45.f;
-		return;
-	}
-
-	if (!best_weapon())
-		return;
-
 	// a cover farther than the maximum is taken only if it is on the way to the enemy, nearer than the minimum - on the way from him
-	switch (best_weapon()->object().ef_weapon_type()) {
-		// pistols
-		case 5 : {
-			maximum_enemy_distance		= 20.f;
-			break;
-		}
-		// shotguns
-		case 9 : {
-			maximum_enemy_distance		= _max(shot_distance(),10.f);
-			break;
-		}
-		// sniper rifles
-		case 11 :
-		case 12 : {
-			minimum_enemy_distance		= 25.f;
-			break;
-		}
-	}
+	SRange const						range = this->range();
+	minimum_enemy_distance				= _max(range.m_min,MIN_SUITABLE_ENEMY_DISTANCE);
+	maximum_enemy_distance				= _max(range.m_max,2.f*MIN_SUITABLE_ENEMY_DISTANCE);
 }
 
 const CCoverPoint *CAI_Stalker::find_best_cover		(const Fvector &position_to_cover_from)
@@ -1032,15 +1007,16 @@ float CAI_Stalker::comrades_value					(const Fvector &position, const xr_vector<
 // what a place lacks for a sniper, in the metres that he would run for a better one
 float CAI_Stalker::sniper_value						(const Fvector &position, const Fvector &enemy_position) const
 {
-	static const float					near_distance = 30.f, near_value = 2.f;	// a metre nearer than that is worth so many
-	static const float					far_distance = 60.f, far_value = .5f;	// he wants to be still farther, but not so much
+	static const float					near_value = 2.f;						// a metre nearer than his weapon wants is worth so many
+	static const float					far_value = .5f;						// he wants to be still farther, but not so much
 	static const float					max_height = 5.f, height_value = 2.f;	// a metre higher than the enemy
 	static const float					stairs_value = 3.f;						// a way up is longer than it looks
 
+	SRange const						range = this->range();
 	float const							distance = position.distance_to(enemy_position);
 	return								(
-		near_value*_max(near_distance - distance,0.f) +
-		far_value*_max(far_distance - distance,0.f) +
+		near_value*_max(range.m_min - distance,0.f) +
+		far_value*_max(range.m_best - distance,0.f) +
 		height_value*clampr(max_height - (position.y - enemy_position.y),0.f,max_height) +
 		stairs_value*_abs(position.y - Position().y)
 	);
@@ -1085,7 +1061,8 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	static const float					heavy_value = 10.f;		// a machine gunner does not lie there
 	static const float					view_value = 10.f;		// he lies, but sees nothing to the sides of the enemy
 	static const float					lying_factor = .5f;		// the one who lies is not so easily seen
-	static const float					front_value = 8.f;		// the one with a shotgun comes to an enemy who looks there
+	static const float					front_value = 8.f;		// the one who has to come nearer comes to an enemy who looks there
+	static const float					range_value = .2f;		// a metre from where his weapon is the best
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if (!enemy || !enemy->human_being())
@@ -1099,8 +1076,10 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	float const							radius = limps() ? 10.f : (sniper ? 40.f : (gunner ? 30.f : 20.f));
 	float const							change_value = gunner ? 15.f : 6.f;		// it is not the place that he has or runs to
 	float const							max_floor_difference = sniper ? 8.f : 3.f;
-	bool const							comes_closer = !hurry && too_far_to_kill_enemy(position_to_cover_from);
+	bool const							comes_closer = !hurry && this->comes_closer(position_to_cover_from);
 	float const							far_value = comes_closer ? 2.5f : 1.f;	// a metre that is still left to come to him
+	float const							near_value = keeps_away(position_to_cover_from) ? 2.5f : 1.f;	// or to go from him
+	float const							best_distance = outmatched() ? 0.f : range().m_best;
 	float const							exposed_value = hurry ? 30.f : (sniper ? 25.f : 15.f);	// an enemy sees him there
 	float const							blind_value = hurry ? 0.f : 30.f;		// there is no pose for him
 	// a metre under fire is worth so many more, the one who gives ground has time for a hidden way
@@ -1133,7 +1112,8 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 		float const						enemy_distance = cover->position().distance_to(position_to_cover_from);
 		return							(
 			cover->position().distance_to(Position()) +
-			_max(minimum_enemy_distance - enemy_distance,0.f) +
+			near_value*_max(minimum_enemy_distance - enemy_distance,0.f) +
+			(!hurry && (best_distance > 0.f) ? range_value*rank_cover()*_abs(enemy_distance - best_distance) : 0.f) +
 			far_value*_max(enemy_distance - maximum_enemy_distance,0.f) +
 			(comes_closer ? front_value*rank_cover()*front_part(cover->position(),*enemy) : 0.f) +
 			danger_value*(1.f - agent_manager().location().danger(cover,this)) +
@@ -1701,14 +1681,14 @@ void CAI_Stalker::best_cover_invalidate				()
 	m_ce_best->invalidate				();
 }
 
-// The one with a shotgun does not stay far away. A novice runs to the next cover at once, the others wait there till the enemy has no time for him, but not for ever
+// The one whose weapon is good only near the enemy does not stay far away. A novice runs to the next cover at once, the others wait there till the enemy has no time for him, but not for ever
 bool CAI_Stalker::can_come_closer					() const
 {
 	static const u32					min_interval = 1500;
 	static const float					max_wait_time = 7000.f;	// of the most experienced
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
-	if (!enemy || !enemy->human_being() || !too_far_to_kill_enemy(memory().memory_position(enemy)) || under_fire() || limps() || hardly_stands() || outmatched() || !agent_manager().plan().can_advance())
+	if (!enemy || !enemy->human_being() || !comes_closer(memory().memory_position(enemy)) || under_fire() || limps() || hardly_stands() || outmatched() || !agent_manager().plan().can_advance())
 		return							(false);
 
 	return								(Device.dwTimeGlobal >= m_last_advance_time + min_interval + (enemy_distracted() ? 0 : iFloor(rank_cover()*max_wait_time)));
@@ -1720,14 +1700,14 @@ void CAI_Stalker::best_cover_can_try_advance		()
 		return;
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
-	if (enemy && too_far_to_kill_enemy(memory().memory_position(enemy))) {
+	if (enemy && comes_closer(memory().memory_position(enemy))) {
 		if (!can_come_closer() || !ready_to_detour())
 			return;
 
 		// if there is no better place, he stays
 		m_last_advance_time				= Device.dwTimeGlobal;
 		m_best_cover_actual				= false;
-		Msg								("PROBE_SHOTGUN %d rank %d looks for a place nearer to the enemy, %.1f m, distracted %d",ID(),Rank(),memory().memory_position(enemy).distance_to(Position()),enemy_distracted()); // PROBE
+		Msg								("PROBE_RANGE %d rank %d looks for a place nearer to the enemy, %.1f m, distracted %d",ID(),Rank(),memory().memory_position(enemy).distance_to(Position()),enemy_distracted()); // PROBE
 		return;
 	}
 
@@ -1811,6 +1791,7 @@ const CCoverPoint *CAI_Stalker::best_cover			(const Fvector &position_to_cover_f
 	m_best_cover_actual					= true;
 
 	const CCoverPoint					*best_cover = find_best_cover(position_to_cover_from);
+	if (memory().enemy().selected() && memory().enemy().selected()->human_being()) { SRange const range = this->range(); static LPCSTR const lines[] = {"back","middle","front"}; Msg("PROBE_RANGE %d rank %d %s (%s, %s line) enemy %.1f m off, wants %.1f / %.1f / %.1f : %s, %s %.1f m from him",ID(),Rank(),best_weapon() ? *best_weapon()->object().cNameSect() : "-",range_style().m_name,lines[range_style().m_line],position_to_cover_from.distance_to(Position()),range.m_min,range.m_best,range.m_max,comes_closer(position_to_cover_from) ? "comes closer" : (keeps_away(position_to_cover_from) ? "keeps away" : "fights here"),best_cover == m_best_cover ? "stays" : "goes to a place",best_cover ? best_cover->position().distance_to(position_to_cover_from) : -1.f); } // PROBE
 	if (best_cover != m_best_cover) {
 		on_best_cover_changed			(best_cover,m_best_cover);
 		m_best_cover					= best_cover;

@@ -40,7 +40,7 @@ void CWeaponShotgun::Load(LPCSTR section)
 }
 
 // the shot spreads and loses its speed on the way, see random_dir and parabolic_velocity
-float CWeaponShotgun::GetKillDistance() const
+float CWeaponShotgun::GetReach() const
 {
 	static const float		body_radius = .35f, step = 1.f;
 

@@ -27,7 +27,7 @@ public:
 
 	virtual bool	Action(s32 cmd, u32 flags);
 
-			float	GetKillDistance		() const;	// nearer one shot is enough for a man
+	virtual float	GetReach			() const;	// nearer one shot is enough for a man
 
 protected:
 	virtual void	OnAnimationEnd		(u32 state);

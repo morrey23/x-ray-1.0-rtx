@@ -347,6 +347,7 @@ public:
 
 	virtual float			GetInertionFactor				() { return 1.f - GetZRotatingFactor(); }; //--#SM+#--
 	virtual float			GetMotionDelay					(u32 state) const;
+	virtual float			GetReach						() const;	// so far it is good for a man, by its bullet and its spread
 
 public:
 	CameraRecoil			cam_recoil;			// simple mode (walk, run)

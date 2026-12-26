@@ -118,13 +118,13 @@ static bool runs						(const CMemberOrder &order)
 // they fire from behind the others : they neither go round the enemy nor run first
 static bool keeps_back					(const CAI_Stalker &stalker)
 {
-	return								(stalker.machine_gunner() || stalker.grenadier());
+	return								(stalker.range_style().m_line == eLineBack);
 }
 
 // his weapon is good only near the enemy : he runs first, and round the enemy too, and the others fire for him
 static bool goes_first					(const CAI_Stalker &stalker)
 {
-	return								(stalker.shotgunner());
+	return								(stalker.range_style().m_line == eLineFront);
 }
 
 static bool hit_lately					(const CAI_Stalker &stalker)
@@ -140,8 +140,7 @@ static bool ready_to_go_round			(CAI_Stalker &stalker)
 	if (!enemy || stalker.memory().visual().visible_now(enemy) || !stalker.ready_to_detour() || stalker.critically_wounded() || stalker.limps() || stalker.outmatched())
 		return							(false);
 
-	u32 const							weapon_type = stalker.best_weapon()->object().ef_weapon_type();
-	return								((weapon_type < 10) && !stalker.grenadier() && !hit_lately(stalker) && !stalker.suppressed());
+	return								(!keeps_back(stalker) && !hit_lately(stalker) && !stalker.suppressed());
 }
 
 // he leaves his place last, his weapon is good for that
@@ -153,7 +152,7 @@ static bool goes_last					(const CAI_Stalker &stalker)
 // neither a grenadier nor the one with a shotgun has bursts
 static bool has_covering_weapon			(const CAI_Stalker &stalker)
 {
-	return								(!stalker.grenadier() && !stalker.shotgunner());
+	return								(stalker.range_style().m_has_bursts);
 }
 
 // while another one runs. The one who hardly stands needs help himself, the one who helps is busy
@@ -738,7 +737,7 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 			continue;
 
 		float const						distance = stalker.Position().distance_to(position);
-		bool const						near_enemy = goes_first(stalker) ? !stalker.too_far_to_kill_enemy(position) : (distance <= value.m_distance);
+		bool const						near_enemy = goes_first(stalker) ? !stalker.comes_closer(position) : (distance <= _max(value.m_distance,stalker.range().m_best));
 		if (near_enemy || !stalker.ready_to_detour() || hit_lately(stalker) || stalker.suppressed())
 			continue;
 
@@ -1090,7 +1089,7 @@ bool CAgentPlanManager::covers			(const CAI_Stalker *stalker) const
 float CAgentPlanManager::weight			(const CCoverPoint *cover, const CAI_Stalker *stalker) const
 {
 	// never in the first line, somebody is between him and the enemy
-	if (m_enemy && stalker->grenadier()) {
+	if (m_enemy && keeps_back(*stalker)) {
 		Fvector const					position = enemy_position();
 		float const						distance = cover->position().distance_to(position);
 		const MEMBER_STORAGE			&members = object().member().combat_members();
