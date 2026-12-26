@@ -323,6 +323,36 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionAttackClose
+//////////////////////////////////////////////////////////////////////////
+
+// with a shotgun he runs up to the enemy, fires from a few metres, steps aside after every shot and disappears
+class CStalkerCombatActionAttackClose : public CStalkerActionCombatBase {
+protected:
+	typedef CStalkerActionCombatBase inherited;
+
+private:
+	Fvector				m_place;			// he fires from there
+	Fvector				m_enemy_position;	// when he chose it
+	u32					m_last_seen_time;	// of the enemy
+	u32					m_shot_count;
+	u32					m_left_shot_count;	// then he goes away
+	bool				m_fired;
+
+public:
+						CStalkerCombatActionAttackClose	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+private:
+			bool		arrived							() const;
+			bool		can_go_on						() const;
+			void		choose_place					(float min_step);
+			void		finish							();
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionGlobalAnimation
 //////////////////////////////////////////////////////////////////////////
 
@@ -360,6 +390,7 @@ protected:
 private:
 	enum EState {
 		eStateRun,				// or sits behind a cover
+		eStateReturn,			// thinks that it is over
 		eStateFall,				// on his face, and lies so
 		eStateGetUp,
 	};
@@ -368,6 +399,8 @@ private:
 	EState				m_state;
 	Fvector				m_grenade_position;	// that he has chosen his place for
 	u32					m_confusion_end_time;
+	Fvector				m_start_position;	// where he was when it fell
+	u32					m_start_vertex_id;
 	Fvector				m_fall_start;
 	Fvector				m_fall_direction;
 	u32					m_lie_end_time;
@@ -386,6 +419,7 @@ protected:
 private:
 			void		hesitate						();
 			void		hide							();
+			void		come_back						();
 			void		forget_grenade					();
 			bool		fall							();
 			void		update_animation				(CBlend *blend);
@@ -432,6 +466,7 @@ private:
 	StalkerSpace::EMeleeAnimation	m_animation;
 	u32					m_slot;				// the weapon in his hands may change before the end
 	bool				m_enemy_hit;		// or missed, this time
+	u32					m_blow_start_time;
 	ref_sound			m_hit_sound;
 
 public:
@@ -488,6 +523,28 @@ protected:
 private:
 			MotionID	motion							() const;
 			void		update_animation				(CBlend *blend);
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionFrightened
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionBlinded : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	MotionID			m_motion;			// his left hand is before his eyes
+
+public:
+						CStalkerCombatActionBlinded		(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
 };
 
 //////////////////////////////////////////////////////////////////////////

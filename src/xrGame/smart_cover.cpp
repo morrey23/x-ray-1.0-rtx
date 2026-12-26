@@ -748,9 +748,10 @@ void smart_cover::leaves_covers(Fvector const& position, float radius, Fvector c
 // the jump as it is in the animation
 static const float	s_reach				= .5f;		// from the thing to him when he leans on it
 static const float	s_flight			= 1.85f;	// from there to the place where he lands
-static const float	s_hand_time			= 1.9f;		// of the motion, his hand is on the wall
-static const float	s_finish_time		= 2.77f;	// his feet are on the floor again
-static const float	s_flight_time		= s_finish_time - s_hand_time;
+static const float	s_hand_time			= .567f;	// of the motion, his hand is on the wall
+static const float	s_landing_time		= 1.433f;	// his foot is on the floor again
+static const float	s_finish_time		= 1.6f;		// he is in the pose that the run begins with
+static const float	s_flight_time		= s_landing_time - s_hand_time;
 static const float	s_run_speed			= 2.05f;
 static const float	s_run_up_time		= .56f;		// the longest run up
 static const float	s_max_flight_factor	= 1.3f;		// he may fly so many times farther
@@ -768,50 +769,32 @@ static const float	s_half_width		= .25f;		// of the one who jumps
 static const float	s_pose_landing_part	= .66f;		// of the way, his feet are on the floor then
 static const float	s_pose_end_time		= .05f;		// before the end of the motion, it is never reached
 
-// the roll, he passes three metres of it
-static const float	s_roll_length		= 3.f;
+// the roll as it is in the animation
+static const float	s_roll_length		= 2.86f;
 static const float	s_min_roll_length	= 2.4f, s_max_roll_length = 3.9f;	// he slides a little
-static const float	s_roll_start_time	= 5.07f, s_roll_finish_time = 6.1f;
+static const float	s_roll_finish_time	= .967f;	// he is in the pose of the one who crouches
 static const float	s_min_roll_speed	= 1.1f, s_max_roll_speed = 1.5f;	// of the motion
 
 static carried_way	s_roll_way;
 
-// arena_jump_2 is a scene : a man runs, jumps down from three metres, rolls over his head and his back and gets up. The end of it is a roll
+// probe/anims/leaps.js makes both motions, a library that has not got them has no such jumps
 static MotionID roll_motion(IKinematicsAnimated& animated)
 {
-	static const float	s_floor_height		= -3.45f;
+	static const float	s_crouch_offset		= -.18f;	// the pelvis of the one who crouches is behind his place
 
-	MotionID const		result		= animated.ID_Cycle_Safe("arena_jump_2");
+	MotionID const		result		= animated.ID_Cycle_Safe("norm_roll_0");
 	if (!result)
 		return			result;
 
 	CMotion&			root		= *animated.LL_GetRootMotion(result);
-	if (!fis_zero(root._sizeT.z))
-		root._initT.y	-= s_floor_height;
-	take_way_out		(root, s_roll_way);
+	if (take_way_out(root, s_roll_way))
+		root._initT.z	= s_crouch_offset;
 	return				result;
 }
 
-// there are visuals without it
 static MotionID run_up_motion(IKinematicsAnimated& animated)
 {
-	// jump_down_0 is a scene : a man runs six metres to his right over a ramp, leans on a wall with his left hand and jumps into a hole behind it.
-	// The part between the ramp and the hole is a jump over a wall one metre high.
-	static const float	s_floor_height		= .52f;
-
-	MotionID const		result		= animated.ID_Cycle_Safe("jump_down_0");
-	if (!result)
-		return			result;
-
-	CMotion&			root		= *animated.LL_GetRootMotion(result);
-	if (fis_zero(root._sizeT.x))	// the motions are common for all the visuals, it has been done
-		return			result;
-
-	// turns the root forward and leaves it over the place of the man, somebody else has to move him
-	turn_root			(root, PI_DIV_2);
-	root._initT.set		(0.f, root._initT.y - s_floor_height, 0.f);
-	root._sizeT.set		(0.f, root._sizeT.y, 0.f);
-	return				result;
+	return				animated.ID_Cycle_Safe("norm_jump_over_0");
 }
 
 MotionID hurdle::motion(IKinematicsAnimated& animated) const
@@ -825,25 +808,28 @@ MotionID hurdle::motion(IKinematicsAnimated& animated) const
 Fvector hurdle::position(IKinematicsAnimated& animated, float time) const
 {
 	Fvector				result;
-	if (m_motion == eMotionRoll) {
-		static const float	s_lift_start_time	= 5.73f, s_lift_time = .33f, s_lift = .23f;	// the floor of the scene goes down there
-
-		auto			part		= [](float time) { return key_part(s_roll_way, time/SAMPLE_SPF); };
-		result.lerp		(m_start, m_finish, (part(time) - part(m_start_time))/(part(m_finish_time) - part(m_start_time)));
-		result.y		+= s_lift*clampr((time - s_lift_start_time)/s_lift_time, 0.f, 1.f);
-		return			result;
-	}
+	if (m_motion == eMotionRoll)
+		return			result.lerp(m_start, m_finish, key_part(s_roll_way, time/SAMPLE_SPF));
 
 	float const			length		= m_start.distance_to_xz(m_finish);
-	float				flight		= _max(time - s_hand_time, 0.f)/s_flight_time;
-	float				way			= time < s_hand_time ? (time - m_start_time)*m_speed/m_animation_speed : m_run_up + (length - m_run_up)*flight;
+	float const			landing_part	= m_start.distance_to_xz(m_landing)/length;
+	float				part, flight;
 	if (m_description) {
-		float const		part		= m_description->way_part(animated, "jump", time/(m_finish_time + s_pose_end_time));
-		flight			= clampr(part/s_pose_landing_part, 0.f, 1.f);
-		way				= length*part;
+		part			= m_description->way_part(animated, "jump", time/(m_finish_time + s_pose_end_time));
+		flight			= part/landing_part;
 	}
-	result.lerp			(m_start, m_finish, way/length);
-	result.y			= m_start.y + (m_finish.y - m_start.y)*flight + m_lift*_sin(PI*flight);
+	else {
+		flight			= (time - s_hand_time)/s_flight_time;
+		part			= (flight < 0.f ? (time - m_start_time)*m_speed/m_animation_speed : m_run_up + (landing_part*length - m_run_up)*flight)/length;
+	}
+	result.lerp			(m_start, m_finish, part);
+	if (flight >= 1.f)
+		result.y		= m_landing.y + (m_finish.y - m_landing.y)*(part - landing_part)/(1.f - landing_part);
+	else {
+		// his feet leave the floor and come to it slowly, a low jump must not press them into it
+		float const		height		= _sin(PI*_max(flight, 0.f));
+		result.y		= m_start.y + (m_landing.y - m_start.y)*_max(flight, 0.f) + m_lift*(m_lift < 0.f ? _sqr(height) : height);
+	}
 	return				result;
 }
 
@@ -940,11 +926,13 @@ bool smart_cover::find_near_hurdle(Fvector const& position, Fvector const& direc
 		return			false;
 
 	auto				fits		= [&](float flight_factor) {
-		float const		length		= result.m_run_up + flight_factor*s_flight;
-		float			landing;
-		if (!can_land(picker, position, direction, length, landing))
+		float const		landing_way	= result.m_run_up + flight_factor*s_flight;
+		float const		length		= result.m_run_up + flight_factor*s_flight*(s_finish_time - s_hand_time)/s_flight_time;
+		float			landing, finish;
+		if (!can_land(picker, position, direction, landing_way, landing) || !can_land(picker, position, direction, length, finish))
 			return		false;
-		result.m_finish.mad	(above(position, landing), direction, length);
+		result.m_landing.mad(above(position, landing), direction, landing_way);
+		result.m_finish.mad	(above(position, finish), direction, length);
 
 		u32 const		size		= u32(iCeil((length - distance - s_profile_start)/s_profile_step));
 		look_at_profile	(size);
@@ -1011,12 +999,13 @@ bool smart_cover::find_roll(Fvector const& start, Fvector const& finish, float s
 	result.m_motion		= hurdle::eMotionRoll;
 	result.m_description	= 0;
 	result.m_start		= start;
+	result.m_landing	= finish;
 	result.m_finish		= finish;
-	result.m_start_time	= s_roll_start_time;
+	result.m_start_time	= 0.f;
 	result.m_finish_time	= s_roll_finish_time;
 	result.m_run_up		= 0.f;
 	result.m_speed		= speed;
-	result.m_animation_speed	= clampr(speed*(s_roll_finish_time - s_roll_start_time)/s_roll_length, s_min_roll_speed, s_max_roll_speed);
+	result.m_animation_speed	= clampr(speed*s_roll_finish_time/s_roll_length, s_min_roll_speed, s_max_roll_speed);
 	result.m_lift		= 0.f;
 	result.m_movable	= false;
 	return				true;
@@ -1055,11 +1044,11 @@ bool smart_cover::find_cover_hurdle(loophole const& place, CObject* object, hurd
 				return	false;
 
 	float const			length		= pose->way_length(*animated, "jump");
-	float				landing;
-	if (!can_land(picker, position, direction, length, landing))
+	float				landing, finish;
+	if (!can_land(picker, position, direction, s_pose_landing_part*length, landing) || !can_land(picker, position, direction, length, finish))
 		return			false;
 	for (float height : { s_knee_height, s_chest_height })
-		if (picker.pick(Fvector().mad(above(position, landing + height), direction, s_landing), direction, s_landing_room) < s_landing_room)
+		if (picker.pick(Fvector().mad(above(position, finish + height), direction, s_landing), direction, s_landing_room) < s_landing_room)
 			return		false;
 
 	result.m_motion		= hurdle::eMotionJump;
@@ -1067,7 +1056,8 @@ bool smart_cover::find_cover_hurdle(loophole const& place, CObject* object, hurd
 	result.m_start		= position;
 	result.m_start_time	= 0.f;
 	result.m_finish_time	= animated->LL_GetRootMotion(pose->motion(*animated, "jump"))->GetLength() - s_pose_end_time;
-	result.m_finish.mad	(above(position, landing), direction, length);
+	result.m_landing.mad(above(position, landing), direction, s_pose_landing_part*length);
+	result.m_finish.mad	(above(position, finish), direction, length);
 	result.m_run_up		= 0.f;
 	result.m_speed		= 0.f;
 	result.m_animation_speed	= 1.f;

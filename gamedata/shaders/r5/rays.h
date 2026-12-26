@@ -5,10 +5,11 @@
 	"DescriptorTable(SRV(t1, numDescriptors=3, flags=DATA_VOLATILE), UAV(u0, numDescriptors=3)), " \
 	"DescriptorTable(SRV(t0, space=1, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"CBV(b1), SRV(t6), " \
-	"DescriptorTable(SRV(t7, numDescriptors=29, flags=DATA_VOLATILE), UAV(u4, numDescriptors=22)), " \
+	"DescriptorTable(SRV(t7, numDescriptors=31, flags=DATA_VOLATILE), UAV(u4, numDescriptors=23)), " \
 	"DescriptorTable(SRV(t0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"DescriptorTable(SRV(t0, space=3, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"SRV(t0, space=4), SRV(t1, space=4), " \
+	"CBV(b2), " \
 	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT)"
 
 cbuffer params : register(b0)	// SRays in RayTracer.cpp

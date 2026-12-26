@@ -1,5 +1,6 @@
 -- escape.lua : after fight.lua, and after arena.lua if the men should have an enemy. escape.drop(time) lets a grenade fall among those of fight.lua who are nearest to
--- each other, it goes off in so many milliseconds; escape.calm(count) puts men without an enemy on the arena first; escape.ranks() a novice, an experienced man and
+-- each other, it goes off in so many milliseconds; escape.calm(count, rank, apart) puts men without an enemy on the arena first, apart : each for himself, so nobody
+-- cries to them, it is good for novices, each of them is foolish in his own way; escape.ranks() a novice, an experienced man and
 -- a master, ranks 50, 500 and 950, each for himself; escape.ranks(true) makes them one squad, then the cry of the experienced brings the novice to himself.
 -- What they do is in the lines PROBE_ESCAPE, PROBE_JUMP and PROBE_FRIGHT
 escape = escape or {}
@@ -12,9 +13,9 @@ local function stand(i, rank, squad)
 	n:set_relation(game_object.friend, db.actor)
 	n:add_restrictions("bar_restrictor,bar_arena_restrictor", "")
 end
-function escape.calm(count, rank)
+function escape.calm(count, rank, apart)
 	fight.stop()
-	for i = 1, count or 4 do stand(i, rank or 450, 2) end
+	for i = 1, count or 4 do stand(i, rank or 450, apart and 1 + i or 2) end
 end
 function escape.ranks(one_squad)
 	fight.stop()

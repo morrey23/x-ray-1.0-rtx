@@ -14,6 +14,7 @@ static const float	CLEAR		= 3;	// metres before the eye where the light of the l
 static const float	BLINDING	= 2.5;	// how much more of it at most comes from a lamp that shines into the eye than from one that shines aside
 static const float	ROOM		= 7;	// under a roof there is dust in the air
 static const float	OPEN		= 1;	// under the open sky: the weathers of Clear Sky have a fog of their own
+static const float	IN_SMOKE	= 0.12;	// a beam has a body in smoke, share of the light that a metre of it throws aside beside what smoke_view.cs shows
 
 // The haze hangs in clouds, that go with the wind; in a room they only turn slowly.
 float get_haze(float3 at, float dust)
@@ -134,7 +135,8 @@ float3 get_lamps_on_way(float3 way, float far, float dust)
 	const float3 light	= get_bright(get_beam(l, side) * window * window) * get_shape(l, side, distance) / max(dot(get_bright(l.color), 0.3333), 0.0001);
 	if (!any(light > 0) || (distance > get_housing(l) && is_hidden(at, side, distance - get_housing(l))))
 		return 0;
-	return light * sum * smoothstep(0, CLEAR, t) * min(get_phase(dot(way, side)), BLINDING) * get_haze(at, dust) * exp(-haze * t) * get_clear(at, side, distance);	// the dust shines, but does not take the light away: it hangs only where it is lit
+	const float smoky	= l.cone > 0.05 && !is_hanging(l) ? get_thickness(at).x * IN_SMOKE : 0;
+	return light * sum * smoothstep(0, CLEAR, t) * min(get_phase(dot(way, side)), BLINDING) * (get_haze(at, dust) + smoky) * exp(-haze * t) * get_veil(eye, way, t) * get_clear(at, side, distance);	// the dust shines, but does not take the light away: it hangs only where it is lit
 }
 
 [RootSignature(ROOT)]
@@ -161,7 +163,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float t		= far * (i + start) / sun_steps;
 		const float3 at		= eye + way * t;
 		if (!is_hidden(at, to_sun, FAR))
-			light	+= get_bright(sun_color) * get_phase(dot(way, to_sun)) * get_haze(at, dust) * exp(-haze * t) * get_sunshine(at);	// what is left of it comes to the eye
+			light	+= get_bright(sun_color) * get_phase(dot(way, to_sun)) * get_haze(at, dust) * exp(-haze * t) * get_veil(eye, way, t) * get_sunshine(at);	// what is left of it comes to the eye
 	}
 	light	*= far / sun_steps * (dust > OPEN ? 1 : OUTSIDE * smoothstep(-0.2, 1, dot(way, to_sun)));	// only against the sun, or it is a veil before all the land
 	light	/= 1 + dot(light, 0.3333) * 0.25 * pow(exposure[uint2(0, 0)], 2) / SUN_GLARE;

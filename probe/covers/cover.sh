@@ -13,6 +13,7 @@ mkdir -p bin_cover _cover_/savedgames _cover_/logs
 [ -f bin_cover/xrEngine.exe ] || cp bin_mcp/*.{dll,exe} bin_cover/
 cp -u bin_ready/*.{dll,exe} bin_cover/; rm -rf _cover_/shaders; cp -r gamedata/shaders _cover_/
 E=${FROM:-../engine_covers};	# FROM=../engine : the common tree
+[ -d $E/gamedata/shaders ] && cp -r $E/gamedata/shaders/. _cover_/shaders/	# the renderer of the branch needs its own
  cp $E/binaries/Release/xrGame.{dll,pdb} bin_cover/ || exit 1
 [ -f $E/binaries/Release/xrRender_R5.dll ] && cp $E/binaries/Release/xrRender_R5.dll bin_cover/	# the branch may have changed what the game asks of the renderer
 [ -f $E/binaries/Release/xrEngine.exe ] && cp $E/binaries/Release/xrEngine.exe bin_cover/	# and the engine itself

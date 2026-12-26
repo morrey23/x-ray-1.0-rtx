@@ -334,7 +334,7 @@ protected:
 	virtual	void			StopShotEffector	();
 
 public:
-	float					GetBaseDispersion	(float cartridge_k);
+	float					GetBaseDispersion	(float cartridge_k) const;
 	float					GetFireDispersion	(bool with_cartridge, bool for_crosshair = false);
 	virtual float			GetFireDispersion	(float cartridge_k, bool for_crosshair = false);
 	virtual	int				ShotsFired			() { return 0; }
@@ -347,6 +347,7 @@ public:
 
 	virtual float			GetInertionFactor				() { return 1.f - GetZRotatingFactor(); }; //--#SM+#--
 	virtual float			GetMotionDelay					(u32 state) const;
+	virtual float			GetReach						() const;	// so far it is good for a man, by its bullet and its spread
 
 public:
 	CameraRecoil			cam_recoil;			// simple mode (walk, run)

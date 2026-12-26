@@ -1,0 +1,324 @@
+#include "stdafx.h"
+#include "BodyPiece.h"
+#include "entity_alive.h"
+#include "Level.h"
+#include "../Include/xrRender/RenderVisual.h"
+#include "../Include/xrRender/Kinematics.h"
+#include "../xrEngine/vis_common.h"
+#include "../xrEngine/bone.h"
+#include "animation_utils.h"
+
+#define PIECE_GRAVITY			9.81f
+#define PIECE_FRICTION			6.f		// metres in a second that a second on the floor takes away
+#define PIECE_BOUNCE_SPEED		1.2f	// what strikes slower does not jump off
+#define PIECE_MARK_SPEED		1.f		// and leaves no blood
+#define PIECE_MARKS				2		// so often it leaves some
+#define PIECE_FLOOR				.3f		// what is steeper is a wall
+#define PIECE_SINK_TIME			2000	// then it is in the floor
+#define PIECE_DROP_TIME			4000	// it has met nothing
+#define PIECE_STUMP_MARKS		5		// of blood, where a limb was torn off
+
+xr_vector<CBodyPiece*>	CBodyPiece::m_Pieces;
+u32						CBodyPiece::m_dwLimit = 0;
+u32						CBodyPiece::m_dwLifeTime = 0;
+
+void CBodyPiece::Load			(LPCSTR section)
+{
+	m_dwLimit				= _max(pSettings->r_u32(section, "pieces_limit"), u32(1));
+	m_dwLifeTime			= _max(1000*pSettings->r_u32(section, "pieces_time"), u32(PIECE_SINK_TIME));
+}
+
+CBodyPiece::CBodyPiece			(IRenderVisual* visual, EKind kind, const Fmatrix& place, const Fvector& velocity, float size, IWallMarkArray* marks, float mark_size) :
+	inherited				(true)
+{
+	m_kind					= kind;
+	m_state					= eFlies;
+	m_turn					= place;
+	m_turn.c.set			(0.f, 0.f, 0.f);
+	m_size					= size;
+	m_velocity				= velocity;
+	m_spin.random_dir		().mul(::Random.randF(4.f, 16.f));
+	m_normal.set			(0.f, 1.f, 0.f);
+	m_marks					= marks;
+	m_mark_size				= mark_size;
+	m_marks_left			= (eDrop == kind) ? 1 : PIECE_MARKS;
+	m_iLifeTime				= (eDrop == kind) ? PIECE_DROP_TIME : m_dwLifeTime;
+
+	renderable.visual		= visual;
+	PKinematics				(visual)->CalculateBones(TRUE);
+	const vis_data& vis		= visual->getVisData();
+	vis.box.getcenter		(m_middle);
+	place.transform_tiny	(m_position, m_middle);
+	vis.box.getsize			(m_half);
+	m_half.mul				(size*.5f);
+
+	spatial.type			= STYPE_RENDERABLE;
+	spatial.sphere.R		= vis.sphere.R*size;
+	UpdatePlace				();
+	spatial_register		();
+	Engine.Sheduler.Register(this, TRUE);
+
+	if (eSolid != kind)
+		return;
+	m_Pieces.push_back		(this);
+	if (m_Pieces.size() > m_dwLimit)
+	{
+		CBodyPiece& oldest	= *m_Pieces[m_Pieces.size() - 1 - m_dwLimit];
+		oldest.m_iLifeTime	= _min(oldest.m_iLifeTime, int(PIECE_SINK_TIME));
+	}
+}
+
+void CBodyPiece::TearLimb		(IKinematics& body, const Fmatrix& place, LPCSTR model, u16 bone, const Fvector& velocity, IWallMarkArray* marks, float mark_size)
+{
+	IRenderVisual* visual	= Render->model_Create(model);
+	IKinematics& limb		= *PKinematics(visual);
+	u64		visible			= 0;
+	for (u16 i = 0; i < body.LL_BoneCount(); ++i)
+		if (body.LL_GetBoneVisible(i) && find_in_parents(bone, i, body))
+			visible			|= u64(1) << i;
+	limb.LL_SetBonesVisible	(visible);
+
+	// what is hidden shrinks into the root, so that is where the joint has to be
+	const Fmatrix joint		= body.LL_GetTransform(bone);
+	const Fvector root		= limb.LL_GetData(limb.LL_GetBoneRoot()).bind_transform.c;
+	Fmatrix	to_limb, limb_place;
+	to_limb.invert			(joint);
+	to_limb.c.add			(root);
+	for (u16 i = 0; i < limb.LL_BoneCount(); ++i)
+		if (visible & (u64(1) << i))
+		{
+			// nothing moves it any more
+			CBoneInstance& instance		= limb.LL_GetBoneInstance(i);
+			instance.set_callback		(bctCustom, NULL, NULL, TRUE);
+			instance.mTransform.mul_43	(to_limb, body.LL_GetTransform(i));
+		}
+	limb_place.mul_43		(place, joint);
+	const Fvector at		= limb_place.c;
+	limb_place.transform_tiny	(limb_place.c, Fvector().invert(root));
+	CBodyPiece* piece		= xr_new<CBodyPiece>(visual, eSolid, limb_place, velocity, 1.f, marks, mark_size);
+
+	body.LL_SetBoneVisible	(bone, FALSE, TRUE);
+	body.CalculateBones_Invalidate	();
+	body.CalculateBones		(TRUE);
+	StainStump				(body, place, at, marks);
+	StainStump				(limb, piece->renderable.xform, at, marks);
+}
+
+void CBodyPiece::StainStump		(IKinematics& body, const Fmatrix& place, const Fvector& joint, IWallMarkArray* marks)
+{
+	for (u32 i = 0; i < PIECE_STUMP_MARKS; ++i)
+	{
+		const Fvector dir	= Fvector().random_dir();
+		::Render->add_SkeletonWallmark	(&place, &body, marks, Fvector().mad(joint, dir, -.4f), dir, ::Random.randF(.06f, .12f));
+	}
+}
+
+CBodyPiece::~CBodyPiece			()
+{
+	const xr_vector<CBodyPiece*>::iterator it = std::find(m_Pieces.begin(), m_Pieces.end(), this);
+	if (it != m_Pieces.end())
+		m_Pieces.erase		(it);
+}
+
+void CBodyPiece::shedule_Update	(u32 dt)
+{
+	inherited::shedule_Update	(dt);
+	if (m_bDead)
+		return;
+
+	// after a pause of the game it goes on from where it was
+	const float time		= _min(dt*.001f, .1f);
+	if ((eSolid == m_kind) && (m_iLifeTime < PIECE_SINK_TIME))
+		m_position.y		-= 2.f*GetExtent(Fvector().set(0.f, 1.f, 0.f))*time*1000.f/PIECE_SINK_TIME;
+	else if (eFlies == m_state)
+		Fly					(time);
+	else if (eRolls == m_state)
+		Roll				(time);
+	else
+		return;
+	UpdatePlace				();
+}
+
+void CBodyPiece::renderable_Render	()
+{
+	::Render->set_Transform	(&renderable.xform);
+	::Render->add_Visual	(renderable.visual);
+}
+
+void CBodyPiece::Fly			(float time)
+{
+	m_velocity.y			-= PIECE_GRAVITY*time;
+	Fvector	dir				= m_velocity;
+	const float speed		= dir.magnitude();
+	if (speed < EPS_L)
+		return;
+	dir.div					(speed);
+
+	if (eDrop == m_kind)
+	{
+		// the head of a drop is at +z of its model
+		m_turn.k			= dir;
+		Fvector::generate_orthonormal_basis	(m_turn.k, m_turn.j, m_turn.i);
+	}
+	else
+		Turn				(m_spin, m_spin.magnitude()*time);
+
+	collide::rq_result		surface;
+	if (Level().ObjectSpace.RayPick(m_position, dir, speed*time + GetExtent(dir), collide::rqtStatic, surface, NULL))
+		Strike				(dir, surface);
+	else
+		m_position.mad		(dir, speed*time);
+}
+
+void CBodyPiece::Strike			(const Fvector& dir, const collide::rq_result& surface)
+{
+	const Fvector normal	= GetNormal(dir, surface);
+	const float speed		= -m_velocity.dotproduct(normal);
+	Fvector	at;
+	at.mad					(m_position, dir, surface.range);
+
+	if (m_marks_left && (speed > PIECE_MARK_SPEED))
+	{
+		--m_marks_left;
+		CEntityAlive::PlaceBloodWallmark	(surface, at, m_mark_size*::Random.randF(.5f, 1.f), m_marks);
+	}
+	if (eDrop == m_kind)
+	{
+		PSI_destroy			();
+		return;
+	}
+
+	const float extent		= GetExtent(normal);
+	m_position.mad			(at, normal, extent);
+	m_velocity.mad			(normal, speed);
+	if ((speed > PIECE_BOUNCE_SPEED) || (normal.y < PIECE_FLOOR))
+		m_velocity.mul		(.6f).mad(normal, _max(speed*::Random.randF(.15f, .35f), .3f));
+	else
+	{
+		m_state				= eRolls;
+		m_normal			= normal;
+	}
+	m_spin.crossproduct		(normal, m_velocity).div(_max(extent, .01f));
+}
+
+void CBodyPiece::Roll			(float time)
+{
+	// down the slope, if the floor does not hold it
+	m_velocity.y			-= PIECE_GRAVITY*time;
+	m_velocity.mad			(m_normal, -m_velocity.dotproduct(m_normal));
+	Fvector	dir				= m_velocity;
+	const float speed		= _max(dir.magnitude() - PIECE_FRICTION*time, 0.f);
+	dir.normalize_safe		();
+	m_velocity.mul			(dir, speed);
+
+	collide::rq_result		surface;
+	if (speed > 0.f)
+	{
+		if (Level().ObjectSpace.RayPick(m_position, dir, speed*time + GetExtent(dir), collide::rqtStatic, surface, NULL))
+		{
+			// a wall or a step
+			const Fvector normal	= GetNormal(dir, surface);
+			m_velocity.mad	(normal, -1.2f*m_velocity.dotproduct(normal));
+		}
+		else
+			m_position.mad	(dir, speed*time);
+	}
+
+	const Fvector down		= {0.f, -1.f, 0.f};
+	if (!Level().ObjectSpace.RayPick(m_position, down, 2.f*GetExtent(down) + .05f, collide::rqtStatic, surface, NULL))
+	{
+		m_state				= eFlies;
+		return;
+	}
+	m_normal				= GetNormal(down, surface);
+	if (m_normal.y < PIECE_FLOOR)
+	{
+		m_state				= eFlies;
+		return;
+	}
+
+	bool rests				= false;
+	if (speed > .5f)
+	{
+		m_spin.crossproduct	(m_normal, m_velocity).div(_max(GetExtent(m_normal), .01f));
+		Turn				(m_spin, m_spin.magnitude()*time);
+	}
+	else
+		rests				= Settle(time) && (speed <= 0.f);
+	Fvector	at;
+	at.mad					(m_position, down, surface.range);
+	m_position.mad			(at, m_normal, GetExtent(m_normal));
+	if (rests)
+		m_state				= eLies;
+}
+
+bool CBodyPiece::Settle			(float time)
+{
+	Fvector	flat			= m_turn.i;
+	float	least			= m_half.x;
+	if (m_half.y < least)
+	{
+		least				= m_half.y;
+		flat				= m_turn.j;
+	}
+	if (m_half.z < least)
+		flat				= m_turn.k;
+	if (flat.dotproduct(m_normal) < 0.f)
+		flat.invert			();
+
+	const float angle		= acosf(clampr(flat.dotproduct(m_normal), -1.f, 1.f));
+	Turn					(Fvector().crossproduct(flat, m_normal), _min(angle, 6.f*time));
+	return					angle < .02f;
+}
+
+// Every axis goes around the given one, so that a wheel with the spin [normal, velocity]/radius rolls and does not slide
+void CBodyPiece::Turn			(const Fvector& axis, float angle)
+{
+	const float length		= axis.magnitude();
+	if (length < EPS_S)
+		return;
+	const Fvector around	= Fvector().div(axis, length);
+	const float sa = _sin(angle), ca = _cos(angle);
+	Fvector* axes[2]		= {&m_turn.k, &m_turn.j};
+	for (u32 i = 0; i < 2; ++i)
+	{
+		const Fvector from	= *axes[i];
+		axes[i]->mul		(from, ca);
+		axes[i]->mad		(Fvector().crossproduct(around, from), sa);
+		axes[i]->mad		(around, around.dotproduct(from)*(1.f - ca));
+	}
+	m_turn.k.normalize		();
+	m_turn.i.crossproduct	(m_turn.j, m_turn.k).normalize();
+	m_turn.j.crossproduct	(m_turn.k, m_turn.i);
+}
+
+void CBodyPiece::UpdatePlace	()
+{
+	Fmatrix& place			= renderable.xform;
+	place					= m_turn;
+	place.i.mul				(m_size);
+	place.j.mul				(m_size);
+	place.k.mul				(m_size);
+	place.transform_dir		(place.c, m_middle);
+	place.c.sub				(m_position, place.c);
+
+	spatial.sphere.P		= m_position;
+	spatial_move			();
+}
+
+// as of an ellipsoid
+float CBodyPiece::GetExtent		(const Fvector& dir) const
+{
+	return					_sqrt(_sqr(m_half.x*m_turn.i.dotproduct(dir)) + _sqr(m_half.y*m_turn.j.dotproduct(dir)) + _sqr(m_half.z*m_turn.k.dotproduct(dir)));
+}
+
+Fvector CBodyPiece::GetNormal	(const Fvector& dir, const collide::rq_result& surface) const
+{
+	const CDB::TRI& triangle	= Level().ObjectSpace.GetStaticTris()[surface.element];
+	const Fvector* corners	= Level().ObjectSpace.GetStaticVerts();
+	Fvector	normal;
+	normal.mknormal			(corners[triangle.verts[0]], corners[triangle.verts[1]], corners[triangle.verts[2]]);
+	if (normal.dotproduct(dir) > 0.f)
+		normal.invert		();
+	return					normal;
+}

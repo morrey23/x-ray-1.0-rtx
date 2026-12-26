@@ -24,6 +24,7 @@
 #include "agent_plan_manager.h"
 #include "cover_point.h"
 #include "inventory_item.h"
+#include "inventory.h"
 #include "weapon.h"
 #include "sight_manager.h"
 #include "ai_object_location.h"
@@ -245,6 +246,10 @@ void CStalkerActionCombatBase::select_queue_params	(const float &enemy_distance,
 	int									weapon_type = 6;
 	if (object().best_weapon())
 		weapon_type = object().best_weapon()->object().ef_weapon_type();
+
+	// a vintorez may fire bursts, but not in his hands
+	if (object().sniper() && (object().best_weapon() == object().inventory().ItemFromSlot(RIFLE_SLOT)))
+		weapon_type = 11;
 
 	// nobody aims on the run, the bursts are the same as at an enemy who is near, and for an experienced one with a pistol 30 metres are near
 	static const float					quick_pistol_factor = .5f;

@@ -17,7 +17,6 @@ public:
 	virtual void	net_Import			(NET_Packet& P);
 
 	virtual void	Reload				();
-	virtual void	switch2_Fire		();
 	void			switch2_StartReload ();
 	void			switch2_AddCartgidge();
 	void			switch2_EndReload	();
@@ -27,6 +26,8 @@ public:
 	void			PlayAnimCloseWeapon	();
 
 	virtual bool	Action(s32 cmd, u32 flags);
+
+	virtual float	GetReach			() const;	// nearer one shot is enough for a man
 
 protected:
 	virtual void	OnAnimationEnd		(u32 state);

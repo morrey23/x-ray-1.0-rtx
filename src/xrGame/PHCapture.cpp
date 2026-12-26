@@ -14,13 +14,25 @@
 ///////////////////////////////////////////////////////////////////////////////////
 
 
+static const float hand_mass=100.f;
+static const float hand_motor_force=50.f;		//the body trails behind and does not keep the side that it had
+static const float hand_catch_up_factor=0.3f;	//of the distance in a step
+static const float hand_catch_up_speed=5.f;		//and not faster
+
+static void limit(Fvector &v,float max)
+{
+	float magnitude=v.magnitude();
+	if(magnitude>max)
+		v.mul(max/magnitude);
+}
+
 void CPHCapture::CreateBody()
 {
 	m_body= dBodyCreate(0);
 	m_island.AddBody(m_body);
 	dMass m;
 	dMassSetSphere(&m,1.f,1000000.f);
-	dMassAdjust(&m,100000.f);
+	dMassAdjust(&m,IsSoft() ? hand_mass : 100000.f);
 	dBodySetMass(m_body,&m);
 	dBodySetGravityMode(m_body,0);
 }
@@ -196,13 +208,14 @@ void CPHCapture::PullingUpdate()
 		//dJointSetAMotorParam(m_ajoint,dParamHiStop3 ,hi);	
 
 
-		dJointSetAMotorParam(m_ajoint,dParamFMax ,m_capture_force*0.2f);
+		float motor_force=IsSoft() ? hand_motor_force : m_capture_force*0.2f;
+		dJointSetAMotorParam(m_ajoint,dParamFMax ,motor_force);
 		dJointSetAMotorParam(m_ajoint,dParamVel  ,0.f);
 
-		dJointSetAMotorParam(m_ajoint,dParamFMax2 ,m_capture_force*0.2f);
+		dJointSetAMotorParam(m_ajoint,dParamFMax2 ,motor_force);
 		dJointSetAMotorParam(m_ajoint,dParamVel2  ,0.f);
 
-		dJointSetAMotorParam(m_ajoint,dParamFMax3 ,m_capture_force*0.2f);
+		dJointSetAMotorParam(m_ajoint,dParamFMax3 ,motor_force);
 		dJointSetAMotorParam(m_ajoint,dParamVel3  ,0.f);
 
 
@@ -243,6 +256,7 @@ void CPHCapture::PullingUpdate()
 		m_taget_element->set_DynamicLimits();
 		//m_taget_object->PPhysicsShell()->set_JointResistance()
 		e_state=cstCaptured;
+		m_time_near=Device.dwTimeGlobal;
 		return;
 	}
 	m_taget_element->applyForce(dir,m_pull_force);
@@ -256,7 +270,8 @@ void CPHCapture::CapturedUpdate()
 		m_taget_element->Enable();
 	}
 
-	if(!m_taget_element->isActive()||dDOT(m_joint_feedback.f2,m_joint_feedback.f2)>m_capture_force*m_capture_force) 
+	//the force of a soft one is limited
+	if(!m_taget_element->isActive()||(!IsSoft()&&dDOT(m_joint_feedback.f2,m_joint_feedback.f2)>m_capture_force*m_capture_force)) 
 	{
 		Release();
 		return;
@@ -272,21 +287,53 @@ void CPHCapture::CapturedUpdate()
 		m_character->ApplyForce(m_joint_feedback.f1[0]/f,m_joint_feedback.f1[1]/f,m_joint_feedback.f1[2]/f);
 	}
 
-	Fvector capture_bone_position;
 	CObject* object=smart_cast<CObject*>(m_character->PhysicsRefObject());
-	capture_bone_position.set(m_capture_bone->mTransform.c);
-	object->XFORM().transform_tiny(capture_bone_position);
-
-	// a fence holds it back, he does not tear it through
-	Fvector taget_position;
-	m_taget_element->GetGlobalPositionDynamic(&taget_position);
-	if(taget_position.distance_to(capture_bone_position)>m_release_distance)
+	if(IsSoft())
 	{
-		Release();
+		HandUpdate(object);
 		return;
 	}
 
+	Fvector capture_bone_position;
+	capture_bone_position.set(m_capture_bone->mTransform.c);
+	object->XFORM().transform_tiny(capture_bone_position);
 	dBodySetPosition(m_body,capture_bone_position.x,capture_bone_position.y,capture_bone_position.z);
+}
+
+//The hand has a mass and follows the bone with the force capture_force and no more : neither a leap, a landing nor a long frame tears the body away,
+//and one that is caught behind something is not torn through it, he lets it go if it does not come free in a moment
+void CPHCapture::HandUpdate(CObject* object)
+{
+	//the character moves at every step, the object only with the frame
+	Fvector capture_bone_position,position;
+	object->XFORM().transform_dir(capture_bone_position,m_capture_bone->mTransform.c);
+	m_character->GetPosition(position);
+	capture_bone_position.add(position);
+
+	Fvector velocity,catch_up;
+	m_character->GetVelocity(velocity);
+	catch_up.sub(capture_bone_position,cast_fv(dBodyGetPosition(m_body))).mul(hand_catch_up_factor/fixed_step);
+	limit(catch_up,hand_catch_up_speed);
+	velocity.add(catch_up);
+
+	Fvector hand_velocity=cast_fv(dBodyGetLinearVel(m_body));
+	velocity.sub(hand_velocity);
+	limit(velocity,m_capture_force*fixed_step/hand_mass);
+	hand_velocity.add(velocity);
+	dBodySetLinearVel(m_body,hand_velocity.x,hand_velocity.y,hand_velocity.z);
+
+	Fvector taget_position;
+	m_taget_element->GetGlobalPositionDynamic(&taget_position);
+	if(taget_position.distance_to(capture_bone_position)<=m_release_distance)
+	{
+		m_time_near=Device.dwTimeGlobal;
+		return;
+	}
+	if(Device.dwTimeGlobal<m_time_near+m_release_time)
+		return;
+
+	Fvector PROBE_v,PROBE_t; m_character->GetVelocity(PROBE_v); m_taget_element->get_LinearVel(PROBE_t); Msg("PROBE_ABDUCT the body is caught and let go : %.2f m from the hand, for %d ms, he runs %.1f m/s, the body %.1f m/s, force %.0f",taget_position.distance_to(capture_bone_position),Device.dwTimeGlobal-m_time_near,PROBE_v.magnitude(),PROBE_t.magnitude(),dSqrt(dDOT(m_joint_feedback.f2,m_joint_feedback.f2))); // PROBE
+	Release();
 }
 
 void CPHCapture::ReleasedUpdate()

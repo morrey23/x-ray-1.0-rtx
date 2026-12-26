@@ -363,17 +363,25 @@ void CExplosive::Explode()
 	Fvector::generate_orthonormal_basis(explode_matrix.j, explode_matrix.i, explode_matrix.k);
 	explode_matrix.c.set(pos);
 
-	CParticlesObject* pStaticPG; 
-	pStaticPG = CParticlesObject::Create(*m_sExplodeParticles,!m_bDynamicParticles); 
-	if (m_bDynamicParticles) m_pExpParticle = pStaticPG;
-	pStaticPG->UpdateParent(explode_matrix,vel);
-	pStaticPG->Play(false);
+	// flat ones are only in the way of a cloud that is drawn as a volume
+	CEffect_Wind& wind = *g_pGamePersistent->Environment().eff_Wind;
+	if (!IsSmoke() || !wind.IsSmokeVolume()) {
+		CParticlesObject* pStaticPG = CParticlesObject::Create(*m_sExplodeParticles,!m_bDynamicParticles);
+		if (m_bDynamicParticles) m_pExpParticle = pStaticPG;
+		pStaticPG->UpdateParent(explode_matrix,vel);
+		pStaticPG->Play(false);
+	}
 
 	//включаем подсветку от взрыва
 	StartLight();
 
-	// a metre above the ground the smoke has room to go
-	g_pGamePersistent->Environment().eff_Wind->AddSmoke(Fvector().mad(pos, dir, 1.f), IsSmoke() ? 600.f : m_fBlastRadius * 6.f, IsSmoke() ? m_fExplodeDurationMax : 0.f);
+	if (IsSmoke())
+		wind.AddSmoke(pos, 300.f, m_fExplodeDurationMax);
+	else {
+		wind.BlowSmoke(pos, m_fBlastRadius);
+		// a metre above the ground the smoke has room to go
+		wind.AddSmoke(Fvector().mad(pos, dir, 1.f), m_fBlastRadius * 6.f);
+	}
 
 	//trace frags
 	Fvector frag_dir; 

@@ -1,6 +1,7 @@
 // What the passes of the reflected light share. They work on every second pixel both ways, only the last one brings it to all.
 #include "r5\rays.h"
 #include "r5\air.h"
+#include "r5\cells.h"
 #include "r5\surface.h"
 
 struct lamp	// CRayTracer::SLamp
@@ -112,6 +113,8 @@ Texture2D<float4>		way_history			: register(t32);
 Texture2D<float>		ground_in			: register(t33);	// flood.cs: how high the land lies around the eye,
 Texture2D<float>		flood_in			: register(t34);	// and the water after a long rain
 Texture2D<float4>		motion				: register(t35);	// deferred.ps
+Texture2D<float4>		smoke_light			: register(t36);	// smoke_out when it is finished
+Texture2D<float4>		smoke_view			: register(t37);	// the smoke itself: smoke_view.cs
 RWTexture2D<float4>		bounce_a_out		: register(u4);
 RWTexture2D<float4>		bounce_b_out		: register(u5);
 RWTexture2D<float4>		history_out			: register(u6);
@@ -134,6 +137,7 @@ RWTexture2D<float4>		way_b_out			: register(u22);
 RWTexture2D<float4>		way_history_out		: register(u23);
 RWTexture2D<float>		ground_out			: register(u24);
 RWTexture2D<float>		flood_out			: register(u25);
+RWTexture2D<float4>		smoke_view_out		: register(u26);
 
 static const int		FLOOD_SIZE	= 512;		// CRayTracer::FLOOD_SIZE
 static const float		FLOOD_STEP	= 0.15;		// metres
@@ -167,7 +171,7 @@ float get_clear(float3 from, float3 way, float length)
 		const float2 ends	= saturate((float2(length, 0) - along) / (2 * puffs[i].radius) + 0.5);	// the way may begin or end in it
 		thickness	+= puffs[i].thickness * exp(-2 * squared) * (ends.x - ends.y);
 	}
-	return exp(-thickness);
+	return exp(-thickness) * get_shade(from, way, length);
 }
 
 // What is too small for the triangles of the ground: where it is all even, the water gathers here.
@@ -270,6 +274,18 @@ int2 get_air_pixel(uint2 id, float2 size)
 {
 	const uint n	= frame * 7 % (AIR * AIR);
 	return min(int2(id * AIR + uint2(n % AIR, n / AIR)), int2(size) - 1);
+}
+
+// The same for the smoke, that looks at one pixel of two along each side.
+static const uint	VIEW		= 2;
+int2 get_view_shift()
+{
+	return int2(moment & 1, moment >> 1 & 1);
+}
+
+int2 get_view_pixel(int2 id, float2 size)
+{
+	return min(id * int(VIEW) + get_view_shift(), int2(size) - 1);
 }
 
 float get_air_way(float3 p, float distance)

@@ -1234,7 +1234,10 @@ void CActor::shedule_Update	(u32 DT)
 	//звук тяжелого дыхания при уталости и хромании
 	if(this==Level().CurrentControlEntity() && !g_dedicated_server )
 	{
-		if(conditions().IsLimping() && g_Alive())
+		// in thick smoke he has nothing to breathe, if he has no mask
+		CCustomOutfit*	outfit		= GetOutfit();
+		const bool		chokes		= blinded() && (!outfit || outfit->GetDefHitTypeProtection(ALife::eHitTypeChemicalBurn) < .3f);
+		if((conditions().IsLimping() || chokes) && g_Alive())
 		{
 			if(!m_HeavyBreathSnd._feedback())
 			{

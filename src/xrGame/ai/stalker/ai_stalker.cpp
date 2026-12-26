@@ -212,6 +212,8 @@ void CAI_Stalker::reinit()
 	m_launch.m_fires = false;
 	m_launch.m_failed_time = 0;
 	m_next_launch_time = 0;
+	m_last_advance_time = 0;
+	m_next_close_attack_time = 0;
 
 	m_can_throw_grenades = true;
 	m_throw_time_interval = 20000;
@@ -573,7 +575,6 @@ void CAI_Stalker::Load(LPCSTR section)
 	m_melee_shove_impulse = READ_IF_EXISTS(pSettings, r_float, section, "melee_shove_impulse", 250.f);
 	m_melee_stun_power = READ_IF_EXISTS(pSettings, r_float, section, "melee_stun_power", .25f);
 
-	m_grenade_notice_probability = READ_IF_EXISTS(pSettings, r_float, section, "grenade_notice_probability", .6f);
 	m_grenade_min_delay = READ_IF_EXISTS(pSettings, r_float, section, "grenade_min_delay", 200.f);
 	m_grenade_max_delay = READ_IF_EXISTS(pSettings, r_float, section, "grenade_max_delay", 700.f);
 	m_grenade_alarm_distance = READ_IF_EXISTS(pSettings, r_float, section, "grenade_alarm_distance", 15.f);
@@ -750,13 +751,21 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankFright = _max(personal(novice_rank_fright, expirienced_rank_fright), 0.f);
 	m_fRankStrength = personal(rank_strength(0), rank_strength(900));
 
+	static LPCSTR const mistakes[] = { "miss", "freeze", "duck", "stray", "return" };	// of EGrenadeMistake
+	for (u32 i = 0; i < eGrenadeMistakeNone; ++i) {
+		string64 novice, expirienced;
+		sprintf_s(novice, "grenade_%s_novice_k", mistakes[i]);
+		sprintf_s(expirienced, "grenade_%s_experienced_k", mistakes[i]);
+		m_fRankGrenadeMistakes[i] = _max(personal(READ_IF_EXISTS(pSettings, r_float, "ranks_properties", novice, 0.f), READ_IF_EXISTS(pSettings, r_float, "ranks_properties", expirienced, 0.f)), 0.f);
+	}
+
 	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
 	if (SpecificCharacter().panic_threshold() >= 0.f) {
 		m_panic_threshold = SpecificCharacter().panic_threshold();
 		m_fRankPanic = 0.f;
 	}
 	if ((story_id() != INVALID_STORY_ID) || strstr(fearless_communities, *CharacterInfo().Community().id()))
-		m_fRankPanic = m_fRankFright = 0.f;
+		m_fRankPanic = m_fRankFright = m_fRankGrenadeMistakes[eGrenadeMistakeDuck] = 0.f;
 	if (pSettings->section_exist("communities_suppression"))
 		m_fRankSuppression *= READ_IF_EXISTS(pSettings, r_float, "communities_suppression", *CharacterInfo().Community().id(), 1.f);
 	m_healing_readiness = pSettings->section_exist("communities_healing") ? READ_IF_EXISTS(pSettings, r_float, "communities_healing", *CharacterInfo().Community().id(), 1.f) : 1.f;

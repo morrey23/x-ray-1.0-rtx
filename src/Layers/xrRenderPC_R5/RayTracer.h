@@ -46,8 +46,10 @@ public:
     ID3D12Resource* GetMirror() const { return m_mirror.Get(); }
     ID3D12Resource* GetSmoke() const { return m_smoke.Get(); }
 
-    // How much light comes to the smoke and to all that flies there, for CForward.
+    // How much light comes to the smoke and to all that flies there, for CForward, and the smoke itself as a volume, for Combine.
     void RenderSmoke();
+    // The cells of that volume around the eye, for all who look through it: cells.h.
+    D3D12_GPU_VIRTUAL_ADDRESS GetSmokeCells();
     // What the picture of the sky looks like over the horizon, on the average of all sides, as brightness. The list has
     // to be open.
     Fvector GetHorizon();
@@ -67,6 +69,7 @@ public:
     bool IsMirrorEnabled() const;
     bool IsAirEnabled() const;
     bool IsSmokeEnabled() const;
+    bool IsVolumeEnabled() const; // or else puffs stand for the smoke that hangs in the air
 
     // The lamps around the camera, seen or not, the nearest first: what lies behind the back lights the walls as well.
     static const float LAMP_DISTANCE;
@@ -127,6 +130,7 @@ private:
         PASS_AIR,
         PASS_AIR_GATHER,
         PASS_SMOKE,
+        PASS_SMOKE_VIEW,
         PASS_COMBINE,
         PASS_FLOOD_GROUND,
         PASS_FLOOD,
@@ -138,8 +142,8 @@ private:
     enum
     {
         VIEWS = 6,
-        BOUNCE_READ = 29,
-        BOUNCE_WRITTEN = 22,
+        BOUNCE_READ = 31,
+        BOUNCE_WRITTEN = 23,
         BOUNCE_VIEWS = BOUNCE_READ + BOUNCE_WRITTEN,
         MAX_TEXTURES = 1024,
         MAX_SKIES = 64,
@@ -172,8 +176,9 @@ private:
     }; // InstanceID of the models, as in rays.h: they have no line among the surfaces
     enum
     {
-        AIR = 4
-    }; // pixels of the frame along a side of one of the air
+        AIR = 4,
+        VIEW = 2
+    }; // pixels of the frame along a side of one of the air, and of one of the smoke
     // The bent models stand in one structure for each kind of rays that sees them.
     enum
     {
@@ -222,6 +227,7 @@ private:
         ComPtr<ID3D12Resource> instances;
         ComPtr<ID3D12Resource> bones;
         ComPtr<ID3D12Resource> bounce; // SBounce
+        ComPtr<ID3D12Resource> cells;  // CEffect_Wind::SmokeBox
     };
     // What is built anew in every frame keeps its buffers.
     struct SStructure
@@ -316,6 +322,9 @@ private:
     u32 m_smoke_frame;  // Device.dwFrame of the last one
     float m_flash_time; // Device.fTimeGlobal when a lamp last went on
     bool m_has_smoke;   // or dust, or leaves: something flies around
+    u32 m_cells_frame;  // Device.dwFrame that m_frames has the cells of
+    bool m_has_volume;  // there is smoke in them
+    u32 m_view_frame;   // Device.dwFrame that m_smoke_view was drawn in
     ComPtr<ID3D12Resource> m_lamp_sum;
     ComPtr<ID3D12Resource> m_lamp_share;
     ComPtr<ID3D12Resource> m_lamp_history[2];
@@ -392,6 +401,7 @@ private:
     Fvector2 m_flood_made;           // the corner that they are made for, another one asks for Flood()
     ComPtr<ID3D12Resource> m_mirror;
     ComPtr<ID3D12Resource> m_smoke;
+    ComPtr<ID3D12Resource> m_smoke_view;
     u32 m_width;
     u32 m_height;
 };
