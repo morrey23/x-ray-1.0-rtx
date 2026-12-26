@@ -171,10 +171,11 @@ void main(uint3 id : SV_DispatchThreadID)
 	{
 		// stunned by a blast: the eyes do not hold the picture, it swims from one place to the other. Two sharp ones would look like stairs at every edge
 		static const uint STEPS	= 8;
+		static const float SWIMS	= 0.5;		// of the way between the two places
 		const float start	= frac(52.9829189 * frac(dot(float2(id.xy), float2(0.06711056, 0.00583715))));
 		picture	= 0;
 		for (uint i = 0; i < STEPS; ++i)
-			picture	+= get_picture(lerp(first, second, (i + start) / STEPS)) / STEPS;
+			picture	+= get_picture(lerp(first, second, 0.5 + SWIMS * ((i + start) / STEPS - 0.5))) / STEPS;
 	}
 	else
 		picture	= is_double > 0 ? (get_picture(first) + get_picture(second)) * 0.5 : get_picture(first);
