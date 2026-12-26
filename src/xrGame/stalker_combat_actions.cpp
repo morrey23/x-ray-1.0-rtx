@@ -1221,6 +1221,7 @@ void CStalkerActionHideFromGrenade::initialize				()
 void CStalkerActionHideFromGrenade::execute					()
 {
 	static const float					same_distance = 1.5f;	// it has rolled a little
+	static const float					near_distance = .3f;
 	static const float					fall_time = .7f;
 
 	inherited::execute		();
@@ -1260,6 +1261,9 @@ void CStalkerActionHideFromGrenade::execute					()
 	if (moved) // PROBE
 		Msg("PROBE_ESCAPE %d rank %d runs %.2f s after he has seen it, knows %.2f, was lost for %.2f s, thinks that %.1f s are left, grenade at %.1f m, will lie at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, enemy %d",object().ID(),object().Rank(),float(Device.dwTimeGlobal - PROBE_escape_time(object().ID()))/1000.f,object().rank_grenade(),object().rank_confusion(),object().grenade_time(),object().grenade()->Position().distance_to(object().Position()),position.distance_to(object().Position()),cover != 0,cover ? cover->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint(),object().memory().enemy().selected() != 0); // PROBE
 
+	// a roll ends a little beside it
+	bool const							arrived = object().movement().path_completed() || (cover && (cover->position().distance_to(object().Position()) < near_distance));
+
 	// nothing hides him, but it does not reach him here
 	bool const							far_enough = !cover && (object().Position().distance_to(position) > object().grenade_radius());
 	if (far_enough) {
@@ -1270,13 +1274,13 @@ void CStalkerActionHideFromGrenade::execute					()
 		return;
 	}
 
-	if (cover || moved || object().movement().path_completed()) {
+	if (cover || moved || arrived) {
 		CCoverPoint const				place = cover ? *cover : object().find_escape_place(position);
 		object().movement().set_level_dest_vertex	(place.level_vertex_id());
 		object().movement().set_desired_position	(&place.position());
 	}
 
-	if (object().movement().path_completed()) {
+	if (arrived) {
 		hide							();
 		return;
 	}
@@ -2074,6 +2078,7 @@ void CStalkerCombatActionGlobalAnimation::stop_fighting	()
 //////////////////////////////////////////////////////////////////////////
 
 static const float	s_jump_blend_accrue			= 6.f;		// the run up is too short for the usual one
+static const float	s_jump_blend_lift			= .12f;		// half way from the run to the jump he goes down sooner than his knees bend
 
 static const u32	s_jump_run_up_time			= 2500;		// he gives it up if he has not jumped by then
 static const u32	s_jump_sprint_time			= 1200;		// the one who flees has no time to stand before it
@@ -2216,8 +2221,11 @@ void CStalkerCombatActionJumpOver::jump			()
 	object().character_physics_support()->movement()->DestroyCharacter	();
 
 	object().animation().remove_bone_callbacks	();
-	// he holds it with both hands in a roll
-	bind_global_selector				(m_hurdle.m_motion != smart_cover::hurdle::eMotionRoll);
+	// he holds it with both hands in a roll and does not rise after it
+	bool const							rolls = m_hurdle.m_motion == smart_cover::hurdle::eMotionRoll;
+	if (rolls)
+		object().movement().set_body_state	(eBodyStateCrouch);
+	bind_global_selector				(!rolls);
 	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(this,&CStalkerCombatActionJumpOver::move));
 }
 
@@ -2232,6 +2240,7 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 
 	// the frame ends with this position, whatever the movement manager has put there
 	object().NET_Last.p_pos				= m_hurdle.position(*smart_cast<IKinematicsAnimated*>(object().Visual()),blend->timeCurrent);
+	object().NET_Last.p_pos.y			+= s_jump_blend_lift*4.f*blend->blendAmount*(1.f - blend->blendAmount);
 
 	if (blend->timeCurrent >= m_hurdle.m_finish_time)
 		complete						();
