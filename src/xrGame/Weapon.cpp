@@ -1977,6 +1977,18 @@ BOOL CWeapon::ParentMayHaveAimBullet()
 	return EA->cast_actor() != 0;
 }
 
+// farther its bullet has lost too much of its speed and of its power with it, see parabolic_velocity, or it goes past a man too often, see random_dir
+float CWeapon::GetReach() const
+{
+	static const float		speed_part = .85f;
+	static const float		body_radius = .35f, half_sigma = .6745f;
+
+	const SCartridgeParam	&cartridge = (m_magazine.empty() ? m_DefaultCartridge : m_magazine.back()).param_s;
+	float const				power_distance = m_fStartBulletSpeed*(1.f - _sqr(speed_part))/(2.f*_max(cartridge.kAirRes, EPS_L));
+	float const				hit_distance = 3.f*body_radius/(half_sigma*_max(GetBaseDispersion(cartridge.kDisp), EPS_L));
+	return					(_min(_min(power_distance, hit_distance), fireDistance*cartridge.kDist));
+}
+
 // he who holds it may be slow or quick at reloading
 float CWeapon::GetMotionDelay(u32 state) const
 {
