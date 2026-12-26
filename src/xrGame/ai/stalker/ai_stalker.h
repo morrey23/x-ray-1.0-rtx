@@ -191,7 +191,8 @@ public:
 		CWeapon						*m_weapon;			// 0 if he does not launch anything
 		Fvector						m_place;			// he fires from there
 		u32							m_level_vertex_id;
-		Fvector						m_target;
+		Fvector						m_target;			// he aims there
+		Fvector						m_burst;			// and there it goes off, something may be on the way
 		bool						m_crouch;
 		bool						m_steep;			// the higher of the two arcs
 		bool						m_fires;			// at this very moment
@@ -438,8 +439,8 @@ private:
 	bool						worth_grenade(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &position) const;
 	bool						can_launch_at(const CWeapon &launcher, const CEntityAlive &enemy) const;
 	bool						launch_failed() const;		// from here, not long ago
-	bool						find_launch_target(const CWeapon &launcher, const CEntityAlive &enemy, Fvector &result) const;
-	bool						find_launch_place(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &target);
+	bool						find_launch_target(const CWeapon &launcher, const CEntityAlive &enemy, Fvector &enemy_position, Fvector &result) const;
+	bool						find_launch_place(const CWeapon &launcher, const CEntityAlive &enemy, const Fvector &enemy_position, const Fvector &target);
 	void						add_danger_location(const Fvector &position, float radius);
 	void						can_kill_entity(const Fvector &position, const Fvector &direction, float distance, collide::rq_results& rq_storage);
 	void						can_kill_entity_from(const Fvector &position, Fvector direction, float distance);
