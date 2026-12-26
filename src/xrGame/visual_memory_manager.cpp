@@ -24,6 +24,7 @@
 #include "../xrEngine/CameraBase.h"
 #include "../xrEngine/Environment.h"
 #include "../xrEngine/Wind.h"
+#include "../xrEngine/Fog.h"
 #include "gamepersistent.h"
 #include "actor_memory.h"
 #include "client_spawn_manager.h"
@@ -386,7 +387,8 @@ float CVisualMemoryManager::get_smoke_factor(const CGameObject *game_object) con
 		m_client->camera(eye_position, direction, normal, fov, aspect, _near, _far);
 	}
 	game_object->Center(object_position);
-	float const							clear = g_pGamePersistent->Environment().eff_Wind->GetClear(eye_position, object_position);
+	CEnvironment const					&environment = g_pGamePersistent->Environment();
+	float const							clear = environment.eff_Wind->GetClear(eye_position, object_position)*environment.eff_Fog->GetClear(eye_position, object_position);
 	bool const							is_beast = m_object && !m_stalker;
 	return								(is_beast || has_just_fired(game_object, current_state().m_shot_visible_time) ? _sqrt(clear) : clear);
 }

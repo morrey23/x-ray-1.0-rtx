@@ -78,6 +78,7 @@
 #include "../../sight_manager.h"
 #include "../../../xrEngine/Environment.h"
 #include "../../../xrEngine/Wind.h"
+#include "../../../xrEngine/Fog.h"
 #include "../../gamepersistent.h"
 
 using namespace StalkerSpace;
@@ -1232,7 +1233,8 @@ void CAI_Stalker::update_range_fov(float &new_range, float &new_fov, float start
 
 static bool smoke_between(const Fvector &from, const Fvector &to)
 {
-	return					(g_pGamePersistent->Environment().eff_Wind->GetClear(from, to) < SMOKE_CLEAR_FACTOR);
+	CEnvironment const		&environment = g_pGamePersistent->Environment();
+	return					(environment.eff_Wind->GetClear(from, to)*environment.eff_Fog->GetClear(from, to) < SMOKE_CLEAR_FACTOR);
 }
 
 bool CAI_Stalker::fire_make_sense()

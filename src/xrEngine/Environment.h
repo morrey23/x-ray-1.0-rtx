@@ -11,6 +11,7 @@ class ENGINE_API	CEnvironment;
 class ENGINE_API	CLensFlare;
 class ENGINE_API	CEffect_Rain;
 class ENGINE_API	CEffect_Wind;
+class ENGINE_API	CEffect_Fog;
 class ENGINE_API	CEffect_Thunderbolt;
 
 struct SThunderboltDesc;
@@ -230,6 +231,7 @@ public:
 	{	return x->exec_time_loaded < y->exec_time_loaded;	}
 protected:
 	float					fGameTime;
+	u32						m_day;			// of the game
 public:
 	FactoryPtr<IEnvironmentRender>	m_pRender;
 	BOOL					bNeed_re_create_env;
@@ -263,6 +265,7 @@ public:
 
 	CEffect_Rain*			eff_Rain;
 	CEffect_Wind*			eff_Wind;
+	CEffect_Fog*			eff_Fog;
 	CLensFlare*				eff_LensFlare;
 	CEffect_Thunderbolt*	eff_Thunderbolt;
 
@@ -298,7 +301,7 @@ public:
 	bool					IsWFXPlaying		(){return bWFX;}
     void					SetWeather			(shared_str name, bool forced=false);
     shared_str				GetWeather			()					{ return CurrentWeatherName;}
-	void					SetGameTime			(float game_time, float time_factor);
+	void					SetGameTime			(float game_time, float time_factor, u32 day = 0);
 
 	void					OnDeviceCreate		();
 	void					OnDeviceDestroy		();

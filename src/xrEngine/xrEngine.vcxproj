@@ -503,6 +503,7 @@
     <ClInclude Include="pure_relcase.h" />
     <ClInclude Include="Rain.h" />
     <ClInclude Include="Wind.h" />
+    <ClInclude Include="Fog.h" />
     <ClInclude Include="Render.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="Shader_xrLC.h" />
@@ -633,6 +634,7 @@
     <ClCompile Include="pure_relcase.cpp" />
     <ClCompile Include="Rain.cpp" />
     <ClCompile Include="Wind.cpp" />
+    <ClCompile Include="Fog.cpp" />
     <ClCompile Include="Render.cpp" />
     <ClCompile Include="SkeletonMotions.cpp" />
     <ClCompile Include="StatGraph.cpp" />

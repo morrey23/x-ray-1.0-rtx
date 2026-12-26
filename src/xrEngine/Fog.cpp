@@ -1,0 +1,139 @@
+#include "stdafx.h"
+#pragma hdrstop
+
+#include "Fog.h"
+#include "IGame_Level.h"
+#include "IGame_Persistent.h"
+#include "Environment.h"
+#include "Rain.h"
+
+ENGINE_API int			ps_fog_kind			= -1;
+
+static const float		grid_step			= 22.f;		// metres
+enum					EKind				{ kNone, kLow, kThick, kFire };
+
+// Its own for every day and every question, from 0 to 1.
+static float GetHash(u32 day, u32 question)
+{
+	u32						n		= day * 374761393u + question * 668265263u + 1013904223u;
+	n						= (n ^ (n >> 13)) * 1274126177u;
+	n						= (n ^ (n >> 16)) * 2246822519u;
+	return					float((n ^ (n >> 13)) & 0xffff) / 65535.f;
+}
+
+static float GetStep(float from, float to, float at)
+{
+	const float				share	= clampr((at - from) / (to - from), 0.f, 1.f);
+	return					share * share * (3.f - 2.f * share);
+}
+
+CEffect_Fog::CEffect_Fog() : m_floor(0.f), m_next(0), m_is_known(false)
+{
+	m_layer.top				= 0.f;
+	m_layer.soft			= 1.f;
+	m_layer.thickness		= 0.f;
+	m_layer.color.set		(1.f, 1.f, 1.f);
+	m_corner[0]				= m_corner[1] = type_max(int);
+}
+
+// One place in a frame. The fog lies in the hollows, so what counts is the lowest quarter of them, and it follows the eye slowly.
+void CEffect_Fog::UpdateFloor()
+{
+	const Fvector&			eye		= Device.vCameraPosition;
+	const int				corner[2]	= { iFloor(eye.x / grid_step) - GRID / 2, iFloor(eye.z / grid_step) - GRID / 2 };
+	if (corner[0] != m_corner[0] || corner[1] != m_corner[1]) {
+		if (_abs(corner[0] - m_corner[0]) > GRID || _abs(corner[1] - m_corner[1]) > GRID)
+			m_is_known		= false;
+		m_corner[0]			= corner[0];
+		m_corner[1]			= corner[1];
+		m_next				= 0;
+	}
+	if (m_next == GRID * GRID)
+		return;
+
+	// where nothing is known yet the fog may not hang in the air
+	do {
+		const Fvector		from	= { (corner[0] + int(m_next % GRID)) * grid_step, eye.y + 60.f, (corner[1] + int(m_next / GRID)) * grid_step };
+		collide::rq_result	result;
+		float&				height	= m_heights[m_next];
+		height				= g_pGameLevel->ObjectSpace.RayPick(from, Fvector().set(0.f, -1.f, 0.f), 160.f, collide::rqtStatic, result, NULL) ? from.y - result.range : flt_max;
+		// under the earth there is no weather
+		if (height < flt_max && g_pGameLevel->ObjectSpace.RayPick(Fvector().set(from.x, height + 1.f, from.z), Fvector().set(0.f, 1.f, 0.f), 100.f, collide::rqtStatic, result, NULL))
+			height			= flt_max;
+	} while (++m_next < GRID * GRID && !m_is_known);
+}
+
+void CEffect_Fog::OnFrame(u32 day, float time)
+{
+	m_layer.thickness		= 0.f;
+	if (!g_pGameLevel)
+		return;
+
+	CEnvDescriptorMixer&	env		= *g_pGamePersistent->Environment().CurrentEnv;
+	const float				hour	= time / 3600.f;
+	const float				sun		= _max(env.sun_color.x, _max(env.sun_color.y, env.sun_color.z));
+	const float				own		= GetHash(day, 2);		// how thick, how high
+	const float				chance	= GetHash(day, 1);
+	EKind					kind;
+	float					much;
+	if (ps_fog_kind >= 0) {
+		kind				= EKind(_min(ps_fog_kind, int(kFire)));
+		much				= 1.f;
+	}
+	else if (hour < 11.f) {
+		kind				= chance < .3f ? kNone : chance < .75f ? kLow : kThick;
+		much				= GetStep(3.f, 5.f, hour) * (1.f - GetStep(8.5f, 10.5f, hour)) * (1.f - GetStep(.15f, .5f, sun)) * (1.f - clampr(env.rain_density * 3.f, 0.f, 1.f));
+	}
+	else {
+		kind				= GetHash(day, 3) < .3f ? kFire : kNone;
+		much				= GetStep(11.f, 15.f, hour) * (1.f - GetStep(19.f, 21.f, hour)) * GetStep(.5f, .8f, sun);
+	}
+	if (kind == kNone || much <= 0.f)
+		return;
+
+	UpdateFloor				();
+	float					heights	[GRID * GRID];
+	CopyMemory				(heights, m_heights, sizeof(heights));
+	std::nth_element		(heights, heights + GRID * GRID / 4, heights + GRID * GRID);
+	if (heights[GRID * GRID / 4] == flt_max)
+		return;
+	m_floor					= m_is_known ? m_floor + (heights[GRID * GRID / 4] - m_floor) * (1.f - expf(-Device.fTimeDelta / 6.f)) : heights[GRID * GRID / 4];
+	m_is_known				= true;
+
+	switch (kind) {
+	case kLow:
+		m_layer.top			= m_floor + (.3f + 1.6f * own) * much;
+		m_layer.soft		= .45f;
+		m_layer.thickness	= (.22f + .3f * GetHash(day, 4)) * much;
+		m_layer.color.set	(.78f, .80f, .83f);
+		break;
+	case kThick:
+		m_layer.top			= m_floor + 14.f;
+		m_layer.soft		= 9.f;
+		m_layer.thickness	= (.06f + .1f * own) * much;
+		m_layer.color.set	(.78f, .80f, .82f);
+		break;
+	case kFire:
+		m_layer.top			= m_floor + 25.f;
+		m_layer.soft		= 30.f;
+		m_layer.thickness	= (.008f + .016f * own) * much;
+		m_layer.color.set	(.62f, .50f, .38f);
+		// the sun is a dull disc in it, and all the light that is left is yellow
+		env.sun_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(.80f, .58f, .36f), much));
+		env.sky_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(.88f, .74f, .56f), much));
+		env.fog_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(1.05f, .85f, .62f), much));
+		break;
+	default:				NODEFAULT;
+	}
+}
+
+float CEffect_Fog::GetClear(const Fvector& from, const Fvector& to) const
+{
+	if (m_layer.thickness <= 0.f)
+		return				1.f;
+	// what lies between the top and that height
+	const auto				sum		= [&](float height) { const float above = height - m_layer.top; return above < 0.f ? above : m_layer.soft * (1.f - expf(-above / m_layer.soft)); };
+	const float				up		= to.y - from.y;
+	const float				share	= _abs(up) > .01f ? (sum(to.y) - sum(from.y)) / up : expf(-_max(from.y - m_layer.top, 0.f) / m_layer.soft);
+	return					expf(-m_layer.thickness * share * from.distance_to(to));
+}

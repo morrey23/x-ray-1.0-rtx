@@ -14,6 +14,7 @@
 #include "xrEngine/rain.h"
 #include "xrEngine/thunderbolt.h"
 #include "xrEngine/wind.h"
+#include "xrEngine/fog.h"
 #include "xrEngine/xr_object.h"
 #include "xrEngine/CustomHUD.h"
 
@@ -2210,8 +2211,16 @@ D3D12_GPU_VIRTUAL_ADDRESS CRayTracer::GetSmokeCells()
         ZeroMemory(&box, sizeof(box));
         box.low.set(1.f, 1.f, 1.f);
         if (IsVolumeEnabled())
-            g_pGamePersistent->Environment().eff_Wind->FillSmoke(box, Device.vCameraPosition);
-        m_has_volume = box.low.x <= box.high.x;
+        {
+            const CEnvironment& environment = g_pGamePersistent->Environment();
+            environment.eff_Wind->FillSmoke(box, Device.vCameraPosition);
+            const CEffect_Fog::Layer& mist = environment.eff_Fog->GetLayer();
+            box.mist_top = mist.top;
+            box.mist_soft = mist.soft;
+            box.mist = mist.thickness;
+            box.mist_color.set(mist.color.x, mist.color.y, mist.color.z, 0.f);
+        }
+        m_has_volume = box.low.x <= box.high.x || box.mist > 0.f;
         CHECK_OR_EXIT(HW12.FillUpload(&box, sizeof(box), HW12.GetTemporary(), cells),
             "DirectX 12 has no memory for the smoke, see the log.");
         m_cells_frame = Device.dwFrame;

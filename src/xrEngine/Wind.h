@@ -56,6 +56,11 @@ public:
 		float						most;			// thickness of a metre of it, at 1023 in a cell
 		u32							blast_count;
 		float						unused	[2];
+		float						mist_top;		// CEffect_Fog::Layer
+		float						mist_soft;
+		float						mist;
+		float						unused_too;
+		Fvector4					mist_color;
 		Fvector4					balls	[BALLS];	// at the grenades: where, and how large
 		Fvector4					ball_thickness	[BALLS];	// of a metre, in x
 		Fvector4					stirs	[STIRS];	// who runs through it: where, and how wide he is
