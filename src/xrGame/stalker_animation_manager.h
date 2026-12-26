@@ -119,6 +119,7 @@ private:
 
 private:
 	float							m_barrel_lift;			// the angle that the arms are raised by, there is a wall before the barrel
+	u32								m_barrel_wall_time;		// when it was there for the last time
 	Fmatrix							m_barrel_rotation;		// of the arms, by it
 
 private:
