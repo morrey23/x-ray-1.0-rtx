@@ -4221,6 +4221,9 @@
     <ClInclude Include="stalker_combat_actions.h">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClInclude>
+    <ClInclude Include="stalker_thing_actions.h">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClInclude>
     <ClInclude Include="stalker_search_actions.h">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClInclude>
@@ -7788,6 +7791,9 @@
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClCompile>
     <ClCompile Include="stalker_combat_actions.cpp">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClCompile>
+    <ClCompile Include="stalker_thing_actions.cpp">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClCompile>
     <ClCompile Include="stalker_search_actions.cpp">

@@ -918,7 +918,7 @@ static bool has_friend(const CAI_Stalker &stalker, const _predicate &predicate)
 	return					(false);
 }
 
-static Fvector get_velocity(const CEntityAlive &entity)
+Fvector get_velocity(const CEntityAlive &entity)
 {
 	Fvector					result = Fvector().set(0.f, 0.f, 0.f);
 	CCharacterPhysicsSupport	*physics_support = const_cast<CEntityAlive&>(entity).character_physics_support();

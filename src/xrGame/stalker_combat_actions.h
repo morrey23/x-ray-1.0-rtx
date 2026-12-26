@@ -486,7 +486,6 @@ private:
 
 			void		approach						();
 			void		hit_enemy						();
-			void		hit								(const CEntityAlive &enemy, const Fvector &direction);
 			void		shove							(CEntityAlive &enemy, const Fvector &direction);
 };
 

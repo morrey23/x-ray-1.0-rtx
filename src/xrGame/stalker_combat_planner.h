@@ -29,6 +29,7 @@ private:
 protected:
 			void		add_evaluators				();
 			void		add_actions					();
+			void		add_thing_actions			();
 
 public:
 			void xr_stdcall	on_best_cover_changed	(const CCoverPoint *new_cover, const CCoverPoint *old_cover);

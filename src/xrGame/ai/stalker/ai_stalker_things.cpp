@@ -9,6 +9,8 @@
 #include "ai_stalker.h"
 #include "ai_stalker_space.h"
 #include "../../ExplosiveItem.h"
+#include "../../PhysicObject.h"
+#include "../../PhysicsShell.h"
 #include "../../smart_cover.h"
 #include "../../weapon.h"
 #include "../../inventory.h"
@@ -21,6 +23,12 @@
 #include "../../agent_location_manager.h"
 #include "../../danger_object_location.h"
 #include "../../level.h"
+#include "../../level_graph.h"
+#include "../../ai_object_location.h"
+#include "../../visual_memory_manager.h"
+#include "../../stalker_movement_manager.h"
+#include "../../restricted_object.h"
+#include "../../../Include/xrRender/KinematicsAnimated.h"
 
 using namespace StalkerSpace;
 
@@ -29,6 +37,30 @@ static CExplosiveItem *get_explosive_thing	(CObject *object)
 {
 	CExplosiveItem						*thing = smart_cast<CExplosiveItem*>(object);
 	return								(thing && !thing->H_Parent() && !thing->getDestroy() && (thing->CurrentParentID() == u16(-1)) && !thing->IsExploding() ? thing : 0);
+}
+
+// a crate, a barrel, a chair : it lies loose, and his foot can send it flying
+static CPhysicsShellHolder *get_light_thing	(CObject *object)
+{
+	static const float					max_mass = 80.f;
+	static const float					min_radius = .2f, max_radius = .8f;
+
+	CPhysicsShellHolder					*thing = smart_cast<CPhysicObject*>(object);
+	if (!thing)
+		thing							= get_explosive_thing(object);
+	if (!thing || thing->getDestroy() || !thing->PPhysicsShell())
+		return							(0);
+
+	CPhysicsShell						&shell = *thing->PPhysicsShell();
+	if (!shell.isActive() || (shell.get_ElementsNumber() != 1) || shell.get_ElementByStoreOrder(0)->isFixed())
+		return							(0);
+
+	return								((shell.getMass() <= max_mass) && (thing->Radius() >= min_radius) && (thing->Radius() <= max_radius) ? thing : 0);
+}
+
+static Fvector get_flat_direction			(const Fvector &start, const Fvector &finish)
+{
+	return								(Fvector().set(finish.x - start.x,0.f,finish.z - start.z).normalize_safe());
 }
 
 // a novice seldom thinks of a thing, a master always, everyone at his own time
@@ -134,4 +166,162 @@ const CExplosiveItem *CAI_Stalker::target_thing	()
 		return							(thing);
 	}
 	return								(0);
+}
+
+static const float	s_kick_reach				= .95f;		// from him to the thing that his sole meets, the same as in kick.js
+
+// metres in a second, the heavier the slower
+float CAI_Stalker::kick_speed				(const CPhysicsShellHolder &thing)
+{
+	static const float					light_mass = 10.f, heavy_mass = 70.f;
+	static const float					light_speed = 9.f, heavy_speed = 5.f;
+
+	float const							mass = const_cast<CPhysicsShellHolder&>(thing).PPhysicsShell()->getMass();
+	return								(light_speed + (heavy_speed - light_speed)*clampr((mass - light_mass)/(heavy_mass - light_mass),0.f,1.f));
+}
+
+// it stands before him so that the sole meets it at the end of the motion
+bool CAI_Stalker::reaches_thing				(const CPhysicsShellHolder &thing) const
+{
+	static const float					slack = .25f;
+	static const float					max_side = .25f;
+	static const float					min_top = .3f, max_top = 1.6f, max_bottom = .4f;	// over his feet
+
+	Fvector								center;
+	thing.Center						(center);
+	Fvector const						direction = get_flat_direction(Position(),center);
+	CPhysicsShell						&shell = *const_cast<CPhysicsShellHolder&>(thing).PPhysicsShell();
+
+	float								low, high;
+	shell.get_Extensions				(Fvector().set(0.f,1.f,0.f),Position().y,low,high);
+	if ((high < min_top) || (high > max_top) || (_abs(low) > max_bottom))
+		return							(false);
+
+	shell.get_Extensions				(direction,direction.dotproduct(Position()),low,high);
+	return								(_abs(low - s_kick_reach) <= slack);
+}
+
+// From where he sends it to the enemy who comes to him : nothing and no friend is on its way, and he is in time for it
+bool CAI_Stalker::find_kick					(const CPhysicsShellHolder &thing, CKick &result) const
+{
+	static const float					max_angle_cos = .87f;		// between his foot and the enemy
+	static const float					max_way = 1.5f, way_speed = 3.f;
+	static const float					ready_time = .5f;			// he turns and swings his leg
+	static const float					min_enemy_distance = 2.2f;	// nearer than that he strikes himself
+	static const float					min_distance = .8f, max_distance = 5.f;	// from the thing to the enemy
+	static const float					near_distance = 3.f;		// so near to it he need not come nearer
+	static const float					min_approach_speed = .7f;
+	static const float					hit_gap = .4f;
+
+	const CEntityAlive					*enemy = memory().enemy().selected();
+	if (!enemy || !enemy->g_Alive() || !memory().visual().visible_now(enemy))
+		return							(false);
+
+	Fvector								center;
+	thing.Center						(center);
+	Fvector								velocity = get_velocity(*enemy);
+	velocity.y							= 0.f;
+
+	// where it meets him, both of them are on their way
+	auto								aim = [&](float time) {
+		Fvector							position = Fvector().mad(enemy->Position(),velocity,time);
+		float const						distance = center.distance_to_xz(position);
+		float const						closing_speed = -velocity.dotproduct(get_flat_direction(center,position));
+		position.mad					(velocity,distance/_max(kick_speed(thing) + closing_speed,1.f));
+		result.m_direction				= get_flat_direction(center,position);
+		return							((distance >= min_distance) && (distance <= max_distance) && ((closing_speed >= min_approach_speed) || (distance <= near_distance)));
+	};
+
+	result.m_thing_id					= thing.ID();
+	if (!aim(ready_time))
+		return							(false);
+
+	Fvector const						own_direction = get_flat_direction(Position(),center);
+	if (reaches_thing(thing) && (own_direction.dotproduct(result.m_direction) >= max_angle_cos)) {
+		result.m_place					= Position();
+		result.m_level_vertex_id		= ai_location().level_vertex_id();
+	}
+	else {
+		float							low, high;
+		const_cast<CPhysicsShellHolder&>(thing).PPhysicsShell()->get_Extensions	(result.m_direction,result.m_direction.dotproduct(center),low,high);
+		result.m_place.mad				(center,result.m_direction,low - s_kick_reach);
+		result.m_place.y				= Position().y;
+
+		CLevelGraph const				&graph = ai().level_graph();
+		float const						way = Position().distance_to_xz(result.m_place);
+		if ((way > max_way) || !aim(ready_time + way/way_speed))
+			return						(false);
+
+		result.m_level_vertex_id		= graph.check_position_in_direction(ai_location().level_vertex_id(),Position(),result.m_place);
+		if (!graph.valid_vertex_id(result.m_level_vertex_id) || !movement().restrictions().accessible(result.m_level_vertex_id))
+			return						(false);
+		result.m_place.y				= graph.vertex_plane_y(result.m_level_vertex_id,result.m_place.x,result.m_place.z);
+	}
+
+	Fvector								enemy_center;
+	enemy->Center						(enemy_center);
+	if (result.m_place.distance_to_xz(enemy->Position()) < min_enemy_distance)
+		return							(false);
+
+	Fvector								direction = Fvector().sub(enemy_center,center);
+	float const							distance = direction.magnitude();
+	direction.div						(distance);
+	collide::rq_result					hit;
+	if (Level().ObjectSpace.RayPick(center,direction,distance,collide::rqtBoth,hit,const_cast<CPhysicsShellHolder*>(&thing)) && (hit.O != enemy) && (hit.range < distance - hit_gap))
+		return							(false);
+
+	return								(!can_kill_member(center,direction,distance));
+}
+
+// the answer holds till he looks round again
+bool CAI_Stalker::should_kick_thing			()
+{
+	static const float					search_interval = 400.f;	// of a man of the middle rank
+	static const float					search_radius = 2.5f;
+
+	if (Device.dwTimeGlobal < m_next_kick_time)
+		return							(thing_to_kick() != 0);
+
+	m_next_kick_time					= Device.dwTimeGlobal + iFloor(rank_delay()*search_interval);
+	m_kick.m_thing_id					= u16(-1);
+	const CEntityAlive					*enemy = memory().enemy().selected();
+	const CAI_Stalker					*stalker = smart_cast<const CAI_Stalker*>(enemy);
+	if (!enemy || (stalker && stalker->wounded()) || limps() || smart_cover_action() || !kick_animation(melee_slot()))
+		return							(false);
+
+	xr_vector<CObject*>					objects;
+	Level().ObjectSpace.GetNearest		(objects,Position(),search_radius,this);
+	for (CObject *object : objects) {
+		const CPhysicsShellHolder		*thing = get_light_thing(object);
+		CKick							kick;
+		if (!thing || !thinks_of_thing(*thing) || !find_kick(*thing,kick))
+			continue;
+
+		m_kick							= kick;
+		Msg								("PROBE_THING %d rank %d goes to kick %s, %.1f m from him, %.1f m from the enemy %d %s",ID(),Rank(),*thing->cName(),thing->Position().distance_to(Position()),thing->Position().distance_to(enemy->Position()),enemy->ID(),*enemy->cNameSect()); // PROBE
+		return							(true);
+	}
+	return								(false);
+}
+
+// that he has chosen, 0 if there is none or if it is broken
+CPhysicsShellHolder *CAI_Stalker::thing_to_kick	() const
+{
+	return								(get_light_thing(Level().Objects.net_Find(m_kick.m_thing_id)));
+}
+
+void CAI_Stalker::on_kick_completed			(bool kicked)
+{
+	static const float					interval = 6000.f, failed_interval = 2500.f;	// of a man of the middle rank
+
+	m_kick.m_thing_id					= u16(-1);
+	m_next_kick_time					= Device.dwTimeGlobal + iFloor(rank_delay()*(kicked ? interval : failed_interval));
+}
+
+// grenades and bolts have none
+MotionID CAI_Stalker::kick_animation		(u32 slot) const
+{
+	string64							name;
+	sprintf_s							(name,"norm_kick_%d",slot);
+	return								(smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe(name));
 }
