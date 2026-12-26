@@ -49,6 +49,7 @@ void CStalkerAnimationManager::reinit				()
 	m_looking_back				= 0;
 
 	m_no_move_actual			= false;
+	m_move_time					= 0;
 	
 	m_script_animations.clear	();
 

@@ -283,6 +283,9 @@ void CStalkerAnimationManager::update_impl					()
 	if (!object().g_Alive())
 		return;
 
+	if (object().movement().speed(object().character_physics_support()->movement()) >= EPS_L)
+		m_move_time			= Device.dwTimeGlobal;
+
 	update_tracks			();
 	end_interrupted			();
 	play_delayed_callbacks	();
