@@ -930,6 +930,7 @@ public:
 
 private:
 	bool						thinks_of_covers() const;
+	bool						thinks_of_jumps() const;
 	bool						can_roll() const;
 	bool						can_use_smart_covers() const;
 	float						sniper_value(const Fvector &position, const Fvector &enemy_position) const;

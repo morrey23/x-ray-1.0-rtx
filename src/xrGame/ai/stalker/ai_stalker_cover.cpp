@@ -147,11 +147,21 @@ const CCoverPoint *CAI_Stalker::find_best_level_cover	(const Fvector &position_t
 }
 
 // a novice forgets about covers for a while, everyone at his own time
-bool CAI_Stalker::thinks_of_covers					() const
+static float whim							(u16 id)
 {
 	static const u32					period = 15000;
-	CRandom								random(s32(u32(ID())*73856093 ^ (Device.dwTimeGlobal/period)*19349663));
-	return								(random.randF() < rank_cover());
+	return								(CRandom(s32(u32(id)*73856093 ^ (Device.dwTimeGlobal/period)*19349663)).randF());
+}
+
+bool CAI_Stalker::thinks_of_covers					() const
+{
+	return								(whim(ID()) < rank_cover());
+}
+
+bool CAI_Stalker::thinks_of_jumps					() const
+{
+	static const float					novice_share = .4f;
+	return								(whim(ID()) < novice_share + (1.f - novice_share)*rank_cover());
 }
 
 // it is a trick, nobody does it again and again
@@ -1524,7 +1534,7 @@ const smart_cover::loophole *CAI_Stalker::best_loophole	(const CCoverPoint &cove
 	return								(m_best_loophole.m_description ? &m_best_loophole : 0);
 }
 
-static const u32						s_jump_interval = 5000;
+static const u32						s_jump_interval = 3000;
 
 // of the way that he would run, flt_max if there is none
 static float way_length								(u32 start_vertex_id, const Fvector &start, u32 finish_vertex_id, const Fvector &finish)
@@ -1600,22 +1610,23 @@ bool CAI_Stalker::find_hurdle						()
 {
 	static const float					max_way = 12.f, way_step = 1.5f;	// he looks so far along his path
 	static const float					movable_way = 4.5f;		// things that can be moved lie on the path itself
-	static const float					min_gain = .5f;			// metres of the way
+	static const float					min_gain = .15f;		// metres of the way : to go round one crate costs no more
+	static const float					min_walk_gain = 1.f;	// for the one who walks
 	static const float					same_distance = 2.f;	// between two hurdles
 
 	if (const CStalkerCombatActionSmartCover *action = smart_cover_action())
 		return							(find_cover_hurdle(*action));
 
-	if (critically_wounded() || limps() || (movement().target_movement_type() != eMovementTypeRun) || (movement().target_body_state() != eBodyStateStand))
+	if (critically_wounded() || limps() || (movement().target_movement_type() == eMovementTypeStand) || (movement().target_body_state() != eBodyStateStand))
 		return							(false);
 
 	if (!movement().actual() || movement().path_completed() || movement().path().empty())
 		return							(false);
 
-	// a novice does not think of it, but fear makes everybody jump, and the one who runs for his life jumps over everything
+	// a novice seldom thinks of it, but fear makes everybody jump, and the one who runs for his life jumps over everything
 	bool const							flees = movement().target_mental_state() == eMentalStatePanic;
 	bool const							jumped_lately = Device.dwTimeGlobal < m_last_jump_time + s_jump_interval;
-	if (!flees && (jumped_lately || (!retreating() && !thinks_of_covers())))
+	if (!flees && (jumped_lately || (!retreating() && !thinks_of_jumps())))
 		return							(false);
 
 	Fvector const						grenade_position = grenade() ? this->grenade_position() : Position();
@@ -1624,7 +1635,7 @@ bool CAI_Stalker::find_hurdle						()
 		return							(graph.valid_vertex_id(graph.check_position_in_direction(vertex_id,start,finish)));
 	};
 
-	float								best_gain = min_gain;
+	float								best_gain = movement().target_movement_type() == eMovementTypeRun ? min_gain : min_walk_gain;
 	bool								found = false;
 	smart_cover::hurdle					best_hurdle;
 	auto								try_point = [&](const Fvector &point, float way) {
