@@ -266,7 +266,7 @@ bool CAgentMemberManager::can_cry_noninfo_phrase() const
 bool CAgentMemberManager::keeps_silent	(const CAI_Stalker *object) const
 {
 	const CAgentPlanManager				&plan = this->object().plan();
-	return								(object->undiscovered() || object->avoids_enemy() || (plan.current_plan() == CAgentPlanManager::ePlanRaid) || plan.holds_fire(object));
+	return								(object->undiscovered() || object->avoids_enemy() || object->steals_up() || (plan.current_plan() == CAgentPlanManager::ePlanRaid) || plan.holds_fire(object));
 }
 
 bool CAgentMemberManager::cry			(const CAI_Stalker *object, u32 internal_type)

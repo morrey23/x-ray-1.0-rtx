@@ -162,6 +162,12 @@ namespace StalkerSpace {
 		bool		m_arc;					// over his cover, a rocket flies straight
 	};
 
+	// of the one who steals up to an enemy, the more experienced, the better, see CAI_Stalker::stealth_style
+	struct SStealthStyle {
+		float		m_step_volume;			// for the ears of everybody, a part of the usual one
+		float		m_speed;				// beside the enemy, the same
+	};
+
 	enum EBodyAction {
 		eBodyActionNone		= u32(0),
 		eBodyActionHello,

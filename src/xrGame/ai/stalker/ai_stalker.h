@@ -400,6 +400,10 @@ public:
 	bool						avoids_enemy() const;		// he does not attack such a man first, he hides and lets him pass
 	bool						enemies_see_me() const;
 	bool						sees_me(const CEntityAlive &enemy) const;
+	bool						steals_up() const;			// to an enemy who has not noticed him, he does not run
+	bool						keeps_weapon() const;		// a change would be heard
+	StalkerSpace::SStealthStyle	stealth_style() const;
+	float						stealth_speed() const;		// a part of the usual one
 	bool						enemy_near() const;
 	bool						hit_lately() const;
 	bool						exposed() const;
@@ -434,6 +438,7 @@ public:
 	float						recoil() const;
 	float						weapon_dispersion_factor(const CWeapon &weapon, float recoil) const;
 	virtual float						GetWeaponAccuracy() const;
+	virtual float						step_volume() const;
 	virtual float						weapon_delay(const CWeapon &weapon) const;
 	virtual bool						unlimited_ammo();
 	virtual	void						spawn_supplies();

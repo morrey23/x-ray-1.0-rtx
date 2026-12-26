@@ -997,12 +997,6 @@ void CStalkerActionDetourEnemy::initialize		()
 	// an experienced man steals up to the enemy, a novice runs all the way
 	m_movement_type								= ::Random.randF() < object().rank_cover() ? eMovementTypeWalk : eMovementTypeRun;
 
-	// he says it before he goes, on the way he keeps silent
-	CAgentPlanManager::EPlan const				plan = object().agent_manager().plan().current_plan();
-	bool const									aloud = (plan == CAgentPlanManager::ePlanPincer) || (m_movement_type == eMovementTypeRun);
-	if (aloud && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
-		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundDetour);
-
 	object().agent_manager().member().member	(&object()).detour	(true);
 	object().movement().set_desired_direction	(0);
 	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
@@ -1010,6 +1004,12 @@ void CStalkerActionDetourEnemy::initialize		()
 	object().movement().set_mental_state		(eMentalStateDanger);
 	object().movement().set_body_state			(eBodyStateStand);
 	object().movement().set_movement_type		(eMovementTypeRun);
+
+	// he says it before he goes, on the way he keeps silent
+	CAgentPlanManager::EPlan const				plan = object().agent_manager().plan().current_plan();
+	bool const									aloud = (plan == CAgentPlanManager::ePlanPincer) || (m_movement_type == eMovementTypeRun);
+	if (aloud && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
+		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundDetour);
 
 	aim_ready									();
 
@@ -1597,16 +1597,20 @@ void CStalkerActionSuddenAttack::execute					()
 	else if (distance >= (m_movement_type == eMovementTypeWalk ? 2.f*RUN_TO_ENEMY_DISTANCE : RUN_TO_ENEMY_DISTANCE)) {
 		object().movement().set_body_state				(eBodyStateStand);
 		object().movement().set_movement_type			(eMovementTypeRun);
+		// here nobody hears how he loads his weapon, beside the enemy he does not touch it
+		aim_ready_force_full							();
 	}
 	else {
 		if (distance >= WALK_TO_ENEMY_DISTANCE) {
 			object().movement().set_body_state			(eBodyStateStand);
 			object().movement().set_movement_type		(eMovementTypeWalk);
+			aim_ready									();
 		}
 		else {
 			if ((distance >= SURE_SHOT_DISTANCE) || !visible_now) {
 				object().movement().set_body_state		(eBodyStateCrouch);
 				object().movement().set_movement_type	(m_movement_type);
+				aim_ready								();
 			}
 			else {
 				object().movement().set_body_state		(eBodyStateCrouch);

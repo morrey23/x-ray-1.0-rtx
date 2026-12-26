@@ -421,7 +421,7 @@ void CStalkerMovementManager::parse_velocity_mask	()
 		}
 	}
 	
-	object().m_fCurSpeed	= object().animation().legs_speed(speed_factor()*turn_factor()*current_velocity.linear_velocity);
+	object().m_fCurSpeed	= object().animation().legs_speed(speed_factor()*turn_factor()*object().stealth_speed()*current_velocity.linear_velocity);
 	m_body.speed			= current_velocity.real_angular_velocity;
 	set_desirable_speed		(object().m_fCurSpeed);
 
@@ -565,6 +565,7 @@ float CStalkerMovementManager::speed					(const EMovementDirection &movement_dir
 	return								(
 		speed_factor()*
 		turn_factor()*
+		object().stealth_speed()*
 		m_velocities->velocity	(
 			mental_state(),
 			body_state(),
