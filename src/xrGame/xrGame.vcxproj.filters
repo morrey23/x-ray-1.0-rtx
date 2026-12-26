@@ -4257,6 +4257,9 @@
     <ClInclude Include="motion_room.h">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClInclude>
+    <ClInclude Include="weapon_room.h">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClInclude>
     <ClInclude Include="stalker_combat_actions.h">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClInclude>
@@ -7760,6 +7763,9 @@
     <ClCompile Include="stalker_animation_arms.cpp">
       <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
     </ClCompile>
+    <ClCompile Include="stalker_animation_weapon.cpp">
+      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
+    </ClCompile>
     <ClCompile Include="stalker_animation_callbacks.cpp">
       <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
     </ClCompile>
@@ -7833,6 +7839,9 @@
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClCompile>
     <ClCompile Include="motion_room.cpp">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClCompile>
+    <ClCompile Include="weapon_room.cpp">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClCompile>
     <ClCompile Include="dragged_body.cpp">

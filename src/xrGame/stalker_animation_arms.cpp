@@ -34,6 +34,8 @@ void CStalkerAnimationManager::init_arms			()
 		arm.m_manager				= this;
 		arm.m_side					= hand == eHandLeft ? 1.f : -1.f;
 		arm.m_weight				= 0.f;
+		arm.m_hang					= 1.f;
+		arm.m_follows				= false;
 		arm.m_time					= 0;
 		arm.m_hand.identity			();
 
@@ -52,9 +54,10 @@ void CStalkerAnimationManager::init_arms			()
 }
 
 // The hand comes to this place of the world with this turn : the upper arm and the forearm are bent in the drawn frame, the elbow stays where it hangs by
-// itself. It is said anew in every frame, the weight is the part of the way from the animation. If several want it in one frame, the last word belongs to
-// the one with the greater weight; when all are silent the hand goes back to the animation. How far the place is out of reach, metres
-float CStalkerAnimationManager::reach				(EHand hand, Fmatrix const& place, float weight)
+// itself, or where the animation has it if hang is 0. It is said anew in every frame, the weight is the part of the way from the animation. If several want
+// it in one frame, the last word belongs to the one with the greater weight; when all are silent the hand goes back to the animation. How far the place is
+// out of reach, metres
+float CStalkerAnimationManager::reach				(EHand hand, Fmatrix const& place, float weight, float hang)
 {
 	arm								&arm = m_arms[hand];
 	IKinematics						*kinematics = smart_cast<IKinematics*>(m_visual);
@@ -64,6 +67,8 @@ float CStalkerAnimationManager::reach				(EHand hand, Fmatrix const& place, floa
 	if ((arm.m_time != Device.dwTimeGlobal) || (weight > arm.m_weight)) {
 		arm.m_place					= place;
 		arm.m_weight				= weight;
+		arm.m_hang					= hang;
+		arm.m_follows				= false;
 		arm.m_time					= Device.dwTimeGlobal;
 		kinematics->CalculateBones_Invalidate	();
 	}
@@ -91,7 +96,8 @@ Fmatrix CStalkerAnimationManager::arm::place		() const
 	return							(result);
 }
 
-// the aimers lay out bones of their own, see CKinematics::Bone_GetAnimPos
+// The aimers lay out bones of their own, see CKinematics::Bone_GetAnimPos, and ask where the animation would look : a hand that is held where it was would
+// tell them that they aim already
 bool CStalkerAnimationManager::arm::has				(CBoneInstance const* bone, u32 index) const
 {
 	return							(&smart_cast<IKinematics*>(m_manager->m_visual)->LL_GetBoneInstance(m_bones[index]) == bone);
@@ -107,7 +113,7 @@ void CStalkerAnimationManager::callback_upper_arm	(CBoneInstance* bone)
 	transform.mulA_43				(arm.m_manager->m_barrel_rotation);
 	transform.c						= shoulder;
 	float const						weight = arm.weight();
-	if (fis_zero(weight))
+	if (!arm.has(bone,0) || fis_zero(weight))
 		return;
 
 	float const						upper = arm.m_offsets[0].magnitude(), lower = arm.m_offsets[1].magnitude();
@@ -125,7 +131,7 @@ void CStalkerAnimationManager::callback_upper_arm	(CBoneInstance* bone)
 	if (arm.m_manager->m_neck_bone != BI_NONE) {
 		Fvector						hangs;
 		smart_cast<IKinematics*>(arm.m_manager->m_visual)->LL_GetTransform(arm.m_manager->m_neck_bone).transform_dir	(hangs,Fvector().set(s_elbow_direction.x,arm.m_side*s_elbow_direction.y,s_elbow_direction.z));
-		side.mad					(hangs,s_elbow_pull*upper);
+		side.mad					(hangs,arm.m_hang*s_elbow_pull*upper);
 	}
 	side.mad						(way,-side.dotproduct(way)).normalize_safe();
 
@@ -145,7 +151,7 @@ void CStalkerAnimationManager::callback_forearm		(CBoneInstance* bone)
 		parent.transform_tiny		(arm.m_offsets[0],transform.c);
 	}
 	float const						weight = arm.weight();
-	if (fis_zero(weight))
+	if (!arm.has(bone,1) || fis_zero(weight))
 		return;
 
 	Fmatrix const					place = arm.place();
@@ -172,5 +178,6 @@ void CStalkerAnimationManager::callback_hand		(CBoneInstance* bone)
 		arm.m_hand.mul_43			(parent,transform);
 		arm.m_offsets[1]			= arm.m_hand.c;
 	}
-	turn							(transform,arm.place(),arm.weight());
+	if (arm.has(bone,2))
+		turn						(transform,arm.place(),arm.weight());
 }

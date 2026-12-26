@@ -34,7 +34,15 @@ CStalkerAnimationManager::CStalkerAnimationManager	(CAI_Stalker *object) :
 	m_global_hand_usage			( false ),
 	m_barrel_lift				( 0.f ),
 	m_barrel_wall_time			( 0 ),
-	m_barrel_rotation			( Fidentity )
+	m_barrel_rotation			( Fidentity ),
+	m_weapon_shift				( Fvector().set(0.f,0.f,0.f) ),
+	m_weapon_target				( Fvector().set(0.f,0.f,0.f) ),
+	m_weapon_depth				( 0.f ),
+	m_weapon_strapped			( false ),
+	m_weapon_touch_time			( 0 ),
+	m_weapon_search_time		( 0 ),
+	m_forend_lift				( 0.f ),
+	m_left_hold					( 0.f )
 {
 }
 

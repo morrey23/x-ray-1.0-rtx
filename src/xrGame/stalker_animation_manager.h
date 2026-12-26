@@ -22,6 +22,10 @@ class CMissile;
 class CPropertyStorage;
 class CStalkerAnimationData;
 
+namespace weapon_room {
+	struct surface;
+} // namespace weapon_room
+
 class CStalkerAnimationManager {
 public:
 	typedef xr_deque<CStalkerAnimationScript>					SCRIPT_ANIMATIONS;
@@ -133,6 +137,8 @@ private:
 		Fmatrix						m_hand;					// in the animation, in the frame of the forearm
 		Fmatrix						m_place;				// somebody wants the hand there, in the world
 		float						m_weight;
+		float						m_hang;					// so strong the elbow is drawn to where it hangs by itself
+		bool						m_follows;				// the weapon that is moved out of the clothes, nobody else has said anything
 		u32							m_time;					// when he has said it
 
 		float						weight					() const;	// it fades when he is silent
@@ -150,7 +156,28 @@ private:
 	static	void					callback_hand			(CBoneInstance* bone);
 
 public:
-			float					reach					(StalkerSpace::EHand hand, Fmatrix const& place, float weight);
+			float					reach					(StalkerSpace::EHand hand, Fmatrix const& place, float weight, float hang = 1.f);
+
+private:
+	Fvector							m_weapon_shift;			// out of the clothes, in the frame of the chest
+	Fvector							m_weapon_target;		// where it goes
+	float							m_weapon_depth;			// so deep it stays in the clothes there
+	bool							m_weapon_strapped;		// in the last frame
+	u32								m_weapon_touch_time;	// when the clothes were there for the last time
+	u32								m_weapon_search_time;
+	float							m_forend_lift;			// of the left hand, to the forend of this very weapon
+	float							m_left_hold;			// the part of the left hand that is on the weapon
+
+private:
+			void					lay_out_animation		();
+			bool					find_forend				(Fmatrix const& weapon, weapon_room::surface const& surface, float& lift) const;
+			float					out_of_reach			(StalkerSpace::EHand hand, Fvector const& place) const;
+			bool					follow					(StalkerSpace::EHand hand, Fmatrix place, bool pulls);
+			void					release					();		// both hands
+
+public:
+			void					update_weapon_shift		();
+			Fvector					weapon_shift			() const;
 
 private:
 	IC		bool					strapped				() const;
