@@ -56,6 +56,7 @@ void CTushkano::Load(LPCSTR section)
 	//anim().AddAnim(eAnimStandSitDown,	"stand_sit_down_",		-1, &velocity_none,				PS_STAND);
 	//anim().AddAnim(eAnimLookAround,		"stand_look_around_",	-1, &velocity_none,				PS_STAND);
 	//anim().AddAnim(eAnimEat,				"sit_eat_",				-1, &velocity_none,				PS_SIT);
+	anim().AddFXs(						"stand_fx_f", "stand_fx_b", "stand_fx_l", "stand_fx_r");
 
 	//anim().AddTransition(PS_STAND,		PS_SIT,		eAnimStandSitDown,	false);
 	//anim().AddTransition(PS_SIT,			PS_STAND,	eAnimSitStandUp,	false);
