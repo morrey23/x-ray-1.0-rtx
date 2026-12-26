@@ -252,6 +252,11 @@ public:
 	virtual	void				stun						(float power, const Fvector &position);
 	IC		bool				stunned						(u32 time = 0) const;	// for so long at least
 	IC		float				awareness					() const;	// what he sees and hears : nothing while he is stunned, and more and more after it
+
+public:
+	static	float				GetBlindness				(const Fvector &eyes);	// so much of the sight smoke takes away within the next steps on all sides
+	IC		float				blindness					() const;
+	IC		bool				blinded						() const;	// he does not see his own hand
 };
 
 #include "entity_alive_inline.h"

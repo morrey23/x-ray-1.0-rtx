@@ -100,6 +100,8 @@ void CStalkerCombatPlanner::update				()
 	object().react_on_grenades		();
 	object().update_discovery		();
 	object().update_stance			();
+	if (object().makes_use_of_smoke())
+		CScriptActionPlanner::m_storage.set_property(eWorldPropertyPositionHolded,	true);
 	// nobody steals up to one who is too strong for him
 	if (object().outmatched())
 		CScriptActionPlanner::m_storage.set_property(eWorldPropertyUseSuddenness,	false);
@@ -228,6 +230,7 @@ void CStalkerCombatPlanner::add_evaluators		()
 	add_evaluator			(eWorldPropertyShouldAttackMelee,xr_new<CStalkerPropertyEvaluatorShouldAttackMelee>	(m_object,"should attack melee"));
 	add_evaluator			(eWorldPropertyShouldKneel		,xr_new<CStalkerPropertyEvaluatorShouldKneel>		(m_object,"should kneel"));
 	add_evaluator			(eWorldPropertyShouldCower		,xr_new<CStalkerPropertyEvaluatorShouldCower>		(m_object,"should cower"));
+	add_evaluator			(eWorldPropertyShouldGrope		,xr_new<CStalkerPropertyEvaluatorShouldGrope>		(m_object,"should grope"));
 	add_evaluator			(eWorldPropertyShouldLaunchGrenade,xr_new<CStalkerPropertyEvaluatorShouldLaunchGrenade>	(m_object,"should launch grenade"));
 	add_evaluator			(eWorldPropertyShouldHelpWounded,xr_new<CStalkerPropertyEvaluatorShouldHelpWounded>	(m_object,"should help wounded"));
 	add_evaluator			(eWorldPropertyInSmartCover		,xr_new<CStalkerPropertyEvaluatorInSmartCover>		(m_object,"in smart cover"));
@@ -533,6 +536,7 @@ void CStalkerCombatPlanner::add_actions			()
 	add_condition			(action,eWorldPropertyPanic,			false);
 	add_condition			(action,eWorldPropertyShouldKneel,		false);
 	add_condition			(action,eWorldPropertyShouldCower,		false);
+	add_condition			(action,eWorldPropertyShouldGrope,		false);
 	add_effect				(action,eWorldPropertyCriticallyWounded,false);
 	add_operator			(eWorldOperatorCriticallyWounded,		action);
 
@@ -548,6 +552,14 @@ void CStalkerCombatPlanner::add_actions			()
 	add_effect				(action,eWorldPropertyShouldCower,		false);
 	add_effect				(action,eWorldPropertyCriticallyWounded,false);
 	add_operator			(eWorldOperatorFrightened,				action);
+
+	action					= xr_new<CStalkerCombatActionBlinded>	(m_object,"blinded");
+	add_condition			(action,eWorldPropertyShouldKneel,		false);
+	add_condition			(action,eWorldPropertyShouldCower,		false);
+	add_condition			(action,eWorldPropertyShouldGrope,		true);
+	add_effect				(action,eWorldPropertyShouldGrope,		false);
+	add_effect				(action,eWorldPropertyCriticallyWounded,false);
+	add_operator			(eWorldOperatorBlinded,					action);
 
 	action = new CStalkerCombatActionThrowGrenade(m_object, "throw_grenade");
 	//	add_condition			(action,eWorldPropertyInCover,				true);

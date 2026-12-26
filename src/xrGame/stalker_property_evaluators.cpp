@@ -411,7 +411,10 @@ CStalkerPropertyEvaluatorCriticallyWounded::CStalkerPropertyEvaluatorCriticallyW
 
 _value_type CStalkerPropertyEvaluatorCriticallyWounded::evaluate	()
 {
-	return						(m_storage->property(eWorldPropertyStartedToKneel) || m_storage->property(eWorldPropertyStartedToCower) || object().critically_wounded() || object().should_cower());
+	return						(
+		m_storage->property(eWorldPropertyStartedToKneel) || m_storage->property(eWorldPropertyStartedToCower) || m_storage->property(eWorldPropertyStartedToGrope) ||
+		object().critically_wounded() || object().should_cower() || object().should_grope()
+	);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -440,6 +443,20 @@ CStalkerPropertyEvaluatorShouldCower::CStalkerPropertyEvaluatorShouldCower	(CAI_
 _value_type CStalkerPropertyEvaluatorShouldCower::evaluate	()
 {
 	return						(m_storage->property(eWorldPropertyStartedToCower) || object().should_cower());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldGrope
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldGrope::CStalkerPropertyEvaluatorShouldGrope	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited		(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldGrope::evaluate	()
+{
+	return						(m_storage->property(eWorldPropertyStartedToGrope) || object().should_grope());
 }
 
 //////////////////////////////////////////////////////////////////////////
