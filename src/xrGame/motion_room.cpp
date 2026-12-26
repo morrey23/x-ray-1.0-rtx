@@ -12,7 +12,6 @@
 using namespace motion_room;
 
 static const float	s_turn_step			= PI_DIV_6;
-static const u32	s_step_directions	= 8;
 static const float	s_wall_depth		= .05f;		// the clothes, the cheek and the elbows give way
 static const float	s_floor_depth		= .1f;		// a knee and a foot go into the floor by so much in many motions
 static const float	s_max_start_depth	= .2f;		// he may lean on a wall when he begins
@@ -467,7 +466,7 @@ static Fvector turned(Fvector const& direction, float angle)
 }
 
 // till he meets something, flt_max if he does not
-static float free_time(request const& wish, shape const& motion, way const* led, obstacles const& things, Fvector const& position, Fvector const& direction)
+static float free_time(request const& wish, shape const& motion, way const* led, obstacles const& things, Fvector const& direction)
 {
 	bool const			on_floor	= !fis_zero(wish.m_max_floor_difference) && things.has_floor(wish.m_position, wish.m_max_floor_difference);
 	float				max_depth	= wish.m_max_depth;
@@ -481,7 +480,7 @@ static float free_time(request const& wish, shape const& motion, way const* led,
 			continue;
 
 		Fmatrix			transform;
-		transform.set	(turned(direction, PI_DIV_2), Fvector().set(0.f, 1.f, 0.f), direction, led ? (*led)(now.m_time) : position);
+		transform.set	(turned(direction, PI_DIV_2), Fvector().set(0.f, 1.f, 0.f), direction, led ? (*led)(now.m_time) : wish.m_position);
 
 		Fbox			body;
 		body.invalidate	();
@@ -526,8 +525,7 @@ static Fbox region(request const& wish)
 	result.invalidate	();
 	for (MotionID motion : wish.m_motions) {
 		shape const&	volume		= get_shape(*wish.m_object, motion);
-		float const		radius		= volume.m_radius + wish.m_max_step;
-		Fbox const		body		= Fbox().set(-radius, _min(volume.m_bottom, 0.f) - wish.m_max_floor_difference, -radius, radius, volume.m_top, radius);
+		Fbox const		body		= Fbox().set(-volume.m_radius, _min(volume.m_bottom, 0.f) - wish.m_max_floor_difference, -volume.m_radius, volume.m_radius, volume.m_top, volume.m_radius);
 		if (wish.m_ways.empty())
 			result.merge(Fbox().add(body, wish.m_position));
 		for (way const& led : wish.m_ways)
@@ -552,8 +550,6 @@ static LPCSTR PROBE_name(request const& wish, MotionID motion) { accel_map* name
 
 bool motion_room::find_place(request const& wish, place& result)
 {
-	static const float	s_middle_height = .8f, s_middle_radius = .3f;	// of the one who steps aside
-
 	VERIFY				(!wish.m_motions.empty());
 	CTimer PROBE_timer; PROBE_timer.Start(); u32 PROBE_count = attempt_count(); // PROBE
 	Fbox const			around		= region(wish);
@@ -563,53 +559,38 @@ bool motion_room::find_place(request const& wish, place& result)
 
 	result.m_motion		= wish.m_motions.front();
 	result.m_way		= 0;
-	result.m_position	= wish.m_position;
 	result.m_direction	= wish.m_direction;
 	result.m_free_time	= -1.f;
-	auto				fits		= [&](MotionID motion, u32 way, Fvector const& position, Fvector const& direction) {
+	auto				fits		= [&](MotionID motion, u32 way, Fvector const& direction) {
 		++attempt_count	();
-		float const		time		= free_time(wish, get_shape(*wish.m_object, motion), wish.m_ways.empty() ? 0 : &wish.m_ways[way], things, position, direction);
+		float const		time		= free_time(wish, get_shape(*wish.m_object, motion), wish.m_ways.empty() ? 0 : &wish.m_ways[way], things, direction);
 		if (time > result.m_free_time) {
 			result.m_motion		= motion;
 			result.m_way		= way;
-			result.m_position	= position;
 			result.m_direction	= direction;
 			result.m_free_time	= time;
 		}
 		return			time == flt_max;
 	};
-	auto				any_fits	= [&](Fvector const& position, Fvector const& direction) {
+	auto				any_fits	= [&](Fvector const& direction) {
 		for (MotionID motion : wish.m_motions)
 			for (u32 way = 0; way < _max(u32(wish.m_ways.size()), 1u); ++way)
-				if (fits(motion, way, position, direction))
+				if (fits(motion, way, direction))
 					return	true;
 		return			false;
 	};
 	auto				look_round	= [&]() {
-		if (any_fits(wish.m_position, wish.m_direction))
+		if (any_fits(wish.m_direction))
 			return		true;
 
 		for (float turn = s_turn_step; turn < wish.m_max_turn + EPS_L; turn += s_turn_step)
 			for (float side : { turn, -turn })
-				if ((attempt_count() < s_max_count) && any_fits(wish.m_position, turned(wish.m_direction, side)))
+				if ((attempt_count() < s_max_count) && any_fits(turned(wish.m_direction, side)))
 					return	true;
-
-		if (fis_zero(wish.m_max_step))
-			return		false;
-
-		for (u32 i = 0; (i < s_step_directions) && (attempt_count() < s_max_count); ++i) {
-			capsule		way;
-			way.m_start.set		(wish.m_position.x, wish.m_position.y + s_middle_height, wish.m_position.z);
-			way.m_finish.mad	(way.m_start, turned(wish.m_direction, PI_MUL_2*float(i)/float(s_step_directions)), wish.m_max_step);
-			way.m_radius		= s_middle_radius;
-			Fvector const	position	= Fvector().set(way.m_finish.x, wish.m_position.y, way.m_finish.z);
-			if (fis_zero(things.depth(xr_vector<capsule>(1, way))) && things.has_floor(position, wish.m_max_floor_difference) && any_fits(position, wish.m_direction))
-				return	true;
-		}
 		return			false;
 	};
 
 	bool const			found		= look_round() || (result.m_free_time >= wish.m_min_time);
-	Msg("PROBE_ROOM %s %s : %s, turned by %.0f, a step of %.1f, free for %.2f of %.2f s, %d attempts, %d walls and things, %.2f ms", *wish.m_object->cName(), PROBE_name(wish, wish.m_motions.front()), found ? PROBE_name(wish, result.m_motion) : "no room", rad2deg(angle_difference(result.m_direction.getH(), wish.m_direction.getH())), result.m_position.distance_to(wish.m_position), _min(result.m_free_time, get_shape(*wish.m_object, result.m_motion).m_length), get_shape(*wish.m_object, result.m_motion).m_length, attempt_count() - PROBE_count, things.count(), PROBE_timer.GetElapsed_sec()*1000.f); // PROBE
+	Msg("PROBE_ROOM %s %s : %s, turned by %.0f, free for %.2f of %.2f s, %d attempts, %d walls and things, %.2f ms", *wish.m_object->cName(), PROBE_name(wish, wish.m_motions.front()), found ? PROBE_name(wish, result.m_motion) : "no room", rad2deg(angle_difference(result.m_direction.getH(), wish.m_direction.getH())), _min(result.m_free_time, get_shape(*wish.m_object, result.m_motion).m_length), get_shape(*wish.m_object, result.m_motion).m_length, attempt_count() - PROBE_count, things.count(), PROBE_timer.GetElapsed_sec()*1000.f); // PROBE
 	return				found;
 }

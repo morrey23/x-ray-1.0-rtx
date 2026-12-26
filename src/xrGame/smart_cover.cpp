@@ -748,7 +748,7 @@ static const float	s_max_flight_factor	= 1.3f;		// he may fly so many times fart
 static const float	s_max_fast_flight_factor	= 2.f;	// the one who runs fast
 static const float	s_min_animation_speed	= 1.2f, s_max_animation_speed = 1.8f;
 static const float	s_min_lift			= -.3f;		// a low thing needs less than the wall in the animation
-static const float	s_max_lift			= .25f;
+static const float	s_max_lift			= .35f;		// a wall of 1.1 m needs it
 
 static const float	s_run_up			= 1.3f;		// to the thing, the best one
 static const float	s_min_run_up		= .9f;
