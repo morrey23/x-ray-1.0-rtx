@@ -244,10 +244,11 @@ bool recall(float3 position, out float3 light)
 	return before.a > 3 && abs(history_distance[pixel] - expected) < 0.05 + expected * 0.02;
 }
 
-// How much of the light a surface throws back: the textures of the game are darker than the things in them.
+// How much of the light a surface throws back: the textures of the game are darker than the things in them, the dark ones the most. Concrete and brick
+// give back a third of it, by get_bright it would be a tenth, and a room would end where the lamp does.
 float3 get_share(place at)
 {
-	return min(get_bright(at.albedo) * lumscale, 0.9);
+	return min(pow(at.albedo, 1.5) * lumscale, 0.9);
 }
 
 // The light that comes there from around: known from the frames before, or one more ray brings it, from the sky or from the next surface.
