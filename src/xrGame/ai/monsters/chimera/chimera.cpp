@@ -109,6 +109,14 @@ void CChimera::Load(LPCSTR section)
 	//*****************************************************************************
 
 	m_fsVelocityWalkUpper.Load	(section, "Velocity_Walk_Upper");
+
+	m_attack_params.attack_radius			= READ_IF_EXISTS(pSettings,r_float,section,"attack_radius",10.f);
+	m_attack_params.num_attack_jumps		= READ_IF_EXISTS(pSettings,r_u32,section,"num_attack_jumps",3);
+	m_attack_params.num_prepare_jumps		= READ_IF_EXISTS(pSettings,r_u32,section,"num_prepare_jumps",3);
+	m_attack_params.attack_jump_timeout		= READ_IF_EXISTS(pSettings,r_u32,section,"attack_jump_timeout",1000);
+	m_attack_params.prepare_jump_timeout	= READ_IF_EXISTS(pSettings,r_u32,section,"prepare_jump_timeout",2000);
+	m_attack_params.stealth_timeout			= READ_IF_EXISTS(pSettings,r_u32,section,"stealth_timeout",2000);
+	R_ASSERT2								(m_attack_params.num_attack_jumps, section);
 }
 
 void CChimera::reinit()

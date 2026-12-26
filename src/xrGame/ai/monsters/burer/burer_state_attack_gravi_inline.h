@@ -6,11 +6,10 @@
 
 #define CStateBurerAttackGraviAbstract CStateBurerAttackGravi<_Object>
 
-#define GOOD_DISTANCE_FOR_GRAVI 6.f
-
 TEMPLATE_SPECIALIZATION
 CStateBurerAttackGraviAbstract::CStateBurerAttackGravi(_Object *obj) : inherited(obj)
 {
+	m_time_next_gravi				= 0;
 }
 
 TEMPLATE_SPECIALIZATION
@@ -21,6 +20,7 @@ void CStateBurerAttackGraviAbstract::initialize()
 	m_action						= ACTION_GRAVI_STARTED;
 
 	time_gravi_started				= 0;
+	m_time_next_gravi				= time() + object->m_gravi_cooldown;
 
 	object->set_script_capture		(false);
 }
@@ -88,7 +88,7 @@ void CStateBurerAttackGraviAbstract::critical_finalize()
 	object->com_man().ta_pointbreak	();
 	object->DeactivateShield		();
 	object->StopGraviPrepare		();
-	object->set_script_capture		(false);
+	object->set_script_capture		(true);
 }
 
 TEMPLATE_SPECIALIZATION
@@ -96,7 +96,8 @@ bool CStateBurerAttackGraviAbstract::check_start_conditions()
 {
 	// обработать объекты
 	float dist = object->Position().distance_to(object->EnemyMan.get_enemy()->Position());
-	if (dist < GOOD_DISTANCE_FOR_GRAVI) return false;
+	if ((dist < object->m_gravi_min_dist) || (dist > object->m_gravi_max_dist)) return false;
+	if (m_time_next_gravi > time()) return false;
 	if (!object->EnemyMan.see_enemy_now()) return false; 
 	if (!object->control().direction().is_face_target(object->EnemyMan.get_enemy(), deg(45))) return false;
 	if (object->com_man().ta_is_active()) return false;
@@ -127,14 +128,7 @@ void CStateBurerAttackGraviAbstract::ExecuteGraviStart()
 TEMPLATE_SPECIALIZATION
 void CStateBurerAttackGraviAbstract::ExecuteGraviContinue()
 {
-	// проверить на грави удар
-
-	float dist = object->Position().distance_to(object->EnemyMan.get_enemy()->Position());
-	float time_to_hold = (abs(dist - GOOD_DISTANCE_FOR_GRAVI)/GOOD_DISTANCE_FOR_GRAVI);
-	clamp(time_to_hold, 0.f, 1.f);
-	time_to_hold *= float(object->m_gravi_time_to_hold);
-
-	if (time_gravi_started + u32(time_to_hold) < Device.dwTimeGlobal) {
+	if (time_gravi_started + object->m_gravi_time_to_hold < Device.dwTimeGlobal) {
 		m_action = ACTION_GRAVI_FIRE;
 	}
 }

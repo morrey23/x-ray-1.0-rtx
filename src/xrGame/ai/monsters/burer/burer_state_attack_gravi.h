@@ -14,6 +14,7 @@ class CStateBurerAttackGravi : public CState<_Object> {
 	} m_action;
 
 	u32			time_gravi_started;
+	u32			m_time_next_gravi;
 
 public:
 							CStateBurerAttackGravi	(_Object *obj);

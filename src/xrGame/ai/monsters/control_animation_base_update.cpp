@@ -99,6 +99,10 @@ char *dbg_anim_name_table[] = {
 	"eAnimAttackOnRunLeft",
 	"eAnimAttackOnRunRight",
 
+	"eAnimShieldStart",
+	"eAnimShieldContinue",
+	"eAnimAntiAimAbility",
+
 	"eAnimCount",
 	"eAnimUndefined"
 };
