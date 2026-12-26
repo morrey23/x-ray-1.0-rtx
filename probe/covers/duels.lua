@@ -121,8 +121,8 @@ local function begin(round)
 		local n, n2 = object(id), object(id2)
 		if n and n2 then
 			if not pair.a.beast and not pair.b.beast then n:set_relation(game_object.enemy, n2) n2:set_relation(game_object.enemy, n) end
-			if pair.a.beast then n:make_object_visible_somewhen(n2) end
-			if pair.b.beast then n2:make_object_visible_somewhen(n) end
+			if IsStalker(n) then n:make_object_visible_somewhen(n2) end		-- else half of a round goes by till they meet
+			if IsStalker(n2) then n2:make_object_visible_somewhen(n) end
 		end
 	end end
 	round.start_time, round.last_time, round.wake_time = time_global(), time_global(), 0
