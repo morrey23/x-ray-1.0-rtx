@@ -572,6 +572,39 @@ _value_type CStalkerPropertyEvaluatorShouldHelpWounded::evaluate	()
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldHeal
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldHeal::CStalkerPropertyEvaluatorShouldHeal	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldHeal::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToHeal))
+		return					(!object().healing_disturbed());
+
+	if (
+		m_storage->property(eWorldPropertyStartedToThrowGrenade) ||
+		m_storage->property(eWorldPropertyStartedToLaunchGrenade) ||
+		m_storage->property(eWorldPropertyStartedToJumpOver) ||
+		m_storage->property(eWorldPropertyStartedToAttackMelee) ||
+		m_storage->property(eWorldPropertyStartedToKneel) ||
+		m_storage->property(eWorldPropertyStartedToCower)
+	)
+		return					(false);
+
+	// in his cover, or there where he has fled to
+	if (!m_storage->property(eWorldPropertyInCover) && (!object().retreating() || !object().movement().path_completed()))
+		return					(false);
+
+	// the one who has the enemy before him fires at him
+	const CEntityAlive			*enemy = object().memory().enemy().selected();
+	return						((!enemy || !object().memory().visual().visible_now(enemy)) && object().should_heal());
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorInSmartCover
 //////////////////////////////////////////////////////////////////////////
 
