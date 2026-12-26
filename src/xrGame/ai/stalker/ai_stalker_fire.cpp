@@ -126,11 +126,11 @@ float CAI_Stalker::weapon_delay(const CWeapon &weapon) const
 	return					(_sqrt(rank_delay()*clumsiness(weapon)));
 }
 
-// The states of a grenade last as long as the hands of the player need. The arm of a stalker is before him two tenths of a second after the beginning
+// The states of a grenade last as long as the hands of the player need. The arm of a stalker is before him a quarter of a second after the beginning
 // of the swing, in half a second it would swing anew. He takes the pin out and draws the arm back the sooner, the more experienced he is
 float CAI_Stalker::missile_delay(u32 state) const
 {
-	static float const		s_swing_factor = .55f;
+	static float const		s_swing_factor = .65f;
 
 	switch (state) {
 		case CMissile::eThrowStart:	return	(_sqrt(rank_delay()));
