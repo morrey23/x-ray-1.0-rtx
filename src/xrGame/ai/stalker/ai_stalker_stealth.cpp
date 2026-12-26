@@ -10,14 +10,17 @@
 #include "ai_stalker_space.h"
 #include "../../memory_manager.h"
 #include "../../enemy_manager.h"
+#include "../../visual_memory_manager.h"
 #include "../../stalker_movement_manager.h"
 #include "../../stalker_decision_space.h"
+#include "../../actor.h"
+#include "../../../xrEngine/CameraBase.h"
 
 using namespace StalkerSpace;
 
 // Of a man who can not do it at all and of the best one. rank_cover() is the way from the first to the second : a novice has passed a third of it, a master all of it
-static const SStealthStyle				s_worst_style = { 1.f, 1.f };
-static const SStealthStyle				s_best_style = { .25f, .55f };
+static const SStealthStyle				s_worst_style = { 1.f, 1.f, 0.f, -800.f, 0.f };
+static const SStealthStyle				s_best_style = { .25f, .55f, PI_DIV_3, 2000.f, 8000.f };
 
 // from the enemy, on the way from one to the other he goes slower and slower
 static const float						s_far_distance = 15.f;
@@ -29,6 +32,9 @@ SStealthStyle CAI_Stalker::stealth_style			() const
 	SStealthStyle						result;
 	result.m_step_volume				= value(s_worst_style.m_step_volume,s_best_style.m_step_volume);
 	result.m_speed						= value(s_worst_style.m_speed,s_best_style.m_speed);
+	result.m_watch_angle				= value(s_worst_style.m_watch_angle,s_best_style.m_watch_angle);
+	result.m_freeze_time				= value(s_worst_style.m_freeze_time,s_best_style.m_freeze_time);
+	result.m_patience					= value(s_worst_style.m_patience,s_best_style.m_patience);
 	return								(result);
 }
 
@@ -53,6 +59,23 @@ bool CAI_Stalker::keeps_weapon						() const
 {
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	return								(enemy && steals_up() && (Position().distance_to_sqr(enemy->Position()) < _sqr(s_far_distance)));
+}
+
+// the head of a man or of a beast, the camera of the player. He does not feel what he does not see
+bool CAI_Stalker::watched_by						(const CEntityAlive &enemy) const
+{
+	if (!memory().visual().visible_now(&enemy))
+		return							(false);
+
+	Fvector								look;
+	if (const CActor *actor = smart_cast<const CActor*>(&enemy))
+		look							= const_cast<CActor*>(actor)->cam_Active()->Direction();
+	else if (const CCustomMonster *monster = smart_cast<const CCustomMonster*>(&enemy))
+		look							= monster->eye_matrix.k;
+	else
+		return							(false);
+
+	return								(look.dotproduct(Fvector().sub(Position(),enemy.Position()).normalize_safe()) > _cos(stealth_style().m_watch_angle));
 }
 
 float CAI_Stalker::stealth_speed					() const

@@ -166,6 +166,9 @@ namespace StalkerSpace {
 	struct SStealthStyle {
 		float		m_step_volume;			// for the ears of everybody, a part of the usual one
 		float		m_speed;				// beside the enemy, the same
+		float		m_watch_angle;			// so far from him the enemy looks when he feels that he is watched
+		float		m_freeze_time;			// he does not stir so long after that, milliseconds, below zero he does not stop at all
+		float		m_patience;				// but goes on after so long in any case, the same
 	};
 
 	enum EBodyAction {

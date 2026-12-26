@@ -402,6 +402,7 @@ public:
 	bool						sees_me(const CEntityAlive &enemy) const;
 	bool						steals_up() const;			// to an enemy who has not noticed him, he does not run
 	bool						keeps_weapon() const;		// a change would be heard
+	bool						watched_by(const CEntityAlive &enemy) const;	// as he feels it, the enemy may not see him yet
 	StalkerSpace::SStealthStyle	stealth_style() const;
 	float						stealth_speed() const;		// a part of the usual one
 	bool						enemy_near() const;

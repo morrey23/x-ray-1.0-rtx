@@ -1057,6 +1057,10 @@ void CStalkerActionDetourEnemy::execute			()
 		return;
 	}
 
+	object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
+	if (object().steals_up() && !object().agent_manager().plan().in_place(&object()) && freeze(*object().memory().enemy().selected()))
+		return;
+
 	if (object().movement().path_completed()) {
 		if (detour(mem_object.m_object_params.m_position)) {
 			// in a raid they fire at once
@@ -1074,8 +1078,6 @@ void CStalkerActionDetourEnemy::execute			()
 		object().movement().set_body_state		(steal_up ? eBodyStateCrouch : eBodyStateStand);
 		object().movement().set_movement_type	(steal_up ? eMovementTypeWalk : eMovementTypeRun);
 	}
-
-	object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -1578,7 +1580,25 @@ void CStalkerActionSuddenAttack::execute					()
 	else
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
 
+	// he has been noticed, an ordinary fight begins anew
+	if (enemy_see_me() || (object().memory().hit().last_hit_time() > start_level_time())) {
+		m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
+		m_storage->set_property	(eWorldPropertyLookedOut,		false);
+		m_storage->set_property	(eWorldPropertyPositionHolded,	false);
+		m_storage->set_property	(eWorldPropertyEnemyDetoured,	false);
+		return;
+	}
+
 	CMemberOrder						&order = object().agent_manager().member().member(&object());
+	float const							distance = object().Position().distance_to(mem_object.m_object_params.m_position);
+	bool const							in_place = order.detour() && object().agent_manager().plan().in_place(&object());
+	if (object().steals_up() && !in_place && (!visible_now || (distance >= SURE_SHOT_DISTANCE)) && freeze(*object().memory().enemy().selected())) {
+		// it is better to go on where the other one does not look
+		if ((distance >= WALK_TO_ENEMY_DISTANCE) && object().watched_by(*object().memory().enemy().selected()))
+			order.detour				(true);
+		return;
+	}
+
 	if (order.detour() && detour(mem_object.m_object_params.m_position))
 		order.detour					(false);
 
@@ -1590,7 +1610,6 @@ void CStalkerActionSuddenAttack::execute					()
 			object().movement().set_nearest_accessible_position	(ai().level_graph().vertex_position(mem_object.m_object_params.m_level_vertex_id),mem_object.m_object_params.m_level_vertex_id);
 	}
 
-	float								distance = object().Position().distance_to(mem_object.m_object_params.m_position);
 	if (order.detour() && object().agent_manager().plan().in_place(&object())) {
 		// he waits for the others
 	}
@@ -1623,15 +1642,6 @@ void CStalkerActionSuddenAttack::execute					()
 					fire					();
 			}
 		}
-	}
-
-	// he has been noticed, an ordinary fight begins anew
-	if (enemy_see_me() || (object().memory().hit().last_hit_time() > start_level_time())) {
-		m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
-		m_storage->set_property	(eWorldPropertyLookedOut,		false);
-		m_storage->set_property	(eWorldPropertyPositionHolded,	false);
-		m_storage->set_property	(eWorldPropertyEnemyDetoured,	false);
-		return;
 	}
 
 	// he can come no nearer
