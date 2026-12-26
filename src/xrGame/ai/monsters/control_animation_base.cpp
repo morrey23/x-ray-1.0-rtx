@@ -81,6 +81,8 @@ void CControlAnimationBase::reinit()
 	braking_mode				= false;
 
 	m_state_attack				= false;
+
+	clear_override_animation	();
 }
 
 void CControlAnimationBase::on_start_control(ControlCom::EControlType type)
@@ -137,7 +139,8 @@ void CControlAnimationBase::select_animation(bool anim_end)
 
 	// определить необходимый индекс
 	int index;
-	if (-1 != anim_it->spec_id) index = anim_it->spec_id;
+	if ((m_override_animation == cur_anim_info().motion) && (m_override_animation_index != u32(-1))) index = m_override_animation_index;
+	else if (-1 != anim_it->spec_id) index = anim_it->spec_id;
 	else {
 		VERIFY(anim_it->count != 0);
 		index = ::Random.randI(anim_it->count);
@@ -225,13 +228,16 @@ void CControlAnimationBase::CheckReplacedAnim()
 SAAParam &CControlAnimationBase::AA_GetParams(LPCSTR anim_name)
 {
 	// искать текущую анимацию в AA_VECTOR
-	MotionID motion = smart_cast<IKinematicsAnimated*>(m_object->Visual())->LL_MotionID(anim_name);
+	return AA_GetParams(smart_cast<IKinematicsAnimated*>(m_object->Visual())->LL_MotionID(anim_name));
+}
 
+SAAParam &CControlAnimationBase::AA_GetParams(MotionID motion)
+{
 	for (AA_VECTOR_IT it = m_attack_anims.begin(); it != m_attack_anims.end(); it++) {
 		if (it->motion == motion) return (*it);
 	}
 	
-	VERIFY3(FALSE, "Error! No animation in AA_VECTOR! Animation = ", anim_name);
+	VERIFY2(FALSE, "Error! No animation in AA_VECTOR! Animation = [UNKNOWN]");
 	return (*(m_attack_anims.begin()));
 }
 
@@ -473,6 +479,23 @@ MotionID CControlAnimationBase::get_motion_id(EMotionAnim a, u32 index)
 
 	string128			s1,s2;
 	return				(smart_cast<IKinematicsAnimated*>(m_object->Visual())->ID_Cycle_Safe(strconcat(sizeof(s2),s2,*anim_it->target_name,itoa(index,s1,10))));
+}
+
+float CControlAnimationBase::get_animation_length(EMotionAnim anim, u32 index)
+{
+	return				(m_man->animation().motion_time(get_motion_id(anim, index), m_object->Visual()));
+}
+
+u32 CControlAnimationBase::get_animation_variants_count(EMotionAnim anim)
+{
+	VERIFY				(m_anim_storage[anim]);
+	return				(m_anim_storage[anim]->count);
+}
+
+void CControlAnimationBase::set_override_animation(EMotionAnim anim, u32 index)
+{
+	m_override_animation		= anim;
+	m_override_animation_index	= index;
 }
 
 void CControlAnimationBase::stop_now()
