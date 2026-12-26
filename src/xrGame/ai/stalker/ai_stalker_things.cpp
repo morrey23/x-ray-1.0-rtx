@@ -139,8 +139,8 @@ const CExplosiveItem *CAI_Stalker::target_thing	()
 	static const float					search_radius = 8.f;		// round the enemy
 
 	if (Device.dwTimeGlobal < m_thing_end_time) {
-		const CExplosiveItem			*thing = get_explosive_thing(Level().Objects.net_Find(m_thing_id));
-		if (thing && ready_to_kill() && can_fire_at_thing(*thing))
+		CExplosiveItem					*thing = get_explosive_thing(Level().Objects.net_Find(m_thing_id));
+		if (thing && !thing->isActive() && ready_to_kill() && can_fire_at_thing(*thing))
 			return						(thing);
 
 		m_thing_end_time				= 0;
@@ -159,8 +159,8 @@ const CExplosiveItem *CAI_Stalker::target_thing	()
 	xr_vector<CObject*>					objects;
 	Level().ObjectSpace.GetNearest		(objects,memory().memory_position(enemy),search_radius,this);
 	for (CObject *object : objects) {
-		const CExplosiveItem			*thing = get_explosive_thing(object);
-		if (!thing || !thinks_of_thing(*thing) || !can_fire_at_thing(*thing))
+		CExplosiveItem					*thing = get_explosive_thing(object);
+		if (!thing || thing->isActive() || !thinks_of_thing(*thing) || !can_fire_at_thing(*thing))
 			continue;
 
 		m_thing_id						= thing->ID();
@@ -211,6 +211,7 @@ bool CAI_Stalker::find_kick					(const CPhysicsShellHolder &thing, CKick &result
 	static const float					max_angle_cos = .87f;		// between his foot and the enemy
 	static const float					max_way = 1.5f, way_speed = 3.f;
 	static const float					ready_time = .5f;			// he turns and swings his leg
+	static const float					min_burn_time = .8f;		// or it goes off at his foot
 	static const float					min_enemy_distance = 2.2f;	// nearer than that he strikes himself
 	static const float					min_distance = .8f;			// from the thing to the enemy
 	static const float					roll_distance = 12.f;		// what goes off need not hit him, it rolls to him and is fired at there
@@ -221,7 +222,11 @@ bool CAI_Stalker::find_kick					(const CPhysicsShellHolder &thing, CKick &result
 	if (!enemy || !enemy->g_Alive() || !memory().visual().visible_now(enemy))
 		return							(false);
 
-	bool const							rolls = get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing)) != 0;
+	CExplosiveItem						*explosive = get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing));
+	if (explosive && explosive->isActive() && (explosive->Time() < min_burn_time))
+		return							(false);
+
+	bool const							rolls = explosive != 0;
 	float const							max_distance = rolls ? roll_distance : 5.f;
 	float const							near_distance = rolls ? roll_distance : 3.f;	// so near to it he need not come nearer
 
@@ -302,7 +307,10 @@ bool CAI_Stalker::should_kick_thing			()
 	for (CObject *object : objects) {
 		const CPhysicsShellHolder		*thing = get_light_thing(object);
 		CKick							kick;
-		if (!thing || !thinks_of_thing(*thing) || !find_kick(*thing,kick))
+		// whoever has not lost his head sends one that burns already back to the enemy
+		CExplosiveItem					*explosive = get_explosive_thing(object);
+		bool const						burns = explosive && explosive->isActive();
+		if (!thing || (burns ? frightened() : !thinks_of_thing(*thing)) || !find_kick(*thing,kick))
 			continue;
 
 		m_kick							= kick;
