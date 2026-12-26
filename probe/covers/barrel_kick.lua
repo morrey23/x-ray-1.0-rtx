@@ -1,8 +1,7 @@
--- barrel_kick.lua : two masters with explosive barrels at their feet, and enemies ten metres off : do they kick them there and fire at them. After fight.lua, arena.lua and objects.lua; a new round every 14 seconds
-barrel = { a = {}, b = {}, rounds = 0, next = 0 }
+-- barrel_kick.lua : two masters with explosive barrels at their feet, and enemies ten metres off : do they kick them there and fire at them. After fight.lua, arena.lua and objects.lua : barrel.round() every 14 seconds
+barrel = { a = {}, b = {}, rounds = 0 }
 function barrel.round()
-	for _, id in ipairs(barrel.a) do local o = alife():object(id) if o then alife():release(o, true) end end
-	for _, id in ipairs(barrel.b) do local o = alife():object(id) if o then alife():release(o, true) end end
+	for _, team in ipairs({ barrel.a, barrel.b }) do for _, id in ipairs(team) do local o = alife():object(id) if o then alife():release(o, true) end end end
 	barrel.a, barrel.b, barrel.rounds = {}, {}, barrel.rounds + 1
 	arena.join(barrel.a, "arena_enemy", 1, "esc_soldier_respawn_1", 150, 4, 100, 4, 2, 900)
 	arena.join(barrel.b, "stalker", 2, "esc_stalker_respawn_1", 150, 4, 110, 4, 2, 100)
@@ -11,7 +10,3 @@ function barrel.round()
 	arena.wake(barrel.a, barrel.b)
 	log("BARREL round " .. barrel.rounds)
 end
-level.add_call(function()
-	if time_global() > barrel.next then barrel.next = time_global() + 14000 barrel.round() end
-	return barrel.rounds > 5
-end, function() end)
