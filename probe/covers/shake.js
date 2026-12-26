@@ -1,0 +1,4 @@
+// node shake.js game.log : after shake.lua, how the wounded shake, frame by frame
+const L=require('fs').readFileSync(process.argv[2],'latin1').split('\n');const R={};
+for(const l of L){const m=l.match(/SHAKE (\d+) (\d+) p (\S+) (\S+) (\S+) d (\S+) (\S+) h (\S+) (\S+) (\S+) l (\S+) (\S+) (\S+) r (\S+) (\S+) (\S+) s (\S+) (\S+) (\S+) f (\S+) (\S+) (\S+)/);if(m)(R[m[2]]??=[]).push(m.slice(3).map(Number))}
+for(const id in R){const a=R[id],n=a.length,out=[];for(const[name,k]of Object.entries({pos:0,dir:3,head:5,left:8,right:11,pelvis:14,foot:17})){const c=name==='dir'?2:3;let flips=0,max=0;for(let i=2;i<n;i++){let dot=0,s1=0,s2=0;for(let j=0;j<c;j++){const u=a[i][k+j]-a[i-1][k+j],v=a[i-1][k+j]-a[i-2][k+j];dot+=u*v;s1+=u*u;s2+=v*v}max=Math.max(max,Math.sqrt(s1));if(dot<0&&s1>16e-6&&s2>16e-6)flips++}out.push(`${name} ${flips}/${(max*100).toFixed(1)}`)}console.log('shakes',id,n+' frames, turns back / the longest step in cm :',out.join(', '))}
