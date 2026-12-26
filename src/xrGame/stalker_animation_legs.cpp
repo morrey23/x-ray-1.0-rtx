@@ -27,7 +27,7 @@ const float epsilon						= EPS_L;
 
 const u32	direction_switch_interval 	= 200;		// it was 500, and the body followed the path there and back
 
-const u32	need_look_back_time_delay	= 0;
+const u32	need_look_back_time_delay	= 1500;		// a few steps back need no look over the shoulder
 
 const float direction_angles[]			= {
 	0.f,		//	eMovementDirectionForward
