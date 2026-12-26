@@ -1241,8 +1241,8 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
     // no fire is red by itself, however red its picture is
     if (strstr(glow.name.c_str(), "expl") || strstr(glow.name.c_str(), "fire") || strstr(glow.name.c_str(), "flame"))
     {
-        glow.color.y = _max(glow.color.y, 0.45f * glow.color.x);
-        glow.color.z = _max(glow.color.z, 0.12f * glow.color.x);
+        glow.color.y = _max(glow.color.y, 0.36f * glow.color.x);
+        glow.color.z = _max(glow.color.z, 0.07f * glow.color.x);
     }
     glow.color.mul(_min(1.5f, 0.9f * _sqrt(bright)) / _max(glow.color.x, _max(glow.color.y, glow.color.z)));
     glow.core = clampr(1.2f + 1.2f * _sqrt(bright), 1.f, 6.f);

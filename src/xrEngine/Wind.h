@@ -37,7 +37,7 @@ public:
 	// What stays of it in the air, as much as after so many shots of a rifle. What goes on to come out for some seconds is the pale smoke of a grenade.
 	void							AddSmoke		(const Fvector& place, float shots, float time = 0.f);
 	void							BlowSmoke		(const Fvector& place, float radius);		// away from there, by a blast
-	void							AddBlast		(const Fvector& place, float radius);		// a ball of fire that grows, rises and becomes smoke, for a renderer that draws a volume
+	void							AddBlast		(const Fvector& place, float radius, float shots);		// a ball of fire that grows, rises and becomes smoke, as much as of so many shots
 	// How much of the sight gets through the smoke on this way: 1 is clear.
 	float							GetClear		(const Fvector& from, const Fvector& to) const;
 	u32								GetSmokeCount	() const	{ return smoke.size(); }
@@ -131,6 +131,7 @@ private:
 	{
 		Fvector						P;
 		float						radius;			// of all the fire, a moment later
+		float						shots;			// so much smoke comes out of it while it cools down
 		float						age;
 	};
 

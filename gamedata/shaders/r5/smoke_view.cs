@@ -74,8 +74,8 @@ float2 get_smoke(float3 p, out float bright)
 // What burns goes from white over yellow and orange to a dark ember. It is never pure red. As all light here before it is pressed: squares.
 float3 get_fire(float heat)
 {
-	const float3 glows	= lerp(lerp(float3(1, 0.09, 0.008), float3(1, 0.27, 0.035), saturate(heat * 2.6 - 0.5)), float3(1, 0.74, 0.36), saturate(heat * 1.9 - 0.85));
-	return glows * heat * heat * heat * 11;
+	const float3 glows	= lerp(lerp(float3(1, 0.14, 0.012), float3(1, 0.29, 0.04), saturate(heat * 2.6 - 0.5)), float3(1, 0.74, 0.36), saturate(heat * 1.9 - 0.85));
+	return glows * heat * heat * heat * 5;		// brighter than that it is one white spot, the folds are not seen
 }
 
 // A ball of fire on the way of the eye. It is made of puffs with sharp folds between them: the soot lies on the puffs, the heat is seen in the folds, longer

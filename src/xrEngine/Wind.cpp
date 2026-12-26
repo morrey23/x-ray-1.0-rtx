@@ -538,9 +538,9 @@ void CEffect_Wind::AddSmoke(const Fvector& place, float shots, float time)
 		in->gain			+= shots * shot_smoke;
 }
 
-void CEffect_Wind::AddBlast(const Fvector& place, float radius)
+void CEffect_Wind::AddBlast(const Fvector& place, float radius, float shots)
 {
-	const Blast				blast	= { place, radius, 0.f };
+	const Blast				blast	= { place, radius, shots, 0.f };
 	blasts.push_back		(blast);
 }
 
@@ -739,7 +739,12 @@ void CEffect_Wind::UpdateSmoke()
 		return;
 	}
 	for (u32 i = 0; i < blasts.size(); ) {
+		// the smoke comes out of the fire while it cools down : at the flash the air is clear, or the ball would be lost in a bright fog
+		const float			part	= clampr(blasts[i].age / blast_life, .1f, .7f);
 		blasts[i].age		+= Device.fTimeDelta;
+		const float			come	= (clampr(blasts[i].age / blast_life, .1f, .7f) - part) / .6f;
+		if (come > 0.f)
+			AddSmoke		(Fvector().set(blasts[i].P.x, blasts[i].P.y + 1.f, blasts[i].P.z), blasts[i].shots * come);
 		if (blasts[i].age < blast_memory)
 			++i;
 		else
