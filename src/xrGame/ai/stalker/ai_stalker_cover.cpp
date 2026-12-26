@@ -1371,6 +1371,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 {
 	static const float					min_enemy_distance = 8.f, max_cover_value = .7f;
 	static const u32					max_count = 24, max_lying_count = 16;	// the search costs rays, and on a large level most of the near places have no pose
+	static const float					max_search_time = .006f;	// seconds, the best of those that he has looked at by then : it is one frame of the game
 	static const float					same_place_distance = 1.5f;	// the same walls are seen from there
 	static const float					side_distances[] = { 3.f, 6.f, 12.f, 20.f };	// a few steps aside, the last two are for the one who lies down
 	static const float					min_side_cos = -.9f, max_side_cos = .3f;	// neither back along the line of fire nor at the enemy
@@ -1557,8 +1558,10 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	int P_y = 0, P_near = 0, P_acc = 0, P_restr = 0, P_dir = 0, P_pose = 0; for (const CCoverPoint *c : covers) { float yaw, pitch; Fvector().sub(position_to_cover_from,c->position()).getHP(yaw,pitch); if (ai().level_graph().cover_in_direction(yaw,c->level_vertex_id()) > max_cover_value) ++P_dir; else if (_abs(c->position().y - Position().y) > 3.f) ++P_y; else if (c->position().distance_to_sqr(position_to_cover_from) < _sqr(min_enemy_distance)) ++P_near; else if (!movement().restrictions().accessible(c->position())) ++P_acc; else if (!restrictor(c)) ++P_restr; } // PROBE
 	std::sort							(candidates.begin(),candidates.end());
 	xr_vector<Fvector>					looked;
+	CTimer								search_timer;
+	search_timer.Start					();
 	for (const CANDIDATE &candidate : candidates) {
-		if ((candidate.first >= best_value) || (looked.size() == max_count))
+		if ((candidate.first >= best_value) || (looked.size() == max_count) || (best_cover && (search_timer.GetElapsed_sec() > max_search_time)))
 			break;
 
 		Fvector const					&position = candidate.second->position();
@@ -1573,7 +1576,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	u32									lying_count = 0;
 	std::sort							(open_candidates.begin(),open_candidates.end());
 	for (const CANDIDATE &candidate : open_candidates) {
-		bool const						try_to_lie = smart && can_lie && (lying_count < max_lying_count);
+		bool const						try_to_lie = smart && can_lie && (lying_count < max_lying_count) && (!best_cover || (search_timer.GetElapsed_sec() <= 2.f*max_search_time));
 		if (candidate.first + (try_to_lie || sniper ? 0.f : blind_value) >= best_value)
 			break;
 
