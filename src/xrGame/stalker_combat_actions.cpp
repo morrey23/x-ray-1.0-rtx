@@ -2438,6 +2438,64 @@ void CStalkerCombatActionGlobalAnimation::stop_fighting	()
 	m_storage->set_property				(eWorldPropertyEnemyDetoured,	false);
 }
 
+static const float	s_kneel_distance			= .65f;		// so far before him his hands work
+static const float	s_wounded_moved_distance	= 1.f;		// he has crawled away from the place that the other one has chosen
+static const float	s_wounded_reached_distance	= 1.6f;
+
+// if there is a wall or a crate on that side he takes another one
+void CStalkerCombatActionGlobalAnimation::go_beside	(const CGameObject &body, const Fvector &side, Fvector &position)
+{
+	static const float					side_angles[] = { 0.f, PI_DIV_4, -PI_DIV_4, PI_DIV_2, -PI_DIV_2, PI };
+
+	if (position.distance_to(body.Position()) > s_wounded_moved_distance) {
+		float							yaw, pitch;
+		side.getHP						(yaw,pitch);
+
+		bool							movement_controller;
+		motion_room::request			wish;
+		motion_room::place				place;
+		for (float angle : side_angles) {
+			Fvector const				way = Fvector().mad(body.Position(),Fvector().setHP(yaw + angle,0.f),s_kneel_distance);
+			wish.m_ways.push_back		([way](float) { return way; });
+		}
+		wish.m_object					= &object();
+		wish.m_ignore_object			= &body;
+		wish.m_position					= wish.m_ways.front()(0.f);
+		wish.m_direction				= Fvector().setHP(yaw + PI,0.f);
+		wish.m_motions.push_back		(select_animation(movement_controller));
+		wish.m_min_time					= 0.f;
+		if (wish.m_motions.front().valid())
+			motion_room::find_place		(wish,place);
+		else
+			place.m_way					= 0;
+		position						= wish.m_ways[place.m_way](0.f);
+	}
+
+	// there may be a wall behind him
+	u32									level_vertex_id = ai().level_graph().check_position_in_direction(body.ai_location().level_vertex_id(),body.Position(),position);
+	if (!ai().level_graph().valid_vertex_id(level_vertex_id)) {
+		position						= body.Position();
+		level_vertex_id					= body.ai_location().level_vertex_id();
+	}
+
+	object().movement().set_nearest_accessible_position	(position,level_vertex_id);
+}
+
+bool CStalkerCombatActionGlobalAnimation::beside	(const CGameObject &body) const
+{
+	return								(object().movement().path_completed() && (object().Position().distance_to(body.Position()) <= s_wounded_reached_distance));
+}
+
+// there are weapons without it
+MotionID CStalkerCombatActionGlobalAnimation::check_corps_animation	(u32 slot) const
+{
+	string64							name;
+	sprintf_s							(name,"cr_torso_%d_check_corps_0",slot);
+	IKinematicsAnimated					*skeleton = smart_cast<IKinematicsAnimated*>(object().Visual());
+	MotionID const						motion = skeleton->ID_Cycle_Safe(name);
+	return								(motion ? motion : skeleton->ID_Cycle_Safe("cr_torso_2_check_corps_0"));
+}
+
 //////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionJumpOver
 //////////////////////////////////////////////////////////////////////////
@@ -3155,9 +3213,6 @@ void CStalkerCombatActionFrightened::on_animation_end	()
 // CStalkerCombatActionHelpWounded
 //////////////////////////////////////////////////////////////////////////
 
-static const float	s_kneel_distance			= .65f;		// so far before him his hands work
-static const float	s_wounded_moved_distance	= 1.f;		// he has crawled away from the place that the other one has chosen
-static const float	s_wounded_reached_distance	= 1.6f;
 static const float	s_medkit_speed				= 1.8f;		// of the motion, without a medkit it is played as it is
 static const float	s_medkit_given_time			= 1.8f;		// of the motion, his hand has been at the wounded
 static const float	s_bare_hands_probability	= .35f;		// that it helps without a medkit, for the most experienced
@@ -3205,7 +3260,7 @@ void CStalkerCombatActionHelpWounded::execute		()
 
 	const CAI_Stalker					&wounded = *plan.helped();
 	if (!object().animation().global_selector()) {
-		if (!object().movement().path_completed() || (object().Position().distance_to(wounded.Position()) > s_wounded_reached_distance)) {
+		if (!beside(wounded)) {
 			approach					(wounded);
 			return;
 		}
@@ -3222,13 +3277,7 @@ void CStalkerCombatActionHelpWounded::execute		()
 MotionID CStalkerCombatActionHelpWounded::select_animation	(bool &animation_movement_controller)
 {
 	animation_movement_controller		= false;
-
-	// on one knee, his left hand looks over the one who lies before him. There are weapons without it
-	string64							name;
-	sprintf_s							(name,"cr_torso_%d_check_corps_0",m_slot);
-	IKinematicsAnimated					*skeleton = smart_cast<IKinematicsAnimated*>(object().Visual());
-	MotionID const						motion = skeleton->ID_Cycle_Safe(name);
-	return								(motion ? motion : skeleton->ID_Cycle_Safe("cr_torso_2_check_corps_0"));
+	return								(check_corps_animation(m_slot));
 }
 
 void CStalkerCombatActionHelpWounded::start_animation	()
@@ -3302,42 +3351,8 @@ CInventoryItem *CStalkerCombatActionHelpWounded::medkit	() const
 // the wounded lies between him and the enemy, his back looks to the safe side
 void CStalkerCombatActionHelpWounded::approach		(const CAI_Stalker &wounded)
 {
-	static const float					side_angles[] = { 0.f, PI_DIV_4, -PI_DIV_4, PI_DIV_2, -PI_DIV_2, PI };
-
-	if (m_position.distance_to(wounded.Position()) > s_wounded_moved_distance) {
-		float							yaw, pitch;
-		Fvector().sub					(wounded.Position(),object().memory().memory_position(object().memory().enemy().selected())).getHP(yaw,pitch);
-
-		// a wall or a crate may be on that side of him
-		bool							movement_controller;
-		motion_room::request			wish;
-		motion_room::place				place;
-		for (float angle : side_angles) {
-			Fvector const				position = Fvector().mad(wounded.Position(),Fvector().setHP(yaw + angle,0.f),s_kneel_distance);
-			wish.m_ways.push_back		([position](float) { return position; });
-		}
-		m_slot							= object().melee_slot();
-		wish.m_object					= &object();
-		wish.m_ignore_object			= &wounded;
-		wish.m_position					= wish.m_ways.front()(0.f);
-		wish.m_direction				= Fvector().setHP(yaw + PI,0.f);
-		wish.m_motions.push_back		(select_animation(movement_controller));
-		wish.m_min_time					= 0.f;
-		if (wish.m_motions.front().valid())
-			motion_room::find_place		(wish,place);
-		else
-			place.m_way					= 0;
-		m_position						= wish.m_ways[place.m_way](0.f);
-	}
-
-	// there may be a wall behind him
-	u32									level_vertex_id = ai().level_graph().check_position_in_direction(wounded.ai_location().level_vertex_id(),wounded.Position(),m_position);
-	if (!ai().level_graph().valid_vertex_id(level_vertex_id)) {
-		m_position						= wounded.Position();
-		level_vertex_id					= wounded.ai_location().level_vertex_id();
-	}
-
-	object().movement().set_nearest_accessible_position	(m_position,level_vertex_id);
+	m_slot								= object().melee_slot();
+	go_beside							(wounded,Fvector().sub(wounded.Position(),object().memory().memory_position(object().memory().enemy().selected())),m_position);
 	object().movement().set_body_state			(eBodyStateStand);
 	object().movement().set_movement_type		(eMovementTypeRun);
 	object().sight().setup				(CSightAction(SightManager::eSightTypePathDirection));
@@ -3416,6 +3431,79 @@ void CStalkerCombatActionHeal::on_animation_end	()
 {
 	object().on_healing_completed		();
 	m_storage->set_property				(eWorldPropertyStartedToHeal,false);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionSearchBody
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerCombatActionSearchBody::CStalkerCombatActionSearchBody	(CAI_Stalker *object, LPCSTR action_name) :
+	inherited							(object,action_name),
+	m_slot								(0)
+{
+}
+
+void CStalkerCombatActionSearchBody::initialize		()
+{
+	inherited::initialize				();
+
+	object().movement().set_desired_direction	(0);
+	object().movement().set_path_type			(MovementManager::ePathTypeLevelPath);
+	object().movement().set_detail_path_type	(DetailPathManager::eDetailPathTypeSmooth);
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().CObjectHandler::set_goal	(eObjectActionIdle,object().best_weapon());
+
+	m_position							= object().Position();
+}
+
+void CStalkerCombatActionSearchBody::finalize		()
+{
+	inherited::finalize					();
+
+	unbind_global_selector				();
+	if (!object().g_Alive())
+		return;
+
+	object().movement().set_nearest_accessible_position	();
+	object().movement().set_body_state			(eBodyStateStand);
+}
+
+void CStalkerCombatActionSearchBody::execute		()
+{
+	inherited::execute					();
+
+	const CAI_Stalker					*body = object().body_to_search();
+	if (!body)
+		return;
+
+	if (!object().animation().global_selector()) {
+		m_slot							= object().melee_slot();
+		if (!beside(*body)) {
+			go_beside					(*body,Fvector().sub(object().Position(),body->Position()),m_position);
+			object().movement().set_body_state		(eBodyStateStand);
+			object().movement().set_movement_type	(eMovementTypeWalk);
+			object().sight().setup		(CSightAction(SightManager::eSightTypePathDirection));
+			return;
+		}
+		object().animation().remove_bone_callbacks	();
+		bind_global_selector			(true);
+	}
+
+	object().movement().set_body_state			(eBodyStateCrouch);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().sight().setup				(CSightAction(SightManager::eSightTypePosition,body->Position(),true));
+	object().sight().turning_in_place	(true);
+}
+
+MotionID CStalkerCombatActionSearchBody::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+	return								(check_corps_animation(m_slot));
+}
+
+void CStalkerCombatActionSearchBody::on_animation_end	()
+{
+	object().on_search_completed		();
 }
 
 //////////////////////////////////////////////////////////////////////////

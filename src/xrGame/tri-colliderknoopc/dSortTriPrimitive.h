@@ -5,10 +5,45 @@
 #include "dTriColliderMath.h"
 #include "__aabb_tri.h"
 #include "../MathUtils.h"
+#include "../../xrEngine/GameMtlLib.h"
 #ifdef DEBUG
     #include "PHDebug.h"
 #endif
 
+// something before the wall says that the wall is not the one that the body has gone through
+IC bool negative_tri_set_ignored_by_positive_tri(const Triangle &neg_tri, const Triangle &pos_tri, const Fvector* V_array)
+{
+	u32 common=0;
+	for(u32 i=0; i<3; ++i)
+	{
+		u32 v=pos_tri.T->verts[i];
+		if(v==neg_tri.T->verts[0]||v==neg_tri.T->verts[1]||v==neg_tri.T->verts[2])
+			++common;
+		else if(!(dDOT(neg_tri.norm,(const dReal*)&V_array[v])>neg_tri.pos))
+			return true;
+	}
+	return common==3;
+}
+
+// back to where it was before the wall
+IC int SetBackTrajectoryCnt(const dReal* p,const dReal* last_pos,const Triangle &neg_tri,dxGeom *o1,dxGeom *o2,dContactGeom* Contacts)
+{
+	Fvector way;way.sub(cast_fv(p),cast_fv(last_pos));
+	float depth=way.magnitude();
+	if(depth<EPS_S)way.set(0,-1,0);
+	else way.mul(1.f/depth);
+
+	Contacts->g1=o2;
+	Contacts->g2=o1;
+	dVectorSet(Contacts->normal,cast_fp(way));
+	dVectorSet(Contacts->pos,p);
+	Contacts->depth=depth;
+	dGeomGetUserData(o1)->tri_material=neg_tri.T->material;
+	SURFACE(Contacts,0)->mode=neg_tri.T->material;
+	if(dGeomGetUserData(o1)->callback)
+		dGeomGetUserData(o1)->callback(neg_tri.T,Contacts);
+	return 1;
+}
 
 template<class T>
 IC int dcTriListCollider::dSortTriPrimitiveCollide (
@@ -22,6 +57,13 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide (
 	dReal* last_pos=data->last_pos;
 	bool	no_last_pos	=last_pos[0]==-dInfinity;
 	const dReal* p=dGeomGetPosition(o1);
+	// nothing goes so far in a step, it has been put there
+	if(!no_last_pos&&cast_fv(p).distance_to_sqr(cast_fv(last_pos))>_sqr(default_l_limit*fixed_step))
+	{
+		dGeomUserDataResetLastPos(o1);
+		data->pushing_neg=data->pushing_b_neg=false;
+		no_last_pos=true;
+	}
 
 	Fbox last_box;last_box.setb(data->last_aabb_pos,data->last_aabb_size);
 	Fbox box;box.setb(cast_fv(p),AABB);
@@ -80,10 +122,19 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide (
 	bool spushing_b_neg=*pushing_b_neg;
 	Triangle neg_tri;//=&(data->neg_tri);
 	Triangle b_neg_tri;//=&(data->b_neg_tri);
+	bool neg_tri_contains_point=true;
 	if(*pushing_neg){
 		CalculateTri(data->neg_tri,p,neg_tri,V_array);
 		if(neg_tri.dist<0.f)
 		{
+			// beside the wall its plane says nothing, but the way there is known
+			neg_tri_contains_point=no_last_pos||TriContainPoint(
+				cast_fp(V_array[neg_tri.T->verts[0]]),
+				cast_fp(V_array[neg_tri.T->verts[1]]),
+				cast_fp(V_array[neg_tri.T->verts[2]]),
+				neg_tri.norm,neg_tri.side0,
+				neg_tri.side1,p);
+			intersect=!no_last_pos;
 			dReal sidePr=primitive.Proj(o1,neg_tri.norm);
 			neg_tri.depth=sidePr-neg_tri.dist;
 			neg_depth=neg_tri.depth;
@@ -120,7 +171,8 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide (
 
 		}
 
-	bool b_pushing=*pushing_neg||*pushing_b_neg;
+	bool b_pushing=*pushing_neg;
+	bool gb_passed=false;
 	gl_cl_tries_state.resize(data->cashed_tries.size(),Flags8().assign(0));
 	B=data->cashed_tries.begin(),E=data->cashed_tries.end();
 	for (I=B; I!=E; ++I)
@@ -153,13 +205,19 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide (
 					if(ph_dbg_draw_mask.test(phDBgDrawTriesChangesSign))
 						DBG_DrawTri(T,V_array,color_xrgb(0,255,0));
 #endif
+					bool b_passable=!!GMLib.GetMaterialByIdx(T->material)->Flags.test(SGameMtl::flPassable);
+					bool b_passed=false;
 					bool contain_pos=TriContainPoint(
 						vertices[0],
 						vertices[1],
 						vertices[2],
 						tri.norm,tri.side0,
 						tri.side1,p);
-					if(!b_pushing)
+					if(b_passable)
+					{
+						// water and bushes stop nobody
+					}
+					else if(!b_pushing&&!gb_passed)
 					{
 						if(!no_last_pos)
 						{
@@ -173,12 +231,14 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide (
 							if(ph_dbg_draw_mask.test(phDbgDrawTriPoint))
 								DBG_DrawPoint(cast_fv(tri_point),0.01f,color_xrgb(255,0,255));
 #endif
-							intersect=intersect||TriContainPoint(	
+							b_passed=TriContainPoint(	
 								vertices[0],
 								vertices[1],
 								vertices[2],
 								tri.norm,tri.side0,
 								tri.side1,tri_point);
+							gb_passed=b_passed;
+							intersect=intersect||b_passed;
 						}
 						else
 						{
@@ -192,7 +252,7 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide (
 					}
 
 					if(
-							contain_pos
+							!b_passable&&(b_passed||(contain_pos&&no_last_pos))
 						){
 							dReal sidePr=primitive.Proj(o1,tri.norm);
 							tri.depth=sidePr-tri.dist;
@@ -207,7 +267,7 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide (
 
 
 						}
-					else{
+					else if(b_passable){
 						++b_count;
 						dReal sidePr=primitive.Proj(o1,tri.norm);
 						tri.depth=sidePr-tri.dist;
@@ -262,11 +322,7 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide (
 					(dReal*)&V_array[i->T->verts[2]],
 					i->norm,i->side0,
 					i->side1,p))
-					if(
-						!((dDOT(neg_tri.norm,(dReal*)&V_array[i->T->verts[0]])-neg_tri.pos)>0.f)||
-						!((dDOT(neg_tri.norm,(dReal*)&V_array[i->T->verts[1]])-neg_tri.pos)>0.f)||
-						!((dDOT(neg_tri.norm,(dReal*)&V_array[i->T->verts[2]])-neg_tri.pos)>0.f)
-						){
+					if(negative_tri_set_ignored_by_positive_tri(neg_tri,*i,V_array)){
 							include=false;
 							break;
 						}
@@ -274,13 +330,13 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide (
 
 		if(include){
 			VERIFY(neg_tri.T&&neg_tri.dist!=-dInfinity);
-			int bret=primitive.CollidePlain(
+			int bret=neg_tri_contains_point ? primitive.CollidePlain(
 				neg_tri.side0,neg_tri.side1,neg_tri.norm,
 				neg_tri.T,
 				neg_tri.dist,
 				o1,o2,flags,
 				CONTACT(contact, 0),
-				skip);	
+				skip) : SetBackTrajectoryCnt(p,last_pos,neg_tri,o1,o2,CONTACT(contact, 0));
 				*pushing_neg=!!bret;
 				if(*pushing_neg)ret=bret;
 		}
@@ -304,18 +360,15 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide (
 
 
 
+	}
+
 	if(b_neg_depth<dInfinity){
 
 		bool include = true;
 		if(no_last_pos)
 			for(i=pos_tries.begin();pos_tries.end() != i;++i){
 				VERIFY(b_neg_tri.T&&b_neg_tri.dist!=-dInfinity);
-				if(
-					!((dDOT(b_neg_tri.norm,(dReal*)&V_array[i->T->verts[0]])-b_neg_tri.pos)>0.f)||
-					!((dDOT(b_neg_tri.norm,(dReal*)&V_array[i->T->verts[1]])-b_neg_tri.pos)>0.f)||
-					!((dDOT(b_neg_tri.norm,(dReal*)&V_array[i->T->verts[2]])-b_neg_tri.pos)>0.f)
-
-					){
+				if(negative_tri_set_ignored_by_positive_tri(b_neg_tri,*i,V_array)){
 						include=false;
 						break;
 					}
@@ -333,16 +386,16 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide (
 					b_neg_tri.T,
 					b_neg_tri.dist,
 					o1,o2,flags,
-					CONTACT(contact,*pushing_neg ? ret * skip : 0),
+					CONTACT(contact,ret * skip),
 					skip);	
 			*pushing_b_neg=!!bret;
-			if(*pushing_neg)ret+=bret;
-			else if(*pushing_b_neg)ret=bret;
+			ret+=bret;
 		}
 
 	}
-	}
-	dVectorSet(last_pos,p);
+	// till it is back the last place before the wall is kept
+	if(!*pushing_neg)
+		dVectorSet(last_pos,p);
 	return ret;
 }
 #endif
