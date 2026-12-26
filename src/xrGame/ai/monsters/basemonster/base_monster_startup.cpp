@@ -27,6 +27,7 @@
 #include "../../../xrServer.h"
 #include "../../../inventory_item.h"
 #include "../../../xrServer_Objects_ALife.h"
+#include "../ai_monster_squad.h"
 
 void CBaseMonster::Load(LPCSTR section)
 {
@@ -36,8 +37,6 @@ void CBaseMonster::Load(LPCSTR section)
 	m_corpse_cover_evaluator		= xr_new<CMonsterCorpseCoverEvaluator>	(&movement().restrictions());
 	m_enemy_cover_evaluator			= xr_new<CCoverEvaluatorFarFromEnemy>	(&movement().restrictions());
 	m_cover_evaluator_close_point	= xr_new<CCoverEvaluatorCloseToEnemy>	(&movement().restrictions());
-
-	movement().Load					(section);
 
 	MeleeChecker.load				(section);
 	Morale.load						(section);
@@ -72,6 +71,14 @@ void CBaseMonster::Load(LPCSTR section)
 		LPCSTR protections_sect = pSettings->r_string(section, "protections_sect");
 		m_fSkinArmor = READ_IF_EXISTS(pSettings, r_float, protections_sect, "skin_armor", 0.f);
 		m_fHitFracMonster = READ_IF_EXISTS(pSettings, r_float, protections_sect, "hit_fraction_monster", 0.1f);
+	}
+
+	const float separate_factor		= READ_IF_EXISTS(pSettings, r_float, section, "separate_factor", 0.f);
+	const float separate_range		= READ_IF_EXISTS(pSettings, r_float, section, "separate_range", 0.f);
+	if ((separate_factor > EPS_L) && (separate_range > EPS_L)) {
+		m_grouping_behaviour		= xr_new<squad_grouping_behaviour>(this, Fvector().set(0.f, 0.f, 0.f), Fvector().set(0.f, separate_factor, 0.f), separate_range);
+		m_steer_manager				= xr_new<steering_behaviour::manager>();
+		m_steer_manager->add		(xr_new<steering_behaviour::grouping>(m_grouping_behaviour));
 	}
 
 //	m_force_anti_aim = false;
@@ -166,6 +173,7 @@ void CBaseMonster::reinit()
 	MeleeChecker.init_attack		();
 
 	time_berserk_start				= 0;
+	m_time_last_attack_success		= 0;
 
 	m_prev_sound_type				= MonsterSound::eMonsterSoundIdle;
 
@@ -192,6 +200,7 @@ BOOL CBaseMonster::net_Spawn (CSE_Abstract* DC)
 	R_ASSERT2								(ai().get_level_graph() && ai().get_cross_table() && (ai().level_graph().level_id() != u32(-1)),"There is no AI-Map, level graph, cross table, or graph is not compiled into the game graph!");
 
 	monster_squad().register_member			((u8)g_Team(),(u8)g_Squad(),(u8)g_Group(), this);
+	if (m_grouping_behaviour)				m_grouping_behaviour->set_squad(monster_squad().get_squad(this));
 
 	settings_overrides						();
 

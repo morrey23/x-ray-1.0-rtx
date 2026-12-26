@@ -106,6 +106,7 @@ private:
 private:
 	collide::rq_results		rq_storage;
 	collide::rq_results		m_rq_results;
+	xr_vector<CObject*>		m_nearest;
 
 private:
 	DEFINE_VECTOR						(ref_sound,SoundVec,SoundVecIt);
@@ -173,6 +174,8 @@ protected:
 protected:
 	void					PlayWhineSound		(SBullet* bullet, CObject* object, const Fvector& pos);
 	void					PlayExplodePS		(const Fmatrix& xf);
+	// tells the stalkers near this part of its way that it has passed
+	void					NotifyStalkers		(SBullet* bullet, const Fvector& start, const Fvector& finish);
 	//функция обработки хитов объектов
 	static BOOL 			test_callback		(const collide::ray_defs& rd, CObject* object, LPVOID params);
 	static BOOL				firetrace_callback	(collide::rq_result& result, LPVOID params);

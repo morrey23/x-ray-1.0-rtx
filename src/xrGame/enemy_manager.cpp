@@ -95,7 +95,7 @@ float CEnemyManager::evaluate				(const CEntityAlive *object) const
 		m_ready_to_save		= false;
 
 	const CAI_Stalker		*stalker = smart_cast<const CAI_Stalker*>(object);
-	bool					wounded = stalker ? stalker->wounded(&m_object->movement().restrictions()) : false;
+	bool					wounded = stalker ? stalker->helpless(&m_object->movement().restrictions()) : false;
 	if (wounded) {
 		if (m_stalker && m_stalker->agent_manager().enemy().assigned_wounded(object,m_stalker))
 			return			(0.f);
@@ -117,6 +117,10 @@ float CEnemyManager::evaluate				(const CEntityAlive *object) const
 	// if we see object
 	if (m_object->memory().visual().visible_now(object))
 		penalty				-= 1000.f;
+
+	// more than all that, but not more than the shots of the actor
+	if (too_close(object))
+		penalty				-= 2000.f;
 
 	// if object is actor and he/she sees us
 //	if (actor) {
@@ -237,14 +241,14 @@ bool CEnemyManager::change_from_wounded					(const CEntityAlive *current, const 
 	if (!current_stalker)
 		return					(false);
 
-	if (current_stalker->wounded())
+	if (current_stalker->helpless())
 		return					(false);
 
 	const CAI_Stalker			*previous_stalker = smart_cast<const CAI_Stalker*>(previous);
 	if (!previous_stalker)
 		return					(false);
 
-	if (!previous_stalker->wounded())
+	if (!previous_stalker->helpless())
 		return					(false);
 
 	return						(true);
@@ -276,6 +280,11 @@ void CEnemyManager::on_enemy_change						(const CEntityAlive *previous_enemy)
 		return;
 	}
 
+	if (too_close(selected()) && !too_close(previous_enemy)) {
+		m_last_enemy_change		= Device.dwTimeGlobal;
+		return;
+	}
+
 	if (enemy_inertia(previous_enemy)) {
 		m_selected				= previous_enemy;
 		return;
@@ -298,7 +307,7 @@ void CEnemyManager::remove_wounded			()
 			if (!stalker)
 				return				(false);
 
-			if (!stalker->wounded())
+			if (!stalker->helpless())
 				return				(false);
 
 			return					(true);
@@ -322,7 +331,7 @@ void CEnemyManager::process_wounded			(bool &only_wounded)
 	ENEMIES::const_iterator		E = m_objects.end();
 	for ( ; I != E; ++I) {
 		const CAI_Stalker		*stalker = smart_cast<const CAI_Stalker*>(*I);
-		if (stalker && stalker->wounded())
+		if (stalker && stalker->helpless())
 			continue;
 
 		only_wounded			= false;
@@ -336,12 +345,32 @@ void CEnemyManager::process_wounded			(bool &only_wounded)
 	remove_wounded				();
 }
 
+// a man has just seen or heard him a few steps away, whoever he fights with
+bool CEnemyManager::too_close				(const CEntityAlive *object) const
+{
+	static const float			max_distance = 8.f;
+	static const u32			max_time = 2000;
+
+	if (!m_stalker)
+		return					(false);
+
+	MemorySpace::CMemoryInfo	mem_object = m_object->memory().memory(object);
+	return						(
+		mem_object.m_object &&
+		(Device.dwTimeGlobal < mem_object.m_level_time + max_time) &&
+		(m_object->Position().distance_to_sqr(mem_object.m_object_params.m_position) < _sqr(max_distance))
+	);
+}
+
 bool CEnemyManager::need_update				(const bool &only_wounded) const
 {
 	if (!selected())
 		return					(true);
 
 	if (!selected()->g_Alive())
+		return					(true);
+
+	if (!m_object->is_relation_enemy(selected()))
 		return					(true);
 
 	if (enable_enemy_change() && !m_object->memory().visual().visible_now(selected()))
@@ -351,8 +380,23 @@ bool CEnemyManager::need_update				(const bool &only_wounded) const
 		return					(false);
 
 	const CAI_Stalker			*stalker = smart_cast<const CAI_Stalker*>(selected());
-	if (stalker && stalker->wounded())
+	if (stalker && stalker->helpless())
 		return					(true);
+
+	// a man watches the whole pack, the nearest beast is the most dangerous one
+	if (enable_enemy_change() && m_stalker && !selected()->human_being())
+		return					(true);
+
+	// somebody else has come up to him, behind his back it may be
+	if (enable_enemy_change() && !too_close(selected()) && std::any_of(m_objects.begin(),m_objects.end(),[this](const CEntityAlive *enemy) { return too_close(enemy); }))
+		return					(true);
+
+	u32 const					last_hit_time = m_object->memory().hit().last_hit_time();
+	if (last_hit_time && (last_hit_time > m_last_enemy_change)) {
+		const CEntityAlive		*enemy = smart_cast<CEntityAlive*>(Level().Objects.net_Find(m_object->memory().hit().last_hit_object_id()));
+		if (enemy && m_object->is_relation_enemy(enemy))
+			return				(true);
+	}
 
 	return						(false);
 }

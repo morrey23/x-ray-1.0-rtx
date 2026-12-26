@@ -8,6 +8,7 @@
 #include "game_cl_base.h"
 #include "Actor.h"
 #include "gamepersistent.h"
+#include "ai/stalker/ai_stalker.h"
 #include "mt_config.h"
 #include "game_cl_base_weapon_usage_statistic.h" 
 #include "game_cl_mp.h"
@@ -900,6 +901,39 @@ float SqrDistancePointToSegment(const Fvector& pt, const Fvector& orig, const Fv
 	return diff.square_magnitude();
 }
 
+// no rays : where a bullet has flown in the last frame is known already
+void CBulletManager::NotifyStalkers	(SBullet* bullet, const Fvector& start, const Fvector& finish)
+{
+	static float const max_distance	= 2.f;		// the farther, the less a man feels it
+	static float const max_friend_distance = .6f;	// he knows that a friend does not aim at him
+
+	if (bullet->hit_type != ALife::eHitTypeFireWound)
+		return;
+
+	Fvector const way				= Fvector().sub(finish, start);
+	float const length				= way.magnitude();
+	CEntityAlive const* initiator	= length > EPS_L ? smart_cast<CEntityAlive*>(Level().Objects.net_Find(bullet->parent_id)) : 0;
+	if (!initiator)
+		return;
+
+	Level().ObjectSpace.GetNearest	(m_nearest, Fvector().lerp(start, finish, .5f), .5f*length + max_distance, 0);
+	for (CObject* object : m_nearest) {
+		CAI_Stalker* const stalker	= smart_cast<CAI_Stalker*>(object);
+		if (!stalker || !stalker->g_Alive() || (stalker == initiator))
+			continue;
+
+		Fvector						center;
+		stalker->Center				(center);
+		float const distance		= _sqrt(SqrDistancePointToSegment(center, start, way));
+		if (stalker->is_relation_enemy(initiator)) {
+			if (distance < max_distance)
+				stalker->on_bullet_near	(bullet->hit_param.power*(1.f - distance/max_distance));
+		}
+		else if (initiator->human_being() && (distance < max_friend_distance))
+			stalker->on_friend_bullet_near	();
+	}
+}
+
 void CBulletManager::Render	()
 {
 #ifdef DEBUG
@@ -1019,6 +1053,7 @@ void CBulletManager::CommitEvents			()	// @ the start of frame
 		{
 		case EVENT_HIT:
 			{
+				NotifyStalkers						(&E.bullet, E.bullet.bullet_pos, E.point);
 				if (E.dynamic)	DynamicObjectHit	(E);
 				else			StaticObjectHit		(E);
 			}break;
@@ -1032,6 +1067,13 @@ void CBulletManager::CommitEvents			()	// @ the start of frame
 		}		
 	}
 	m_Events.clear_and_reserve	()	;
+
+	// while the game is paused they stand still
+	if (!Device.dwTimeDelta)
+		return;
+
+	for (SBullet& bullet : m_Bullets)
+		NotifyStalkers			(&bullet, bullet.tracer_start_position, bullet.bullet_pos);
 }
 
 void CBulletManager::RegisterEvent			(EventType Type, BOOL _dynamic, SBullet* bullet, const Fvector& end_point, collide::rq_result& R, u16 tgt_material)

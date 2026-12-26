@@ -77,7 +77,7 @@ struct remove_wounded_predicate {
 		if (!stalker)
 			return					(false);
 
-		if (!stalker->wounded())
+		if (!stalker->helpless())
 			return					(false);
 
 		return						(true);
@@ -124,7 +124,7 @@ void CAgentEnemyManager::fill_enemies			()
 		for ( ; I != E; ++I) {
 			if (m_only_wounded_left) {
 				const CAI_Stalker			*stalker = smart_cast<const CAI_Stalker*>((*I).m_object);
-				if (!stalker || !stalker->wounded())
+				if (!stalker || !stalker->helpless())
 					m_only_wounded_left	= false;
 				else
 					m_is_any_wounded	= true;
@@ -132,7 +132,7 @@ void CAgentEnemyManager::fill_enemies			()
 			else {
 				if (!m_is_any_wounded) {
 					const CAI_Stalker		*stalker = smart_cast<const CAI_Stalker*>((*I).m_object);
-					if (stalker && stalker->wounded())
+					if (stalker && stalker->helpless())
 						m_is_any_wounded	= true;
 				}
 			}
@@ -347,7 +347,7 @@ void CAgentEnemyManager::permutate_enemies		()
 			ENEMIES::iterator	i = m_enemies.begin();
 			ENEMIES::iterator	e = m_enemies.end();
 			for ( ; i != e; ++i)
-				if ((*I)->object().memory().visual().visible_now((*i).m_object))
+				if ((*I)->object().memory().visual().visible_now((*i).m_object) || ((*I)->object().memory().hit().last_hit_object_id() == (*i).m_object->ID()))
 					(*i).m_distribute_mask.assign((*i).m_distribute_mask.get() | object().member().mask(&(*I)->object()));
 		}
 	}
@@ -609,6 +609,18 @@ void CAgentEnemyManager::remove_links			(CObject *object)
 		),
 		m_wounded.end()
 	);
+	m_victims.erase					(object->ID());
+}
+
+void CAgentEnemyManager::on_member_killed		(const CEntityAlive *enemy)
+{
+	++m_victims[enemy->ID()];
+}
+
+u32 CAgentEnemyManager::victim_count			(const CEntityAlive *enemy) const
+{
+	VICTIMS::const_iterator			I = m_victims.find(enemy->ID());
+	return							(I == m_victims.end() ? 0 : (*I).second);
 }
 
 void CAgentEnemyManager::update					()

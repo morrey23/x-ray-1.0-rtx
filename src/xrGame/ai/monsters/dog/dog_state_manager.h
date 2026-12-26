@@ -10,5 +10,8 @@ public:
 
 					CStateManagerDog	(CAI_Dog *monster); 
 	virtual void	execute				();
+
+private:
+			bool	check_eat			();
 };
  

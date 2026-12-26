@@ -14,6 +14,7 @@
 CRocketLauncher::CRocketLauncher()
 {
 //	m_pRocket =  NULL;
+	m_spawned_count	= 0;
 }
 CRocketLauncher::~CRocketLauncher()
 {
@@ -47,6 +48,33 @@ void CRocketLauncher::SpawnRocket(const shared_str& rocket_section, CGameObject*
 	D->Spawn_Write		(P,TRUE);
 	Level().Send		(P,net_flags(TRUE));
 	F_entity_Destroy	(D);
+	++m_spawned_count;
+}
+
+void CRocketLauncher::UpdateRockets(u32 count, const shared_str& rocket_section, CGameObject* parent_rocket_launcher)
+{
+	for (ROCKETIT It = m_rockets.begin(); It != m_rockets.end(); )
+	{
+		if ((u32(It - m_rockets.begin()) < count) && ((*It)->cNameSect() == rocket_section))
+		{
+			++It;
+			continue;
+		}
+
+		(*It)->DestroyObject			();
+		m_launched_rockets.push_back	(*It);
+		It								= m_rockets.erase(It);
+	}
+
+	for (u32 i = m_rockets.size() + m_spawned_count; i < count; ++i)
+		SpawnRocket						(rocket_section, parent_rocket_launcher);
+}
+
+void CRocketLauncher::ClearRockets()
+{
+	m_rockets.clear				();
+	m_launched_rockets.clear	();
+	m_spawned_count				= 0;
 }
 
 void CRocketLauncher::AttachRocket(u16 rocket_id, CGameObject* parent_rocket_launcher)
@@ -56,6 +84,8 @@ void CRocketLauncher::AttachRocket(u16 rocket_id, CGameObject* parent_rocket_lau
 	VERIFY(pRocket->m_pOwner);
 	pRocket->H_SetParent(parent_rocket_launcher);
 	m_rockets.push_back(pRocket);
+	if (m_spawned_count)
+		--m_spawned_count;
 }
 
 void CRocketLauncher::DetachRocket(u16 rocket_id, bool bLaunch)
@@ -74,31 +104,29 @@ void CRocketLauncher::DetachRocket(u16 rocket_id, bool bLaunch)
 	};
 
 	if( It != m_rockets.end() )
-	{
-		(*It)->m_bLaunched	= bLaunch;
-		(*It)->H_SetParent	(NULL);
-		m_rockets.erase		(It);
-	};
+		m_rockets.erase				(It);
 
 	if( It_l != m_launched_rockets.end() )
-	{
-		(*It)->m_bLaunched			= bLaunch;
-		(*It_l)->H_SetParent		(NULL);
 		m_launched_rockets.erase	(It_l);
-	}
+
+	pRocket->m_bLaunched	= bLaunch;
+	pRocket->H_SetParent	(NULL);
 }
 
 
 
 
-void CRocketLauncher::LaunchRocket(const Fmatrix& xform,  
+CCustomRocket* CRocketLauncher::LaunchRocket(const Fmatrix& xform,  
 								   const Fvector& vel, 
 								   const Fvector& angular_vel)
 {
 	VERIFY2(_valid(xform),"CRocketLauncher::LaunchRocket. Invalid xform argument!");
-	getCurrentRocket()->SetLaunchParams(xform, vel, angular_vel);
+	CCustomRocket* pRocket	= getCurrentRocket();
+	pRocket->SetLaunchParams(xform, vel, angular_vel);
 
-	m_launched_rockets.push_back( getCurrentRocket() );
+	m_rockets.pop_back		();
+	m_launched_rockets.push_back( pRocket );
+	return					pRocket;
 }
 
 CCustomRocket*	CRocketLauncher::getCurrentRocket()
@@ -107,11 +135,6 @@ CCustomRocket*	CRocketLauncher::getCurrentRocket()
 		return m_rockets.back();
 	else
 		return (CCustomRocket*)0;
-}
-
-void CRocketLauncher::dropCurrentRocket()
-{
-	m_rockets.pop_back();
 }
 
 u32 CRocketLauncher::getRocketCount()

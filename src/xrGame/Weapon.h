@@ -334,7 +334,7 @@ protected:
 	virtual	void			StopShotEffector	();
 
 public:
-	float					GetBaseDispersion	(float cartridge_k);
+	float					GetBaseDispersion	(float cartridge_k) const;
 	float					GetFireDispersion	(bool with_cartridge, bool for_crosshair = false);
 	virtual float			GetFireDispersion	(float cartridge_k, bool for_crosshair = false);
 	virtual	int				ShotsFired			() { return 0; }
@@ -346,6 +346,8 @@ public:
 	virtual	float			GetConditionToShow				() const;
 
 	virtual float			GetInertionFactor				() { return 1.f - GetZRotatingFactor(); }; //--#SM+#--
+	virtual float			GetMotionDelay					(u32 state) const;
+	virtual float			GetReach						() const;	// so far it is good for a man, by its bullet and its spread
 
 public:
 	CameraRecoil			cam_recoil;			// simple mode (walk, run)
@@ -475,10 +477,13 @@ public:
 protected:
 	u32						m_ef_main_weapon_type;
 	u32						m_ef_weapon_type;
+	float					m_fDifficulty;
 
 public:
 	virtual u32				ef_main_weapon_type	() const;
 	virtual u32				ef_weapon_type		() const;
+	// how hard it is to shoot with, from 0 to 1
+	IC		float			GetDifficulty		() const { return m_fDifficulty; }
 
 protected:
 	// This is because when scope is attached we can't ask scope for these params

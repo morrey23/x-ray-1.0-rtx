@@ -595,6 +595,7 @@ bool CForward::BeginDraw(ID3D12Resource* depth, ID3D12Resource* position, ID3D12
     HW12.pList->SetGraphicsRootDescriptorTable(4, views);
     views.ptr += (VIEWS - first) * step;
     HW12.pList->SetGraphicsRootDescriptorTable(5, views);
+    HW12.pList->SetGraphicsRootConstantBufferView(6, RImplementation.Rays.GetSmokeCells());
     HW12.pList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     return true;
 }
@@ -614,7 +615,8 @@ void CForward::Draw(const SBatch& batch, u32 pass)
 {
     const bool is_lit = RImplementation.Rays.IsSmokeEnabled();
     const u32 picture = batch.mode & PLAIN ? 0 : m_pictures.Get(pass == PASS_DISTORT ? batch.bend : batch.base);
-    const SDraw draw = { batch.first, picture, 0, 0, 0, is_lit ? batch.mode : batch.mode & ~LIT };
+    const SDraw draw = { batch.first, picture, 0, 0, 0,
+        (is_lit ? batch.mode : batch.mode & ~LIT) | (pass == PASS_ADD ? ADDED : 0) };
     ID3D12Resource* corners = batch.is_level ? m_level_buffer.Get() : m_corners_buffer[HW12.GetFrame()].Get();
     if (draw.base == u32(-1))
         return;

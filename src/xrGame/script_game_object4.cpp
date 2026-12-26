@@ -207,6 +207,39 @@ bool CScriptGameObject::critically_wounded		()
 	return								(custom_monster->critically_wounded());
 }
 
+void CScriptGameObject::wound_recovery_enabled	(bool value)
+{
+	CAI_Stalker					*stalker = smart_cast<CAI_Stalker *>(&object());
+	if (!stalker) {
+		ai().script_engine().script_log		(ScriptStorage::eLuaMessageTypeError,"CAI_Stalker : cannot access class member wound_recovery_enabled!");
+		return;
+	}
+
+	stalker->wound_recovery_enabled	(value);
+}
+
+bool CScriptGameObject::wound_recovery_enabled	() const
+{
+	const CAI_Stalker			*stalker = smart_cast<const CAI_Stalker *>(&object());
+	if (!stalker) {
+		ai().script_engine().script_log		(ScriptStorage::eLuaMessageTypeError,"CAI_Stalker : cannot access class member wound_recovery_enabled!");
+		return					(false);
+	}
+
+	return						(stalker->wound_recovery_enabled());
+}
+
+bool CScriptGameObject::fights_on				() const
+{
+	const CAI_Stalker			*stalker = smart_cast<const CAI_Stalker *>(&object());
+	if (!stalker) {
+		ai().script_engine().script_log		(ScriptStorage::eLuaMessageTypeError,"CAI_Stalker : cannot access class member fights_on!");
+		return					(false);
+	}
+
+	return						(stalker->fights_on());
+}
+
 bool CScriptGameObject::IsInvBoxEmpty()
 {
 	CInventoryBox* ib = smart_cast<CInventoryBox*>(&object());

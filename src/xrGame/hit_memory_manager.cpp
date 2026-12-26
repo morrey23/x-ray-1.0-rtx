@@ -80,6 +80,7 @@ void CHitMemoryManager::reinit				()
 {
 	m_hits					= 0;
 	m_last_hit_object_id	= ALife::_OBJECT_ID(-1);
+	m_last_hit_time			= 0;
 }
 
 void CHitMemoryManager::reload				(LPCSTR section)
@@ -104,8 +105,10 @@ void CHitMemoryManager::add					(float amount, const Fvector &vLocalDir, const C
 	if (who && (m_object->ID() == who->ID()))
 		return;
 
-	if (who && !fis_zero(amount))
+	if (who && !fis_zero(amount)) {
 		m_last_hit_object_id	= who->ID();
+		m_last_hit_time			= Device.dwTimeGlobal;
+	}
 
 	object().callback(GameObject::eHit)(
 		m_object->lua_game_object(), 
@@ -232,6 +235,11 @@ void CHitMemoryManager::enable			(const CObject *object, bool enable)
 
 void CHitMemoryManager::remove_links	(CObject *object)
 {
+	if (m_last_hit_object_id == object->ID()) {
+		m_last_hit_object_id	= ALife::_OBJECT_ID(-1);
+		m_last_hit_time			= 0;
+	}
+
 	VERIFY				(m_hits);
 	HITS::iterator		I = std::find_if(m_hits->begin(),m_hits->end(),CHitObjectPredicate(object));
 	if (I != m_hits->end())

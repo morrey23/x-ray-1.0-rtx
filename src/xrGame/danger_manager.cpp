@@ -15,6 +15,7 @@
 #include "enemy_manager.h"
 #include "actor.h"
 #include "object_broker.h"
+#include "explosive.h"
 
 struct CDangerPredicate {
 	const CObject	*m_object;
@@ -70,7 +71,7 @@ struct CRemoveByTimePredicate {
 			return			(true);
 		}
 
-		if (!object.object())
+		if (!object.object() && !object.dependent_object())
 			return			(false);
 
 		if (!m_manager->useful(object)) {
@@ -125,6 +126,10 @@ void CDangerManager::update			()
 	OBJECTS::const_iterator	E = m_objects.end();
 	for ( ; I != E; ++I) {
 //		Msg					("%6d : Danger : [%d][%d]",(*I).time(),(*I).type(),(*I).perceive_type());
+		// noticed, but he has not come to himself yet
+		if ((*I).time() > Device.dwTimeGlobal)
+			continue;
+
 		float				value = do_evaluate(*I);
 		if (result > value) {
 			result			= value;
@@ -171,6 +176,14 @@ bool CDangerManager::useful			(const CDangerObject &object) const
 		if (I != m_ignored.end())
 			return				(false);
 	}
+
+	if (object.dependent_object() && (std::find(m_ignored.begin(),m_ignored.end(),object.dependent_object()->ID()) != m_ignored.end()))
+		return				(false);
+
+	// now everybody sees that it was only smoke
+	const CExplosive		*explosive = smart_cast<const CExplosive*>(object.dependent_object());
+	if (explosive && explosive->IsSmoke() && explosive->IsExploding())
+		return				(false);
 
 	if (object.time() >= time_line())
 		return				(true);
@@ -314,7 +327,11 @@ void CDangerManager::add			(const CDangerObject &object)
 		return;
 	}
 
+	// a cry is heard at any time, and the objects may move then
+	u32						selected = m_selected ? u32(m_selected - &m_objects.front()) : 0;
 	m_objects.push_back		(object);
+	if (m_selected)
+		m_selected			= &m_objects[selected];
 }
 
 void CDangerManager::ignore			(const CGameObject *object)

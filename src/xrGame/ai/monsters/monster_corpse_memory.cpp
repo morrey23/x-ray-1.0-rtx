@@ -37,8 +37,21 @@ void CMonsterCorpseMemory::update()
 	remove_non_actual();
 }
 
+// somebody else eats it
+bool CMonsterCorpseMemory::is_locked_corpse(const CEntityAlive *corpse) const
+{
+	return (corpse != monster->EatedCorpse) && const_cast<CEntityAlive*>(corpse)->is_locked_corpse();
+}
+
+bool CMonsterCorpseMemory::is_valid_corpse(const CEntityAlive *corpse)
+{
+	return m_objects.find(corpse) != m_objects.end();
+}
+
 void CMonsterCorpseMemory::add_corpse(const CEntityAlive *corpse)
 {
+	if (is_locked_corpse(corpse)) return;
+
 	SMonsterCorpse corpse_info;
 	corpse_info.position	= corpse->Position();
 	corpse_info.vertex		= corpse->ai_location().level_vertex_id();
@@ -67,7 +80,8 @@ void CMonsterCorpseMemory::remove_non_actual()
 			it->first->g_Alive()		|| 
 			it->first->getDestroy()		||
 			(it->second.time + time_memory < cur_time) || 
-			(it->first->m_fFood < 1)	 
+			(it->first->m_fFood < 1)	||
+			is_locked_corpse(it->first)
 			) 
 			m_objects.erase (it);
 	}

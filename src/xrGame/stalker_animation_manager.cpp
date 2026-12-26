@@ -27,9 +27,11 @@ CStalkerAnimationManager::CStalkerAnimationManager	(CAI_Stalker *object) :
 	m_global					( object ),
 	m_head						( object ),
 	m_torso						( object ),
+	m_sign						( object ),
 	m_legs						( object ),
 	m_script					( object ),
-	m_start_new_script_animation( false )
+	m_start_new_script_animation( false ),
+	m_global_hand_usage			( false )
 {
 }
 
@@ -38,6 +40,7 @@ void CStalkerAnimationManager::reinit				()
 	m_direction_start			= 0;
 	m_current_direction			= eMovementDirectionForward;
 	m_target_direction			= eMovementDirectionForward;
+	m_start_body_offset			= 0.f;
 
 	m_change_direction_time		= 0;
 	m_looking_back				= 0;
@@ -49,6 +52,7 @@ void CStalkerAnimationManager::reinit				()
 	m_global.reset				();
 	m_head.reset				();
 	m_torso.reset				();
+	m_sign.reset				();
 	m_legs.reset				();
 	m_script.reset				();
 	
@@ -58,6 +62,7 @@ void CStalkerAnimationManager::reinit				()
 	
 	m_global.global_animation	(true);
 	m_script.global_animation	(true);
+	m_sign.global_animation		(true);
 	
 	m_call_script_callback		= false;
 
@@ -93,6 +98,7 @@ void CStalkerAnimationManager::reload				()
 	u16							bone_part = m_skeleton_animated->LL_GetMotionDef(m_data_storage->m_head_animations.A.front())->bone_or_part;
 	VERIFY						(bone_part != BI_NONE);
 	m_script_bone_part_mask		= CStalkerAnimationPair::all_bone_parts ^ (1 << bone_part);
+	m_torso_bone_part_mask		= 1 << m_skeleton_animated->LL_PartID("torso");
 #endif
 
 	assign_bone_callbacks		();

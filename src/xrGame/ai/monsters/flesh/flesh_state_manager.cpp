@@ -21,7 +21,7 @@ CStateManagerFlesh::CStateManagerFlesh(CAI_Flesh *monster) : inherited(monster)
 {
 	add_state(eStateRest,					xr_new<CStateMonsterRest<CAI_Flesh> >				(monster));
 	add_state(eStatePanic,					xr_new<CStateMonsterPanic<CAI_Flesh> >				(monster));
-	add_state(eStateAttack,					xr_new<CStateMonsterAttack<CAI_Flesh> >				(monster));
+	add_state(eStateAttack,					xr_new<CStateMonsterAttack<CAI_Flesh> >				(monster, xr_new<CStateMonsterAttackMoveToHomePoint<CAI_Flesh> >(monster, true)));
 	add_state(eStateEat,					xr_new<CStateMonsterEat<CAI_Flesh> >				(monster));
 	add_state(eStateHearInterestingSound,	xr_new<CStateMonsterHearInterestingSound<CAI_Flesh> >(monster));
 	add_state(eStateHearDangerousSound,		xr_new<CStateMonsterHearDangerousSound<CAI_Flesh> >	(monster));
@@ -40,10 +40,8 @@ void CStateManagerFlesh::execute()
 		const CEntityAlive* enemy	= object->EnemyMan.get_enemy();
 
 		if (enemy) {
-			switch (object->EnemyMan.get_danger_type()) {
-				case eStrong:	state_id = eStatePanic; break;
-				case eWeak:		state_id = eStateAttack; break;
-			}
+			// it is afraid of a strong enemy until he hurts it, and again when it is hurt badly
+			state_id = (((object->EnemyMan.get_danger_type() == eStrong) && !object->HitMemory.is_hit()) || is_despondent()) ? eStatePanic : eStateAttack;
 
 		} else if (object->HitMemory.is_hit()) {
 			state_id = eStateHitted;

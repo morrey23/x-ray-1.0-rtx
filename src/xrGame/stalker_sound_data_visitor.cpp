@@ -9,6 +9,7 @@
 #include "pch_script.h"
 #include "stalker_sound_data_visitor.h"
 #include "ai/stalker/ai_stalker.h"
+#include "ai/stalker/ai_stalker_space.h"
 #include "stalker_sound_data.h"
 #include "agent_manager.h"
 #include "agent_member_manager.h"
@@ -17,6 +18,7 @@
 #include "visual_memory_manager.h"
 #include "enemy_manager.h"
 #include "danger_manager.h"
+#include "sound_player.h"
 
 CStalkerSoundDataVisitor::~CStalkerSoundDataVisitor	()
 {
@@ -24,15 +26,25 @@ CStalkerSoundDataVisitor::~CStalkerSoundDataVisitor	()
 
 void CStalkerSoundDataVisitor::visit				(CStalkerSoundData *data)
 {
-	if (object().memory().enemy().selected())
-		return;
-
 	if (object().is_relation_enemy(&data->object()))
 		return;
 
+	const CDangerObject				*danger = data->object().memory().danger().selected();
+	bool							grenade = danger && danger->dependent_object();
+	if	(
+			grenade &&
+			object().g_Alive() &&
+			data->object().sound().active_sound_type(u32(StalkerSpace::eStalkerSoundMaskGrenadeAlarm)) &&
+			(object().Position().distance_to(data->object().Position()) < object().grenade_alarm_distance())
+		)
+		object().notice_grenade		(danger->object(),smart_cast<const CGameObject*>(danger->dependent_object()));
+
+	if (object().memory().enemy().selected())
+		return;
+
 	if (!data->object().memory().enemy().selected()) {
-		if (!object().memory().danger().selected() && data->object().memory().danger().selected())
-			object().memory().danger().add	(*data->object().memory().danger().selected());
+		if (!object().memory().danger().selected() && danger && !grenade)
+			object().memory().danger().add	(*danger);
 		return;
 	}
 

@@ -141,6 +141,13 @@ void CStateAbstract::fill_data_with	(void *ptr_src, u32 size)
 }
 
 TEMPLATE_SPECIALIZATION
+void CStateAbstract::remove_links(CObject* object)
+{
+	for (STATE_MAP_IT it = substates.begin(); it != substates.end(); it++)
+		it->second->remove_links(object);
+}
+
+TEMPLATE_SPECIALIZATION
 CStateAbstract *CStateAbstract::get_state_current()
 {
 	if (substates.empty() || (current_substate == u32(-1))) return 0;

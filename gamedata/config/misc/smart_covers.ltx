@@ -1,10 +1,27 @@
 ; The poses of a fight from a cover. The walls for them are found by rays, nothing is marked on the levels (smart_cover.cpp).
 ; A section is named after its animations : <section>_idle_0, _look_0, _attack_in_0, _attack_idle_0, _attack_shoot_0, _attack_out_0.
+; An animation with another name is written in the section : idle = ..., attack_in = ..., in quotes if there is a space in it. He may have no look and no attack_in, then he just stands up.
+; What else he can do without leaving the pose, each of it only if the library of animations has it :
+;	look_in, look_idle, look_out	: he looks out as long as he wants, without them look is played once
+;	reload				: it is stretched to the time of the weapon or repeated
+;	grenade_0, grenade_1, grenade_2	: the left hand goes to the belt, takes a grenade and throws it at the end, comes back; the weapon stays in the right one
+;	no_look_in, no_look_idle, no_look_shoot, no_look_out	: he is afraid to lean out and fires blindly, only the weapon is seen over the wall
+;	jump				: he turns round and leaves the pose over his own cover
 ; Heights are in metres over the floor. Offsets are in metres to the right of the one who looks at the enemy through the wall.
+;	animation_slot	: the pose is for the weapons with this animation_slot, there may be several
+;	heavy		: off, and a machine gun is not for this pose : its barrel rests on nothing there
+;	facing		: he is turned to the wall, not with his back to it
+;	distance	: from the wall to him
 ;	closed		: the wall must be at these heights
 ;	open		: a bullet must fly to the enemy at these heights
 ;	hidden		: where the head is while he hides
 ;	leaned		: where the head is when he fires
+;	throw_point	: the left hand at the end of grenade_1 : to the right, over the floor, to the enemy from his middle
+;	no_look_point	: the barrel when he fires blindly : to the right, over the floor; it is where he leans out if there is no such line
+;	jump_height	: of the thing that fits under him when he jumps, it may be 25 cm higher or lower
+;	step		: he goes so far aside himself and comes back, attack_in and attack_out are played on the spot; without it the animations lean him out
+;	entry		: he goes so far forward while he lies down, in is the animation of it and out is that of getting up
+; A pose without closed needs no wall, but a level floor and an enemy who is far. Machine gunners and snipers take it, the others seldom.
 
 [smart_covers]
 norm_cover_2_left
@@ -12,38 +29,319 @@ norm_cover_2_right
 cr_cover_2_left
 cr_cover_2_right
 cr_cover_2_up
+cr_cover_1_up
+cr_cover_3_up
+cr_cover_8_up
+cr_cover_9_up
+norm_cover_1_left
+norm_cover_1_right
+norm_cover_3_left
+norm_cover_3_right
+norm_cover_8_left
+norm_cover_8_right
+norm_cover_9_left
+norm_cover_9_right
+loophole_9
+loophole_10
+loophole_11
+
+; The left hand is 32 cm from the right one in the poses of the slot 2 and 24 cm in those of the slot 8. The guard of AKS-74U and MP5 is long enough,
+; the hand is 5-7 cm before that of Groza.
 
 [norm_cover_2_left]
+animation_slot				= 2, 8
+look_in						= loophole_4_look_in_0
+look_idle					= loophole_4_look_idle_0
+look_out					= loophole_4_look_out_0
+reload						= loophole_4_reload_0
+grenade_0					= loophole_4_grenade_0
+grenade_1					= loophole_4_grenade_1
+grenade_2					= loophole_4_grenade_2
+throw_point					= -0.86, 1.38, -0.24
+heavy						= off
 crouch						= off
+facing						= off
+distance					= 0.35
 closed						= 0.4, 1.0, 1.5, 1.7
 open						= 1.25, 1.45
 hidden						= -0.17
 leaned						= -0.89
 
 [norm_cover_2_right]
+animation_slot				= 2, 8
+look_in						= loophole_5_look_in_0
+look_idle					= loophole_5_look_idle_0
+look_out					= loophole_5_look_out_0
+reload						= loophole_5_reload_0
+grenade_0					= loophole_5_grenade_0
+grenade_1					= loophole_5_grenade_1
+grenade_2					= loophole_5_grenade_2
+no_look_in					= loophole_5_no_look_in_0
+no_look_idle				= loophole_5_no_look_idle_0
+no_look_shoot				= loophole_5_no_look_shoot_0
+no_look_out					= loophole_5_no_look_out_0
+throw_point					= 0.88, 0.84, 0.08
+heavy						= off
 crouch						= off
+facing						= off
+distance					= 0.35
 closed						= 0.4, 1.0, 1.5, 1.7
 open						= 1.25, 1.45
 hidden						= 0.30
 leaned						= 0.80
 
 [cr_cover_2_left]
+animation_slot				= 2, 8
+look_in						= loophole_1_look_in_0
+look_idle					= loophole_1_look_idle_0
+look_out					= loophole_1_look_out_0
+reload						= loophole_1_reload_0
+grenade_0					= loophole_1_grenade_0
+grenade_1					= loophole_1_grenade_1
+grenade_2					= loophole_1_grenade_2
+jump						= loophole_1_jump_0
+jump_height					= 1.2
+throw_point					= -0.83, 0.75, -0.36
+heavy						= off
 crouch						= on
+facing						= off
+distance					= 0.35
 closed						= 0.4, 0.7, 1.05
 open						= 0.75, 0.95
 hidden						= -0.16
 leaned						= -0.90
 
 [cr_cover_2_right]
+animation_slot				= 2, 8
+look_in						= loophole_3_look_in_0
+look_idle					= loophole_3_look_idle_0
+look_out					= loophole_3_look_out_0
+reload						= loophole_3_reload_0
+grenade_0					= loophole_3_grenade_0
+grenade_1					= loophole_3_grenade_1
+grenade_2					= loophole_3_grenade_2
+no_look_in					= loophole_3_no_look_in_0
+no_look_idle				= loophole_3_no_look_idle_0
+no_look_shoot				= loophole_3_no_look_shoot_0
+no_look_out					= loophole_3_no_look_out_0
+jump						= loophole_3_jump_0
+jump_height					= 1.2
+throw_point					= 0.87, 0.55, 0.26
+heavy						= off
 crouch						= on
+facing						= off
+distance					= 0.35
 closed						= 0.4, 0.7, 1.05
 open						= 0.7, 0.9
 hidden						= 0.29
 leaned						= 0.67
 
 [cr_cover_2_up]
+animation_slot				= 2
+look_in						= loophole_2_look_in_0
+look_idle					= loophole_2_look_idle_0
+look_out					= loophole_2_look_out_0
+reload						= loophole_2_reload_0
+grenade_0					= loophole_2_grenade_0
+grenade_1					= loophole_2_grenade_1
+grenade_2					= loophole_2_grenade_2
+no_look_in					= loophole_2_no_look_in_0
+no_look_idle				= loophole_2_no_look_idle_0
+no_look_shoot				= loophole_2_no_look_shoot_0
+no_look_out					= loophole_2_no_look_out_0
+jump						= loophole_2_jump_0
+jump_height					= 1.2
+throw_point					= -0.02, 1.48, -0.37
 crouch						= on
+facing						= off
+distance					= 0.35
 closed						= 0.4, 0.7, 1.0
 open						= 1.2, 1.4
 hidden						= -0.07
 leaned						= -0.10
+
+; The other weapons have no animations for a cover, these poses are made of the ordinary ones : he sits, stands up to fire and sits down.
+
+[cr_cover_1_up]
+animation_slot				= 1
+idle						= cr_idle_1_1
+attack_idle					= norm_torso_1_aim_0
+attack_shoot				= norm_torso_1_attack_0
+attack_out					= cr_idle_1_in
+crouch						= on
+facing						= on
+distance					= 0.55
+closed						= 0.4, 0.7, 1.0
+open						= 1.4, 1.6
+hidden						= 0.04
+leaned						= 0.08
+
+[cr_cover_3_up]
+animation_slot				= 3
+idle						= cr_idle_3_1
+attack_idle					= norm_torso_3_aim_0
+attack_shoot				= norm_torso_3_attack_0
+attack_out					= cr_idle_3_in
+crouch						= on
+facing						= on
+distance					= 0.65
+closed						= 0.4, 0.7, 1.0
+open						= 1.4, 1.6
+hidden						= -0.04
+leaned						= 0.11
+
+[cr_cover_8_up]
+animation_slot				= 8
+idle						= cr_idle_8_1
+attack_idle					= norm_torso_8_aim_0
+attack_shoot				= norm_torso_8_attack_0
+attack_out					= cr_idle_8_in
+crouch						= on
+facing						= on
+distance					= 0.55
+closed						= 0.4, 0.7, 1.0
+open						= 1.4, 1.6
+hidden						= -0.02
+leaned						= 0.11
+
+[cr_cover_9_up]
+animation_slot				= 9
+idle						= cr_idle_9_1
+attack_idle					= norm_torso_9_aim_0
+attack_shoot				= norm_torso_9_attack_0
+attack_out					= cr_idle_9_in
+crouch						= on
+facing						= on
+distance					= 0.55
+closed						= 0.4, 0.7, 1.0
+open						= 1.4, 1.6
+hidden						= -0.02
+leaned						= 0.11
+
+; A corner without animations for it : he stands behind the wall, steps out aiming, fires and steps back.
+; The head is 0.1 m to the right of his middle when he aims, the barrel 0.15 m. The hidden one is measured at the shoulder that is nearer to the edge.
+
+[step_left]
+attack_in					= norm_walk_ls_0
+attack_out					= norm_walk_rs_0
+heavy						= off
+crouch						= off
+facing						= on
+distance					= 0.75
+step						= -0.9
+closed						= 0.4, 1.0, 1.5, 1.7
+open						= 1.4, 1.6
+hidden						= -0.25
+leaned						= -0.7
+
+[step_right]
+attack_in					= norm_walk_rs_0
+attack_out					= norm_walk_ls_0
+heavy						= off
+crouch						= off
+facing						= on
+distance					= 0.75
+step						= 0.7
+closed						= 0.4, 1.0, 1.5, 1.7
+open						= 1.4, 1.6
+hidden						= 0.35
+leaned						= 0.8
+
+[norm_cover_1_left]:step_left
+animation_slot				= 1
+idle						= norm_torso_1_idle_1
+attack_idle					= norm_torso_1_aim_0
+attack_shoot				= norm_torso_1_attack_0
+
+[norm_cover_1_right]:step_right
+animation_slot				= 1
+idle						= norm_torso_1_idle_1
+attack_idle					= norm_torso_1_aim_0
+attack_shoot				= norm_torso_1_attack_0
+
+[norm_cover_3_left]:step_left
+animation_slot				= 3
+idle						= norm_torso_3_idle_0
+attack_idle					= norm_torso_3_aim_0
+attack_shoot				= norm_torso_3_attack_0
+
+[norm_cover_3_right]:step_right
+animation_slot				= 3
+idle						= norm_torso_3_idle_0
+attack_idle					= norm_torso_3_aim_0
+attack_shoot				= norm_torso_3_attack_0
+
+[norm_cover_8_left]:step_left
+animation_slot				= 8
+idle						= norm_torso_8_idle_0
+attack_idle					= norm_torso_8_aim_0
+attack_shoot				= norm_torso_8_attack_0
+
+[norm_cover_8_right]:step_right
+animation_slot				= 8
+idle						= norm_torso_8_idle_0
+attack_idle					= norm_torso_8_aim_0
+attack_shoot				= norm_torso_8_attack_0
+
+[norm_cover_9_left]:step_left
+animation_slot				= 9
+idle						= norm_torso_9_idle_0
+attack_idle					= norm_torso_9_aim_0
+attack_shoot				= norm_torso_9_attack_0
+
+[norm_cover_9_right]:step_right
+animation_slot				= 9
+idle						= norm_torso_9_idle_0
+attack_idle					= norm_torso_9_aim_0
+attack_shoot				= norm_torso_9_attack_0
+
+; He sits on the floor with his back to a wall that hides nobody who crouches, his head is 0.87 m high.
+; Over the top he can fire only blindly, so these are for a corner : he lies down aside past it, or leans out on his elbow. A machine gun stands on the floor in the first one.
+
+[loophole_10]
+animation_slot				= 2, 8
+idle						= loophole_8_idle_0
+look_in						= loophole_8_look_in_0
+look_idle					= loophole_8_look_idle_0
+look_out					= loophole_8_look_out_0
+reload						= loophole_8_reload_0
+grenade_0					= loophole_8_grenade_0
+grenade_1					= loophole_8_grenade_1
+grenade_2					= loophole_8_grenade_2
+no_look_in					= loophole_8_attack_in_0
+no_look_idle				= loophole_8_attack_idle_0
+no_look_shoot				= loophole_8_attack_shoot_0
+no_look_out					= loophole_8_attack_out_0
+no_look_point				= 0.11, 1.02
+jump						= loophole_8_jump_0
+jump_height					= 0.6
+throw_point					= -0.09, 1.12, -0.19
+crouch						= on
+facing						= off
+distance					= 0.35
+closed						= 0.3, 0.5, 0.72
+open						= 0.2, 0.35
+hidden						= -0.15
+leaned						= -0.78
+
+[loophole_11]:loophole_10
+heavy						= off
+open						= 0.5, 0.65
+leaned						= 0.7
+
+; lies with his face to the enemy, the muzzle is 25 cm above the floor
+[loophole_9]
+animation_slot				= 2, 8
+in							= loophole_9_in_front_0
+out							= loophole_9_jump_1
+grenade_0					= "loophole_9_grenade_0_ 0"
+grenade_1					= loophole_9_grenade_1
+grenade_2					= loophole_9_grenade_2
+throw_point					= -0.45, 0.86, 0.78
+crouch						= on
+facing						= on
+entry						= 1.6
+distance					= 0
+open						= 0.25, 0.4
+hidden						= 0
+leaned						= 0

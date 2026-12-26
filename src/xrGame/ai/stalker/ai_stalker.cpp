@@ -35,12 +35,13 @@
 #include "../../detail_path_manager.h"
 #include "../../agent_manager.h"
 #include "../../agent_corpse_manager.h"
+#include "../../agent_plan_manager.h"
 #include "../../object_handler_planner.h"
 #include "../../object_handler_space.h"
 #include "../../memory_manager.h"
 #include "../../sight_manager.h"
 #include "../../ai_object_location.h"
-#include "../../stalker_movement_manager.h"
+#include "../../stalker_movement_manager_obstacles.h"
 #include "../../entitycondition.h"
 #include "../../script_engine.h"
 #include "ai_stalker_impl.h"
@@ -84,6 +85,7 @@ m_death_sound_enabled(true)
 	m_boneHitProtection = NULL;
 	m_power_fx_factor = flt_max;
 	m_wounded = false;
+	m_crawl_motion = eCrawlMotionNone;
 #ifdef DEBUG
 	m_debug_planner = 0;
 	m_dbg_hud_draw = false;
@@ -153,6 +155,10 @@ void CAI_Stalker::reinit()
 
 	m_can_kill_enemy = false;
 	m_can_kill_member = false;
+	m_can_kill_member_time = 0;
+	m_shot_count = 0;
+	m_discovery = 0.f;
+	m_discovery_time = 0;
 	m_pick_distance = 0.f;
 	m_pick_frame_id = 0;
 
@@ -160,7 +166,32 @@ void CAI_Stalker::reinit()
 
 	m_best_cover = 0;
 	m_best_cover_actual = false;
+	m_left_cover_position.set(0.f, 0.f, 0.f);
+	m_left_cover_time = 0;
 	m_best_cover_value = flt_max;
+	m_best_loophole_cover = 0;
+	m_last_jump_time = 0;
+	m_last_roll_time = 0;
+	m_suppression = 0.f;
+	m_suppression_time = 0;
+	m_fright = eFrightDeath;
+	m_fright_end_time = 0;
+	m_enemy_danger = 0.f;
+	m_stance = eStanceHold;
+	m_recoil = 0.f;
+	m_recoil_time = 0;
+	m_wound_stage = StalkerSpace::eWoundStageNone;
+	m_wound_stage_time = 0;
+	m_wound_stagger_time = 0;
+	m_fights_on = false;
+	m_wound_recovery_enabled = false;
+	m_medkit_time = 0;
+	m_healing = eHealingNone;
+	m_healing_stage = StalkerSpace::eWoundStageNone;
+	set_crawl_motion(eCrawlMotionNone);
+	m_crawl_distance = 0.f;
+	m_crawl_time = 0;
+	m_seize_end_time = 0;
 
 	m_throw_actual = false;
 	m_computed_object_position = Fvector().set(flt_max, flt_max, flt_max);
@@ -176,6 +207,13 @@ void CAI_Stalker::reinit()
 	m_throw_enabled = false;
 
 	m_last_throw_time = 0;
+	m_last_melee_time = 0;
+	m_launch.m_weapon = 0;
+	m_launch.m_fires = false;
+	m_launch.m_failed_time = 0;
+	m_next_launch_time = 0;
+	m_last_advance_time = 0;
+	m_next_close_attack_time = 0;
 
 	m_can_throw_grenades = true;
 	m_throw_time_interval = 20000;
@@ -222,9 +260,12 @@ void CAI_Stalker::LoadSounds(LPCSTR section)
 	sound().add(pSettings->r_string(section, "sound_running_in_danger"), 100, SOUND_TYPE_MONSTER_TALKING, 6, u32(eStalkerSoundMaskMovingInDanger), eStalkerSoundRunningInDanger, head_bone_name, xr_new<CStalkerSoundData>(this));
 	//	sound().add						(pSettings->r_string(section,"sound_walking_in_danger"),			100, SOUND_TYPE_MONSTER_TALKING,	6, u32(eStalkerSoundMaskMovingInDanger),			eStalkerSoundWalkingInDanger,			head_bone_name, xr_new<CStalkerSoundData>(this));
 	sound().add(pSettings->r_string(section, "sound_kill_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 5, u32(eStalkerSoundMaskKillWounded), eStalkerSoundKillWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
+	sound().add(READ_IF_EXISTS(pSettings, r_string, section, "sound_help_wounded", ""), 100, SOUND_TYPE_MONSTER_TALKING, 4, u32(eStalkerSoundMaskWounded), eStalkerSoundHelpWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
+	sound().add(READ_IF_EXISTS(pSettings, r_string, section, "sound_thanks", ""), 100, SOUND_TYPE_MONSTER_TALKING, 4, u32(eStalkerSoundMaskWounded), eStalkerSoundThanks, head_bone_name, xr_new<CStalkerSoundData>(this));
 	sound().add(pSettings->r_string(section, "sound_enemy_critically_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 4, u32(eStalkerSoundMaskEnemyCriticallyWounded), eStalkerSoundEnemyCriticallyWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
 	sound().add(pSettings->r_string(section, "sound_enemy_killed_or_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 4, u32(eStalkerSoundMaskEnemyKilledOrWounded), eStalkerSoundEnemyKilledOrWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
-	sound().add(pSettings->r_string(section, "sound_throw_grenade"), 100, SOUND_TYPE_MONSTER_TALKING, 5, u32(eStalkerSoundMaskKillWounded), eStalkerSoundThrowGrenade, head_bone_name, xr_new<CStalkerSoundData>(this));
+	sound().add(pSettings->r_string(section, "sound_throw_grenade"), 100, SOUND_TYPE_MONSTER_TALKING, 5, u32(eStalkerSoundMaskThrowGrenade), eStalkerSoundThrowGrenade, head_bone_name, xr_new<CStalkerSoundData>(this));
+	sound().add(READ_IF_EXISTS(pSettings, r_string, section, "sound_post_combat", ""), 100, SOUND_TYPE_MONSTER_TALKING, 5, u32(eStalkerSoundMaskPostCombat), eStalkerSoundPostCombat, head_bone_name, xr_new<CStalkerSoundData>(this));
 }
 
 void CAI_Stalker::reload(LPCSTR section)
@@ -465,6 +506,7 @@ void CAI_Stalker::reload(LPCSTR section)
 
 void CAI_Stalker::Die(CObject* who)
 {
+	if (fights_on()) PROBE_last_stand(*this, "is killed"); // PROBE
 //	movement().on_death();
 
 	notify_on_wounded_or_killed(who);
@@ -516,12 +558,31 @@ void CAI_Stalker::Load(LPCSTR section)
 {
 	CCustomMonster::Load(section);
 	CObjectHandler::Load(section);
+	// the poses are read here and not in the middle of the first fight
+	smart_cover::storage::instance();
+
 	sight().Load(section);
 
 	// skeleton physics
 	m_pPhysics_support->in_Load(section);
 
 	m_can_select_items = !!pSettings->r_bool(section, "can_select_items");
+
+	m_melee_distance = READ_IF_EXISTS(pSettings, r_float, section, "melee_distance", 1.8f);
+	m_melee_pressed_distance = READ_IF_EXISTS(pSettings, r_float, section, "melee_pressed_distance", 1.2f);
+	m_melee_interval = READ_IF_EXISTS(pSettings, r_u32, section, "melee_interval", 2000);
+	m_melee_hit_power = READ_IF_EXISTS(pSettings, r_float, section, "melee_hit_power", .2f);
+	m_melee_shove_impulse = READ_IF_EXISTS(pSettings, r_float, section, "melee_shove_impulse", 250.f);
+	m_melee_stun_power = READ_IF_EXISTS(pSettings, r_float, section, "melee_stun_power", .25f);
+
+	m_grenade_min_delay = READ_IF_EXISTS(pSettings, r_float, section, "grenade_min_delay", 200.f);
+	m_grenade_max_delay = READ_IF_EXISTS(pSettings, r_float, section, "grenade_max_delay", 700.f);
+	m_grenade_alarm_distance = READ_IF_EXISTS(pSettings, r_float, section, "grenade_alarm_distance", 15.f);
+
+	m_stun_kneel_time = READ_IF_EXISTS(pSettings, r_u32, section, "stun_kneel_time", 2000);
+	m_stun_armor_factor = READ_IF_EXISTS(pSettings, r_float, section, "stun_armor_factor", .6f);
+
+	load_wound_stages(section);
 }
 
 BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
@@ -613,19 +674,103 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float novice_rank_visibility = pSettings->r_float("ranks_properties", "visibility_novice_k");
 	static float expirienced_rank_visibility = pSettings->r_float("ranks_properties", "visibility_experienced_k");
 
+	static float novice_rank_hearing = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "hearing_novice_k", 1.f);
+	static float expirienced_rank_hearing = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "hearing_experienced_k", 1.f);
+
 	static float novice_rank_dispersion = pSettings->r_float("ranks_properties", "dispersion_novice_k");
 	static float expirienced_rank_dispersion = pSettings->r_float("ranks_properties", "dispersion_experienced_k");
 
+	static float novice_rank_speed = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "speed_novice_k", 1.f);
+	static float expirienced_rank_speed = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "speed_experienced_k", 1.f);
 
-	CHARACTER_RANK_VALUE rank = Rank();
-	clamp(rank, 0, 100);
-	float rank_k = float(rank) / 100.f;
+	static float novice_rank_delay = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "delay_novice_k", 1.f);
+	static float expirienced_rank_delay = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "delay_experienced_k", 1.f);
+
+	static float novice_rank_cover = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "cover_novice_k", 1.f);
+	static float expirienced_rank_cover = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "cover_experienced_k", 1.f);
+
+	static float novice_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_novice_k", 0.f);
+	static float expirienced_rank_panic = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "panic_experienced_k", 0.f);
+	static float novice_rank_fright = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "fright_novice_k", 0.f);
+	static float expirienced_rank_fright = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "fright_experienced_k", 0.f);
+	static LPCSTR fearless_communities = READ_IF_EXISTS(pSettings, r_string, "ranks_properties", "fearless_communities", "");
+
+	static float novice_rank_recovery = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "recovery_novice_k", 0.f);
+	static float expirienced_rank_recovery = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "recovery_experienced_k", 0.f);
+
+	static float novice_rank_last_stand = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "last_stand_novice_k", 0.f);
+	static float expirienced_rank_last_stand = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "last_stand_experienced_k", 0.f);
+
+	static float novice_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_novice_k", 1.f);
+	static float expirienced_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_experienced_k", 1.f);
+
+	static float novice_rank_clumsiness = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "clumsiness_novice_k", 1.f);
+	static float expirienced_rank_clumsiness = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "clumsiness_experienced_k", 1.f);
+
+	static float novice_rank_confusion = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "confusion_novice_k", 0.f);
+	static float expirienced_rank_confusion = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "confusion_experienced_k", 0.f);
+
+	static float novice_rank_grenade = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "grenade_novice_k", 1.f);
+	static float expirienced_rank_grenade = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "grenade_experienced_k", 1.f);
+
+	static float novice_rank_roll = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "roll_novice_k", 0.f);
+	static float expirienced_rank_roll = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "roll_experienced_k", 0.f);
+
+	static float novice_rank_healing = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "healing_novice_k", 0.f);
+	static float expirienced_rank_healing = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "healing_experienced_k", 0.f);
+	static float min_rank_healing = .03f;		// nobody is hopeless
+
+	// a master begins at 900, see the rating in game_relations.ltx; the original game took everybody over 100 for the best
+	float rank_k = float(Rank()) / 900.f;
+	clamp(rank_k, 0.f, 1.f);
 	m_fRankImmunity = novice_rank_immunity + (expirienced_rank_immunity - novice_rank_immunity) * rank_k;
-	m_fRankVisibility = novice_rank_visibility + (expirienced_rank_visibility - novice_rank_visibility) * rank_k;
 	m_fRankDisperison = expirienced_rank_dispersion + (novice_rank_dispersion - expirienced_rank_dispersion) * (1 - rank_k);
 
-	if (!fis_zero(SpecificCharacter().panic_threshold()))
+	// two men of the same rank are not the same : one is quick and careless, another is slow and careful, and they stay so
+	static float rank_spread = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "spread", 0.f);
+	CRandom character(s32(u32(ID())*73856093));
+	auto personal = [&](float novice, float expirienced) {
+		float k = rank_k + character.randFs(rank_spread);
+		clamp(k, 0.f, 1.f);
+		return novice + (expirienced - novice) * k;
+	};
+	m_fRankVisibility = personal(novice_rank_visibility, expirienced_rank_visibility);
+	m_fRankHearing = personal(novice_rank_hearing, expirienced_rank_hearing);
+	m_fRankSpeed = personal(novice_rank_speed, expirienced_rank_speed);
+	m_fRankDelay = personal(novice_rank_delay, expirienced_rank_delay);
+	m_fRankCover = personal(novice_rank_cover, expirienced_rank_cover);
+	m_fRankPanic = personal(novice_rank_panic, expirienced_rank_panic);
+	m_fRankSuppression = personal(novice_rank_suppression, expirienced_rank_suppression);
+	m_fRankRecovery = _max(personal(novice_rank_recovery, expirienced_rank_recovery), 0.f);
+	m_fRankLastStand = personal(novice_rank_last_stand, expirienced_rank_last_stand);
+	m_fRankClumsiness = personal(novice_rank_clumsiness, expirienced_rank_clumsiness);
+	m_fRankConfusion = _max(personal(novice_rank_confusion, expirienced_rank_confusion), 0.f);
+	m_fRankGrenade = clampr(personal(novice_rank_grenade, expirienced_rank_grenade), 0.f, 1.f);
+	m_fRankRoll = clampr(personal(novice_rank_roll, expirienced_rank_roll), 0.f, 1.f);
+	m_fRankHealing = _max(personal(novice_rank_healing, expirienced_rank_healing), min_rank_healing);
+	m_fRankFright = _max(personal(novice_rank_fright, expirienced_rank_fright), 0.f);
+	m_fRankStrength = personal(rank_strength(0), rank_strength(900));
+
+	static LPCSTR const mistakes[] = { "miss", "freeze", "duck", "stray", "return" };	// of EGrenadeMistake
+	for (u32 i = 0; i < eGrenadeMistakeNone; ++i) {
+		string64 novice, expirienced;
+		sprintf_s(novice, "grenade_%s_novice_k", mistakes[i]);
+		sprintf_s(expirienced, "grenade_%s_experienced_k", mistakes[i]);
+		m_fRankGrenadeMistakes[i] = _max(personal(READ_IF_EXISTS(pSettings, r_float, "ranks_properties", novice, 0.f), READ_IF_EXISTS(pSettings, r_float, "ranks_properties", expirienced, 0.f)), 0.f);
+	}
+
+	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
+	if (SpecificCharacter().panic_threshold() >= 0.f) {
 		m_panic_threshold = SpecificCharacter().panic_threshold();
+		m_fRankPanic = 0.f;
+	}
+	if ((story_id() != INVALID_STORY_ID) || strstr(fearless_communities, *CharacterInfo().Community().id()))
+		m_fRankPanic = m_fRankFright = m_fRankGrenadeMistakes[eGrenadeMistakeDuck] = 0.f;
+	if (pSettings->section_exist("communities_suppression"))
+		m_fRankSuppression *= READ_IF_EXISTS(pSettings, r_float, "communities_suppression", *CharacterInfo().Community().id(), 1.f);
+	m_healing_readiness = pSettings->section_exist("communities_healing") ? READ_IF_EXISTS(pSettings, r_float, "communities_healing", *CharacterInfo().Community().id(), 1.f) : 1.f;
+	if (pSettings->section_exist("communities_last_stand"))
+		m_fRankLastStand *= READ_IF_EXISTS(pSettings, r_float, "communities_last_stand", *CharacterInfo().Community().id(), 1.f);
 
 	sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
 
@@ -890,6 +1035,13 @@ void CAI_Stalker::UpdateCL()
 		inherited::UpdateCL();
 	STOP_PROFILE
 
+	// he has just landed and goes on at once, not when his turn to think comes
+	if (g_Alive() && !GetScriptControl() && (m_last_jump_time == Device.dwTimeGlobal) && animation().global_selector()) {
+		validate_ai_locations();
+		movement().set_build_path_at_once();
+		Think();
+	}
+
 		START_PROFILE("stalker/client_update/physics")
 		m_pPhysics_support->in_UpdateCL();
 	STOP_PROFILE
@@ -916,6 +1068,9 @@ void CAI_Stalker::UpdateCL()
 				if (weapon_shot_effector().IsActive())
 					weapon_shot_effector().Update();
 			STOP_PROFILE
+
+			update_crawl();
+			update_seize();
 		}
 #ifdef DEBUG
 	debug_text();
@@ -937,6 +1092,23 @@ CPHDestroyable*		CAI_Stalker::ph_destroyable()
 
 #include "../../enemy_manager.h"
 #include "../../ai_object_location_impl.h"
+
+// who goes with his back to an enemy within 50 metres that sees him, every time that is longer than half a second, and once a minute the sum // PROBE
+static void PROBE_back(CAI_Stalker &man, float dt) { // PROBE
+	struct record { u32 start; string512 text; }; static xr_map<u16,record> records; static float open_time = 0.f, fight_time = 0.f; static u32 sum_time = Device.dwTimeGlobal; // PROBE
+	record &r = records[man.ID()]; const CEntityAlive *enemy = 0; bool const alive = !!man.g_Alive(); // PROBE
+	for (u32 i = 0, n = Level().Objects.o_count(); (i < n) && !enemy && alive && (man.movement().speed() > .3f); ++i) { // PROBE
+		CObject *object = Level().Objects.o_get_by_iterator(i); if (object->Position().distance_to_sqr(man.Position()) > _sqr(50.f)) continue; const CEntityAlive *other = smart_cast<const CEntityAlive*>(object); // PROBE
+		if (!other || (other == &man) || !other->g_Alive() || !man.is_relation_enemy(other) || !other->visual_memory() || !other->visual_memory()->visible_now(&man)) continue; // PROBE
+		float yaw, pitch; Fvector().sub(other->Position(),man.Position()).getHP(yaw,pitch); if (angle_difference(-yaw,man.movement().m_body.current.yaw) > 2.f*PI/3.f) enemy = other; } // PROBE
+	if (alive && man.memory().enemy().selected()) fight_time += dt; if (enemy) open_time += dt; // PROBE
+	if (Device.dwTimeGlobal > sum_time + 60000) { if (fight_time > 0.f) Msg("PROBE_BACK sum : %.1f s with an open back in %.0f s of all men in a fight, %.2f s a minute for a man",open_time,fight_time,60.f*open_time/fight_time); open_time = fight_time = 0.f; sum_time = Device.dwTimeGlobal; } // PROBE
+	if (!enemy) { if (r.text[0]) Msg("%s for %.1f s alive %d",r.text,float(Device.dwTimeGlobal - r.start)/1000.f,alive); r.start = 0; r.text[0] = 0; return; } // PROBE
+	if (!r.start) r.start = Device.dwTimeGlobal; if (r.text[0] || (Device.dwTimeGlobal < r.start + 500)) return; // PROBE
+	LPCSTR action = "-"; if (man.brain().initialized()) { CScriptActionBase *current = &man.brain().current_action(); while (CScriptActionPlannerAction *planner = smart_cast<CScriptActionPlannerAction*>(current)) { if (!planner->initialized()) break; current = &planner->current_action(); } action = typeid(*current).name(); } // PROBE
+	const CWeapon *weapon = smart_cast<const CWeapon*>(man.best_weapon()); const xr_vector<const CEntityAlive*> &known = man.memory().enemy().objects(); // PROBE
+	sprintf_s(r.text,"PROBE_BACK %d rank %d %s enemy %d at %.1f m selected %d known %d seen %d ammo %d state %d mental %d run %d speed %.1f plan %d turn %d",man.ID(),man.Rank(),action,enemy->ID(),enemy->Position().distance_to(man.Position()),man.memory().enemy().selected() == enemy,std::find(known.begin(),known.end(),enemy) != known.end(),man.memory().visual().visible_now(enemy),weapon ? weapon->GetAmmoElapsed() : -1,weapon ? int(weapon->GetState()) : -1,int(man.movement().mental_state()),man.movement().movement_type() == eMovementTypeRun,man.movement().speed(),int(man.agent_manager().plan().current_plan()),man.agent_manager().plan().can_run(&man)); // PROBE
+} // PROBE
 
 void CAI_Stalker::shedule_Update(u32 DT)
 {
@@ -988,6 +1160,10 @@ void CAI_Stalker::shedule_Update(u32 DT)
 			memory().update(dt);
 		STOP_PROFILE
 
+		update_wound_stage();
+		update_healing();
+		update_wound_recovery(dt);
+
 			STOP_PROFILE
 	}
 
@@ -1009,6 +1185,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 				if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
 #endif
 					Think();
+			PROBE_back(*this,dt); // PROBE
 			m_dwLastUpdateTime = Device.dwTimeGlobal;
 			Device.Statistic->AI_Think.End();
 			VERIFY(_valid(Position()));
@@ -1148,18 +1325,18 @@ void CAI_Stalker::net_Relcase(CObject*	 O)
 	inherited::net_Relcase(O);
 
 	sight().remove_links(O);
-//	movement().remove_links(O);
+	movement().remove_links(O);
+	m_pPhysics_support->in_NetRelcase(O);
 
 	if (!g_Alive())
 		return;
 
 	agent_manager().remove_links(O);
-	m_pPhysics_support->in_NetRelcase(O);
 }
 
 CMovementManager *CAI_Stalker::create_movement_manager()
 {
-	return	(m_movement_manager = xr_new<CStalkerMovementManager>(this));
+	return	(m_movement_manager = xr_new<stalker_movement_manager_obstacles>(this));
 }
 
 CSound_UserDataVisitor *CAI_Stalker::create_sound_visitor()

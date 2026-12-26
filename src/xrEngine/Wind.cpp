@@ -12,11 +12,18 @@
 #include "render.h"
 
 ENGINE_API float			ps_wind_speed		= -1.f;
+ENGINE_API float			ps_smoke_amount		= 1.f;
 
 static const float			max_speed			= 20.f;		// metres a second at wind_strength_factor 1
 static const float			far_radius			= 14.f;		// where things are born around the camera, in a strong wind farther up the wind
 static const float			lost_radius			= 26.f;
 static const u32			max_born			= 8;		// of a kind in a frame
+static const u32			max_dust			= 300;		// puffs of dust and of smoke
+static const float			smoke_cell			= 3.f;		// metres
+static const float			smoke_step			= .25f;		// seconds
+static const u32			max_smoke			= 1500;		// cells
+static const float			most_smoke			= .9f;		// thickness of a metre: a hand is seen through any of it
+static const float			ball_fade			= 3.f;		// seconds
 
 struct CEffect_Wind::SKind
 {
@@ -38,6 +45,19 @@ const CEffect_Wind::SKind	CEffect_Wind::kinds	[KINDS] =
 	{	6.f,	80.f,	{ .08f, .15f },		1.8f,	.55f,	.15f,	.12f,	false	},	// straw
 	{	11.f,	6.f,	{ .14f, .26f },		9.f,	.35f,	.22f,	.05f,	true	},	// plate
 	{	9.f,	6.f,	{ .22f, .38f },		5.f,	.50f,	.45f,	.85f,	false	},	// twig
+};
+
+struct CEffect_Wind::SSide
+{
+	Fvector					way;
+	s64						step;		// from GetCell of a cell to that of the next one
+};
+
+const CEffect_Wind::SSide	CEffect_Wind::sides	[SIDES] =		// two by two, the second is the back of the first
+{
+	{ { 1.f, 0.f, 0.f }, 1 },				{ { -1.f, 0.f, 0.f }, -1 },
+	{ { 0.f, 1.f, 0.f }, s64(1) << 21 },	{ { 0.f, -1.f, 0.f }, -(s64(1) << 21) },
+	{ { 0.f, 0.f, 1.f }, s64(1) << 42 },	{ { 0.f, 0.f, -1.f }, -(s64(1) << 42) },
 };
 
 static float GetHash(int x, int y)
@@ -75,6 +95,8 @@ CEffect_Wind::CEffect_Wind()
 	m_direction.set			(0.f, 0.f, 1.f);
 	m_travelled.set			(0.f, 0.f);
 	m_begin					= ::Random.randF(0.f, 1000.f);
+	m_smoke_in				= 0.f;
+	m_volume_frame			= 0;
 }
 
 CEffect_Wind::~CEffect_Wind()
@@ -301,7 +323,7 @@ void CEffect_Wind::AddDust(const Fvector& place, const Fvector& normal, LPCSTR m
 	u32						kind		= 0;
 	while (kind < sizeof(dusts) / sizeof(dusts[0]) && !strstr(material, dusts[kind].name))
 		++kind;
-	if (kind == sizeof(dusts) / sizeof(dusts[0]) || dust.size() > 200 || place.distance_to(Device.vCameraPosition) > 45.f)
+	if (kind == sizeof(dusts) / sizeof(dusts[0]) || dust.size() > max_dust - 40 || place.distance_to(Device.vCameraPosition) > 45.f)
 		return;
 	const Fvector			before		= Fvector().mad(place, normal, .1f);
 	const bool				is_open		= IsOpen(before);
@@ -326,10 +348,9 @@ void CEffect_Wind::AddDust(const Fvector& place, const Fvector& normal, LPCSTR m
 	}
 }
 
-// Puffs of dust over bare ground, where a gust sweeps it. None as long as the ground is wet.
 void CEffect_Wind::AddSmoke(const Fvector& place, const Fvector& way, float much)
 {
-	if (dust.size() > 300 || place.distance_to(Device.vCameraPosition) > 60.f)
+	if (dust.size() >= max_dust || place.distance_to(Device.vCameraPosition) > 60.f)
 		return;
 	Dust					puff;
 	puff.P.mad				(place, way, ::Random.randF(.1f, .35f));
@@ -348,6 +369,7 @@ void CEffect_Wind::AddSmoke(const Fvector& place, const Fvector& way, float much
 	dust.push_back			(puff);
 }
 
+// Puffs of dust over bare ground, where a gust sweeps it. None as long as the ground is wet.
 void CEffect_Wind::UpdateDust()
 {
 	const float				from		= 6.f;		// speed of the wind that begins to lift it
@@ -403,6 +425,408 @@ void CEffect_Wind::UpdateDust()
 }
 
 //////////////////////////////////////////////////////////////////////////
+// The smoke that stays
+
+// Three numbers in one, so all cells are equally far from the next one on the same side.
+u64 CEffect_Wind::GetCell(const Fvector& place)
+{
+	const int				middle	= 1 << 20;
+	return					u64(iFloor(place.x / smoke_cell) + middle) | u64(iFloor(place.y / smoke_cell) + middle) << 21 | u64(iFloor(place.z / smoke_cell) + middle) << 42;
+}
+
+float CEffect_Wind::GetThickness(const Smoke& in)
+{
+	return					most_smoke * (1.f - expf(-ps_smoke_amount * in.amount / most_smoke));
+}
+
+float CEffect_Wind::GetThickness(const Source& ball)
+{
+	return					1.3f * _min(ps_smoke_amount, 1.f) * clampr(1.f + ball.life / ball_fade, 0.f, 1.f);
+}
+
+// It creeps over the ground first and lifts itself as it grows.
+Fvector4 CEffect_Wind::GetBall(const Source& source)
+{
+	const float				radius	= .3f + 2.2f * (1.f - expf(-source.age / 3.f));
+	return					Fvector4().set(source.P.x, source.P.y + .45f * radius, source.P.z, radius);
+}
+
+float CEffect_Wind::GetClear(const Fvector& from, const Fvector& to) const
+{
+	if (smoke.empty())
+		return				1.f;
+	const float				length		= from.distance_to(to);
+	const u32				steps		= iCeil(length / smoke_cell * 2.f);
+	float					thickness	= 0.f;
+	for (u32 i = 0; i < steps; ++i) {
+		const xr_map<u64, Smoke>::const_iterator	in	= smoke.find(GetCell(Fvector().lerp(from, to, (float(i) + .5f) / float(steps))));
+		if (in != smoke.end())
+			thickness		+= GetThickness(in->second) * length / float(steps);
+	}
+	for (u32 i = 0; i < sources.size() && length > EPS_L; ++i) {
+		const Fvector4		ball	= GetBall(sources[i]);
+		const Fvector		way		= Fvector().sub(to, from).div(length);
+		const Fvector		path	= { ball.x - from.x, ball.y - from.y, ball.z - from.z };
+		const float			along	= path.dotproduct(way);
+		const float			half	= _sqrt(_max(_sqr(ball.w) + _sqr(along) - path.square_magnitude(), 0.f));
+		thickness			+= GetThickness(sources[i]) * _max(_min(along + half, length) - _max(along - half, 0.f), 0.f) * .7f;		// it is soft
+	}
+	return					expf(-thickness);
+}
+
+CEffect_Wind::Smoke* CEffect_Wind::FindSmoke(const Fvector& place)
+{
+	const u64				cell	= GetCell(place);
+	const xr_map<u64, Smoke>::iterator	in	= smoke.find(cell);
+	if (in != smoke.end())
+		return				&in->second;
+	if (smoke.size() >= max_smoke)
+		return				NULL;
+	Smoke					fresh	= { place };
+	for (u32 i = 0; i < SIDES; ++i)
+		fresh.room[i]		= flt_max;
+	fresh.is_open			= IsOpen(place);
+	return					&smoke.insert(std::make_pair(cell, fresh)).first->second;
+}
+
+void CEffect_Wind::AddSmoke(const Fvector& place, float shots, float time)
+{
+	if (time > 0.f) {
+		const Source		source	= { place, shots / time, 0.f, time };
+		sources.push_back	(source);
+		return;
+	}
+	Smoke* const			in		= FindSmoke(place);
+	if (in)
+		in->amount			+= shots * .13f;
+}
+
+// To the cells that lie farther from there, as far as they are known already.
+void CEffect_Wind::BlowSmoke(const Fvector& place, float radius)
+{
+	int						rays	= 0;
+	for (xr_map<u64, Smoke>::iterator it = smoke.begin(); it != smoke.end(); ++it) {
+		Smoke&				in		= it->second;
+		const Fvector		away	= Fvector().sub(in.P, place);
+		const float			power	= .6f * (1.f - away.magnitude() / radius);
+		for (u32 side = 0; side < SIDES && power > 0.f; ++side) {
+			const float		flow	= power * _max(Fvector(away).normalize_safe().dotproduct(sides[side].way), 0.f) * .5f * in.amount;
+			Smoke* const	next	= flow > 0.f && !(in.walls & (1 << side)) ? FindNext(it->first, in, side, flow, rays) : NULL;
+			if (next)
+				Move		(in, *next, flow);
+		}
+	}
+}
+
+void CEffect_Wind::Move(Smoke& from, Smoke& to, float flow)
+{
+	const float				pale	= flow * from.pale / _max(from.amount, EPS_S);
+	to.gain					+= flow;
+	to.pale_gain			+= pale;
+	from.gain				-= flow;
+	from.pale_gain			-= pale;
+}
+
+// A door is narrower than a cell: round the edge of what stands between two places, half way and a step aside.
+bool CEffect_Wind::HasDoor(const Fvector& from, const Fvector& to, int& rays)
+{
+	const float				aside	= .9f;
+	const Fvector			across	= Fvector().set(from.z - to.z, 0.f, to.x - from.x).normalize_safe();
+	if (_abs(to.y - from.y) > smoke_cell * .5f)
+		return				false;
+	for (float step = -aside; step < aside * 2.f; step += aside * 2.f) {
+		const Fvector		middle	= Fvector().lerp(from, to, .5f).mad(across, step);
+		const Fvector		ends[2]	= { from, to };
+		bool				is_clear	= true;
+		for (u32 i = 0; i < 2 && is_clear; ++i) {
+			const Fvector	way		= Fvector().sub(middle, ends[i]);
+			const float		length	= way.magnitude();
+			float			distance;
+			is_clear		= length > EPS_L && !RayPick(ends[i], Fvector(way).div(length), length, distance);
+			--rays;
+		}
+		if (is_clear)
+			return			true;
+	}
+	return					false;
+}
+
+// The cell on that side, a new one if enough flows there, or NULL. A ray asks for the wall between two cells once in their life.
+CEffect_Wind::Smoke* CEffect_Wind::FindNext(u64 cell, Smoke& from, u32 side, float flow, int& rays)
+{
+	const u8				there	= u8(1 << side), back = u8(1 << (side ^ 1));
+	const xr_map<u64, Smoke>::iterator	next	= smoke.find(cell + sides[side].step);
+	const bool				is_new	= next == smoke.end();
+	if (!is_new && (from.asked & there))
+		return				&next->second;
+	if (rays <= 0 || (is_new && (smoke.size() >= max_smoke * 9 / 10 || flow < (from.is_open ? .02f : .002f))))
+		return				NULL;
+
+	from.asked				|= there;
+	--rays;
+	float					distance;
+	if (!is_new) {
+		Smoke&				other	= next->second;
+		Fvector				way		= Fvector().sub(other.P, from.P);
+		const float			length	= way.magnitude();
+		other.asked			|= back;
+		if (!RayPick(from.P, way.div(length), length, distance))
+			return			&other;
+		const float			slant	= way.dotproduct(sides[side].way);
+		from.room[side]		= distance * slant;
+		other.room[side ^ 1]	= (length - distance) * slant;
+		if (HasDoor(from.P, other.P, rays))
+			return			&other;
+		other.walls			|= back;
+		from.walls			|= there;
+		return				NULL;
+	}
+	// straight on as far as there is room
+	const float				gap		= .3f;		// before a wall
+	const bool				is_wall	= RayPick(from.P, sides[side].way, smoke_cell + gap, distance);
+	const Fvector			beyond	= Fvector().mad(from.P, sides[side].way, smoke_cell);
+	Fvector					place	= is_wall ? Fvector().mad(from.P, sides[side].way, distance - gap) : beyond;
+	const bool				is_near	= GetCell(place) != cell + sides[side].step;
+	if (is_near) {
+		from.room[side]		= distance;
+		if (!HasDoor(from.P, beyond, rays)) {
+			from.walls		|= there;
+			return			NULL;
+		}
+		place				= beyond;
+	}
+	--rays;
+	Smoke* const			fresh	= FindSmoke(place);
+	if (fresh) {
+		fresh->asked		|= back;
+		if (is_wall)
+			fresh->room[is_near ? side ^ 1 : side]	= is_near ? smoke_cell - distance : gap;
+	}
+	return					fresh;
+}
+
+// Under a roof it goes evenly to all sides, under the sky with the wind and soon there is nothing left of it.
+void CEffect_Wind::SpreadSmoke()
+{
+	static const float		shares	[SIDES]	= { 1.15f, 1.15f, .75f, 1.f, 1.15f, 1.15f };	// it creeps sooner than it climbs
+	int						rays	= 96;
+	for (xr_map<u64, Smoke>::iterator it = smoke.begin(); it != smoke.end(); ++it) {
+		Smoke&				in		= it->second;
+		const float			wind	= in.is_open ? _min(GetSpeed(in.P) * .5f / smoke_cell, 1.4f) : 0.f;
+		// the smoke of a grenade is heavy: it rolls on where it is thick and has an edge, that of the powder goes everywhere
+		const float			mixes	= .28f * (1.f - in.pale / _max(in.amount, EPS_S) * (1.f - _min(in.amount / .6f, 1.f)));
+		for (u32 side = 0; side < SIDES && in.amount > 0.f; ++side) {
+			if (in.walls & (1 << side))
+				continue;
+			const float		flow	= in.amount * smoke_step * (mixes * shares[side] + wind * _max(m_direction.dotproduct(sides[side].way), 0.f));
+			Smoke* const	next	= FindNext(it->first, in, side, flow, rays);
+			if (next)
+				Move		(in, *next, flow);
+			else if (in.is_open && !(in.walls & (1 << side)))
+				in.gain		-= flow;
+		}
+	}
+	for (xr_map<u64, Smoke>::iterator it = smoke.begin(); it != smoke.end(); ) {
+		Smoke&				in		= it->second;
+		const float			thins	= 1.f + smoke_step * (.02f + .03f * in.amount + (in.is_open ? .2f : 0.f));
+		in.amount			= _max(in.amount + in.gain, 0.f) / thins;
+		in.pale				= clampr((in.pale + in.pale_gain) / thins, 0.f, in.amount);
+		in.gain				= in.pale_gain = 0.f;
+		if (in.amount < .001f)
+			smoke.erase		(it++);
+		else
+			++it;
+	}
+}
+
+// As large puffs, most of them near the camera and before it: what is farther is hidden by them.
+void CEffect_Wind::ShowSmoke()
+{
+	const float				most		= 130.f;	// puffs
+	const float				life		= 6.5f;
+	const float				picture		= .26f * 2.f / PI;		// share of a puff that covers, on the average of its texture and of its life
+	const Fvector&			eye			= Device.vCameraPosition;
+	const auto				GetWeight	= [&eye](const Smoke& in) {
+		const Fvector		to			= { in.P.x - eye.x, (in.P.y - eye.y) * 3.f, in.P.z - eye.z };
+		const float			thickness	= GetThickness(in);
+		if (thickness < .01f || to.square_magnitude() > _sqr(45.f))
+			return			0.f;
+		const bool			is_before	= to.x * Device.vCameraDirection.x + to.z * Device.vCameraDirection.z > -2.f;
+		return				thickness * (is_before ? 1.f : .35f) / (1.f + _sqr(to.square_magnitude() / _sqr(10.f)));
+	};
+	float					sum			= 0.f;
+	for (xr_map<u64, Smoke>::const_iterator it = smoke.begin(); it != smoke.end(); ++it)
+		sum					+= GetWeight(it->second);
+	for (xr_map<u64, Smoke>::const_iterator it = smoke.begin(); it != smoke.end() && dust.size() < max_dust; ++it) {
+		const Smoke&		in			= it->second;
+		const float			weight		= GetWeight(in);
+		if (!weight)
+			continue;
+		// the fewer there are of them, the more each of them covers; thin smoke needs only a few
+		const bool			is_at_wall	= !!(in.walls & (1 | 2 | 16 | 32));		// on the other side of it they would be seen too
+		const float			size		= _min(2.4f + .12f * in.P.distance_to(eye), is_at_wall ? 3.f : 4.f);
+		const float			covers		= GetThickness(in) * _sqr(smoke_cell) * smoke_cell / (_sqr(2.f * size) * picture);
+		const float			count		= _min(_min(most * weight / sum, 3.f), covers / .1f);
+		if (::Random.randF() > count * smoke_step / life)
+			continue;
+		Dust				puff;
+		puff.P				= in.P;
+		for (u32 i = 0; i < 3; ++i)
+			puff.P[i]		+= ::Random.randF(in.walls & (2 << i * 2) ? 0.f : -.5f, in.walls & (1 << i * 2) ? 0.f : .5f) * smoke_cell;
+		puff.speed.random_dir	().mul(::Random.randF(.05f, .2f));
+		puff.color.set		(.74f, .75f, .78f);
+		puff.life			= life * ::Random.randF(.75f, 1.25f);
+		puff.spread			= size * .3f / puff.life;
+		puff.size			= size * .85f;
+		puff.drag			= 0.f;
+		puff.drift			= in.is_open ? .5f : 0.f;
+		puff.turn			= ::Random.randF(0.f, PI_MUL_2);
+		puff.alpha			= _min(covers / count, .7f);
+		puff.come			= puff.life * .5f;
+		puff.age			= 0.f;
+		dust.push_back		(puff);
+	}
+}
+
+void CEffect_Wind::UpdateSmoke()
+{
+	if (Device.dwPrecacheFrame || ps_smoke_amount <= 0.f) {		// a level begins, or there shall be none
+		smoke.clear			();
+		sources.clear		();
+		return;
+	}
+	m_smoke_in				-= Device.fTimeDelta;
+	const bool				is_step	= m_smoke_in <= 0.f;
+	for (u32 i = 0; i < sources.size(); ) {
+		Source&				source	= sources[i];
+		source.age			+= Device.fTimeDelta;
+		source.life			-= Device.fTimeDelta;
+		// a metre above the ground it has room to go
+		Smoke* const		in		= is_step && source.life > 0.f ? FindSmoke(Fvector().set(source.P.x, source.P.y + 1.f, source.P.z)) : NULL;
+		if (in) {
+			in->amount		+= source.shots * smoke_step * .13f;
+			in->pale		+= source.shots * smoke_step * .13f;
+		}
+		if (source.life > -ball_fade)
+			++i;
+		else {
+			source			= sources.back();
+			sources.pop_back	();
+		}
+	}
+	if (!is_step)
+		return;
+	m_smoke_in				= smoke_step;
+	SpreadSmoke				();
+	if (!IsSmokeVolume())
+		ShowSmoke			();
+}
+
+bool CEffect_Wind::IsSmokeVolume() const
+{
+	return					m_volume_frame && Device.dwFrame <= m_volume_frame + 2;
+}
+
+// Where the smoke of a cell ends on that side, 3 bits: 7 on the far one and 0 on the near one is no wall.
+static u32 GetEnd(const Fvector& place, const Fvector& way, float room, u32 side)
+{
+	if (room == flt_max)
+		return				side & 1 ? 0 : 7;
+	const u32				axis	= side / 2;
+	const float				at		= place[axis] + way[axis] * room;
+	const float				inside	= (at - floorf(place[axis] / smoke_cell) * smoke_cell) / smoke_cell * 7.f;
+	return					side & 1 ? clampr(iFloor(inside + .5f) + 1, 1, 7) : clampr(iFloor(inside + .5f) - 1, 0, 6);
+}
+
+void CEffect_Wind::FillSmoke(SmokeBox& box, const Fvector& eye)
+{
+	m_volume_frame			= Device.dwFrame;
+	ZeroMemory				(&box, sizeof(box));
+	const int				first	[3]	= { iFloor(eye.x / smoke_cell) - SmokeBox::WIDTH / 2, iFloor(eye.y / smoke_cell) - SmokeBox::HEIGHT / 2, iFloor(eye.z / smoke_cell) - SmokeBox::WIDTH / 2 };
+	const int				size	[3]	= { SmokeBox::WIDTH, SmokeBox::HEIGHT, SmokeBox::WIDTH };
+	const int				steps	[3]	= { 1, SmokeBox::WIDTH * SmokeBox::WIDTH, SmokeBox::WIDTH };
+	box.corner.set			(float(first[0]), float(first[1]), float(first[2])).mul(smoke_cell);
+	box.cell				= smoke_cell;
+	box.most				= most_smoke;
+	box.low.set				(flt_max, flt_max, flt_max);
+	box.high.set			(-flt_max, -flt_max, -flt_max);
+	if (ps_smoke_amount <= 0.f || !g_pGameLevel)
+		return;
+
+	xr_vector<std::pair<u32, u8> >	closed;		// what lies behind a wall and may be empty: it has to know of the wall as well
+	for (xr_map<u64, Smoke>::const_iterator it = smoke.begin(); it != smoke.end(); ++it) {
+		const Smoke&		in		= it->second;
+		const float			thickness	= GetThickness(in);
+		u32					index	= 0;
+		int					place	[3];
+		bool				is_in	= thickness > .004f;
+		for (u32 i = 0; i < 3 && is_in; ++i) {
+			place[i]		= iFloor(in.P[i] / smoke_cell) - first[i];
+			is_in			= place[i] >= 0 && place[i] < size[i];
+			index			+= place[i] * steps[i];
+		}
+		if (!is_in)
+			continue;
+		u32					cell	= u32(iFloor(_sqrt(thickness / most_smoke) * 255.f + .5f)) | u32(iFloor(in.pale / _max(in.amount, EPS_S) * 15.f + .5f)) << 8;
+		for (u32 side = 0; side < SIDES; ++side) {
+			const u32		end		= GetEnd(in.P, sides[side].way, in.room[side], side);
+			cell			|= end << (12 + side * 3);
+			const int		next	= place[side / 2] + (side & 1 ? -1 : 1);
+			if (in.room[side] != flt_max && next >= 0 && next < size[side / 2])
+				closed.push_back	(std::make_pair(index + (side & 1 ? -steps[side / 2] : steps[side / 2]), u8(side ^ 1)));
+		}
+		box.cells[index]	= cell;
+		const Fvector		corner	= Fvector().set(float(place[0]), float(place[1]), float(place[2])).mul(smoke_cell).add(box.corner);
+		box.low.min			(corner);
+		box.high.max		(Fvector().set(corner.x + smoke_cell, corner.y + smoke_cell, corner.z + smoke_cell));
+	}
+	// half a cell farther there is still something of the last ones
+	if (box.low.x <= box.high.x) {
+		const float			edge	= smoke_cell * .5f;
+		box.low.sub			(edge);
+		box.high.add		(edge);
+	}
+	for (u32 i = 0; i < closed.size(); ++i) {
+		u32&				cell	= box.cells[closed[i].first];
+		const u32			shift	= 12 + closed[i].second * 3, open = closed[i].second & 1 ? 0 : 7;
+		if (!cell)
+			cell			= 7 << 12 | 7 << 18 | 7 << 24;		// no walls yet
+		if ((cell >> shift & 7) == open)
+			cell			= (cell & ~(7u << shift)) | (closed[i].second & 1 ? 1u : 6u) << shift;
+	}
+	for (u32 i = 0; i < sources.size() && box.ball_count < SmokeBox::BALLS; ++i) {
+		const Fvector4		ball	= GetBall(sources[i]);
+		const Fvector		middle	= { ball.x, ball.y, ball.z };
+		if (middle.distance_to(eye) > 60.f)
+			continue;
+		box.balls[box.ball_count]	= ball;
+		box.ball_thickness[box.ball_count++].set(GetThickness(sources[i]), 0.f, 0.f, 0.f);
+		box.low.min			(Fvector().set(middle.x - ball.w, middle.y - ball.w, middle.z - ball.w));
+		box.high.max		(Fvector().set(middle.x + ball.w, middle.y + ball.w, middle.z + ball.w));
+	}
+	if (box.low.x > box.high.x)
+		return;
+
+	// who runs leaves a trace in it
+	xr_vector<ISpatial*>	nearest;
+	g_SpatialSpace->q_sphere	(nearest, 0, STYPE_REACTTOSOUND, eye, 25.f);
+	for (u32 i = 0; i < nearest.size() && box.stir_count < SmokeBox::STIRS; ++i) {
+		CObject* const		object	= nearest[i]->dcast_CObject();
+		const u32			count	= object ? object->ps_Size() : 0;
+		if (count < 2)
+			continue;
+		const CObject::SavedPosition	before	= object->ps_Element(count - 2), now = object->ps_Element(count - 1);
+		const float			time	= float(now.dwTime - before.dwTime) / 1000.f;
+		const Fvector		speed	= time > 0.f ? Fvector().sub(now.vPosition, before.vPosition).div(time) : Fvector().set(0.f, 0.f, 0.f);
+		if (speed.magnitude() < 1.f || speed.magnitude() > 20.f)
+			continue;
+		const Fvector&		at		= object->Position();
+		box.stirs[box.stir_count].set	(at.x, at.y + 1.f, at.z, .8f);
+		box.stir_ways[box.stir_count++].set	(speed.x, speed.y, speed.z, 0.f);
+	}
+}
+
+//////////////////////////////////////////////////////////////////////////
 
 void CEffect_Wind::UpdateSound()
 {
@@ -432,6 +856,7 @@ void CEffect_Wind::OnFrame()
 	UpdateStrength			();
 	UpdateItems				();
 	UpdateDust				();
+	UpdateSmoke				();
 	UpdateSound				();
 }
 

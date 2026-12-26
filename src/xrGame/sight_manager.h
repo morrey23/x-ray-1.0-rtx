@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "../Include/xrRender/animation_motion.h"
+
 #include "setup_manager.h"
 #include "sight_control_action.h"
 #include "xrServer_Space.h"
@@ -27,6 +29,7 @@ public:
 		aiming_none				= u32(0),
 		aiming_weapon 			= u32(1),
 		aiming_head				= u32(2),
+		aiming_eyes				= u32(3),	// the bones stay as the animation has put them
 	}; // enum
 	enum animation_frame_type {
 		animation_frame_none	= u32(0),
@@ -59,9 +62,18 @@ private:
 private:
 	parameters					m_current;
 	parameters_base				m_target;
+	parameters_base				m_start;			// where the bones were when their aiming was changed
+	float						m_transition;		// from there to the target, from 0 to 1
+	bool						m_by_animation;		// the transition lasts as long as the animation that comes with it
+	MotionID					m_start_motion;		// that he played before it
+	Fvector						m_bone_speed;		// of the spine, the shoulders and the head
 	shared_str					m_animation_id;
 	aiming_type					m_aiming_type;
 	animation_frame_type		m_animation_frame;
+
+private:
+	Fvector2					m_body_speed;		// yaw and pitch, a turn begins and ends evenly
+	Fvector2					m_head_speed;
 
 private:
 	float						m_max_left_angle;
@@ -98,12 +110,15 @@ public:
 			void	setup								(const CSightAction &sight_action);
 	virtual void	update								();
 	IC		bool	turning_in_place					() const;
+	IC		void	turning_in_place					(bool value);
 	IC		bool	enabled								() const;
 			void	enable								(bool value);
 
 private:
 			void	adjust_orientation					();
-			void	slerp_rotations						(float time_delta, float angular_speed);
+			void	start_transition					(bool by_animation);
+			void	update_transition					(float time_delta);
+			void	update_rotations					(float time_delta, float angular_speed);
 			void	compute_aiming						(float time_delta, float angular_speed);
 
 public:
@@ -116,11 +131,12 @@ public:
 	IC		Fmatrix	const&	current_head_rotation		() const;
 
 public:
-	IC		void			bone_aiming					();
-	IC		void			bone_aiming					(
+			void			bone_aiming					();
+			void			bone_aiming					(
 								shared_str const& animation_id,
 								animation_frame_type const animation_frame,
-								aiming_type const aiming_type
+								aiming_type const aiming_type,
+								bool by_animation = false
 							);
 };
 

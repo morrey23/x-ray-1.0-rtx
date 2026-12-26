@@ -193,11 +193,125 @@ enemy_fight_help_reputation	  = 0
 immunities_novice_k			= 1.0
 immunities_experienced_k	= 1.0
 
-visibility_novice_k			= 1
-visibility_experienced_k	= 1
+visibility_novice_k			= 0.7		;how fast somebody is noticed
+visibility_experienced_k	= 1.6
 
-dispersion_novice_k			= 1.0
-dispersion_experienced_k	= 0.1
+hearing_novice_k			= 0.7		;how loud the steps and the knocks are to him
+hearing_experienced_k		= 1.5
+
+dispersion_novice_k			= 0.6		;it was 0.1 for everybody whose rank is over 100
+dispersion_experienced_k	= 0.09
+
+clumsiness_novice_k			= 3.0		;so many times wider he shoots with the hardest weapon, and the less the easier it is: see difficulty of a weapon.
+clumsiness_experienced_k	= 1.6		;It also makes his bursts longer and wider and him slower at aiming and reloading
+
+speed_novice_k				= 0.85		;the legs in a fight
+speed_experienced_k			= 1.25
+
+delay_novice_k				= 1.4		;pauses between bursts, time behind a cover
+delay_experienced_k			= 0.6
+
+cover_novice_k				= 0.35		;the part of a fight when he thinks of a cover
+cover_experienced_k			= 1
+
+recovery_novice_k			= -0.004	;of health in a second while he lies wounded, he gets up at 0.1. Below zero he does not recover without help
+recovery_experienced_k		= 0.008
+
+last_stand_novice_k			= 0.07		;the probability that he fights on from the ground when he falls, once for every fall
+last_stand_experienced_k	= 0.75
+
+healing_novice_k			= -0.07		;the probability that he can heal himself if he has a medicine, once for a wound : 0.1 at the rank 150, 0.42 at 450, 0.75 at 750
+healing_experienced_k		= 0.92
+
+confusion_novice_k			= 0.9		;so many seconds he is lost when a grenade falls near, till a comrade cries of it. Below zero he is not lost at all
+confusion_experienced_k		= -0.3
+
+grenade_novice_k			= 0.0		;how well he knows what to do then, from 0 to 1 : how thin a box he takes for a cover, how wrong he is about
+grenade_experienced_k		= 1.6		;the time that is left, how often he cries
+
+;the probabilities of his mistakes before a grenade, one for every man and every grenade, below zero there is none. The rest of 1 is for the right thing : he runs to a cover and hides
+grenade_miss_novice_k		= 0.15		;does not notice it himself, a comrade who cries tells him of it
+grenade_miss_experienced_k	= -0.2
+grenade_freeze_novice_k		= 0.2		;stands and looks at it till a comrade cries
+grenade_freeze_experienced_k	= -0.25
+grenade_duck_novice_k		= 0.2		;squats where he is and covers his head
+grenade_duck_experienced_k	= -0.25
+grenade_stray_novice_k		= 0.3		;runs the wrong way : into the open, past a cover, to his comrades
+grenade_stray_experienced_k	= -0.3
+grenade_return_novice_k		= 0.12		;decides too soon that it is over and comes back
+grenade_return_experienced_k	= 0.0
+
+roll_novice_k				= -0.7		;how often he throws himself behind a cover with a roll, from under fire or away from a grenade. Below zero he can not do it
+roll_experienced_k			= 1.3
+
+spread						= 0.2		;people of the same rank differ, a part of the way from a novice to a master
+
+panic_novice_k				= 1.0		;how easily he loses his head when comrades fall, he is wounded or there are too many enemies
+panic_experienced_k			= 0.15
+fright_novice_k				= 0.9		;the chance that he cowers for a second or two when a comrade falls beside him or a burst passes near. Below zero never, by these numbers from a rank of 580 on
+fright_experienced_k		= -0.5
+strength_novice_k			= 0.8		;what he is worth in a fight, as so many men with a rifle. Against a beast: a dog is 0.4, a pseudodog and a controller 1.7, a boar, a snork and a burer 2.3, a bloodsucker, a chimera and a giant 2.9
+strength_experienced_k		= 3.6		;he backs away when the beasts near him are stronger than he and his comrades together, from 3 on he goes and hunts them himself. For men see courage in communities_plans
+fearless_communities		= monolith, zombied, arena_enemy
+radio_communities			= military, dolg, killer, arena_enemy	;their leader calls those who have gone round the enemy by radio, the others show it with a hand
+
+experienced_sniper_rank		= 600		;a sniper of this rank stays where he is and fires till he is discovered, the others leave after a few shots
+undiscovered_sniper_hit_mark	= off		;on : the red arc shows where the shot of such a sniper has come from even if the player has not discovered him
+
+suppression_novice_k		= 1.5		;how much the bullets that pass near press him to the ground, at 1 a burst of a machine gun is enough
+suppression_experienced_k	= 0.5
+
+;how much the bullets that pass near press a man to the ground, the others have 1. The rank counts too
+[communities_suppression]
+monolith	=	0.2
+zombied		=	0
+
+;how often the people of a faction think of healing themselves, the others have 1. Whether they can do it is a matter of the rank
+[communities_healing]
+monolith	=	0.25
+zombied		=	0
+
+;how often the people of a faction fight on from the ground when they fall, the others have 1. The rank counts too
+[communities_last_stand]
+monolith	=	15
+zombied		=	0
+bandit		=	0.5
+ecolog		=	0.5
+
+;what a squad likes to do with its enemy, by the community of its first man. The greater the number, the more often, 0 is never.
+;Numbers, losses, distance and ranks decide too, a community that is not here has 1, 0.5, 0, 1, 20, 0.7
+[communities_plans]
+;				press		- they fire from their covers and move up one after another, the greater the number, the sooner
+;				pincer		- one or two go round the enemy while the others fire
+;				raid		- they come near unseen, fire hard for a short time, break away and come again
+;				fall_back	- how easily they give ground, 2 : when the enemies are as many as they are, 1 : twice as many, 0 : never
+;				distance	- how near to the enemy they move up, metres
+;				help		- how often somebody goes to a wounded comrade when he has the chance, from 0 to 1
+;				courage		- so many times 2.5 the enemies may be stronger before a man of them avoids the fight, they are weighed by rank, weapon, armour and number
+;			  	press,	pincer,	raid,	fall_back, distance, help,	courage
+;================================================================
+stalker		=	0.7,	0.2,	0,		1.5,	30,		0.9,		1
+monolith	=	1.5,	1.5,	0,		0,		12,		0,		2
+military	=	1.5,	1.5,	0,		0.5,	15,		0.7,		1.4
+killer		=	0.7,	2,		0.2,	1,		30,		0.4,		1.2
+ecolog		=	0.5,	0.1,	0,		2,		40,		0.9,		0.8
+dolg		=	1.5,	1.5,	0,		0.6,	15,		0.9,		1.4
+freedom		=	0.7,	2,		0,		1,		30,		0.7,		1
+bandit		=	0.3,	0.4,	2,		1.5,	15,		0.2,		0.8
+zombied		=	0,		0,		0,		0,		0,		0,		2
+arena_enemy =	1.5,	1.5,	0,		0.5,	15,		0.7,		1.4
+
+;what the people of a faction carry besides the supplies of their profiles : a thing and the part of them who have it, from 0 to 1
+[communities_supplies]
+stalker		=	grenade_gd-05,	0.12
+monolith	=	grenade_gd-05,	0.2
+military	=	grenade_gd-05,	0.4
+killer		=	grenade_gd-05,	0.4
+ecolog		=	grenade_gd-05,	0.2
+dolg		=	grenade_gd-05,	0.4
+freedom		=	grenade_gd-05,	0.25
+bandit		=	grenade_gd-05,	0.08
+arena_enemy	=	grenade_gd-05,	0.4
 
 
 ; диапазон изменения рангов при регистрации в новом смарт террейне

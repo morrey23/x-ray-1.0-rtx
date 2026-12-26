@@ -33,6 +33,7 @@ public:
 	virtual bool			use_center_to_aim		() const {return true;}
 	virtual bool			check_start_conditions	(ControlCom::EControlType);
 	virtual void			HitEntity				(const CEntity *pEntity, float fDamage, float impulse, Fvector &dir);
+	virtual void			TranslateActionToPathParams	();
 	
 	//--------------------------------------------------------------------
 	// Utils
@@ -78,6 +79,7 @@ public:
 
 			
 			void			ActivateVampireEffector	();
+			void			DeactivateVampireEffector();
 	IC		bool			WantVampire				() {return (fsimilar(m_vampire_want_value,1.f) == TRUE);}
 	IC		void			SatisfyVampire			() {m_vampire_want_value = 0.f;}
 
@@ -87,6 +89,22 @@ private:
 	float					m_vampire_wound;
 	
 			void			LoadVampirePPEffector	(LPCSTR section);	
+
+	//--------------------------------------------------------------------
+	// Abduction, see CStateBloodsuckerAbduct
+	//--------------------------------------------------------------------
+public:
+	SAnimationTripleData	anim_triple_abduct;
+	float					m_abduct_distance;			// of a leap with a man, 0 : he has none
+	static u32				m_time_abduct;				// when somebody of them was at it
+
+	IC		bool			can_abduct				() const {return anim_triple_abduct.pool[1].valid();}
+	IC		void			hold					(const Fvector &position) {m_hold_position = position;}	// the man stands there
+
+private:
+	Fvector					m_hold_position;
+
+			void			update_hold				();
 
 	//--------------------------------------------------------------------
 	// Alien

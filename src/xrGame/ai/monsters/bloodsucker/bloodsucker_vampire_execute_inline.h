@@ -2,6 +2,7 @@
 
 #include "../../../../Include/xrRender/KinematicsAnimated.h"
 #include "../../../actor.h"
+#include "../../../inventory_space.h"
 #include "../../../../xrEngine/CameraBase.h"
 
 #define TEMPLATE_SPECIALIZATION template <\
@@ -14,13 +15,17 @@
 #define VAMPIRE_HIT_IMPULSE		400.f
 #define VAMPIRE_MIN_DIST		0.5f
 #define VAMPIRE_MAX_DIST		1.5f
+#define VAMPIRE_BLOCKED_SLOTS	(INV_STATE_BLOCK_ALL & ~(1 << KNIFE_SLOT))	// a knife is left to him, see CControlledActor::authorized
+
+void hide_indicators	();
+void show_indicators	();
 
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireExecuteAbstract::initialize()
 {
 	inherited::initialize					();
 
-	object->CControlledActor::install		();
+	hold_actor				();
 
 	look_head				();
 
@@ -77,8 +82,7 @@ void CStateBloodsuckerVampireExecuteAbstract::finalize()
 
 	object->start_invisible_predator	();
 
-	if (object->CControlledActor::is_controlling())
-		object->CControlledActor::release		();
+	release_actor							();
 }
 
 TEMPLATE_SPECIALIZATION
@@ -86,10 +90,11 @@ void CStateBloodsuckerVampireExecuteAbstract::critical_finalize()
 {
 	inherited::critical_finalize();
 
-	if (object->CControlledActor::is_controlling())
-		object->CControlledActor::release		();
-	
-	object->start_invisible_predator	();
+	// the animation is looped, nobody else will stop it
+	if (object->com_man().ta_is_active())
+		object->com_man().ta_deactivate			();
+
+	break_off							();
 }
 
 TEMPLATE_SPECIALIZATION
@@ -104,13 +109,23 @@ bool CStateBloodsuckerVampireExecuteAbstract::check_start_conditions()
 	// проверить направление на врага
 	if (!object->control().direction().is_face_target(enemy, PI_DIV_6)) return false;
 
-	return true;
+	// without the animation he would just hold the actor
+	return (object->control().check_start_conditions(ControlCom::eControlTripleAnimation));
 }
 
 TEMPLATE_SPECIALIZATION
 bool CStateBloodsuckerVampireExecuteAbstract::check_completion()
 {
 	return (m_action == eActionCompleted);
+}
+
+TEMPLATE_SPECIALIZATION
+void CStateBloodsuckerVampireExecuteAbstract::remove_links(CObject *O)
+{
+	inherited::remove_links	(O);
+
+	// a level is being unloaded, the actor is destroyed first
+	if (O == Actor())		break_off();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -129,6 +144,7 @@ void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_continue()
 {
 	if (object->Position().distance_to(Actor()->Position()) > 2.f) {
 		object->com_man().ta_deactivate();
+		object->DeactivateVampireEffector();
 		m_action = eActionCompleted;
 		return;
 	}
@@ -162,6 +178,35 @@ void CStateBloodsuckerVampireExecuteAbstract::look_head()
 	global_transform.mul_43(object->XFORM(),bone_transform);
 
 	object->CControlledActor::look_point	(global_transform.c);
+}
+
+// he sees the beast and neither the things in his own hands nor the indicators
+TEMPLATE_SPECIALIZATION
+void CStateBloodsuckerVampireExecuteAbstract::hold_actor()
+{
+	object->CControlledActor::install	();
+	Actor()->SetWeaponHideState			(VAMPIRE_BLOCKED_SLOTS, true);
+	hide_indicators						();
+}
+
+TEMPLATE_SPECIALIZATION
+void CStateBloodsuckerVampireExecuteAbstract::release_actor()
+{
+	if (!object->CControlledActor::is_controlling()) return;
+
+	object->CControlledActor::release	();
+	Actor()->SetWeaponHideState			(VAMPIRE_BLOCKED_SLOTS, false);
+	show_indicators						();
+}
+
+// the hold is broken off, his eyes are free at once too
+TEMPLATE_SPECIALIZATION
+void CStateBloodsuckerVampireExecuteAbstract::break_off()
+{
+	if (!object->CControlledActor::is_controlling()) return;
+
+	object->DeactivateVampireEffector	();
+	release_actor							();
 }
 
 #undef TEMPLATE_SPECIALIZATION

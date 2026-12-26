@@ -6,6 +6,7 @@
 #include "../xrEngine/ObjectAnimator.h"
 #include "object_broker.h"
 #include "actor.h"
+#include "../xrEngine/CameraBase.h"
 
 void AddEffector(CActor* A, int type, const shared_str& sect_name)
 {
@@ -134,6 +135,34 @@ void RemoveEffector(CActor* A, int type)
 {
 	A->Cameras().RemoveCamEffector((ECamEffectorType)type);
 	A->Cameras().RemovePPEffector((EEffectorPPType)type);
+}
+
+void AddHitEffector(CActor* A, int type, LPCSTR sect_prefix, Fvector dir, float factor)
+{
+	if (!sect_prefix || A->Cameras().GetCamEffector((ECamEffectorType)type))
+		return;
+
+	Fvector cam_pos, cam_dir, cam_norm;
+	A->cam_Active()->Get(cam_pos, cam_dir, cam_norm);
+	cam_dir.normalize_safe();
+	dir.normalize_safe();
+
+	float const ang_diff = angle_difference(cam_dir.getH(), dir.getH());
+	bool const bUp = Fvector().crossproduct(cam_dir, dir).y > 0.0f;
+
+	int id = 0;
+	if (ang_diff <= PI_DIV_8)
+		id = 2;
+	else if (ang_diff <= PI_DIV_8 + PI_DIV_4)
+		id = bUp ? 5 : 7;
+	else if (ang_diff <= PI_DIV_8 + 2.f*PI_DIV_4)
+		id = bUp ? 3 : 1;
+	else if (ang_diff <= PI_DIV_8 + 3.f*PI_DIV_4)
+		id = bUp ? 4 : 6;
+
+	string64 sect_name;
+	sprintf_s(sect_name, "%s_%d", sect_prefix, id);
+	AddEffector(A, type, sect_name, factor);
 }
 
 
@@ -267,11 +296,13 @@ SndShockEffector::SndShockEffector()
 	m_snd_length = 0.0f;
 	m_cur_length = 0.0f;
 	m_stored_volume = -1.0f;
+	m_power = 0.0f;
 	m_actor = NULL;
 }
 
 SndShockEffector::~SndShockEffector()
 {
+	m_ring.destroy();
 	psSoundVFactor = m_stored_volume;
 	if (m_actor && (m_ce || m_pe))
 		RemoveEffector(m_actor, effHit);
@@ -297,11 +328,14 @@ float SndShockEffector::GetFactor()
 	return clampr(ff, 0.0f, 1.0f);
 }
 
-void SndShockEffector::Start(CActor* A, float snd_length, float power)
+void SndShockEffector::Start(CActor* A, const ref_sound& ring, float snd_length, float power)
 {
-	clamp(power, 0.1f, 1.5f);
+	clamp(power, 0.1f, 1.0f);
 	m_actor = A;
 	m_snd_length = snd_length;
+	m_power = power;
+	m_ring.clone(ring, st_Effect, 0);
+	m_ring.play(NULL, sm_2D);
 
 	if (m_stored_volume<0.0f)
 		m_stored_volume = psSoundVFactor;
@@ -310,9 +344,7 @@ void SndShockEffector::Start(CActor* A, float snd_length, float power)
 	m_cur_length = 0;
 	psSoundVFactor = m_stored_volume*SND_MIN_VOLUME_FACTOR;
 
-	static float		xxx = 6.0f / 1.50f; //6sec on max power(1.5)
-
-	m_life_time = power*xxx;
+	m_life_time = m_snd_length / 1000.0f;
 	m_end_time = Device.fTimeGlobal + m_life_time;
 
 	AddEffector(A, effHit, "snd_shock_effector", this);
@@ -326,6 +358,10 @@ void SndShockEffector::Update()
 	if (y>0.f) {
 		psSoundVFactor = y*(m_stored_volume - m_stored_volume*SND_MIN_VOLUME_FACTOR) + m_stored_volume*SND_MIN_VOLUME_FACTOR;
 	}
+
+	// it fades when he hears the rest again, the muffling is not for it
+	if (!fis_zero(psSoundVFactor))
+		m_ring.set_volume(m_power*_max(1.f - x, 0.f)*m_stored_volume / psSoundVFactor);
 }
 
 

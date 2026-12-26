@@ -98,7 +98,7 @@ void CMemoryManager::update_enemies	(const bool &registered_in_combat)
 				!enemy().selected() || 
 				(
 					smart_cast<const CAI_Stalker*>(enemy().selected()) && 
-					smart_cast<const CAI_Stalker*>(enemy().selected())->wounded()
+					smart_cast<const CAI_Stalker*>(enemy().selected())->helpless()
 				)
 			) &&
 			registered_in_combat

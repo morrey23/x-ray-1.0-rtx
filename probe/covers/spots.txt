@@ -1,9 +1,9 @@
-norm_left -207.19 -20.42 -153.83 -0.015 1 0 norm_cover_2_left
-norm_right -213.17 -20.03 -142.48 0 1 0 norm_cover_2_right
-cr_left -207.09 -20.41 -153.83 -0.015 1 1 cr_cover_2_left
-cr_right -213.07 -20.03 -142.48 0 1 1 cr_cover_2_right
-cr_up -207.89 -20.45 -153.84 -0.015 1 1 cr_cover_2_up
-bar_0 -212.77 -20.03 -142.48 0 1 0 barricade_0
-bar_1 -207.89 -20.45 -153.84 -0.015 1 1 barricade_1
-bar_2 -210.87 -20.36 -153.13 0 -1 1 barricade_2
-bar_3 -210.5 -19.76 -137.27 0 1 1 barricade_3
+norm_left -207.19 -20.42 -153.83 -0.015 1 0 norm_cover_2_left 45925
+norm_right -213.17 -20.03 -142.48 0 1 0 norm_cover_2_right 41259
+cr_left -207.09 -20.41 -153.83 -0.015 1 1 cr_cover_2_left 46554
+cr_right -213.07 -20.03 -142.48 0 1 1 cr_cover_2_right 41259
+cr_up -199.15 -20.05 -142 -1 0.003 1 cr_cover_2_up 53603
+bar_0 -212.77 -20.03 -142.48 0 1 0 barricade_0 41259
+bar_1 -199.15 -20.05 -142 -1 0.003 1 barricade_1 53603
+bar_2 -210.87 -20.36 -153.13 0 -1 1 barricade_2 42585
+bar_3 -210.5 -19.76 -137.27 0 1 1 barricade_3 42606

@@ -88,7 +88,7 @@ void CSE_ALifeDynamicObject::add_offline			(const xr_vector<ALife::_OBJECT_ID> &
 
 bool CSE_ALifeDynamicObject::synchronize_location	()
 {
-	if (!ai().level_graph().valid_vertex_position(o_Position) || ai().level_graph().inside(ai().level_graph().vertex(m_tNodeID),o_Position))
+	if (!ai().level_graph().valid_vertex_position(o_Position) || (ai().level_graph().valid_vertex_id(m_tNodeID) && ai().level_graph().inside(ai().level_graph().vertex(m_tNodeID),o_Position)))
 		return					(true);
 
 	m_tNodeID					= ai().level_graph().vertex(m_tNodeID,o_Position);

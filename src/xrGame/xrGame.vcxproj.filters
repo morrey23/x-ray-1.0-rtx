@@ -292,6 +292,9 @@
     <Filter Include="AI\AGroup\agent_manager\agent_memory_manager">
       <UniqueIdentifier>{4c8c7449-6039-4f3b-afd8-9e129209c392}</UniqueIdentifier>
     </Filter>
+    <Filter Include="AI\AGroup\agent_manager\agent_plan_manager">
+      <UniqueIdentifier>{5b0c8f1e-7d3a-4c62-9e14-2a6f8d91b3c7}</UniqueIdentifier>
+    </Filter>
     <Filter Include="AI\AGroup\agent_manager\agent_planner">
       <UniqueIdentifier>{6100416a-5eeb-40ae-8423-9332a5986e31}</UniqueIdentifier>
     </Filter>
@@ -2586,6 +2589,45 @@
     <ClInclude Include="restricted_object.h">
       <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
     </ClInclude>
+    <ClInclude Include="restricted_object_obstacle.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="ai_obstacle.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="ai_obstacle_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="obstacles_query.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="obstacles_query_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="refreshable_obstacles_query.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="refreshable_obstacles_query_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_box3.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_box3_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_minimize_1d.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_minimize_1d_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_minimize_nd.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
+    <ClInclude Include="magic_minimize_nd_inline.h">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClInclude>
     <ClInclude Include="restricted_object_inline.h">
       <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
     </ClInclude>
@@ -2870,6 +2912,12 @@
     </ClInclude>
     <ClInclude Include="agent_memory_manager_inline.h">
       <Filter>AI\AGroup\agent_manager\agent_memory_manager</Filter>
+    </ClInclude>
+    <ClInclude Include="agent_plan_manager.h">
+      <Filter>AI\AGroup\agent_manager\agent_plan_manager</Filter>
+    </ClInclude>
+    <ClInclude Include="agent_plan_manager_inline.h">
+      <Filter>AI\AGroup\agent_manager\agent_plan_manager</Filter>
     </ClInclude>
     <ClInclude Include="agent_manager_planner.h">
       <Filter>AI\AGroup\agent_manager\agent_planner</Filter>
@@ -3327,6 +3375,84 @@
     <ClInclude Include="ai\Monsters\States\state_test_state_inline.h">
       <Filter>AI\AMonsters\common\monster states\General\Test</Filter>
     </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_run.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_run_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_custom.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_custom_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_drag.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_drag_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_eat.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_eat_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_hear_danger_sound.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_hear_danger_sound_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_home_point_attack.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_home_point_attack_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_run.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_run_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_idle.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_idle_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_squad_move_to_radius.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\group_states\group_state_squad_move_to_radius_inline.h">
+      <Filter>AI\AMonsters\common\monster states\Attack</Filter>
+    </ClInclude>
     <ClInclude Include="ai\Monsters\States\monster_state_attack.h">
       <Filter>AI\AMonsters\common\monster states\Attack</Filter>
     </ClInclude>
@@ -3494,6 +3620,9 @@
     </ClInclude>
     <ClInclude Include="ai\Monsters\state_manager.h">
       <Filter>AI\AMonsters\common\components\State</Filter>
+    </ClInclude>
+    <ClInclude Include="steering_behaviour.h">
+      <Filter>AI\AMonsters\common\components\Squad</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\ai_monster_squad.h">
       <Filter>AI\AMonsters\common\components\Squad</Filter>
@@ -3665,6 +3794,12 @@
     </ClInclude>
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_hide.h">
       <Filter>AI\AMonsters\monsters\Bloodsucker\Vampire State</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_abduct.h">
+      <Filter>AI\AMonsters\monsters\Bloodsucker</Filter>
+    </ClInclude>
+    <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_abduct_inline.h">
+      <Filter>AI\AMonsters\monsters\Bloodsucker</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_hide_inline.h">
       <Filter>AI\AMonsters\monsters\Bloodsucker\Vampire State</Filter>
@@ -4080,7 +4215,16 @@
     <ClInclude Include="stalker_combat_planner.h">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat</Filter>
     </ClInclude>
+    <ClInclude Include="smart_cover.h">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClInclude>
     <ClInclude Include="stalker_combat_actions.h">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClInclude>
+    <ClInclude Include="stalker_search_actions.h">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClInclude>
+    <ClInclude Include="stalker_search_planner.h">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClInclude>
     <ClInclude Include="stalker_combat_actions_inline.h">
@@ -4141,6 +4285,24 @@
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\properties</Filter>
     </ClInclude>
     <ClInclude Include="stalker_movement_manager.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
+    <ClInclude Include="stalker_movement_manager_obstacles.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
+    <ClInclude Include="stalker_movement_manager_obstacles_inline.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
+    <ClInclude Include="static_obstacles_avoider.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
+    <ClInclude Include="static_obstacles_avoider_inline.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
+    <ClInclude Include="dynamic_obstacles_avoider.h">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClInclude>
+    <ClInclude Include="dynamic_obstacles_avoider_inline.h">
       <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
     </ClInclude>
     <ClInclude Include="stalker_movement_manager_inline.h">
@@ -4693,6 +4855,21 @@
       <Filter>AI\ASound</Filter>
     </ClInclude>
     <ClInclude Include="ai_space.h">
+      <Filter>AI\ASpace</Filter>
+    </ClInclude>
+    <ClInclude Include="moving_object.h">
+      <Filter>AI\ASpace</Filter>
+    </ClInclude>
+    <ClInclude Include="moving_object_inline.h">
+      <Filter>AI\ASpace</Filter>
+    </ClInclude>
+    <ClInclude Include="moving_objects.h">
+      <Filter>AI\ASpace</Filter>
+    </ClInclude>
+    <ClInclude Include="moving_objects_inline.h">
+      <Filter>AI\ASpace</Filter>
+    </ClInclude>
+    <ClInclude Include="moving_objects_impl.h">
       <Filter>AI\ASpace</Filter>
     </ClInclude>
     <ClInclude Include="ai_space_inline.h">
@@ -5370,6 +5547,9 @@
     <ClInclude Include="MosquitoBald.h">
       <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
     </ClInclude>
+    <ClInclude Include="ZoneCampfire.h">
+      <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
+    </ClInclude>
     <ClInclude Include="RadioactiveZone.h">
       <Filter>Core\Client\Objects\zones\RadioactiveZone</Filter>
     </ClInclude>
@@ -5435,6 +5615,9 @@
     </ClInclude>
     <ClInclude Include="InventoryBox.h">
       <Filter>Core\Client\Objects\inventory_box</Filter>
+    </ClInclude>
+    <ClInclude Include="BodyPiece.h">
+      <Filter>Core\Client\Particles</Filter>
     </ClInclude>
     <ClInclude Include="ParticlesObject.h">
       <Filter>Core\Client\Particles</Filter>
@@ -6815,6 +6998,24 @@
     <ClCompile Include="restricted_object.cpp">
       <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
     </ClCompile>
+    <ClCompile Include="restricted_object_obstacle.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
+    <ClCompile Include="ai_obstacle.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
+    <ClCompile Include="obstacles_query.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
+    <ClCompile Include="magic_box3.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
+    <ClCompile Include="magic_minimize_1d.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
+    <ClCompile Include="min_obb.cpp">
+      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
+    </ClCompile>
     <ClCompile Include="object_handler.cpp">
       <Filter>AI\AComponents\ObjectHandler</Filter>
     </ClCompile>
@@ -6928,6 +7129,9 @@
     </ClCompile>
     <ClCompile Include="agent_memory_manager.cpp">
       <Filter>AI\AGroup\agent_manager\agent_memory_manager</Filter>
+    </ClCompile>
+    <ClCompile Include="agent_plan_manager.cpp">
+      <Filter>AI\AGroup\agent_manager\agent_plan_manager</Filter>
     </ClCompile>
     <ClCompile Include="agent_manager_planner.cpp">
       <Filter>AI\AGroup\agent_manager\agent_planner</Filter>
@@ -7168,6 +7372,9 @@
     </ClCompile>
     <ClCompile Include="ai\Monsters\monster_sound_memory.cpp">
       <Filter>AI\AMonsters\common\components\Memory</Filter>
+    </ClCompile>
+    <ClCompile Include="steering_behaviour.cpp">
+      <Filter>AI\AMonsters\common\components\Squad</Filter>
     </ClCompile>
     <ClCompile Include="ai\Monsters\ai_monster_squad.cpp">
       <Filter>AI\AMonsters\common\components\Squad</Filter>
@@ -7577,7 +7784,16 @@
     <ClCompile Include="stalker_combat_planner.cpp">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat</Filter>
     </ClCompile>
+    <ClCompile Include="smart_cover.cpp">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClCompile>
     <ClCompile Include="stalker_combat_actions.cpp">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClCompile>
+    <ClCompile Include="stalker_search_actions.cpp">
+      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
+    </ClCompile>
+    <ClCompile Include="stalker_search_planner.cpp">
       <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
     </ClCompile>
     <ClCompile Include="stalker_combat_action_base.cpp">
@@ -7631,6 +7847,18 @@
     <ClCompile Include="stalker_movement_manager.cpp">
       <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
     </ClCompile>
+    <ClCompile Include="stalker_movement_manager_obstacles.cpp">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClCompile>
+    <ClCompile Include="stalker_movement_manager_obstacles_path.cpp">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClCompile>
+    <ClCompile Include="static_obstacles_avoider.cpp">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClCompile>
+    <ClCompile Include="dynamic_obstacles_avoider.cpp">
+      <Filter>AI\AMonsters\humans\stalker\MovementManager</Filter>
+    </ClCompile>
     <ClCompile Include="stalker_velocity_collection.cpp">
       <Filter>AI\AMonsters\humans\stalker\MovementManager\velocity_collection</Filter>
     </ClCompile>
@@ -7656,6 +7884,9 @@
       <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
     </ClCompile>
     <ClCompile Include="Ai\Stalker\ai_stalker_misc.cpp">
+      <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
+    </ClCompile>
+    <ClCompile Include="Ai\Stalker\ai_stalker_wound.cpp">
       <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
     </ClCompile>
     <ClCompile Include="ai\stalker\ai_stalker_script_entity.cpp">
@@ -7941,6 +8172,21 @@
       <Filter>AI\ASound</Filter>
     </ClCompile>
     <ClCompile Include="ai_space.cpp">
+      <Filter>AI\ASpace</Filter>
+    </ClCompile>
+    <ClCompile Include="moving_object.cpp">
+      <Filter>AI\ASpace</Filter>
+    </ClCompile>
+    <ClCompile Include="moving_objects.cpp">
+      <Filter>AI\ASpace</Filter>
+    </ClCompile>
+    <ClCompile Include="moving_objects_dynamic.cpp">
+      <Filter>AI\ASpace</Filter>
+    </ClCompile>
+    <ClCompile Include="moving_objects_dynamic_collision.cpp">
+      <Filter>AI\ASpace</Filter>
+    </ClCompile>
+    <ClCompile Include="moving_objects_static.cpp">
       <Filter>AI\ASpace</Filter>
     </ClCompile>
     <ClCompile Include="pch_script.cpp">
@@ -8645,6 +8891,9 @@
     <ClCompile Include="MosquitoBald_script.cpp">
       <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
     </ClCompile>
+    <ClCompile Include="ZoneCampfire.cpp">
+      <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
+    </ClCompile>
     <ClCompile Include="RadioactiveZone.cpp">
       <Filter>Core\Client\Objects\zones\RadioactiveZone</Filter>
     </ClCompile>
@@ -8746,6 +8995,9 @@
     </ClCompile>
     <ClCompile Include="InventoryBox.cpp">
       <Filter>Core\Client\Objects\inventory_box</Filter>
+    </ClCompile>
+    <ClCompile Include="BodyPiece.cpp">
+      <Filter>Core\Client\Particles</Filter>
     </ClCompile>
     <ClCompile Include="ParticlesObject.cpp">
       <Filter>Core\Client\Particles</Filter>

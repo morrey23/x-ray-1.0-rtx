@@ -19,8 +19,16 @@
 #include "entitycondition.h"
 #include "stalker_animation_data.h"
 #include "stalker_animation_manager_impl.h"
+#include "agent_manager.h"
+#include "agent_plan_manager.h"
 
 const u32	need_look_back_time_interval = 2000;
+
+// 0 - the gun is at his eye, 1 - at his hip, some weapons have only the first one; the animations of the run are from the hip themselves
+static u32 get_aim_index(const CAI_Stalker &stalker, const CAniVector &animation)
+{
+	return							((stalker.hip_fire_mode() && (animation.A.size() > 1)) ? 1 : 0);
+}
 
 MotionID CStalkerAnimationManager::aim_animation(const u32 &slot, const xr_vector<CAniVector> &animation, const u32 &index) const
 {
@@ -40,6 +48,7 @@ MotionID CStalkerAnimationManager::aim_animation(const u32 &slot, const xr_vecto
 
 	switch (index) {
 	case 0: return			(animation[6].A[4]);
+	case 1: return			(animation[6].A[1]);
 	case 2: return			(animation[6].A[5]);
 	case 3: return			(animation[6].A[6]);
 	default: NODEFAULT;
@@ -48,6 +57,15 @@ MotionID CStalkerAnimationManager::aim_animation(const u32 &slot, const xr_vecto
 #ifdef DEBUG
 	return							(MotionID());
 #endif // DEBUG
+}
+
+// he carries it before his chest in a sprint
+MotionID CStalkerAnimationManager::run_animation(const u32 &slot, const xr_vector<CAniVector> &animation) const
+{
+	if ((eMentalStatePanic == object().movement().mental_state()) && !animation[15].A.empty())
+		return						(animation[15].A[0]);
+
+	return							(aim_animation(slot, animation, 3));
 }
 
 void CStalkerAnimationManager::torso_play_callback(CBlend *blend)
@@ -91,7 +109,7 @@ MotionID CStalkerAnimationManager::no_object_animation(const EBodyState &body_st
 		return						(aim_animation(0, animation, 2));
 
 	VERIFY(eMovementTypeRun == movement.movement_type());
-	return							(aim_animation(0, animation, 3));
+	return							(run_animation(0, animation));
 }
 
 MotionID CStalkerAnimationManager::unknown_object_animation(u32 slot, const EBodyState &body_state) const
@@ -117,20 +135,20 @@ MotionID CStalkerAnimationManager::unknown_object_animation(u32 slot, const EBod
 	case ObjectHandlerSpace::eWorldOperatorQueueWait1:
 	case ObjectHandlerSpace::eWorldOperatorQueueWait2:	{
 		if (standing())
-			return				(aim_animation(slot, animation, 0));
+			return				(aim_animation(slot, animation, get_aim_index(stalker, animation[6])));
 
 		if (eMovementTypeWalk == movement.movement_type()) {
 			if ((body_state == eBodyStateStand) && (slot == 2) && need_look_back())
 				return			(animation[13 + m_looking_back - 1].A[1]);
 			else
-				return			(aim_animation(slot, animation, 0));
+				return			(aim_animation(slot, animation, get_aim_index(stalker, animation[6])));
 		}
 
 		if ((body_state == eBodyStateStand) && (slot == 2) && need_look_back())
 			return				(animation[13 + m_looking_back - 1].A[0]);
 
 		VERIFY(eMovementTypeRun == movement.movement_type());
-		return					(aim_animation(slot, animation, 3));
+		return					(run_animation(slot, animation));
 	}
 
 	case ObjectHandlerSpace::eWorldOperatorStrapping:
@@ -163,11 +181,7 @@ MotionID CStalkerAnimationManager::unknown_object_animation(u32 slot, const EBod
 		return						(aim_animation(slot, animation, 2));
 
 	VERIFY(eMovementTypeRun == movement.movement_type());
-
-	if (eBodyStateStand == movement.body_state())
-		return						(aim_animation(slot, animation, 3));
-
-	return							(aim_animation(slot, animation, 3));
+	return							(run_animation(slot, animation));
 }
 
 MotionID CStalkerAnimationManager::weapon_animation(u32 slot, const EBodyState &body_state)
@@ -190,6 +204,9 @@ MotionID CStalkerAnimationManager::weapon_animation(u32 slot, const EBodyState &
 		return					(animation[4].A[0]);
 #endif
 	}
+	// he busies himself with the launcher, there is no motion for it
+	case CWeapon::eSwitch:
+		return					(animation[4].A[0]);
 	case CWeapon::eShowing:
 		return					(torso().select(animation[0].A));
 	case CWeapon::eHiding:
@@ -201,13 +218,13 @@ MotionID CStalkerAnimationManager::weapon_animation(u32 slot, const EBodyState &
 		CAI_Stalker				&stalker = object();
 		CStalkerMovementManager	&movement = stalker.movement();
 		if (standing())
-			return				(animation[1].A[0]);
+			return				(animation[1].A[get_aim_index(stalker, animation[1])]);
 
 		if (eMovementTypeWalk == movement.movement_type()) {
 			if ((body_state == eBodyStateStand) && (slot == 2) && need_look_back())
 				return			(animation[13 + m_looking_back - 1].A[1/**1/**/]);
 			else
-				return			(animation[1].A[0/**2/**/]);
+				return			(animation[1].A[get_aim_index(stalker, animation[1])/**2/**/]);
 		}
 
 		if ((body_state == eBodyStateStand) && (slot == 2) && need_look_back())
@@ -328,26 +345,36 @@ MotionID CStalkerAnimationManager::missile_animation(u32 slot, const EBodyState 
 			Msg("! visual %s", object().cNameVisual().c_str());
 		}
 #endif // #ifdef DEBUG
-		return					(animation[6].A[3]);
+		return					(run_animation(slot, animation));
 	}
 	}
+}
+
+// the weapon stays in the right hand, every kind of it has motions of its own
+MotionID CStalkerAnimationManager::assign_sign_animation()
+{
+	static LPCSTR const				names[] = { "", "norm_alert_command_0", "uhodi_%d_0", "gop_stop_%d_0", "norm_torso_%d_hello_0", "cr_raciya_%d_talk_0" };
+
+	CAgentPlanManager::ESign const	sign = object().agent_manager().plan().sign(&object());
+	if (sign == CAgentPlanManager::eSignNone)
+		return						(MotionID());
+
+	fill_object_info();
+
+	string64						name;
+	sprintf_s(name, names[sign], object_slot());
+	return							(m_skeleton_animated->ID_Cycle_Safe(name));
 }
 
 MotionID CStalkerAnimationManager::assign_torso_animation()
 {
 	EBodyState						body_state = this->body_state();
 
-	if (!object().inventory().ActiveItem())
+	if (free_hands())
 		return						(no_object_animation(body_state));
 
-	fill_object_info();
-
-	if (m_weapon) {
-		if (!strapped())
-			return					(weapon_animation(object_slot(), body_state));
-
-		return						(no_object_animation(body_state));
-	}
+	if (m_weapon)
+		return						(weapon_animation(object_slot(), body_state));
 
 	if (m_missile)
 		return						(missile_animation(object_slot(), body_state));

@@ -39,6 +39,7 @@ private:
 	CStalkerAnimationPair			m_global;
 	CStalkerAnimationPair			m_head;
 	CStalkerAnimationPair			m_torso;
+	CStalkerAnimationPair			m_sign;		// of the leader to the others, only the torso plays it
 	CStalkerAnimationPair			m_legs;
 	CStalkerAnimationPair			m_script;
 
@@ -49,6 +50,7 @@ private:
 
 private:
 	EMovementDirection				m_previous_speed_direction;
+	float							m_start_body_offset;	// of the body from the way when the legs took this direction
 	u32								m_change_direction_time;
 	mutable int						m_looking_back;
 
@@ -74,6 +76,7 @@ private:
 #ifdef USE_HEAD_BONE_PART_FAKE
 private:
 	u32								m_script_bone_part_mask;
+	u32								m_torso_bone_part_mask;
 #endif // USE_HEAD_BONE_PART_FAKE
 
 private:
@@ -91,13 +94,12 @@ private:
 	AnimationSelector				m_global_selector;
 	AnimationCallback				m_global_callback;
 	AnimationModifier				m_global_modifier;
+	bool							m_global_hand_usage;	// as of a script animation : the left hand is busy, the weapon is held by the right one
 
 public:
 	struct callback_params {
 		Fmatrix const*				m_rotation;
 		CAI_Stalker const*			m_object;
-		CBlend const* const*		m_blend;
-		bool						m_forward;
 
 							callback_params	()
 		{
@@ -108,8 +110,6 @@ public:
 		{
 			m_rotation				= 0;
 			m_object				= 0;
-			m_blend					= 0;
-			m_forward				= false;
 		}
 	}; // struct callback_params
 
@@ -126,6 +126,7 @@ public:
 
 private:
 	IC		void					fill_object_info		();
+	IC		bool					free_hands				();
 	IC		u32						object_slot				() const;
 	IC		EBodyState				body_state				() const;
 
@@ -134,6 +135,7 @@ private:
 
 private:
 			MotionID				aim_animation			(const u32 &slot, const xr_vector<CAniVector> &animation, const u32 &index) const;
+			MotionID				run_animation			(const u32 &slot, const xr_vector<CAniVector> &animation) const;
 			MotionID				no_object_animation		(const EBodyState &body_state) const;
 			MotionID				unknown_object_animation(u32 slot, const EBodyState &body_state) const;
 			MotionID				weapon_animation		(u32 slot, const EBodyState &body_state);
@@ -143,6 +145,8 @@ private:
 	IC		float					legs_switch_factor		() const;
 			void					legs_assign_direction	(float switch_factor, const EMovementDirection &direction);
 			void					legs_process_direction	(float yaw);
+			float					legs_mixed_part			();
+			EMovementDirection		legs_direction			(float yaw, bool started);
 			MotionID				legs_move_animation		();
 			MotionID				legs_no_move_animation	();
 
@@ -152,11 +156,12 @@ private:
 private:
 			MotionID				assign_head_animation	();
 			MotionID				assign_torso_animation	();
+			MotionID				assign_sign_animation	();
 			MotionID				assign_legs_animation	();
 	const CStalkerAnimationScript	&assign_script_animation();
-			void					clear_unsafe_callbacks	();
 
 public:
+			bool					can_sprint				();
 			MotionID				assign_global_animation	(bool &animation_movement_controller);
 	IC		bool					non_script_need_update	() const;
 
@@ -176,6 +181,7 @@ private:
 private:
 	IC		void 					play_head				();
 	IC		void 					play_torso				();
+			bool 					play_sign				();
 			void 					play_legs				();
 			void 					update_impl				();
 
@@ -226,14 +232,13 @@ public:
 	IC		void					global_callback			(AnimationCallback const &callback);
 	IC		AnimationModifier const	&global_modifier		() const;
 	IC		void					global_modifier			(AnimationModifier const &modifier);
+	IC		void					global_hand_usage		(bool value);
+	IC		bool					hand_usage				() const;	// of whatever he plays now, a sign too
 	IC	CStalkerAnimationData const &data_storage			() const;
 
 public:
 			void					remove_bone_callbacks		();
 			void					assign_bone_callbacks		();
-			void					assign_bone_blend_callbacks	(bool const& forward_direction);
-			bool					forward_blend_callbacks		() const;
-			bool					backward_blend_callbacks	() const;
 };
 
 #include "stalker_animation_manager_inline.h"

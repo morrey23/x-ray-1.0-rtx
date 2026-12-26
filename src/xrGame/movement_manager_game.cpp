@@ -121,27 +121,21 @@ void CMovementManager::process_game_path()
 				);
 			}
 
-			if (can_use_distributed_compuations(mtLevelPath)) {
-				level_path_builder().setup(
-					object().ai_location().level_vertex_id(),
-					dest_level_vertex_id
-				);
-
-				break;
-			}
-
-			level_path().build_path(
+			Fvector						temp = ai().level_graph().vertex_position(dest_level_vertex_id);
+			level_path_builder().setup(
 				object().ai_location().level_vertex_id(),
-				dest_level_vertex_id
+				dest_level_vertex_id,
+				true,
+				&temp
 			);
 
-			if (level_path().failed()) {
-				m_path_state	= ePathStateBuildLevelPath;
+			if (can_use_distributed_compuations(mtLevelPath)) {
+				level_path_builder().register_to_process	();
 				break;
 			}
-			
-			m_path_state		= ePathStateContinueLevelPath;
-			
+
+			build_level_path				();
+
 			break;
 		}
 		case ePathStateContinueLevelPath : {
@@ -164,29 +158,18 @@ void CMovementManager::process_game_path()
 				)
 			);
 
-			if (can_use_distributed_compuations(mtDetailPath)) {
-				detail_path_builder().setup(
-					level_path().path(),
-					level_path().intermediate_index()
-				);
-
-				break;
-			}
-			
-			detail().build_path(
+			detail_path_builder().setup(
 				level_path().path(),
 				level_path().intermediate_index()
 			);
-			
-			on_build_path		();
 
-			if (detail().failed()) {
-				m_path_state	= ePathStateBuildLevelPath;
+			if (can_use_distributed_compuations(mtDetailPath)) {
+				detail_path_builder().register_to_process	();
 				break;
 			}
 
-			m_path_state		= ePathStatePathVerification;
-			
+			detail_path_builder().process	();
+
 			break;
 		}
 		case ePathStatePathVerification : {

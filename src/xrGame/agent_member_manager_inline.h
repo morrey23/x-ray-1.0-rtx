@@ -26,7 +26,9 @@ public:
 
 IC	CAgentMemberManager::CAgentMemberManager(CAgentManager *object):
 m_last_throw_time(0),
-m_throw_time_interval(0)
+m_throw_time_interval(0),
+m_last_cry_type(u32(-1)),
+m_last_cry_time(0)
 {
 	VERIFY				(object);
 	m_object			= object;
@@ -85,6 +87,11 @@ IC	bool CAgentMemberManager::group_behaviour					() const
 IC	const CAgentMemberManager::squad_mask_type &CAgentMemberManager::combat_mask() const
 {
 	return				(m_combat_mask);
+}
+
+IC	const u32 &CAgentMemberManager::last_throw_time() const
+{
+	return					(m_last_throw_time);
 }
 
 IC	const u32 &CAgentMemberManager::throw_time_interval() const

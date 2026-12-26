@@ -29,8 +29,14 @@
 #include "relation_registry.h"
 #include "GameTask.h"
 #include "car.h"
+#include "ZoneCampfire.h"
 
 using namespace luabind;
+
+static CZoneCampfire *get_campfire(CScriptGameObject *object)
+{
+	return			(smart_cast<CZoneCampfire*>(&object->object()));
+}
 
 class_<CScriptGameObject> &script_register_game_object2(class_<CScriptGameObject> &instance)
 {
@@ -213,6 +219,7 @@ class_<CScriptGameObject> &script_register_game_object2(class_<CScriptGameObject
 		//HELICOPTER
 		.def("get_helicopter",              &CScriptGameObject::get_helicopter)
 		.def("get_car",						&CScriptGameObject::get_car)
+		.def("get_campfire",					&get_campfire)
 		.def("get_hanging_lamp",            &CScriptGameObject::get_hanging_lamp)
 		.def("get_physics_shell",			&CScriptGameObject::get_physics_shell)
 		.def("get_holder_class",			&CScriptGameObject::get_custom_holder)
@@ -272,6 +279,9 @@ class_<CScriptGameObject> &script_register_game_object2(class_<CScriptGameObject
 		.def("movement_enabled",			&CScriptGameObject::movement_enabled)
 
 		.def("critically_wounded",			&CScriptGameObject::critically_wounded)
+		.def("wound_recovery_enabled",		(void (CScriptGameObject::*)(bool))(&CScriptGameObject::wound_recovery_enabled))
+		.def("wound_recovery_enabled",		(bool (CScriptGameObject::*)() const)(&CScriptGameObject::wound_recovery_enabled))
+		.def("fights_on",					&CScriptGameObject::fights_on)
 
 		.def("aim_time", (void (CScriptGameObject::*) (CScriptGameObject*, u32))&CScriptGameObject::aim_time)
 		.def("aim_time", (u32(CScriptGameObject::*) (CScriptGameObject*))&CScriptGameObject::aim_time)

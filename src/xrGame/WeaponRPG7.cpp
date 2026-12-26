@@ -33,6 +33,7 @@ bool CWeaponRPG7::AllowBore()
 void CWeaponRPG7::FireTrace(const Fvector& P, const Fvector& D)
 {
 	inherited::FireTrace	(P, D);
+	LaunchGrenade			();
 	UpdateMissileVisibility	();
 }
 
@@ -63,10 +64,15 @@ BOOL CWeaponRPG7::net_Spawn(CSE_Abstract* DC)
 	BOOL l_res = inherited::net_Spawn(DC);
 
 	UpdateMissileVisibility();
-	if(iAmmoElapsed && !getCurrentRocket())
-		CRocketLauncher::SpawnRocket(*m_sRocketSection, this);
+	UpdateRockets(iAmmoElapsed, m_sRocketSection, this);
 
 	return l_res;
+}
+
+void CWeaponRPG7::net_Destroy()
+{
+	inherited::net_Destroy();
+	ClearRockets();
 }
 
 void CWeaponRPG7::OnStateSwitch(u32 S) 
@@ -85,8 +91,7 @@ void CWeaponRPG7::ReloadMagazine()
 {
 	inherited::ReloadMagazine();
 
-	if(iAmmoElapsed && !getRocketCount()) 
-		CRocketLauncher::SpawnRocket(m_sRocketSection.c_str(), this);
+	UpdateRockets(iAmmoElapsed, m_sRocketSection, this);
 }
 
 void CWeaponRPG7::SwitchState(u32 S) 
@@ -96,18 +101,19 @@ void CWeaponRPG7::SwitchState(u32 S)
 
 void CWeaponRPG7::FireStart()
 {
+	UpdateRockets(iAmmoElapsed, m_sRocketSection, this);
+	// it has not come from the server yet
+	if (iAmmoElapsed && !getRocketCount())
+		return;
+
 	inherited::FireStart();
 }
 
 #include "inventory.h"
 #include "inventoryOwner.h"
-void CWeaponRPG7::switch2_Fire()
+void CWeaponRPG7::LaunchGrenade()
 {
-	m_iShotNum			= 0;
-	m_bFireSingleShot	= true;
-	bWorking			= false;
-
-	if(GetState()==eFire && getRocketCount()) 
+	if(getRocketCount()) 
 	{
 		Fvector p1, d1, p; 
 		Fvector p2, d2, d; 
@@ -144,9 +150,7 @@ void CWeaponRPG7::switch2_Fire()
 		d.normalize							();
 		d.mul								(m_fLaunchSpeed);
 
-		CRocketLauncher::LaunchRocket		(launch_matrix, d, zero_vel);
-
-		CExplosiveRocket* pGrenade			= smart_cast<CExplosiveRocket*>(getCurrentRocket());
+		CExplosiveRocket* pGrenade			= smart_cast<CExplosiveRocket*>(CRocketLauncher::LaunchRocket(launch_matrix, d, zero_vel));
 		VERIFY								(pGrenade);
 		pGrenade->SetInitiator				(H_Parent()->ID());
 
@@ -154,7 +158,7 @@ void CWeaponRPG7::switch2_Fire()
 		{
 			NET_Packet						P;
 			u_EventGen						(P,GE_LAUNCH_ROCKET,ID());
-			P.w_u16							(u16(getCurrentRocket()->ID()));
+			P.w_u16							(u16(pGrenade->ID()));
 			u_EventSend						(P);
 		}
 	}

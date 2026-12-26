@@ -1,0 +1,13 @@
+// node measure.js <library.omf> <visual.ogf> <pose> <idle> <attack_idle> [<motion>...] : where the man and his barrel are in a pose.
+// The barrel is placed as CWeapon::UpdateXForm does it for a rifle : from bip01_r_finger1 to bip01_l_finger1. Offsets are to the right of the one who looks where the barrel does.
+const fs=require('fs');const O=require('./omf.js'),F=require('./fold.js');
+const parents=ogf=>{const g=fs.readFileSync(ogf),parent={};for(let p=0;p+8<=g.length;){const id=g.readUInt32LE(p)&0x7fffffff,z=g.readUInt32LE(p+4);if(id===13){let c=p+8;const n=g.readUInt32LE(c);c+=4;const s=()=>{let e=c;while(g[e])e++;const r=g.toString('latin1',c,e).toLowerCase();c=e+1;return r;};for(let i=0;i<n;i++){const a=s(),b=s();c+=60;parent[a]=b;}}p+=8+z;}return parent;};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],sub=(a,b)=>a.map((v,d)=>v-b[d]),dot=(a,b)=>a.reduce((s,v,d)=>s+v*b[d],0),norm=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l);};
+const FIRE=[-.026,.043,.656];	// of AK-74 in the hand
+exports.open=(lib,ogf)=>{const L=typeof lib==='string'?O.read(lib):lib,P=parents(ogf),by=new Map(L.motions.map((m,i)=>[m.name.toLowerCase(),i]));
+ const has=n=>by.has(n);const get=(n,t)=>{const m=L.motions[by.get(n)];if(!m)throw Error('no '+n);const tr=m.keys.map(k=>O.track(k,m.length));const f=Math.round((m.length-1)*t);const w=F.pose(L,tr,P,f);const at=b=>w['bip01_'+b].c;const l=at('l_finger1'),r=at('r_finger1');const D=norm(sub(l,r)),R=cross(w.bip01_r_finger1.j,D),N=norm(cross(D,R));const muzzle=r.map((v,d)=>v+R[d]*FIRE[0]+N[d]*FIRE[1]+D[d]*FIRE[2]);
+  const chest=norm((c=>[-c[2],0,c[0]])(sub(at('r_upperarm'),at('l_upperarm'))));return{at,w,D,muzzle,hands:Math.hypot(...sub(l,r)),chest,seconds:m.length/30,all:Object.keys(w).map(b=>w[b].c)};};
+ return{L,has,get,parent:P};};
+exports.dot=dot;exports.norm=norm;exports.sub=sub;
+if(require.main===module){const [lib,ogf,...rest]=process.argv.slice(2);const M=exports.open(lib,ogf);const [idle,fire,...more]=rest;const E=norm((d=>[d[0],0,d[2]])(M.get(fire,.5).D)),X=[E[2],0,-E[0]];const p=v=>`${dot(v,X).toFixed(2).padStart(6)} ${dot(v,E).toFixed(2).padStart(6)} ${v[1].toFixed(2).padStart(5)}`;
+ console.log('the barrel looks',(Math.atan2(E[0],E[2])*180/Math.PI).toFixed(0),'deg from the front of the object ; right, forward, height');for(const n of [idle,fire,...more]){for(const t of [0,1]){const s=M.get(n,t);console.log(n.padEnd(36),t?'end  ':'start','head',p(s.at('head')),'| pelvis',p(s.at('pelvis')),'| muzzle',p(s.muzzle),'pitch',(Math.asin(s.D[1])*180/Math.PI).toFixed(0).padStart(3),'hands',s.hands.toFixed(2));}}}

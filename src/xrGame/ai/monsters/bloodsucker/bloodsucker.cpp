@@ -15,6 +15,7 @@
 
 #include "../control_animation_base.h"
 #include "../control_movement_base.h"
+#include "../control_path_builder_base.h"
 #include "../control_rotation_jump.h"
 
 #include "../../../sound_player.h"
@@ -30,6 +31,8 @@
 #endif
 
 
+
+u32 CAI_Bloodsucker::m_time_abduct	= 0;
 
 CAI_Bloodsucker::CAI_Bloodsucker()
 {
@@ -51,6 +54,11 @@ CAI_Bloodsucker::~CAI_Bloodsucker()
 
 void CAI_Bloodsucker::Load(LPCSTR section) 
 {
+	// the parent loads the abilities
+	m_abduct_distance				= READ_IF_EXISTS(pSettings,r_float,section,"jump_max_distance",0.f);
+	if (!fis_zero(m_abduct_distance))
+		com_man().add_ability		(ControlCom::eControlJump);
+
 	inherited::Load(section);
 
 	anim().AddReplacedAnim(&m_bDamaged,			eAnimRun,		eAnimRunDamaged);
@@ -164,6 +172,14 @@ void CAI_Bloodsucker::reinit()
 
 	com_man().ta_fill_data(anim_triple_vampire, "vampire_0", "vampire_1", "vampire_2", TA_EXECUTE_LOOPED, TA_DONT_SKIP_PREPARE, ControlCom::eCapturePath | ControlCom::eCaptureMovement);
 	
+	// the library of Shadow of Chernobyl has no leap, see probe/anims/merge_beast.js
+	if (!fis_zero(m_abduct_distance) && smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle_Safe("boloto_attack_link_bone")) {
+		// the third one is not played
+		com_man().ta_fill_data(anim_triple_abduct, "boloto_attack_prepare", "boloto_attack_link_bone", "boloto_attack_link_bone", TA_EXECUTE_ONCE, TA_DONT_SKIP_PREPARE, ControlCom::eCapturePath | ControlCom::eCaptureMovement);
+		move().load_velocity(*cNameSect(), "Velocity_JumpGround", MonsterMovement::eBloodsuckerVelocityParameterJumpGround);
+		com_man().load_jump_data("boloto_jump_prepare", 0, "boloto_jump_fly", "boloto_jump_end", u32(-1), MonsterMovement::eBloodsuckerVelocityParameterJumpGround, 0);
+	}
+
 	m_alien_control.reinit();
 	
 	state_invisible				= false;
@@ -274,8 +290,13 @@ void CAI_Bloodsucker::LookDirection(Fvector to_dir, float bone_turn_speed)
 
 void CAI_Bloodsucker::ActivateVampireEffector()
 {
-	Actor()->Cameras().AddCamEffector(xr_new<CVampireCameraEffector>(6.0f, get_head_position(this), get_head_position(Actor())));
+	Actor()->Cameras().AddCamEffector(xr_new<CVampireCameraEffector>(6.0f, get_head_position(Actor()), get_head_position(this)));
 	Actor()->Cameras().AddPPEffector(xr_new<CVampirePPEffector>(pp_vampire_effector, 6.0f));
+}
+
+void CAI_Bloodsucker::DeactivateVampireEffector()
+{
+	Actor()->Cameras().RemoveCamEffector(eCEVampire);
 }
 
 
@@ -311,10 +332,26 @@ void CAI_Bloodsucker::UpdateCL()
 {
 	inherited::UpdateCL				();
 	CControlledActor::frame_update	();
+	update_hold						();
 	
 	// update vampire need
 	m_vampire_want_value += m_vampire_want_speed * client_update_fdelta();
 	clamp(m_vampire_want_value,0.f,1.f);
+}
+
+
+// he comes right before the man whom he holds or gives way, the motions are made for this distance
+void CAI_Bloodsucker::update_hold()
+{
+	static const float	distance = 1.f, speed = 3.f;
+
+	if (!g_Alive() || !can_abduct() || !com_man().ta_is_active(anim_triple_abduct))	return;
+
+	Fvector			offset = Fvector().sub(m_hold_position, Position());
+	offset.y		= 0.f;
+	const float		current = offset.magnitude(), step = speed*client_update_fdelta();
+	if (_abs(current - distance) > EPS_L)
+		update_pos	(offset.mul(clampr(current - distance, -step, step)/_max(current, EPS_L)));
 }
 
 
@@ -352,6 +389,10 @@ bool CAI_Bloodsucker::check_start_conditions(ControlCom::EControlType type)
 
 	if (type == ControlCom::eControlRunAttack)
 		return (!state_invisible);
+
+	// he leaps only with a man
+	if (type == ControlCom::eControlJump)
+		return false;
 
 	return true;
 }
@@ -426,6 +467,19 @@ void CAI_Bloodsucker::HitEntity(const CEntity *pEntity, float fDamage, float imp
 	}
 }
 
+// with a body in his hand he does not run as fast as the unseen do
+void CAI_Bloodsucker::TranslateActionToPathParams()
+{
+	if ((anim().m_tAction != ACT_RUN) || !character_physics_support()->movement()->PHCapture()) {
+		inherited::TranslateActionToPathParams();
+		return;
+	}
+
+	path().set_velocity_mask	(MonsterMovement::eVelocityParamsRun);
+	path().set_desirable_mask	(MonsterMovement::eVelocityParameterRunNormal);
+	path().enable_path			();
+}
+
 bool CAI_Bloodsucker::in_solid_state()
 {
 	return true;
@@ -433,8 +487,8 @@ bool CAI_Bloodsucker::in_solid_state()
 
 void CAI_Bloodsucker::start_invisible_predator()
 {
-	state_invisible				= true;
 	predator_start				();
+	state_invisible				= true;		// predator_start() makes him seen
 }
 void CAI_Bloodsucker::stop_invisible_predator()
 {

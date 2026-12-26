@@ -14,7 +14,7 @@
 #include "xrmessages.h"
 #include "fooditem.h"
 #include "weapon.h"
-#include "weaponmagazined.h"
+#include "weaponmagazinedwgrenade.h"
 #include "object_handler_space.h"
 #include "stalker_animation_manager.h"
 #include "object_handler_planner.h"
@@ -184,6 +184,7 @@ void CObjectActionReload::initialize		()
 	}
 
 	object().inventory().Action	(kWPN_RELOAD,	CMD_START);
+	object().on_weapon_reload	();
 }
 
 void CObjectActionReload::execute			()
@@ -824,6 +825,14 @@ void CObjectActionSwitch::execute			()
 	VERIFY						(m_item);
 	VERIFY						(object().inventory().ActiveItem());
 	VERIFY						(object().inventory().ActiveItem()->object().ID() == m_item->object().ID());
+
+	// the weapon does it in the next frame, the second command would bring the first one to nothing
+	CWeaponMagazinedWGrenade	*weapon = smart_cast<CWeaponMagazinedWGrenade*>(m_item);
+	if (!weapon || weapon->IsPending() || (weapon->GetNextState() == CWeapon::eSwitch) || (weapon->grenade_mode() == !!m_type))
+		return;
+
+	object().inventory().Action	(kWPN_FUNC,CMD_START);
+	Msg("PROBE_LAUNCHER %d switches to the %s",object().ID(),m_type ? "launcher" : "rifle"); // PROBE
 }
 
 void CObjectActionSwitch::finalize		()
@@ -882,6 +891,11 @@ void CObjectActionAim::execute				()
 
 	if (m_weapon && completed())
 		m_weapon->StopedAfterQueueFired(false);
+
+	// from the hip he fires almost at once
+	static const float			hip_aim_time = 150.f;	// of a man of the middle rank
+	if (object().hip_fire_mode() && (Device.dwTimeGlobal >= start_level_time() + iFloor(object().rank_delay()*hip_aim_time)))
+		set_property			(m_condition_id,m_value);
 }
 
 //////////////////////////////////////////////////////////////////////////

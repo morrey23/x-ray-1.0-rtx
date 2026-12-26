@@ -27,6 +27,7 @@ public:
 	virtual void		initialize					();
 	virtual void		execute						();
 	virtual void		finalize					();
+			void		sprint						();
 	IC		CAI_Stalker	&object						() const
 	{
 		VERIFY			(m_object);

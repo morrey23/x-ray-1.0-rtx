@@ -74,6 +74,13 @@ time_quant				= 0.005
 decrease_value				= 0.1		; значение, на которое уменьшается вес, если объект попал в фрустум, но отсёкся по каким-то причинам
 velocity_factor		     		= 1.0
 luminocity_factor			= 0.8		; фактор освещения (только для Актёра)
+npc_luminocity_factor			= 0.8		; то же для всех, кроме Актёра (0 - свет на них не влияет)
+full_luminocity				= 0.35		; освещённость, с которой цель видна как на полном свету: лампа рядом, открытое небо днём; ночью под небом - около 0.1, в тёмном подвале - 0.02
+torch_luminocity			= 1.0		; освещённость того, у кого включён фонарь
+shot_visible_time			= 1000		; сколько миллисекунд после выстрела без глушителя цель видна как на полном свету
+dark_view_distance			= 0.2		; коэффициент, который множится на дальность, если цель в полной темноте
+leaves_view_distance			= 0.5		; коэффициент, который множится на дальность, если цель едва видна сквозь листву
+crouch_factor				= 0.5		; коэффициент, который множится на прирост, если цель пригнулась
 transparency_threshold	 		= 0.4		; 0.75
 
 [stalker_vision_danger]
@@ -85,6 +92,13 @@ time_quant				= 0.001
 decrease_value				= 0.01		; значение, на которое уменьшается вес, если объект попал в фрустум, но отсёкся по каким-то причинам
 velocity_factor		     		= 1.0
 luminocity_factor			= 0.8 		; фактор освещения (только для Актёра)
+npc_luminocity_factor			= 0.8		; то же для всех, кроме Актёра (0 - свет на них не влияет)
+full_luminocity				= 0.35		; освещённость, с которой цель видна как на полном свету: лампа рядом, открытое небо днём; ночью под небом - около 0.1, в тёмном подвале - 0.02
+torch_luminocity			= 1.0		; освещённость того, у кого включён фонарь
+shot_visible_time			= 1000		; сколько миллисекунд после выстрела без глушителя цель видна как на полном свету
+dark_view_distance			= 0.2		; коэффициент, который множится на дальность, если цель в полной темноте
+leaves_view_distance			= 0.5		; коэффициент, который множится на дальность, если цель едва видна сквозь листву
+crouch_factor				= 0.5		; коэффициент, который множится на прирост, если цель пригнулась
 transparency_threshold	 		= 0.4			; 0.25
 
 [stalker_sound_perceive]
@@ -417,8 +431,8 @@ sound_alarm					= fight\enemy\enemy_
 sound_backup					= fight\backup\backup_,fight\threat\threat_close_
 sound_detour					= fight\detour\detour_,fight\fire\fire_,fight\threat\threat_close_
 sound_friendly_fire				= fight\friendly_fire\friendly_fire_
-sound_panic_human				= states\panic_human\panic_human_
-sound_panic_monster				= states\panic_monster\panic_monster_
+sound_panic_human				= states\panic_human\panic_human_,states\panic_human\panic_
+sound_panic_monster				= states\panic_monster\panic_monster_,states\panic_monster\panic_
 sound_tolls					= fight\tolls\tolls_
 sound_wounded					= fight\friend_hitted\hit_friend_
 sound_grenade_alarm				= fight\grenade\grenade_
@@ -427,6 +441,8 @@ sound_need_backup				= fight\cover_fire\cover_fire_
 sound_running_in_danger				= states\breath\breath_1
 sound_walking_in_danger				= states\breath\breath_2
 sound_kill_wounded				= help\wounded\kill_wounded_
+sound_help_wounded				= help\wounded\medkit_
+sound_thanks					= help\wounded_thanx\thanx_
 sound_enemy_critically_wounded			= fight\enemy_hit\enemy_hit_
 sound_enemy_killed_or_wounded			= fight\enemy_down\enemy_down_
 
@@ -442,6 +458,7 @@ sound_search1_with_allies			= fight\searching_enemy\search_
 sound_enemy_lost_no_allies			= 
 sound_enemy_lost_with_allies			= fight\searching_enemy\enemy_lost_
 sound_throw_grenade				= fight\grenade\grenade_ready_
+sound_post_combat				= fight\post_combat_wait\wait_,fight\post_combat_wait\relax_
 
 
 
@@ -472,9 +489,9 @@ bone_model				= bip01
 crouch_type				= 0 ; 0 - crouch a little, 1 - crouch full; -1 - random crouch
 
 ;---FIRE DISPERSIONS--------------------------------------------------
-disp_walk_stand				= 3; 8 ;6
+disp_walk_stand				= 10; 3 ;8 ;6, and from the hip
 disp_walk_crouch			= 2; 4 ;3	
-disp_run_stand				= 5; 14 ;12;8
+disp_run_stand				= 20; 5 ;14 ;12;8
 disp_run_crouch				= 4; 6  ;4
 disp_stand_stand			= 3; 4
 disp_stand_crouch			= 2
@@ -485,10 +502,47 @@ disp_stand_crouch_zoom			= 1; .25;1
 fire_queue_section = fire_queue_params
 
 ;---CRITICAL WOUND------------------------------------------------------------------
+;---STAGES OF A WOUND------------------------------------------------------
+;in a fight, not for people of the story. He lies when the scheme of the wounded says so
+wound_light_health			= 0.7		;with less health, or with a bullet in his leg, he limps and does not run; 0 - never
+wound_heavy_health			= 0.4		;with less health he hardly stands: staggers, fires from the hip, leaves the fight
+wound_heavy_bleeding			= 0.6		;the same with such wounds, as BleedingSpeed counts them
+wound_light_speed			= 0.75		;the part of his usual speed
+wound_heavy_speed			= 0.45
+wound_light_delay			= 1.5		;he stays behind a cover so many times longer
+wound_heavy_delay			= 2.0
+wound_stagger_interval			= 8000		;how often he staggers, holds the wound or goes down on a knee, ms; 0 - never
+wound_recovery_time			= 10000		;he lies so long since he fell or was hit before he gathers strength, ms, see recovery_*_k in [ranks_properties]
+wound_recovery_bleeding			= 0.25		;and his wounds have healed so far, as BleedingSpeed counts them: 0.01 of a wound goes in a second
+wound_bandage_bleeding			= 0.1		;he looks for a bandage when it is more, as BleedingSpeed counts it; for a medkit below wound_light_health
+wound_help_health			= 0.25		;a comrade gets him up with so much health, he hardly stands then
+wound_crawl_distance			= 8		;so far the one who lies crawls away from his enemies, metres; 0 - he lies still
+wound_crawl_speed			= 0.35		;of the motions wounded_crawl_*, with another one the hands slide
+
 critical_wound_threshold		= 0.4
 critical_wound_decrease_quant		= 0.2
 body_parts_section_id			= critical_wound_body_parts_section
 critical_wound_weights			= 100,50,10
+
+;---GRENADE----------------------------------------------------------
+grenade_min_delay			= 200	; before he runs from it, of a man of the middle rank, in milliseconds
+grenade_max_delay			= 700
+grenade_alarm_distance			= 15	; so far he hears a comrade who cries of it, by his hearing
+
+;---STUN-------------------------------------------------------------
+stun_time				= 5000	; he neither sees nor hears : of a man of the middle rank, an explosion at his feet, in milliseconds
+stun_recovery_time			= 3000	; then he sees what is near, and farther and farther, and fires badly
+stun_kneel_time				= 2000	; a longer one puts him on his knees, a shorter one makes him stagger
+stun_armor_factor			= 0.6	; of the one who has a helmet
+
+;---MELEE------------------------------------------------------------
+melee_distance				= 1.8	; as far as he reaches
+melee_pressed_distance			= 1.2	; nearer than that there is no room for the barrel, he pushes even with a loaded weapon
+melee_interval				= 2000	; between blows, of a man of the middle rank, in milliseconds
+melee_hit_power				= 0.2	; a bullet has 0.3 - 0.6, and strike_immunity leaves a half of a blow
+melee_stun_power			= 0.25	; of a blow or a push, an explosion at his feet has 1
+melee_shove_impulse			= 250	; about a metre for the 80 kilograms of ph_mass, the physics gives no more than 5 m/s at once
+actor_hit_effect			= effector_monster_hit
 
 ;---HIT INFO---------------------------------------------------------
 hit_power				= 10
@@ -514,7 +568,7 @@ ph_character_have_wounded_state = true; имеет ли персонаж состояние раненый
 ;--					АНИМАЦИИ ДЛЯ СМЕРТИ
 ;--------------------------------------------------------------------------------------------------------------------
 ;cлучайные
-random_death_animations = norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_4,norm_2_reg_doll_5
+random_death_animations = norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_4,norm_2_reg_doll_5,norm_2_reg_doll_6,norm_death_0,norm_2_critical_hit_torso_0,norm_2_critical_hit_torso_1,norm_2_critical_hit_head_0
 
 ;по типам от 0 до 7
 ;порядок по направлениям - front/back/left/right
@@ -522,22 +576,28 @@ random_death_animations = norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_2,
 kill_enertion           = norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2
 
 ; Смерть от автоматной очереди
-kill_burst				= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/norm_2_rag_doll_left_0/norm_2_rag_doll_right_0
+kill_burst				= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2,norm_2_critical_hit_torso_0,norm_2_critical_hit_torso_1,norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_6,norm_death_0/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_5,norm_2_critical_hit_torso_0,norm_death_0/norm_2_rag_doll_left_0,norm_2_critical_hit_torso_0,norm_2_reg_doll_1,norm_death_0/norm_2_rag_doll_right_0,norm_2_critical_hit_torso_1,norm_2_reg_doll_4,norm_death_0
 
 ; Смерть от выстрела из дробовика
 kill_shortgun	        = norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/norm_2_rag_doll_left_0/norm_2_rag_doll_right_0
 
 ; Смерть хедшотом
-kill_headshot			= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/norm_2_rag_doll_left_0/norm_2_rag_doll_right_0
+kill_headshot			= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2,norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_5/norm_2_rag_doll_left_0,norm_2_reg_doll_1,norm_2_reg_doll_3/norm_2_rag_doll_right_0,norm_2_reg_doll_2,norm_2_reg_doll_4
 
 ; Смерть хедшотом из снайперки
-kill_sniper_headshot	= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/norm_2_rag_doll_left_0/norm_2_rag_doll_right_0
+kill_sniper_headshot	= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2,norm_2_reg_doll_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2,norm_2_reg_doll_2,norm_2_reg_doll_3,norm_2_reg_doll_5/norm_2_rag_doll_left_0,norm_2_reg_doll_1,norm_2_reg_doll_3/norm_2_rag_doll_right_0,norm_2_reg_doll_2,norm_2_reg_doll_4
 
 ; Смерть от снайперки в тело
-kill_sniper_body		= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/norm_2_rag_doll_left_0/norm_2_rag_doll_right_0
+kill_sniper_body		= norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2,norm_2_critical_hit_torso_0,norm_2_reg_doll_0,norm_death_0/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2,norm_2_reg_doll_2,norm_2_reg_doll_5,norm_death_0/norm_2_rag_doll_left_0,norm_2_critical_hit_torso_0,norm_2_reg_doll_1/norm_2_rag_doll_right_0,norm_2_critical_hit_torso_1,norm_2_reg_doll_4
 
 ; Смерть от взрывной волны гранаты
 kill_grenade            = norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/norm_2_rag_doll_left_0/norm_2_rag_doll_right_0
+
+; a bullet in an arm or in a leg, a name that is written several times is chosen so much more often
+kill_left_leg			= norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_3/norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_critical_hit_legs_left_0,norm_2_reg_doll_4
+kill_right_leg			= norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_3/norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_critical_hit_legs_right_0,norm_2_reg_doll_4
+kill_left_arm			= norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_3/norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_critical_hit_hend_left_0,norm_2_reg_doll_4
+kill_right_arm			= norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_1,norm_2_reg_doll_4/norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_2,norm_2_reg_doll_3/norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_3/norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_critical_hit_hend_right_0,norm_2_reg_doll_4
 
 ;front-norm_2_rag_doll_front_0,norm_2_rag_doll_front_1,norm_2_rag_doll_front_2/back-norm_2_rag_doll_back_0,norm_2_rag_doll_back_1,norm_2_rag_doll_back_2/right-norm_2_rag_doll_right_0/left-norm_2_rag_doll_left_0
 
@@ -594,37 +654,39 @@ snp_max_queue_interval_close	= 1500
 
 
 
-auto_min_queue_size_far			= 1
-auto_max_queue_size_far			= 2
-auto_min_queue_interval_far		= 1500
-auto_max_queue_interval_far		= 2000
+;automatic rifles, before that they had what the machine guns have and these numbers were not used
+auto_min_queue_size_far			= 10
+auto_max_queue_size_far			= 15
+auto_min_queue_interval_far		= 3000
+auto_max_queue_interval_far		= 4000
 
-auto_min_queue_size_medium		= 2
-auto_max_queue_size_medium		= 3
-auto_min_queue_interval_medium	= 1000
-auto_max_queue_interval_medium	= 1500
+auto_min_queue_size_medium		= 10
+auto_max_queue_size_medium		= 15
+auto_min_queue_interval_medium	= 2000
+auto_max_queue_interval_medium	= 3000
 
-auto_min_queue_size_close		= 3
-auto_max_queue_size_close		= 5
-auto_min_queue_interval_close	= 500
-auto_max_queue_interval_close	= 1000
+auto_min_queue_size_close		= 10
+auto_max_queue_size_close		= 15
+auto_min_queue_interval_close	= 1000
+auto_max_queue_interval_close	= 2000
 
 
 
-mchg_min_queue_size_far			= 10
-mchg_max_queue_size_far			= 15
-mchg_min_queue_interval_far		= 3000
-mchg_max_queue_interval_far		= 4000
+;a machine gun keeps the heads down : long bursts, short pauses, it was 10-15 and 1000-4000
+mchg_min_queue_size_far			= 20
+mchg_max_queue_size_far			= 35
+mchg_min_queue_interval_far		= 800
+mchg_max_queue_interval_far		= 1500
 
-mchg_min_queue_size_medium		= 10
-mchg_max_queue_size_medium		= 15
-mchg_min_queue_interval_medium	= 2000
-mchg_max_queue_interval_medium	= 3000
+mchg_min_queue_size_medium		= 25
+mchg_max_queue_size_medium		= 45
+mchg_min_queue_interval_medium	= 600
+mchg_max_queue_interval_medium	= 1200
 
-mchg_min_queue_size_close		= 10
-mchg_max_queue_size_close		= 15
-mchg_min_queue_interval_close	= 1000
-mchg_max_queue_interval_close	= 2000
+mchg_min_queue_size_close		= 25
+mchg_max_queue_size_close		= 45
+mchg_min_queue_interval_close	= 500
+mchg_max_queue_interval_close	= 1000
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -1,0 +1,51 @@
+; A proposal for misc\smart_covers.ltx : poses of Call of Pripyat (merge.js puts their animations into our library), measured by poses.js. Nothing reads this file.
+; The five poses that we have are loophole_1..5 of theirs, frame for frame :
+;	cr_cover_2_left = loophole_1, cr_cover_2_up = loophole_2, cr_cover_2_right = loophole_3, norm_cover_2_left = loophole_4, norm_cover_2_right = loophole_5
+; all that they can do is in the config already, and so are loophole_9, _10 and _11.
+
+; a low wall without a corner. The head stays behind it, so he fires blindly : loophole_10 and _11 do it by the same motions
+
+[loophole_8]				; sits with his back to a wall 0.75-0.9 m high, lifts the rifle over it and fires back
+animation_slot				= 2, 8
+crouch						= on
+facing						= off
+distance					= 0.35
+closed						= 0.3, 0.5, 0.72
+open						= 0.95, 1.1
+hidden						= -0.15
+leaned						= 0.1
+
+; fires down from a roof or a stair, the barrel looks 33 and 26 degrees down ; for an enemy who is lower
+
+[loophole_6]				; to the left, standing
+animation_slot				= 2, 8
+idle						= norm_cover_2_left_idle_0
+crouch						= off
+facing						= off
+distance					= 0.35
+closed						= 0.4, 1.0, 1.5, 1.7
+open						= 0.95, 1.1
+hidden						= -0.17
+leaned						= -0.89
+
+[loophole_7]				; to the right, standing
+animation_slot				= 2, 8
+idle						= norm_cover_2_right_idle_0
+crouch						= off
+facing						= off
+distance					= 0.35
+closed						= 0.4, 1.0, 1.5, 1.7
+open						= 1.0, 1.15
+hidden						= 0.30
+leaned						= 0.80
+
+; lies with his face to the enemy ; it needs no wall, so smart_cover.cpp cannot look for it as for the others
+
+[loophole_9]
+animation_slot				= 2, 8
+crouch						= on
+facing						= on
+distance					= 1.6		; the muzzle is 1.5 m before him, he lies 1.1 m behind and 0.73 m ahead
+open						= 0.25
+hidden						= 0
+leaned						= 0

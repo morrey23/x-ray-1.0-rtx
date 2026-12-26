@@ -14,6 +14,7 @@
 #include "alife_simulator.h"
 #include "graph_engine.h"
 #include "actor.h"
+#include "ai/stalker/ai_stalker.h"
 #include "ai_object_location.h"
 #include "alife_object_registry.h"
 #include "relation_registry.h"
@@ -823,6 +824,11 @@ bool CRelationMapLocation::Update()
 		else
 			vis_res = false;
 	}
+
+	// a sniper whom the actor has not discovered is not shown, though he is on the screen
+	const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(Level().Objects.net_Find(m_objectID));
+	if (bAlive && stalker && stalker->undiscovered() && stalker->is_relation_enemy(Actor()))
+		vis_res = false;
 
 	if (m_b_visible == false && vis_res == true)
 		m_minimap_spot->ResetXformAnimation();

@@ -20,6 +20,9 @@
 #include "level_bullet_manager.h"
 #include "xrmessages.h"
 #include "../xrEngine/gamemtllib.h"
+#include "../xrEngine/IGame_Persistent.h"
+#include "../xrEngine/Environment.h"
+#include "../xrEngine/wind.h"
 #include "clsid_game.h"
 #ifdef DEBUG
 #include "../xrEngine/StatGraph.h"
@@ -35,6 +38,9 @@
 #include "../Include/xrRender/Kinematics.h"
 
 #define EFFECTOR_RADIUS 30.f
+const float	STUN_RADIUS_FACTOR=2.f;		// of the blast radius
+const float	STUN_WALL_FACTOR=.4f;		// what comes to him round a wall
+const float	MIN_STUN_POWER=.15f;
 const u16	TEST_RAYS_PER_OBJECT=5;
 const u16	BLASTED_OBJ_PROCESSED_PER_FRAME=3;
 const float	exp_dist_extinction_factor=3.f;//(>1.f, 1.f -means no dist change of exp effect)	on the dist of m_fBlastRadius exp. wave effect in exp_dist_extinction_factor times less than maximum
@@ -43,6 +49,7 @@ CExplosive::CExplosive(void)
 {
 	m_fBlastHit				= 50.f;
 	m_fBlastRadius			= 10.f;
+	m_fStunRadius			= 0.f;
 	m_iFragsNum				= 20;
 	m_fFragsRadius			= 30.f;
 	m_fFragHit				= 50;
@@ -97,6 +104,7 @@ void CExplosive::Load(CInifile *ini, LPCSTR section)
 	m_fBlastHit = ini->r_float(section, "blast");
 	m_fBlastRadius = ini->r_float(section, "blast_r");
 	m_fBlastHitImpulse = ini->r_float(section, "blast_impulse");
+	m_fStunRadius = READ_IF_EXISTS(ini, r_float, section, "stun_r", fis_zero(m_fBlastHit) ? 0.f : STUN_RADIUS_FACTOR*m_fBlastRadius);
 
 	m_iFragsNum = ini->r_s32(section, "frags");
 	m_fFragsRadius = ini->r_float(section, "frags_r");
@@ -147,6 +155,15 @@ void CExplosive::Load(CInifile *ini, LPCSTR section)
 	m_bDynamicParticles = FALSE;
 	if (ini->line_exist(section, "dynamic_explosion_particles"))
 		m_bDynamicParticles = ini->r_bool(section, "dynamic_explosion_particles");
+}
+
+// the blast ends there, and farther off splinters seldom hit a man
+float CExplosive::GetDangerRadius(LPCSTR section)
+{
+	static const float	man_area = .6f, hit_probability = .01f;
+
+	float const			radius = _sqrt(float(pSettings->r_s32(section, "frags"))*man_area/(4.f*PI*hit_probability));
+	return				(_max(pSettings->r_float(section, "blast_r"), _min(radius, pSettings->r_float(section, "frags_r"))));
 }
 
 void CExplosive::net_Destroy	()
@@ -346,14 +363,25 @@ void CExplosive::Explode()
 	Fvector::generate_orthonormal_basis(explode_matrix.j, explode_matrix.i, explode_matrix.k);
 	explode_matrix.c.set(pos);
 
-	CParticlesObject* pStaticPG; 
-	pStaticPG = CParticlesObject::Create(*m_sExplodeParticles,!m_bDynamicParticles); 
-	if (m_bDynamicParticles) m_pExpParticle = pStaticPG;
-	pStaticPG->UpdateParent(explode_matrix,vel);
-	pStaticPG->Play(false);
+	// flat ones are only in the way of a cloud that is drawn as a volume
+	CEffect_Wind& wind = *g_pGamePersistent->Environment().eff_Wind;
+	if (!IsSmoke() || !wind.IsSmokeVolume()) {
+		CParticlesObject* pStaticPG = CParticlesObject::Create(*m_sExplodeParticles,!m_bDynamicParticles);
+		if (m_bDynamicParticles) m_pExpParticle = pStaticPG;
+		pStaticPG->UpdateParent(explode_matrix,vel);
+		pStaticPG->Play(false);
+	}
 
 	//включаем подсветку от взрыва
 	StartLight();
+
+	if (IsSmoke())
+		wind.AddSmoke(pos, 300.f, m_fExplodeDurationMax);
+	else {
+		wind.BlowSmoke(pos, m_fBlastRadius);
+		// a metre above the ground the smoke has room to go
+		wind.AddSmoke(Fvector().mad(pos, dir, 1.f), m_fBlastRadius * 6.f);
+	}
 
 	//trace frags
 	Fvector frag_dir; 
@@ -423,12 +451,44 @@ STOP_PROFILE
 	// Explode Effector	//////////////
 	CGameObject* GO = smart_cast<CGameObject*>(Level().CurrentEntity());
 	CActor* pActor = smart_cast<CActor*>(GO);
-	if(pActor)
+	if(pActor && !IsSmoke())
 	{
 		float dist_to_actor = pActor->Position().distance_to(pos);
 		float max_dist		= EFFECTOR_RADIUS;
 		if (dist_to_actor < max_dist)
 			AddEffector	(pActor, effExplodeHit, effector.effect_sect_name, (max_dist - dist_to_actor) / max_dist );
+	}
+
+	StunNearest();
+}
+
+// deafens and blinds those who are near, whether it harms them or not
+void CExplosive::StunNearest()
+{
+	if (fis_zero(m_fStunRadius))
+		return;
+
+	Fvector const source = Fvector().set(m_vExplodePos.x, m_vExplodePos.y + .3f, m_vExplodePos.z);	// it lies on the ground
+	xr_vector<ISpatial*> nearest;
+	g_SpatialSpace->q_sphere(nearest, 0, STYPE_REACTTOSOUND, source, m_fStunRadius);
+	for (ISpatial *spatial : nearest) {
+		CEntityAlive *entity = smart_cast<CEntityAlive*>(spatial->dcast_CObject());
+		if (!entity || !entity->g_Alive())
+			continue;
+
+		Fvector center;
+		entity->Center(center);
+		Fvector direction = Fvector().sub(center, source);
+		float const distance = direction.magnitude();
+		float power = 1.f - distance/m_fStunRadius;
+		if (distance > EPS_L) {
+			direction.div(distance);
+			if (Level().ObjectSpace.RayTest(source, direction, distance, collide::rqtStatic, NULL, NULL))
+				power *= STUN_WALL_FACTOR;
+		}
+
+		if (power >= MIN_STUN_POWER)
+			entity->stun(power, m_vExplodePos);
 	}
 }
 
@@ -774,7 +834,10 @@ u16	CExplosive::Initiator()
 
 void CExplosive::UpdateExplosionParticles ()
 {
-	if (!m_bDynamicParticles || m_pExpParticle == NULL || !m_pExpParticle->IsPlaying()) return;
+	if (!m_bDynamicParticles || m_pExpParticle == NULL) return;
+	// a cloud lives longer than its particles
+	if (!m_pExpParticle->IsPlaying())
+		m_pExpParticle->Play(false);
 	CGameObject	*GO=cast_game_object();
 	if (!GO) return;
 

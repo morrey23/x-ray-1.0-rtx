@@ -30,6 +30,8 @@ void AddEffector		(CActor* A, int type, const shared_str& sect_name, float facto
 void AddEffector		(CActor* A, int type, const shared_str& sect_name, GET_KOEFF_FUNC);
 void AddEffector		(CActor* A, int type, const shared_str& sect_name, CEffectorController*);
 void RemoveEffector		(CActor* A, int type);
+// one of the sections <sect_prefix>_0 - <sect_prefix>_7, by the side where the hit has come from
+void AddHitEffector		(CActor* A, int type, LPCSTR sect_prefix, Fvector dir, float factor);
 
 class CEffectorController
 {
@@ -118,11 +120,13 @@ public:
 	float						m_stored_volume;
 	float						m_end_time;
 	float						m_life_time;
+	float						m_power;
+	ref_sound					m_ring;			// in his ears
 	CActor*						m_actor;
 public:
 								SndShockEffector	();
 	virtual						~SndShockEffector	();
-	void						Start				(CActor* A, float snd_length, float power);
+	void						Start				(CActor* A, const ref_sound& ring, float snd_length, float power);
 	void						Update				();
 
 	virtual		BOOL			Valid				();

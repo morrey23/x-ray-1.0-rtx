@@ -13,11 +13,15 @@ class CWeaponRG6 :  public CRocketLauncher,
 public:
 	virtual			~CWeaponRG6				();
 	virtual BOOL	net_Spawn				(CSE_Abstract* DC);
+	virtual void	net_Destroy				();
 	virtual void	Load					(LPCSTR section);
 	virtual void	OnEvent					(NET_Packet& P, u16 type);
 protected:
 	virtual void	FireStart				();
+	virtual void	FireTrace				(const Fvector& P, const Fvector& D);
 	virtual u8		AddCartridge			(u8 cnt);
+			void	UpdateGrenades			();
+			void	LaunchGrenade			(const Fvector& P, const Fvector& D);
 
 	DECLARE_SCRIPT_REGISTER_FUNCTION
 };

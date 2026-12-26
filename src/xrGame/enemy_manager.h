@@ -38,6 +38,7 @@ private:
 private:
 	IC		bool				enemy_inertia		(const CEntityAlive *previous_enemy) const;
 			bool				need_update			(const bool &only_wounded) const;
+			bool				too_close			(const CEntityAlive *object) const;
 			void				process_wounded		(bool &only_wounded);
 			bool				change_from_wounded	(const CEntityAlive *current, const CEntityAlive *previous) const;
 			void				remove_wounded		();

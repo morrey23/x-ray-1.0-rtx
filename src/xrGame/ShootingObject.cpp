@@ -45,6 +45,7 @@ CShootingObject::CShootingObject(void)
 	m_sSmokeParticlesCurrent		= m_sSmokeParticles = NULL;
 	m_fGas							= 0.f;
 	m_fGasTime						= 0.f;
+	m_fPowder						= 1.f;
 	m_sShellParticles				= NULL;
 	
 	bWorking						= false;
@@ -80,6 +81,7 @@ void CShootingObject::Load	(LPCSTR section)
 	LoadLights			(section, "");
 	LoadShellParticles	(section, "");
 	LoadFlameParticles	(section, "");
+	LoadPowder			(section);
 
 	m_air_resistance_factor	= READ_IF_EXISTS(pSettings,r_float,section,"air_resistance_factor",1.f);
 }
@@ -291,6 +293,25 @@ void CShootingObject::LoadFlameParticles (LPCSTR section, LPCSTR prefix)
 	m_sSmokeParticlesCurrent = m_sSmokeParticles;
 }
 
+void CShootingObject::LoadPowder	(LPCSTR section)
+{
+	static const struct
+	{
+		LPCSTR			ammo;
+		float			much;
+	}					powders	[]	=
+	{
+		{ "9x18", .4f }, { "9x19", .5f }, { "11.43x23", .5f }, { "9x39", .7f }, { "12x7", 2.f }, { "7.62x54", 1.7f }, { "pkm", 1.7f },
+		{ "vog", .5f }, { "m209", .5f }, { "og-7", 8.f }, { "gauss", 0.f }
+	};
+	if (!pSettings->line_exist(section, "ammo_class"))
+		return;
+	LPCSTR const		ammo	= pSettings->r_string(section, "ammo_class");
+	for (u32 i = 0; i < sizeof(powders) / sizeof(powders[0]); ++i)
+		if (strstr(ammo, powders[i].ammo))
+			m_fPowder	= powders[i].much;
+}
+
 
 void CShootingObject::OnShellDrop	(const Fvector& play_pos,
 									 const Fvector& parent_vel)
@@ -327,6 +348,9 @@ void CShootingObject::StartSmokeParticles	(const Fvector& play_pos,
 	m_fGas				= _max(m_fGas - gone, 0.f) + 1.f;
 	m_fGasTime			= Device.fTimeGlobal;
 	g_pGamePersistent->Environment().eff_Wind->AddSmoke(play_pos, get_ParticlesXFORM().k, clampr((m_fGas - 2.f) / 12.f, 0.f, 1.f));
+	// a silencer, also one that is a part of the weapon, shows no flash and keeps a half of the gas
+	const bool			is_silent	= m_bLightShotEnabled && light_base_range < .1f;
+	g_pGamePersistent->Environment().eff_Wind->AddSmoke(play_pos, is_silent ? m_fPowder * .5f : m_fPowder);
 }
 
 

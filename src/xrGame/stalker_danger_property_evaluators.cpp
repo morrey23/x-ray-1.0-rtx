@@ -22,7 +22,6 @@
 #include "cover_point.h"
 #include "stalker_movement_restriction.h"
 #include "enemy_manager.h"
-#include "stalker_animation_manager.h"
 
 using namespace StalkerDecisionSpace;
 
@@ -227,9 +226,6 @@ CStalkerPropertyEvaluatorGrenadeToExplode::CStalkerPropertyEvaluatorGrenadeToExp
 
 _value_type CStalkerPropertyEvaluatorGrenadeToExplode::evaluate	()
 {
-	if (object().animation().global_selector())
-		return			(false);
-
 	if (!m_object->memory().danger().selected())
 		return			(false);
 
@@ -258,5 +254,5 @@ _value_type CStalkerPropertyEvaluatorEnemyWounded::evaluate	()
 	if (!stalker)
 		return					(false);
 
-	return						(stalker->wounded(&object().movement().restrictions()));
+	return						(stalker->helpless(&object().movement().restrictions()));
 }

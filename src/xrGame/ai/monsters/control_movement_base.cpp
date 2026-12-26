@@ -21,8 +21,9 @@ void CControlMovementBase::load(LPCSTR section)
 {
 	load_velocity	(section, "Velocity_Stand",			eVelocityParameterStand);
 	load_velocity	(section, "Velocity_WalkFwdNormal",	eVelocityParameterWalkNormal);
-	load_velocity	(section, "Velocity_WalkSmelling",	eVelocityParameterWalkSmelling);
-	load_velocity	(section, "Velocity_WalkGrowl",		eVelocityParameterWalkGrowl);
+	// a config that does not know these walks gives the usual one
+	load_velocity	(section, pSettings->line_exist(section,"Velocity_WalkSmelling")	? "Velocity_WalkSmelling"	: "Velocity_WalkFwdNormal",	eVelocityParameterWalkSmelling);
+	load_velocity	(section, pSettings->line_exist(section,"Velocity_WalkGrowl")		? "Velocity_WalkGrowl"		: "Velocity_Steal",			eVelocityParameterWalkGrowl);
 	load_velocity	(section, "Velocity_RunFwdNormal",	eVelocityParameterRunNormal);
 	load_velocity	(section, "Velocity_WalkFwdDamaged",eVelocityParameterWalkDamaged);
 	load_velocity	(section, "Velocity_RunFwdDamaged",	eVelocityParameterRunDamaged);

@@ -521,6 +521,8 @@
     <ClInclude Include="agent_member_manager_inline.h" />
     <ClInclude Include="agent_memory_manager.h" />
     <ClInclude Include="agent_memory_manager_inline.h" />
+    <ClInclude Include="agent_plan_manager.h" />
+    <ClInclude Include="agent_plan_manager_inline.h" />
     <ClInclude Include="aimers_base.h" />
     <ClInclude Include="aimers_base_inline.h" />
     <ClInclude Include="aimers_bone.h" />
@@ -536,6 +538,7 @@
     <ClInclude Include="ai\Monsters\ai_monster_motion_stats.h" />
     <ClInclude Include="ai\Monsters\ai_monster_shared_data.h" />
     <ClInclude Include="ai\Monsters\ai_monster_squad.h" />
+    <ClInclude Include="steering_behaviour.h" />
     <ClInclude Include="ai\Monsters\ai_monster_squad_manager.h" />
     <ClInclude Include="ai\Monsters\ai_monster_squad_manager_inline.h" />
     <ClInclude Include="ai\Monsters\ai_monster_utils.h" />
@@ -562,6 +565,8 @@
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_execute_inline.h" />
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_hide.h" />
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_hide_inline.h" />
+    <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_abduct.h" />
+    <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_abduct_inline.h" />
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_inline.h" />
     <ClInclude Include="ai\Monsters\Boar\boar.h" />
     <ClInclude Include="ai\Monsters\Boar\boar_state_manager.h" />
@@ -699,6 +704,32 @@
     <ClInclude Include="ai\Monsters\Snork\snork_jump.h" />
     <ClInclude Include="ai\Monsters\Snork\snork_state_manager.h" />
     <ClInclude Include="ai\Monsters\state.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_run.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_attack_run_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_custom.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_custom_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_drag.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_drag_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_eat.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_eat_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_eat_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_hear_danger_sound.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_hear_danger_sound_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_home_point_attack.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_home_point_attack_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_run.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_panic_run_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_idle.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_idle_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_rest_inline.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_squad_move_to_radius.h" />
+    <ClInclude Include="ai\Monsters\group_states\group_state_squad_move_to_radius_inline.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_camp.h" />
     <ClInclude Include="ai\Monsters\States\monster_state_attack_camp_inline.h" />
@@ -825,6 +856,11 @@
     <ClInclude Include="AI_PhraseDialogManager.h" />
     <ClInclude Include="ai_sounds.h" />
     <ClInclude Include="ai_space.h" />
+    <ClInclude Include="moving_object.h" />
+    <ClInclude Include="moving_object_inline.h" />
+    <ClInclude Include="moving_objects.h" />
+    <ClInclude Include="moving_objects_inline.h" />
+    <ClInclude Include="moving_objects_impl.h" />
     <ClInclude Include="ai_space_inline.h" />
     <ClInclude Include="alife_abstract_registry.h" />
     <ClInclude Include="alife_abstract_registry_inline.h" />
@@ -1287,6 +1323,7 @@
     <ClInclude Include="operator_abstract_inline.h" />
     <ClInclude Include="operator_condition.h" />
     <ClInclude Include="operator_condition_inline.h" />
+    <ClInclude Include="BodyPiece.h" />
     <ClInclude Include="ParticlesObject.h" />
     <ClInclude Include="ParticlesPlayer.h" />
     <ClInclude Include="particle_params.h" />
@@ -1428,6 +1465,19 @@
     <ClInclude Include="relation_registry_defs.h" />
     <ClInclude Include="relation_registry_inline.h" />
     <ClInclude Include="restricted_object.h" />
+    <ClInclude Include="restricted_object_obstacle.h" />
+    <ClInclude Include="ai_obstacle.h" />
+    <ClInclude Include="ai_obstacle_inline.h" />
+    <ClInclude Include="obstacles_query.h" />
+    <ClInclude Include="obstacles_query_inline.h" />
+    <ClInclude Include="refreshable_obstacles_query.h" />
+    <ClInclude Include="refreshable_obstacles_query_inline.h" />
+    <ClInclude Include="magic_box3.h" />
+    <ClInclude Include="magic_box3_inline.h" />
+    <ClInclude Include="magic_minimize_1d.h" />
+    <ClInclude Include="magic_minimize_1d_inline.h" />
+    <ClInclude Include="magic_minimize_nd.h" />
+    <ClInclude Include="magic_minimize_nd_inline.h" />
     <ClInclude Include="restricted_object_inline.h" />
     <ClInclude Include="restriction_space.h" />
     <ClInclude Include="RGD5.h" />
@@ -1615,6 +1665,7 @@
     <ClInclude Include="stalker_anomaly_actions.h" />
     <ClInclude Include="stalker_anomaly_planner.h" />
     <ClInclude Include="stalker_base_action.h" />
+    <ClInclude Include="smart_cover.h" />
     <ClInclude Include="stalker_combat_actions.h" />
     <ClInclude Include="stalker_combat_actions_inline.h" />
     <ClInclude Include="stalker_combat_action_base.h" />
@@ -1633,9 +1684,17 @@
     <ClInclude Include="stalker_death_actions.h" />
     <ClInclude Include="stalker_death_planner.h" />
     <ClInclude Include="stalker_decision_space.h" />
+    <ClInclude Include="stalker_search_actions.h" />
+    <ClInclude Include="stalker_search_planner.h" />
     <ClInclude Include="stalker_kill_wounded_actions.h" />
     <ClInclude Include="stalker_kill_wounded_planner.h" />
     <ClInclude Include="stalker_movement_manager.h" />
+    <ClInclude Include="stalker_movement_manager_obstacles.h" />
+    <ClInclude Include="stalker_movement_manager_obstacles_inline.h" />
+    <ClInclude Include="static_obstacles_avoider.h" />
+    <ClInclude Include="static_obstacles_avoider_inline.h" />
+    <ClInclude Include="dynamic_obstacles_avoider.h" />
+    <ClInclude Include="dynamic_obstacles_avoider_inline.h" />
     <ClInclude Include="stalker_movement_manager_inline.h" />
     <ClInclude Include="stalker_movement_manager_space.h" />
     <ClInclude Include="stalker_movement_params.h" />
@@ -1937,6 +1996,7 @@
     <ClInclude Include="xrServer_Space.h" />
     <ClInclude Include="xr_level_controller.h" />
     <ClInclude Include="xr_time.h" />
+    <ClInclude Include="ZoneCampfire.h" />
     <ClInclude Include="ZoneVisual.h" />
     <ClInclude Include="zone_effector.h" />
     <ClInclude Include="ZudaArtifact.h" />
@@ -2116,6 +2176,7 @@
     </ClCompile>
     <ClCompile Include="agent_member_manager.cpp" />
     <ClCompile Include="agent_memory_manager.cpp" />
+    <ClCompile Include="agent_plan_manager.cpp" />
     <ClCompile Include="aimers_base.cpp" />
     <ClCompile Include="aimers_weapon.cpp" />
     <ClCompile Include="AI\ai_monsters_misc.cpp">
@@ -2147,6 +2208,7 @@
     </ClCompile>
     <ClCompile Include="ai\Monsters\ai_monster_motion_stats.cpp" />
     <ClCompile Include="ai\Monsters\ai_monster_squad.cpp" />
+    <ClCompile Include="steering_behaviour.cpp" />
     <ClCompile Include="ai\Monsters\ai_monster_squad_attack.cpp" />
     <ClCompile Include="ai\Monsters\ai_monster_squad_manager.cpp" />
     <ClCompile Include="ai\Monsters\ai_monster_squad_rest.cpp" />
@@ -2563,6 +2625,20 @@
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
+    <ClCompile Include="Ai\Stalker\ai_stalker_wound.cpp">
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Mixed_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Mixed_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Mixed|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Mixed|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Release_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
     <ClCompile Include="Ai\Stalker\ai_stalker_script.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2623,6 +2699,11 @@
     <ClCompile Include="AI_PhraseDialogManager.cpp" />
     <ClCompile Include="ai_sounds.cpp" />
     <ClCompile Include="ai_space.cpp" />
+    <ClCompile Include="moving_object.cpp" />
+    <ClCompile Include="moving_objects.cpp" />
+    <ClCompile Include="moving_objects_dynamic.cpp" />
+    <ClCompile Include="moving_objects_dynamic_collision.cpp" />
+    <ClCompile Include="moving_objects_static.cpp" />
     <ClCompile Include="ai_stalker_alife.cpp" />
     <ClCompile Include="alife_anomalous_zone.cpp" />
     <ClCompile Include="alife_combat_manager.cpp" />
@@ -3956,6 +4037,7 @@
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="object_property_evaluators.cpp" />
+    <ClCompile Include="BodyPiece.cpp" />
     <ClCompile Include="ParticlesObject.cpp" />
     <ClCompile Include="ParticlesPlayer.cpp" />
     <ClCompile Include="particle_params.cpp" />
@@ -4294,6 +4376,12 @@
     </ClCompile>
     <ClCompile Include="relation_registry_fights.cpp" />
     <ClCompile Include="restricted_object.cpp" />
+    <ClCompile Include="restricted_object_obstacle.cpp" />
+    <ClCompile Include="ai_obstacle.cpp" />
+    <ClCompile Include="obstacles_query.cpp" />
+    <ClCompile Include="magic_box3.cpp" />
+    <ClCompile Include="magic_minimize_1d.cpp" />
+    <ClCompile Include="min_obb.cpp" />
     <ClCompile Include="RGD5.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -5395,6 +5483,7 @@
     </ClCompile>
     <ClCompile Include="stalker_anomaly_planner.cpp" />
     <ClCompile Include="stalker_base_action.cpp" />
+    <ClCompile Include="smart_cover.cpp" />
     <ClCompile Include="stalker_combat_actions.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -5475,6 +5564,34 @@
     <ClCompile Include="stalker_danger_unknown_planner.cpp" />
     <ClCompile Include="stalker_death_actions.cpp" />
     <ClCompile Include="stalker_death_planner.cpp" />
+    <ClCompile Include="stalker_search_actions.cpp">
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Mixed_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Mixed_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Mixed|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Mixed|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Release_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="stalker_search_planner.cpp">
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Mixed_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Mixed_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Mixed|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Mixed|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Release_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
     <ClCompile Include="stalker_kill_wounded_actions.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -5504,6 +5621,10 @@
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="stalker_movement_manager.cpp" />
+    <ClCompile Include="stalker_movement_manager_obstacles.cpp" />
+    <ClCompile Include="stalker_movement_manager_obstacles_path.cpp" />
+    <ClCompile Include="static_obstacles_avoider.cpp" />
+    <ClCompile Include="dynamic_obstacles_avoider.cpp" />
     <ClCompile Include="stalker_planner.cpp" />
     <ClCompile Include="stalker_property_evaluators.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug_Priquel|x64'">pch_script.h</PrecompiledHeaderFile>
@@ -6839,6 +6960,7 @@
     <ClCompile Include="xrServer_sls_clear.cpp" />
     <ClCompile Include="xr_level_controller.cpp" />
     <ClCompile Include="xr_time.cpp" />
+    <ClCompile Include="ZoneCampfire.cpp" />
     <ClCompile Include="ZoneVisual.cpp" />
     <ClCompile Include="zone_effector.cpp" />
     <ClCompile Include="ZudaArtifact.cpp" />

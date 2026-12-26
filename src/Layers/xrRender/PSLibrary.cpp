@@ -23,6 +23,10 @@ void CPSLibrary::OnCreate()
     	string_path		fn;
         FS.update_path	(fn,_game_data_,"particles.xr");
         Load			(fn);
+        // ours lie apart from those of the game : probe/blood/particles.js
+        FS.update_path	(fn,_game_data_,"particles_blood.xr");
+        if (FS.exist(fn))
+        	Load		(fn);
     }
 }
  

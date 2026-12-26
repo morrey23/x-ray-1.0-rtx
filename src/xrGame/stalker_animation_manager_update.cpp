@@ -13,6 +13,10 @@
 #include "script_callback_ex.h"
 #include "profiler.h"
 #include "stalker_movement_manager.h"
+#include "inventory.h"
+#include "weapon.h"
+#include "missile.h"
+#include "stalker_animation_manager_impl.h"
 
 void CStalkerAnimationManager::play_delayed_callbacks	()
 {
@@ -57,9 +61,9 @@ IC	void CStalkerAnimationManager::update_tracks			()
 #ifdef USE_HEAD_BONE_PART_FAKE
 IC	void CStalkerAnimationManager::play_script_impl			()
 {
-	clear_unsafe_callbacks	();
 	global().reset			();
 	torso().reset			();
+	m_sign.reset			();
 	legs().reset			();
 
 	const CStalkerAnimationScript	&selected = assign_script_animation();
@@ -88,7 +92,6 @@ IC	void CStalkerAnimationManager::play_script_impl			()
 #else // USE_HEAD_BONE_PART_FAKE
 IC	void CStalkerAnimationManager::play_script_impl			()
 {
-	clear_unsafe_callbacks	();
 	global().reset			();
 	head().reset			();
 	torso().reset			();
@@ -109,7 +112,7 @@ IC	void CStalkerAnimationManager::play_script_impl			()
 
 bool CStalkerAnimationManager::play_script					()
 {
-	if (script_animations().empty()) {
+	if (script_animations().empty() || object().crawls()) {
 		m_start_new_script_animation	= false;
 		script().reset		();
 		return				(false);
@@ -126,6 +129,12 @@ IC	void CStalkerAnimationManager::play_global_impl			(const MotionID &animation,
 	torso().reset			();
 	legs().reset			();
 
+	// after a sign the pose takes the torso back
+	bool const				signed_before = !!m_sign.animation();
+	bool const				signs = play_sign();
+	if (signed_before && !signs)
+		global().make_inactual	();
+
 	global().animation		(animation);
 	global().play			(
 		m_skeleton_animated,
@@ -133,7 +142,7 @@ IC	void CStalkerAnimationManager::play_global_impl			(const MotionID &animation,
 		animation_movement_controller,
 		true,
 		false,
-		m_script_bone_part_mask,
+		signs ? m_script_bone_part_mask & ~m_torso_bone_part_mask : m_script_bone_part_mask,
 		true
 	);
 
@@ -160,7 +169,6 @@ bool CStalkerAnimationManager::play_global					()
 	bool					animation_movement_controller = false;
 	const MotionID			&global_animation = assign_global_animation(animation_movement_controller);
 	if (!global_animation) {
-		clear_unsafe_callbacks	();
 		global().reset		();
 		return				(false);
 	}
@@ -180,6 +188,31 @@ IC	void CStalkerAnimationManager::play_torso				()
 {
 	torso().animation		(assign_torso_animation());
 	torso().play			(m_skeleton_animated,torso_play_callback,false,false);
+
+	// some of the motions come in a tenth of a second, the upper body would jump
+	static const float		max_accrue = 4.f;
+	if (torso().blend())
+		torso().blend()->blendAccrue	= _min(torso().blend()->blendAccrue,max_accrue);
+
+	// the hands keep up with the weapon : CWeapon::GetMotionDelay
+	CWeapon const* const	weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
+	if (weapon && torso().blend() && (weapon->GetState() == CWeapon::eReload))
+		torso().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(torso().animation())->Speed()/weapon->GetMotionDelay(CWeapon::eReload);
+}
+
+bool CStalkerAnimationManager::play_sign					()
+{
+	const MotionID			&animation = assign_sign_animation();
+	if (!animation) {
+		m_sign.reset		();
+		return				(false);
+	}
+
+	torso().reset			();
+	m_sign.animation		(animation);
+	m_sign.play				(m_skeleton_animated,0,false,true,false,m_torso_bone_part_mask,true);
+
+	return					(true);
 }
 
 void CStalkerAnimationManager::play_legs					()
@@ -206,6 +239,13 @@ void CStalkerAnimationManager::play_legs					()
 	if (!legs().blend())
 		return;
 
+	// the feet keep up with the body
+	static const float		damaged_step = .49f, damaged_free_step = .83f;	// a wounded man makes a shorter step than the others
+	float					step = 1.f;
+	if (body_state() == eBodyStateStandDamaged)
+		step				= object().movement().mental_state() == eMentalStateFree ? damaged_free_step : damaged_step;
+	legs().blend()->speed	= m_skeleton_animated->LL_GetMotionDef(legs().animation())->Speed()*object().movement().speed_factor()/step;
+
 	object().movement().setup_speed_from_animation	(speed);
 }
 
@@ -224,7 +264,8 @@ void CStalkerAnimationManager::update_impl					()
 		return;
 
 	play_head				();
-	play_torso				();
+	if (!play_sign())
+		play_torso			();
 	play_legs				();
 
 	torso().synchronize		(m_skeleton_animated,m_legs);

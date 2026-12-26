@@ -50,7 +50,7 @@ public:
 
 public:
 #ifdef XRGAME_EXPORTS
-			const u32					&level_vertex_id	() const;
+			u32							level_vertex_id		() const;
 			const GameGraph::_GRAPH_ID	&game_vertex_id		() const;
 #endif
 

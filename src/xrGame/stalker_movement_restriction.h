@@ -9,8 +9,10 @@
 #pragma once
 
 #include "ai/stalker/ai_stalker_impl.h"
+#include "cover_point.h"
 #include "agent_manager.h"
 #include "agent_location_manager.h"
+#include "agent_plan_manager.h"
 
 class CAI_Stalker;
 
@@ -20,10 +22,14 @@ private:
 	const CAgentManager	*m_agent_manager;
 	bool				m_use_enemy_info;
 	bool				m_notify_agent_manager;
+	xr_vector<const CAI_Stalker*>	m_comrades;
+	xr_vector<Fvector>	m_flee_positions;
 
 public:
 	IC					CStalkerMovementRestrictor	(CAI_Stalker *object, bool use_enemy_info, bool notify_agent_manager = true);
 	IC		bool		operator()					(const CCoverPoint *cover) const;
+	IC		bool		behind_enemy				(const CCoverPoint *cover) const;
+	IC		float		comrades_value				(const CCoverPoint *cover) const;
 	IC		float		weight						(const CCoverPoint *cover) const;
 	IC		void		finalize					(const CCoverPoint *cover) const;
 };

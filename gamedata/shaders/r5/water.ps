@@ -64,7 +64,7 @@ float4 main(water_point p) : SV_Target
 	}
 	else
 		color	= lerp(color, shine, reflects * (1 - surface.a));
-	return float4(lerp(fog_color, color, p.clear), alpha);
+	return float4(lerp(fog_color, color, p.clear), alpha * p.veil);
 #endif
 #endif
 }

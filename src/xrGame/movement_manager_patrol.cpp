@@ -39,25 +39,20 @@ void CMovementManager::process_patrol_path()
 			m_path_state		= ePathStateBuildLevelPath;
 		}
 		case ePathStateBuildLevelPath : {
-			if (can_use_distributed_compuations(mtLevelPath)) {
-				level_path_builder().setup(
-					object().ai_location().level_vertex_id(),
-					level_dest_vertex_id()
-				);
+			level_path_builder().setup(
+				object().ai_location().level_vertex_id(),
+				level_dest_vertex_id(),
+				patrol().extrapolate_path(),
+				&patrol().destination_position()
+			);
 
+			if (can_use_distributed_compuations(mtLevelPath)) {
+				level_path_builder().register_to_process	();
 				break;
 			}
-			
-			level_path().build_path(
-				object().ai_location().level_vertex_id(),
-				level_dest_vertex_id()
-			);
-			
-			if (level_path().failed())
-				break;
-			
-			m_path_state		= ePathStateContinueLevelPath;
-			
+
+			build_level_path				();
+
 			break;
 		}
 		case ePathStateContinueLevelPath : {
@@ -71,28 +66,17 @@ void CMovementManager::process_patrol_path()
 			detail().set_start_direction(Fvector().setHP(-m_body.current.yaw,0));
 			detail().set_dest_position(patrol().destination_position());
 			
-			if (can_use_distributed_compuations(mtDetailPath)) {
-				detail_path_builder().setup(
-					level_path().path(),
-					level_path().intermediate_index()
-				);
-
-				break;
-			}
-			
-			detail().build_path(
+			detail_path_builder().setup(
 				level_path().path(),
 				level_path().intermediate_index()
 			);
-			
-			on_build_path		();
 
-			if (detail().failed()) {
-				m_path_state	= ePathStateBuildLevelPath;
+			if (can_use_distributed_compuations(mtDetailPath)) {
+				detail_path_builder().register_to_process	();
 				break;
 			}
 
-			m_path_state		= ePathStatePathVerification;
+			detail_path_builder().process	();
 
 			break;
 		}

@@ -102,6 +102,7 @@ IC	CStalkerAnimationManager::AnimationCallback const &CStalkerAnimationManager::
 IC	void CStalkerAnimationManager::global_callback	(AnimationCallback const &callback)
 {
 	m_global_callback				= callback;
+	m_call_global_callback			= false;		// it waits for the end of another animation now
 }
 
 IC	CStalkerAnimationManager::AnimationModifier const &CStalkerAnimationManager::global_modifier() const
@@ -112,6 +113,17 @@ IC	CStalkerAnimationManager::AnimationModifier const &CStalkerAnimationManager::
 IC	void CStalkerAnimationManager::global_modifier				(AnimationModifier const &modifier)
 {
 	m_global_modifier				= modifier;
+}
+
+IC	void CStalkerAnimationManager::global_hand_usage			(bool value)
+{
+	m_global_hand_usage				= value;
+}
+
+IC	bool CStalkerAnimationManager::hand_usage					() const
+{
+	// the one who crawls does not play what the scheme of the wounded has for him
+	return							(m_global_hand_usage || !!m_sign.animation() || (!m_global_selector && !m_script_animations.empty() && m_script_animations.front().hand_usage()));
 }
 
 IC CStalkerAnimationData const &CStalkerAnimationManager::data_storage	() const

@@ -18,6 +18,7 @@ public:
 virtual				~CPHCapture	();
 
 bool				Failed		(){return e_state == cstFree;}
+bool				Captured	(){return e_state == cstCaptured;}
 
 void				Release		();
 void				RemoveConnection(CObject* O);
@@ -35,6 +36,9 @@ float				m_pull_force;
 float				m_capture_force;
 float				m_capture_distance;
 float				m_pull_distance;
+float				m_release_distance;
+u32					m_release_time;
+u32					m_time_near;
 u32					m_capture_time;
 u32					m_time_start;
 CBoneInstance		*m_capture_bone;
@@ -57,6 +61,8 @@ private:
 
 			void PullingUpdate();
 			void CapturedUpdate();
+			void HandUpdate(CObject* object);
+			bool IsSoft() const {return m_release_distance<flt_max;}	//release_distance is in the config
 			void ReleasedUpdate();
 			void ReleaseInCallBack();
 			void Init( );

@@ -67,6 +67,41 @@ IC	bool CAI_Stalker::wounded									() const
 	return					(m_wounded);
 }
 
+IC	bool CAI_Stalker::fights_on									() const
+{
+	return					(m_fights_on);
+}
+
+IC	bool CAI_Stalker::helpless									() const
+{
+	return					(m_wounded && !m_fights_on);
+}
+
+IC	StalkerSpace::EWoundStage CAI_Stalker::wound_stage			() const
+{
+	return					(m_wound_stage);
+}
+
+IC	u32 CAI_Stalker::wound_stage_time							() const
+{
+	return					(m_wound_stage_time);
+}
+
+IC	void CAI_Stalker::wound_recovery_enabled					(bool value)
+{
+	m_wound_recovery_enabled	= value;
+}
+
+IC	bool CAI_Stalker::wound_recovery_enabled					() const
+{
+	return					(m_wound_recovery_enabled);
+}
+
+IC	bool CAI_Stalker::crawls									() const
+{
+	return					(m_crawl_motion != eCrawlMotionNone);
+}
+
 IC	const CAI_Stalker::CRITICAL_WOUND_WEIGHTS &CAI_Stalker::critical_wound_weights	() const
 {
 	VERIFY					(!m_critical_wound_weights.empty());
@@ -94,6 +129,146 @@ IC	const bool &CAI_Stalker::can_throw_grenades					() const
 IC	void CAI_Stalker::can_throw_grenades						(const bool &value)
 {
 	m_can_throw_grenades	= value;
+}
+
+IC	u32 CAI_Stalker::shot_count									() const
+{
+	return					(m_shot_count);
+}
+
+IC	float CAI_Stalker::rank_visibility							() const
+{
+	return					(m_fRankVisibility);
+}
+
+IC	float CAI_Stalker::rank_hearing								() const
+{
+	return					(m_fRankHearing);
+}
+
+IC	float CAI_Stalker::grenade_alarm_distance					() const
+{
+	return					(m_grenade_alarm_distance*m_fRankHearing);
+}
+
+IC	float CAI_Stalker::rank_speed								() const
+{
+	return					(m_fRankSpeed);
+}
+
+IC	float CAI_Stalker::rank_delay								() const
+{
+	return					(m_fRankDelay);
+}
+
+IC	float CAI_Stalker::rank_cover								() const
+{
+	return					(m_fRankCover);
+}
+
+IC	float CAI_Stalker::rank_panic								() const
+{
+	return					(m_fRankPanic);
+}
+
+IC	float CAI_Stalker::rank_fright								() const
+{
+	return					(m_fRankFright);
+}
+
+IC	float CAI_Stalker::rank_strength								() const
+{
+	return					(m_fRankStrength);
+}
+
+IC	StalkerSpace::EFright CAI_Stalker::fright					() const
+{
+	return					(m_fright);
+}
+
+IC	float CAI_Stalker::enemy_danger								() const
+{
+	return					(m_enemy_danger);
+}
+
+IC	StalkerSpace::EStance CAI_Stalker::stance					() const
+{
+	return					(m_stance);
+}
+
+IC	float CAI_Stalker::rank_suppression							() const
+{
+	return					(m_fRankSuppression);
+}
+
+IC	float CAI_Stalker::rank_recovery							() const
+{
+	return					(m_fRankRecovery);
+}
+
+IC	float CAI_Stalker::rank_last_stand							() const
+{
+	return					(m_fRankLastStand);
+}
+
+IC	float CAI_Stalker::rank_confusion							() const
+{
+	return					(m_fRankConfusion);
+}
+
+IC	float CAI_Stalker::rank_grenade								() const
+{
+	return					(m_fRankGrenade);
+}
+
+IC	float CAI_Stalker::rank_roll								() const
+{
+	return					(m_fRankRoll);
+}
+
+IC	float CAI_Stalker::rank_healing								() const
+{
+	return					(m_fRankHealing);
+}
+
+IC	float CAI_Stalker::melee_hit_power							() const
+{
+	return					(m_melee_hit_power);
+}
+
+IC	float CAI_Stalker::melee_shove_impulse						() const
+{
+	return					(m_melee_shove_impulse);
+}
+
+IC	float CAI_Stalker::melee_stun_power							() const
+{
+	return					(m_melee_stun_power);
+}
+
+IC	bool CAI_Stalker::seized									() const
+{
+	return					(Device.dwTimeGlobal < m_seize_end_time);
+}
+
+IC	const MotionID &CAI_Stalker::seize_motion					() const
+{
+	return					(m_seize_motion);
+}
+
+IC	CAI_Stalker::CLaunch &CAI_Stalker::launch					()
+{
+	return					(m_launch);
+}
+
+IC	bool CAI_Stalker::prepares_launch							() const
+{
+	return					(!!m_launch.m_weapon);
+}
+
+IC	bool CAI_Stalker::launches									() const
+{
+	return					(m_launch.m_fires);
 }
 
 IC	const u32 &CAI_Stalker::throw_time_interval					() const
@@ -129,6 +304,11 @@ IC	void CAI_Stalker::hit_callback								(HitCallback const &hit_callback)
 IC	CCoverPoint const* const& CAI_Stalker::current_best_cover	() const
 {
 	return					(m_best_cover);
+}
+
+IC	const smart_cover::hurdle &CAI_Stalker::hurdle				() const
+{
+	return					(m_hurdle);
 }
 
 IC	void CAI_Stalker::sniper_fire_mode							(bool value)

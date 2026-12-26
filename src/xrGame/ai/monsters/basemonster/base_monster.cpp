@@ -16,6 +16,7 @@
 #include "../../../squad_hierarchy_holder.h"
 #include "../../../group_hierarchy_holder.h"
 #include "../../../phdestroyable.h"
+#include "../../../../Include/xrRender/Kinematics.h"
 #include "../../../../Include/xrRender/KinematicsAnimated.h"
 #include "../../../detail_path_manager.h"
 #include "../../../hudmanager.h"
@@ -39,9 +40,10 @@
 #include "../../../xrserver.h"
 #include "../ai_monster_squad.h"
 #include "../../../actor.h"
-#include "../../../ai_object_location.h"
+#include "../../../ai_object_location_impl.h"
 #include "../../../ai_space.h"
 #include "../../../script_engine.h"
+#include "../../../level_graph.h"
 
 CBaseMonster::CBaseMonster()
 {
@@ -84,6 +86,12 @@ CBaseMonster::CBaseMonster()
 	Home							= xr_new<CMonsterHome>(this);
 
 	com_man().add_ability			(ControlCom::eComCriticalWound);
+
+	EatedCorpse						= 0;
+
+	m_steer_manager					= 0;
+	m_grouping_behaviour			= 0;
+	m_last_grouping_behaviour_update_tick	= 0;
 }
 
 
@@ -104,15 +112,63 @@ CBaseMonster::~CBaseMonster()
 	xr_delete(m_anomaly_detector);
 	xr_delete(CoverMan);
 	xr_delete(Home);
+	xr_delete(m_steer_manager);
+}
+
+// a little push away from the members of the squad that are too near
+void CBaseMonster::update_pos_by_grouping_behaviour()
+{
+	static const float max_speed = .3f, max_time_delta = .1f;
+
+	if (!m_grouping_behaviour) return;
+
+	const float		dt			= _min(.001f*(Device.dwTimeGlobal - m_last_grouping_behaviour_update_tick), max_time_delta);
+	m_last_grouping_behaviour_update_tick	= Device.dwTimeGlobal;
+
+	Fvector			offs		= m_steer_manager->calc_acceleration();
+	offs.y						= 0.f;
+	const float		speed		= offs.magnitude();
+	if (speed < EPS_L) return;
+	offs.mul					(_min(speed, max_speed)*dt/speed);
+
+	update_pos					(offs);
+}
+
+void CBaseMonster::update_pos(const Fvector &offset)
+{
+	CPHMovementControl	*movement_control	= character_physics_support()->movement();
+	if (!movement_control->CharacterExist() || animation_movement_controlled()) return;
+
+	const Fvector	old_pos		= Position();
+	const u32		old_vertex	= ai_location().level_vertex_id();
+	Fvector			new_pos		= Fvector().add(old_pos, offset);
+	if (!ai().level_graph().valid_vertex_id(ai().level_graph().check_position_in_direction(old_vertex, old_pos, new_pos))) return;
+
+	// physics makes it slide along the obstacles
+	movement_control->VirtualMoveTo			(new_pos, new_pos);
+	if (!ai().level_graph().valid_vertex_position(new_pos)) return;
+
+	const u32		new_vertex	= ai().level_graph().check_position_in_direction(old_vertex, old_pos, new_pos);
+	if (!ai().level_graph().valid_vertex_id(new_vertex)) return;
+
+	movement_control->SetPosition			(new_pos);
+	Position().set							(new_pos);
+	ai_location().level_vertex				(new_vertex);
 }
 
 void CBaseMonster::UpdateCL()
 {
+	if (EatedCorpse && !CorpseMemory.is_valid_corpse(EatedCorpse)) {
+		const_cast<CEntityAlive*>(EatedCorpse)->set_lock_corpse(false);
+		EatedCorpse	= 0;
+	}
+
 	inherited::UpdateCL();
 	
 	if (g_Alive()) 
 	{
 		CStepManager::update();
+		update_pos_by_grouping_behaviour();
 	}
 
 	control().update_frame();
@@ -153,7 +209,10 @@ void CBaseMonster::Die(CObject* who)
 	else
 		sound().play			(MonsterSound::eMonsterSoundDie);
 
+	CMonsterSquad	*squad		= monster_squad().get_squad(this);
+	if (squad->GetLeader() == this)	squad->on_leader_die();
 	monster_squad().remove_member	((u8)g_Team(),(u8)g_Squad(),(u8)g_Group(),this);
+	if (m_grouping_behaviour)	m_grouping_behaviour->set_squad(0);
 	
 	if (m_controlled)			m_controlled->on_die();
 }
@@ -248,6 +307,7 @@ void CBaseMonster::ChangeTeam(int team, int squad, int group)
 	monster_squad().remove_member	((u8)g_Team(),(u8)g_Squad(),(u8)g_Group(),this);
 	inherited::ChangeTeam			(team,squad,group);
 	monster_squad().register_member	((u8)g_Team(),(u8)g_Squad(),(u8)g_Group(), this);
+	if (m_grouping_behaviour)		m_grouping_behaviour->set_squad(monster_squad().get_squad(this));
 }
 
 
@@ -448,6 +508,9 @@ void CBaseMonster::net_Relcase(CObject *O)
 {
 	inherited::net_Relcase(O);
 
+	if (StateMan)			StateMan->remove_links(O);
+	if (EatedCorpse == O)	EatedCorpse = 0;
+
 	// TODO: do not clear, remove only object O
 	if (g_Alive()) {
 		EnemyMemory.remove_links	(O);
@@ -594,4 +657,10 @@ void CBaseMonster::OnEvent(NET_Packet& P, u16 type)
 	}
 }
 
-
+// only the bodies that say so in their visuals can be dragged by the teeth
+bool CBaseMonster::check_eated_corpse_draggable()
+{
+	IKinematics		*K		= (EatedCorpse && EatedCorpse->Visual()) ? EatedCorpse->Visual()->dcast_PKinematics() : 0;
+	CInifile		*ini	= K ? K->LL_UserData() : 0;
+	return			ini && ini->section_exist("capture_used_bones") && ini->line_exist("capture_used_bones", "bones");
+}

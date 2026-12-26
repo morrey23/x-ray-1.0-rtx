@@ -48,6 +48,7 @@ public:
 	IC		u16 				CurrentParentID		() const {return m_iCurrentParentID;}
 
 	virtual	void				SetInitiator(u16 id){SetCurrentParentID(id);}
+	IC		float				DangerRadius		() const {return _max(m_fBlastRadius, m_fFragsRadius);}
 	virtual	u16					Initiator();
 
 	virtual void				UpdateExplosionPos(){}
@@ -68,13 +69,16 @@ protected:
 			bool				IsSoundPlaying			(){return !!sndExplode._feedback();}
 			bool				IsExploded				(){return !!m_explosion_flags.test(flExploded);}
 public:
-	        bool				IsExploding             (){return !!m_explosion_flags.test(flExploding); }
+	        bool				IsExploding             () const {return !!m_explosion_flags.test(flExploding); }
+			bool				IsSmoke					() const {return fis_zero(m_fBlastHit) && !m_iFragsNum; }	// it hurts nobody
+	static	float				GetDangerRadius			(LPCSTR section);	// nearer to it a man may be hurt, 0 - it is smoke
 private:
 			void				PositionUpdate			();
 static		void				GetRaySourcePos			(CExplosive	*exp_obj,const Fvector &expl_centre,Fvector	&p);
 
 			void				ExplodeWaveProcessObject(collide::rq_results& storage,CPhysicsShellHolder*sh);
 			void				ExplodeWaveProcess		();
+			void				StunNearest				();
 static		float				TestPassEffect			(const	Fvector	&source_p,	const	Fvector	&dir,float range,float ef_radius,collide::rq_results& storage, CObject* blasted_obj);
 			void				LightCreate				();
 			void				LightDestroy			();
@@ -93,6 +97,7 @@ protected:
 	float 						m_fBlastHit;
 	float 						m_fBlastHitImpulse;
 	float 						m_fBlastRadius;
+	float						m_fStunRadius;
 	
 	//параметры и количество осколков
 	float 						m_fFragsRadius; 

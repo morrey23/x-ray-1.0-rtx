@@ -292,10 +292,6 @@ void CHelicopter::UpdateMGunDir()
 void CHelicopter::startRocket(u16 idx)
 {
 	if ((getRocketCount() >= 1) && m_use_rocket_on_attack) {
-		CExplosiveRocket* pGrenade = smart_cast<CExplosiveRocket*>(getCurrentRocket());
-		VERIFY(pGrenade);
-		pGrenade->SetInitiator(this->ID());
-
 		Fmatrix rocketXFORM;
 		(idx == 1) ? rocketXFORM = m_left_rocket_bone_xform : rocketXFORM = m_right_rocket_bone_xform;
 
@@ -310,14 +306,14 @@ void CHelicopter::startRocket(u16 idx)
 		Fvector::generate_orthonormal_basis(xform.k, xform.j, xform.i);
 		xform.c = rocketXFORM.c;
 		VERIFY2(_valid(xform), "CHelicopter::startRocket. Invalid xform");
-		LaunchRocket(xform, vel, zero_vel);
+		CExplosiveRocket* pGrenade = smart_cast<CExplosiveRocket*>(LaunchRocket(xform, vel, zero_vel));
+		VERIFY(pGrenade);
+		pGrenade->SetInitiator(this->ID());
 
 		NET_Packet P;
 		u_EventGen(P, GE_LAUNCH_ROCKET, ID());
-		P.w_u16(u16(getCurrentRocket()->ID()));
+		P.w_u16(u16(pGrenade->ID()));
 		u_EventSend(P);
-
-		dropCurrentRocket();
 
 		m_last_launched_rocket = idx;
 		HUD_SOUND_ITEM::PlaySound(m_sndShotRocket, xform.c, this, false);

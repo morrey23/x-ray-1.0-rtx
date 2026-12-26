@@ -63,6 +63,29 @@ void CMovementManager::apply_collision_hit(CPHMovementControl *movement_control)
 	}
 }
 
+bool CMovementManager::move_along_path	() const
+{
+	if (!enabled())
+		return			(false);
+
+	if (!actual())
+		return			(false);
+
+	if (detail().path().empty())
+		return			(false);
+
+	if (detail().completed(object().Position(),true))
+		return			(false);
+
+	if (detail().curr_travel_point_index() >= detail().path().size() - 1)
+		return			(false);
+
+	if (fis_zero(old_desirable_speed()))
+		return			(false);
+
+	return				(true);
+}
+
 void CMovementManager::move_along_path	(CPHMovementControl *movement_control, Fvector &dest_position, float time_delta)
 {
 	START_PROFILE("Build Path/Move Along Path")
@@ -74,15 +97,7 @@ void CMovementManager::move_along_path	(CPHMovementControl *movement_control, Fv
 	
 	
 	// Если нет движения по пути
-	if (	!enabled() || 
-			!actual()  ||
-//			path_completed() || 
-			detail().path().empty() ||
-			detail().completed(dest_position,true) || 
-			(detail().curr_travel_point_index() >= detail().path().size() - 1) ||
-			fis_zero(old_desirable_speed())
-		)
-	{
+	if (!move_along_path()) {
 		m_speed			= 0.f;
 		
 

@@ -12,7 +12,11 @@
 
 IC	CStalkerAnimationManager::EBodyState CStalkerAnimationManager::body_state	() const
 {
-	return					(object().movement().body_state());
+	CStalkerMovementManager	&movement = object().movement();
+	if ((eBodyStateStand == movement.body_state()) && (eMentalStatePanic != movement.mental_state()) && object().limps())
+		return				(eBodyStateStandDamaged);
+
+	return					(movement.body_state());
 }
 
 IC	bool CStalkerAnimationManager::standing										() const
@@ -41,6 +45,15 @@ IC	bool CStalkerAnimationManager::strapped										() const
 {
 	VERIFY					(m_weapon);
 	return					(object().CObjectHandler::weapon_strapped(m_weapon));
+}
+
+IC	bool CStalkerAnimationManager::free_hands									()
+{
+	if (!object().inventory().ActiveItem())
+		return				(true);
+
+	fill_object_info		();
+	return					(m_weapon && strapped());
 }
 
 IC	u32 CStalkerAnimationManager::object_slot									() const

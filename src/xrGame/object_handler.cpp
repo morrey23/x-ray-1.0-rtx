@@ -26,6 +26,7 @@
 #include "stalker_animation_manager.h"
 #include "object_handler_planner_impl.h"
 #include "effectorshot.h"
+#include "clsid_game.h"
 
 CObjectHandler::CObjectHandler()
 {
@@ -103,13 +104,20 @@ void CObjectHandler::OnItemTake(CInventoryItem *inventory_item)
 	}
 }
 
+// nobody has an endless supply of them
+static bool launcher_grenade(const CInventoryItem &item)
+{
+	CLASS_ID const				clsid = item.object().CLS_ID;
+	return						((clsid == CLSID_OBJECT_A_VOG25) || (clsid == CLSID_OBJECT_A_OG7B) || (clsid == CLSID_OBJECT_A_M209));
+}
+
 void CObjectHandler::OnItemDrop(CInventoryItem *inventory_item/*, bool just_before_destroy*/)
 {
 	inherited::OnItemDrop(inventory_item/*, just_before_destroy*/);
 
 	m_inventory_actual = false;
 
-	if (m_infinite_ammo && planner().object().g_Alive() && !inventory_item->useful_for_NPC()) {
+	if (m_infinite_ammo && planner().object().g_Alive() && !inventory_item->useful_for_NPC() && !launcher_grenade(*inventory_item)) {
 		CWeaponAmmo				*weapon_ammo = smart_cast<CWeaponAmmo*>(inventory_item);
 		if (weapon_ammo) {
 			Level().spawn_item(*weapon_ammo->cNameSect(), planner().object().Position(), planner().object().ai_location().level_vertex_id(), planner().object().ID());

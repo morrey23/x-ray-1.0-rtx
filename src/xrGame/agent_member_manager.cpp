@@ -7,15 +7,30 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "pch_script.h"
 #include "agent_member_manager.h"
 #include "ai/stalker/ai_stalker.h"
 #include "object_broker.h"
 #include "agent_manager.h"
 #include "agent_memory_manager.h"
+#include "agent_plan_manager.h"
 #include "explosive.h"
 #include "sound_player.h"
 #include "cover_point.h" 
 #include "grenade.h"
+#include "memory_manager.h"
+#include "enemy_manager.h"
+#include "visual_memory_manager.h"
+#include "ai/stalker/ai_stalker_space.h"
+
+// half of a squad fires at one enemy from the covers, but not less and not more than that
+const u32 MIN_LOOKED_OUT_COUNT				= 2;
+const u32 MAX_LOOKED_OUT_COUNT				= 3;
+
+// of a squad of the middle rank, novices shout more often and masters seldom
+const float CRY_INTERVAL					= 6000.f;	// before a phrase that only makes a noise
+const float SAME_CRY_INTERVAL				= 10000.f;	// before another man says the same
+const float CALM_DISTANCE					= 15.f;		// so far the voice of an experienced man helps the frightened
 
 class CMemberPredicate2 {
 protected:
@@ -71,6 +86,7 @@ void CAgentMemberManager::remove				(CEntity *member)
 	squad_mask_type							m = mask(stalker);
 	object().memory().update_memory_masks	(m);
 	object().memory().update_memory_mask	(m,m_combat_mask);
+	object().plan().update_masks			(m);
 
 	iterator					I = std::find_if(m_members.begin(),m_members.end(), CMemberPredicate(stalker));
 	VERIFY						(I != m_members.end());
@@ -196,19 +212,90 @@ bool CAgentMemberManager::cover_detouring		() const
 	return								(false);
 }
 
-bool CAgentMemberManager::can_cry_noninfo_phrase() const
+u32 CAgentMemberManager::looked_out		(const CEntityAlive *enemy) const
 {
+	u32									looked_out = 0;
+	MEMBER_STORAGE::const_iterator		I = members().begin();
+	MEMBER_STORAGE::const_iterator		E = members().end();
+	for ( ; I != E; ++I)
+		if ((*I)->object().looked_out() && ((*I)->object().memory().enemy().selected() == enemy))
+			++looked_out;
+
+	return								(looked_out);
+}
+
+bool CAgentMemberManager::can_look_out	(const CEntityAlive *enemy) const
+{
+	// everybody covers those who go round the enemy
+	if (object().plan().need_covering_fire())
+		return							(true);
+
+	return								(looked_out(enemy) < clampr(u32(members().size()/2),MIN_LOOKED_OUT_COUNT,MAX_LOOKED_OUT_COUNT));
+}
+
+u32 CAgentMemberManager::active_sound_count	(bool only_playing) const
+{
+	u32									active_sound_count = 0;
 	MEMBER_STORAGE::const_iterator		I = members().begin();
 	MEMBER_STORAGE::const_iterator		E = members().end();
 	for ( ; I != E; ++I) {
 		if (!registered_in_combat(&(*I)->object()))
 			continue;
 
-		if ((*I)->object().sound().active_sound_count(false))
-			return						(false);
+		// everyone who runs breathes heavily, this is not a phrase
+		const CSoundPlayer				&sound = (*I)->object().sound();
+		if (!sound.active_sound_type((u32)StalkerSpace::eStalkerSoundMaskMovingInDanger))
+			active_sound_count			+= sound.active_sound_count(only_playing);
 	}
 
+	return								(active_sound_count);
+}
+
+// a detour, a reload, a death : they do not wait for the pause after a phrase of another man
+bool CAgentMemberManager::can_cry_info_phrase	() const
+{
+	return								(!active_sound_count(true));
+}
+
+bool CAgentMemberManager::can_cry_noninfo_phrase() const
+{
+	return								(!active_sound_count(false));
+}
+
+// the one who hides does not tell where he is : a sniper whom nobody has discovered, the one who steals up or lets a strong enemy pass, all of them in a raid
+bool CAgentMemberManager::keeps_silent	(const CAI_Stalker *object) const
+{
+	const CAgentPlanManager				&plan = this->object().plan();
+	return								(object->undiscovered() || object->avoids_enemy() || (plan.current_plan() == CAgentPlanManager::ePlanRaid) || plan.holds_fire(object));
+}
+
+bool CAgentMemberManager::cry			(const CAI_Stalker *object, u32 internal_type)
+{
+	bool const							repeated = (internal_type == m_last_cry_type) && (Device.dwTimeGlobal < m_last_cry_time + iFloor(SAME_CRY_INTERVAL/object->rank_delay()));
+	if (repeated || keeps_silent(object) || !object->sound().play(internal_type))
+		return							(false);
+
+	static LPCSTR const names[] = {"die","anomaly","hit","humming","alarm","attack","attack one","attack many","cover me","detour","search","distant threat","lost","lost","friendly fire","panic","panic beast","tolls","comrade wounded","grenade","friendly grenade","i cover you","breath","kill wounded","help wounded","thanks","enemy hit","enemy down","throw grenade","fight is over"}; const CEntityAlive *enemy = object->memory().enemy().selected(); // PROBE
+	Msg("PROBE_CRY %d (%s) rank %d : %s, plan %d, %d men, enemy %d stunned %d, sees him %d, under fire %d, goes round %d, silent for %.1f s",object->ID(),*object->CharacterInfo().Community().id(),object->Rank(),names[internal_type],int(this->object().plan().current_plan()),combat_members().size(),enemy ? enemy->ID() : -1,enemy && enemy->stunned(),enemy && object->memory().visual().visible_now(enemy),object->under_fire(),member(object).detour(),float(Device.dwTimeGlobal - m_last_cry_time)/1000.f); // PROBE
+	m_last_cry_type						= internal_type;
+	m_last_cry_time						= Device.dwTimeGlobal;
+
+	if (fis_zero(object->rank_fright()) && !object->retreating())
+		for (const CMemberOrder *order : members())
+			if (order->object().Position().distance_to_sqr(object->Position()) < _sqr(CALM_DISTANCE))
+				order->object().calm_down	();
 	return								(true);
+}
+
+// true if he has said it
+bool CAgentMemberManager::cry_info_phrase	(const CAI_Stalker *object, u32 internal_type)
+{
+	return								(can_cry_info_phrase() && cry(object,internal_type));
+}
+
+bool CAgentMemberManager::cry_noninfo_phrase	(const CAI_Stalker *object, u32 internal_type)
+{
+	return								((Device.dwTimeGlobal >= m_last_cry_time + iFloor(CRY_INTERVAL/object->rank_delay())) && can_cry_noninfo_phrase() && cry(object,internal_type));
 }
 
 MemorySpace::squad_mask_type CAgentMemberManager::mask	(const ALife::_OBJECT_ID &object_id) const
@@ -227,28 +314,10 @@ CMemberOrder *CAgentMemberManager::get_member	(const ALife::_OBJECT_ID &object_i
 	return				(&**I);
 }
 
-bool CAgentMemberManager::can_throw_grenade		(const Fvector &location) const
+// it is only the pause between them, whom it may hurt see CAI_Stalker::can_kill_member_by_grenade
+bool CAgentMemberManager::can_throw_grenade		() const
 {
-	if (Device.dwTimeGlobal <= m_last_throw_time + m_throw_time_interval)
-		return			(false);
-
-	typedef CAgentMemberManager::MEMBER_STORAGE	MEMBER_STORAGE;
-	const float						member_danger_radius_sqr = _sqr(5.f);
-	const float						cover_danger_radius_sqr = _sqr(5.f);
-	MEMBER_STORAGE::const_iterator	I = members().begin();
-	MEMBER_STORAGE::const_iterator	E = members().end();
-	for ( ; I != E; ++I) {
-		if ((*I)->object().Position().distance_to_sqr(location) <= member_danger_radius_sqr)
-			return					(false);
-
-		if (!(*I)->cover())
-			continue;
-
-		if ((*I)->cover()->m_position.distance_to_sqr(location) <= cover_danger_radius_sqr)
-			return					(false);
-	}
-
-	return							(true);
+	return							(Device.dwTimeGlobal > m_last_throw_time + m_throw_time_interval);
 }
 
 void CAgentMemberManager::on_throw_completed	()

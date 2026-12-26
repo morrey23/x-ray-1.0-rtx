@@ -198,6 +198,7 @@ public:
 	// CCustomMonster
 			bool				CheckObjectVisibility(const CScriptGameObject *tpLuaGameObject);
 			bool				CheckTypeVisibility	(const char *section_name);
+			float				GetLuminocity		() const;
 			LPCSTR				WhoHitName			();
 			LPCSTR				WhoHitSectionName	();
 
@@ -557,6 +558,9 @@ public:
 			bool				movement_enabled					();
 
 			bool				critically_wounded					();
+			void				wound_recovery_enabled				(bool value);
+			bool				wound_recovery_enabled				() const;
+			bool				fights_on							() const;
 
 			bool				invulnerable						() const;
 			void				invulnerable						(bool invulnerable);

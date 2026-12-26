@@ -2,6 +2,8 @@
 ; BOAR
 ;===========================================================================
 [m_boar_e]:monster_base
+separate_factor         = 0.3                       ; they push each other aside when they run
+separate_range          = 1.5                       ; nearer than that, metres
 GroupControlSection        = spawn_group
 SpaceRestrictionSection = space_restrictor,zone_mosquito_bald
 ;$spawn                    = "monsters\boars\boar_base"         ; option for Level Editor
@@ -87,7 +89,7 @@ MaxAttackDist            = 3.2
 as_min_dist                = 1.4
 as_step                    = 0.5
 
-Run_Attack_Dist            = 3.5,        4.0
+Run_Attack_Dist            = 3.5,        5.5        ; at 6.5 m/s half a metre was passed between two updates
 Run_Attack_Delay        = 1000,        3000
 
 Melee_Rotation_Factor    = 2.2

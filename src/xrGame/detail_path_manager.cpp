@@ -39,6 +39,8 @@ void CDetailPathManager::reinit			()
 	m_try_min_time			= false;
 	m_use_dest_orientation	= false;
 	m_state_patrol_path		= false;
+	m_last_patrol_point		= 0;
+	m_dest_vertex_id		= u32(-1);
 	m_time_path_built		= 0;
 	m_extrapolate_length	= 8.f;
 	m_distance_to_target	= flt_max;

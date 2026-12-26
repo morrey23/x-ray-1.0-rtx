@@ -43,6 +43,9 @@ class CControlDirectionBase;
 class CMonsterCoverManager;
 
 class CMonsterHome;
+class squad_grouping_behaviour;
+
+namespace steering_behaviour { class manager; }
 
 class CBaseMonster : public CCustomMonster, public CStepManager, public CInventoryOwner 
 {
@@ -201,6 +204,7 @@ public:
 	
 	virtual void			event_on_step					() {}
 	virtual void			on_threaten_execute				() {}
+	virtual void			on_landing						() {}			// from a jump
 	// ---------------------------------------------------------------------------------
 	// Memory
 			void			UpdateMemory					();
@@ -253,6 +257,11 @@ public:
 
 	CMonsterEnemyManager	EnemyMan;
 	CMonsterCorpseManager	CorpseMan;
+
+	const CEntityAlive		*EatedCorpse;		// locked for the others while it is being eaten
+	bool					check_eated_corpse_draggable	();
+
+	void					SetEnemy						(const CEntityAlive *sent);
 
 	bool					hear_dangerous_sound;
 	bool					hear_interesting_sound;
@@ -350,7 +359,7 @@ public:
 
 
 	u32						m_prev_sound_type;
-	u32						get_attack_rebuild_time	();
+	virtual u32				get_attack_rebuild_time	();
 
 	IC	virtual	EAction		CustomVelocityIndex2Action	(u32 velocity_index) {return ACT_STAND_IDLE;}
 		virtual	void		TranslateActionToPathParams ();
@@ -458,6 +467,15 @@ public:
 //////////////////////////////////////////////////////////////////////////
 	public:
 		virtual bool					can_be_seen() const { return true; }
+
+	void							update_pos							(const Fvector &offset);
+
+private:
+	void							update_pos_by_grouping_behaviour	();
+
+	steering_behaviour::manager*	m_steer_manager;
+	squad_grouping_behaviour*		m_grouping_behaviour;		// belongs to the manager
+	u32								m_last_grouping_behaviour_update_tick;
 };
 
 #include "base_monster_inline.h"

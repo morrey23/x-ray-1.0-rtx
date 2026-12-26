@@ -9,13 +9,19 @@
 #pragma once
 
 #include "stalker_combat_action_base.h"
+#include "action_planner_action_script.h"
 #include "random32.h"
+#include "smart_cover.h"
 
 class CCoverPoint;
 
 namespace MonsterSpace {
 	enum EBodyState; 
 	enum EMovementType;
+}
+
+namespace StalkerSpace {
+	enum EMeleeAnimation;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -62,6 +68,9 @@ public:
 	virtual void		execute							();
 	virtual void		finalize						();
 	virtual _edge_value_type	weight					(const CSConditionState &condition0, const CSConditionState &condition1) const;
+
+private:
+			bool		in_order						() const;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -98,6 +107,9 @@ public:
 	virtual void		initialize					();
 	virtual void		execute						();
 	virtual void		finalize					();
+
+private:
+			bool		approach					(const CEntityAlive &enemy);
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -110,7 +122,7 @@ protected:
 
 private:
 	MonsterSpace::EBodyState		m_body_state;
-	MonsterSpace::EMovementType		m_movement_type;
+	float							m_min_run_value;	// of rank_cover, the one who has less walks
 
 public:
 						CStalkerActionTakeCover		(CAI_Stalker *object, LPCSTR action_name = "");
@@ -175,6 +187,7 @@ public:
 class CStalkerActionDetourEnemy : public CStalkerActionCombatBase {
 private:
 	const CCoverPoint	*m_enemy_cover;
+	MonsterSpace::EMovementType		m_movement_type;	// near a cover
 
 protected:
 	typedef CStalkerActionCombatBase inherited;
@@ -185,25 +198,6 @@ public:
 	virtual void		execute						();
 	virtual void		finalize					();
 };
-
-//////////////////////////////////////////////////////////////////////////
-// CStalkerActionSearchEnemy
-//////////////////////////////////////////////////////////////////////////
-
-class CStalkerActionSearchEnemy : public CStalkerActionCombatBase {
-private:
-	const CCoverPoint	*m_enemy_cover;
-
-protected:
-	typedef CStalkerActionCombatBase inherited;
-
-public:
-						CStalkerActionSearchEnemy	(CAI_Stalker *object, LPCSTR action_name = "");
-	virtual void		initialize					();
-	virtual void		execute						();
-	virtual void		finalize					();
-};
-
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionPostCombatWait
@@ -221,27 +215,15 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
-// CStalkerActionHideFromGrenade
-//////////////////////////////////////////////////////////////////////////
-
-class CStalkerActionHideFromGrenade : public CStalkerActionCombatBase {
-protected:
-	typedef CStalkerActionCombatBase inherited;
-
-public:
-						CStalkerActionHideFromGrenade(CAI_Stalker *object, LPCSTR action_name = "");
-	virtual void		initialize					();
-	virtual void		execute						();
-	virtual void		finalize					();
-};
-
-//////////////////////////////////////////////////////////////////////////
 // CStalkerActionSuddenAttack
 //////////////////////////////////////////////////////////////////////////
 
 class CStalkerActionSuddenAttack : public CStalkerActionCombatBase {
 protected:
 	typedef CStalkerActionCombatBase inherited;
+
+private:
+	MonsterSpace::EMovementType		m_movement_type;	// near the enemy
 
 public:
 						CStalkerActionSuddenAttack	(CAI_Stalker *object, LPCSTR action_name = "");
@@ -289,12 +271,438 @@ protected:
 	typedef CStalkerActionCombatBase inherited;
 
 	ALife::_OBJECT_ID	m_grenade_id;
+	bool				m_smoke;
+	Fvector				m_smoke_target;		// it stays there, wherever the enemy goes
 
 public:
 	CStalkerCombatActionThrowGrenade(CAI_Stalker *object, LPCSTR action_name = "");
 	virtual void		initialize();
 	virtual void		execute();
 	virtual void		finalize();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionLaunchGrenade
+//////////////////////////////////////////////////////////////////////////
+
+// one deliberate act from the choice of the place to the shot
+class CStalkerCombatActionLaunchGrenade : public CStalkerActionCombatBase {
+protected:
+	typedef CStalkerActionCombatBase inherited;
+
+private:
+	enum EState {
+		eStatePrepare,			// hides, takes the launcher or switches to it and loads
+		eStateGo,				// a step or two to where the way is free
+		eStateAim,
+		eStateFire,
+		eStateWait,				// a friend is in the way, or it is time to look for the next target
+	};
+
+private:
+	EState				m_state;
+	u32					m_state_start_time;
+	u32					m_next_search_time;
+	u32					m_count;			// of the grenades that he means to launch
+	u32					m_launched_count;
+	int					m_ammo_elapsed;		// before the shot
+
+public:
+						CStalkerCombatActionLaunchGrenade	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize							();
+	virtual void		execute								();
+	virtual void		finalize							();
+
+private:
+			void		set_state							(EState state);
+			void		finish								();
+			void		set_weapon_goal						();
+			bool		loaded								() const;
+			bool		can_go_on							() const;
+			bool		aim									();		// true when the barrel looks where it has to
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionAttackClose
+//////////////////////////////////////////////////////////////////////////
+
+// with a shotgun he runs up to the enemy, fires from a few metres, steps aside after every shot and disappears
+class CStalkerCombatActionAttackClose : public CStalkerActionCombatBase {
+protected:
+	typedef CStalkerActionCombatBase inherited;
+
+private:
+	Fvector				m_place;			// he fires from there
+	Fvector				m_enemy_position;	// when he chose it
+	u32					m_last_seen_time;	// of the enemy
+	u32					m_shot_count;
+	u32					m_left_shot_count;	// then he goes away
+	bool				m_fired;
+
+public:
+						CStalkerCombatActionAttackClose	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+private:
+			bool		arrived							() const;
+			bool		can_go_on						() const;
+			void		choose_place					(float min_step);
+			void		finish							();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionGlobalAnimation
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionGlobalAnimation : public CStalkerActionCombatBase {
+protected:
+	typedef CStalkerActionCombatBase inherited;
+
+public:
+						CStalkerCombatActionGlobalAnimation	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		get_up							();		// for those who lie
+
+	// Nobody changes his mind in the air, and the one who lies gets up first, whatever he wants to do. False : the planner goes on as usual
+	static	bool		update_started					(CActionPlannerActionScript<CAI_Stalker> &planner);
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller) = 0;
+	virtual void		on_animation_end				();		// looped animations have no end
+
+protected:
+			void		bind_global_selector			(bool hand_usage = false);	// true if the left hand leaves the weapon
+			void		unbind_global_selector			();
+			void		stop_fighting					();		// he stands where he is and forgets what he was doing
+			void		tune_blends						(const CBlend &blend, float start_time, float finish_time, float accrue, float speed);
+			void		drop_former_blends				(const CBlend &blend);
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerActionHideFromGrenade
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerActionHideFromGrenade : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	enum EState {
+		eStateRun,				// or sits behind a cover
+		eStateReturn,			// thinks that it is over
+		eStateFall,				// on his face, and lies so
+		eStateGetUp,
+	};
+
+private:
+	EState				m_state;
+	Fvector				m_grenade_position;	// that he has chosen his place for
+	u32					m_confusion_end_time;
+	Fvector				m_start_position;	// where he was when it fell
+	u32					m_start_vertex_id;
+	Fvector				m_fall_start;
+	Fvector				m_fall_direction;
+	u32					m_lie_end_time;
+
+public:
+						CStalkerActionHideFromGrenade	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+	virtual void		get_up							();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		hesitate						();
+			void		hide							();
+			void		come_back						();
+			void		forget_grenade					();
+			bool		fall							();
+			void		update_animation				(CBlend *blend);
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionJumpOver
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionJumpOver : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	smart_cover::hurdle	m_hurdle;
+
+public:
+						CStalkerCombatActionJumpOver	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+
+private:
+			bool		find_hurdle						();
+			Fvector		direction						() const;
+			void		set_destination					(const Fvector &position);
+			void		jump							();
+			void		move							(CBlend *blend);
+			void		complete						();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionAttackMelee
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionAttackMelee : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	StalkerSpace::EMeleeAnimation	m_animation;
+	u32					m_slot;				// the weapon in his hands may change before the end
+	bool				m_enemy_hit;		// or missed, this time
+	u32					m_blow_start_time;
+	ref_sound			m_hit_sound;
+
+public:
+						CStalkerCombatActionAttackMelee	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		start_animation					();
+			void		stop_animation					();
+			void		update_animation				(CBlend *blend);
+
+			void		approach						();
+			void		hit_enemy						();
+			void		hit								(const CEntityAlive &enemy, const Fvector &direction);
+			void		shove							(CEntityAlive &enemy, const Fvector &direction);
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionStunned
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionStunned : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	enum EState {
+		eStateFall,				// on his knees, his head to the ground
+		eStateSway,				// sits so and holds his head
+		eStateRise,
+	};
+
+private:
+	EState				m_state;
+	u32					m_slot;				// 1 when there is something in his right hand
+	u32					m_sway;				// everybody has his own
+	float				m_fall_start_time;
+
+public:
+						CStalkerCombatActionStunned		(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+
+private:
+			MotionID	motion							() const;
+			void		update_animation				(CBlend *blend);
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionFrightened
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionBlinded : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	MotionID			m_motion;			// his left hand is before his eyes
+
+public:
+						CStalkerCombatActionBlinded		(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionFrightened
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionFrightened : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	enum EState {
+		eStateCower,			// bends his knees, one arm over his head, the other before him
+		eStateHold,
+		eStateRise,
+	};
+
+private:
+	EState				m_state;
+	bool				m_squats;			// the most timid, and the one who was low already : both hands on his head
+
+public:
+						CStalkerCombatActionFrightened	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			MotionID	motion							() const;
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionHelpWounded
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionHelpWounded : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	u32					m_slot;				// the weapon in his hands may change before the end
+	Fvector				m_position;			// beside the wounded, he does not change it when the enemy moves
+
+public:
+						CStalkerCombatActionHelpWounded	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		approach						(const CAI_Stalker &wounded);
+			void		start_animation					();
+			void		update_animation				(CBlend *blend);
+			CInventoryItem	*medkit						() const;	// his own, or that of the wounded
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionHeal
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionHeal : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	MotionID			m_motion;			// of the medicine that he has begun with
+
+public:
+						CStalkerCombatActionHeal		(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		start_animation					();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionSmartCover
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionSmartCover : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	enum EState {
+		eStateEnter,			// comes to the wall and turns as the pose needs
+		eStateIdle,
+		eStateReload,
+		eStateIdle2Look,		// from here to the end of a throw he shows himself, the rest of a burst comes while he hides
+		eStateLookout,
+		eStateLook2Idle,
+		eStateIdle2Fire,
+		eStateFire,
+		eStateFire2Idle,
+		eStateIdle2Blind,		// only the weapon comes out, he does not look where he fires
+		eStateBlind,
+		eStateBlind2Idle,
+		eStateThrowStart,		// the hand goes to the belt
+		eStateThrow,			// the grenade flies at the end
+		eStateThrowEnd,
+		eStateDetour,			// leaves the cover to go round the enemy while the others fire
+		eStateLieDown,			// after he has entered, if the pose needs no wall
+		eStateGetUp,			// before he leaves it
+	};
+
+private:
+	smart_cover::loophole	m_loophole;
+	EState				m_state;
+	u32					m_state_start_time;
+	u32					m_state_end_time;	// of idle, look, both kinds of fire and reload, the others last as long as their animations or a step
+	u32					m_last_shot_count;	// of a sniper, then he hides
+	u32					m_blind_fire_time;	// when he who does not dare to lean out thinks of it
+
+public:
+						CStalkerCombatActionSmartCover	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+			bool		looked_out						() const;
+			bool		fires_blindly					() const;
+			bool		can_throw_grenade				() const;	// and does not leave the pose
+			bool		can_give_sign					() const;
+			Fvector		throw_position					() const;
+			bool		destination						(Fvector &result) const;	// where he goes when he has given the pose up, false : he stays or nobody knows
+			bool		find_hurdle						(smart_cover::hurdle &result) const;	// his own cover, if he can leave the pose by a jump
+	virtual void		get_up							();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		set_state						(EState state);
+			void		enter							();
+			void		move							(CBlend *blend);
+			void		update_animation				(CBlend *blend);
+			void		throw_grenade					();
+			bool		can_fire_blindly				() const;
+			void		setup_sight						();
+			void		play_hide_sound					();
+
+			void		update_state					();
+			void		assign_bone_callbacks			();
+			MotionID	motion							(LPCSTR action) const;	// of the pose, it may have none
 };
 
 #include "stalker_combat_actions_inline.h"

@@ -420,7 +420,7 @@ void CStalkerMovementManager::parse_velocity_mask	()
 		}
 	}
 	
-	object().m_fCurSpeed	= current_velocity.linear_velocity;
+	object().m_fCurSpeed	= speed_factor()*current_velocity.linear_velocity;
 	m_body.speed			= current_velocity.real_angular_velocity;
 	set_desirable_speed		(object().m_fCurSpeed);
 
@@ -522,6 +522,12 @@ void CStalkerMovementManager::update					(u32 time_delta)
 	VERIFY						((m_target.m_mental_state != eMentalStateFree) || (m_target.m_body_state != eBodyStateCrouch));
 	m_current					= m_target;
 
+	// a wounded man runs only when he flees, and the one who hardly stands does not run at all
+	if ((m_current.m_mental_state == eMentalStatePanic) && object().hardly_stands())
+		m_current.m_mental_state	= eMentalStateDanger;
+	if ((m_current.m_movement_type == eMovementTypeRun) && (m_current.m_mental_state != eMentalStatePanic) && object().limps())
+		m_current.m_movement_type	= eMovementTypeWalk;
+
 	if (m_force_update || (movement_type() != eMovementTypeStand))
 		setup_movement_params	();
 
@@ -556,6 +562,7 @@ float CStalkerMovementManager::speed					(const EMovementDirection &movement_dir
 	VERIFY								(movement_type() != eMovementTypeStand);
 
 	return								(
+		speed_factor()*
 		m_velocities->velocity	(
 			mental_state(),
 			body_state(),
@@ -563,6 +570,22 @@ float CStalkerMovementManager::speed					(const EMovementDirection &movement_dir
 			movement_direction
 		)
 	);
+}
+
+// people of different ranks walk side by side till there is a fight, and a machine gun is heavy
+float CStalkerMovementManager::speed_factor			() const
+{
+	static const float					heavy_factor = .85f;
+
+	float const							speed = mental_state() == eMentalStateFree ? 1.f : object().rank_speed()*(object().machine_gunner() ? heavy_factor : 1.f);
+	return								(speed*object().wound_speed());
+}
+
+// as he will run for his life, whatever he does now
+float CStalkerMovementManager::sprint_speed			() const
+{
+	bool const							runs = !object().hardly_stands();
+	return								(speed_factor()*m_velocities->velocity(runs ? eMentalStatePanic : eMentalStateDanger,eBodyStateStand,runs ? eMovementTypeRun : eMovementTypeWalk,eMovementDirectionForward));
 }
 
 void CStalkerMovementManager::setup_speed_from_animation(const float &speed)
@@ -729,4 +752,9 @@ void CStalkerMovementManager::check_for_bad_path	()
 		if (distance >= BAD_PATH_DISTANCE_CHECK)
 			return;
 	}
+}
+
+void CStalkerMovementManager::remove_links			(CObject *object)
+{
+	m_last_query_object			= 0;
 }

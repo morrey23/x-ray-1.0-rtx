@@ -1,0 +1,1260 @@
+////////////////////////////////////////////////////////////////////////////
+//	Module 		: agent_plan_manager.cpp
+//	Created 	: 25.12.2026
+//  Modified 	: 25.12.2026
+//	Description : Agent plan manager, what a squad does with its enemy
+////////////////////////////////////////////////////////////////////////////
+
+#include "stdafx.h"
+#include "pch_script.h"
+#include "agent_plan_manager.h"
+#include "agent_manager.h"
+#include "agent_enemy_manager.h"
+#include "agent_memory_manager.h"
+#include "ai/stalker/ai_stalker.h"
+#include "ai/stalker/ai_stalker_space.h"
+#include "memory_manager.h"
+#include "visual_memory_manager.h"
+#include "hit_memory_manager.h"
+#include "enemy_manager.h"
+#include "stalker_movement_manager.h"
+#include "restricted_object.h"
+#include "sound_player.h"
+#include "cover_point.h"
+#include "inventory.h"
+#include "weapon.h"
+#include "ai_space.h"
+#include "level_graph.h"
+#include "CharacterPhysicsSupport.h"
+#include "PHMovementControl.h"
+
+using namespace StalkerSpace;
+
+// of a squad of the quality 1, the worse the squad, the later it thinks of something
+static const float	s_think_time			= 3000.f;		// before it has any plan
+static const float	s_press_time			= 10000.f;		// before it tries to go round the enemy
+static const float	s_run_time				= 6000.f;		// between two runs
+
+static const u32	s_cover_time			= 6000;			// he waits until the enemy is held down not longer than that
+static const u32	s_start_time			= 12000;		// nobody has gone in so long, there will be nothing of it
+static const u32	s_wait_time				= 30000;		// the others wait for those who go round
+static const u32	s_attack_time			= 10000;
+static const u32	s_strike_time			= 8000;
+static const u32	s_rest_time				= 25000;		// of those who have broken away
+static const u32	s_max_rest_time			= 75000;		// the same, there are few of them left
+static const u32	s_death_time			= 20000;		// a comrade has fallen not long ago
+static const float	s_death_value			= .5f;			// so many times more enemies
+static const float	s_losing_odds			= 2.f;			// enemies for a man, for those who give ground neither easily nor hard
+static const float	s_too_strong_danger		= 2.f;			// nobody attacks such enemies
+static const u32	s_fall_back_time		= 25000;
+static const u32	s_lost_time				= 12000;		// nobody has seen or heard the enemy
+static const u32	s_unnoticed_time		= 8000;			// the enemy has not seen a man, he does not know any more where he is
+static const u32	s_hit_time				= 5000;			// a man who has been hit does not leave his cover
+static const float	s_enemy_run_speed		= 3.f;
+
+static const float	s_order_quality			= .5f;			// worse squads do not wait for each other
+static const float	s_detour_angle			= 5.f*PI/9.f;	// a bit behind the enemy
+static const float	s_min_detour_distance	= 10.f;
+static const float	s_max_detour_distance	= 70.f;
+static const u32	s_max_way_count			= 4;			// the search costs rays
+
+static const float	s_run_distance			= 3.f;			// a cover that is nearer is reached
+static const float	s_min_run_distance		= 3.f;			// so much he passes the last of the others
+static const float	s_max_run_distance		= 10.f;			// and not more than so much the first of them
+static const float	s_unsuitable_weight		= .05f;			// of a cover that does not serve the plan
+static const float	s_held_down_factor		= .5f;			// of the time before they do something
+static const float	s_near_distance			= 20.f;			// it is time to give ground
+static const float	s_far_distance			= 35.f;			// far enough
+
+static const float	s_help_time				= 20000.f;		// between two tries to get a wounded comrade up
+static const u32	s_max_help_time			= 25000;		// the way and the work, something has stopped him
+static const float	s_max_help_distance		= 25.f;
+static const float	s_min_wounded_distance	= 8.f;			// from the enemy to the wounded, nobody goes nearer
+static const float	s_exposed_value			= 10.f;			// so many metres nearer is the one who stays first, if his place hides him
+static const u32	s_min_go_time			= 1500;			// those who go back have started by then
+static const u32	s_max_go_time			= 10000;		// something has stopped them
+static const float	s_min_go_distance		= 5.f;			// so much they pass the last of those who cover them
+static const float	s_max_go_distance		= 15.f;			// and not more than so much the first of them
+
+static const u32	s_smoke_time			= 25000;		// one cloud is enough for so long
+static const u32	s_smoke_start_time		= 5000;			// later they have run already
+static const u32	s_smoke_wait_time		= 1500;			// nobody has taken it out by then, they go back without it
+static const u32	s_smoke_throw_time		= 4000;			// something has stopped the one who throws it
+static const float	s_min_smoke_way			= 15.f;			// from the enemy, there is no room for a cloud before him
+static const float	s_smoke_way_factor		= .4f;			// of the way, the nearer to the enemy, the more is hidden from him
+static const float	s_close_smoke_distance	= 4.f;			// before the feet of the enemy, for the one who comes through it with a shotgun
+static const float	s_max_smoke_distance	= 12.f;			// from him
+
+static const u32	s_launch_start_time		= 1500;			// after the beginning of an attack, nobody launches anything by then
+static const u32	s_max_launch_time		= 7000;			// the same, and they wait no longer
+static const u32	s_burst_time			= 3000;			// after the grenade has left the hand or the barrel
+
+static const u32	s_sign_times[]			= {0,3400,1900,1900,2600,1600};	// of ESign, nearly as long as the motions
+
+static Fvector center					(const CAgentPlanManager::MEMBER_STORAGE &fighters)
+{
+	Fvector								result = Fvector().set(0.f,0.f,0.f);
+	for (const CMemberOrder *order : fighters)
+		result.add						(order->object().Position());
+	return								(result.div(float(fighters.size())));
+}
+
+static bool weapon_state				(const CAI_Stalker &stalker, u32 state)
+{
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(stalker.inventory().ActiveItem());
+	return								(weapon && (weapon->GetState() == state));
+}
+
+static bool fires						(const CAI_Stalker &stalker)
+{
+	return								(weapon_state(stalker,CWeapon::eFire));
+}
+
+// he has not reached his cover yet
+static bool runs						(const CMemberOrder &order)
+{
+	return								(order.cover() && (order.object().Position().distance_to(order.object().target_cover().position()) > s_run_distance));
+}
+
+// they fire from behind the others : they neither go round the enemy nor run first
+static bool keeps_back					(const CAI_Stalker &stalker)
+{
+	return								(stalker.range_style().m_line == eLineBack);
+}
+
+// his weapon is good only near the enemy : he runs first, and round the enemy too, and the others fire for him
+static bool goes_first					(const CAI_Stalker &stalker)
+{
+	return								(stalker.range_style().m_line == eLineFront);
+}
+
+static bool hit_lately					(const CAI_Stalker &stalker)
+{
+	u32 const							last_hit_time = stalker.memory().hit().last_hit_time();
+	return								(last_hit_time && (Device.dwTimeGlobal < last_hit_time + s_hit_time));
+}
+
+// the one who sees the enemy fires at him; a machine gunner, a sniper and a man under fire stay where they are
+static bool ready_to_go_round			(CAI_Stalker &stalker)
+{
+	const CEntityAlive					*enemy = stalker.memory().enemy().selected();
+	if (!enemy || stalker.memory().visual().visible_now(enemy) || !stalker.ready_to_detour() || stalker.critically_wounded() || stalker.limps() || stalker.outmatched())
+		return							(false);
+
+	return								(!keeps_back(stalker) && !hit_lately(stalker) && !stalker.suppressed());
+}
+
+// he leaves his place last, his weapon is good for that
+static bool goes_last					(const CAI_Stalker &stalker)
+{
+	return								(stalker.machine_gunner() || stalker.waits_for_enemy());
+}
+
+// neither a grenadier nor the one with a shotgun has bursts
+static bool has_covering_weapon			(const CAI_Stalker &stalker)
+{
+	return								(stalker.range_style().m_has_bursts);
+}
+
+// while another one runs. The one who hardly stands needs help himself, the one who helps or heals himself is busy
+static bool can_cover					(CAI_Stalker &stalker)
+{
+	return								(stalker.ready_to_kill() && !stalker.hardly_stands() && !stalker.heals() && has_covering_weapon(stalker) && (stalker.agent_manager().plan().helper() != &stalker));
+}
+
+// he can leave the fire to the others. The story needs its people as they are
+static bool ready_to_help				(CAI_Stalker &stalker)
+{
+	if (stalker.waits_for_enemy() || (stalker.story_id() != INVALID_STORY_ID))
+		return							(false);
+
+	return								(stalker.ready_to_kill() && !stalker.critically_wounded() && !stalker.stunned() && !stalker.limps() && !hit_lately(stalker) && !stalker.suppressed());
+}
+
+static bool sees						(const CEntityAlive &enemy, const CAI_Stalker &stalker)
+{
+	return								(enemy.g_Alive() && enemy.visual_memory() && enemy.visual_memory()->visible_now(&stalker));
+}
+
+static bool has_radio					(const CAI_Stalker &stalker)
+{
+	static LPCSTR const					communities = READ_IF_EXISTS(pSettings,r_string,"ranks_properties","radio_communities","");
+	return								(!!strstr(communities,*stalker.CharacterInfo().Community().id()));
+}
+
+static u32 last_death_time				(const CAgentPlanManager::MEMBER_STORAGE &fighters)
+{
+	u32									result = 0;
+	for (const CMemberOrder *order : fighters)
+		result							= _max(result,order->object().last_member_death_time());
+	return								(result);
+}
+
+// the enemy does not know where he is
+static bool unnoticed					(const CEntityAlive &enemy, const CAI_Stalker &stalker)
+{
+	if (!enemy.g_Alive() || !enemy.visual_memory() || sees(enemy,stalker))
+		return							(false);
+
+	u32 const							last_time_seen = enemy.visual_memory()->visible_object_time_last_seen(&stalker);
+	return								((last_time_seen == u32(-1)) || (Device.dwTimeGlobal > last_time_seen + s_unnoticed_time));
+}
+
+void CAgentPlanManager::clear			()
+{
+	m_plan								= ePlanNone;
+	m_start_time						= Device.dwTimeGlobal;
+	m_enemy								= 0;
+	m_direction.set						(0.f,0.f,0.f);
+	m_detour_masks[0]					= 0;
+	m_detour_masks[1]					= 0;
+	m_run_mask							= 0;
+	m_run_time							= 0;
+	m_helper_mask						= 0;
+	m_helped_mask						= 0;
+	m_help_time							= 0;
+	m_sign								= eSignNone;
+	m_sign_mask							= 0;
+}
+
+// a member has gone, the masks of the others move. Without the one who was going round there is no plan any more
+void CAgentPlanManager::update_masks	(const squad_mask_type &mask)
+{
+	if (!can_change_enemy() && ((m_detour_masks[0] | m_detour_masks[1]) & mask))
+		clear							();
+
+	for (squad_mask_type &detour_mask : m_detour_masks)
+		object().memory().update_memory_mask	(mask,detour_mask);
+	object().memory().update_memory_mask	(mask,m_run_mask);
+	object().memory().update_memory_mask	(mask,m_helper_mask);
+	object().memory().update_memory_mask	(mask,m_helped_mask);
+	object().memory().update_memory_mask	(mask,m_sign_mask);
+}
+
+void CAgentPlanManager::remove_links	(CObject *object)
+{
+	if (m_enemy && (m_enemy->ID() == object->ID()))
+		clear							();
+}
+
+// those who hold their ground, a script has plans of its own for its people
+CAgentPlanManager::MEMBER_STORAGE CAgentPlanManager::fighters	() const
+{
+	MEMBER_STORAGE						result;
+	for (CMemberOrder *order : object().member().combat_members()) {
+		const CAI_Stalker				&stalker = order->object();
+		if (stalker.g_Alive() && !stalker.wounded() && !stalker.GetScriptControl() && (!stalker.retreating() || (m_plan == ePlanRest)))
+			result.push_back			(order);
+	}
+	// the most experienced of those who are left
+	std::stable_sort					(result.begin(),result.end(),[](const CMemberOrder *order0, const CMemberOrder *order1) { return order0->object().Rank() > order1->object().Rank(); });
+	return								(result);
+}
+
+float CAgentPlanManager::quality		() const
+{
+	const MEMBER_STORAGE				&members = object().member().combat_members();
+	float								result = 0.f;
+	for (const CMemberOrder *order : members)
+		result							+= order->object().rank_cover()/order->object().rank_delay();
+	return								(members.empty() ? 1.f : result/float(members.size()));
+}
+
+// the nearest one, but those who go round somebody do not change their minds on the way. Beasts are another matter
+const CMemberEnemy *CAgentPlanManager::find_enemy	(const MEMBER_STORAGE &fighters) const
+{
+	if (fighters.empty())
+		return							(0);
+
+	bool const							on_the_way = !can_change_enemy();
+	Fvector const						position = center(fighters);
+	const CMemberEnemy					*result = 0;
+	for (const CMemberEnemy &enemy : object().enemy().enemies()) {
+		const CAI_Stalker				*stalker = smart_cast<const CAI_Stalker*>(enemy.m_object);
+		if (!enemy.m_object->human_being() || (stalker && stalker->helpless()))
+			continue;
+
+		if (on_the_way && (enemy.m_object == m_enemy))
+			return						(&enemy);
+
+		if (!result || (position.distance_to_sqr(enemy.m_enemy_position) < position.distance_to_sqr(result->m_enemy_position)))
+			result						= &enemy;
+	}
+	return								(result);
+}
+
+bool CAgentPlanManager::can_change_enemy	() const
+{
+	return								((m_plan != ePlanPincer) && (m_plan != ePlanSearch) && (m_plan != ePlanRaid));
+}
+
+Fvector CAgentPlanManager::enemy_position	() const
+{
+	u32									level_time = 0;
+	Fvector								result = m_enemy->Position();
+	object().memory().object_information	(m_enemy,level_time,result);
+	return								(result);
+}
+
+bool CAgentPlanManager::enemy_lost		() const
+{
+	const MEMBER_STORAGE				&members = object().member().combat_members();
+	return								(members.empty() || (Device.dwTimeGlobal > members.front()->object().memory().memory_time(m_enemy) + s_lost_time));
+}
+
+bool CAgentPlanManager::enemy_runs		(const MEMBER_STORAGE &fighters) const
+{
+	Fvector const						from_squad = Fvector().sub(m_enemy->Position(),center(fighters)).normalize_safe();
+	CPHMovementControl					&movement = *m_enemy->character_physics_support()->movement();
+	return								((from_squad.dotproduct(m_enemy->Direction()) > 0.f) && (from_squad.dotproduct(movement.GetVelocity()) > s_enemy_run_speed));
+}
+
+float CAgentPlanManager::delay			(float time) const
+{
+	return								(time*(enemy_held_down() ? s_held_down_factor : 1.f)/quality());
+}
+
+// one of them fights already
+bool CAgentPlanManager::in_contact		(const MEMBER_STORAGE &fighters) const
+{
+	return								(std::any_of(fighters.begin(),fighters.end(),[this](const CMemberOrder *order) {
+		return							(sees(*m_enemy,order->object()) || fires(order->object()) || hit_lately(order->object()));
+	}));
+}
+
+bool CAgentPlanManager::losing			(const MEMBER_STORAGE &fighters) const
+{
+	u32 const							death_time = last_death_time(fighters);
+	float								odds = danger(fighters);
+	if (death_time && (Device.dwTimeGlobal < death_time + s_death_time))
+		odds							+= s_death_value;
+	return								(preference(fighters).m_fall_back*odds >= s_losing_odds);
+}
+
+float CAgentPlanManager::danger			(const MEMBER_STORAGE &fighters) const
+{
+	float								result = 0.f;
+	for (const CMemberOrder *order : fighters)
+		result							+= order->object().enemy_danger();
+	return								(result/float(fighters.size()));
+}
+
+CAgentPlanManager::CPreference CAgentPlanManager::preference	(const CAI_Stalker &stalker) const
+{
+	CPreference							result = {1.f,.5f,0.f,1.f,20.f,.7f,1.f};
+	LPCSTR								community = *stalker.CharacterInfo().Community().id();
+	if (pSettings->section_exist("communities_plans") && pSettings->line_exist("communities_plans",community))
+		sscanf							(pSettings->r_string("communities_plans",community)," %f , %f , %f , %f , %f , %f , %f",&result.m_press,&result.m_pincer,&result.m_raid,&result.m_fall_back,&result.m_distance,&result.m_help,&result.m_courage);
+	return								(result);
+}
+
+CAgentPlanManager::CPreference CAgentPlanManager::preference	(const MEMBER_STORAGE &fighters) const
+{
+	return								(preference(fighters.front()->object()));
+}
+
+float CAgentPlanManager::courage		(const CAI_Stalker *stalker) const
+{
+	return								(preference(*stalker).m_courage);
+}
+
+CAgentPlanManager::EPlan CAgentPlanManager::favourite_plan	(const MEMBER_STORAGE &fighters) const
+{
+	// novices seldom think of anything but the fire
+	CPreference							value = preference(fighters);
+	value.m_pincer						*= _min(quality(),1.f);
+	// the weak neither go to the strong nor steal up to them, they stay behind their covers; the strong are bolder
+	bool const							fearless = fis_zero(fighters.front()->object().rank_panic());
+	float const							confidence = fearless ? 1.f : clampr(s_too_strong_danger - danger(fighters),0.f,1.5f);
+	value.m_press						*= _min(2.f*confidence,1.f);
+	value.m_pincer						*= confidence;
+	value.m_raid						*= confidence;
+	float const							total_value = value.m_press + value.m_pincer + value.m_raid;
+	if (fis_zero(total_value))
+		return							(ePlanNone);
+
+	float const							random = ::Random.randF(total_value);
+	if (random < value.m_raid)
+		return							(ePlanRaid);
+	return								(random < value.m_raid + value.m_pincer ? ePlanPincer : ePlanPress);
+}
+
+// novices do not look at him, and he himself has no time for it under fire
+CAgentPlanManager::ESign CAgentPlanManager::choose_sign	(EPlan plan, const MEMBER_STORAGE &fighters) const
+{
+	const CAI_Stalker					&leader = fighters.front()->object();
+	if ((plan == m_plan) || (fighters.size() < 2) || (quality() < s_order_quality) || !leader.can_give_sign())
+		return							(eSignNone);
+
+	// somebody has found them, they fire at once
+	if ((plan == ePlanStrike) && in_contact(fighters))
+		return							(eSignNone);
+
+	switch (plan) {
+		case ePlanPincer :
+		case ePlanSearch :
+		case ePlanRaid :
+			return						(eSignRound);
+		case ePlanAttack :
+		case ePlanStrike :
+			return						(object().member().cover_detouring() && has_radio(leader) ? eSignRadio : eSignForward);
+		case ePlanBreakAway :
+		case ePlanFallBack :
+			return						(eSignBack);
+		// it is the end of an attack or of a retreat
+		case ePlanPress :
+			return						((m_plan == ePlanAttack) || (m_plan == ePlanFallBack) ? eSignStop : eSignNone);
+		default :
+			return						(eSignNone);
+	}
+}
+
+CAgentPlanManager::ESign CAgentPlanManager::sign	(const CAI_Stalker *stalker) const
+{
+	if (Device.dwTimeGlobal >= m_start_time + s_sign_times[m_sign])
+		return							(eSignNone);
+
+	return								((m_sign_mask & object().member().mask(stalker)) && stalker->can_give_sign() ? m_sign : eSignNone);
+}
+
+// if something has disturbed him, or he is dead, they do not wait
+bool CAgentPlanManager::waits_for_sign	() const
+{
+	const MEMBER_STORAGE				&members = object().member().combat_members();
+	return								((m_sign != eSignNone) && std::any_of(members.begin(),members.end(),[this](const CMemberOrder *order) { return sign(&order->object()) != eSignNone; }));
+}
+
+void CAgentPlanManager::set_plan		(EPlan plan, const MEMBER_STORAGE &fighters)
+{
+	m_sign								= choose_sign(plan,fighters);
+	m_sign_mask							= object().member().mask(&fighters.front()->object());
+	// they see that somebody knows what to do
+	if (m_sign != eSignNone)
+		for (const CMemberOrder *order : fighters)
+			order->object().calm_down	();
+	if (m_sign != eSignNone) { static LPCSTR const names[] = {"","round","forward","back","stop","radio"}; const CAI_Stalker &leader = fighters.front()->object(); Msg("PROBE_SIGN %d (%s) rank %d the leader of %d men : %s, plan %d -> %d, in a pose %d",leader.ID(),*leader.CharacterInfo().Community().id(),leader.Rank(),fighters.size(),names[m_sign],int(m_plan),int(plan),leader.smart_cover_action() != 0); } // PROBE
+	m_plan								= plan;
+	m_start_time						= Device.dwTimeGlobal;
+	m_run_mask							= 0;
+
+	// it is the end of what those who go round have begun
+	if ((plan == ePlanAttack) || (plan == ePlanStrike))
+		return;
+
+	m_detour_masks[0]					= 0;
+	m_detour_masks[1]					= 0;
+	m_direction.sub						(center(fighters),enemy_position());
+	m_direction.y						= 0.f;
+	m_direction.normalize_safe			();
+}
+
+// a plan that cannot be carried out gives place to a simpler one
+void CAgentPlanManager::start_plan		(EPlan plan, const MEMBER_STORAGE &fighters)
+{
+	if ((plan == ePlanRaid) && in_contact(fighters))
+		plan							= ePlanStrike;
+
+	set_plan							(plan,fighters);
+	switch (plan) {
+		case ePlanPincer : {
+			if (!choose_detour(fighters))
+				set_plan				(fighters.size() > 1 ? ePlanPress : ePlanNone,fighters);
+			break;
+		}
+		case ePlanSearch :
+		case ePlanRaid : {
+			choose_sides				(fighters);
+			break;
+		}
+	}
+}
+
+void CAgentPlanManager::choose_plan		()
+{
+	MEMBER_STORAGE const				fighters = this->fighters();
+	const CMemberEnemy					*enemy = find_enemy(fighters);
+	if (!enemy) {
+		clear							();
+		return;
+	}
+
+	EPlan const							previous = m_plan; // PROBE
+	bool const							same_enemy = (m_enemy == enemy->m_object);
+	m_enemy								= enemy->m_object;
+	// the one whom they were going round is gone, now the next one
+	if (!same_enemy && !can_change_enemy())
+		start_plan						(m_plan,fighters);
+
+	if (helper())
+		update_helper					();
+	else
+		choose_helper					(fighters);
+
+	u32 const							time = Device.dwTimeGlobal - m_start_time;
+	// they go in when the last grenade has burst
+	u32 const							attack_time = _min(time,Device.dwTimeGlobal - object().member().last_throw_time());
+	switch (m_plan) {
+		case ePlanNone : {
+			// they do not waste the time when nobody has noticed them
+			if (helper() || ((float(time) < delay(s_think_time)) && in_contact(fighters)))
+				break;
+
+			// alone against several of them he gives ground, and so do several men before one who is too strong
+			if (losing(fighters) && (center(fighters).distance_to(enemy_position()) < s_near_distance)) {
+				set_plan				(ePlanFallBack,fighters);
+				break;
+			}
+
+			// the others will join a raid, but the one who is alone has a chance only from behind
+			EPlan const					plan = favourite_plan(fighters);
+			if ((fighters.size() > 1) || ((plan == ePlanRaid) && object().member().group_behaviour()))
+				start_plan				(plan,fighters);
+			else if ((plan != ePlanNone) && unnoticed(*m_enemy,fighters.front()->object()))
+				start_plan				(ePlanPincer,fighters);
+			break;
+		}
+		case ePlanPress : {
+			CPreference const			value = preference(fighters);
+			if (fighters.size() < 2)
+				set_plan				(ePlanNone,fighters);
+			else if (enemy_lost())
+				start_plan				(ePlanSearch,fighters);
+			else if (losing(fighters)) {
+				// those who like raids do not leave one by one
+				if (value.m_raid > value.m_press)
+					set_plan			(ePlanBreakAway,fighters);
+				else if (center(fighters).distance_to(enemy_position()) < s_near_distance)
+					set_plan			(ePlanFallBack,fighters);
+			}
+			// they stay where they are and cover the one who has gone to a wounded comrade
+			else if (helper())
+				break;
+			else if (float(time) >= delay(s_press_time))
+				start_plan				(favourite_plan(fighters),fighters);
+			else
+				choose_runner			(fighters);
+			break;
+		}
+		case ePlanFallBack : {
+			bool const					alone = fighters.size() < 2;
+			if (gone_far(fighters) || (alone && !losing(fighters)))
+				set_plan				(alone ? ePlanNone : ePlanPress,fighters);
+			else
+				choose_withdrawal		(fighters);
+			break;
+		}
+		case ePlanPincer :
+		case ePlanSearch : {
+			update_detour				(fighters);
+			break;
+		}
+		case ePlanRaid : {
+			// it is no secret any more
+			if (in_contact(fighters))
+				set_plan				(ePlanStrike,fighters);
+			else
+				update_detour			(fighters);
+			break;
+		}
+		case ePlanStrike : {
+			if ((attack_time >= s_strike_time) || (last_death_time(fighters) > m_start_time))
+				set_plan				(fighters.size() > 1 ? ePlanBreakAway : ePlanNone,fighters);
+			break;
+		}
+		case ePlanBreakAway : {
+			if (gone_far(fighters))
+				set_plan				(ePlanRest,fighters);
+			else
+				choose_withdrawal		(fighters);
+			break;
+		}
+		case ePlanRest : {
+			if ((time >= s_max_rest_time) || ((time >= s_rest_time) && !losing(fighters)))
+				start_plan				((fighters.size() > 1) && (danger(fighters) < s_too_strong_danger) ? ePlanRaid : ePlanNone,fighters);
+			break;
+		}
+		case ePlanAttack : {
+			// they look for the one whom they have not found there, everybody by himself
+			if ((attack_time >= s_attack_time) && !enemy_lost())
+				set_plan				(fighters.size() > 1 ? ePlanPress : ePlanNone,fighters);
+			break;
+		}
+	}
+
+	bool const							attacks = (m_plan == ePlanPress) || (m_plan == ePlanPincer) || (m_plan == ePlanAttack) || (m_plan == ePlanStrike);
+	if (attacks && (fighters.size() > 1) && enemy_runs(fighters))
+		for (const CMemberOrder *order : fighters)
+			if (order->object().memory().visual().visible_now(m_enemy) && object().member().cry_noninfo_phrase(&order->object(),eStalkerSoundAttackAlliesSingleEnemy))
+				break;
+
+	if (m_plan != previous) { // PROBE
+		static LPCSTR const names[] = {"none","press","pincer","search","attack","raid","strike","break away","fall back","rest"}; const CAI_Stalker &first = fighters.front()->object(); // PROBE
+		Msg("PROBE_PLAN squad %d.%d.%d (%s) %s -> %s : %d men of the quality %.2f against %d, enemy %d %.1f m off, lost %d losing %d",first.g_Team(),first.g_Squad(),first.g_Group(),*first.CharacterInfo().Community().id(),names[previous],names[m_plan],fighters.size(),quality(),object().enemy().enemies().size(),m_enemy->ID(),center(fighters).distance_to(enemy_position()),enemy_lost(),losing(fighters)); // PROBE
+		for (const CMemberOrder *order : fighters) if (!can_change_enemy()) for (u32 side = 0; side < 2; ++side) if (m_detour_masks[side] & object().member().mask(&order->object())) Msg("PROBE_PLAN squad %d.%d.%d %d goes round by the %s",first.g_Team(),first.g_Squad(),first.g_Group(),order->object().ID(),side ? "right" : "left"); } // PROBE
+}
+
+// who has the shortest hidden way round, the two do not take the same side
+bool CAgentPlanManager::choose_detour	(const MEMBER_STORAGE &fighters)
+{
+	struct way {
+		float							m_angle;		// that is left to go
+		u32								m_side;
+		CMemberOrder					*m_order;
+	};
+
+	Fvector const						position = enemy_position();
+	float const							distance = center(fighters).distance_to(position);
+	if ((distance < s_min_detour_distance) || (distance > s_max_detour_distance))
+		return							(false);
+
+	xr_vector<way>						ways;
+	for (CMemberOrder *order : fighters)
+		if (ready_to_go_round(order->object()) && (helper() != &order->object()))
+			for (u32 side = 0; side < 2; ++side)
+				ways.push_back			({angle_difference(detour_angle(order->object().Position()),side ? s_detour_angle : -s_detour_angle),side,order});
+	// the leader sends the others
+	const CMemberOrder					*leader = fighters.front();
+	std::sort							(ways.begin(),ways.end(),[leader](const way &way0, const way &way1) {
+		if ((way0.m_order == leader) != (way1.m_order == leader))
+			return						(way1.m_order == leader);
+
+		bool const						first0 = goes_first(way0.m_order->object()), first1 = goes_first(way1.m_order->object());
+		return							(first0 != first1 ? first0 : way0.m_angle < way1.m_angle);
+	});
+
+	// the others fire, novices are glad when one of them goes
+	u32 const							max_count = quality() < s_order_quality ? 1 : clampr(u32(fighters.size()/2),u32(1),u32(2));
+	u32									count = 0, way_count = 0;
+	for (const way &way : ways) {
+		if ((count == max_count) || (way_count == s_max_way_count))
+			break;
+
+		squad_mask_type const			mask = object().member().mask(&way.m_order->object());
+		if (m_detour_masks[way.m_side] || ((m_detour_masks[0] | m_detour_masks[1]) & mask))
+			continue;
+
+		++way_count;
+		if (!way.m_order->object().find_detour_cover(position,side_direction(way.m_side)))
+			continue;
+
+		m_detour_masks[way.m_side]		= mask;
+		++count;
+	}
+	return								(count > 0);
+}
+
+// everybody goes, those who are on the left by the left side. A machine gunner stays and covers the others if there are any
+void CAgentPlanManager::choose_sides	(const MEMBER_STORAGE &fighters)
+{
+	typedef std::pair<float,const CAI_Stalker*>	MEMBER;
+	xr_vector<MEMBER>					members;
+	bool const							only_gunners = std::all_of(fighters.begin(),fighters.end(),[](const CMemberOrder *order) { return keeps_back(order->object()); });
+	for (const CMemberOrder *order : fighters)
+		if (!order->object().waits_for_enemy() && !order->object().limps() && (only_gunners || !keeps_back(order->object())) && (helper() != &order->object()))
+			members.push_back			(MEMBER(detour_angle(order->object().Position()),&order->object()));
+	std::sort							(members.begin(),members.end());
+
+	for (u32 i = 0, n = members.size(); i < n; ++i)
+		m_detour_masks[2*i < n ? 0 : 1]	|= object().member().mask(members[i].second);
+}
+
+// all at once when they are in place, when one of them is seen there, or when the others are tired of waiting
+void CAgentPlanManager::update_detour	(const MEMBER_STORAGE &fighters)
+{
+	u32 const							time = Device.dwTimeGlobal - m_start_time;
+	bool const							can_start = time < s_start_time;
+	u32									detour_count = 0, in_place_count = 0, not_started_count = 0;
+	bool								hit = false, seen = false;
+	for (const CMemberOrder *order : fighters) {
+		const CAI_Stalker				&stalker = order->object();
+		if (!goes_round(&stalker)) {
+			if ((m_plan == ePlanPincer) || keeps_back(stalker) || stalker.waits_for_enemy() || stalker.limps() || (helper() == &stalker))
+				continue;
+
+			// he has joined them later
+			m_detour_masks[detour_angle(stalker.Position()) < 0.f ? 0 : 1]	|= object().member().mask(&stalker);
+		}
+
+		hit								= hit || (stalker.memory().hit().last_hit_time() > m_start_time);
+		if (!order->detour()) {
+			// he has met the enemy near the end of the way and fights already
+			Fvector const				from_enemy = Fvector().sub(stalker.Position(),enemy_position()).normalize_safe();
+			if (stalker.memory().visual().visible_now(m_enemy) && (from_enemy.dotproduct(detour_direction(&stalker)) > _cos(s_detour_angle/2.f)))
+				seen					= true;
+			else
+				++not_started_count;
+			continue;
+		}
+
+		++detour_count;
+		if (in_place(&stalker)) {
+			++in_place_count;
+			seen						= seen || sees(*m_enemy,stalker);
+		}
+	}
+
+	bool const							raid = m_plan == ePlanRaid;
+	if (hit || ((m_plan == ePlanSearch) && !enemy_lost()) || (!detour_count && !seen && (!not_started_count || !can_start))) {
+		set_plan						(raid ? ePlanStrike : ePlanPress,fighters);
+		return;
+	}
+
+	bool const							ready = detour_count && (in_place_count == detour_count) && (!not_started_count || !can_start);
+	if (!ready && !seen && (time < s_wait_time))
+		return;
+
+	set_plan							(raid ? ePlanStrike : ePlanAttack,fighters);
+	if (fighters.size() < 2)
+		return;
+
+	// the one who has stolen up keeps silent
+	for (const CMemberOrder *order : fighters)
+		if (!order->detour() && object().member().cry_info_phrase(&order->object(),eStalkerSoundAttackAlliesSingleEnemy))
+			return;
+}
+
+// one after another, the last of them first, and only when somebody is there to cover him
+void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
+{
+	CPreference const					value = preference(fighters);
+	if (float(Device.dwTimeGlobal - m_run_time) < clampr(danger(fighters),.5f,1.f)*delay(s_run_time)/_max(value.m_press,EPS_L))
+		return;
+
+	Fvector const						position = enemy_position();
+	CMemberOrder						*result = 0;
+	float								result_distance = 0.f;
+	s32									result_turn = 0;
+	for (CMemberOrder *order : fighters) {
+		CAI_Stalker						&stalker = order->object();
+		if (runs(*order)) {
+			// novices do not wait until the one before them is in his cover
+			if (quality() >= s_order_quality)
+				return;
+			continue;
+		}
+
+		// it has just been his turn, or he has something else to do
+		if (can_run(&stalker) || order->detour() || !order->cover() || stalker.waits_for_enemy() || stalker.limps() || stalker.outmatched())
+			continue;
+
+		float const						distance = stalker.Position().distance_to(position);
+		bool const						near_enemy = goes_first(stalker) ? !stalker.comes_closer(position) : (distance <= _max(value.m_distance,stalker.range().m_best));
+		if (near_enemy || !stalker.ready_to_detour() || hit_lately(stalker) || stalker.suppressed())
+			continue;
+
+		// a machine gunner or a grenadier goes only when there is nobody else
+		s32 const						turn = goes_first(stalker) ? 2 : (keeps_back(stalker) ? 0 : 1);
+		if (!result || (turn == result_turn ? distance > result_distance : turn > result_turn)) {
+			result						= order;
+			result_distance				= distance;
+			result_turn					= turn;
+		}
+	}
+
+	// if all of them have shotguns they go without it
+	bool const							can_be_covered = std::any_of(fighters.begin(),fighters.end(),[&](const CMemberOrder *order) { return (order != result) && has_covering_weapon(order->object()); });
+	bool const							covered = (result && goes_first(result->object()) && !can_be_covered) || std::any_of(fighters.begin(),fighters.end(),[&](const CMemberOrder *order) {
+		return							((order != result) && !order->detour() && can_cover(order->object()));
+	});
+	m_run_mask							= result && covered ? object().member().mask(&result->object()) : 0;
+	if (!m_run_mask)
+		return;
+
+	m_run_time							= Device.dwTimeGlobal;
+	// he looks for another cover now, but if there is no better one he stays
+	result->object().on_cover_blocked	(result->cover());
+	Msg("PROBE_PLAN squad %d.%d.%d %d runs forward, %.1f m from the enemy",result->object().g_Team(),result->object().g_Squad(),result->object().g_Group(),result->object().ID(),result_distance); // PROBE
+}
+
+bool CAgentPlanManager::gone_far		(const MEMBER_STORAGE &fighters) const
+{
+	return								(enemy_lost() || (Device.dwTimeGlobal >= m_start_time + s_fall_back_time) || (center(fighters).distance_to(enemy_position()) >= s_far_distance));
+}
+
+// By turns : some of them go back while the others fire, and when they are there and can fire, the others go past them.
+// First stay the one who has thrown a grenade, those who are nearest to the enemy and those whom their places hide.
+// Those who hardly stand do not wait for their turn, they go with everyone who goes
+void CAgentPlanManager::choose_withdrawal	(const MEMBER_STORAGE &fighters)
+{
+	// novices do not wait until those before them are in their covers
+	u32 const							time = Device.dwTimeGlobal - m_run_time;
+	bool const							on_the_way = std::any_of(fighters.begin(),fighters.end(),[this](const CMemberOrder *order) {
+		return							(can_run(&order->object()) && (runs(*order) || (!order->object().ready_to_kill() && !order->object().hardly_stands())));
+	});
+	if (m_run_mask && ((time < s_min_go_time) || (on_the_way && (quality() >= s_order_quality) && (time < s_max_go_time))))
+		return;
+
+	typedef std::pair<float,CMemberOrder*>	MEMBER;
+	xr_vector<MEMBER>					members;
+	Fvector const						position = enemy_position();
+	squad_mask_type						first_mask = 0, last_mask = 0, all_mask = 0, weak_mask = 0;
+	for (CMemberOrder *order : fighters) {
+		CAI_Stalker						&stalker = order->object();
+		if (helper() == &stalker)
+			continue;
+
+		if (stalker.hardly_stands())
+			weak_mask					|= object().member().mask(&stalker);
+		else if (stalker.last_throw_time() >= m_start_time)
+			members.push_back			(MEMBER(0.f,order));
+		else
+			members.push_back			(MEMBER(stalker.Position().distance_to(position) + (stalker.best_cover_exposed() ? s_exposed_value : 0.f),order));
+	}
+	std::sort							(members.begin(),members.end());
+
+	for (u32 i = 0, n = members.size(); i < n; ++i) {
+		CAI_Stalker const				&stalker = members[i].second->object();
+		squad_mask_type const			mask = object().member().mask(&stalker);
+		all_mask						|= mask;
+		if (i >= (weak_mask ? n + 1 : n)/2)
+			first_mask					|= mask;
+		// till all the others have passed him
+		if (goes_last(stalker) && std::any_of(fighters.begin(),fighters.end(),[&](const CMemberOrder *order) { return order->object().Position().distance_to(position) < stalker.Position().distance_to(position); }))
+			last_mask					|= mask;
+	}
+
+	squad_mask_type						mask = (all_mask & ~(m_run_mask ? m_run_mask : all_mask & ~first_mask) & ~last_mask) | weak_mask;
+	if (!mask)
+		mask							= all_mask & ~last_mask;
+
+	bool const							covered = std::any_of(fighters.begin(),fighters.end(),[&](const CMemberOrder *order) {
+		return							(!(mask & object().member().mask(&order->object())) && can_cover(order->object()));
+	});
+	// they wait for those who reload, but not for ever
+	if (!mask || waits_for_sign() || waits_for_smoke(fighters) || (!covered && (all_mask & ~mask) && (Device.dwTimeGlobal < _max(m_run_time,m_start_time) + s_max_go_time)))
+		return;
+
+	m_run_mask							= mask;
+	m_run_time							= Device.dwTimeGlobal;
+	for (const CMemberOrder *order : fighters)
+		if (can_run(&order->object())) {
+			order->object().best_cover_invalidate	();
+			Msg("PROBE_PLAN squad %d.%d.%d %d runs back, %.1f m from the enemy, covered %d smoke %d",order->object().g_Team(),order->object().g_Squad(),order->object().g_Group(),order->object().ID(),order->object().Position().distance_to(position),covered,m_smoke_time >= m_start_time); // PROBE
+		}
+}
+
+// The nearest one gets a wounded comrade up, if he has nothing else to do and is there sooner than the enemy; those who keep back go when there is nobody else.
+// The experienced wait until the way is hidden, or until the others can cover it and nobody looks there. Novices think long and go without a look
+void CAgentPlanManager::choose_helper	(const MEMBER_STORAGE &fighters)
+{
+	// they storm, come near unseen or leave
+	bool const							busy = (m_plan != ePlanNone) && (m_plan != ePlanPress) && (m_plan != ePlanPincer) && (m_plan != ePlanSearch);
+	if (busy || (float(Device.dwTimeGlobal - m_help_time) < delay(s_help_time)))
+		return;
+
+	Fvector const						position = enemy_position();
+	CAI_Stalker							*helper = 0, *helped = 0;
+	float								distance = 0.f;
+	for (const CMemberOrder *wounded : object().member().members()) {
+		CAI_Stalker						&comrade = wounded->object();
+		float const						enemy_distance = comrade.Position().distance_to(position);
+		if (!comrade.needs_help() || (enemy_distance < s_min_wounded_distance) || (float(Device.dwTimeGlobal - comrade.wound_stage_time()) < delay(s_think_time)))
+			continue;
+
+		for (const CMemberOrder *order : fighters) {
+			CAI_Stalker					&stalker = order->object();
+			float const					way = stalker.Position().distance_to(comrade.Position());
+			if ((way >= _min(s_max_help_distance,enemy_distance)) || !ready_to_help(stalker) || (can_run(&stalker) && runs(*order)))
+				continue;
+
+			bool const					helper_keeps_back = helper && keeps_back(*helper);
+			if (helper && (keeps_back(stalker) == helper_keeps_back ? way >= distance : !helper_keeps_back))
+				continue;
+
+			// while they look for the enemy everybody goes round
+			if (((m_plan != ePlanSearch) && goes_round(&stalker)) || !stalker.movement().restrictions().accessible(comrade.Position()))
+				continue;
+
+			helper						= &stalker;
+			helped						= &comrade;
+			distance					= way;
+		}
+	}
+	if (!helper)
+		return;
+
+	float const							open_part = helper->open_part(helped->Position());
+	// the wounded man may cover him himself
+	bool const							covered = helped->fights_on() || std::any_of(fighters.begin(),fighters.end(),[&](const CMemberOrder *order) {
+		return							((&order->object() != helper) && !order->detour() && can_cover(order->object()));
+	});
+	bool const							sensible = fis_zero(open_part) || (covered && (enemy_held_down() || !sees(*m_enemy,*helper)));
+	if (!sensible && (quality() >= s_order_quality))
+		return;
+
+	m_help_time							= Device.dwTimeGlobal;
+	bool const							goes = ::Random.randF() < preference(fighters).m_help;
+	Msg("PROBE_HELP %s (%s, rank %d) %s to %s, %.1f m, enemy %.1f m from him, open %.2f of the way, covered %d (fights on %d) held down %d, quality %.2f plan %d",*helper->cName(),*helper->CharacterInfo().Community().id(),helper->Rank(),goes ? "goes" : "does not go",*helped->cName(),distance,helped->Position().distance_to(position),open_part,covered,helped->fights_on(),enemy_held_down(),quality(),m_plan); // PROBE
+	if (!goes)
+		return;
+
+	m_helper_mask						= object().member().mask(helper);
+	m_helped_mask						= object().member().mask(helped);
+	m_run_mask							&= ~m_helper_mask;
+	for (squad_mask_type &detour_mask : m_detour_masks)
+		detour_mask						&= ~m_helper_mask;
+}
+
+// he breaks it off under fire, when the enemy comes or he fights no more. The next one goes after a pause
+void CAgentPlanManager::update_helper	()
+{
+	const CAI_Stalker					&stalker = *helper();
+	bool const							useless = !helped()->needs_help();
+	bool const							gone = !object().member().registered_in_combat(&stalker) || stalker.wounded() || stalker.retreating() || stalker.GetScriptControl();
+	bool const							hit = stalker.memory().hit().last_hit_time() > m_help_time;
+	bool const							enemy_near = helped()->Position().distance_to(enemy_position()) < s_min_wounded_distance;
+	bool const							late = Device.dwTimeGlobal > m_help_time + s_max_help_time;
+	if (!useless && !gone && !hit && !stalker.suppressed() && !enemy_near && !late)
+		return;
+
+	Msg("PROBE_HELP %s breaks off after %.1f s, %.1f m from %s : not needed %d gone %d hit %d suppressed %d enemy near %d late %d",*stalker.cName(),float(Device.dwTimeGlobal - m_help_time)/1000.f,stalker.Position().distance_to(helped()->Position()),*helped()->cName(),useless,gone,hit,stalker.suppressed(),enemy_near,late); // PROBE
+	on_help_completed					();
+}
+
+CAI_Stalker *CAgentPlanManager::helper	() const
+{
+	return								(m_helper_mask && m_helped_mask ? &(*object().member().member(m_helper_mask))->object() : 0);
+}
+
+CAI_Stalker *CAgentPlanManager::helped	() const
+{
+	return								(m_helper_mask && m_helped_mask ? &(*object().member().member(m_helped_mask))->object() : 0);
+}
+
+void CAgentPlanManager::on_help_completed	()
+{
+	m_helper_mask						= 0;
+	m_helped_mask						= 0;
+}
+
+// below zero is the left side of the enemy for the one who looks at him from where the squad was
+float CAgentPlanManager::detour_angle	(const Fvector &position) const
+{
+	float								yaw, pitch, start_yaw, start_pitch;
+	Fvector().sub						(position,enemy_position()).getHP(yaw,pitch);
+	m_direction.getHP					(start_yaw,start_pitch);
+	return								(angle_difference_signed(yaw,start_yaw));
+}
+
+Fvector CAgentPlanManager::side_direction	(u32 side) const
+{
+	float								yaw, pitch;
+	m_direction.getHP					(yaw,pitch);
+	return								(Fvector().setHP(yaw + (side ? s_detour_angle : -s_detour_angle),0.f));
+}
+
+bool CAgentPlanManager::goes_round		(const CAI_Stalker *stalker) const
+{
+	return								(!!((m_detour_masks[0] | m_detour_masks[1]) & object().member().mask(stalker)));
+}
+
+bool CAgentPlanManager::can_detour		(const CAI_Stalker *stalker) const
+{
+	if (stalker->waits_for_enemy() || stalker->limps() || stalker->outmatched() || waits_for_sign())
+		return							(false);
+
+	switch (m_plan) {
+		case ePlanNone :
+			return						(object().member().can_detour());
+		case ePlanPincer : {
+			if (!goes_round(stalker))
+				return					(false);
+
+			// he runs while the fire of the others holds the enemy down, novices forget about it
+			return						(
+				(quality() < s_order_quality) ||
+				(object().member().combat_members().size() < 2) ||
+				enemy_held_down() ||
+				(Device.dwTimeGlobal >= m_start_time + s_cover_time)
+			);
+		}
+		case ePlanSearch :
+		case ePlanRaid :
+			return						(goes_round(stalker) || !keeps_back(*stalker));
+		case ePlanAttack :
+			return						(enemy_lost());
+		default :
+			return						(false);
+	}
+}
+
+Fvector CAgentPlanManager::detour_direction	(const CAI_Stalker *stalker) const
+{
+	squad_mask_type const				mask = object().member().mask(stalker);
+	for (u32 side = 0; side < 2; ++side)
+		if (m_detour_masks[side] & mask)
+			return						(side_direction(side));
+
+	// everybody by himself comes from behind
+	const CEntityAlive					*enemy = stalker->memory().enemy().selected();
+	return								(Fvector(enemy->Direction()).invert());
+}
+
+bool CAgentPlanManager::in_place		(const CAI_Stalker *stalker) const
+{
+	const CStalkerMovementManager		&movement = stalker->movement();
+	return								(movement.path_completed() && (movement.target_movement_type() == eMovementTypeStand));
+}
+
+// novices do not wait for the others
+bool CAgentPlanManager::can_attack		() const
+{
+	return								(((m_plan != ePlanPincer) && (m_plan != ePlanSearch) && (m_plan != ePlanRaid) && !waits_for_sign() && !waits_for_grenade()) || (quality() < s_order_quality));
+}
+
+bool CAgentPlanManager::can_advance		() const
+{
+	return								((m_plan != ePlanRaid) && (m_plan != ePlanFallBack) && (m_plan != ePlanBreakAway) && (m_plan != ePlanRest));
+}
+
+bool CAgentPlanManager::need_covering_fire	() const
+{
+	// nobody goes yet
+	if (waits_for_sign())
+		return							(false);
+
+	switch (m_plan) {
+		case ePlanPincer :
+		case ePlanStrike :
+			return						(true);
+		case ePlanAttack :
+			return						(!enemy_lost() || object().member().cover_detouring());
+		// they come unseen, nobody fires before the time
+		case ePlanRaid :
+			return						(false);
+		// one of them runs, heals himself or gets a wounded man up, or the machine gun is silent
+		default : {
+			for (const CMemberOrder *order : object().member().combat_members())
+				if (((can_run(&order->object()) || goes_first(order->object())) && runs(*order)) || order->object().heals() || order->object().launches_rocket() || order->object().attacks_close() || (suppresses(&order->object()) && weapon_state(order->object(),CWeapon::eReload)))
+					return				(true);
+			return						(helper() || object().member().cover_detouring());
+		}
+	}
+}
+
+// the actor does not say what he feels : he is held down when they fire and nobody sees him
+bool CAgentPlanManager::enemy_held_down	() const
+{
+	if (m_enemy && m_enemy->stunned())
+		return							(true);
+
+	if (const CAI_Stalker *stalker = smart_cast<const CAI_Stalker*>(m_enemy))
+		return							(stalker->suppressed());
+
+	const MEMBER_STORAGE				&members = object().member().combat_members();
+	return								(
+		m_enemy &&
+		std::any_of(members.begin(),members.end(),[](const CMemberOrder *order) { return fires(order->object()); }) &&
+		std::none_of(members.begin(),members.end(),[this](const CMemberOrder *order) { return order->object().memory().visual().visible_now(m_enemy); })
+	);
+}
+
+bool CAgentPlanManager::suppresses		(const CAI_Stalker *stalker) const
+{
+	return								((m_plan != ePlanNone) && (m_plan != ePlanRaid) && stalker->machine_gunner());
+}
+
+// until the attack begins, if he has not been noticed. Novices fire as soon as they see somebody
+bool CAgentPlanManager::holds_fire		(const CAI_Stalker *stalker) const
+{
+	return								(!can_attack() && goes_round(stalker) && object().member().member(stalker).detour() && !stalker->under_fire() && !stalker->enemies_see_me());
+}
+
+bool CAgentPlanManager::can_run			(const CAI_Stalker *stalker) const
+{
+	return								(!!(m_run_mask & object().member().mask(stalker)));
+}
+
+bool CAgentPlanManager::withdraws		(const CAI_Stalker *stalker) const
+{
+	return								(((m_plan == ePlanFallBack) || (m_plan == ePlanBreakAway)) && can_run(stalker));
+}
+
+bool CAgentPlanManager::covered			(const CAI_Stalker *stalker) const
+{
+	const MEMBER_STORAGE				&members = object().member().combat_members();
+	return								(can_run(stalker) && std::any_of(members.begin(),members.end(),[this](const CMemberOrder *order) {
+		return							(!can_run(&order->object()) && can_cover(order->object()));
+	}));
+}
+
+bool CAgentPlanManager::covers			(const CAI_Stalker *stalker) const
+{
+	const MEMBER_STORAGE				&members = object().member().combat_members();
+	return								(!can_run(stalker) && !stalker->hardly_stands() && std::any_of(members.begin(),members.end(),[this](const CMemberOrder *order) {
+		return							(withdraws(&order->object()) && runs(*order));
+	}));
+}
+
+// a cover serves the one who runs when he passes with it the last of the others, but not all of them by far
+float CAgentPlanManager::weight			(const CCoverPoint *cover, const CAI_Stalker *stalker) const
+{
+	// never in the first line, somebody is between him and the enemy
+	if (m_enemy && keeps_back(*stalker)) {
+		Fvector const					position = enemy_position();
+		float const						distance = cover->position().distance_to(position);
+		const MEMBER_STORAGE			&members = object().member().combat_members();
+		bool const						first = std::none_of(members.begin(),members.end(),[&](const CMemberOrder *order) {
+			return						((&order->object() != stalker) && (order->object().Position().distance_to(position) < distance));
+		});
+		return							(first && (members.size() > 1) ? s_unsuitable_weight : 1.f);
+	}
+
+	if (!m_run_mask || !can_run(stalker))
+		return							(1.f);
+
+	Fvector const						position = enemy_position();
+	float								nearest = flt_max, farthest = 0.f;
+	for (const CMemberOrder *order : object().member().combat_members()) {
+		if ((&order->object() == stalker) || order->detour() || can_run(&order->object()) || (helper() == &order->object()))
+			continue;
+
+		float const						distance = order->object().Position().distance_to(position);
+		nearest							= _min(nearest,distance);
+		farthest						= _max(farthest,distance);
+	}
+
+	// there is nobody behind whom he could stop, or he is no help to them : he goes on from where he is
+	if (withdraws(stalker) && ((nearest > farthest) || stalker->hardly_stands()))
+		nearest = farthest				= stalker->Position().distance_to(position);
+
+	float const							distance = cover->position().distance_to(position);
+	bool const							suitable = withdraws(stalker) ?
+		(distance >= nearest + s_min_go_distance) && (distance <= farthest + s_max_go_distance) :
+		(distance <= farthest - s_min_run_distance) && (distance >= nearest - s_max_run_distance);
+	return								(suitable ? 1.f : s_unsuitable_weight);
+}
+
+// while they fire from their covers the last of them looks after the sides and the back, novices forget about it
+bool CAgentPlanManager::watches_back	(const CAI_Stalker *stalker) const
+{
+	const MEMBER_STORAGE				&members = object().member().combat_members();
+	if (((m_plan != ePlanPress) && (m_plan != ePlanFallBack)) || (members.size() < 3) || (quality() < s_order_quality) || need_covering_fire())
+		return							(false);
+
+	Fvector const						position = enemy_position();
+	float const							distance_sqr = stalker->Position().distance_to_sqr(position);
+	return								(std::none_of(members.begin(),members.end(),[&](const CMemberOrder *order) {
+		return							(order->object().Position().distance_to_sqr(position) > distance_sqr);
+	}));
+}
+
+bool CAgentPlanManager::needs_smoke		(const CMemberOrder &order) const
+{
+	const CAI_Stalker					&stalker = order.object();
+	// those who rest are far away
+	if (!stalker.g_Alive() || stalker.wounded() || (m_plan == ePlanRest))
+		return							(false);
+
+	if (stalker.stunned() || stalker.retreating() || (helper() == &stalker))
+		return							(true);
+
+	bool const							just_started = Device.dwTimeGlobal < m_start_time + s_smoke_start_time;
+	switch (m_plan) {
+		case ePlanPincer :
+			return						(goes_round(&stalker) && (!order.detour() || !in_place(&stalker)));
+		// they storm
+		case ePlanAttack :
+			return						(just_started && !order.detour());
+		// he has to come near
+		case ePlanPress :
+			return						(goes_first(stalker) && can_run(&stalker) && runs(order));
+		// they leave by turns
+		case ePlanBreakAway :
+		case ePlanFallBack :
+			return						(just_started || (can_run(&stalker) && runs(order)));
+		default :
+			return						(false);
+	}
+}
+
+bool CAgentPlanManager::find_smoke_target	(Fvector &position) const
+{
+	if (!m_enemy || enemy_lost() || (m_smoke_time && (Device.dwTimeGlobal < m_smoke_time + s_smoke_time)))
+		return							(false);
+
+	Fvector const						enemy_position = this->enemy_position();
+	for (const CMemberOrder *order : object().member().combat_members()) {
+		const CAI_Stalker				&stalker = order->object();
+		if (!needs_smoke(*order))
+			continue;
+
+		Fvector							direction = Fvector().sub(stalker.Position(),enemy_position);
+		float const						distance = direction.magnitude();
+		if (distance < s_min_smoke_way)
+			continue;
+
+		// for the one who goes round it is before the half of his way
+		direction.normalize				();
+		if (goes_round(&stalker))
+			direction.add				(detour_direction(&stalker)).normalize_safe();
+
+		position.mad					(enemy_position,direction,goes_first(stalker) && stalker.shotgunner() ? s_close_smoke_distance : _min(distance*s_smoke_way_factor,s_max_smoke_distance));
+		u32 const						level_vertex_id = ai().level_graph().vertex_id(position);
+		if (!ai().level_graph().valid_vertex_id(level_vertex_id))
+			continue;
+
+		position.y						= ai().level_graph().vertex_position(level_vertex_id).y;
+		return							(true);
+	}
+	return								(false);
+}
+
+// those who go back wait until the grenade has left the hand, or until it is clear that nobody throws it
+bool CAgentPlanManager::waits_for_smoke	(const MEMBER_STORAGE &fighters) const
+{
+	if (m_smoke_time >= m_start_time)
+		return							(
+			(Device.dwTimeGlobal < m_smoke_time + s_smoke_throw_time) &&
+			std::none_of(fighters.begin(),fighters.end(),[this](const CMemberOrder *order) { return order->object().last_throw_time() >= m_smoke_time; })
+		);
+
+	Fvector								position;
+	return								(
+		(Device.dwTimeGlobal < m_start_time + s_smoke_wait_time) &&
+		std::any_of(fighters.begin(),fighters.end(),[](const CMemberOrder *order) { return !!order->object().smoke_grenade(); }) &&
+		find_smoke_target(position)
+	);
+}
+
+bool CAgentPlanManager::waits_for_grenade	() const
+{
+	if (((m_plan != ePlanAttack) && (m_plan != ePlanStrike)) || (Device.dwTimeGlobal >= m_start_time + s_max_launch_time))
+		return							(false);
+
+	u32 const							last_throw_time = object().member().last_throw_time();
+	if ((last_throw_time >= m_start_time) && (Device.dwTimeGlobal < last_throw_time + s_burst_time))
+		return							(true);
+
+	bool const							just_started = Device.dwTimeGlobal < m_start_time + s_launch_start_time;
+	const MEMBER_STORAGE				&members = object().member().combat_members();
+	return								(std::any_of(members.begin(),members.end(),[just_started](const CMemberOrder *order) {
+		return							(order->object().prepares_launch() || (just_started && order->object().ready_to_launch()));
+	}));
+}
+
+// they come unseen to a raid, a burst would give them away
+bool CAgentPlanManager::can_launch_grenade	() const
+{
+	switch (m_plan) {
+		case ePlanRaid :
+			return						(false);
+		case ePlanAttack :
+		case ePlanStrike :
+			return						(waits_for_grenade());
+		default :
+			return						(true);
+	}
+}
+
+// two of them do not reload or heal themselves at once, novices do
+bool CAgentPlanManager::can_reload		(const CAI_Stalker *stalker) const
+{
+	if ((m_plan == ePlanNone) || (quality() < s_order_quality))
+		return							(true);
+
+	const MEMBER_STORAGE				&members = object().member().combat_members();
+	return								(std::none_of(members.begin(),members.end(),[&](const CMemberOrder *order) {
+		return							((&order->object() != stalker) && (weapon_state(order->object(),CWeapon::eReload) || order->object().heals()));
+	}));
+}

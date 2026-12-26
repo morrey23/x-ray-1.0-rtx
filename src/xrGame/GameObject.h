@@ -44,6 +44,7 @@ class CAttachableItem;
 class animation_movement_controller;
 class CBlend;
 class IKinematics;
+class ai_obstacle;
 namespace GameObject {
 	enum ECallbackType;
 };
@@ -289,6 +290,20 @@ public:
 	virtual	LPCSTR			visual_name			(CSE_Abstract *server_entity);
 
 	virtual	void			On_B_NotCurrentEntity () {};
+
+private:
+	ai_obstacle				*m_ai_obstacle;
+	Fmatrix					m_previous_matrix;
+
+public:
+	virtual	bool			is_ai_obstacle		() const;
+	virtual void			on_matrix_change	(const Fmatrix &previous);
+
+	IC		ai_obstacle		&obstacle			() const
+	{
+		VERIFY				(m_ai_obstacle);
+		return				(*m_ai_obstacle);
+	}
 };
 
 #endif // !defined(AFX_GAMEOBJECT_H__3DA72D03_C759_4688_AEBB_89FA812AA873__INCLUDED_)

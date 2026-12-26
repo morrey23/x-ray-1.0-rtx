@@ -106,6 +106,7 @@ class_<CScriptGameObject> &script_register_game_object1(class_<CScriptGameObject
 		.def("reset_action_queue",			&CScriptGameObject::ResetActionQueue)
 		.def("see",							&CScriptGameObject::CheckObjectVisibility)
 		.def("see",							&CScriptGameObject::CheckTypeVisibility)
+		.def("get_luminocity",				&CScriptGameObject::GetLuminocity)
 
 		.def("who_hit_name",				&CScriptGameObject::WhoHitName)
 		.def("who_hit_section_name",		&CScriptGameObject::WhoHitSectionName)

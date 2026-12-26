@@ -12,12 +12,15 @@
 #include "ai_space.h"
 #include "cover_point.h"
 #include "object_broker.h"
+#include "level.h"
+#include "../xrEngine/gamemtllib.h"
 
 #define MIN_COVER_VALUE 16
 
 CCoverManager::CCoverManager				()
 {
 	m_covers				= 0;
+	m_leaves				= 0;
 }
 
 CCoverManager::~CCoverManager				()
@@ -88,8 +91,60 @@ void CCoverManager::compute_static_cover	()
 			m_covers->insert(xr_new<CCoverPoint>(ai().level_graph().vertex_position(ai().level_graph().vertex(i)),i));
 }
 
+const CCoverPoint *CCoverManager::cover_point	(u32 level_vertex_id) const
+{
+	CCoverPoint				*&result = m_cover_points[level_vertex_id];
+	if (!result)
+		result				= xr_new<CCoverPoint>(ai().level_graph().vertex_position(level_vertex_id),level_vertex_id);
+	return					(result);
+}
+
+// where bushes hide the one who crouches, the crowns of the trees are made of the same
+const xr_vector<Fvector> &CCoverManager::leaves	() const
+{
+	static const float		min_height = .3f, max_height = 1.6f;
+	static const float		cell_size = 1.f;		// one is enough there
+
+	if (m_leaves)
+		return				(*m_leaves);
+
+	m_leaves				= xr_new<xr_vector<Fvector> >();
+
+	const CLevelGraph		&graph = ai().level_graph();
+	const CDB::TRI			*tris = Level().ObjectSpace.GetStaticTris();
+	const Fvector			*verts = Level().ObjectSpace.GetStaticVerts();
+	xr_set<u32>				cells;
+	for (int i=0, n = Level().ObjectSpace.GetStaticModel()->get_tris_count(); i<n; ++i) {
+		const SGameMtl		&material = *GMLib.GetMaterialByIdx(tris[i].material);
+		// water lets the sight through too
+		if (!material.Flags.is(SGameMtl::flPassable) || material.Flags.is(SGameMtl::flSlowDown) || fis_zero(material.fVisTransparencyFactor) || (material.fVisTransparencyFactor >= 1.f))
+			continue;
+
+		Fvector				center = Fvector().add(verts[tris[i].verts[0]],verts[tris[i].verts[1]]).add(verts[tris[i].verts[2]]).div(3.f);
+		if (!graph.valid_vertex_position(center))
+			continue;
+
+		u32 const			cell = ((u32(iFloor(center.x/cell_size)) & 0x7ff) << 21) | ((u32(iFloor(center.z/cell_size)) & 0x7ff) << 10) | (u32(iFloor(center.y/cell_size)) & 0x3ff);
+		if (!cells.insert(cell).second)
+			continue;
+
+		u32 const			vertex_id = graph.vertex_id(center);
+		if (!graph.valid_vertex_id(vertex_id))
+			continue;
+
+		float const			height = center.y - graph.vertex_plane_y(vertex_id,center.x,center.z);
+		if ((height >= min_height) && (height <= max_height))
+			m_leaves->push_back	(center);
+	}
+	return					(*m_leaves);
+}
+
 void CCoverManager::clear					()
 {
+	xr_delete				(m_leaves);
+	delete_data				(m_cover_points);
+	m_cover_points.clear	();
+
 	if (!get_covers())
 		return;
 

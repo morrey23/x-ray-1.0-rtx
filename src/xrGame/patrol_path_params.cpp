@@ -10,7 +10,6 @@
 #include "patrol_path_params.h"
 #include "patrol_path_manager.h"
 #include "ai_space.h"
-#include "level_graph.h"
 
 CPatrolPathParams::CPatrolPathParams	(LPCSTR caPatrolPathToGo, const PatrolPathManager::EPatrolStartType tPatrolPathStart, const PatrolPathManager::EPatrolRouteType tPatrolPathStop, bool bRandom, u32 index)
 {
@@ -49,13 +48,7 @@ const Fvector &CPatrolPathParams::point	(u32 index) const
 u32	CPatrolPathParams::level_vertex_id	(u32 index) const
 {
 	VERIFY				(m_path->vertex(index));
-	const CPatrolPoint	&point = m_path->vertex(index)->data();
-	u32					result = point.level_vertex_id();
-
-	// yan_st_zombie5_kamp_2 of the original game has no vertex, and with 64 bits an address counted from -1 leads nowhere
-	if ((result == u32(-1)) && ai().get_level_graph())
-		result			= ai().level_graph().vertex(result,point.position());
-	return				(result);
+	return				(m_path->vertex(index)->data().level_vertex_id());
 }
 
 GameGraph::_GRAPH_ID CPatrolPathParams::game_vertex_id	(u32 index) const

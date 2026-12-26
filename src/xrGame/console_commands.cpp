@@ -9,6 +9,8 @@
 #include "level.h"
 #include "script_debugger.h"
 #include "ai_debug.h"
+
+extern BOOL death_anim_debug;
 #include "alife_simulator.h"
 #include "game_cl_base.h"
 #include "game_cl_single.h"
@@ -70,6 +72,7 @@ extern	int		x_m_x;
 extern	int		x_m_z;
 extern	BOOL	net_cl_inputguaranteed	;
 extern	BOOL	net_sv_control_hit		;
+extern	BOOL	b_toggle_weapon_aim		;
 extern	int		g_dwInputUpdateDelta	;
 #ifdef DEBUG
 extern	BOOL	g_ShowAnimationInfo		;
@@ -1342,6 +1345,7 @@ void CCC_RegisterCommands()
 	CMD1(CCC_GameDifficulty,	"g_game_difficulty"		);
 
 	CMD3(CCC_Mask,              "weapon_strafe_inertion", &psActorFlags, AF_STRAFE_INERT);
+	CMD4(CCC_Integer,			"wpn_aim_toggle",		&b_toggle_weapon_aim, 0, 1);
 
 	CMD3(CCC_Mask,				"g_backrun",			&psActorFlags,	AF_RUN_BACKWARD);
 
@@ -1463,9 +1467,15 @@ void CCC_RegisterCommands()
 	
 
 
+	CMD3(CCC_Mask,				"ai_use_smart_covers",	&psAI_Flags,	aiUseSmartCovers);
+	CMD3(CCC_Mask,				"ai_obstacles_avoiding",		&psAI_Flags,	aiObstaclesAvoiding);
+	CMD3(CCC_Mask,				"ai_obstacles_avoiding_static",	&psAI_Flags,	aiObstaclesAvoidingStatic);
+
 #ifndef MASTER_GOLD
 	CMD3(CCC_Mask,				"ai_ignore_actor",		&psAI_Flags,	aiIgnoreActor);
 #endif // MASTER_GOLD
+
+	CMD4(CCC_Integer,			"death_anim_debug",		&death_anim_debug, FALSE, TRUE);
 
 	// Physics
 	CMD1(CCC_PHFps,				"ph_frequency"																					);

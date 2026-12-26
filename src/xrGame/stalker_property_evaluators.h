@@ -274,6 +274,58 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorCriticallyWounded
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorCriticallyWounded : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+						CStalkerPropertyEvaluatorCriticallyWounded	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type	evaluate					();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldKneel
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldKneel : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+						CStalkerPropertyEvaluatorShouldKneel	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type	evaluate					();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldCower
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldCower : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+						CStalkerPropertyEvaluatorShouldCower	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type	evaluate					();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldGrope
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldGrope : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+						CStalkerPropertyEvaluatorShouldGrope	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type	evaluate					();
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorEnemyCriticallyWounded
 //////////////////////////////////////////////////////////////////////////
 
@@ -297,6 +349,97 @@ protected:
 public:
 						CStalkerPropertyEvaluatorShouldThrowGrenade		(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
 	virtual _value_type	evaluate										();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldJumpOver
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldJumpOver : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+						CStalkerPropertyEvaluatorShouldJumpOver			(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type	evaluate										();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldAttackMelee
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldAttackMelee : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+							CStalkerPropertyEvaluatorShouldAttackMelee	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type		evaluate									();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldAttackClose
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldAttackClose : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+							CStalkerPropertyEvaluatorShouldAttackClose	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type		evaluate					();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldLaunchGrenade
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldLaunchGrenade : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+							CStalkerPropertyEvaluatorShouldLaunchGrenade	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type		evaluate										();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldHelpWounded
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldHelpWounded : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+							CStalkerPropertyEvaluatorShouldHelpWounded	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type		evaluate									();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldHeal
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorShouldHeal : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+							CStalkerPropertyEvaluatorShouldHeal	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type		evaluate							();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorInSmartCover
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerPropertyEvaluatorInSmartCover : public CStalkerPropertyEvaluator {
+protected:
+	typedef CStalkerPropertyEvaluator inherited;
+
+public:
+						CStalkerPropertyEvaluatorInSmartCover	(CAI_Stalker *object = 0, LPCSTR evaluator_name = "");
+	virtual _value_type	evaluate								();
 };
 
 //////////////////////////////////////////////////////////////////////////

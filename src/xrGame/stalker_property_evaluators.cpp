@@ -11,7 +11,6 @@
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_decision_space.h"
 #include "script_game_object.h"
-#include "ai/ai_monsters_misc.h"
 #include "inventory.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
@@ -30,12 +29,14 @@
 #include "agent_manager.h"
 #include "agent_enemy_manager.h"
 #include "agent_member_manager.h"
+#include "agent_plan_manager.h"
 #include "cover_point.h"
 #include "level_graph.h"
 #include "cover_point.h"
 #include "level_graph.h"
 #include "stalker_animation_manager.h"
 #include "weapon.h"
+#include "stalker_combat_actions.h"
 
 using namespace StalkerDecisionSpace;
 
@@ -126,7 +127,8 @@ CStalkerPropertyEvaluatorSeeEnemy::CStalkerPropertyEvaluatorSeeEnemy	(CAI_Stalke
 
 _value_type CStalkerPropertyEvaluatorSeeEnemy::evaluate	()
 {
-	return				(m_object->memory().enemy().selected() ? m_object->memory().visual().visible_now(m_object->memory().enemy().selected()) : false);
+	const CEntityAlive	*enemy = m_object->memory().enemy().selected();
+	return				(enemy && m_object->memory().visual().visible_now(enemy) && !m_object->avoids_enemy() && !m_object->agent_manager().plan().holds_fire(m_object));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -140,19 +142,12 @@ CStalkerPropertyEvaluatorEnemySeeMe::CStalkerPropertyEvaluatorEnemySeeMe	(CAI_St
 
 _value_type CStalkerPropertyEvaluatorEnemySeeMe::evaluate	()
 {
-	const CEntityAlive		*enemy = m_object->memory().enemy().selected();
-	if (!enemy)
-		return				(false);
+	// a sniper takes his place first and fires from there, also when nobody has noticed him
+	if (m_object->sniper() && !m_storage->property(eWorldPropertyInCover))
+		return				(true);
 
-	const CCustomMonster	*enemy_monster = smart_cast<const CCustomMonster*>(enemy);
-	if (enemy_monster)
-		return				(enemy_monster->memory().visual().visible_now(m_object));
-
-	const CActor			*actor = smart_cast<const CActor*>(enemy);
-	if (actor)
-		return				(actor->memory().visual().visible_now(m_object));
-
-	return					(false);
+	// the one whose turn to go back is does not stay for a good shot
+	return					(m_object->enemies_see_me() || m_object->under_fire() || m_object->agent_manager().plan().withdraws(m_object));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -289,8 +284,7 @@ _value_type CStalkerPropertyEvaluatorAnomaly::evaluate	()
 	if (!m_object->memory().enemy().selected())
 		return			(true);
 
-	u32					result = dwfChooseAction(2000,m_object->panic_threshold(),0.f,0.f,0.f,m_object->g_Team(),m_object->g_Squad(),m_object->g_Group(),0,1,2,3,4,m_object,300.f);
-	return				(!result);
+	return				(!m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -310,8 +304,7 @@ _value_type CStalkerPropertyEvaluatorInsideAnomaly::evaluate	()
 	if (!m_object->memory().enemy().selected())
 		return			(true);
 
-	u32					result = dwfChooseAction(2000,m_object->panic_threshold(),0.f,0.f,0.f,m_object->g_Team(),m_object->g_Squad(),m_object->g_Group(),0,1,2,3,4,m_object,300.f);
-	return				(!result);
+	return				(!m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -325,11 +318,16 @@ CStalkerPropertyEvaluatorPanic::CStalkerPropertyEvaluatorPanic	(CAI_Stalker *obj
 
 _value_type CStalkerPropertyEvaluatorPanic::evaluate	()
 {
-	if (object().animation().global_selector())
+	// a throw, a blow and a wound that has stopped him are played to the end, a smart cover is left at once
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_storage->property(eWorldPropertyStartedToKneel) || m_object->critically_wounded())
 		return			(false);
 
-	u32					result = dwfChooseAction(2000,m_object->panic_threshold(),0.f,0.f,0.f,m_object->g_Team(),m_object->g_Squad(),m_object->g_Group(),0,1,2,3,4,m_object,300.f);
-	return				(!!result);
+	// at first he only cowers
+	if (m_storage->property(eWorldPropertyStartedToCower) || m_object->should_cower())
+		return			(false);
+
+	// the squad has broken away, its people go to far covers
+	return				((m_object->agent_manager().plan().current_plan() == CAgentPlanManager::ePlanRest) || m_object->panic());
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -403,6 +401,65 @@ _value_type CStalkerPropertyEvaluatorPlayerOnThePath::evaluate	()
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorCriticallyWounded
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorCriticallyWounded::CStalkerPropertyEvaluatorCriticallyWounded	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited		(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorCriticallyWounded::evaluate	()
+{
+	return						(
+		m_storage->property(eWorldPropertyStartedToKneel) || m_storage->property(eWorldPropertyStartedToCower) || m_storage->property(eWorldPropertyStartedToGrope) ||
+		object().critically_wounded() || object().should_cower() || object().should_grope()
+	);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldKneel
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldKneel::CStalkerPropertyEvaluatorShouldKneel	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited		(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldKneel::evaluate	()
+{
+	return						(m_storage->property(eWorldPropertyStartedToKneel) || object().should_kneel());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldCower
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldCower::CStalkerPropertyEvaluatorShouldCower	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited		(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldCower::evaluate	()
+{
+	return						(m_storage->property(eWorldPropertyStartedToCower) || object().should_cower());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldGrope
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldGrope::CStalkerPropertyEvaluatorShouldGrope	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited		(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldGrope::evaluate	()
+{
+	return						(m_storage->property(eWorldPropertyStartedToGrope) || object().should_grope());
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorEnemyCriticallyWounded
 //////////////////////////////////////////////////////////////////////////
 
@@ -416,6 +473,9 @@ _value_type CStalkerPropertyEvaluatorEnemyCriticallyWounded::evaluate	()
 	const CEntityAlive			*enemy = object().memory().enemy().selected();
 	if (!enemy)
 		return					(false);
+
+	if (enemy->stunned())
+		return					(true);
 
 	const CAI_Stalker			*enemy_stalker = smart_cast<const CAI_Stalker*>(enemy);
 	if (!enemy_stalker)
@@ -439,55 +499,172 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate	()
 	if (m_storage->property(eWorldPropertyStartedToThrowGrenade))
 		return					(true);
 
+	if (m_storage->property(eWorldPropertyStartedToLaunchGrenade))
+		return					(false);
+
 	if (!m_storage->property(eWorldPropertyInCover) && !m_storage->property(eWorldPropertyPositionHolded) && !m_storage->property(eWorldPropertyEnemyDetoured))
 		return					(false);
 
-	// do not throw grenades too often
-	if (object().last_throw_time() + object().throw_time_interval() >= Device.dwTimeGlobal)
+	// he does it himself and does not leave the pose
+	const CStalkerCombatActionSmartCover	*action = object().smart_cover_action();
+	if (action && action->can_throw_grenade())
 		return					(false);
 
-	// throw grenades only in case when we have them
-	if (object().inventory().ItemFromSlot(GRENADE_SLOT) == 0)
+	return						(object().should_throw_grenade());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldJumpOver
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldJumpOver::CStalkerPropertyEvaluatorShouldJumpOver	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldJumpOver::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToJumpOver))
+		return					(true);
+
+	return						(object().find_hurdle());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldAttackMelee
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldAttackMelee::CStalkerPropertyEvaluatorShouldAttackMelee	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldAttackMelee::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToAttackMelee))
+		return					(true);
+
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || object().critically_wounded())
 		return					(false);
 
-	// do not throw grenades when there is no enemies
+	return						(object().should_attack_melee());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldAttackClose
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldAttackClose::CStalkerPropertyEvaluatorShouldAttackClose	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldAttackClose::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToAttackClose))
+		return					(true);
+
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_storage->property(eWorldPropertyStartedToLaunchGrenade) || object().critically_wounded())
+		return					(false);
+
+	// while he gets up his chance is over
+	if (m_storage->property(eWorldPropertyStartedToLieDown) || m_storage->property(eWorldPropertyStartedToHeal))
+		return					(false);
+
+	return						(object().should_attack_close());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldLaunchGrenade
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldLaunchGrenade::CStalkerPropertyEvaluatorShouldLaunchGrenade	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldLaunchGrenade::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToLaunchGrenade))
+		return					(true);
+
+	if (m_storage->property(eWorldPropertyStartedToThrowGrenade) || m_storage->property(eWorldPropertyStartedToJumpOver) || m_storage->property(eWorldPropertyStartedToAttackMelee) || m_storage->property(eWorldPropertyStartedToAttackClose) || object().critically_wounded())
+		return					(false);
+
+	// it is not worth getting up
+	if (m_storage->property(eWorldPropertyStartedToLieDown))
+		return					(false);
+
+	return						(object().should_launch_grenade());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldHelpWounded
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldHelpWounded::CStalkerPropertyEvaluatorShouldHelpWounded	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldHelpWounded::evaluate	()
+{
+	return						(object().agent_manager().plan().helper() == &object());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorShouldHeal
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorShouldHeal::CStalkerPropertyEvaluatorShouldHeal	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorShouldHeal::evaluate	()
+{
+	if (m_storage->property(eWorldPropertyStartedToHeal))
+		return					(!object().healing_disturbed());
+
+	if (
+		m_storage->property(eWorldPropertyStartedToThrowGrenade) ||
+		m_storage->property(eWorldPropertyStartedToLaunchGrenade) ||
+		m_storage->property(eWorldPropertyStartedToJumpOver) ||
+		m_storage->property(eWorldPropertyStartedToAttackMelee) ||
+		m_storage->property(eWorldPropertyStartedToKneel) ||
+		m_storage->property(eWorldPropertyStartedToCower)
+	)
+		return					(false);
+
+	// in his cover, or there where he has fled to
+	if (!m_storage->property(eWorldPropertyInCover) && (!object().retreating() || !object().movement().path_completed()))
+		return					(false);
+
+	// the one who has the enemy before him fires at him
+	const CEntityAlive			*enemy = object().memory().enemy().selected();
+	return						((!enemy || !object().memory().visual().visible_now(enemy)) && object().should_heal());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerPropertyEvaluatorInSmartCover
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerPropertyEvaluatorInSmartCover::CStalkerPropertyEvaluatorInSmartCover	(CAI_Stalker *object, LPCSTR evaluator_name) :
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+{
+}
+
+_value_type CStalkerPropertyEvaluatorInSmartCover::evaluate	()
+{
+	if (!m_storage->property(eWorldPropertyInCover) || !object().current_best_cover())
+		return					(false);
+
 	const CEntityAlive			*enemy = object().memory().enemy().selected();
 	if (!enemy)
 		return					(false);
 
-	if (!enemy->human_being())
-		return					(false);
-
-	if (object().memory().visual().visible_now(enemy))
-		return					(false);
-
-	// do not throw grenades when object is not in our memory (how this can be?)
 	CMemoryInfo					mem_object = object().memory().memory(enemy);
-	if (!mem_object.m_object)
-		return					(false);
-
-	Fvector const&				position = mem_object.m_object_params.m_position;
-	u32 const&					enemy_vertex_id = mem_object.m_object_params.m_level_vertex_id;
-	if (object().Position().distance_to_sqr(position) < _sqr(10.f))
-		return					(false);
-
-	if (!object().agent_manager().member().can_throw_grenade(position))
-		return					(false);
-
-	// setup throw target
-	object().throw_target		(position, enemy_vertex_id , const_cast<CEntityAlive*>(enemy));
-
-	// here we should check if we are unable to stop grenade throwing
-	// in this case we should return true
-	if (object().inventory().ItemFromSlot(GRENADE_SLOT) == object().inventory().ActiveItem())
-		return					(true);
-
-	// do not throw grenades when throw trajectory is obstructed
-	if (!object().throw_enabled())
-		return					(false);
-
-	// do throw grenade
-	return						(true);
+	return						(mem_object.m_object && object().best_loophole(*object().current_best_cover(),mem_object.m_object_params.m_position));
 }
 
 //////////////////////////////////////////////////////////////////////////

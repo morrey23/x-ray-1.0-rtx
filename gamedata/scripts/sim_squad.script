@@ -1,0 +1,163 @@
+--[[----------------------------------------------------------------------------------------------
+ќтр€ды. —талкеры одной группировки уход€т из лагер€ вместе и идут туда, куда идет командир.
+¬стретились в пути, вдали от игрока, два враждебных отр€да - исход решают число и ранг,
+а их группировки станов€тс€ злее друг к другу. –€дом с игроком они воюют сами.
+¬ отр€д попадает только тот, кого отпускает лагерь: se_smart_terrain:can_leave.
+------------------------------------------------------------------------------------------------]]
+
+local max_count      = 5     -- бойцов в отр€де
+local meet_distance  = 60    -- метров между отр€дами, чтобы они встретились
+local check_minutes  = 10    -- как часто провер€ть встречи, игровых минут
+local max_deaths     = 12    -- больше стольких за игровые сутки в стычках не гибнет: «она не должна опустеть
+local enemy_relation = -1000 -- с такого отношени€ группировки воюют
+local worst_relation = -5000
+
+local commanders = {} -- { [id бойца] = id командира }, командир записан сам на себ€
+local check_time
+local day, deaths = -1, 0
+
+-- командир отр€да, в котором состоит obj, или nil. ѕогиб командир - его место занимает следующий
+function commander( obj )
+	local id = commanders[obj.id]
+	if not id then
+		return nil
+	end
+
+	local sim = alife()
+	local old = sim:object( id )
+	if old and old:alive() then
+		return old
+	end
+
+	local new
+	for k, v in pairs( commanders ) do
+		if v == id then
+			local o = sim:object( k )
+			if o and o:alive() then
+				new = new or k
+				commanders[k] = new
+			else
+				commanders[k] = nil
+			end
+		end
+	end
+	return new and sim:object( new )
+end
+
+-- obj goes from the camp smart to the camp strn and takes along those of his community who find a place there
+-- or change places with somebody. The others stay, their turn comes later. The changed ones make a squad too
+function move( smart, strn, obj )
+	local squad = { obj }
+	for id, npc_info in pairs( smart.npc_info ) do
+		if id ~= obj.id and smart:can_join( npc_info ) and npc_info.community == obj:community() then
+			table.insert( squad, npc_info.se_obj )
+		end
+	end
+
+	local count = math.random( 1, max_count )
+	local relief_commander
+	for i, mate in ipairs( squad ) do
+		local place  = strn:enabled( mate )
+		local relief = not place and strn:find_relief( mate, smart )[1] or nil
+		if place or relief then
+			smart:move_npc( mate, strn, relief )
+			commanders[mate.id] = obj.id
+			if relief then
+				relief_commander = relief_commander or relief.id
+				commanders[relief.id] = relief_commander
+			end
+			count = count - 1
+		end
+		if count == 0 then
+			break
+		end
+	end
+end
+
+-------------------- стычки
+
+local function strength( squad )
+	local result = 0
+	for i, obj in ipairs( squad ) do
+		result = result + 200 + obj:rank()
+	end
+	return result * ( 0.7 + 0.6 * math.random() )
+end
+
+local function lose( squad, probability )
+	local count = 0
+	for i, obj in ipairs( squad ) do
+		if deaths < max_deaths and math.random() < probability then
+			commanders[obj.id] = nil
+			smart_terrain.unregister_npc( obj )	-- the camp does not learn of a death offline
+			alife():kill_entity( obj )
+			deaths = deaths + 1
+			count  = count + 1
+		end
+	end
+	return count
+end
+
+local function worsen( from, to, count )
+	local relation = relation_registry.community_relation( from, to )
+	relation_registry.set_community_relation( from, to, math.max( relation - 50 * count, math.min( relation, worst_relation ) ) )
+end
+
+local function fight( a, b )
+	if strength( a ) < strength( b ) then
+		a, b = b, a
+	end
+
+	local from, to = a[1]:community(), b[1]:community()
+	local count    = lose( b, 0.7 ) + lose( a, 0.2 )
+	worsen( from, to, count )
+	worsen( to, from, count )
+	printf( "[sim_squad] %s against %s, %d dead", from, to, count )
+end
+
+local function met( a, b )
+	local graph = game_graph()
+	local va, vb = graph:vertex( a.m_game_vertex_id ), graph:vertex( b.m_game_vertex_id )
+	return va:level_id() == vb:level_id() and
+	       va:game_point():distance_to( vb:game_point() ) < meet_distance and
+	       relation_registry.community_relation( a:community(), b:community() ) <= enemy_relation
+end
+
+-- зовут лагер€ из своих update
+function update()
+	local now = game.get_game_time()
+	if check_time and now:diffSec( check_time ) < check_minutes * 60 then
+		return
+	end
+	check_time = now
+
+	if day ~= level.get_time_days() then
+		day, deaths = level.get_time_days(), 0
+	end
+
+	local sim, squads = alife(), {}
+	for id in pairs( commanders ) do
+		local obj = sim:object( id )
+		if not obj or not obj:alive() then
+			commanders[id] = nil
+		elseif not obj.online then
+			local c = commander( obj )
+			squads[c.id] = squads[c.id] or {}
+			table.insert( squads[c.id], obj )
+		end
+	end
+
+	local list = {}
+	for id, squad in pairs( squads ) do
+		for i, other in ipairs( list ) do
+			if not other.fought and met( squad[1], other[1] ) then
+				other.fought, squad.fought = true, true
+				fight( squad, other )
+				break
+			end
+		end
+		if not squad.fought then
+			table.insert( list, squad )
+		end
+	end
+end

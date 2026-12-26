@@ -75,7 +75,7 @@ bool is_bone_head( IKinematics &K, u16 bone )
 
 }
 
-void type_motion_diagnostic( LPCSTR message, type_motion::edirection dr, const CEntityAlive& ea, const SHit& H, const MotionID &m )
+void type_motion_diagnostic( LPCSTR message, type_motion::edirection dr, const CEntityAlive& ea, const SHit& H, const rnd_motion* m )
 {
 //#ifdef DEBUG
 
@@ -104,10 +104,10 @@ void type_motion_diagnostic( LPCSTR message, type_motion::edirection dr, const C
  //1.	Инерционное движение вперед от попадания в голову 
 class	type_motion0: public type_motion
 {
-	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle )	const
+	bool predicate( CEntityAlive& ea, const SHit& H, const rnd_motion* &m, float &angle )	const
 	{
-		m = MotionID();
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		m = 0;
+		if( !H.initiator())
 			return false;
 		
 		VERIFY( ea.Visual( ) );
@@ -144,7 +144,7 @@ class	type_motion0: public type_motion
 		if( Fvector().sub( H.initiator()->Position(), global_hit_position( p, ea, H ) ).magnitude() > 30.f )
 			return false;
 
-		m = motion( front );
+		m = motions( front );
 		type_motion_diagnostic( " type_motion0: 1. = Инерционное движение вперед от попадания в голову ", front, ea, H, m );
 		return true;
 	}
@@ -153,24 +153,36 @@ class	type_motion0: public type_motion
 //2.	Изрешетить пулями
 class	type_motion1: public type_motion
 {
-	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const	
+	bool predicate( CEntityAlive& ea, const SHit& H, const rnd_motion* &m, float &angle ) const	
 	{
-		m = MotionID();
+		m = 0;
 //#ifdef DEBUG		
 		if( death_anim_debug )
 			Msg( " type_motion1: 2.	Изрешетить пулями  " );
 //#endif
-		return false;
+		if( !H.initiator() || H.type() != ALife::eHitTypeFireWound )
+			return false;
+
+		CWeaponMagazined* WM = smart_cast<CWeaponMagazined*>( Level().Objects.net_Find( H.weaponID ) );
+		if( !WM || WM->SingleShotMode() || smart_cast<CWeaponShotgun*>( WM ) )
+			return false;
+
+		VERIFY( ea.Visual( ) );
+		if( is_bone_head( *ea.Visual()->dcast_PKinematics(), H.bone() ) )
+			return false;
+
+		m = motions( dir( ea, H, angle ) );
+		return true;
 	}
 };
 
 //3.	Шотган 
 class	type_motion2: public type_motion
 {
-	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const	
+	bool predicate( CEntityAlive& ea, const SHit& H, const rnd_motion* &m, float &angle ) const	
 	{
-		m = MotionID();
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		m = 0;
+		if( !H.initiator())
 		return false;
 		
 		CObject* O = Level().Objects.net_Find( H.weaponID );
@@ -185,7 +197,7 @@ class	type_motion2: public type_motion
 		if(Fvector().sub(H.initiator()->Position(),global_hit_position( p, ea, H )).magnitude() > max_distance)
 			return false;
 		edirection dr = dir( ea, H, angle );
-		m = motion( dr );
+		m = motions( dr );
 		type_motion_diagnostic( " type_motion2: 3.	Шотган ", dr, ea, H, m );
 		return true;
 	}
@@ -194,10 +206,10 @@ class	type_motion2: public type_motion
 //4.	Хедшот (по вероятности), кроме 5 (4) 
 class	type_motion3: public type_motion
 {
-	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const
+	bool predicate( CEntityAlive& ea, const SHit& H, const rnd_motion* &m, float &angle ) const
 	{
-		m = MotionID();
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		m = 0;
+		if( !H.initiator())
 			return false;
 		VERIFY( ea.Visual( ) );
 		IKinematics *K = ea.Visual()->dcast_PKinematics();
@@ -205,7 +217,7 @@ class	type_motion3: public type_motion
 		if( is_bone_head( *K, H.bone() ) )
 		{
 			edirection dr = dir( ea, H, angle );
-			m = motion( dr );
+			m = motions( dr );
 			type_motion_diagnostic( " type_motion3: 4.	Хедшот (по вероятности), кроме 5 (4)", dr, ea, H, m );
 			return true;
 		}
@@ -234,11 +246,11 @@ bool is_snipper( u16 weaponID )
 //5.	Снайперка в голову. 
 class	type_motion4: public type_motion
 {
-	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const	
+	bool predicate( CEntityAlive& ea, const SHit& H, const rnd_motion* &m, float &angle ) const	
 	{
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		if( !H.initiator())
 			return false;
-		m = MotionID();
+		m = 0;
 		VERIFY( ea.Visual( ) );
 		IKinematics *K = ea.Visual()->dcast_PKinematics();
 		VERIFY( K );
@@ -248,7 +260,7 @@ class	type_motion4: public type_motion
 		if( is_snipper( H.weaponID ) )
 		{
 			edirection dr = dir( ea, H, angle );
-			m = motion( dr );
+			m = motions( dr );
 			type_motion_diagnostic( " type_motion4: 5.	Снайперка в голову", dr, ea, H, m );
 			return true;
 		}
@@ -259,11 +271,11 @@ class	type_motion4: public type_motion
 //6.	Снайперка в тело. 
 class	type_motion5: public type_motion
 {
-	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const	
+	bool predicate( CEntityAlive& ea, const SHit& H, const rnd_motion* &m, float &angle ) const	
 	{
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		if( !H.initiator())
 			return false;
-		m = MotionID();
+		m = 0;
 		VERIFY( ea.Visual( ) );
 		IKinematics *K = ea.Visual()->dcast_PKinematics();
 		VERIFY( K );
@@ -271,7 +283,7 @@ class	type_motion5: public type_motion
 		if(is_snipper( H.weaponID ) && !is_bone_head( *K, H.bone() ))
 		{
 			edirection dr = dir( ea, H, angle );
-			m = motion( dr );
+			m = motions( dr );
 			type_motion_diagnostic( "type_motion5: 6.	Снайперка в тело", dr, ea, H, m );
 			return true;
 		}
@@ -282,16 +294,16 @@ class	type_motion5: public type_motion
 //7.	Гранта 
 class	type_motion6: public type_motion
 {
-	bool predicate( CEntityAlive& ea, const SHit& H, MotionID &m, float &angle ) const	
+	bool predicate( CEntityAlive& ea, const SHit& H, const rnd_motion* &m, float &angle ) const	
 	{
 		
-		if( H.initiator() !=  Level().CurrentControlEntity())
+		if( !H.initiator())
 			return false;
 
 		if(H.type() == ALife::eHitTypeExplosion)
 		{
 			edirection dr = dir( ea, H, angle );
-			m = motion( dr );
+			m = motions( dr );
 			type_motion_diagnostic( "type_motion6: 7. Гранта", dr, ea, H, m );
 			return true;
 		}
@@ -299,19 +311,47 @@ class	type_motion6: public type_motion
 		CObject* O = Level().Objects.net_Find( H.weaponID );
 		if(!O)
 		{
-			m = MotionID();
+			m = 0;
 			return false;
 		}
 
 		if( smart_cast<CExplosive*>( O ) != 0 )
 		{	
 			edirection dr = dir( ea, H, angle );
-			m = motion(  dr );
+			m = motions(  dr );
 			type_motion_diagnostic( "type_motion6: 7. Гранта - осколок", dr, ea, H, m );
 			return true;
 		}
 
 		return false;
+	}
+};
+
+//8.	a bullet in an arm or in a leg
+class	type_motion7: public type_motion
+{
+	const LPCSTR	limb;
+
+public:
+	type_motion7( LPCSTR _limb ): limb( _limb ) {}
+
+private:
+	bool predicate( CEntityAlive& ea, const SHit& H, const rnd_motion* &m, float &angle ) const	
+	{
+		m = 0;
+		if( H.type() != ALife::eHitTypeFireWound || H.bone() == BI_NONE )
+			return false;
+
+		VERIFY( ea.Visual( ) );
+		IKinematics *K = ea.Visual()->dcast_PKinematics();
+		VERIFY( K );
+		if( !find_in_parents( K->LL_BoneID( limb ), H.bone(), *K ) )
+			return false;
+
+		edirection dr = dir( ea, H, angle );
+		m = motions( dr );
+		type_motion_diagnostic( "type_motion7: 8. a bullet in an arm or in a leg", dr, ea, H, m );
+		return true;
 	}
 };
 
@@ -326,13 +366,17 @@ void death_anims::setup		( IKinematicsAnimated* k, LPCSTR section, CInifile * in
 	VERIFY( anims.empty() );
 	anims.resize( types_number );
 	anims[0] =	xr_new<type_motion0>()->setup( k, ini, section, "kill_enertion"			);	//1.	Инерционное движение вперед от попадания в голову 
-	anims[1] =	xr_new<type_motion1>()->setup( k, ini, section, "kill_burst"			);	//2.	Изрешетить пулями
-	anims[2] =	xr_new<type_motion2>()->setup( k, ini, section, "kill_shortgun"			);	//3.	Шотган 
+	anims[1] =	xr_new<type_motion2>()->setup( k, ini, section, "kill_shortgun"			);	//3.	Шотган 
+	anims[3] =	xr_new<type_motion7>( "bip01_l_thigh"		)->setup( k, ini, section, "kill_left_leg"		);	//8.	a bullet in an arm or in a leg
+	anims[4] =	xr_new<type_motion7>( "bip01_r_thigh"		)->setup( k, ini, section, "kill_right_leg"		);
+	anims[5] =	xr_new<type_motion7>( "bip01_l_upperarm"	)->setup( k, ini, section, "kill_left_arm"		);
+	anims[6] =	xr_new<type_motion7>( "bip01_r_upperarm"	)->setup( k, ini, section, "kill_right_arm"		);
+	anims[7] =	xr_new<type_motion1>()->setup( k, ini, section, "kill_burst"			);	//2.	Изрешетить пулями
 
-	anims[6] =	xr_new<type_motion3>()->setup( k, ini, section, "kill_headshot"			);	//4.	Хедшот (по вероятности), кроме 5 (4) 
-	anims[4] =	xr_new<type_motion4>()->setup( k, ini, section, "kill_sniper_headshot"	);	//5.	Снайперка в голову. 
-	anims[5] =	xr_new<type_motion5>()->setup( k, ini, section, "kill_sniper_body"		);	//6.	Снайперка в тело. 
-	anims[3] =	xr_new<type_motion6>()->setup( k, ini, section, "kill_grenade"			);	//7.	Гранта 
+	anims[10] =	xr_new<type_motion3>()->setup( k, ini, section, "kill_headshot"			);	//4.	Хедшот (по вероятности), кроме 5 (4) 
+	anims[8] =	xr_new<type_motion4>()->setup( k, ini, section, "kill_sniper_headshot"	);	//5.	Снайперка в голову. 
+	anims[9] =	xr_new<type_motion5>()->setup( k, ini, section, "kill_sniper_body"		);	//6.	Снайперка в тело. 
+	anims[2] =	xr_new<type_motion6>()->setup( k, ini, section, "kill_grenade"			);	//7.	Гранта 
 	if( ini->line_exist( section , "random_death_animations" )  )
 		rnd_anims.setup( k, ini->r_string( section , "random_death_animations" ) ); 
 }

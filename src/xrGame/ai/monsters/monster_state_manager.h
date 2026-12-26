@@ -13,11 +13,13 @@ public:
 	virtual void	force_script_state		(EMonsterState state);
 	virtual void	execute_script_state	();
 	virtual	void	critical_finalize		();
+	virtual void	remove_links			(CObject* object) {inherited::remove_links(object);}
 
 	virtual	EMonsterState get_state_type	();
 
 protected:
 			bool	can_eat					();
+			bool	is_despondent			();
 			bool	check_state				(u32 state_id);
 };
 

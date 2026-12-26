@@ -85,6 +85,7 @@ extern float					ps_r5_light_size;			// radius of a lamp in metres, 0 is a hard 
 extern float					ps_r5_bounce_lumscale;		// of the light that surfaces give back
 extern float					ps_r5_air_haze;				// how much of it there is, 1 is what the weather says
 extern float					ps_r5_cloud_shade;			// how much of the sun a cloud takes away, 0: they cast no shadow
+extern int						ps_r5_smoke_volume;			// how finely the smoke in the air is drawn as a volume, 0: puffs stand for it
 extern float					ps_r5_relief;				// how deep the bumps of the walls are, in widths of their texture, 0: only light and shade
 extern float					ps_r5_contrast;				// between light and shade in the finished picture, 1: as the light was summed up
 extern float					ps_r5_glow;					// how much of what is bright spreads around it

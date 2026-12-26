@@ -13,6 +13,7 @@
 #define CStateBloodsuckerVampireAbstract CStateBloodsuckerVampire<_Object>
 
 #define RUN_AWAY_DISTANCE			50.f
+#define VAMPIRE_HIDE_TIME			20000
 
 TEMPLATE_SPECIALIZATION
 CStateBloodsuckerVampireAbstract::CStateBloodsuckerVampire(_Object *obj) : inherited(obj)
@@ -50,14 +51,12 @@ void CStateBloodsuckerVampireAbstract::reselect_state()
 	// check if we can start execute
 	if (prev_substate == eStateVampire_ApproachEnemy) {
 		if (get_state(eStateVampire_Execute)->check_start_conditions())		state_id = eStateVampire_Execute;
+		// reach time in vampire state is out - then hide
+		else																state_id = eStateVampire_Hide;
 	}
 
 	// check if we executed 
 	if (prev_substate == eStateVampire_Execute)
-		state_id = eStateVampire_Hide;
-	
-	// check if reach time in vampire state is out - then hide
-	if (prev_substate == eStateVampire_ApproachEnemy) 
 		state_id = eStateVampire_Hide;
 
 	// check if we hiding - then hide again
@@ -127,12 +126,16 @@ bool CStateBloodsuckerVampireAbstract::check_completion()
 	if ((current_substate == eStateVampire_Hide) && 
 		get_state_current()->check_completion())	return true;
 
+	// nobody comes to him, he goes hunting again
+	if ((current_substate == eStateVampire_Hide) && 
+		(get_state_current()->time_started() + VAMPIRE_HIDE_TIME < time()))	return true;
+
 	// если враг изменился
 	if (enemy != object->EnemyMan.get_enemy())		return true;
 	
 	// если актера уже контролит другой кровосос
-	if ((current_substate != eStateVampire_Execute) && 
-		object->CControlledActor::is_controlling())	return true;
+	if ((current_substate == eStateVampire_ApproachEnemy) && 
+		Actor()->input_external_handler_installed())	return true;
 
 	return false;
 }

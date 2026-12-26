@@ -42,7 +42,8 @@ public:
         FARTHEST = 512,
         NEAREST = 1024,
         PLAIN = 2048,
-        COLORLESS = 4096
+        COLORLESS = 4096,
+        ADDED = 8192
     };
 
     CForward();

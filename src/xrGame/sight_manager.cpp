@@ -28,6 +28,8 @@ static float const		s_factor_lerp_speed	= 1.f;
 CSightManager::CSightManager		(CAI_Stalker *object) :
 	inherited					(object),
 	m_enabled					(true),
+	m_transition				(1.f),
+	m_by_animation				(false),
 	m_turning_in_place			(false),
 	m_aiming_type				(aiming_none)
 {
@@ -42,6 +44,14 @@ void CSightManager::reinit			()
 	inherited::reinit			();
 	m_enabled					= true;
 	m_turning_in_place			= false;
+	m_transition				= 1.f;
+	m_bone_speed.set			(0.f, 0.f, 0.f);
+	m_body_speed.set			(0.f, 0.f);
+	m_head_speed.set			(0.f, 0.f);
+
+	m_current.m_spine.m_rotation	= Fidentity;
+	m_current.m_shoulder.m_rotation	= Fidentity;
+	m_current.m_head.m_rotation		= Fidentity;
 
 	VERIFY							(_valid(s_free_factors));
 	m_current.m_head.m_factor		= s_free_factors.x;
@@ -72,31 +82,69 @@ void CSightManager::vfValidateAngleDependency(float x1, float &x2, float x3)
 BOOL g_ai_dbg_sight = 0;
 #endif // #ifdef DEBUG
 
-float g_ai_aim_min_speed = 0.24f; //PI_DIV_8/2.f; //Alundaio
-float g_ai_aim_min_angle = PI_DIV_8/2.f;
-float g_ai_aim_max_angle = PI_DIV_4;
-BOOL  g_ai_aim_use_smooth_aim = 1;
+static float const		s_danger_turn_time	= .12f;		// seconds till the full speed of a turn, and as long he slows down
+static float const		s_free_turn_time	= .2f;
+static float const		s_walk_turn_time	= .06f;		// the body must not be late on a turn of the path
+static float const		s_walk_turn_factor	= 1.25f;
+static float const		s_transition_time	= .2f;		// of a change of the aiming
+static float const		s_max_bone_speed	= PI_MUL_4;	// where nothing limits it but the eye of the one who looks
+static float const		s_max_twist			= PI_DIV_2 + PI_DIV_8*.5f;	// of the upper body against the legs
 
-static inline float	select_speed	( float const distance, float const speed, float const min_speed, float const min_distance, float const max_distance )
+// So far he turns in this frame : he speeds up and slows down evenly and stops where he has to. The speed is less than 0 while he still turns away
+static float turn_step		( float const distance, float& speed, float const max_speed, float const turn_time, float const time_delta )
 {
-	VERIFY				( max_distance > min_distance );
+	float const acceleration	= max_speed/turn_time;
+	float const change		= acceleration*time_delta;
+	float const wished		= _min( max_speed, _sqrt( _sqr(.5f*change) + 2.f*acceleration*distance ) - .5f*change );
+	speed					+= clampr( wished - speed, -change, change );
 
-#ifdef DEBUG
-	if ( !g_ai_aim_use_smooth_aim )
-		return speed;
-#endif// #ifdef DEBUG
+	float const step		= speed*time_delta;
+	if (step < distance)
+		return				step;
 
-	if ( speed <= min_speed )
-		return			speed;
+	speed					= distance/time_delta;
+	return					distance;
+}
 
-	if ( distance < min_distance )
-		return			min_speed;
+static void turn			( float& current, float const target, float& speed, float const max_speed, float const turn_time, float const time_delta )
+{
+	if (fis_zero(time_delta) || (max_speed < EPS_L))
+		return;
 
-	if ( distance >= max_distance )
-		return			speed;
+	float const difference	= angle_normalize_signed(target - current);
+	float const side		= difference < 0.f ? -1.f : 1.f;
+	speed					*= side;
+	current					= angle_normalize_signed( current + side*turn_step( _abs(difference), speed, max_speed, turn_time, time_delta ) );
+	speed					*= side;
+}
 
-	float const factor	= (distance - min_distance)/(max_distance - min_distance);
-	return				min_speed + factor*(speed - min_speed);
+static void slerp			( Fmatrix const& start, Fmatrix const& finish, float const part, Fmatrix& result )
+{
+	Fquaternion				left, right, rotation;
+	left.set				( start );
+	right.set				( finish );
+	rotation.slerp			( left, right, part );
+	result.rotation			( rotation );
+}
+
+// the same for a bone
+static void turn			( Fmatrix& current, Fmatrix const& target, float& speed, float const max_speed, float const turn_time, float const time_delta )
+{
+	Fquaternion				left, right;
+	left.set				( current );
+	right.set				( target );
+	float const cos_half	= _abs( left.x*right.x + left.y*right.y + left.z*right.z + left.w*right.w );
+	float const angle		= 2.f*acosf( clampr( cos_half, 0.f, 1.f ) );
+	if (angle < EPS_L) {
+		current				= target;
+		return;
+	}
+
+	float const step		= fis_zero(turn_time) ? max_speed*time_delta : turn_step( angle, speed, max_speed, turn_time, time_delta );
+	if (step >= angle)
+		current				= target;
+	else
+		slerp				( current, target, step/angle, current );
 }
 
 void CSightManager::Exec_Look		(float time_delta)
@@ -106,7 +154,8 @@ void CSightManager::Exec_Look		(float time_delta)
 	SBoneRotation&		body = object().movement().m_body;
 	SBoneRotation&		head = object().movement().m_head;
 
-	if (object().animation_movement_controlled())
+	// while the bones aim, the body stays as the pose has put it
+	if (object().animation_movement_controlled() || (m_aiming_type != aiming_none))
 		body.target		= body.current;
 
 	// normalizing torso angles
@@ -138,16 +187,19 @@ void CSightManager::Exec_Look		(float time_delta)
 
 	vfValidateAngleDependency		(body.current.yaw,body.target.yaw,head.current.yaw);
 
-	m_object->angle_lerp_bounds(body.current.yaw, body.target.yaw, body_speed, time_delta);//
-	m_object->angle_lerp_bounds(body.current.pitch, body.target.pitch, body_speed, time_delta);// ÎÒ ×.ÍÅÁÀ ÄËß ÍÎÐÌÀËÜÍÎÃÎ ÏÅÐÅÄÂÅÆÅÍÈß
-	m_object->angle_lerp_bounds(head.current.yaw, head.target.yaw, head_speed, time_delta);//
-	m_object->angle_lerp_bounds(head.current.pitch, head.target.pitch, head_speed, time_delta);//
+	// a novice turns slower, but the legs do not wait for anybody
+	bool const walks				= !fis_zero(object().movement().speed());
+	bool const free					= object().movement().mental_state() == eMentalStateFree;
+	float const rank_factor			= 1.f + .5f*(1.f - object().rank_delay());
+	float const turn_time			= free ? s_free_turn_time : s_danger_turn_time;
+	float const body_turn_time		= walks ? s_walk_turn_time : turn_time;
+	head_speed						*= rank_factor;
+	body_speed						*= walks ? s_walk_turn_factor : rank_factor;
 
-//	m_object->angle_lerp_bounds(body.current.yaw, body.target.yaw, select_speed(angle_difference(body.current.yaw, body.target.yaw), body_speed, g_ai_aim_min_speed, g_ai_aim_min_angle, g_ai_aim_max_angle), time_delta);
-//	m_object->angle_lerp_bounds(body.current.pitch, body.target.pitch, select_speed(angle_difference(body.current.pitch, body.target.pitch), body_speed, g_ai_aim_min_speed, g_ai_aim_min_angle, g_ai_aim_max_angle), time_delta);
-//	m_object->angle_lerp_bounds(head.current.yaw, head.target.yaw, select_speed(angle_difference(head.current.yaw, head.target.yaw), head_speed, g_ai_aim_min_speed, g_ai_aim_min_angle, g_ai_aim_max_angle), time_delta);
-//	m_object->angle_lerp_bounds(head.current.pitch, head.target.pitch, select_speed(angle_difference(head.current.pitch, head.target.pitch), head_speed, g_ai_aim_min_speed, g_ai_aim_min_angle, g_ai_aim_max_angle), time_delta);
-
+	turn							(body.current.yaw, body.target.yaw, m_body_speed.x, body_speed, body_turn_time, time_delta);
+	turn							(body.current.pitch, body.target.pitch, m_body_speed.y, body_speed, body_turn_time, time_delta);
+	turn							(head.current.yaw, head.target.yaw, m_head_speed.x, head_speed, turn_time, time_delta);
+	turn							(head.current.pitch, head.target.pitch, m_head_speed.y, head_speed, turn_time, time_delta);
 
 #ifdef SIGHT_DEBUG
 	// normalizing torso angles
@@ -164,10 +216,9 @@ void CSightManager::Exec_Look		(float time_delta)
 	}
 #endif // #ifdef SIGHT_DEBUG
 
-	if (enabled()) {
-		compute_aiming				(time_delta, head_speed);
+	compute_aiming					(time_delta, head_speed);
+	if (enabled())
 		current_action().on_frame	();
-	}
 
 	if (object().animation_movement_controlled())
 		return;
@@ -476,7 +527,8 @@ Fvector	CSightManager::aiming_position				() const
 			VERIFY			( _valid(result) );
 			break;
 		}
-		case eSightTypeCoverLookOver : {
+		case eSightTypeCoverLookOver :
+		default : {
 			result.mad			(
 				object().Position(),
 				Fvector().setHP(
@@ -520,7 +572,6 @@ Fvector	CSightManager::aiming_position				() const
 			VERIFY			( _valid(result) );
 			break;
 		}
-		default : NODEFAULT;
 	}
 
 	VERIFY2					(
@@ -588,50 +639,36 @@ void CSightManager::process_action					( float const time_delta )
 	m_current.m_spine.m_factor		= lerp ( m_current.m_spine.m_factor,	factors.z, s_factor_lerp_speed*time_delta );
 	VERIFY							(_valid(m_current.m_spine.m_factor));
 
+	// nobody turns his head back over his spine
 	Fvector const angles			= 
 		Fvector().set(
 			angle_normalize_signed	( -( head.current.pitch - body.current.pitch ) ),
-			angle_normalize_signed	( -( head.current.yaw   - body.current.yaw   ) ),
+			clampr					( angle_normalize_signed( -( head.current.yaw - body.current.yaw ) ), -s_max_twist, s_max_twist ),
 			angle_normalize_signed	(    head.current.roll  - body.current.roll	 )
 		);
 
-	m_current.m_head.m_rotation.setXYZ		( Fvector(angles).mul( m_current.m_head.m_factor ) );
-	m_current.m_shoulder.m_rotation.setXYZ	( Fvector(angles).mul( m_current.m_shoulder.m_factor ) );
-	m_current.m_spine.m_rotation.setXYZ		( Fvector(angles).mul( m_current.m_spine.m_factor ) );
+	m_target.m_head.m_rotation.setXYZ		( Fvector(angles).mul( m_current.m_head.m_factor ) );
+	m_target.m_shoulder.m_rotation.setXYZ	( Fvector(angles).mul( m_current.m_shoulder.m_factor ) );
+	m_target.m_spine.m_rotation.setXYZ		( Fvector(angles).mul( m_current.m_spine.m_factor ) );
 }
 
 void CSightManager::compute_aiming					(float const time_delta, float const angular_speed)
 {
-	switch (m_aiming_type) {
+	bool const animation_direction	= current_action().sight_type() == SightManager::eSightTypeAnimationDirection;
+	aiming_type const type			=
+		(((m_aiming_type == aiming_weapon) || (m_aiming_type == aiming_head)) && animation_direction) || ((m_aiming_type == aiming_weapon) && !object().best_weapon()) ?
+		aiming_eyes : m_aiming_type;
+
+	switch (type) {
 		case aiming_none : {
 			process_action			(time_delta);
-			return;
+			break;
 		}
 		case aiming_weapon : {
-			if (!enabled())
-				return;
-
-			if (current_action().sight_type() == SightManager::eSightTypeAnimationDirection) {
-				m_target.m_spine.m_rotation		= Fidentity;
-				m_target.m_shoulder.m_rotation	= Fidentity;
-				m_target.m_head.m_rotation		= Fidentity;
-				break;
-			}
-
-			if (!object().best_weapon()) {
-				m_target.m_spine.m_rotation		= Fidentity;
-				m_target.m_shoulder.m_rotation	= Fidentity;
-				m_target.m_head.m_rotation		= Fidentity;
-				break;
-			}
-
 			VERIFY				(m_animation_id.size());
 			VERIFY				(m_animation_frame != animation_frame_none);
 
-			bool forward_blend_callbacks	= object().animation().forward_blend_callbacks();
-			bool backward_blend_callbacks	= object().animation().backward_blend_callbacks();
 			object().animation().remove_bone_callbacks();
-			VERIFY				(object().best_weapon());
 			VERIFY				(smart_cast<CWeapon const*>(object().best_weapon()));
 			VERIFY			( _valid(aiming_position()) );
 			aimers::weapon		aimer(
@@ -645,43 +682,14 @@ void CSightManager::compute_aiming					(float const time_delta, float const angu
 				pSettings->r_string(object().cNameSect().c_str(),"weapon_bone2"),
 				*smart_cast<CWeapon const*>(object().best_weapon())
 			);
-			if (forward_blend_callbacks)
-				object().animation().assign_bone_blend_callbacks(true);
-			else {
-				if (backward_blend_callbacks)
-					object().animation().assign_bone_blend_callbacks(false);
-				else
-					object().animation().assign_bone_callbacks();
-			}
+			object().animation().assign_bone_callbacks();
 
 			m_target.m_spine.m_rotation		= aimer.get_bone(0);
 			m_target.m_shoulder.m_rotation	= aimer.get_bone(1);
 			m_target.m_head.m_rotation		= Fidentity;
-
-			if (!forward_blend_callbacks && !backward_blend_callbacks) {
-				if (!fis_zero(time_delta))
-					slerp_rotations			(time_delta, angular_speed);
-
-				break;
-			}
-
-			m_current.m_head.m_rotation		= m_target.m_head.m_rotation;
-			m_current.m_shoulder.m_rotation	= m_target.m_shoulder.m_rotation;
-			m_current.m_spine.m_rotation	= m_target.m_spine.m_rotation;
-
 			break;
 		}
 		case aiming_head : {
-			if (!enabled())
-				return;
-
-			if (current_action().sight_type() == SightManager::eSightTypeAnimationDirection) {
-				m_target.m_spine.m_rotation		= Fidentity;
-				m_target.m_shoulder.m_rotation	= Fidentity;
-				m_target.m_head.m_rotation		= Fidentity;
-				break;
-			}
-
 			VERIFY				(m_animation_id.size());
 			VERIFY				(m_animation_frame != animation_frame_none);
 			LPCSTR	bones[]		=
@@ -691,8 +699,6 @@ void CSightManager::compute_aiming					(float const time_delta, float const angu
 				pSettings->r_string(object().cNameSect().c_str(),"bone_head"),
 			};
 
-			bool forward_blend_callbacks	= object().animation().forward_blend_callbacks();
-			bool backward_blend_callbacks	= object().animation().backward_blend_callbacks();
 			object().animation().remove_bone_callbacks();
 			VERIFY			( _valid(aiming_position()) );
 			aimers::bone<3>		aimer(
@@ -702,96 +708,96 @@ void CSightManager::compute_aiming					(float const time_delta, float const angu
 				aiming_position(),
 				bones
 			);
-			if (forward_blend_callbacks)
-				object().animation().assign_bone_blend_callbacks(true);
-			else {
-				if (backward_blend_callbacks)
-					object().animation().assign_bone_blend_callbacks(false);
-				else
-					object().animation().assign_bone_callbacks();
-			}
+			object().animation().assign_bone_callbacks();
 
 			m_target.m_spine.m_rotation		= aimer.get_bone(0);
 			m_target.m_shoulder.m_rotation	= aimer.get_bone(1);
 			m_target.m_head.m_rotation		= aimer.get_bone(2);
-
-			if (!forward_blend_callbacks && !backward_blend_callbacks) {
-				if (!fis_zero(time_delta)) {
-#ifdef DEBUG
-					Msg						( "!animation movement controller wasn't created" );
-#endif // #ifdef DEBUG
-					if (m_object->animation_movement())
-						slerp_rotations		(time_delta, m_object->animation_movement()->IsBlending() ? .1f : angular_speed);
-				}
-
-				break;
-			}
-
-			m_current.m_head.m_rotation		= m_target.m_head.m_rotation;
-			m_current.m_shoulder.m_rotation	= m_target.m_shoulder.m_rotation;
-			m_current.m_spine.m_rotation	= m_target.m_spine.m_rotation;
-
+			break;
+		}
+		case aiming_eyes : {
+			m_target.m_spine.m_rotation		= Fidentity;
+			m_target.m_shoulder.m_rotation	= Fidentity;
+			m_target.m_head.m_rotation		= Fidentity;
 			break;
 		}
 		default : NODEFAULT;
 	}
+
+	if (fis_zero(time_delta))
+		return;
+
+	if (m_transition < 1.f)
+		update_transition			(time_delta);
+	else
+		update_rotations			(time_delta, angular_speed);
 }
 
-static void slerp_rotations							(float const time_delta, float const angular_speed, Fmatrix& current, Fmatrix const& target)
+void CSightManager::bone_aiming						()
 {
-	VERIFY						(!fis_zero(time_delta));
-	VERIFY						(!fis_zero(angular_speed));
-
-	Fquaternion					left;
-	left.set					( current );
-
-	Fquaternion					right;
-	right.set					( target );
-
-	Fquaternion					left_inversed;
-	left_inversed.inverse		( left );
-
-	Fquaternion					difference;
-	difference.mul				( right, left_inversed );
-
-	Fvector						axe;
-	float						angle;
-	difference.get_axis_angle	( axe, angle );
-
-	if (fis_zero(angle)) {
-		current					= target;
+	if (m_aiming_type == aiming_none)
 		return;
-	}
 
-	float const test_angle		= clampr(_abs(angle), EPS_L, PI);
-	float speed					= angular_speed;
-	float const test_speed		= PI/36.f;
-	float const min_speed		= PI/180.f;
-	if (angular_speed > test_speed) {
-		if (test_angle < test_speed) {
-			speed				=  test_angle;
-			if ((speed < angular_speed) && (speed < min_speed))
-				speed			= min_speed;
-		}
-	}
-
-	float const factor			= clampr(time_delta / ( angle/speed ), 0.f, 1.f);
-	if (fsimilar(1.f, factor)) {
-		current					= target;
-		return;
-	}
-
-	Fquaternion					result;
-	result.slerp				( left, right, factor );
-
-	current.rotation			(result);
+	start_transition			(false);
+	m_animation_id				= "";
+	m_aiming_type				= aiming_none;
 }
 
-void CSightManager::slerp_rotations					(float const time_delta, float const angular_speed)
+void CSightManager::bone_aiming						(
+		shared_str const& animation_id,
+		animation_frame_type const animation_frame,
+		aiming_type const aiming_type,
+		bool const by_animation
+	)
 {
-	::slerp_rotations			( time_delta, angular_speed, m_current.m_spine.m_rotation,		m_target.m_spine.m_rotation );
-	::slerp_rotations			( time_delta, angular_speed, m_current.m_shoulder.m_rotation,	m_target.m_shoulder.m_rotation );
-	::slerp_rotations			( time_delta, angular_speed, m_current.m_head.m_rotation,		m_target.m_head.m_rotation );
+	VERIFY						(aiming_none != aiming_type);
+
+	start_transition			(by_animation);
+	m_animation_id				= animation_id;
+	m_animation_frame			= animation_frame;
+	m_aiming_type				= aiming_type;
+}
+
+// the bones go to the new aim from where they are now, whatever it was
+void CSightManager::start_transition				(bool const by_animation)
+{
+	m_start.m_spine.m_rotation		= m_current.m_spine.m_rotation;
+	m_start.m_shoulder.m_rotation	= m_current.m_shoulder.m_rotation;
+	m_start.m_head.m_rotation		= m_current.m_head.m_rotation;
+	m_transition				= 0.f;
+	m_by_animation				= by_animation;
+	m_bone_speed.set			(0.f, 0.f, 0.f);
+
+	CBlend const* const blend	= object().animation().global().blend();
+	m_start_motion				= blend ? blend->motionID : MotionID();
+}
+
+void CSightManager::update_transition				(float const time_delta)
+{
+	if (!m_by_animation)
+		m_transition			= _min( m_transition + time_delta/s_transition_time, 1.f );
+	else {
+		// the animation that it goes with may begin a frame later
+		CBlend const* const blend	= object().animation().global().blend();
+		if (blend && (blend->motionID != m_start_motion))
+			m_transition		= _max( m_transition, blend->timeCurrent/blend->timeTotal );
+	}
+
+	float const part			= m_transition*m_transition*(3.f - 2.f*m_transition);
+	slerp						( m_start.m_spine.m_rotation,		m_target.m_spine.m_rotation,	part, m_current.m_spine.m_rotation );
+	slerp						( m_start.m_shoulder.m_rotation,	m_target.m_shoulder.m_rotation,	part, m_current.m_shoulder.m_rotation );
+	slerp						( m_start.m_head.m_rotation,		m_target.m_head.m_rotation,		part, m_current.m_head.m_rotation );
+}
+
+void CSightManager::update_rotations				(float const time_delta, float const angular_speed)
+{
+	// the turn of the head has been made even already
+	bool const aims				= (m_aiming_type == aiming_weapon) || (m_aiming_type == aiming_head);
+	float const max_speed		= aims ? angular_speed : s_max_bone_speed;
+	float const turn_time		= aims ? s_danger_turn_time : 0.f;
+	turn						( m_current.m_spine.m_rotation,		m_target.m_spine.m_rotation,	m_bone_speed.x, max_speed, turn_time, time_delta );
+	turn						( m_current.m_shoulder.m_rotation,	m_target.m_shoulder.m_rotation,	m_bone_speed.y, max_speed, turn_time, time_delta );
+	turn						( m_current.m_head.m_rotation,		m_target.m_head.m_rotation,		m_bone_speed.z, max_speed, turn_time, time_delta );
 }
 
 void CSightManager::adjust_orientation				()
@@ -803,6 +809,7 @@ void CSightManager::adjust_orientation				()
 	m_target.m_spine.m_rotation		= Fidentity;
 	m_target.m_shoulder.m_rotation	= Fidentity;
 	m_target.m_head.m_rotation		= Fidentity;
+	m_transition					= 1.f;
 
 	SBoneRotation& body			= object().movement().m_body;
 	object().XFORM().getXYZ		(body.current.pitch, body.current.yaw, body.current.roll);

@@ -13,8 +13,9 @@
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
-CROS_impl::CROS_impl	()
+CROS_impl::CROS_impl	(IRenderable* O)
 {
+	parent				= O;
 	approximate.set		( 0,0,0 );
 	dwFrame				= u32(-1);
 	shadow_recv_frame	= u32(-1);
@@ -28,6 +29,7 @@ CROS_impl::CROS_impl	()
 	hemi_smooth			= 0.5f;
 	sun_value			= 0.2f;
 	sun_smooth			= 0.2f;
+	sky_value			= 0.5f;
 
 	last_position.set( 0.0f, 0.0f, 0.0f );
 	ticks_to_update		= 0;
@@ -166,6 +168,15 @@ inline void CROS_impl::accum_hemi(float* hemi_cube, Fvector3& dir, float scale)
 }
 
 //////////////////////////////////////////////////////////////////////////
+// Those out of the picture are not updated by anybody else.
+float	CROS_impl::get_luminocity	()
+{
+	if (dwFrame+lt_frames<Device.dwFrame)	update	(parent);
+	float	luminocity	= _max(approximate.x, _max(approximate.y, approximate.z));
+	clamp				(luminocity, 0.f, 1.f);
+	return				(luminocity);
+}
+
 void	CROS_impl::update	(IRenderable* O)
 {
 	// clip & verify
@@ -204,9 +215,9 @@ void	CROS_impl::update	(IRenderable* O)
 	Fvector			accum	=	{ desc.ambient.x,		desc.ambient.y,		desc.ambient.z		};
 	Fvector			hemi	=	{ desc.hemi_color.x,	desc.hemi_color.y,	desc.hemi_color.z	};
 	Fvector			sun_	=	{ desc.sun_color.x,		desc.sun_color.y,	desc.sun_color.z	};
-	if (MODE & IRender_ObjectSpecific::TRACE_HEMI	)	hemi.mul(hemi_smooth); else hemi.mul(.2f);
+	if (MODE & IRender_ObjectSpecific::TRACE_HEMI	)	hemi.mul(sky_value); else hemi.mul(.2f);
 					accum.add	( hemi );
-	if (MODE & IRender_ObjectSpecific::TRACE_SUN	)	sun_.mul(sun_smooth); else sun_.mul(.2f);
+	if (MODE & IRender_ObjectSpecific::TRACE_SUN	)	sun_.mul(sun_value); else sun_.mul(.2f);
 					accum.add	( sun_ );
 	if (MODE & IRender_ObjectSpecific::TRACE_LIGHTS )	{
 		Fvector		lacc	=	{ 0,0,0 };
@@ -249,6 +260,7 @@ void	CROS_impl::update	(IRenderable* O)
 //		lacc.z		*= desc.lmap_color.z;
 //		Msg				("- rgb[%f,%f,%f]",lacc.x,lacc.y,lacc.z);
 		accum.add		(lacc);
+		accum.add		(calc_lamps_value(position));
 	} else 			accum.set	( .1f, .1f, .1f );
 
 
@@ -376,8 +388,8 @@ void CROS_impl::calc_sky_hemi_value(Fvector& position, CObject* _object)
 	//	float	l_i				=	1.f-l_f;
 	int		_pass			=	0;
 	for (int it=0; it<result_count; it++)	if (result[it])	_pass	++;
-	hemi_value				=	float	(_pass)/float(result_count?result_count:1);
-	hemi_value				*=	ps_r2_dhemi_sky_scale;
+	sky_value				=	float	(_pass)/float(result_count?result_count:1);
+	hemi_value				=	sky_value*ps_r2_dhemi_sky_scale;
 
 	for (int it=0; it<result_count; it++)
 	{
@@ -386,6 +398,27 @@ void CROS_impl::calc_sky_hemi_value(Fvector& position, CObject* _object)
 			accum_hemi(hemi_cube, Fvector3().set(hdir[it][0], hdir[it][1], hdir[it][2]), ps_r2_dhemi_sky_scale);
 		}
 	}
+}
+
+// They are not among those of prepare_lights: the shaders light the model with them anyway.
+Fvector CROS_impl::calc_lamps_value(const Fvector& position)
+{
+	const float	housing		= .3f;		// the case of a lamp may be in the level, it shades nothing
+	Fvector		value		= { 0,0,0 };
+	g_SpatialSpace->q_box	(RImplementation.lstSpatial,0,STYPE_LIGHTSOURCE,position,Fvector().set(EPS_L,EPS_L,EPS_L));
+	for (u32 o_it=0; o_it<RImplementation.lstSpatial.size(); o_it++)	{
+		light*		L		= (light*)	(RImplementation.lstSpatial[o_it]->dcast_Light());
+		VERIFY		(L);	// sanity check
+		if (L->flags.type==IRender_Light::DIRECT || L->flags.bHudMode)			continue;
+		if (L->flags.bStatic && !ps_r2_ls_flags.test(R2FLAG_R1LIGHTS))			continue;	// as CLight_DB::add_light
+		const float	a		= L->get_falloff(position);
+		if (a*L->color.intensity()<EPS_L)										continue;
+		Fvector		D;
+		const float	f		= D.sub(L->position,position).magnitude();
+		if (f>housing && g_pGameLevel->ObjectSpace.RayTest(position,D.div(f),f-housing,collide::rqtStatic,NULL,NULL))	continue;
+		value.mad	(Fvector().set(L->color.r,L->color.g,L->color.b),a);
+	}
+	return value;
 }
 
 void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)

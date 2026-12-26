@@ -13,6 +13,7 @@
  
 class CAgentManager;
 class CEntity;
+class CEntityAlive;
 
 class CAgentMemberManager {
 public:
@@ -29,9 +30,14 @@ private:
 	squad_mask_type					m_combat_mask;
 	u32								m_last_throw_time;
 	u32								m_throw_time_interval;
+	u32								m_last_cry_type;
+	u32								m_last_cry_time;
 
 protected:
 	IC		CAgentManager			&object					() const;
+			u32						active_sound_count		(bool only_playing) const;
+			bool					keeps_silent			(const CAI_Stalker *object) const;
+			bool					cry						(const CAI_Stalker *object, u32 internal_type);
 
 public:
 	IC								CAgentMemberManager		(CAgentManager *object);
@@ -57,9 +63,15 @@ public:
 			u32						in_detour				() const;
 			bool					can_detour				() const;
 			bool					cover_detouring			() const;
+			u32						looked_out				(const CEntityAlive *enemy) const;
+			bool					can_look_out			(const CEntityAlive *enemy) const;
+			bool					can_cry_info_phrase		() const;
 			bool					can_cry_noninfo_phrase	() const;
-			bool					can_throw_grenade		(const Fvector &location) const;
+			bool					cry_info_phrase			(const CAI_Stalker *object, u32 internal_type);
+			bool					cry_noninfo_phrase		(const CAI_Stalker *object, u32 internal_type);
+			bool					can_throw_grenade		() const;
 			void					on_throw_completed		();
+	IC		const u32				&last_throw_time		() const;
 	IC		const u32				&throw_time_interval	() const;
 	IC		void					throw_time_interval		(const u32 &value);
 };

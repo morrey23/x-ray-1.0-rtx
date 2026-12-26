@@ -41,7 +41,7 @@ void CStalkerAnimationManager::global_play_callback			(CBlend *blend)
 
 MotionID CStalkerAnimationManager::global_critical_hit		()
 {
-	if (!object().critically_wounded())
+	if (!object().critically_wounded() || (object().critical_wound_type() == critical_wound_type_dummy))
 		return					(MotionID());
 
 	if (global().animation())
@@ -74,6 +74,17 @@ MotionID CStalkerAnimationManager::global_critical_hit		()
 	);
 }
 
+// The motion of the whole body in a sprint is for free hands, with something in them the legs and the torso have motions of their own.
+// There are libraries without the last ones
+bool CStalkerAnimationManager::can_sprint					()
+{
+	if (free_hands())
+		return					(true);
+
+	const CStalkerAnimationState	&animations = m_data_storage->m_part_animations.A[eBodyStateStand];
+	return						(!animations.m_global.A[23].A.empty() && !animations.m_torso.A[object_slot()].A[15].A.empty());
+}
+
 MotionID CStalkerAnimationManager::assign_global_animation	(bool &animation_movement_controller)
 {
 	if (m_global_selector)
@@ -85,6 +96,9 @@ MotionID CStalkerAnimationManager::assign_global_animation	(bool &animation_move
 		return					(global_critical_hit());
 
 	if (fis_zero(object().movement().speed(object().character_physics_support()->movement())))
+		return					(MotionID());
+
+	if (!free_hands() && can_sprint())
 		return					(MotionID());
 
 	return						(

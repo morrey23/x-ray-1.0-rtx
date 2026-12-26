@@ -2,7 +2,7 @@
 GroupControlSection			= spawn_group_zone
 $spawn 						= "zones\campfire_mp_nolight"
 $prefetch 					= 16
-class						= Z_MBALD
+class						= Z_CFIRE
 
 hit_impulse_scale			= 0.00
 effective_radius			= 1.3 ;размер радиуса в процентах от оригинального, где действует зона
@@ -26,6 +26,8 @@ max_artefact_count	= 0
 
 idle_particles				= explosions\campfire_05
 blowout_particles			= explosions\campfire_blowout
+enabling_particles			= explosions\campfire_02_hot_no_fire
+disabled_particles			= explosions\group_items\campfire_03_smoke
 
 hit_small_particles			= damage_fx\burn_creatures00
 hit_big_particles			= damage_fx\burn_creatures00
@@ -39,6 +41,7 @@ idle_sound					= ambient\fire2		;посто€нный звук
 blowout_sound				= ambient\fire2		;во врем€ выброса(удара) в центре аномалии	
 hit_sound					= ambient\fire2		;на персонаже, когда тот получает хит
 entrance_sound				= ambient\fire2		;при попадании объекта в аномалию
+disabled_sound				= ambient\underground\steam_2		;the fire is put out
 
 hit_type					= burn
 
@@ -87,7 +90,7 @@ spawn_blowout_artefacts = off
 GroupControlSection			= spawn_group_zone
 $spawn 						= "zones\campfire_grill"
 $prefetch 					= 16
-class						= Z_MBALD
+class						= Z_CFIRE
 
 hit_impulse_scale			= 0.00
 effective_radius			= 1.0 ;размер радиуса в процентах от оригинального, где действует зона
@@ -111,6 +114,8 @@ max_artefact_count	= 0
 
 idle_particles				= explosions\campfire_boar_grill
 blowout_particles			= explosions\campfire_blowout
+enabling_particles			= explosions\campfire_02_hot_no_fire
+disabled_particles			= explosions\group_items\campfire_03_smoke
 
 hit_small_particles			= damage_fx\burn_creatures00
 hit_big_particles			= damage_fx\burn_creatures00
@@ -123,6 +128,7 @@ idle_sound					= ambient\fire2		;посто€нный звук
 blowout_sound				= ambient\fire2		;во врем€ выброса(удара) в центре аномалии	
 hit_sound					= ambient\fire2		;на персонаже, когда тот получает хит
 entrance_sound				= ambient\fire2		;при попадании объекта в аномалию
+disabled_sound				= ambient\underground\steam_2		;the fire is put out
 
 hit_type					= burn
 
@@ -399,7 +405,7 @@ spawn_blowout_artefacts = off
 GroupControlSection			= spawn_group_zone
 $spawn 						= "zones\campfire"
 $prefetch 					= 16
-class						= Z_MBALD
+class						= Z_CFIRE
 
 hit_impulse_scale			= 0.0
 effective_radius			= 1.3 ;размер радиуса в процентах от оригинального, где действует зона
@@ -423,6 +429,8 @@ max_artefact_count	= 0
 
 idle_particles				= explosions\campfire_05
 blowout_particles			= explosions\campfire_blowout
+enabling_particles			= explosions\campfire_02_hot_no_fire
+disabled_particles			= explosions\group_items\campfire_03_smoke
 
 hit_small_particles			= damage_fx\burn_creatures00
 hit_big_particles			= damage_fx\burn_creatures00
@@ -435,6 +443,7 @@ idle_sound					= ambient\fire2		;посто€нный звук
 blowout_sound				= ambient\fire2		;во врем€ выброса(удара) в центре аномалии	
 hit_sound					= ambient\fire2		;на персонаже, когда тот получает хит
 entrance_sound				= ambient\fire2		;при попадании объекта в аномалию
+disabled_sound				= ambient\underground\steam_2		;the fire is put out
 
 hit_type					= burn
 
