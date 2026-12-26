@@ -1,0 +1,3 @@
+// trials.js : sets of numbers against the aims
+const {execFileSync}=require('child_process');const sets={now:'',A:'dispersion_novice_k=0.6 dispersion_experienced_k=0.12 geo=1 burst_near=0.65',B:'dispersion_novice_k=0.5 dispersion_experienced_k=0.12 geo=1 burst_near=0.6',C:'dispersion_novice_k=0.6 dispersion_experienced_k=0.15 geo=1 burst_near=0.6 delay_experienced_k=0.65',D:'dispersion_novice_k=0.7 dispersion_experienced_k=0.15 geo=1 burst_near=0.6'};
+for(const s in sets){const o=execFileSync('node',['strength.js',...sets[s].split(' ').filter(Boolean)],{cwd:__dirname}).toString().split('\n');console.log('== '+s,sets[s]);console.log(o.filter(l=>/^ *(0|150|450|900) \||^\d+:\d+|against [24]/.test(l)).join('\n'));}
