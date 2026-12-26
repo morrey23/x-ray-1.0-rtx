@@ -14,6 +14,7 @@
 #include "smart_cover.h"
 
 class CCoverPoint;
+class CGameObject;
 
 namespace MonsterSpace {
 	enum EBodyState; 
@@ -378,6 +379,9 @@ protected:
 			void		stop_fighting					();		// he stands where he is and forgets what he was doing
 			void		tune_blends						(const CBlend &blend, float start_time, float finish_time, float accrue, float speed);
 			void		drop_former_blends				(const CBlend &blend);
+			void		go_beside						(const CGameObject &body, const Fvector &side, Fvector &position);	// of the one who lies, where his hands reach him
+			bool		beside							(const CGameObject &body) const;
+			MotionID	check_corps_animation			(u32 slot) const;	// on one knee, his left hand looks over the one who lies before him
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -635,6 +639,29 @@ protected:
 
 private:
 			void		start_animation					();
+};
+
+//////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionSearchBody
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionSearchBody : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	u32					m_slot;				// the weapon in his hands may change before the end
+	Fvector				m_position;			// beside the body
+
+public:
+						CStalkerCombatActionSearchBody	(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
 };
 
 //////////////////////////////////////////////////////////////////////////
