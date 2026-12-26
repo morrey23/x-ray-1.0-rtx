@@ -22,11 +22,13 @@ public:
 	typedef std::pair<ALife::_OBJECT_ID,bool>		WOUNDED;
 	typedef std::pair<const CEntityAlive *,WOUNDED>	WOUNDED_ENEMY;
 	typedef xr_vector<WOUNDED_ENEMY>				WOUNDED_ENEMIES;
+	typedef xr_map<ALife::_OBJECT_ID,u32>			VICTIMS;
 
 private:
 	CAgentManager			*m_object;
 	ENEMIES					m_enemies;
 	WOUNDED_ENEMIES			m_wounded;
+	VICTIMS					m_victims;				// how many of the squad he has killed
 	bool					m_only_wounded_left;
 	bool					m_is_any_wounded;
 
@@ -50,6 +52,8 @@ public:
 	IC		ENEMIES			&enemies			();
 			float			evaluate			(const CEntityAlive *object0, const CEntityAlive *object1) const;	// the probability that the first one wins
 			void			remove_links		(CObject *object);
+			void			on_member_killed	(const CEntityAlive *enemy);
+			u32				victim_count		(const CEntityAlive *enemy) const;
 
 private:
 			void			wounded_processor	(const CEntityAlive *object, const ALife::_OBJECT_ID &wounded_processor_id);

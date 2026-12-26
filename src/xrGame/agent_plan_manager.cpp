@@ -45,6 +45,7 @@ static const u32	s_max_rest_time			= 75000;		// the same, there are few of them 
 static const u32	s_death_time			= 20000;		// a comrade has fallen not long ago
 static const float	s_death_value			= .5f;			// so many times more enemies
 static const float	s_losing_odds			= 2.f;			// enemies for a man, for those who give ground neither easily nor hard
+static const float	s_too_strong_danger		= 2.f;			// nobody attacks such enemies
 static const u32	s_fall_back_time		= 25000;
 static const u32	s_lost_time				= 12000;		// nobody has seen or heard the enemy
 static const u32	s_unnoticed_time		= 8000;			// the enemy has not seen a man, he does not know any more where he is
@@ -136,7 +137,7 @@ static bool hit_lately					(const CAI_Stalker &stalker)
 static bool ready_to_go_round			(CAI_Stalker &stalker)
 {
 	const CEntityAlive					*enemy = stalker.memory().enemy().selected();
-	if (!enemy || stalker.memory().visual().visible_now(enemy) || !stalker.ready_to_detour() || stalker.critically_wounded() || stalker.limps())
+	if (!enemy || stalker.memory().visual().visible_now(enemy) || !stalker.ready_to_detour() || stalker.critically_wounded() || stalker.limps() || stalker.outmatched())
 		return							(false);
 
 	u32 const							weapon_type = stalker.best_weapon()->object().ef_weapon_type();
@@ -324,19 +325,37 @@ bool CAgentPlanManager::in_contact		(const MEMBER_STORAGE &fighters) const
 bool CAgentPlanManager::losing			(const MEMBER_STORAGE &fighters) const
 {
 	u32 const							death_time = last_death_time(fighters);
-	float								odds = float(object().enemy().enemies().size())/float(fighters.size());
+	float								odds = danger(fighters);
 	if (death_time && (Device.dwTimeGlobal < death_time + s_death_time))
 		odds							+= s_death_value;
 	return								(preference(fighters).m_fall_back*odds >= s_losing_odds);
 }
 
+float CAgentPlanManager::danger			(const MEMBER_STORAGE &fighters) const
+{
+	float								result = 0.f;
+	for (const CMemberOrder *order : fighters)
+		result							+= order->object().enemy_danger();
+	return								(result/float(fighters.size()));
+}
+
+CAgentPlanManager::CPreference CAgentPlanManager::preference	(const CAI_Stalker &stalker) const
+{
+	CPreference							result = {1.f,.5f,0.f,1.f,20.f,.7f,1.f};
+	LPCSTR								community = *stalker.CharacterInfo().Community().id();
+	if (pSettings->section_exist("communities_plans") && pSettings->line_exist("communities_plans",community))
+		sscanf							(pSettings->r_string("communities_plans",community)," %f , %f , %f , %f , %f , %f , %f",&result.m_press,&result.m_pincer,&result.m_raid,&result.m_fall_back,&result.m_distance,&result.m_help,&result.m_courage);
+	return								(result);
+}
+
 CAgentPlanManager::CPreference CAgentPlanManager::preference	(const MEMBER_STORAGE &fighters) const
 {
-	CPreference							result = {1.f,.5f,0.f,1.f,20.f,.7f};
-	LPCSTR								community = *fighters.front()->object().CharacterInfo().Community().id();
-	if (pSettings->section_exist("communities_plans") && pSettings->line_exist("communities_plans",community))
-		sscanf							(pSettings->r_string("communities_plans",community)," %f , %f , %f , %f , %f , %f",&result.m_press,&result.m_pincer,&result.m_raid,&result.m_fall_back,&result.m_distance,&result.m_help);
-	return								(result);
+	return								(preference(fighters.front()->object()));
+}
+
+float CAgentPlanManager::courage		(const CAI_Stalker *stalker) const
+{
+	return								(preference(*stalker).m_courage);
 }
 
 CAgentPlanManager::EPlan CAgentPlanManager::favourite_plan	(const MEMBER_STORAGE &fighters) const
@@ -344,6 +363,12 @@ CAgentPlanManager::EPlan CAgentPlanManager::favourite_plan	(const MEMBER_STORAGE
 	// novices seldom think of anything but the fire
 	CPreference							value = preference(fighters);
 	value.m_pincer						*= _min(quality(),1.f);
+	// the weak neither go to the strong nor steal up to them, they stay behind their covers; the strong are bolder
+	bool const							fearless = fis_zero(fighters.front()->object().rank_panic());
+	float const							confidence = fearless ? 1.f : clampr(s_too_strong_danger - danger(fighters),0.f,1.5f);
+	value.m_press						*= _min(2.f*confidence,1.f);
+	value.m_pincer						*= confidence;
+	value.m_raid						*= confidence;
 	float const							total_value = value.m_press + value.m_pincer + value.m_raid;
 	if (fis_zero(total_value))
 		return							(ePlanNone);
@@ -474,8 +499,8 @@ void CAgentPlanManager::choose_plan		()
 			if (helper() || ((float(time) < delay(s_think_time)) && in_contact(fighters)))
 				break;
 
-			// alone against several of them he gives ground
-			if ((fighters.size() < 2) && losing(fighters) && (center(fighters).distance_to(enemy_position()) < s_near_distance)) {
+			// alone against several of them he gives ground, and so do several men before one who is too strong
+			if (losing(fighters) && (center(fighters).distance_to(enemy_position()) < s_near_distance)) {
 				set_plan				(ePlanFallBack,fighters);
 				break;
 			}
@@ -545,7 +570,7 @@ void CAgentPlanManager::choose_plan		()
 		}
 		case ePlanRest : {
 			if ((time >= s_max_rest_time) || ((time >= s_rest_time) && !losing(fighters)))
-				start_plan				(fighters.size() > 1 ? ePlanRaid : ePlanNone,fighters);
+				start_plan				((fighters.size() > 1) && (danger(fighters) < s_too_strong_danger) ? ePlanRaid : ePlanNone,fighters);
 			break;
 		}
 		case ePlanAttack : {
@@ -692,7 +717,7 @@ void CAgentPlanManager::update_detour	(const MEMBER_STORAGE &fighters)
 void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 {
 	CPreference const					value = preference(fighters);
-	if (float(Device.dwTimeGlobal - m_run_time) < delay(s_run_time)/_max(value.m_press,EPS_L))
+	if (float(Device.dwTimeGlobal - m_run_time) < clampr(danger(fighters),.5f,1.f)*delay(s_run_time)/_max(value.m_press,EPS_L))
 		return;
 
 	Fvector const						position = enemy_position();
@@ -709,7 +734,7 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 		}
 
 		// it has just been his turn, or he has something else to do
-		if (can_run(&stalker) || order->detour() || !order->cover() || stalker.waits_for_enemy() || stalker.limps())
+		if (can_run(&stalker) || order->detour() || !order->cover() || stalker.waits_for_enemy() || stalker.limps() || stalker.outmatched())
 			continue;
 
 		float const						distance = stalker.Position().distance_to(position);
@@ -925,7 +950,7 @@ bool CAgentPlanManager::goes_round		(const CAI_Stalker *stalker) const
 
 bool CAgentPlanManager::can_detour		(const CAI_Stalker *stalker) const
 {
-	if (stalker->waits_for_enemy() || stalker->limps() || waits_for_sign())
+	if (stalker->waits_for_enemy() || stalker->limps() || stalker->outmatched() || waits_for_sign())
 		return							(false);
 
 	switch (m_plan) {

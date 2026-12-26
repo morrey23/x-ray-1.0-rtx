@@ -48,6 +48,7 @@ private:
 		float				m_fall_back;
 		float				m_distance;
 		float				m_help;
+		float				m_courage;
 	};
 
 private:
@@ -79,6 +80,8 @@ protected:
 			bool			in_contact			(const MEMBER_STORAGE &fighters) const;
 			bool			losing				(const MEMBER_STORAGE &fighters) const;
 			CPreference		preference			(const MEMBER_STORAGE &fighters) const;
+			CPreference		preference			(const CAI_Stalker &stalker) const;
+			float			danger				(const MEMBER_STORAGE &fighters) const;	// of the enemies for the squad, as its people see it
 			EPlan			favourite_plan		(const MEMBER_STORAGE &fighters) const;	// by chance, a squad does not do the same every time
 			ESign			choose_sign			(EPlan plan, const MEMBER_STORAGE &fighters) const;
 			bool			waits_for_sign		() const;
@@ -125,6 +128,7 @@ public:
 			float			weight				(const CCoverPoint *cover, const CAI_Stalker *stalker) const;
 			bool			watches_back		(const CAI_Stalker *stalker) const;
 			bool			can_reload			(const CAI_Stalker *stalker) const;
+			float			courage				(const CAI_Stalker *stalker) const;	// so many times stronger may be the enemies whom he is not afraid of
 
 			CAI_Stalker		*helper				() const;	// he goes to a wounded comrade, 0 : nobody does
 			CAI_Stalker		*helped				() const;

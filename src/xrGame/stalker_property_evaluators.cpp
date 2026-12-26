@@ -128,7 +128,7 @@ CStalkerPropertyEvaluatorSeeEnemy::CStalkerPropertyEvaluatorSeeEnemy	(CAI_Stalke
 _value_type CStalkerPropertyEvaluatorSeeEnemy::evaluate	()
 {
 	const CEntityAlive	*enemy = m_object->memory().enemy().selected();
-	return				(enemy && m_object->memory().visual().visible_now(enemy) && !m_object->agent_manager().plan().holds_fire(m_object));
+	return				(enemy && m_object->memory().visual().visible_now(enemy) && !m_object->avoids_enemy() && !m_object->agent_manager().plan().holds_fire(m_object));
 }
 
 //////////////////////////////////////////////////////////////////////////
