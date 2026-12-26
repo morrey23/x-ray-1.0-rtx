@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../../level.h"
+#include "../../../grenade.h"
 
 #define TEMPLATE_SPECIALIZATION template <\
 	typename _Object\
@@ -9,15 +10,14 @@
 #define CStateBurerAttackTeleAbstract CStateBurerAttackTele<_Object>
 
 
-#define GOOD_DISTANCE_FOR_TELE	15.f
-#define TELE_DELAY				4000
+#define GRENADE_RAISE_SPEED		20.f
+#define GRENADE_HEIGHT			1.5f
 
 #define MAX_TIME_CHECK_FAILURE	6000
 
 TEMPLATE_SPECIALIZATION
 CStateBurerAttackTeleAbstract::CStateBurerAttackTele(_Object *obj) : inherited(obj)
 {
-
 }
 
 TEMPLATE_SPECIALIZATION
@@ -40,6 +40,8 @@ void CStateBurerAttackTeleAbstract::initialize()
 TEMPLATE_SPECIALIZATION
 void CStateBurerAttackTeleAbstract::execute()
 {
+	HandleGrenades				();
+
 	switch (m_action) {
 		/************************/
 		case ACTION_TELE_STARTED:
@@ -93,15 +95,8 @@ void CStateBurerAttackTeleAbstract::finalize()
 {
 	inherited::finalize				();
 
-	tele_objects.clear				();
 	object->DeactivateShield		();
-
-	// clear particles on active objects
-	if (object->CTelekinesis::is_active()) {
-		for (u32 i=0; i<object->CTelekinesis::get_objects_count(); i++) {
-			object->StopTeleObjectParticle(object->CTelekinesis::get_object_by_index(i).get_object());
-		}
-	}
+	ThrowObjects					();
 
 	// отменить запрет на взятие скриптом
 	object->set_script_capture			(true);
@@ -113,17 +108,8 @@ void CStateBurerAttackTeleAbstract::critical_finalize()
 	inherited::critical_finalize		();
 
 	object->com_man().ta_pointbreak		();
-	object->CTelekinesis::Deactivate	();
 	object->DeactivateShield			();
-
-	tele_objects.clear					();
-
-	// clear particles on active objects
-	if (object->CTelekinesis::is_active()) {
-		for (u32 i=0; i<object->CTelekinesis::get_objects_count(); i++) {
-			object->StopTeleObjectParticle(object->CTelekinesis::get_object_by_index(i).get_object());
-		}
-	}
+	ThrowObjects						();
 	
 	// отменить запрет на взятие скриптом
 	object->set_script_capture			(true);
@@ -138,7 +124,7 @@ bool CStateBurerAttackTeleAbstract::check_start_conditions()
 TEMPLATE_SPECIALIZATION
 bool CStateBurerAttackTeleAbstract::check_completion()
 {
-	return (m_action == ACTION_COMPLETED);
+	return ((m_action == ACTION_COMPLETED) || (time_state_started + object->m_tele_max_time < Device.dwTimeGlobal));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -192,6 +178,7 @@ void CStateBurerAttackTeleAbstract::FindObjects	()
 	
 
 	// оставить уникальные объекты
+	std::sort						(tele_objects.begin(), tele_objects.end());
 	tele_objects.erase				(
 		std::unique(
 			tele_objects.begin(),
@@ -219,8 +206,7 @@ void CStateBurerAttackTeleAbstract::ExecuteTeleContinue()
 	bool object_found = false;
 	CTelekineticObject tele_object;
 
-	u32 i=0;
-	while (i < object->CTelekinesis::get_objects_count()) {
+	for (u32 i=0; i<object->CTelekinesis::get_objects_total_count(); i++) {
 		tele_object = object->CTelekinesis::get_object_by_index(i);
 
 		if ((tele_object.get_state() == TS_Keep) && (tele_object.time_keep_started + 1500 < Device.dwTimeGlobal)) {
@@ -228,8 +214,7 @@ void CStateBurerAttackTeleAbstract::ExecuteTeleContinue()
 			object_found = true;
 			break;
 
-		} else i++;
-
+		}
 	}
 
 	if (object_found) {
@@ -250,14 +235,13 @@ TEMPLATE_SPECIALIZATION
 void CStateBurerAttackTeleAbstract::ExecuteTeleFire()
 {
 	object->com_man().ta_pointbreak();
-
-	Fvector enemy_pos;
-	enemy_pos	= get_head_position(const_cast<CEntityAlive*>(object->EnemyMan.get_enemy()));
-	object->CTelekinesis::fire_t(selected_object,enemy_pos, 0.55f);
-
-	object->StopTeleObjectParticle	(selected_object);
-	object->sound().play			(CBurer::eMonsterSoundTeleAttack);
 	object->DeactivateShield		();
+
+	// it may have been deleted since it was chosen
+	if (!object->CTelekinesis::is_active_object(selected_object)) return;
+
+	ThrowObject						(selected_object);
+	object->sound().play			(CBurer::eMonsterSoundTeleAttack);
 }
 
 TEMPLATE_SPECIALIZATION
@@ -274,9 +258,11 @@ bool CStateBurerAttackTeleAbstract::CheckTeleStart()
 	// проверка на текущую активность 
 	if (IsActiveObjects()) return false;
 
+	if (object->FindGrenade()) return true;
+
 	// проверить дистанцию до врага
 	float dist = object->Position().distance_to(object->EnemyMan.get_enemy()->Position());
-	if (dist < GOOD_DISTANCE_FOR_TELE) return false;
+	if ((dist < object->m_tele_min_distance) || (dist > object->m_tele_max_distance)) return false;
 
 	// найти телекинетические объекты
 	FindObjects();
@@ -342,19 +328,65 @@ void CStateBurerAttackTeleAbstract::SelectObjects()
 
 		// применить телекинез на объект
 		
-		float	height = (object->m_monster_type == CBaseMonster::eMonsterTypeIndoor) ? 1.3f : 2.f;
+		float	height = (object->m_monster_type == CBaseMonster::eMonsterTypeIndoor) ? .7f*object->m_tele_object_height : object->m_tele_object_height;
 		bool	rotate = (object->m_monster_type == CBaseMonster::eMonsterTypeIndoor) ? false : true;
 		
-		CTelekineticObject *tele_obj = object->CTelekinesis::activate		(obj, 3.f, height, 10000, rotate);
+		CTelekineticObject *tele_obj = object->CTelekinesis::activate		(obj, object->m_tele_raise_speed, height, 10000, rotate);
 		tele_obj->set_sound		(object->sound_tele_hold,object->sound_tele_throw);
 
 		object->StartTeleObjectParticle		(obj);
 
-		// удалить из списка
-		tele_objects[i] = tele_objects[tele_objects.size()-1];
-		tele_objects.pop_back();
-
 		if (object->CTelekinesis::get_objects_count() >= object->m_tele_max_handled_objects) break;
+	}
+
+	tele_objects.clear();
+}
+
+TEMPLATE_SPECIALIZATION
+void CStateBurerAttackTeleAbstract::ThrowObject(CPhysicsShellHolder *obj)
+{
+	const Fvector	enemy_pos = get_head_position(const_cast<CEntityAlive*>(object->EnemyMan.get_enemy()));
+	object->CTelekinesis::fire_t	(obj, enemy_pos, enemy_pos.distance_to(obj->Position())/object->m_tele_fly_velocity);
+	object->StopTeleObjectParticle	(obj);
+}
+
+TEMPLATE_SPECIALIZATION
+void CStateBurerAttackTeleAbstract::ThrowObjects()
+{
+	// it falls when there is nobody to throw it at
+	if (!object->EnemyMan.get_enemy()) {
+		for (u32 i=0; i<object->CTelekinesis::get_objects_total_count(); i++)
+			object->StopTeleObjectParticle(object->CTelekinesis::get_object_by_index(i).get_object());
+
+		object->CTelekinesis::deactivate();
+		return;
+	}
+
+	for (u32 i=0; i<object->CTelekinesis::get_objects_total_count(); i++) {
+		CTelekineticObject	tele_object = object->CTelekinesis::get_object_by_index(i);
+		if (tele_object.get_object() && ((tele_object.get_state() == TS_Raise) || (tele_object.get_state() == TS_Keep)))
+			ThrowObject		(tele_object.get_object());
+	}
+}
+
+TEMPLATE_SPECIALIZATION
+void CStateBurerAttackTeleAbstract::HandleGrenades()
+{
+	if (CPhysicsShellHolder *grenade = object->FindGrenade()) {
+		CTelekineticObject	*tele_obj = object->CTelekinesis::activate(grenade, GRENADE_RAISE_SPEED, GRENADE_HEIGHT, 10000, false);
+		if (tele_obj) {
+			tele_obj->set_sound				(object->sound_tele_hold, object->sound_tele_throw);
+			object->StartTeleObjectParticle	(grenade);
+			Msg("PROBE_BEAST %s catches %s, %.1f m", *object->cName(), *grenade->cName(), grenade->Position().distance_to(object->Position())); // PROBE
+		}
+	}
+
+	for (u32 i=0; i<object->CTelekinesis::get_objects_total_count(); i++) {
+		CTelekineticObject	tele_object = object->CTelekinesis::get_object_by_index(i);
+		if ((tele_object.get_state() == TS_Keep) && smart_cast<CGrenade*>(tele_object.get_object())) {
+			ThrowObject						(tele_object.get_object());
+			object->sound().play			(CBurer::eMonsterSoundTeleAttack);
+		}
 	}
 }
 

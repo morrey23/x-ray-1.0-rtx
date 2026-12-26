@@ -58,6 +58,7 @@
 #include "../../BoneProtections.h"
 #include "../../stalker_animation_names.h"
 #include "../../stalker_decision_space.h"
+#include "../../stalker_thing_actions.h"
 #include "../../agent_member_manager.h"
 #include "../../location_manager.h"
 
@@ -216,6 +217,11 @@ void CAI_Stalker::reinit()
 	m_next_close_attack_time = 0;
 	m_thing_end_time = 0;
 	m_next_thing_time = 0;
+	m_kick.m_thing_id = u16(-1);
+	m_next_kick_time = 0;
+	m_ledge_found = false;
+	m_next_ledge_time = 0;
+	m_next_push_time = 0;
 
 	m_can_throw_grenades = true;
 	m_throw_time_interval = 20000;
@@ -866,7 +872,9 @@ void CAI_Stalker::net_Export(NET_Packet& P)
 
 	P.w_u32(N.dwTimeStamp);
 	P.w_u8(0);
-	P.w_vec3(N.p_pos);
+	// there is no AI map under the one who has climbed on something, after a load he stands on the floor before it
+	const CStalkerCombatActionClimb	*climb = smart_cast<const CStalkerCombatActionClimb*>(combat_action(StalkerDecisionSpace::eWorldOperatorClimb));
+	P.w_vec3(climb && climb->up() ? m_ledge.m_start : N.p_pos);
 	P.w_float /*w_angle8*/(N.o_model);
 	P.w_float /*w_angle8*/(N.o_torso.yaw);
 	P.w_float /*w_angle8*/(N.o_torso.pitch);
@@ -1077,6 +1085,7 @@ void CAI_Stalker::UpdateCL()
 
 			update_crawl();
 			update_seize();
+			push_things();
 		}
 #ifdef DEBUG
 	debug_text();

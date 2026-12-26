@@ -28,6 +28,7 @@ protected:
 			bool		check_find_enemy_state	();
 			bool		check_run_away_state	();
 			bool		check_run_attack_state	();
+			bool		check_attack_on_run_state	();
 			bool		check_camp_state		();
 			bool		check_home_point		();
 			bool		check_behinder			();

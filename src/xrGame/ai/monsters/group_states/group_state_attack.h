@@ -31,6 +31,7 @@ protected:
 protected:
 	bool				enemy_reachable		();
 	bool				check_home_point	();
+	bool				check_attack_on_run_state	();
 	bool				check_behinder		();
 };
 

@@ -19,21 +19,15 @@ template<typename _Object>
 class	CBloodsuckerStateAttack : public CStateMonsterAttack<_Object> {
 	typedef CStateMonsterAttack<_Object> inherited_attack;
 
-	u32				m_time_stop_invis;
 	float			m_melee_health;				// what he had when the melee began
 
 public:
 					CBloodsuckerStateAttack		(_Object *obj);
 	virtual			~CBloodsuckerStateAttack	();
 
-	virtual	void	initialize					();
 	virtual	void	execute						();
-	virtual	void	finalize					();
-	virtual	void	critical_finalize			();
-	
 	virtual void	setup_substates				();
 private:
-			void	update_invisibility			();
 			bool	check_retreat				();
 			bool	check_hiding				();
 };

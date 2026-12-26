@@ -71,8 +71,9 @@ static void	 callback_barrel_lift	(CBoneInstance* bone)
 // He does not push the barrel into a wall or a crate, he raises it. He can not fire there anyway
 void CStalkerAnimationManager::update_barrel_lift	()
 {
-	static float const				s_lift = 50.f*PI/180.f, s_speed = 4.f;		// radians, in a second
-	static float const				s_length = 1.f;								// from the shoulder to the muzzle and a little farther
+	static float const				s_lift = 50.f*PI/180.f, s_speed = 1.5f;		// radians, in a second
+	static float const				s_length = .95f, s_near_length = .65f;		// from the shoulder to the muzzle and a little farther, half of the way up is enough there
+	static u32 const				s_hold_time = 700;							// so long he keeps it up when the wall is behind him : he runs past many edges
 	static float const				s_height = .15f;							// of the eyes over the shoulders
 	static float const				s_max_shoot_factor = .5f;					// leaves and grass are no wall
 
@@ -83,8 +84,13 @@ void CStalkerAnimationManager::update_barrel_lift	()
 	if (holds && !m_global.animation() && m_script_animations.empty() && (object().movement().mental_state() != MonsterSpace::eMentalStateFree)) {
 		Fvector						start = object().eye_matrix.c;
 		start.y						-= s_height;
-		if (smart_cover::shoot_factor(start,Fvector().mad(start,direction,s_length),&object()) < s_max_shoot_factor)
-			target					= s_lift;
+		auto						closed = [&](float length) { return smart_cover::shoot_factor(start,Fvector().mad(start,direction,length),&object()) < s_max_shoot_factor; };
+		if (closed(s_length)) {
+			target					= closed(s_near_length) ? s_lift : .5f*s_lift;
+			m_barrel_wall_time		= Device.dwTimeGlobal;
+		}
+		else if (m_barrel_wall_time && (Device.dwTimeGlobal < m_barrel_wall_time + s_hold_time))
+			target					= m_barrel_lift;
 	}
 	if (target == m_barrel_lift)
 		return;

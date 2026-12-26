@@ -81,6 +81,8 @@ void CControlAnimationBase::reinit()
 	braking_mode				= false;
 
 	m_state_attack				= false;
+
+	clear_override_animation	();
 }
 
 void CControlAnimationBase::on_start_control(ControlCom::EControlType type)
@@ -137,7 +139,8 @@ void CControlAnimationBase::select_animation(bool anim_end)
 
 	// определить необходимый индекс
 	int index;
-	if (-1 != anim_it->spec_id) index = anim_it->spec_id;
+	if ((m_override_animation == cur_anim_info().motion) && (m_override_animation_index != u32(-1))) index = m_override_animation_index;
+	else if (-1 != anim_it->spec_id) index = anim_it->spec_id;
 	else {
 		VERIFY(anim_it->count != 0);
 		index = ::Random.randI(anim_it->count);
@@ -225,13 +228,16 @@ void CControlAnimationBase::CheckReplacedAnim()
 SAAParam &CControlAnimationBase::AA_GetParams(LPCSTR anim_name)
 {
 	// искать текущую анимацию в AA_VECTOR
-	MotionID motion = smart_cast<IKinematicsAnimated*>(m_object->Visual())->LL_MotionID(anim_name);
+	return AA_GetParams(smart_cast<IKinematicsAnimated*>(m_object->Visual())->LL_MotionID(anim_name));
+}
 
+SAAParam &CControlAnimationBase::AA_GetParams(MotionID motion)
+{
 	for (AA_VECTOR_IT it = m_attack_anims.begin(); it != m_attack_anims.end(); it++) {
 		if (it->motion == motion) return (*it);
 	}
 	
-	VERIFY3(FALSE, "Error! No animation in AA_VECTOR! Animation = ", anim_name);
+	VERIFY2(FALSE, "Error! No animation in AA_VECTOR! Animation = [UNKNOWN]");
 	return (*(m_attack_anims.begin()));
 }
 
@@ -275,7 +281,11 @@ void CControlAnimationBase::FX_Play(EHitSide side, float amount)
 		case eSideRight:	p_str = &anim_it->fxs.right;	break;
 	}
 
-	if (p_str && p_str->size()) smart_cast<IKinematicsAnimated*>(m_object->Visual())->PlayFX(*(*p_str), amount);
+	if (p_str && p_str->size()) {
+		IKinematicsAnimated	*skeleton_animated = smart_cast<IKinematicsAnimated*>(m_object->Visual());
+		MotionID			fx = skeleton_animated->ID_FX_Safe(*(*p_str));
+		if (fx.valid())		skeleton_animated->PlayFX(fx, amount);
+	}
 
 	fx_time_last_play = m_object->m_dwCurrentTime;
 }
@@ -471,6 +481,23 @@ MotionID CControlAnimationBase::get_motion_id(EMotionAnim a, u32 index)
 	return				(smart_cast<IKinematicsAnimated*>(m_object->Visual())->ID_Cycle_Safe(strconcat(sizeof(s2),s2,*anim_it->target_name,itoa(index,s1,10))));
 }
 
+float CControlAnimationBase::get_animation_length(EMotionAnim anim, u32 index)
+{
+	return				(m_man->animation().motion_time(get_motion_id(anim, index), m_object->Visual()));
+}
+
+u32 CControlAnimationBase::get_animation_variants_count(EMotionAnim anim)
+{
+	VERIFY				(m_anim_storage[anim]);
+	return				(m_anim_storage[anim]->count);
+}
+
+void CControlAnimationBase::set_override_animation(EMotionAnim anim, u32 index)
+{
+	m_override_animation		= anim;
+	m_override_animation_index	= index;
+}
+
 void CControlAnimationBase::stop_now()
 {
 	m_object->move().stop			();
@@ -498,7 +525,7 @@ void CControlAnimationBase::check_hit(MotionID motion, float time_perc)
 	// определить дистанцию до врага
 	Fvector d;
 	d.sub(enemy->Position(),m_object->Position());
-	if (d.magnitude() > params.dist) should_hit = false;
+	if ((d.magnitude() > params.dist) || (d.y > m_object->reach_height(CBaseMonster::eReachBite))) should_hit = false;
 	
 	// проверка на  Field-Of-Hit
 	float my_h,my_p;

@@ -650,17 +650,29 @@ _value_type CStalkerPropertyEvaluatorShouldHeal::evaluate	()
 //////////////////////////////////////////////////////////////////////////
 
 CStalkerPropertyEvaluatorInSmartCover::CStalkerPropertyEvaluatorInSmartCover	(CAI_Stalker *object, LPCSTR evaluator_name) :
-	inherited					(object ? object->lua_game_object() : 0,evaluator_name)
+	inherited					(object ? object->lua_game_object() : 0,evaluator_name),
+	m_last_time					(0)
 {
 }
 
 _value_type CStalkerPropertyEvaluatorInSmartCover::evaluate	()
 {
-	if (!m_storage->property(eWorldPropertyInCover) || !object().current_best_cover())
-		return					(false);
-
 	const CEntityAlive			*enemy = object().memory().enemy().selected();
 	if (!enemy)
+		return					(false);
+
+	// he ends what he has begun, and the one who has just left a pose does not take another one at once
+	static u32 const			s_pause = 4000;
+	const CStalkerCombatActionSmartCover	*action = object().smart_cover_action();
+	if (action) {
+		m_last_time				= Device.dwTimeGlobal;
+		if (action->stays())
+			return				(true);
+	}
+	else if (m_last_time && (Device.dwTimeGlobal < m_last_time + s_pause))
+		return					(false);
+
+	if (!m_storage->property(eWorldPropertyInCover) || !object().current_best_cover())
 		return					(false);
 
 	CMemoryInfo					mem_object = object().memory().memory(enemy);

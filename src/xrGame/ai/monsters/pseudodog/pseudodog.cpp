@@ -105,6 +105,7 @@ void CAI_PseudoDog::Load(LPCSTR section)
 	
 	anim().AddAnim(eAnimRunTurnLeft,	"stand_run_turn_left_",	-1, &velocity_run,		PS_STAND);
 	anim().AddAnim(eAnimRunTurnRight,	"stand_run_turn_right_",-1, &velocity_run,		PS_STAND);
+	anim().AddFXs(						"fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r");
 
 
 	// define transitions

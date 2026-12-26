@@ -74,6 +74,8 @@ public:
 	
 	bool		jump_is_active			();
 	bool		can_jump				(const Fvector &position);
+	float		jump_height				() const;	// of the middle of the one it leaps at, over its own place, 0 if it does not leap
+	CControlJump	*get_jump_control	() {return m_jump;}
 
 	void		script_jump				(const Fvector &position, float factor);
 	void		script_capture			(ControlCom::EControlType type);
@@ -89,6 +91,8 @@ public:
 	void		set_threaten_data		(LPCSTR anim, float time) {m_threaten_anim = anim; m_threaten_time = time;}
 
 	void		critical_wound			(LPCSTR anim);
+
+	void		remove_links			(CObject *O);
 
 private:
 

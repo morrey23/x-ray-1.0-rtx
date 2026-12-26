@@ -1,6 +1,7 @@
 #pragma once
 
 #include "state_defs.h"
+#include "control_com_defs.h"
 
 
 template<typename _Object>
@@ -22,6 +23,7 @@ public:
 
 	virtual bool 		check_completion		() {return false;}
 	virtual bool 		check_start_conditions	() {return true;}
+	virtual bool		check_control_start_conditions	(ControlCom::EControlType type);	// may he do it in this state
 
 	virtual void		reselect_state			() {}	
 	virtual void		check_force_state		() {}

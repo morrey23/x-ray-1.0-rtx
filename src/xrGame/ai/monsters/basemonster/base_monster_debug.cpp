@@ -191,6 +191,7 @@ void CBaseMonster::debug_fsm()
 		case eStateAttackCamp_StealOut:					sprintf_s(st,"Attack Camp:: Steal Out");		break;
 
 		case eStateAttack_HideInCover:					sprintf_s(st,"Attack :: Hide In Cover");		break;
+		case eStateAttack_Attack_On_Run:				sprintf_s(st,"Attack :: Attack On Run");		break;
 		case eStateAttack_MoveOut:						sprintf_s(st,"Attack :: Move Out From Cover");break;
 		case eStateAttack_CampInCover:					sprintf_s(st,"Attack :: Camp In Cover");		break;
 
@@ -250,6 +251,9 @@ void CBaseMonster::debug_fsm()
 		case eStateBurerAttack_RunAround:				sprintf_s(st,"Attack :: Run Around");			break;
 		case eStateBurerAttack_FaceEnemy:				sprintf_s(st,"Attack :: Face Enemy");			break;
 		case eStateBurerAttack_Melee:					sprintf_s(st,"Attack :: Melee");				break;
+		case eStateBurerAttack_Shield:					sprintf_s(st,"Attack :: Shield");				break;
+		case eStateBurerAttack_AntiAim:					sprintf_s(st,"Attack :: Anti Aim");				break;
+		case eStateChimeraAttack_Jump:					sprintf_s(st,"Attack :: Jump");					break;
 		case eStateBurerScanning:						sprintf_s(st,"Attack :: Scanning");			break;
 		case eStateCustomMoveToRestrictor:				sprintf_s(st,"Moving To Restrictor :: Position not accessible");	break;
 		case eStateSmartTerrainTask:					sprintf_s(st,"ALIFE");	break;

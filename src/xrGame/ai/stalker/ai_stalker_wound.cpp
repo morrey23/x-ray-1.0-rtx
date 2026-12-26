@@ -115,6 +115,11 @@ void CAI_Stalker::update_wound_stage()
 		if (m_wound_stage < stage && (stage == eWoundStageHeavy))
 			notify_comrades();
 
+		if (stage == eWoundStageDown)
+			StartBloodPool	();
+		else if (m_wound_stage == eWoundStageDown)
+			StopBloodPool	();
+
 		m_wound_stage		= stage;
 		m_wound_stage_time	= Device.dwTimeGlobal;
 		m_wound_stagger_time	= Device.dwTimeGlobal + m_wound_stagger_interval;

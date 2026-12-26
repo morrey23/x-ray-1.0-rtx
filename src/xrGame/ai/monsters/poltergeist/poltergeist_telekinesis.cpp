@@ -30,6 +30,7 @@ void CPolterTele::load(LPCSTR section)
 	m_pmt_raise_speed					= READ_IF_EXISTS(pSettings,r_float,section,	"Tele_Raise_Speed",					3.f);
 	m_pmt_raise_time_to_wait_in_objects	= READ_IF_EXISTS(pSettings,r_u32,section,	"Tele_Delay_Between_Objects_Raise_Time", 500);
 	m_pmt_fly_velocity					= READ_IF_EXISTS(pSettings,r_float,section, "Tele_Fly_Velocity",				30.f);
+	m_pmt_object_collision_damage		= READ_IF_EXISTS(pSettings,r_float,section, "Tele_Collision_Damage",			0.5f);
 
 	::Sound->create						(m_sound_tele_hold,		pSettings->r_string(section,"sound_tele_hold"),	st_Effect,SOUND_TYPE_WORLD);
 	::Sound->create						(m_sound_tele_throw,	pSettings->r_string(section,"sound_tele_throw"),st_Effect,SOUND_TYPE_WORLD);
@@ -47,6 +48,7 @@ void CPolterTele::update_schedule()
 
 	if (!m_object->g_Alive() || !Actor() || !Actor()->g_Alive()) return;
 	if (Actor()->Position().distance_to(m_object->Position()) > m_pmt_distance) return;
+	if (!m_object->detected_actor()) return;
 
 	switch (m_state) {
 	case eStartRaiseObjects:	
@@ -252,6 +254,29 @@ bool CPolterTele::tele_raise_objects()
 	return false;
 }
 
+// The speed of a contact depends on how the thing turns in the air and may be nothing. The one whom it hits is hurt always and equally
+struct STeleHitCallback : public SCollisionHitCallback
+{
+	CPhysicsShellHolder	*m_object;
+	float				m_damage;
+	u32					m_time_end;			// it has come down by then
+
+						STeleHitCallback	(CPhysicsShellHolder *object, float damage) : m_object(object), m_damage(damage), m_time_end(time() + 3000) {}
+
+	virtual	void		call				(CGameObject *obj, float min_cs, float max_cs, float &cs, float &hl, const ICollisionDamageInfo *di)
+	{
+		const bool			flies = (time() < m_time_end);
+		if (flies && (cs <= .5f*min_cs))	return;
+
+		if (flies) {
+			Msg("PROBE_BEAST %s is hit by %s of a poltergeist, contact %.1f m/s, %.2f instead of %.2f", *obj->cName(), *m_object->cName(), cs, m_damage, hl); // PROBE
+			hl				= m_damage;
+		}
+
+		m_object->set_collision_hit_callback	(NULL);		// deletes this
+	}
+};
+
 void CPolterTele::tele_fire_objects()
 {
 	for (u32 i=0; i < m_object->CTelekinesis::get_objects_total_count();i++) {
@@ -260,6 +285,11 @@ void CPolterTele::tele_fire_objects()
 		if ((tele_object.get_state() == TS_Raise) || (tele_object.get_state() == TS_Keep))  {
 			Fvector					enemy_pos;
 			enemy_pos				= get_head_position(Actor());
+
+			SCollisionHitCallback	*callback = xr_new<STeleHitCallback>(tele_object.get_object(), m_pmt_object_collision_damage);
+			if (!tele_object.get_object()->set_collision_hit_callback(callback))
+				xr_delete			(callback);
+
 			m_object->CTelekinesis::fire_t	(tele_object.get_object(),enemy_pos, tele_object.get_object()->Position().distance_to(enemy_pos) / m_pmt_fly_velocity);
 			return;
 		}

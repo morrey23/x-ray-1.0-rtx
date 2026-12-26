@@ -12,6 +12,7 @@
 
 #include "../states/monster_state_rest.h"
 #include "controller_state_attack.h"
+#include "controller_state_attack_hide.h"
 #include "../states/monster_state_attack_melee.h"
 #include "../states/monster_state_attack_run.h"
 #include "../states/monster_state_eat.h"
@@ -36,13 +37,7 @@ CStateManagerController::CStateManagerController(CController *obj) : inherited(o
 	add_state(eStateAttack,					xr_new<CStateMonsterAttackRun<CController> >			(obj));
 	add_state(eStateAttack_Melee,			xr_new<CStateMonsterAttackMelee<CController> >			(obj));
 
-	//add_state(
-	//	eStateAttack, 
-	//	xr_new<CStateControllerAttack<CController> > (obj,
-	//		xr_new<CStateMonsterAttackRun<CController> >(obj), 
-	//		xr_new<CStateMonsterAttackMelee<CController> >(obj)
-	//	)
-	//);
+	add_state(eStateAttackCamp,				xr_new<CStateControllerAttack<CController> >			(obj));
 
 	add_state(eStateEat,		xr_new<CStateMonsterEat<CController> >(obj));
 	add_state(eStateCustom,		xr_new<CStateControlHide<CController> >(obj));
@@ -71,7 +66,7 @@ void CStateManagerController::execute()
 	if (enemy) {
 		switch (object->EnemyMan.get_danger_type()) {
 			case eStrong:	state_id = eStatePanic; break;
-			case eWeak:		state_id = check_state(eStateAttack_Melee) ? eStateAttack_Melee : eStateAttack; break;
+			case eWeak:		state_id = check_state(eStateAttack_Melee) ? eStateAttack_Melee : (check_state(eStateAttackCamp) ? eStateAttackCamp : eStateAttack); break;
 		}
 	} else if (object->HitMemory.is_hit()) {
 		state_id = eStateHitted;

@@ -19,6 +19,7 @@ public:
 	virtual void	jump				(const Fvector &position, float factor);
 	virtual bool	ability_jump_over_physics	() {return true;}
 	virtual bool	ability_distant_feel		() {return true;}
+	virtual bool	ability_hide_in_cover		() {return false;}
 	virtual void	HitEntityInJump		(const CEntity *pEntity);
 			
 			bool	find_geometry		(Fvector &dir);

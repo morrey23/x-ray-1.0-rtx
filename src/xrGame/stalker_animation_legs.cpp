@@ -17,6 +17,7 @@
 #include "missile.h"
 #include "inventory.h"
 #include "stalker_animation_manager_impl.h"
+#include "motion_room.h"
 
 const float right_forward_angle			= PI_DIV_4;
 const float left_forward_angle			= PI_DIV_4;
@@ -25,9 +26,8 @@ const float direction_hysteresis		= PI_DIV_6*.5f;		// at an angle between two di
 const float epsilon						= EPS_L;
 
 const u32	direction_switch_interval 	= 200;		// it was 500, and the body followed the path there and back
-const float	min_mixed_part				= .7f;		// of the last change, before the next one
 
-const u32	need_look_back_time_delay	= 0;
+const u32	need_look_back_time_delay	= 1500;		// a few steps back need no look over the shoulder
 
 const float direction_angles[]			= {
 	0.f,		//	eMovementDirectionForward
@@ -150,13 +150,6 @@ void CStalkerAnimationManager::legs_process_direction		(float yaw)
 	}
 }
 
-// how much of the last motion of the legs is in what is seen, from 0 to 1
-float CStalkerAnimationManager::legs_mixed_part			()
-{
-	const CBlend				*blend = legs().blend();
-	return						(blend ? blend->blendAmount/blend->blendPower : 1.f);
-}
-
 // as fast as the legs step now, from the last motion to this one
 float CStalkerAnimationManager::legs_mixed_speed			()
 {
@@ -184,31 +177,18 @@ float CStalkerAnimationManager::legs_turned_part			()
 	return						(clampr((max_angle - difference)/(max_angle - free_angle),0.f,1.f));
 }
 
-// The feet have to step where the body moves : the legs take a new direction at once and the body turns after them while they are mixed.
-// That is no good for more than a quarter of a turn, so between two opposite directions he goes sideways for a moment
+// The feet step where the body moves as it stands now, not as it will when it has turned : the one who aims does not turn it at all
 EMovementDirection CStalkerAnimationManager::legs_direction	(float yaw, bool started)
 {
-	if (!started && ((m_previous_speed_direction == m_current_direction) || (legs_mixed_part() < min_mixed_part)))
+	float const					body_offset = object().movement().body_orientation().current.yaw - yaw;
+	if (!started && (direction_difference(body_offset,m_previous_speed_direction) <= PI_DIV_4 + direction_hysteresis))
 		return					(m_previous_speed_direction);
 
-	const CStalkerMovementManager	&movement = object().movement();
-	float const					body_offset = movement.body_orientation().current.yaw - yaw;
-	float const					head_offset = movement.head_orientation().current.yaw - yaw;
-	float const					max_difference = PI_DIV_4 + (started ? direction_hysteresis : PI_DIV_2);
-	if (direction_difference(body_offset,m_current_direction) <= max_difference)
-		return					(m_current_direction);
+	for (EMovementDirection direction : { eMovementDirectionForward, eMovementDirectionBackward, eMovementDirectionLeft })
+		if (direction_difference(body_offset,direction) <= PI_DIV_4)
+			return				(direction);
 
-	EMovementDirection			result = m_current_direction;
-	float						best = flt_max;
-	for (EMovementDirection direction : { eMovementDirectionForward, eMovementDirectionBackward, eMovementDirectionLeft, eMovementDirectionRight }) {
-		float const				value = direction_difference(head_offset,direction);
-		if ((value >= best) || (direction_difference(body_offset,direction) > max_difference))
-			continue;
-
-		result					= direction;
-		best					= value;
-	}
-	return						(result);
+	return						(eMovementDirectionRight);
 }
 
 MotionID CStalkerAnimationManager::legs_move_animation		()
@@ -235,7 +215,6 @@ MotionID CStalkerAnimationManager::legs_move_animation		()
 		movement.m_body.target.yaw	= yaw;
 		m_current_direction		= eMovementDirectionForward;
 		m_previous_speed_direction	= eMovementDirectionForward;
-		m_start_body_offset		= 0.f;
 		m_target_speed			= movement.speed(eMovementDirectionForward);
 		m_last_non_zero_speed	= m_target_speed;
 
@@ -258,12 +237,7 @@ MotionID CStalkerAnimationManager::legs_move_animation		()
 	legs_process_direction		(yaw);
 
 	EMovementDirection const	speed_direction = legs_direction(yaw,started);
-	bool const					changed = started || (m_previous_speed_direction != speed_direction);
-	if (changed)
-		m_start_body_offset		= angle_normalize_signed(movement.body_orientation().current.yaw - yaw);
-
-	float const					mixed_part = changed ? 0.f : legs_mixed_part();
-	movement.m_body.target.yaw	= yaw + m_start_body_offset + mixed_part*angle_normalize_signed(direction_angles[speed_direction] - m_start_body_offset);
+	movement.m_body.target.yaw	= yaw + direction_angles[m_current_direction];
 
 	if (m_previous_speed_direction != speed_direction) {
 		if (m_change_direction_time < Device.dwTimeGlobal)
@@ -280,17 +254,17 @@ MotionID CStalkerAnimationManager::legs_move_animation		()
 	m_target_speed				= movement.speed(speed_direction);
 	m_last_non_zero_speed		= m_target_speed;
 
-	return						(
-		m_data_storage->m_part_animations.A[
-			body_state()
-		].m_movement.A[
-			movement.movement_type()
-		].A[
-			speed_direction
-		].A[
-			0
-		]
-	);
+	auto						motion = [&](EBodyState state) {
+		return					(m_data_storage->m_part_animations.A[state].m_movement.A[movement.movement_type()].A[speed_direction].A[0]);
+	};
+
+	// the steps aside of a wounded man go nearly forward in the library, he takes those of the others and makes them slower
+	static const float			max_step_difference = PI_DIV_8;
+	MotionID const				result = motion(body_state());
+	if ((body_state() == eBodyStateStandDamaged) && (direction_difference(motion_room::get_step(object(),result).getH(),speed_direction) > max_step_difference))
+		return					(motion(eBodyStateStand));
+
+	return						(result);
 }
 
 MotionID CStalkerAnimationManager::legs_no_move_animation	()

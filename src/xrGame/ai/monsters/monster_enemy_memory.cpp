@@ -6,6 +6,10 @@
 #include "../../enemy_manager.h"
 #include "../../ai_object_location.h"
 #include "monster_home.h"
+#include "ai_monster_squad.h"
+#include "ai_monster_squad_manager.h"
+#include "../../actor.h"
+#include "../../level.h"
 
 CMonsterEnemyMemory::CMonsterEnemyMemory()
 {
@@ -23,6 +27,12 @@ void CMonsterEnemyMemory::init_external(CBaseMonster *M, TTime mem_time)
 	time_memory = mem_time;
 }
 
+void CMonsterEnemyMemory::load(LPCSTR section)
+{
+	m_feel_enemy_max_distance					= READ_IF_EXISTS(pSettings, r_float, section, "feel_enemy_max_distance", 3.f);
+	m_feel_enemy_who_just_hit_max_distance		= READ_IF_EXISTS(pSettings, r_float, section, "feel_enemy_who_just_hit_max_distance", 20.f);
+	m_feel_enemy_who_made_sound_max_distance	= READ_IF_EXISTS(pSettings, r_float, section, "feel_enemy_who_made_sound_max_distance", 30.f);
+}
 
 void CMonsterEnemyMemory::update() 
 {
@@ -31,6 +41,7 @@ void CMonsterEnemyMemory::update()
 	for (xr_vector<const CEntityAlive *>::const_iterator I = monster->memory().enemy().objects().begin(); I != monster->memory().enemy().objects().end(); ++I) {
 		if (monster->memory().visual().visible_now(*I)) add_enemy(*I);
 	}
+	feel_enemies				();
 
 	// удалить устаревших врагов
 	remove_non_actual();
@@ -41,6 +52,42 @@ void CMonsterEnemyMemory::update()
 		float	dist = monster->Position().distance_to(it->second.position);
 		it->second.danger = (1 + relation_value*relation_value*relation_value) / (1 + dist);
 	}
+}
+
+void CMonsterEnemyMemory::feel_enemies()
+{
+	static const u32			hit_time = 1000, sound_time = 2000;
+
+	if (monster->HitMemory.is_hit() && (monster->HitMemory.get_last_hit_time() + hit_time > time()))
+		feel_enemy				(smart_cast<const CEntityAlive*>(monster->HitMemory.get_last_hit_object()), m_feel_enemy_who_just_hit_max_distance);
+
+	if (monster->SoundMemory.IsRememberSound()) {
+		const SoundElem			&sound = monster->SoundMemory.GetSound();
+		if ((sound.type == WEAPON_SHOOTING) && (sound.time + sound_time > time()))
+			feel_enemy			(smart_cast<const CEntityAlive*>(sound.who), m_feel_enemy_who_made_sound_max_distance);
+	}
+
+	// one who has crept up is smelt, but not through a wall
+	if (g_actor && (g_actor->Position().distance_to(monster->Position()) < m_feel_enemy_max_distance)) {
+		Fvector					from, to;
+		monster->Center			(from);
+		g_actor->Center			(to);
+		to.sub					(from);
+		const float				distance = to.magnitude();
+		if (fis_zero(distance) || !Level().ObjectSpace.RayTest(from, to.div(distance), distance, collide::rqtStatic, NULL, monster))
+			feel_enemy			(g_actor, m_feel_enemy_max_distance);
+	}
+}
+
+void CMonsterEnemyMemory::feel_enemy(const CEntityAlive *enemy, float max_distance)
+{
+	if (!enemy || (enemy->Position().distance_to(monster->Position()) > max_distance) || !monster->memory().enemy().useful(enemy)) return;
+
+	if (m_objects.find(enemy) == m_objects.end())
+		Msg("PROBE_BEAST %s feels %s, %.1f m of %.1f", *monster->cName(), *enemy->cName(), enemy->Position().distance_to(monster->Position()), max_distance); // PROBE
+
+	add_enemy					(enemy);
+	monster_squad().get_squad	(monster)->set_home_in_danger();
 }
 
 void CMonsterEnemyMemory::add_enemy(const CEntityAlive *enemy)

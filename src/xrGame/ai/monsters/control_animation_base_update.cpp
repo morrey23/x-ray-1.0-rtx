@@ -93,6 +93,16 @@ char *dbg_anim_name_table[] = {
 	"eAnimGraviPrepare",
 	"eAnimGraviFire",
 	
+	"eAnimHomeWalkGrowl",
+	"eAnimHomeWalkSmelling",
+
+	"eAnimAttackOnRunLeft",
+	"eAnimAttackOnRunRight",
+
+	"eAnimShieldStart",
+	"eAnimShieldContinue",
+	"eAnimAntiAimAbility",
+
 	"eAnimCount",
 	"eAnimUndefined"
 };
@@ -135,6 +145,11 @@ void CControlAnimationBase::update()
 // Out:	установить анимацию в cur_anim_info().motion
 void CControlAnimationBase::SelectAnimation()
 {
+	if (m_override_animation != eAnimUndefined) {
+		SetCurAnim					(m_override_animation);
+		return;
+	}
+
 	EAction							action = m_tAction;
 	if (m_object->control().path_builder().is_moving_on_path() && m_object->path().enabled()) action = GetActionFromPath();
 

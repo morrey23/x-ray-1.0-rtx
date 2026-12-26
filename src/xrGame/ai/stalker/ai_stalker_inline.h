@@ -316,6 +316,11 @@ IC	const smart_cover::hurdle &CAI_Stalker::hurdle				() const
 	return					(m_hurdle);
 }
 
+IC	const smart_cover::hurdle &CAI_Stalker::ledge				() const
+{
+	return					(m_ledge);
+}
+
 IC	void CAI_Stalker::sniper_fire_mode							(bool value)
 {
 	m_sniper_fire_mode		= value;

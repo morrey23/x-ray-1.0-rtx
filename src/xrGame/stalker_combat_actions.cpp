@@ -2208,7 +2208,8 @@ void CStalkerCombatActionGlobalAnimation::get_up		()
 bool CStalkerCombatActionGlobalAnimation::update_started	(CActionPlannerActionScript<CAI_Stalker> &planner)
 {
 	CPropertyStorage const				&storage = planner.CScriptActionPlanner::m_storage;
-	if (storage.property(eWorldPropertyStartedToJumpOver) && planner.object().animation().global_selector()) {
+	bool const							moves = storage.property(eWorldPropertyStartedToJumpOver) || storage.property(eWorldPropertyStartedToKickThing);
+	if ((moves && planner.object().animation().global_selector()) || storage.property(eWorldPropertyStartedToClimb)) {
 		planner.current_action().execute	();
 		return							(true);
 	}
@@ -2486,7 +2487,8 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 
 	// the frame ends with this position, whatever the movement manager has put there
 	object().NET_Last.p_pos				= m_hurdle.position(*smart_cast<IKinematicsAnimated*>(object().Visual()),blend->timeCurrent);
-	object().NET_Last.p_pos.y			+= s_jump_blend_lift*4.f*blend->blendAmount*(1.f - blend->blendAmount);
+	if (m_hurdle.m_motion != smart_cover::hurdle::eMotionClimb)
+		object().NET_Last.p_pos.y		+= s_jump_blend_lift*4.f*blend->blendAmount*(1.f - blend->blendAmount);
 
 	if (blend->timeCurrent >= m_hurdle.m_finish_time) {
 		complete						();
@@ -2737,7 +2739,7 @@ void CStalkerCombatActionAttackMelee::hit_enemy		()
 	if (pushed)
 		shove							(*enemy,direction);
 	else
-		hit								(*enemy,direction);
+		hit								(*enemy,direction,object().melee_hit_power(),s_blow_impulse,"bip01_head");
 	enemy->stun							(object().melee_stun_power(),object().Position());
 
 	if (!m_hit_sound._handle())
@@ -2746,33 +2748,9 @@ void CStalkerCombatActionAttackMelee::hit_enemy		()
 	enemy->Center						(center);
 	m_hit_sound.play_no_feedback		(&object(),0,0.f,&center);
 
-	CActor								*actor = smart_cast<CActor*>(enemy);
-	if (!actor)
-		return;
-
-	actor->lock_accel_for				(s_lock_accel_time);
-	LPCSTR								section = READ_IF_EXISTS(pSettings,r_string,*object().cNameSect(),"actor_hit_effect",0);
-	AddHitEffector						(actor,effBigMonsterHit,section,direction,pushed ? s_shove_shake : s_blow_shake);
-}
-
-void CStalkerCombatActionAttackMelee::hit			(const CEntityAlive &enemy, const Fvector &direction)
-{
-	IKinematics							*kinematics = smart_cast<IKinematics*>(const_cast<CEntityAlive&>(enemy).Visual());
-	u16 const							head = kinematics->LL_BoneID("bip01_head");
-
-	NET_Packet							P;
-	SHit								HS;
-	HS.GenHeader						(GE_HIT,enemy.ID());
-	HS.whoID							= object().ID();
-	HS.weaponID							= object().ID();
-	HS.dir								= direction;
-	HS.power							= object().melee_hit_power();
-	HS.boneID							= enemy.human_being() && (head != BI_NONE) ? head : kinematics->LL_GetBoneRoot();
-	HS.p_in_bone_space					= Fvector().set(0.f,0.f,0.f);
-	HS.impulse							= s_blow_impulse;
-	HS.hit_type							= ALife::eHitTypeStrike;
-	HS.Write_Packet						(P);
-	object().u_EventSend				(P);
+	shake								(*enemy,direction,pushed ? s_shove_shake : s_blow_shake);
+	if (CActor *actor = smart_cast<CActor*>(enemy))
+		actor->lock_accel_for			(s_lock_accel_time);
 }
 
 void CStalkerCombatActionAttackMelee::shove			(CEntityAlive &enemy, const Fvector &direction)
@@ -3392,6 +3370,7 @@ void CStalkerCombatActionSmartCover::finalize		()
 {
 	inherited::finalize					();
 
+	Msg									("PROBE_POSE %d leaves after %.1f s in state %d",object().ID(),float(Device.dwTimeGlobal - start_level_time())/1000.f,m_state); // PROBE
 	unbind_global_selector				();
 	m_storage->set_property				(eWorldPropertyStartedToLieDown,false);
 	if (!object().g_Alive())
@@ -3429,7 +3408,8 @@ void CStalkerCombatActionSmartCover::execute		()
 	if (!loophole)
 		return;
 
-	if ((loophole->m_description != m_loophole.m_description) || !loophole->m_position.similar(m_loophole.m_position)) {
+	bool const							other_place = (loophole->m_description != m_loophole.m_description) || !loophole->m_position.similar(m_loophole.m_position);
+	if (!m_loophole.m_description || (other_place && !stays())) {
 		if (m_storage->property(eWorldPropertyStartedToLieDown)) {
 			get_up						();
 			return;
@@ -3451,7 +3431,9 @@ void CStalkerCombatActionSmartCover::execute		()
 	bool const							near_enemy = object().memory().visual().visible_now(enemy) && (object().Position().distance_to_sqr(enemy->Position()) < _sqr(lies ? s_near_lying_distance : MIN_SUITABLE_ENEMY_DISTANCE));
 	bool const							blocked = (m_state == eStateFire) && object().fire_blocked();
 	bool const							known = (m_state == eStateIdle) && object().should_change_place();
-	if (seen || near_enemy || blocked || known || ((m_state == eStateIdle) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object()))) {
+	bool const							no_use = seen || blocked || known || ((m_state == eStateIdle) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object()));
+	if (near_enemy || (no_use && !stays())) {
+		Msg								("PROBE_POSE %d gives up after %.1f s in state %d : near %d seen %d blocked %d known %d",object().ID(),float(Device.dwTimeGlobal - start_level_time())/1000.f,m_state,near_enemy,seen,blocked,known); // PROBE
 		object().best_cover_invalidate	();
 		return;
 	}
@@ -3703,6 +3685,19 @@ void CStalkerCombatActionSmartCover::setup_sight	()
 		object().sight().setup			(CSightAction(enemy,true,true));
 	else
 		object().sight().setup			(CSightAction(SightManager::eSightTypePosition,object().memory().memory(enemy).m_object_params.m_position,true));
+}
+
+// A pose is worth the trouble only if he remains in it for a while, and a motion that is cut off looks bad. Only the enemy at hand, a grenade or a bullet drives him out
+bool CStalkerCombatActionSmartCover::stays			() const
+{
+	static u32 const					s_min_time = 4000;
+
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	if (!m_loophole.m_description || !enemy || !enemy->human_being() || object().enemy_near() || object().grenade() || (object().memory().hit().last_hit_time() > start_level_time()))
+		return							(false);
+
+	bool const							rests = (m_state == eStateIdle) || (m_state == eStateFire) || (m_state == eStateLookout) || (m_state == eStateBlind) || (m_state == eStateReload) || (m_state == eStateDetour);
+	return								(!rests || (Device.dwTimeGlobal < start_level_time() + s_min_time));
 }
 
 bool CStalkerCombatActionSmartCover::looked_out		() const

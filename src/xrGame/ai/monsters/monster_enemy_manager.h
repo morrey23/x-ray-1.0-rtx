@@ -38,6 +38,7 @@ public:
 						~CMonsterEnemyManager		();
 	void				init_external				(CBaseMonster *M);
 	void				reinit						();
+	void				remove_links				(CObject *O);
 
 	void				update						();
 

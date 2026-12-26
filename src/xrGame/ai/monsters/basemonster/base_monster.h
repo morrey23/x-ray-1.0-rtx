@@ -139,6 +139,14 @@ public:
 	virtual void			HitEntity						(const CEntity *pEntity, float fDamage, float impulse, Fvector &dir);
 	virtual	void			HitEntityInJump					(const CEntity *pEntity) {}
 
+	enum EReach {
+		eReachBite,				// from the ground
+		eReachLeap,				// or by a leap, if it leaps
+	};
+			float			reach_height					(EReach reach) const;	// over its own place, of the feet of the one whom it gets
+
+	virtual bool			can_use_agressive_jump			(const CObject *enemy) {return false;}	// from nearby and more often
+
 	virtual	void			on_before_sell					(CInventoryItem *item);
 			float			GetSatiety						()							{return 0.5f;}
 			void			ChangeSatiety					(float v)					{}
@@ -200,6 +208,7 @@ public:
 	virtual bool			ability_rotation_jump			() {return false;}
 	virtual bool			ability_jump_over_physics		() {return false;}
 	virtual bool			ability_pitch_correction		() {return true;}
+	virtual bool			ability_hide_in_cover			() {return true;}	// from an enemy whom he does not get
 	// ---------------------------------------------------------------------------------
 	
 	virtual void			event_on_step					() {}
@@ -262,6 +271,31 @@ public:
 	bool					check_eated_corpse_draggable	();
 
 	void					SetEnemy						(const CEntityAlive *sent);
+
+private:
+	u32						m_time_enemy_accessible;		// the last time
+			bool			can_reach						(const CEntityAlive &enemy);
+
+public:
+			bool			enemy_accessible				();
+
+	// the keys aom_*, see CStateMonsterAttackOnRun
+	struct SAttackOnMoveParams {
+		bool				enabled;
+		float				far_radius;						// he runs round the enemy so far from him
+		float				attack_radius;					// and passes so far to the side of him
+		float				prediction_factor;
+		u32					max_go_close_time;
+		u32					prepare_time;					// of the run round him
+		u32					update_side_period;
+	};
+	const SAttackOnMoveParams	&get_attack_on_move_params	() const {return m_attack_on_move_params;}
+
+private:
+	SAttackOnMoveParams		m_attack_on_move_params;
+			void			load_attack_on_move_params		(LPCSTR section);
+
+public:
 
 	bool					hear_dangerous_sound;
 	bool					hear_interesting_sound;
@@ -337,6 +371,7 @@ public:
 	void				on_kill_enemy				(const CEntity *obj);
 	void				Hit_Psy						(CObject *object, float value);
 	void				Hit_Wound					(CObject *object, float value, const Fvector &dir, float impulse);
+	void				Hit_Weapon					(CObject *object, const Fvector &speed);	// it flies out of his hands
 	CParticlesObject	*PlayParticles				(const shared_str& name, const Fvector &position, const Fvector &dir, BOOL auto_remove = TRUE, BOOL xformed = TRUE);
 	void				load_effector				(LPCSTR section, LPCSTR line, SAttackEffector &effector);
 
@@ -413,6 +448,7 @@ protected:
 
 	float							m_fSkinArmor;
 	float							m_fHitFracMonster;
+	float							m_bite_height;
 	//////////////////////////////////////////////////////////////////////////
 	// Critical Wounded
 	//////////////////////////////////////////////////////////////////////////

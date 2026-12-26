@@ -434,7 +434,7 @@ class CStalkerCombatActionJumpOver : public CStalkerCombatActionGlobalAnimation 
 protected:
 	typedef CStalkerCombatActionGlobalAnimation inherited;
 
-private:
+protected:
 	smart_cover::hurdle	m_hurdle;
 	u32					m_next_look_time;	// before himself, while he goes along the floor
 
@@ -446,14 +446,16 @@ public:
 
 protected:
 	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		complete						();
 
-private:
-			bool		find_hurdle						();
+protected:
 			Fvector		direction						() const;
 			void		set_destination					(const Fvector &position);
 			void		jump							();
+
+private:
+			bool		find_hurdle						();
 			void		move							(CBlend *blend);
-			void		complete						();
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -488,7 +490,6 @@ private:
 
 			void		approach						();
 			void		hit_enemy						();
-			void		hit								(const CEntityAlive &enemy, const Fvector &direction);
 			void		shove							(CEntityAlive &enemy, const Fvector &direction);
 };
 
@@ -679,6 +680,7 @@ public:
 	virtual void		initialize						();
 	virtual void		execute							();
 	virtual void		finalize						();
+			bool		stays							() const;	// whatever else he could do now
 			bool		looked_out						() const;
 			bool		fires_blindly					() const;
 			bool		can_throw_grenade				() const;	// and does not leave the pose

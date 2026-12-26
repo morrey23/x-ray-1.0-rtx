@@ -23,6 +23,11 @@ public:
 	virtual bool	ability_can_drag		() {return true;}
 	virtual u32		get_attack_rebuild_time	();
 
+	virtual bool	check_start_conditions	(ControlCom::EControlType type);
+	virtual void	on_activate_control		(ControlCom::EControlType type);
+	virtual bool	can_use_agressive_jump	(const CObject *enemy);
+	virtual void	HitEntityInJump			(const CEntity *pEntity);
+
 public:
 			// an animation that a state of the pack plays instead of the usual ones, see get_current_animation
 			void	set_current_animation	(u32 curr_anim = u32(-1));

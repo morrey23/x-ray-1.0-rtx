@@ -33,6 +33,7 @@ CStalkerAnimationManager::CStalkerAnimationManager	(CAI_Stalker *object) :
 	m_start_new_script_animation( false ),
 	m_global_hand_usage			( false ),
 	m_barrel_lift				( 0.f ),
+	m_barrel_wall_time			( 0 ),
 	m_barrel_rotation			( Fidentity )
 {
 }
@@ -43,7 +44,6 @@ void CStalkerAnimationManager::reinit				()
 	m_current_direction			= eMovementDirectionForward;
 	m_target_direction			= eMovementDirectionForward;
 	m_previous_speed_direction	= eMovementDirectionForward;
-	m_start_body_offset			= 0.f;
 
 	m_change_direction_time		= 0;
 	m_looking_back				= 0;

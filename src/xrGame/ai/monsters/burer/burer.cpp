@@ -4,6 +4,10 @@
 #include "../../../characterphysicssupport.h"
 #include "../../../actor.h"
 #include "../../../ActorEffector.h"
+#include "../../../ActorCondition.h"
+#include "../../../inventory.h"
+#include "../../../weapon.h"
+#include "../../../grenade.h"
 #include "burer_state_manager.h"
 #include "../../../../Include/xrRender/KinematicsAnimated.h"
 #include "../../../sound_player.h"
@@ -15,6 +19,8 @@
 #include "../control_animation_base.h"
 #include "../control_movement_base.h"
 #include "burer_fast_gravi.h"
+
+#define GRAVI_STUN_POWER	.4f		// of an explosion at his feet
 
 bool CBurer::can_scan = true;
 
@@ -43,12 +49,16 @@ void CBurer::reinit()
 	DeactivateShield			();
 
 	time_last_scan				= 0;
+
+	m_anti_aim_level			= 0.f;
+	m_time_next_anti_aim		= 0;
 }
 
 void CBurer::net_Destroy()
 {
 	inherited::net_Destroy();
 	TScanner::on_destroy();
+	CTelekinesis::deactivate();
 }
 
 void CBurer::reload(LPCSTR section)
@@ -84,6 +94,9 @@ void CBurer::Load(LPCSTR section)
 	::Sound->create(sound_tele_hold,	pSettings->r_string(section,"sound_tele_hold"),	st_Effect,SOUND_TYPE_WORLD);
 	::Sound->create(sound_tele_throw,	pSettings->r_string(section,"sound_tele_throw"),st_Effect,SOUND_TYPE_WORLD);
 
+	m_gravi_cooldown				= READ_IF_EXISTS(pSettings,r_u32,section,"Gravi_Cooldown",5000);
+	m_gravi_min_dist				= READ_IF_EXISTS(pSettings,r_float,section,"Gravi_MinDist",6.f);
+	m_gravi_max_dist				= READ_IF_EXISTS(pSettings,r_float,section,"Gravi_MaxDist",30.f);
 	m_gravi_speed					= pSettings->r_u32(section,"Gravi_Speed");
 	m_gravi_step					= pSettings->r_u32(section,"Gravi_Step");
 	m_gravi_time_to_hold			= pSettings->r_u32(section,"Gravi_Time_To_Hold");
@@ -97,8 +110,30 @@ void CBurer::Load(LPCSTR section)
 	m_tele_object_min_mass			= pSettings->r_float(section,"Tele_Object_Min_Mass");
 	m_tele_object_max_mass			= pSettings->r_float(section,"Tele_Object_Max_Mass");
 	m_tele_find_radius				= pSettings->r_float(section,"Tele_Find_Radius");
+	m_tele_max_time					= READ_IF_EXISTS(pSettings,r_u32,section,"Tele_Max_Time",10000);
+	m_tele_min_distance				= READ_IF_EXISTS(pSettings,r_float,section,"Tele_Min_Distance",15.f);
+	m_tele_max_distance				= READ_IF_EXISTS(pSettings,r_float,section,"Tele_Max_Distance",50.f);
+	m_tele_raise_speed				= READ_IF_EXISTS(pSettings,r_float,section,"Tele_Raise_Speed",3.f);
+	m_tele_fly_velocity				= READ_IF_EXISTS(pSettings,r_float,section,"Tele_Fly_Velocity",30.f);
+	m_tele_object_height			= READ_IF_EXISTS(pSettings,r_float,section,"Tele_Object_Height",2.f);
 
 	particle_fire_shield			= pSettings->r_string(section,"Particle_Shield");
+	m_shield_cooldown				= READ_IF_EXISTS(pSettings,r_u32,section,"shield_cooldown",4000);
+	m_shield_time					= READ_IF_EXISTS(pSettings,r_u32,section,"shield_time",3000);
+	m_shield_keep_particle			= READ_IF_EXISTS(pSettings,r_string,section,"shield_keep_particle","");
+	m_shield_keep_particle_period	= READ_IF_EXISTS(pSettings,r_u32,section,"shield_keep_particle_period",1000);
+
+	m_runaway_distance				= READ_IF_EXISTS(pSettings,r_float,section,"runaway_distance",6.f);
+	m_normal_distance				= READ_IF_EXISTS(pSettings,r_float,section,"normal_distance",12.f);
+	m_max_runaway_time				= READ_IF_EXISTS(pSettings,r_u32,section,"max_runaway_time",3500);
+
+	m_anti_aim_timeout					= u32(1000.f*READ_IF_EXISTS(pSettings,r_float,section,"anti_aim_timeout",5.f));
+	m_anti_aim_max_angle				= READ_IF_EXISTS(pSettings,r_float,section,"anti_aim_max_angle",.5f);
+	m_anti_aim_detection_gain_speed		= READ_IF_EXISTS(pSettings,r_float,section,"anti_aim_detection_gain_speed",1.f);
+	m_anti_aim_detection_loose_speed	= READ_IF_EXISTS(pSettings,r_float,section,"anti_aim_detection_loose_speed",.1f);
+	m_weapon_drop_velocity				= READ_IF_EXISTS(pSettings,r_float,section,"weapon_drop_velocity",8.f);
+	m_weapon_drop_stamina_k				= READ_IF_EXISTS(pSettings,r_float,section,"weapon_drop_stamina_k",.7f);
+	m_weight_to_stamina_hit				= READ_IF_EXISTS(pSettings,r_float,section,"weight_to_stamina_hit",.27f);
 	
 	SVelocityParam &velocity_none		= move().get_velocity(MonsterMovement::eVelocityParameterIdle);	
 	SVelocityParam &velocity_turn		= move().get_velocity(MonsterMovement::eVelocityParameterStand);
@@ -120,6 +155,11 @@ void CBurer::Load(LPCSTR section)
 	anim().AddAnim(eAnimRunDamaged,		"stand_run_dmg_",		-1,	&velocity_run_dmg,		PS_STAND, 	"fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r");
 
 	anim().AddAnim(eAnimAttack,			"stand_attack_",		-1, &velocity_turn,			PS_STAND, 	"fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r");
+
+	// one hand before him, the other one up; both hands to himself
+	anim().AddAnim(eAnimShieldStart,	"stand_tele_",			0, &velocity_none,			PS_STAND, 	"fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r");
+	anim().AddAnim(eAnimShieldContinue,	"stand_tele_",			1, &velocity_none,			PS_STAND, 	"fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r");
+	anim().AddAnim(eAnimAntiAimAbility,	"stand_gravi_",			0, &velocity_none,			PS_STAND, 	"fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r");
 
 	anim().AddAnim(eAnimDie,			"stand_die_",			-1, &velocity_none,				PS_STAND, 	"fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r");
 
@@ -163,6 +203,71 @@ void CBurer::shedule_Update(u32 dt)
 	TScanner::schedule_update		();
 
 	(!EnemyMan.get_enemy()) ? TScanner::enable() : TScanner::disable();
+
+	if (g_Alive()) update_anti_aim	(dt);
+}
+
+static CWeapon *get_active_weapon(const CEntityAlive *enemy)
+{
+	const CInventoryOwner	*owner = smart_cast<const CInventoryOwner*>(enemy);
+	return				(owner ? smart_cast<CWeapon*>(owner->inventory().ActiveItem()) : 0);
+}
+
+bool CBurer::is_enemy_reloading()
+{
+	CWeapon				*weapon = get_active_weapon(EnemyMan.get_enemy());
+	return				(weapon && (weapon->GetState() == CWeapon::eReload));
+}
+
+void CBurer::update_anti_aim(u32 dt)
+{
+	const CEntityAlive	*enemy = EnemyMan.get_enemy();
+	if (!enemy || (m_time_next_anti_aim > time())) {
+		m_anti_aim_level	= 0.f;
+		return;
+	}
+
+	float				gain = 0.f;
+	if (get_active_weapon(enemy) && EnemyMan.see_enemy_now()) {
+		Fvector			center, to_me, direction;
+		Center			(center);
+		to_me.sub		(center, get_head_position(const_cast<CEntityAlive*>(enemy))).normalize_safe();
+		if (enemy == g_actor)	direction.set(g_actor->Cameras().Direction());
+		else			direction.set(enemy->Direction());
+
+		const float		angle = acosf(clampr(direction.dotproduct(to_me), -1.f, 1.f));
+		gain			= m_anti_aim_detection_gain_speed*_sqr(1.f - _min(angle, m_anti_aim_max_angle)/m_anti_aim_max_angle);
+	}
+
+	m_anti_aim_level	= clampr(m_anti_aim_level + (gain - m_anti_aim_detection_loose_speed)*float(dt)/1000.f, 0.f, 1.f);
+}
+
+void CBurer::pull_weapon()
+{
+	m_anti_aim_level	= 0.f;
+	m_time_next_anti_aim	= time() + m_anti_aim_timeout;
+
+	CEntityAlive		*enemy = const_cast<CEntityAlive*>(EnemyMan.get_enemy());
+	CWeapon				*weapon = get_active_weapon(enemy);
+	if (!weapon || !EnemyMan.see_enemy_now())	return;
+
+	Fvector				speed = Fvector().sub(Position(), enemy->Position()).normalize_safe();
+	speed.y				= _max(speed.y, .3f);
+	speed.normalize		().mul(m_weapon_drop_velocity);
+
+	// the actor is stronger than the others : the heavier the weapon is the more breath he needs to hold it
+	if (enemy == g_actor) {
+		if (GodMode())	return;
+
+		const float		stamina_hit = weapon->Weight()*m_weight_to_stamina_hit;
+		const bool		is_holding = (g_actor->conditions().GetPower() >= stamina_hit*m_weapon_drop_stamina_k);
+		Msg("PROBE_BEAST %s pulls at the weapon of %s, power %.2f of %.2f", *cName(), *enemy->cName(), g_actor->conditions().GetPower(), stamina_hit*m_weapon_drop_stamina_k); // PROBE
+		g_actor->conditions().PowerHit(stamina_hit, false);
+		AddHitEffector	(g_actor, effBigMonsterHit, pSettings->r_string(cNameSect(), "actor_hit_effect"), speed, 1.f);
+		if (is_holding)	return;
+	}
+
+	Hit_Weapon			(enemy, speed);
 }
 
 void CBurer::CheckSpecParams(u32 spec_params)
@@ -228,6 +333,8 @@ void CBurer::UpdateGraviObject()
 				impulse_dir.normalize();
 
 				HitEntity(m_gravi_object.enemy, m_gravi_hit_power, m_gravi_impulse_to_enemy, impulse_dir);
+				const_cast<CEntityAlive*>(m_gravi_object.enemy)->stun(GRAVI_STUN_POWER, Position());
+				Msg("PROBE_BEAST the wave of %s hits %s, %.1f m", *cName(), *m_gravi_object.enemy->cName(), Position().distance_to(m_gravi_object.enemy->Position())); // PROBE
 				m_gravi_object.deactivate();
 				return;
 			}
@@ -306,6 +413,21 @@ void CBurer::StopGraviPrepare()
 	pA->CParticlesPlayer::StopParticles(particle_gravi_prepare, BI_NONE, true);
 }
 
+CPhysicsShellHolder *CBurer::FindGrenade()
+{
+	m_nearest.clear_not_free		();
+	Level().ObjectSpace.GetNearest	(m_nearest, Position(), m_tele_find_radius, NULL);
+
+	for (u32 i=0; i<m_nearest.size(); i++) {
+		CGrenade	*grenade = smart_cast<CGrenade*>(m_nearest[i]);
+		if (grenade && grenade->PPhysicsShell() && grenade->PPhysicsShell()->isActive() && grenade->PPhysicsShell()->get_ApplyByGravity() &&
+			(grenade->destroy_time() != u32(-1)) && !CTelekinesis::is_active_object(grenade))
+			return	grenade;
+	}
+
+	return			0;
+}
+
 void CBurer::StartTeleObjectParticle(CGameObject *pO) 
 {
 	CParticlesPlayer* PP = smart_cast<CParticlesPlayer*>(pO);
@@ -349,7 +471,7 @@ void CBurer::Die(CObject* who)
 	TScanner::on_destroy();
 
 	if (com_man().ta_is_active()) com_man().ta_deactivate();
-	CTelekinesis::Deactivate();
+	CTelekinesis::deactivate();
 }
 
 void CBurer::on_scanning()
@@ -370,6 +492,8 @@ void CBurer::net_Relcase(CObject *O)
 	inherited::net_Relcase		(O);
 
 	TTelekinesis::remove_links	(O);
+
+	if (m_gravi_object.enemy == O) m_gravi_object.deactivate();
 }
 
 

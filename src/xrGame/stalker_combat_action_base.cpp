@@ -27,6 +27,8 @@
 #include "inventory.h"
 #include "weapon.h"
 #include "ExplosiveItem.h"
+#include "actor.h"
+#include "ActorEffector.h"
 #include "sight_manager.h"
 #include "ai_object_location.h"
 #include "ai_space.h"
@@ -137,6 +139,33 @@ bool CStalkerActionCombatBase::fire_at_thing		()
 	else
 		object().CObjectHandler::set_goal	(eObjectActionFire1,object().best_weapon(),min_size,max_size,min_interval,max_interval);
 	return								(true);
+}
+
+// a beast has other bones
+void CStalkerActionCombatBase::hit					(const CEntityAlive &enemy, const Fvector &direction, float power, float impulse, LPCSTR bone_name)
+{
+	IKinematics							*kinematics = smart_cast<IKinematics*>(const_cast<CEntityAlive&>(enemy).Visual());
+	u16 const							bone_id = enemy.human_being() ? kinematics->LL_BoneID(bone_name) : BI_NONE;
+
+	NET_Packet							P;
+	SHit								HS;
+	HS.GenHeader						(GE_HIT,enemy.ID());
+	HS.whoID							= object().ID();
+	HS.weaponID							= object().ID();
+	HS.dir								= direction;
+	HS.power							= power;
+	HS.boneID							= bone_id != BI_NONE ? bone_id : kinematics->LL_GetBoneRoot();
+	HS.p_in_bone_space					= Fvector().set(0.f,0.f,0.f);
+	HS.impulse							= impulse;
+	HS.hit_type							= ALife::eHitTypeStrike;
+	HS.Write_Packet						(P);
+	object().u_EventSend				(P);
+}
+
+void CStalkerActionCombatBase::shake				(CEntityAlive &enemy, const Fvector &direction, float factor)
+{
+	if (CActor *actor = smart_cast<CActor*>(&enemy))
+		AddHitEffector					(actor,effBigMonsterHit,READ_IF_EXISTS(pSettings,r_string,*object().cNameSect(),"actor_hit_effect",0),direction,factor);
 }
 
 void CStalkerActionCombatBase::aim_ready			()
