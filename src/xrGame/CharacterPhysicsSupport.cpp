@@ -467,6 +467,8 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 
 	CAI_Stalker* const	holder = m_EntityAlife.cast_stalker();
 	IKinematics* const	K = m_EntityAlife.Visual( )->dcast_PKinematics( );
+	if (m_EntityAlife.IsTorn())
+		m		= MotionID();
 	if (holder && (holder->wounded() || in_jump || K->LL_GetTransform( K->LL_GetBoneRoot() ).c.y < min_motion_height/* || holder->movement().current_params().cover())*/ ))
 		m		= MotionID();
 	Msg("PROBE_DEATH %s kill: wounded %d motion %d hit type %d by %s behind %d", *m_EntityAlife.cName(), holder && holder->wounded(), m.valid(), H.type(), H.who ? *H.who->cName() : "-", H.direction().dotproduct( prev_pose.k ) > .5f); // PROBE

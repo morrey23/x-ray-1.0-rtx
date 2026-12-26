@@ -5,6 +5,7 @@
 
 class IWallMarkArray;
 class IRenderVisual;
+class IKinematics;
 
 // What is torn from a body : a lump of meat, a bone, a rag, a drop of blood. It flies, strikes the walls and the floor and leaves blood on them,
 // rolls, lies and is gone after a time. It is no object of the game : nobody runs into it, and neither the server nor the saves know of it
@@ -30,11 +31,15 @@ public:
 	virtual void			renderable_Render	();
 
 	static void				Load				(LPCSTR section);
+	// All that hangs on the bone comes off as it is now : the model of the body once more, with the rest of it hidden. place : from the body to the world, it has to live as long as the body
+	static void				TearLimb			(IKinematics& body, const Fmatrix& place, LPCSTR model, u16 bone, const Fvector& velocity, IWallMarkArray* marks, float mark_size);
 
 protected:
 	virtual					~CBodyPiece			();
 
 private:
+	static void				StainStump			(IKinematics& body, const Fmatrix& place, const Fvector& joint, IWallMarkArray* marks);
+
 	void					Fly					(float time);
 	void					Roll				(float time);
 	void					Strike				(const Fvector& dir, const collide::rq_result& surface);

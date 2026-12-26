@@ -60,6 +60,8 @@ LPCSTR CEntityAlive::m_szBodyPieceDrop = NULL;
 u32	  CEntityAlive::m_dwBodyPiecesMax = 0;
 float CEntityAlive::m_fBodyPieceDrops = 0.f;
 float CEntityAlive::m_fTearHit = 0.f;
+LPCSTR CEntityAlive::m_szTearBones = NULL;
+u32	  CEntityAlive::m_dwTearLimbsMax = 0;
 
 //капание крови
 FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodDropsVector = NULL;
@@ -115,6 +117,8 @@ CEntityAlive::CEntityAlive()
 	m_BloodPoolBone			= BI_NONE;
 	m_fBloodPoolSize		= 0.f;
 	m_fBloodPoolTime		= 0.f;
+	m_dwTornLimbs			= 0;
+	m_vTornVelocity.set		(0.f, 0.f, 0.f);
 }
 
 CEntityAlive::~CEntityAlive()
@@ -209,6 +213,8 @@ void CEntityAlive::LoadBloodyWallmarks (LPCSTR section)
 	m_dwBodyPiecesMax		= pSettings->r_u32(section, "pieces_max");
 	m_fBodyPieceDrops		= pSettings->r_float(section, "piece_drops");
 	m_fTearHit				= _max(pSettings->r_float(section, "tear_hit"), EPS);
+	m_szTearBones			= pSettings->r_string(section, "tear_bones");
+	m_dwTearLimbsMax		= pSettings->r_u32(section, "tear_limbs");
 	CBodyPiece::Load		(section);
 
 	// smaller wounds bleed too
@@ -310,6 +316,7 @@ void CEntityAlive::shedule_Update(u32 dt)
 	UpdateBloodDrops	();
 	UpdateBloodTrail	();
 	UpdateBloodPool		();
+	UpdateTornLimbs		();
 	//обновить раны
 	conditions().UpdateWounds		();
 
@@ -339,6 +346,7 @@ BOOL CEntityAlive::net_Spawn	(CSE_Abstract* DC)
 	m_BloodWounds.clear			();
 	m_ParticleWounds.clear		();
 	m_BloodPoolBone				= BI_NONE;
+	m_dwTornLimbs				= 0;
 
 	//добавить кровь и огонь на партиклы, если нужно
 	for(WOUND_VECTOR::const_iterator it = conditions().wounds().begin(); conditions().wounds().end() != it; ++it)
@@ -502,6 +510,12 @@ void CEntityAlive::BloodyWallmarks (const SHit& hit)
 		BloodySplash(hit, start_pos);
 }
 
+// 1 throws what is torn off as far as it usually flies
+static float GetTearForce (const SHit& hit)
+{
+	return clampr(hit.phys_impulse()/BLOOD_TEAR_IMPULSE, .6f, 1.6f);
+}
+
 // drops of different size fly in a cone along the shot, onto a wall behind him or onto the floor
 void CEntityAlive::BloodySplash (const SHit& hit, const Fvector& start_pos)
 {
@@ -522,7 +536,12 @@ void CEntityAlive::BloodySplash (const SHit& hit, const Fvector& start_pos)
 	float power = _min(hit.damage(), m_fMaxHit)/m_fNominalHit*(m_fBloodAmount - 1.f);
 	float pieces = 0.f;
 	if(eSplashBlast == type)
-		pieces = splash.pieces*(m_fBloodAmount - 1.f)*_min(hit.damage()/m_fTearHit, 2.f);
+	{
+		const float excess = hit.damage()/m_fTearHit;
+		pieces			= splash.pieces*(m_fBloodAmount - 1.f)*_min(excess, 2.f);
+		m_dwTornLimbs	= _min(u32(excess), m_dwTearLimbsMax);
+		m_vTornVelocity.mul(hit.direction(), 4.f*GetTearForce(hit));
+	}
 	if(hit.initiator() && (hit.initiator()->Position().distance_to(Position()) < m_BloodSplashNear.x))
 	{
 		power *= m_BloodSplashNear.y;
@@ -584,7 +603,7 @@ void CEntityAlive::ThrowBodyPieces (const SHit& hit, const Fvector& start_pos, u
 	CTimer			timer;	// PROBE
 	timer.Start		();		// PROBE
 	const bool		blast = ALife::eHitTypeExplosion == hit.type();
-	const float		force = blast ? clampr(hit.phys_impulse()/BLOOD_TEAR_IMPULSE, .6f, 1.6f) : .7f;
+	const float		force = blast ? GetTearForce(hit) : .7f;
 	const u32		drops = u32(float(count)*m_fBodyPieceDrops);
 	const int		kinds = _GetItemCount(m_szBodyPieces), first = ::Random.randI(kinds);
 	IKinematics*	V = smart_cast<IKinematics*>(Visual());
@@ -611,6 +630,32 @@ void CEntityAlive::ThrowBodyPieces (const SHit& hit, const Fvector& start_pos, u
 				GetBloodScale()*::Random.randF(.8f, 1.25f)*(blast ? 1.f : .5f), &**m_pBloodSplashVector, m_fBloodMarkSizeMax*.6f);
 	}
 	Msg("PROBE_PIECES %s hit type %d damage %.2f impulse %.0f pieces %d drops %d in %.2f ms", *cName(), hit.type(), hit.damage(), hit.phys_impulse(), count, drops, timer.GetElapsed_sec()*1000.f);	// PROBE
+}
+
+void CEntityAlive::UpdateTornLimbs ()
+{
+	// he has survived it by the will of a script
+	if(g_Alive())
+		m_dwTornLimbs = 0;
+	if(!m_dwTornLimbs || !character_physics_support() || !character_physics_support()->can_drop_active_weapon() || !PPhysicsShell() || !PPhysicsShell()->isFullActive())
+		return;
+
+	IKinematics*	V = smart_cast<IKinematics*>(Visual());
+	V->CalculateBones(TRUE);
+	const int		kinds = _GetItemCount(m_szTearBones), first = ::Random.randI(kinds);
+	for(int i = 0; (i < kinds) && m_dwTornLimbs; ++i)
+	{
+		string256	tmp;
+		const u16	bone = V->LL_BoneID(_GetItem(m_szTearBones, (first + i)%kinds, tmp));
+		if((BI_NONE == bone) || !V->LL_GetBoneVisible(bone))
+			continue;
+		Fvector		velocity = m_vTornVelocity;
+		velocity.mul(::Random.randF(.5f, 1.f)).mad(Fvector().random_dir(), 1.5f);
+		CBodyPiece::TearLimb(*V, XFORM(), *cNameVisual(), bone, velocity, &**m_pBloodSplashVector, m_fBloodMarkSizeMax);
+		--m_dwTornLimbs;
+		Msg("PROBE_LIMB %s loses %s", *cName(), tmp);	// PROBE
+	}
+	m_dwTornLimbs = 0;
 }
 
 // False : there is no blood for one more ray or burst now, or nobody would see it.

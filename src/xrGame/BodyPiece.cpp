@@ -5,6 +5,8 @@
 #include "../Include/xrRender/RenderVisual.h"
 #include "../Include/xrRender/Kinematics.h"
 #include "../xrEngine/vis_common.h"
+#include "../xrEngine/bone.h"
+#include "animation_utils.h"
 
 #define PIECE_GRAVITY			9.81f
 #define PIECE_FRICTION			6.f		// metres in a second that a second on the floor takes away
@@ -14,6 +16,7 @@
 #define PIECE_FLOOR				.3f		// what is steeper is a wall
 #define PIECE_SINK_TIME			2000	// then it is in the floor
 #define PIECE_DROP_TIME			4000	// it has met nothing
+#define PIECE_STUMP_MARKS		5		// of blood, where a limb was torn off
 
 xr_vector<CBodyPiece*>	CBodyPiece::m_Pieces;
 u32						CBodyPiece::m_dwLimit = 0;
@@ -62,6 +65,51 @@ CBodyPiece::CBodyPiece			(IRenderVisual* visual, EKind kind, const Fmatrix& plac
 	{
 		CBodyPiece& oldest	= *m_Pieces[m_Pieces.size() - 1 - m_dwLimit];
 		oldest.m_iLifeTime	= _min(oldest.m_iLifeTime, int(PIECE_SINK_TIME));
+	}
+}
+
+void CBodyPiece::TearLimb		(IKinematics& body, const Fmatrix& place, LPCSTR model, u16 bone, const Fvector& velocity, IWallMarkArray* marks, float mark_size)
+{
+	IRenderVisual* visual	= Render->model_Create(model);
+	IKinematics& limb		= *PKinematics(visual);
+	u64		visible			= 0;
+	for (u16 i = 0; i < body.LL_BoneCount(); ++i)
+		if (body.LL_GetBoneVisible(i) && find_in_parents(bone, i, body))
+			visible			|= u64(1) << i;
+	limb.LL_SetBonesVisible	(visible);
+
+	// what is hidden shrinks into the root, so that is where the joint has to be
+	const Fmatrix joint		= body.LL_GetTransform(bone);
+	const Fvector root		= limb.LL_GetData(limb.LL_GetBoneRoot()).bind_transform.c;
+	Fmatrix	to_limb, limb_place;
+	to_limb.invert			(joint);
+	to_limb.c.add			(root);
+	for (u16 i = 0; i < limb.LL_BoneCount(); ++i)
+		if (visible & (u64(1) << i))
+		{
+			// nothing moves it any more
+			CBoneInstance& instance		= limb.LL_GetBoneInstance(i);
+			instance.set_callback		(bctCustom, NULL, NULL, TRUE);
+			instance.mTransform.mul_43	(to_limb, body.LL_GetTransform(i));
+		}
+	limb_place.mul_43		(place, joint);
+	const Fvector at		= limb_place.c;
+	limb_place.transform_tiny	(limb_place.c, Fvector().invert(root));
+	CBodyPiece* piece		= xr_new<CBodyPiece>(visual, eSolid, limb_place, velocity, 1.f, marks, mark_size);
+
+	body.LL_SetBoneVisible	(bone, FALSE, TRUE);
+	body.CalculateBones_Invalidate	();
+	body.CalculateBones		(TRUE);
+	StainStump				(body, place, at, marks);
+	StainStump				(limb, piece->renderable.xform, at, marks);
+}
+
+void CBodyPiece::StainStump		(IKinematics& body, const Fmatrix& place, const Fvector& joint, IWallMarkArray* marks)
+{
+	for (u32 i = 0; i < PIECE_STUMP_MARKS; ++i)
+	{
+		const Fvector dir	= Fvector().random_dir();
+		::Render->add_SkeletonWallmark	(&place, &body, marks, Fvector().mad(joint, dir, -.4f), dir, ::Random.randF(.06f, .12f));
 	}
 }
 
