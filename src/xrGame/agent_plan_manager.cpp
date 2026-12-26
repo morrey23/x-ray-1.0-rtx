@@ -201,12 +201,6 @@ static bool sees						(const CEntityAlive &enemy, const CAI_Stalker &stalker)
 	return								(enemy.g_Alive() && enemy.visual_memory() && enemy.visual_memory()->visible_now(&stalker));
 }
 
-static bool has_radio					(const CAI_Stalker &stalker)
-{
-	static LPCSTR const					communities = READ_IF_EXISTS(pSettings,r_string,"ranks_properties","radio_communities","");
-	return								(!!strstr(communities,*stalker.CharacterInfo().Community().id()));
-}
-
 static u32 last_death_time				(const CAgentPlanManager::MEMBER_STORAGE &fighters)
 {
 	u32									result = 0;
@@ -449,7 +443,7 @@ CAgentPlanManager::ESign CAgentPlanManager::choose_sign	(EPlan plan, const MEMBE
 			return						(eSignRound);
 		case ePlanAttack :
 		case ePlanStrike :
-			return						(object().member().cover_detouring() && has_radio(leader) ? eSignRadio : eSignForward);
+			return						(object().member().cover_detouring() && leader.has_radio() ? eSignRadio : eSignForward);
 		case ePlanBreakAway :
 		case ePlanFallBack :
 			return						(eSignBack);

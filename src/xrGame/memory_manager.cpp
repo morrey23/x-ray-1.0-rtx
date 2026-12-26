@@ -69,6 +69,7 @@ void CMemoryManager::reinit			()
 	enemy().reinit		();
 	item().reinit		();
 	danger().reinit		();
+	m_known_places.clear	();
 }
 
 void CMemoryManager::reload			(LPCSTR section)
@@ -119,6 +120,88 @@ void CMemoryManager::update_enemies	(const bool &registered_in_combat)
 	}
 }
 
+// The visual memory of a squad is one for all, but everybody has his own eyes : who does not see the enemy knows of him what he has heard from those who do,
+// a place some metres beside him, and gets to know another one with the next cry. He has to find him there himself
+void CMemoryManager::update_known_places	()
+{
+	static const u32				s_lost_time = 1500;			// so long he knows where the one has gone whom he has just seen
+	static const u32				s_cry_time = 3000;
+	static const float				s_error_factor = .15f, s_min_error = 1.5f, s_max_error = 6.f;	// of the distance, for a man of the middle rank
+
+	if (!visual().enabled() || !m_object->g_Alive())
+		return;
+
+	squad_mask_type const			mask = m_stalker->agent_manager().member().mask(m_stalker);
+	for (const CVisibleObject &seen : visual().objects()) {
+		const CEntityAlive			*enemy = smart_cast<const CEntityAlive*>(seen.m_object);
+		if (!enemy || !seen.m_enabled || !seen.m_squad_mask.test(mask) || !m_object->is_relation_enemy(enemy))
+			continue;
+
+		auto						place = std::find_if(m_known_places.begin(),m_known_places.end(),[enemy](const CKnownPlace &known) { return (known.m_id == enemy->ID()); });
+		bool const					is_new = place == m_known_places.end();
+		if (is_new) {
+			CKnownPlace const		known = { enemy->ID(), seen.m_object_params.m_position, seen.m_object_params.m_level_vertex_id, 0, 0 };
+			m_known_places.push_back(known);
+			place					= m_known_places.end() - 1;
+		}
+
+		if (seen.visible(mask))
+			place->m_seen_time		= Device.dwTimeGlobal;
+
+		if (place->m_seen_time && (Device.dwTimeGlobal < place->m_seen_time + s_lost_time)) {
+			place->m_position		= seen.m_object_params.m_position;
+			place->m_level_vertex_id	= seen.m_object_params.m_level_vertex_id;
+			place->m_time			= Device.dwTimeGlobal;
+			continue;
+		}
+
+		if (!is_new && ((Device.dwTimeGlobal < place->m_time + s_cry_time) || (seen.m_level_time <= place->m_time)))
+			continue;
+
+		bool						heard = false;
+		CAgentMemberManager::for_each_team_member(m_stalker->g_Team(),[&](const CMemberOrder &order) {
+			const CAI_Stalker		&comrade = order.object();
+			heard					= heard || ((&comrade != m_stalker) && comrade.g_Alive() && comrade.memory().visual().visible_now(enemy) &&
+				(comrade.CharacterInfo().Community().index() == m_stalker->CharacterInfo().Community().index()) &&
+				comrade.hears(*m_stalker));
+		});
+		if (!is_new && !heard)
+			continue;
+
+		const CLevelGraph			&graph = ai().level_graph();
+		Fvector const				&position = seen.m_object_params.m_position;
+		u32 const					vertex_id = seen.m_object_params.m_level_vertex_id;
+		float const					error = clampr(s_error_factor*m_stalker->Position().distance_to(position),s_min_error,s_max_error)*m_stalker->rank_delay()*(heard ? 1.f : 2.f);
+		place->m_position			= position;
+		place->m_level_vertex_id	= vertex_id;
+		place->m_time				= Device.dwTimeGlobal;
+		for (u32 i = 0; (i < 6) && graph.valid_vertex_id(vertex_id); ++i) {
+			Fvector					about = Fvector().setHP(::Random.randF(PI_MUL_2),0.f).mul(error*::Random.randF(.5f,1.f)).add(position);
+			u32 const				about_id = graph.check_position_in_direction(vertex_id,position,about);
+			if (!graph.valid_vertex_id(about_id))
+				continue;
+
+			about.y					+= graph.vertex_plane_y(about_id,about.x,about.z) - graph.vertex_plane_y(vertex_id,position.x,position.z);
+			place->m_position		= about;
+			place->m_level_vertex_id	= about_id;
+			break;
+		}
+		Msg("PROBE_KNOWS %d rank %d of %d : %s, %.1f m beside him, %.1f m away", m_stalker->ID(), m_stalker->Rank(), enemy->ID(), heard ? "has heard" : "only that he is there", place->m_position.distance_to(enemy->Position()), m_stalker->Position().distance_to(enemy->Position())); // PROBE
+	}
+}
+
+const CMemoryManager::CKnownPlace *CMemoryManager::known_place	(const CVisibleObject &seen) const
+{
+	if (!m_stalker || seen.visible(m_stalker->agent_manager().member().mask(m_stalker)))
+		return						(0);
+
+	for (const CKnownPlace &place : m_known_places)
+		if (place.m_id == seen.m_object->ID())
+			return					(&place);
+
+	return							(0);
+}
+
 void CMemoryManager::update			(float time_delta)
 {
 	START_PROFILE("Memory Manager")
@@ -126,6 +209,8 @@ void CMemoryManager::update			(float time_delta)
 	visual().update		(time_delta);
 	sound().update		();
 	hit().update		();
+	if (m_stalker)
+		update_known_places	();
 	
 	bool				registered_in_combat = false;
 	if (m_stalker)
@@ -204,6 +289,10 @@ CMemoryInfo CMemoryManager::memory(const CObject *object) const
 			result.m_visual_info				= true;
 			level_time							= (*I).m_level_time;
 			VERIFY								(result.m_object);
+			if (const CKnownPlace *place = known_place(*I)) {
+				result.m_object_params.m_position			= place->m_position;
+				result.m_object_params.m_level_vertex_id	= place->m_level_vertex_id;
+			}
 		}
 	}
 
@@ -274,7 +363,8 @@ Fvector CMemoryManager::memory_position	(const CObject *object) const
 		xr_vector<CVisibleObject>::const_iterator	I = std::find(visual().objects().begin(),visual().objects().end(),object_id(object));
 		if (visual().objects().end() != I) {
 			time		= (*I).m_level_time;
-			result		= (*I).m_object_params.m_position;
+			const CKnownPlace	*place = known_place(*I);
+			result		= place ? place->m_position : (*I).m_object_params.m_position;
 		}
 	}
 

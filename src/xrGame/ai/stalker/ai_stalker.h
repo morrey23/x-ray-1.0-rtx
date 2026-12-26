@@ -1280,6 +1280,8 @@ public:
 	virtual	void						on_after_change_team();
 	void						join_comrades();
 	void						tell_comrades();
+	bool						has_radio() const;
+	bool						hears(const CAI_Stalker &comrade) const;	// what the other one cries to him, by his voice or by radio
 
 public:
 	virtual	void						create_anim_mov_ctrl(CBlend *b, Fmatrix *start_pose, bool local_animation);

@@ -20,6 +20,7 @@ class CEntityAlive;
 class CSound_UserDataVisitor;
 
 namespace MemorySpace {
+	struct CVisibleObject;
 	struct CMemoryInfo;
 };
 
@@ -40,7 +41,20 @@ protected:
 	CAI_Stalker					*m_stalker;
 
 private:
+	// where he believes an enemy to be whom he does not see himself : what the comrades have cried, not exact and of that time
+	struct CKnownPlace {
+		u16						m_id;
+		Fvector					m_position;
+		u32						m_level_vertex_id;
+		u32						m_time;			// of the cry
+		u32						m_seen_time;	// when he saw him himself for the last time
+	};
+	xr_vector<CKnownPlace>		m_known_places;
+
+private:
 			void				update_enemies				(const bool &registered_in_combat);
+			void				update_known_places			();
+			const CKnownPlace	*known_place				(const MemorySpace::CVisibleObject &seen) const;	// nothing if he knows it exactly
 
 protected:
 	template <typename T>

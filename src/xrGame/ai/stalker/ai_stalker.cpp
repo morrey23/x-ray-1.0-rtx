@@ -62,6 +62,8 @@
 #include "../../stalker_decision_space.h"
 #include "../../stalker_thing_actions.h"
 #include "../../agent_member_manager.h"
+#include "../../danger_manager.h"
+#include "../../danger_object.h"
 #include "../../seniority_hierarchy_holder.h"
 #include "../../team_hierarchy_holder.h"
 #include "../../squad_hierarchy_holder.h"
@@ -1599,10 +1601,25 @@ void CAI_Stalker::join_comrades()
 
 // a squad shares an enemy only among those of its men who fight already, and another squad beside it learns nothing : the one who sees him
 // raises the alarm. Not at once, he has to begin to fight himself, whoever kills him before that is not betrayed
+bool CAI_Stalker::has_radio() const
+{
+	static LPCSTR const		communities = READ_IF_EXISTS(pSettings, r_string, "ranks_properties", "radio_communities", "");
+	return					(!!strstr(communities, *CharacterInfo().Community().id()));
+}
+
+bool CAI_Stalker::hears(const CAI_Stalker &comrade) const
+{
+	static const float		voice_distance = 30.f, radio_distance = 60.f;
+
+	return					(Position().distance_to_sqr(comrade.Position()) < _sqr(has_radio() && comrade.has_radio() ? radio_distance : voice_distance));
+}
+
+// Those who hear him know where the enemy is, about : CMemoryManager::update_known_places. Farther off there is only noise and alarm, they get ready and look
+// round and have to find him themselves
 void CAI_Stalker::tell_comrades()
 {
 	PROBE_COST("tell"); // PROBE
-	static const float		max_distance = 30.f;		// of a voice
+	static const float		alarm_distance = 80.f;
 	static const u32		tell_time = 1000;
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
@@ -1618,8 +1635,14 @@ void CAI_Stalker::tell_comrades()
 		if ((&comrade == this) || !comrade.g_Alive() || (comrade.CharacterInfo().Community().index() != CharacterInfo().Community().index()))
 			return;
 
-		if ((comrade.Position().distance_to_sqr(Position()) > _sqr(max_distance)) || !comrade.is_relation_enemy(enemy))
+		if ((comrade.Position().distance_to_sqr(Position()) > _sqr(alarm_distance)) || !comrade.is_relation_enemy(enemy))
 			return;
+
+		if (!comrade.hears(*this)) {
+			if (!comrade.memory().enemy().selected())
+				comrade.memory().danger().add(CDangerObject(enemy, Position(), Device.dwTimeGlobal, CDangerObject::eDangerTypeAttackSound, CDangerObject::eDangerPerceiveTypeSound));
+			return;
+		}
 
 		CVisualMemoryManager	&visual = comrade.memory().visual();
 		MemorySpace::squad_mask_type const	mask = comrade.agent_manager().member().mask(&comrade);
