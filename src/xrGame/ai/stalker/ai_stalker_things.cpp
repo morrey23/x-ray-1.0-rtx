@@ -179,6 +179,10 @@ float CAI_Stalker::kick_speed				(const CPhysicsShellHolder &thing)
 {
 	static const float					light_mass = 10.f, heavy_mass = 70.f;
 	static const float					light_speed = 9.f, heavy_speed = 5.f;
+	static const float					roll_speed = 9.f;			// what goes off has to come to the enemy, nobody can fire at it half way
+
+	if (get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing)))
+		return							(roll_speed);
 
 	float const							mass = const_cast<CPhysicsShellHolder&>(thing).PPhysicsShell()->getMass();
 	return								(light_speed + (heavy_speed - light_speed)*clampr((mass - light_mass)/(heavy_mass - light_mass),0.f,1.f));
