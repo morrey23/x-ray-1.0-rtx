@@ -74,6 +74,9 @@ private:
 private:
 	Fvector2					m_body_speed;		// yaw and pitch, a turn begins and ends evenly
 	Fvector2					m_head_speed;
+	Fvector2					m_last_head_target;	// of the last frame
+	parameters_base				m_last_target;
+	float						m_aim_height;		// over the feet of the enemy, where he has seen him last
 
 private:
 	float						m_max_left_angle;
@@ -119,11 +122,15 @@ private:
 			void	start_transition					(bool by_animation);
 			void	update_transition					(float time_delta);
 			void	update_rotations					(float time_delta, float angular_speed);
+			void	aim_over_ground						(CSightAction &sight_action) const;
+			float	tracking_speed						() const;	// a target that moves no faster is followed without a delay
+			float	turn_softness						() const;	// seconds in which the most of what is left of a turn is done
 			void	compute_aiming						(float time_delta, float angular_speed);
 
 public:
 			Fvector	aiming_position						() const;
 			Fvector	object_position						() const;
+			float	aiming_error						() const;	// of the weapon if the bones aim, or of the eyes
 
 public:
 	IC		Fmatrix	const&	current_spine_rotation		() const;

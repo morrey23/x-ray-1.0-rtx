@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "pch_script.h"
 #include "sight_manager.h"
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_movement_manager.h"
@@ -15,6 +16,9 @@
 #include "aimers_bone.h"
 #include "stalker_animation_manager.h"
 #include "weapon.h"
+#include "memory_manager.h"
+#include "memory_space.h"
+#include "enemy_manager.h"
 
 using MonsterSpace::SBoneRotation;
 
@@ -22,6 +26,9 @@ using MonsterSpace::SBoneRotation;
 static Fvector const	s_danger_factors	= {  .0f,	.50f,	.50f  };
 static Fvector const	s_free_factors		= { .25f,	.25f,	.50f  };
 static float const		s_factor_lerp_speed	= 1.f;
+
+static float const		s_min_aim_height	= .4f;		// of an enemy who lies, metres
+static float const		s_max_aim_height	= 1.6f;		// of the head of the one who stands
 
 //#define SIGHT_DEBUG
 
@@ -48,6 +55,12 @@ void CSightManager::reinit			()
 	m_bone_speed.set			(0.f, 0.f, 0.f);
 	m_body_speed.set			(0.f, 0.f);
 	m_head_speed.set			(0.f, 0.f);
+	m_last_head_target.set		(0.f, 0.f);
+	m_aim_height				= s_max_aim_height;
+
+	m_last_target.m_spine.m_rotation	= Fidentity;
+	m_last_target.m_shoulder.m_rotation	= Fidentity;
+	m_last_target.m_head.m_rotation		= Fidentity;
 
 	m_current.m_spine.m_rotation	= Fidentity;
 	m_current.m_shoulder.m_rotation	= Fidentity;
@@ -88,13 +101,19 @@ static float const		s_walk_turn_time	= .06f;		// the body must not be late on a 
 static float const		s_walk_turn_factor	= 1.25f;
 static float const		s_transition_time	= .2f;		// of a change of the aiming
 static float const		s_max_bone_speed	= PI_MUL_4;	// where nothing limits it but the eye of the one who looks
+static float const		s_aim_softness		= .05f;		// of a turn to an enemy whom he sees, of a man of the middle rank
+static float const		s_vague_softness	= .12f;		// he sees only a part of him, or knows where he was : this comes to him a few times a second
+static float const		s_aim_tracking_speed	= 1.5f;	// radians a second
+static float const		s_vague_tracking_speed	= .3f;
 static float const		s_max_twist			= PI_DIV_2 + PI_DIV_8*.5f;	// of the upper body against the legs
 
 // So far he turns in this frame : he speeds up and slows down evenly and stops where he has to. The speed is less than 0 while he still turns away
-static float turn_step		( float const distance, float& speed, float const max_speed, float const turn_time, float const time_delta )
+static float turn_step		( float const distance, float& speed, float max_speed, float const turn_time, float const softness, float const time_delta )
 {
 	float const acceleration	= max_speed/turn_time;
 	float const change		= acceleration*time_delta;
+	if (!fis_zero(softness))
+		max_speed			= _min( max_speed, distance/softness );
 	float const wished		= _min( max_speed, _sqrt( _sqr(.5f*change) + 2.f*acceleration*distance ) - .5f*change );
 	speed					+= clampr( wished - speed, -change, change );
 
@@ -106,7 +125,7 @@ static float turn_step		( float const distance, float& speed, float const max_sp
 	return					distance;
 }
 
-static void turn			( float& current, float const target, float& speed, float const max_speed, float const turn_time, float const time_delta )
+static void turn			( float& current, float const target, float& speed, float const max_speed, float const turn_time, float const softness, float const time_delta )
 {
 	if (fis_zero(time_delta) || (max_speed < EPS_L))
 		return;
@@ -114,7 +133,7 @@ static void turn			( float& current, float const target, float& speed, float con
 	float const difference	= angle_normalize_signed(target - current);
 	float const side		= difference < 0.f ? -1.f : 1.f;
 	speed					*= side;
-	current					= angle_normalize_signed( current + side*turn_step( _abs(difference), speed, max_speed, turn_time, time_delta ) );
+	current					= angle_normalize_signed( current + side*turn_step( _abs(difference), speed, max_speed, turn_time, softness, time_delta ) );
 	speed					*= side;
 }
 
@@ -127,20 +146,39 @@ static void slerp			( Fmatrix const& start, Fmatrix const& finish, float const p
 	result.rotation			( rotation );
 }
 
-// the same for a bone
-static void turn			( Fmatrix& current, Fmatrix const& target, float& speed, float const max_speed, float const turn_time, float const time_delta )
+// the target has moved by a little since the last frame, he keeps up with it
+static void track			( float& current, float const target, float const last_target, float const max_shift )
+{
+	float const shift		= angle_normalize_signed(target - last_target);
+	if (_abs(shift) <= max_shift)
+		current				= angle_normalize_signed(current + shift);
+}
+
+static float angle_between	( Fmatrix const& first, Fmatrix const& second )
 {
 	Fquaternion				left, right;
-	left.set				( current );
-	right.set				( target );
+	left.set				( first );
+	right.set				( second );
 	float const cos_half	= _abs( left.x*right.x + left.y*right.y + left.z*right.z + left.w*right.w );
-	float const angle		= 2.f*acosf( clampr( cos_half, 0.f, 1.f ) );
+	return					2.f*acosf( clampr( cos_half, 0.f, 1.f ) );
+}
+
+// the same for the bones
+static void track			( Fmatrix& current, Fmatrix const& target, Fmatrix const& last_target, float const max_shift )
+{
+	if (angle_between(target, last_target) <= max_shift)
+		current.mulA_43		( Fmatrix().mul_43( target, Fmatrix(last_target).invert() ) );
+}
+
+static void turn			( Fmatrix& current, Fmatrix const& target, float& speed, float const max_speed, float const turn_time, float const softness, float const time_delta )
+{
+	float const angle		= angle_between( current, target );
 	if (angle < EPS_L) {
 		current				= target;
 		return;
 	}
 
-	float const step		= fis_zero(turn_time) ? max_speed*time_delta : turn_step( angle, speed, max_speed, turn_time, time_delta );
+	float const step		= fis_zero(turn_time) ? max_speed*time_delta : turn_step( angle, speed, max_speed, turn_time, softness, time_delta );
 	if (step >= angle)
 		current				= target;
 	else
@@ -196,10 +234,20 @@ void CSightManager::Exec_Look		(float time_delta)
 	head_speed						*= rank_factor;
 	body_speed						*= walks ? s_walk_turn_factor : rank_factor;
 
-	turn							(body.current.yaw, body.target.yaw, m_body_speed.x, body_speed, body_turn_time, time_delta);
-	turn							(body.current.pitch, body.target.pitch, m_body_speed.y, body_speed, body_turn_time, time_delta);
-	turn							(head.current.yaw, head.target.yaw, m_head_speed.x, head_speed, turn_time, time_delta);
-	turn							(head.current.pitch, head.target.pitch, m_head_speed.y, head_speed, turn_time, time_delta);
+	float const softness			= turn_softness();
+	float const max_shift			= tracking_speed()*time_delta;
+
+	turn							(body.current.yaw, body.target.yaw, m_body_speed.x, body_speed, body_turn_time, 0.f, time_delta);
+	turn							(body.current.pitch, body.target.pitch, m_body_speed.y, body_speed, body_turn_time, 0.f, time_delta);
+	track							(head.current.yaw, head.target.yaw, m_last_head_target.x, max_shift);
+	track							(head.current.pitch, head.target.pitch, m_last_head_target.y, max_shift);
+	turn							(head.current.yaw, head.target.yaw, m_head_speed.x, head_speed, turn_time, softness, time_delta);
+	turn							(head.current.pitch, head.target.pitch, m_head_speed.y, head_speed, turn_time, softness, time_delta);
+	m_last_head_target.set			(head.target.yaw, head.target.pitch);
+
+	CEntityAlive const* const enemy	= smart_cast<CEntityAlive const*>(current_action().object_to_look());
+	if (enemy && enemy->g_Alive())
+		m_aim_height				= clampr(object_position().y - enemy->Position().y, s_min_aim_height, s_max_aim_height);
 
 #ifdef SIGHT_DEBUG
 	// normalizing torso angles
@@ -238,11 +286,58 @@ void CSightManager::setup			(const CSightAction &sight_action)
 	if (m_actions.size() > 1)
 		clear			();
 
-	if (!m_actions.empty() && (*(*m_actions.begin()).second == sight_action))
+	CSightAction		action = sight_action;
+	aim_over_ground		(action);
+	if (!m_actions.empty() && (*(*m_actions.begin()).second == action))
 		return;
 
 	clear				();
-	add_action			(0,xr_new<CSightControlAction>(1.f,u32(-1),sight_action));
+	add_action			(0,xr_new<CSightControlAction>(1.f,u32(-1),action));
+}
+
+// The memory keeps the place of the feet of an enemy, and he aimed there as soon as the enemy was out of sight :
+// the weapon nodded every time when that one looked out and hid again
+void CSightManager::aim_over_ground	(CSightAction &sight_action) const
+{
+	CEntityAlive const* const	enemy = object().memory().enemy().selected();
+	if (!enemy || (sight_action.sight_type() != SightManager::eSightTypePosition))
+		return;
+
+	MemorySpace::CMemoryInfo const	mem_object = object().memory().memory(enemy);
+	Fvector						position = sight_action.vector3d();
+	if (!mem_object.m_object || !position.similar(mem_object.m_object_params.m_position,.1f))
+		return;
+
+	position.y					+= m_aim_height;
+	sight_action.set_vector3d	(position);
+}
+
+float CSightManager::tracking_speed	() const
+{
+	switch (current_action().sight_type()) {
+		case SightManager::eSightTypeObject :		return	(s_aim_tracking_speed);
+		case SightManager::eSightTypeFireObject :	return	(current_action().state_fire_object() ? s_vague_tracking_speed : s_aim_tracking_speed);
+		default :									return	(0.f);
+	}
+}
+
+float CSightManager::turn_softness	() const
+{
+	switch (current_action().sight_type()) {
+		case SightManager::eSightTypeObject :		return	(object().rank_delay()*s_aim_softness);
+		case SightManager::eSightTypeFireObject :	return	(object().rank_delay()*(current_action().state_fire_object() ? s_vague_softness : s_aim_softness));
+		case SightManager::eSightTypePosition :		return	(object().rank_delay()*s_vague_softness);
+		default :									return	(0.f);
+	}
+}
+
+float CSightManager::aiming_error	() const
+{
+	if (m_aiming_type == aiming_weapon)
+		return			(angle_between(m_current.m_spine.m_rotation,m_target.m_spine.m_rotation) + angle_between(m_current.m_shoulder.m_rotation,m_target.m_shoulder.m_rotation));
+
+	SBoneRotation const	&head = object().movement().m_head;
+	return				(_max(angle_difference(head.current.yaw,head.target.yaw),angle_difference(head.current.pitch,head.target.pitch)));
 }
 
 void CSightManager::update			()
@@ -731,6 +826,10 @@ void CSightManager::compute_aiming					(float const time_delta, float const angu
 		update_transition			(time_delta);
 	else
 		update_rotations			(time_delta, angular_speed);
+
+	m_last_target.m_spine.m_rotation	= m_target.m_spine.m_rotation;
+	m_last_target.m_shoulder.m_rotation	= m_target.m_shoulder.m_rotation;
+	m_last_target.m_head.m_rotation		= m_target.m_head.m_rotation;
 }
 
 void CSightManager::bone_aiming						()
@@ -795,9 +894,17 @@ void CSightManager::update_rotations				(float const time_delta, float const ang
 	bool const aims				= (m_aiming_type == aiming_weapon) || (m_aiming_type == aiming_head);
 	float const max_speed		= aims ? angular_speed : s_max_bone_speed;
 	float const turn_time		= aims ? s_danger_turn_time : 0.f;
-	turn						( m_current.m_spine.m_rotation,		m_target.m_spine.m_rotation,	m_bone_speed.x, max_speed, turn_time, time_delta );
-	turn						( m_current.m_shoulder.m_rotation,	m_target.m_shoulder.m_rotation,	m_bone_speed.y, max_speed, turn_time, time_delta );
-	turn						( m_current.m_head.m_rotation,		m_target.m_head.m_rotation,		m_bone_speed.z, max_speed, turn_time, time_delta );
+	float const softness		= aims ? turn_softness() : 0.f;
+	if (aims) {
+		float const max_shift	= tracking_speed()*time_delta;
+		track					( m_current.m_spine.m_rotation,		m_target.m_spine.m_rotation,	m_last_target.m_spine.m_rotation,		max_shift );
+		track					( m_current.m_shoulder.m_rotation,	m_target.m_shoulder.m_rotation,	m_last_target.m_shoulder.m_rotation,	max_shift );
+		track					( m_current.m_head.m_rotation,		m_target.m_head.m_rotation,		m_last_target.m_head.m_rotation,		max_shift );
+	}
+
+	turn						( m_current.m_spine.m_rotation,		m_target.m_spine.m_rotation,	m_bone_speed.x, max_speed, turn_time, softness, time_delta );
+	turn						( m_current.m_shoulder.m_rotation,	m_target.m_shoulder.m_rotation,	m_bone_speed.y, max_speed, turn_time, softness, time_delta );
+	turn						( m_current.m_head.m_rotation,		m_target.m_head.m_rotation,		m_bone_speed.z, max_speed, turn_time, softness, time_delta );
 }
 
 void CSightManager::adjust_orientation				()

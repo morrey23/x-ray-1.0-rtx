@@ -35,6 +35,8 @@ using namespace StalkerSpace;
 
 const float start_fire_angle_difference	= PI_DIV_8;
 const float hip_fire_angle_difference	= PI_DIV_4;		// from the hip he fires while he is still turning
+const float max_aiming_error			= PI/60.f;		// the weapon must have come to where he aims before he begins, or so near to the enemy, metres
+const float max_aiming_miss				= .5f;
 
 CStalkerActionCombatBase::CStalkerActionCombatBase	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited	(object,action_name)
@@ -96,7 +98,11 @@ void CStalkerActionCombatBase::fire					()
 	float								yaw,pitch;
 	direction.getHP						(yaw,pitch);
 	const MonsterSpace::SBoneRotation	&current_angles = object().movement().head_orientation();
-	if (angle_difference(-yaw,current_angles.current.yaw) > (object().hip_fire_mode() ? hip_fire_angle_difference : start_fire_angle_difference)) {
+	const CWeapon						*weapon = smart_cast<const CWeapon*>(object().inventory().ActiveItem());
+	bool const							hip_fire = object().hip_fire_mode();
+	bool const							fires = weapon && (weapon->GetState() == CWeapon::eFire);
+	bool const							aimed = hip_fire || fires || (object().sight().aiming_error() < _max(max_aiming_error,atan2f(max_aiming_miss,direction.magnitude())));
+	if (!aimed || (angle_difference(-yaw,current_angles.current.yaw) > (hip_fire ? hip_fire_angle_difference : start_fire_angle_difference))) {
 		aim_ready						();
 		return;
 	}
