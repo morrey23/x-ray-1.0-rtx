@@ -68,6 +68,7 @@ const u32	MAX_DROP_BACK_TIME		= 12000;	// he is still seen after that, or can no
 const u32	MAX_DROP_BACK_COUNT		= 2;		// the third time he fires
 
 const u32	CROUCH_LOOK_OUT_DELTA	= 5000;
+const u32	MAX_LOOK_OUT_TIME		= 4000;		// there is no way to the place, he looks out from where he is
 const u32	LOOK_AT_WALL_TIME		= 3000;		// that hides the enemy, then he looks where somebody may come from
 const u32	SUPPRESSED_STAY_TIME	= 1000;		// under bullets that pass near him, before he looks for another place
 const float	NEAR_STAY_TIME			= 1200.f;	// he fires at the one who comes too near for his weapon, then goes away, of a man of the middle rank
@@ -849,7 +850,7 @@ void CStalkerActionLookOut::execute		()
 	}
 
 	// Comrades do not go out to the same place. He chooses it once : a step away from the near one it is the best again, and he would go there and back for ever
-	bool const							arrived = m_place && object().movement().path_completed() && m_place->position().similar(object().Position());
+	bool const							arrived = m_place && object().movement().path_completed() && ((object().Position().distance_to(m_place->position()) < 1.f) || (Device.dwTimeGlobal > start_level_time() + MAX_LOOK_OUT_TIME));
 	if (!m_place) {
 		object().m_ce_close->setup		(position,0.f,170.f,10.f);
 		m_place							= ai().cover_manager().best_cover(object().Position(),10.f,*object().m_ce_close,CStalkerMovementRestrictor(m_object,true,false));

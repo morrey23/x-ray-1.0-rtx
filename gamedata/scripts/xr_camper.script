@@ -34,6 +34,7 @@ end
 local fight_distance = 70
 local fight_time = 45000		-- so long he looks for an enemy whom he does not see any more
 local hit_time = 5000
+local near_distance = 45		-- half of them go to help the others when the enemy is so near, the rest wait for him
 
 local function keeps_post(st)
 	return not st.sniper and not st.no_retreat and st.radius > 0
@@ -80,7 +81,8 @@ function evaluator_close_combat:evaluate()
 		self.close_combat = distance < self.a.radius
 		if not self.close_combat and keeps_post(self.a) then
 			local hit = self.a.hit_time ~= nil and time_global() - self.a.hit_time < hit_time
-			self.close_combat = hit or (distance < fight_distance and self.object:see(enemy))
+			local helps = self.object:id() % 2 == 0 and distance < near_distance
+			self.close_combat = hit or helps or (distance < fight_distance and self.object:see(enemy))
 		end
 		if self.close_combat then log(string.format("PROBE_POST %d leaves his post %s, enemy %.0f m", self.object:id(), tostring(db.storage[self.object:id()].active_section), distance)) end -- PROBE
 	end

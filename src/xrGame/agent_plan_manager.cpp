@@ -57,6 +57,9 @@ static const float	s_detour_angle			= 5.f*PI/9.f;	// a bit behind the enemy
 static const float	s_min_detour_distance	= 10.f;
 static const float	s_max_detour_distance	= 70.f;
 static const float	s_rank_angle			= PI;			// so much farther round the enemy the best of them goes instead of one who can not steal up at all
+static const u32	s_big_squad_size		= 8;			// four of them go round the enemy and not two
+static const u32	s_runner_part			= 4;			// one of so many runs forward
+static const u32	s_max_runner_count		= 6;
 static const float	s_repeat_value			= .3f;			// so many times seldomer they do what they have just done
 static const float	s_unnoticed_value		= 2.f;			// so many times oftener they go round an enemy who has noticed nobody
 static const u32	s_max_way_count			= 4;			// the search costs rays
@@ -681,7 +684,7 @@ bool CAgentPlanManager::choose_detour	(const MEMBER_STORAGE &fighters)
 	});
 
 	// the others fire, novices are glad when one of them goes
-	u32 const							max_count = quality() < s_order_quality ? 1 : clampr(u32(fighters.size()/2),u32(1),u32(2));
+	u32 const							max_count = quality() < s_order_quality ? 1 : clampr(u32(fighters.size()/2),u32(1),u32(fighters.size() < s_big_squad_size ? 2 : 4));
 	u32									count = 0, way_count = 0;
 	for (const way &way : ways) {
 		if ((count >= max_count) || (way_count == s_max_way_count))
@@ -936,7 +939,9 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 {
 	CPreference const					value = preference(fighters);
 	u32 const							time = Device.dwTimeGlobal - m_run_time;
-	bool const							pause = float(time) < clampr(danger(fighters),.5f,1.f)*delay(s_run_time)/_max(value.m_press,EPS_L);
+	// one of a small squad and several of a big one
+	u32 const							max_count = clampr(u32(fighters.size()/s_runner_part),u32(1),s_max_runner_count);
+	bool const							pause = float(time) < clampr(danger(fighters),.5f,1.f)*delay(s_run_time)/(_max(value.m_press,EPS_L)*float(max_count));
 	if (pause && ((time < s_min_go_time) || (m_pair_masks.empty() && !m_avenger_mask)))
 		return;
 
@@ -944,13 +949,15 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 	CMemberOrder						*result = 0;
 	float								result_distance = 0.f;
 	s32									result_turn = 0;
+	squad_mask_type						run_mask = 0;
 	for (CMemberOrder *order : fighters) {
 		CAI_Stalker						&stalker = order->object();
 		// he may not have left his place yet
 		bool const						leaves = pause && can_run(&stalker) && order->cover() && (stalker.Position().distance_to(order->cover()->position()) > s_run_distance);
 		if (leaves || runs(*order)) {
 			// novices do not wait until the one before them is in his cover
-			if (quality() >= s_order_quality)
+			run_mask					|= object().member().mask(&stalker);
+			if ((quality() >= s_order_quality) && (member_count(run_mask) >= max_count))
 				return;
 			continue;
 		}
@@ -1000,12 +1007,13 @@ void CAgentPlanManager::choose_runner	(const MEMBER_STORAGE &fighters)
 	bool const							covered = (result && goes_first(result->object()) && !can_be_covered) || std::any_of(fighters.begin(),fighters.end(),[&](const CMemberOrder *order) {
 		return							((order != result) && !order->detour() && can_cover(order->object()));
 	});
-	m_run_mask							= result && covered ? object().member().mask(&result->object()) : 0;
-	if (!m_run_mask)
+	m_run_mask							= run_mask;
+	if (!result || !covered)
 		return;
 
+	m_run_mask							|= object().member().mask(&result->object());
 	if (!m_pair_masks.empty())
-		m_passed_mask					|= m_run_mask;
+		m_passed_mask					|= object().member().mask(&result->object());
 	m_run_time							= Device.dwTimeGlobal;
 	// he looks for another cover now, but if there is no better one he stays
 	result->object().on_cover_blocked	(result->cover());

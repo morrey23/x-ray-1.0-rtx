@@ -12,7 +12,6 @@
 #include "weapon.h"
 #include "object_handler_space.h"
 #include "object_handler_planner.h"
-#include "IKLimbsController.h"
 #include "weapon_room.h"
 #include "../Include/xrRender/Kinematics.h"
 
@@ -23,7 +22,6 @@ static float const	s_forend_depth		= .02f;		// of the weapon in the fist
 static float const	s_max_grip			= .08f;		// the left hand does not hold the weapon if it is farther from it
 static float const	s_min_lift			= .01f;
 static float const	s_forend_distance	= .1f;		// from the right hand along the barrel, there is a magazine or a grip before it
-static float const	s_reach_weight		= .99f;		// who wants a hand for a motion of his own has the last word
 static float const	s_elbow_hang		= .1f;		// the elbows stay where the animation has them
 
 static float approach				(float value, float target, float speed)
@@ -48,25 +46,6 @@ static bool brings_weapon			(CAI_Stalker const& object, CWeapon const& weapon)
 	}
 }
 
-// The bones as the animations have them in this frame, nobody pulls the hands. They have to be laid out once more after that
-void CStalkerAnimationManager::lay_out_animation	()
-{
-	IKinematics						&kinematics = *smart_cast<IKinematics*>(m_visual);
-	float							weights[eHandCount];
-	for (u32 i = 0; i < eHandCount; ++i) {
-		weights[i]					= m_arms[i].m_weight;
-		m_arms[i].m_weight			= 0.f;
-	}
-	UpdateCallback const			callback = kinematics.GetUpdateCallback();
-	kinematics.SetUpdateCallback	(0);
-	kinematics.CalculateBones_Invalidate	();
-	kinematics.CalculateBones		(TRUE);
-	kinematics.CalculateBones_Invalidate	();
-	kinematics.SetUpdateCallback	(callback);
-	for (u32 i = 0; i < eHandCount; ++i)
-		m_arms[i].m_weight			= weights[i];
-}
-
 // Whether the left hand is on the weapon, and how far it is to go up or down to the forend of this very one : the animation has been made for another
 bool CStalkerAnimationManager::find_forend			(Fmatrix const& weapon, weapon_room::surface const& surface, float& lift) const
 {
@@ -78,6 +57,7 @@ bool CStalkerAnimationManager::find_forend			(Fmatrix const& weapon, weapon_room
 	Fvector							palms[eHandCount];
 	for (u32 i = 0; i < eHandCount; ++i) {
 		palms[i].lerp				(kinematics.LL_GetTransform(m_arms[i].m_bones[2]).c,kinematics.LL_GetTransform(kinematics.LL_BoneID(fingers[i])).c,s_palm);
+		palms[i].sub				(m_arms[i].m_offset);
 		to_weapon.transform_tiny	(palms[i]);
 	}
 
@@ -92,43 +72,33 @@ bool CStalkerAnimationManager::find_forend			(Fmatrix const& weapon, weapon_room
 	return							(_abs(way) < s_max_grip);
 }
 
-// Metres, in the frame of the object. An animation may stretch an arm itself
-float CStalkerAnimationManager::out_of_reach		(EHand hand, Fvector const& place) const
+// So far the hand would be out of reach with this shift, metres. An animation may stretch an arm itself
+float CStalkerAnimationManager::out_of_reach		(EHand hand, Fvector const& shift) const
 {
 	static float const				s_max_stretch = .98f;
 
 	arm const						&arm = m_arms[hand];
 	IKinematics						&kinematics = *smart_cast<IKinematics*>(m_visual);
 	Fvector	const					&shoulder = kinematics.LL_GetTransform(arm.m_bones[0]).c;
-	float const						length = _max(s_max_stretch*(arm.m_offsets[0].magnitude() + arm.m_offsets[1].magnitude()),shoulder.distance_to(kinematics.LL_GetTransform(arm.m_bones[2]).c));
-	return							(_max(shoulder.distance_to(place) - length,0.f));
+	Fvector const					place = Fvector().sub(kinematics.LL_GetTransform(arm.m_bones[2]).c,arm.m_offset);
+	float const						length = _max(s_max_stretch*(arm.m_offsets[0].magnitude() + arm.m_offsets[1].magnitude()),shoulder.distance_to(place));
+	return							(_max(shoulder.distance_to(Fvector().add(place,shift)) - length,0.f));
 }
 
-// The hand goes with the weapon, the place has been laid out in the frame of the object before the body is shifted after the feet. Who wants the hand for a
-// motion of his own has it till it has come back from there. If nothing pulls it any more it is let go at once : it is where the animation has it
-bool CStalkerAnimationManager::follow				(EHand hand, Fmatrix place, bool pulls)
+// The hand goes with the weapon, by so much from where the animation has it in whatever bones are laid out : what it was moved by before does not count, and
+// it never goes farther than the weapon may. Who wants the hand for a motion of his own has it till it has come back from there
+void CStalkerAnimationManager::follow				(EHand hand, Fvector const& shift)
 {
 	arm								&arm = m_arms[hand];
-	if ((arm.m_time == Device.dwTimeGlobal) || (!arm.m_follows && !fis_zero(arm.weight())))
-		return						(false);
+	if (!arm.m_follows && !fis_zero(arm.weight()))
+		return;
 
-	if (!pulls && !arm.m_follows)
-		return						(false);
-
-	CIKLimbsController				*legs = object().character_ik_controller();
-	place.c.y						+= legs ? legs->shift() : 0.f;
-	reach							(hand,Fmatrix().mul_43(object().XFORM(),place),pulls ? s_reach_weight : 0.f,s_elbow_hang);
-	arm.m_follows					= pulls;
-	return							(pulls);
-}
-
-void CStalkerAnimationManager::release				()
-{
-	for (arm &hand : m_arms)
-		if (hand.m_follows) {
-			hand.m_weight			= 0.f;
-			hand.m_follows			= false;
-		}
+	arm.m_shift.mul					(shift,_min(weapon_room::s_max_shift/_max(shift.magnitude(),EPS_L),1.f));
+	arm.m_weight					= 1.f;
+	arm.m_hang						= s_elbow_hang;
+	arm.m_follows					= true;
+	arm.m_time						= Device.dwTimeGlobal;
+	smart_cast<IKinematics*>(m_visual)->CalculateBones_Invalidate	();
 }
 
 // The motions have been made for one body and for a few weapons, his jacket is thicker and his weapon is longer. The weapon goes out of the clothes along the
@@ -152,7 +122,6 @@ void CStalkerAnimationManager::update_weapon_shift	()
 		m_weapon_shift.set			(0.f,0.f,0.f);
 		m_weapon_target				= m_weapon_shift;
 		m_weapon_depth				= m_forend_lift = m_left_hold = 0.f;
-		release						();
 		return;
 	}
 
@@ -163,23 +132,18 @@ void CStalkerAnimationManager::update_weapon_shift	()
 		m_weapon_depth				= 0.f;
 	}
 
-	// a hand that nobody has pulled is where the animation has it
-	bool const						pulls = !strapped && (!fis_zero(m_weapon_target.magnitude()) || !fis_zero(m_weapon_shift.magnitude()) || !fis_zero(m_forend_lift));
-	if (pulls)
-		lay_out_animation			();
-
+	// The bones are those that have been drawn, the weapon and the hands are taken back in them to where the animation had them
+	weapon->ForceUpdateXForm		();
 	IKinematics						&kinematics = *smart_cast<IKinematics*>(m_visual);
 	Fmatrix	const					&chest = kinematics.LL_GetTransform(kinematics.LL_BoneID("bip01_spine2"));
 	Fmatrix							to_chest, world, place;
 	to_chest.invert					(chest);
 	world.invert					(object().XFORM());
-	weapon->ForceUpdateXForm		();
 	place.mul_43					(world,weapon->XFORM());
 
 	Fvector							shift;
 	chest.transform_dir				(shift,m_weapon_shift);
-	if (strapped)
-		place.c.sub					(shift);
+	place.c.sub						(strapped ? shift : m_arms[eHandRight].m_offset);
 
 	weapon_room::surface const		&surface = weapon_room::get_surface(*weapon);
 	float							lift = 0.f;
@@ -216,8 +180,6 @@ void CStalkerAnimationManager::update_weapon_shift	()
 		}
 	}
 	to_chest.transform_dir			(m_weapon_target,target);
-	if (!pulls && !strapped)
-		return;
 
 	Fvector							way = Fvector().sub(m_weapon_target,m_weapon_shift);
 	float const						rest = way.magnitude();
@@ -226,30 +188,25 @@ void CStalkerAnimationManager::update_weapon_shift	()
 		m_weapon_shift				= m_weapon_target;
 	else
 		m_weapon_shift.mad			(way,_min(_min(speed,s_softness*rest)*Device.fTimeDelta/rest,1.f));
-	if (strapped) {
-		release						();
+	if (strapped)
 		return;
-	}
 
 	// the hands go with it so far as the arms let them
 	chest.transform_dir				(shift,m_weapon_shift);
-	Fmatrix							right = kinematics.LL_GetTransform(m_arms[eHandRight].m_bones[2]), left = kinematics.LL_GetTransform(m_arms[eHandLeft].m_bones[2]);
 	float const						length = shift.magnitude();
-	if (!fis_zero(length))
-		shift.mul					(_max(1.f - out_of_reach(eHandRight,Fvector().add(right.c,shift))/length,0.f));
-	right.c.add						(shift);
-	bool const						moved = follow(eHandRight,right,!fis_zero(length));
+	if (!fis_zero(length)) {
+		shift.mul					(_max(1.f - out_of_reach(eHandRight,shift)/length,0.f));
+		follow						(eHandRight,shift);
+	}
 
-	left.c.mad						(shift,moved ? m_left_hold : 0.f).mad(place.j,m_left_hold*m_forend_lift);
-	for (u32 i = 0; i < 3; ++i)
-		left.c.mad					(place.k,-out_of_reach(eHandLeft,left.c));
-	follow							(eHandLeft,left,!fis_zero(m_left_hold) && (moved || !fis_zero(m_forend_lift)));
-
-	if (!moved)
+	if (fis_zero(m_left_hold) || (fis_zero(length) && fis_zero(m_forend_lift)))
 		return;
 
-	object().XFORM().transform_dir	(shift);
-	weapon->XFORM().c.add			(shift);
+	Fvector							left = Fvector().mul(shift,m_left_hold);
+	left.mad						(place.j,m_left_hold*m_forend_lift);
+	for (u32 i = 0; i < 3; ++i)
+		left.mad					(place.k,-out_of_reach(eHandLeft,left));
+	follow							(eHandLeft,left);
 }
 
 // of the one on the back, in the world

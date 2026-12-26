@@ -8,6 +8,8 @@ class IKinematics;
 
 namespace weapon_room {
 
+static float const		s_max_shift		= .12f;	// of the weapon, and of a hand from where the animation has it
+
 // round a bone, by slices along it and by sectors
 struct skin {
 	u16					m_bone;

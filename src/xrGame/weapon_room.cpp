@@ -12,7 +12,6 @@ static const int	s_sectors			= 24;
 static const float	s_grain				= .015f;	// between the points that a triangle of the skin is measured by
 static const float	s_cell				= .04f;		// one point for so much of the weapon
 
-static const float	s_max_shift			= .12f;
 static const float	s_shift_step		= .015f;
 static const float	s_depth				= .01f;		// the clothes give way
 static const float	s_shoulder_depth	= .05f;		// to the stock
@@ -94,21 +93,21 @@ static bool calc_skin(IKinematics& kinematics, LPCSTR name, skin& result)
 
 xr_vector<skin> const& weapon_room::get_skin(CObject& owner)
 {
-	static xr_map<shared_str, xr_vector<skin>>	s_skins;	// by the models
-
-	auto const			found		= s_skins.find(owner.cNameVisual());
-	if (found != s_skins.end())
-		return			found->second;
-
 	// the arms go with the weapon or swing, it would swing with them
-	static LPCSTR const	s_bones[]	= { "bip01_pelvis", "bip01_spine", "bip01_spine1", "bip01_spine2", "bip01_neck", "bip01_head", "bip01_l_thigh", "bip01_r_thigh" };
-	xr_vector<skin>&	result		= s_skins[owner.cNameVisual()];
-	IKinematics&		kinematics	= *owner.Visual()->dcast_PKinematics();
-	skin				part;
-	for (LPCSTR name : s_bones)
-		if (calc_skin(kinematics, name, part))
-			result.push_back	(part);
-	return				result;
+	static LPCSTR const	s_bones[]	= { "bip01_spine1", "bip01_spine", "bip01_pelvis", "bip01_spine2", "bip01_r_thigh", "bip01_l_thigh", "bip01_head", "bip01_neck" };
+	struct body { xr_vector<skin> m_skins; u32 m_count = 0; };
+	static xr_map<shared_str, body>	s_bodies;	// by the models
+
+	// a bone in a frame, all of them at once take two milliseconds
+	static u32			s_frame		= 0;
+	body&				result		= s_bodies[owner.cNameVisual()];
+	if ((result.m_count < sizeof(s_bones)/sizeof(s_bones[0])) && (s_frame != Device.dwFrame)) {
+		s_frame			= Device.dwFrame;
+		skin			part;
+		if (calc_skin(*owner.Visual()->dcast_PKinematics(), s_bones[result.m_count++], part))
+			result.m_skins.push_back	(part);
+	}
+	return				result.m_skins;
 }
 
 static surface calc_surface(IKinematics& kinematics)
@@ -119,28 +118,36 @@ static surface calc_surface(IKinematics& kinematics)
 		if (kinematics.LL_GetBoneVisible(i))
 			kinematics.EnumBoneVertices	(collector, i);
 
-	struct cell { Fvector m_sum; float m_count; };
-	xr_map<u32, cell>	cells;
-	xr_map<int, Fvector2>	heights;
-	for_each_point		(triangles, .5f*s_cell, [&](Fvector const& point) {
-		auto			index		= [](float value) { return u32(iFloor(value/s_cell + .5f) + 512) & 1023; };
-		cell&			place		= cells.insert(std::make_pair(index(point.x) | (index(point.y) << 10) | (index(point.z) << 20), cell{ { 0.f, 0.f, 0.f }, 0.f })).first->second;
-		place.m_sum.add	(point);
-		place.m_count	+= 1.f;
+	surface				result;
+	result.m_first		= 0;
+	if (triangles.empty())
+		return			result;
 
-		Fvector2&		height		= heights.insert(std::make_pair(iFloor(point.z/s_slice), Fvector2().set(flt_max, -flt_max))).first->second;
+	Fbox				box;
+	box.invalidate		();
+	for (Fvector const& vertex : triangles)
+		box.modify		(vertex);
+
+	result.m_first		= iFloor(box.min.z/s_slice);
+	result.m_heights.assign	(iFloor(box.max.z/s_slice) - result.m_first + 1, Fvector2().set(flt_max, -flt_max));
+
+	struct cell { Fvector m_sum; u32 m_count; };
+	auto				index		= [&](Fvector const& point, u32 axis) { return u32(iFloor((point[axis] - box.min[axis])/s_cell + .5f)); };
+	u32 const			sizes[]		= { index(box.max, 0) + 2, index(box.max, 1) + 2, index(box.max, 2) + 2 };
+	xr_vector<cell>		cells(sizes[0]*sizes[1]*sizes[2], cell{ { 0.f, 0.f, 0.f }, 0 });
+	for_each_point		(triangles, .5f*s_cell, [&](Fvector const& vertex) {
+		Fvector const	point		= Fvector().set(clampr(vertex.x, box.min.x, box.max.x), clampr(vertex.y, box.min.y, box.max.y), clampr(vertex.z, box.min.z, box.max.z));	// it may be a hair out of it
+		cell&			place		= cells[(index(point, 0)*sizes[1] + index(point, 1))*sizes[2] + index(point, 2)];
+		place.m_sum.add	(point);
+		++place.m_count;
+
+		Fvector2&		height		= result.m_heights[iFloor(point.z/s_slice) - result.m_first];
 		height.x		= _min(height.x, point.y);
 		height.y		= _max(height.y, point.y);
 	});
-
-	surface				result;
-	result.m_first		= heights.empty() ? 0 : heights.begin()->first;
-	for (auto const& i : cells)
-		result.m_points.push_back	(Fvector().div(i.second.m_sum, i.second.m_count));
-	for (auto const& i : heights) {
-		result.m_heights.resize	(i.first - result.m_first, Fvector2().set(flt_max, -flt_max));
-		result.m_heights.push_back	(i.second);
-	}
+	for (cell const& i : cells)
+		if (i.m_count)
+			result.m_points.push_back	(Fvector().div(i.m_sum, float(i.m_count)));
 	return				result;
 }
 
