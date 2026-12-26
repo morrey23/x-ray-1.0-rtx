@@ -1113,6 +1113,8 @@ void CAI_Stalker::UpdateCL()
 				sight().update();
 			}
 
+			// after the sight and before the body turns to where he looks : the one who lies does not turn after his eyes, he would be turned a little and back in every frame
+			update_crawl();
 			Exec_Look(client_update_fdelta());
 			STOP_PROFILE
 
@@ -1127,7 +1129,6 @@ void CAI_Stalker::UpdateCL()
 
 			if (const CStalkerCombatActionSmartCover *action = smart_cover_action())
 				action->settle();
-			update_crawl();
 			update_seize();
 			push_things();
 			CTimer PROBE_timer; PROBE_timer.Start(); // PROBE
