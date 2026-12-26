@@ -237,8 +237,7 @@ void CBloodsuckerAlien::activate()
 	Actor()->Cameras().AddCamEffector	(m_effector);
 
 	// make invisible
-	m_object->state_invisible	= true;
-	m_object->setVisible		(false);
+	m_object->manual_activate	();
 
 	m_active					= true;
 }
@@ -264,6 +263,5 @@ void CBloodsuckerAlien::deactivate()
 	m_active						= false;
 
 	// make visible
-	m_object->state_invisible	= false;
-	m_object->setVisible		(true);
+	m_object->manual_deactivate	();
 }
