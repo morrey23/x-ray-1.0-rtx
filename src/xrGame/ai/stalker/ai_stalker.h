@@ -237,6 +237,8 @@ private:
 	bool							m_ledge_found;
 	u32								m_next_ledge_time;			// when he looks for one again
 
+	u32								m_next_push_time;
+
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
 
@@ -517,6 +519,8 @@ public:
 	bool						safe_on_ledge() const;		// of all whom he fights only the one that leaps gets him there
 	IC		const smart_cover::hurdle	&ledge() const;
 	void						on_climb_completed();
+
+	void						push_things();
 
 	bool						attacks_close() const;
 	u32							max_close_shot_count() const;	// from one place, then he disappears
