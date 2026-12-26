@@ -8,6 +8,7 @@
 #include "monster_state_steal.h"
 #include "monster_state_attack_camp.h"
 #include "monster_state_home_point_attack.h"
+#include "monster_state_attack_hide_in_cover.h"
 
 #include "../ai_monster_squad.h"
 #include "../ai_monster_squad_manager.h"
@@ -31,6 +32,7 @@ CStateMonsterAttackAbstract::CStateMonsterAttack(_Object *obj) : inherited(obj)
 	add_state	(eStateAttack_Steal,			xr_new<CStateMonsterSteal<_Object> >			(obj));	
 	add_state	(eStateAttackCamp,				xr_new<CStateMonsterAttackCamp<_Object> >		(obj));	
 	add_state	(eStateAttack_MoveToHomePoint,	xr_new<CStateMonsterAttackMoveToHomePoint<_Object> >(obj));	
+	add_state	(eStateAttack_HideInCover,		xr_new<CStateMonsterAttackHideInCover<_Object> >(obj));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -44,6 +46,7 @@ CStateMonsterAttackAbstract::CStateMonsterAttack(_Object *obj, state_ptr state_m
 	add_state	(eStateAttack_Steal,			xr_new<CStateMonsterSteal<_Object> >			(obj));	
 	add_state	(eStateAttackCamp,				xr_new<CStateMonsterAttackCamp<_Object> >		(obj));	
 	add_state	(eStateAttack_MoveToHomePoint,	state_move2home);
+	add_state	(eStateAttack_HideInCover,		xr_new<CStateMonsterAttackHideInCover<_Object> >(obj));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -57,6 +60,7 @@ CStateMonsterAttackAbstract::CStateMonsterAttack(_Object *obj, state_ptr state_r
 	add_state	(eStateAttack_Steal,			xr_new<CStateMonsterSteal<_Object> >			(obj));	
 	add_state	(eStateAttackCamp,				xr_new<CStateMonsterAttackCamp<_Object> >		(obj));	
 	add_state	(eStateAttack_MoveToHomePoint,	xr_new<CStateMonsterAttackMoveToHomePoint<_Object> >(obj));	
+	add_state	(eStateAttack_HideInCover,		xr_new<CStateMonsterAttackHideInCover<_Object> >(obj));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -90,7 +94,10 @@ void CStateMonsterAttackAbstract::execute()
 	if (check_home_point()) {
 		select_state	(eStateAttack_MoveToHomePoint);
 		selected		= true;
-	}else if (check_steal_state()) {
+	} else if (get_state(eStateAttack_HideInCover)->check_start_conditions()) {
+		select_state	(eStateAttack_HideInCover);
+		selected		= true;
+	} else if (check_steal_state()) {
 		select_state	(eStateAttack_Steal);
 		selected		= true;
 	} else if (check_camp_state()) {

@@ -200,6 +200,7 @@ public:
 	virtual bool			ability_rotation_jump			() {return false;}
 	virtual bool			ability_jump_over_physics		() {return false;}
 	virtual bool			ability_pitch_correction		() {return true;}
+	virtual bool			ability_hide_in_cover			() {return true;}	// from an enemy whom he does not get
 	// ---------------------------------------------------------------------------------
 	
 	virtual void			event_on_step					() {}
@@ -262,6 +263,13 @@ public:
 	bool					check_eated_corpse_draggable	();
 
 	void					SetEnemy						(const CEntityAlive *sent);
+
+private:
+	u32						m_time_enemy_accessible;		// the last time
+			bool			can_reach						(const CEntityAlive &enemy);
+
+public:
+			bool			enemy_accessible				();
 
 	bool					hear_dangerous_sound;
 	bool					hear_interesting_sound;

@@ -142,6 +142,7 @@ void CBaseMonster::reinit()
 	HitMemory.clear						();
 
 	EnemyMan.reinit						();
+	m_time_enemy_accessible				= 0;
 	CorpseMan.reinit					();
 
 	StateMan->reinit					();

@@ -27,6 +27,7 @@ public:
 	virtual	void	Hit					(SHit* pHDS);
 
 	virtual bool	ability_pitch_correction () {return false;}
+	virtual bool	ability_hide_in_cover	 () {return false;}
 
 	virtual void	shedule_Update		(u32 dt);
 	
