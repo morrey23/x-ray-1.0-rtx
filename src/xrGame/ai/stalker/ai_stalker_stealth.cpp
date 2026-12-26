@@ -44,16 +44,16 @@ SStealthStyle CAI_Stalker::stealth_style			() const
 
 bool CAI_Stalker::steals_up							() const
 {
-	if ((movement().target_movement_type() == eMovementTypeRun) || enemies_see_me())
+	if (movement().target_movement_type() == eMovementTypeRun)
 		return							(false);
 
 	switch (combat_action_id()) {
 		case StalkerDecisionSpace::eWorldOperatorSuddenAttack :
 		case StalkerDecisionSpace::eWorldOperatorDetourEnemy :
-			return						(true);
+			return						(!enemies_see_me());
 		// a sniper, or the one who hides from a strong enemy, creeps to his place
 		case StalkerDecisionSpace::eWorldOperatorTakeCover :
-			return						((movement().target_body_state() == eBodyStateCrouch) && (sniper() || avoids_enemy()));
+			return						((movement().target_body_state() == eBodyStateCrouch) && (sniper() || avoids_enemy()) && !enemies_see_me());
 		default :
 			return						(false);
 	}

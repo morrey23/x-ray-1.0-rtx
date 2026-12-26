@@ -315,6 +315,15 @@ bool CStalkerActionCombatBase::freeze				(const CEntityAlive &enemy)
 	static const float					arrived_distance = .5f;
 
 	StalkerSpace::SStealthStyle const	style = object().stealth_style();
+	if (!object().steals_up() || (style.m_freeze_time <= 0.f)) {
+		m_freeze_start_time				= 0;
+		return							(false);
+	}
+
+	// he has gone round and waits for the others, he stands still already
+	if (!m_freeze_start_time && object().agent_manager().plan().in_place(&object()))
+		return							(false);
+
 	bool const							moves = object().memory().visual().visible_now(&enemy) && (get_velocity(enemy).magnitude() > min_speed);
 	if (moves)
 		m_enemy_moved_time				= Device.dwTimeGlobal;

@@ -1063,7 +1063,7 @@ void CStalkerActionDetourEnemy::execute			()
 	}
 
 	object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
-	if (object().steals_up() && !object().agent_manager().plan().in_place(&object()) && freeze(*object().memory().enemy().selected()))
+	if (freeze(*object().memory().enemy().selected()))
 		return;
 
 	if (object().movement().path_completed()) {
@@ -1688,8 +1688,7 @@ void CStalkerActionSuddenAttack::execute					()
 
 	CMemberOrder						&order = object().agent_manager().member().member(&object());
 	float const							distance = object().Position().distance_to(mem_object.m_object_params.m_position);
-	bool const							in_place = order.detour() && object().agent_manager().plan().in_place(&object());
-	if (object().steals_up() && !in_place && (!visible_now || (distance >= SURE_SHOT_DISTANCE)) && freeze(*object().memory().enemy().selected())) {
+	if ((!visible_now || (distance >= SURE_SHOT_DISTANCE)) && freeze(*object().memory().enemy().selected())) {
 		// it is better to go on where the other one does not look
 		if ((distance >= WALK_TO_ENEMY_DISTANCE) && object().watched_by(*object().memory().enemy().selected()))
 			order.detour				(true);

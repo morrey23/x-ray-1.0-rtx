@@ -930,11 +930,13 @@ const CCoverPoint *CAI_Stalker::find_dark_cover		(const Fvector &enemy_position,
 	static const float					max_visible_part = .35f;
 	static const float					max_floor_difference = 3.f;
 	static const u32					max_count = 8;				// the search costs rays
+	static const float					max_enemy_step = 1.f;		// to the enemy, he is not sent there for more
 
-	xr_vector<const CCoverPoint*>		places;
+	// it may be good enough where he is
+	xr_vector<const CCoverPoint*>		places(1,ai().cover_manager().cover_point(ai_location().level_vertex_id()));
 	xr_vector<CCoverPoint*>				covers;
 	ai().cover_manager().covers().nearest	(Position(),max_step,covers);
-	places.assign						(covers.begin(),covers.end());
+	places.insert						(places.end(),covers.begin(),covers.end());
 	smart_cover::leaves_covers			(Position(),max_step,enemy_position,places);
 	for (const CCoverPoint &place : get_covers_around(CCoverPoint(Position(),ai_location().level_vertex_id()),max_step))
 		places.push_back				(ai().cover_manager().cover_point(place.level_vertex_id()));
@@ -946,7 +948,7 @@ const CCoverPoint *CAI_Stalker::find_dark_cover		(const Fvector &enemy_position,
 	for (const CCoverPoint *cover : places) {
 		Fvector const					&position = cover->position();
 		float const						step = position.distance_to(Position());
-		if ((step >= min_step) && (_abs(position.y - Position().y) <= max_floor_difference) && (position.distance_to(enemy_position) >= enemy_distance) && movement().restrictions().accessible(position) && restrictor(cover))
+		if ((step >= min_step) && (_abs(position.y - Position().y) <= max_floor_difference) && (position.distance_to(enemy_position) >= enemy_distance - max_enemy_step) && movement().restrictions().accessible(position) && restrictor(cover))
 			candidates.push_back		(CANDIDATE(step,cover));
 	}
 	std::sort							(candidates.begin(),candidates.end());
