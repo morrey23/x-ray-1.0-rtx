@@ -3536,6 +3536,7 @@ static const u32	s_walk_time							= 1700;		// of it he goes to the place with h
 static const float	s_max_slide							= .3f;		// nearer than that he is moved there, it is not seen
 static const float	s_slide_speed						= .5f;
 static const float	s_enter_speed						= 1.5f;
+static const float	s_same_place_distance				= .5f;
 static const u32	s_step_time							= 1500;		// something has stopped him
 static const float	s_step_speed						= 1.6f;
 static const float	s_step_precision					= .05f;
@@ -3637,7 +3638,8 @@ void CStalkerCombatActionSmartCover::execute		()
 	if (!loophole)
 		return;
 
-	bool const							other_place = (loophole->m_description != m_loophole.m_description) || !loophole->m_position.similar(m_loophole.m_position);
+	// the place is found anew with every step of the enemy, a little beside the last one : he would enter his pose again and again and tremble there
+	bool const							other_place = (loophole->m_description != m_loophole.m_description) || (loophole->m_position.distance_to(m_loophole.m_position) > s_same_place_distance);
 	if (!m_loophole.m_description || (other_place && !stays())) {
 		if (m_storage->property(eWorldPropertyStartedToLieDown)) {
 			get_up						();
