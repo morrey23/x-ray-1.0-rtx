@@ -77,6 +77,7 @@ static const float	s_min_go_distance		= 5.f;			// so much they pass the last of 
 static const float	s_max_go_distance		= 15.f;			// and not more than so much the first of them
 
 static const u32	s_smoke_time			= 25000;		// one cloud is enough for so long
+static const u32	s_thing_time			= 12000;		// between two barrels
 static const u32	s_smoke_start_time		= 5000;			// later they have run already
 static const u32	s_smoke_wait_time		= 1500;			// nobody has taken it out by then, they go back without it
 static const u32	s_smoke_throw_time		= 4000;			// something has stopped the one who throws it
@@ -1166,6 +1167,11 @@ bool CAgentPlanManager::needs_smoke		(const CMemberOrder &order) const
 		default :
 			return						(false);
 	}
+}
+
+bool CAgentPlanManager::can_use_thing		() const
+{
+	return								(!m_thing_time || (Device.dwTimeGlobal > m_thing_time + s_thing_time));
 }
 
 bool CAgentPlanManager::find_smoke_target	(Fvector &position) const

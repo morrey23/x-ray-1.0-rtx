@@ -26,6 +26,7 @@
 #include "inventory_item.h"
 #include "inventory.h"
 #include "weapon.h"
+#include "ExplosiveItem.h"
 #include "sight_manager.h"
 #include "ai_object_location.h"
 #include "ai_space.h"
@@ -108,6 +109,28 @@ void CStalkerActionCombatBase::fire					()
 		distance						= flt_max;
 	select_queue_params					(distance,min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 	object().CObjectHandler::set_goal	(eObjectActionFire1,object().best_weapon(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
+}
+
+bool CStalkerActionCombatBase::fire_at_thing		()
+{
+	static const float					max_angle = PI_DIV_8/4.f;
+	static const u32					min_size = 3, max_size = 6, min_interval = 300, max_interval = 600;
+
+	const CExplosiveItem				*thing = object().target_thing();
+	if (!thing)
+		return							(false);
+
+	Fvector								center;
+	thing->Center						(center);
+	object().sight().setup				(CSightAction(SightManager::eSightTypePosition,center,true));
+
+	float								yaw,pitch;
+	Fvector().sub						(center,object().Position()).getHP(yaw,pitch);
+	if (angle_difference(-yaw,object().movement().head_orientation().current.yaw) > max_angle)
+		aim_ready						();
+	else
+		object().CObjectHandler::set_goal	(eObjectActionFire1,object().best_weapon(),min_size,max_size,min_interval,max_interval);
+	return								(true);
 }
 
 void CStalkerActionCombatBase::aim_ready			()

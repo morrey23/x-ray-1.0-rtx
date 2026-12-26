@@ -72,6 +72,7 @@ class CALifeSimulator;
 class CCharacterPhysicsSupport;
 class CWeapon;
 class CGrenade;
+class CExplosiveItem;
 class CCoverPoint;
 class CCoverEvaluatorCloseToEnemy;
 class CCoverEvaluatorFarFromEnemy;
@@ -213,6 +214,11 @@ private:
 	// shotguns
 	u32								m_last_advance_time;		// from one cover to another that is nearer to the enemy
 	u32								m_next_close_attack_time;
+
+	// things of the level
+	u16								m_thing_id;					// he fires at it
+	u32								m_thing_end_time;
+	u32								m_next_thing_time;			// when he looks for one again
 
 	u32								m_stun_kneel_time;
 	float							m_stun_armor_factor;
@@ -477,6 +483,10 @@ public:
 	bool						can_start_melee();
 	bool						should_attack_melee();
 	bool						should_attack_close();
+	bool						thinks_of_thing(const CObject &thing) const;
+	bool						can_fire_at_thing(const CExplosiveItem &thing) const;
+	const CExplosiveItem		*target_thing();
+	void						remember_explosive_thing(const CGameObject &thing) const;
 	bool						attacks_close() const;
 	u32							max_close_shot_count() const;	// from one place, then he disappears
 	const CCoverPoint			*find_close_cover(const CEntityAlive &enemy, float min_step) const;
