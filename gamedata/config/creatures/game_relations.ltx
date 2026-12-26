@@ -208,13 +208,13 @@ clumsiness_novice_k			= 3.0		;so many times wider he shoots with the hardest wea
 clumsiness_experienced_k	= 1.0		;It also makes his bursts wider, and those at a far enemy longer, and him slower at aiming and reloading
 
 burst_novice_k				= 1.2		;how long he fires without a pause at one who is nearer than 30 metres, a part of the bursts in [fire_queue_params]
-burst_experienced_k			= 0.7		;7 to 10 rounds of a rifle, as many as a man in a vest stands
+burst_experienced_k			= 0.6		;7 to 10 rounds of a rifle, as many as a man in a vest stands
 
 speed_novice_k				= 0.85		;the legs in a fight
-speed_experienced_k			= 1.25
+speed_experienced_k			= 1.35
 
 delay_novice_k				= 1.4		;pauses between bursts, time behind a cover
-delay_experienced_k			= 0.6
+delay_experienced_k			= 0.45
 
 cover_novice_k				= 0.5		;the part of a fight when he thinks of a cover
 cover_experienced_k			= 1
@@ -362,27 +362,27 @@ ecolog		=	0.5
 ;				pairs		- how strictly they fight in pairs, one runs or loads his weapon while the other fires, 1 : always, 0 : everybody by himself. The other numbers of the pairs are in agent_plan_manager.cpp
 ;			  	press,	pincer,	raid,	fall_back, distance, help,	courage, pairs
 ;================================================================
-stalker		=	0.7,	0.2,	0,		1.5,	30,		0.9,		1,		0
+stalker		=	0.7,	0.6,	0.3,		1.5,	30,		0.9,		1,		0
 monolith	=	1.5,	1.5,	0,		0,		12,		0,		2,		1
-military	=	1.5,	1.5,	0,		0.5,	15,		0.7,		1.4,	1
-killer		=	0.7,	2,		0.2,	1,		30,		0.4,		1.2,	0.9
-ecolog		=	0.5,	0.1,	0,		2,		40,		0.9,		0.8,	0
-dolg		=	1.5,	1.5,	0,		0.6,	15,		0.9,		1.4,	1
-freedom		=	0.7,	2,		0,		1,		30,		0.7,		1,		0.4
+military	=	1.5,	1.5,	0.3,		0.5,	15,		0.7,		1.4,	1
+killer		=	0.7,	2,		0.8,	1,		30,		0.4,		1.2,	0.9
+ecolog		=	0.5,	0.3,	0,		2,		40,		0.9,		0.8,	0
+dolg		=	1.5,	1.5,	0.3,		0.6,	15,		0.9,		1.4,	1
+freedom		=	0.7,	2,		0.6,		1,		30,		0.7,		1,		0.4
 bandit		=	0.3,	0.4,	2,		1.5,	15,		0.2,		0.8,	0
 zombied		=	0,		0,		0,		0,		0,		0,		2,		0
 arena_enemy =	1.5,	1.5,	0,		0.5,	15,		0.7,		1.4,	1
 
-;what the people of a faction carry besides the supplies of their profiles : a thing and the part of them who have it, from 0 to 1
+;what the people of a faction carry besides the supplies of their profiles : a thing and the part of them who have it, from 0 to 1, as many things as there are
 [communities_supplies]
-stalker		=	grenade_gd-05,	0.12
-monolith	=	grenade_gd-05,	0.2
-military	=	grenade_gd-05,	0.4
-killer		=	grenade_gd-05,	0.4
-ecolog		=	grenade_gd-05,	0.2
-dolg		=	grenade_gd-05,	0.4
-freedom		=	grenade_gd-05,	0.25
-bandit		=	grenade_gd-05,	0.08
+stalker		=	grenade_gd-05,	0.2,	grenade_rgd5,	0.35
+monolith	=	grenade_gd-05,	0.3,	grenade_f1,		0.6
+military	=	grenade_gd-05,	0.5,	grenade_f1,		0.6
+killer		=	grenade_gd-05,	0.5,	grenade_f1,		0.6
+ecolog		=	grenade_gd-05,	0.25,	grenade_rgd5,	0.2
+dolg		=	grenade_gd-05,	0.5,	grenade_f1,		0.6
+freedom		=	grenade_gd-05,	0.4,	grenade_rgd5,	0.5
+bandit		=	grenade_gd-05,	0.15,	grenade_rgd5,	0.35
 arena_enemy	=	grenade_gd-05,	0.4
 
 

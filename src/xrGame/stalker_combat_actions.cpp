@@ -55,7 +55,7 @@ const float TEMP_DANGER_DISTANCE	= 5.f;
 const u32	TEMP_DANGER_INTERVAL	= 120000;
 
 const float	CLOSE_MOVE_DISTANCE		= -10.f;
-const float	RUN_TO_COVER_DISTANCE	= 3.f;		// nearer than that he walks
+const float	RUN_TO_COVER_DISTANCE	= 2.f;		// nearer than that he walks
 
 // the sudden attack
 const float	RUN_TO_ENEMY_DISTANCE	= 15.f;		// nearer than that he walks
@@ -75,7 +75,7 @@ const float	STUNNED_ENEMY_DISTANCE	= 4.f;		// so near he comes to him
 const u32	STUNNED_ENEMY_TIME		= 1000;		// if he does not come to himself sooner
 const float	MIN_CROUCH_DISTANCE		= 8.f;		// an enemy who is nearer is met standing
 const float	UNDER_FIRE_RUN_FACTOR	= 2.f;		// so many times more often people run to a cover under fire
-const float	HIDE_AFTER_HIT_TIME		= 8000.f;	// behind a cover, of a man of the middle rank
+const float	HIDE_AFTER_HIT_TIME		= 5000.f;	// behind a cover, of a man of the middle rank
 
 // a sniper
 const float	CREEP_DISTANCE			= 6.f;
@@ -493,7 +493,7 @@ void CStalkerActionKillEnemy::initialize		()
 	}
 
 	// how long he stays in one place, a novice does not think of a cover for a long time
-	set_inertia_time							(iFloor(::Random.randF(1500.f,3500.f)/object().rank_cover()));
+	set_inertia_time							(iFloor(::Random.randF(1000.f,2500.f)/object().rank_cover()));
 
 	// there is nothing before him, he makes himself small
 	bool const									crouch =
@@ -831,7 +831,8 @@ void CStalkerActionLookOut::execute		()
 		bool const						wait = hides_after_hit(object()) || object().suppressed();
 		if (wait)
 			object().movement().set_body_state	(eBodyStateCrouch);
-		object().movement().set_movement_type	(wait || !object().ready_to_detour() ? eMovementTypeStand : eMovementTypeWalk);
+		bool const						run = object().enemies_see_me() && (object().movement().detail().distance_to_target() > RUN_TO_COVER_DISTANCE);
+		object().movement().set_movement_type	(wait || !object().ready_to_detour() ? eMovementTypeStand : (run ? eMovementTypeRun : eMovementTypeWalk));
 		if (wait) {
 			object().best_cover			(position);
 			return;
@@ -907,7 +908,7 @@ void CStalkerActionHoldPosition::initialize		()
 		set_inertia_time						(WATCH_TIME + ::Random32.random(WATCH_TIME));
 	}
 	else if (object().memory().enemy().selected()->human_being())
-		set_inertia_time						(1000 + ::Random32.random(2000));
+		set_inertia_time						(iFloor(object().rank_delay()*::Random.randF(1000.f,3000.f)));
 	else
 		set_inertia_time						((object().stance() == eStanceAttack ? 1 : WAIT_FOR_MONSTER_FACTOR)*(LOOK_AROUND_TIME + ::Random32.random(LOOK_AROUND_TIME/2)));
 	object().brain().affect_cover				(true);

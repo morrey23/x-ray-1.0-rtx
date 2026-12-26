@@ -31,9 +31,9 @@
 using namespace StalkerSpace;
 
 // of a squad of the quality 1, the worse the squad, the later it thinks of something
-static const float	s_think_time			= 3000.f;		// before it has any plan
-static const float	s_press_time			= 10000.f;		// before it tries to go round the enemy
-static const float	s_run_time				= 6000.f;		// between two runs
+static const float	s_think_time			= 1500.f;		// before it has any plan
+static const float	s_press_time			= 7000.f;		// before it tries to go round the enemy
+static const float	s_run_time				= 3500.f;		// between two runs
 
 static const u32	s_cover_time			= 6000;			// he waits until the enemy is held down not longer than that
 static const u32	s_start_time			= 12000;		// nobody has gone in so long, there will be nothing of it
@@ -57,6 +57,7 @@ static const float	s_detour_angle			= 5.f*PI/9.f;	// a bit behind the enemy
 static const float	s_min_detour_distance	= 10.f;
 static const float	s_max_detour_distance	= 70.f;
 static const float	s_rank_angle			= PI;			// so much farther round the enemy the best of them goes instead of one who can not steal up at all
+static const float	s_repeat_value			= .3f;			// so many times seldomer they do what they have just done
 static const float	s_unnoticed_value		= 2.f;			// so many times oftener they go round an enemy who has noticed nobody
 static const u32	s_max_way_count			= 4;			// the search costs rays
 
@@ -222,6 +223,7 @@ static bool unnoticed					(const CEntityAlive &enemy, const CAI_Stalker &stalker
 void CAgentPlanManager::clear			()
 {
 	m_plan								= ePlanNone;
+	m_last_manoeuvre					= ePlanNone;
 	m_start_time						= Device.dwTimeGlobal;
 	m_enemy								= 0;
 	m_direction.set						(0.f,0.f,0.f);
@@ -408,6 +410,12 @@ CAgentPlanManager::EPlan CAgentPlanManager::favourite_plan	(const MEMBER_STORAGE
 	value.m_press						*= _min(2.f*confidence,1.f);
 	value.m_pincer						*= confidence;
 	value.m_raid						*= confidence;
+	if (m_plan == ePlanPress)
+		value.m_press					*= s_repeat_value;
+	if (m_last_manoeuvre == ePlanPincer)
+		value.m_pincer					*= s_repeat_value;
+	else if (m_last_manoeuvre == ePlanRaid)
+		value.m_raid					*= s_repeat_value;
 	float const							total_value = value.m_press + value.m_pincer + value.m_raid;
 	if (fis_zero(total_value))
 		return							(ePlanNone);
@@ -491,6 +499,9 @@ void CAgentPlanManager::set_plan		(EPlan plan, const MEMBER_STORAGE &fighters)
 // a plan that cannot be carried out gives place to a simpler one
 void CAgentPlanManager::start_plan		(EPlan plan, const MEMBER_STORAGE &fighters)
 {
+	if ((plan == ePlanPincer) || (plan == ePlanRaid))
+		m_last_manoeuvre				= plan;
+
 	if ((plan == ePlanRaid) && in_contact(fighters))
 		plan							= ePlanStrike;
 

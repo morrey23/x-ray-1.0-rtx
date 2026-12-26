@@ -1246,10 +1246,13 @@ private:
 	//////////////////////////////////////////////////////////////////////////
 private:
 	bool	m_registered_in_combat_on_migration;
+	int									m_own_squad;	// while he fights in the squad of his comrades, otherwise -1
+	int									m_own_group;
 
 public:
 	virtual	void						on_before_change_team();
 	virtual	void						on_after_change_team();
+	void						join_comrades();
 
 public:
 	virtual	void						create_anim_mov_ctrl(CBlend *b, Fmatrix *start_pose, bool local_animation);

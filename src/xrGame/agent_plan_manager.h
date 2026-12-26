@@ -61,6 +61,7 @@ private:
 private:
 	CAgentManager			*m_object;
 	EPlan					m_plan;
+	EPlan					m_last_manoeuvre;	// that one they have tried already
 	u32						m_start_time;
 	const CEntityAlive		*m_enemy;
 	Fvector					m_direction;		// from the enemy to the squad when the plan began

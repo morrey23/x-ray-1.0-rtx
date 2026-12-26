@@ -61,6 +61,10 @@
 #include "../../stalker_decision_space.h"
 #include "../../stalker_thing_actions.h"
 #include "../../agent_member_manager.h"
+#include "../../seniority_hierarchy_holder.h"
+#include "../../team_hierarchy_holder.h"
+#include "../../squad_hierarchy_holder.h"
+#include "../../group_hierarchy_holder.h"
 #include "../../location_manager.h"
 
 #ifdef DEBUG
@@ -229,7 +233,9 @@ void CAI_Stalker::reinit()
 	m_next_push_time = 0;
 
 	m_can_throw_grenades = true;
-	m_throw_time_interval = 20000;
+	m_throw_time_interval = 12000;
+	m_own_squad = -1;
+	m_own_group = -1;
 
 	brain().CStalkerPlanner::m_storage.set_property(StalkerDecisionSpace::eWorldPropertyCriticallyWounded, false);
 
@@ -895,8 +901,8 @@ void CAI_Stalker::net_Export(NET_Packet& P)
 	P.w_float /*w_angle8*/(N.o_torso.pitch);
 	P.w_float /*w_angle8*/(N.o_torso.roll);
 	P.w_u8(u8(g_Team()));
-	P.w_u8(u8(g_Squad()));
-	P.w_u8(u8(g_Group()));
+	P.w_u8(u8(m_own_squad == -1 ? g_Squad() : m_own_squad));
+	P.w_u8(u8(m_own_group == -1 ? g_Group() : m_own_group));
 
 
 	float					f1 = 0;
@@ -1190,6 +1196,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 			memory().update(dt);
 		STOP_PROFILE
 
+		join_comrades();
 		update_wound_stage();
 		update_healing();
 		update_wound_recovery(dt);
@@ -1495,6 +1502,72 @@ void CAI_Stalker::on_after_change_team()
 		return;
 
 	agent_manager().member().register_in_combat(this);
+}
+
+// only a squad has a plan : men of one faction who fight side by side in twos and threes become one squad, after the fight everybody goes back to his own
+void CAI_Stalker::join_comrades()
+{
+	static const float		max_distance = 40.f;
+	static const u32		max_count = 7;
+
+	CAgentMemberManager		&member = agent_manager().member();
+	if (!member.registered_in_combat(this)) {
+		if (m_own_group != -1) {
+			ChangeTeam		(g_Team(), m_own_squad, m_own_group);
+			m_own_squad = -1;
+			m_own_group = -1;
+		}
+		return;
+	}
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy || !enemy->human_being() || wounded())
+		return;
+
+	// the lesser goes to the greater, so all of them come to the same one
+	int						squad = g_Squad(), group = g_Group();
+	u32 const				own_count = member.combat_members().size();
+	u32						count = own_count;
+	for (const CSquadHierarchyHolder *squad_holder : Level().seniority_holder().team(g_Team()).squads()) {
+		if (!squad_holder)
+			continue;
+
+		for (const CGroupHierarchyHolder *group_holder : squad_holder->groups()) {
+			if (!group_holder || group_holder->members().empty())
+				continue;
+
+			u32				fighter_count = 0;
+			const CAI_Stalker	*comrade = 0;
+			for (const CEntity *entity : group_holder->members()) {
+				const CAI_Stalker	*stalker = smart_cast<const CAI_Stalker*>(entity);
+				if (!stalker || !stalker->g_Alive() || !group_holder->agent_manager().member().registered_in_combat(stalker))
+					continue;
+
+				++fighter_count;
+				const CEntityAlive	*comrade_enemy = stalker->memory().enemy().selected();
+				if (comrade_enemy && is_relation_enemy(comrade_enemy) && (stalker->Position().distance_to_sqr(Position()) < _sqr(max_distance)))
+					comrade = stalker;
+			}
+			if (!comrade || (comrade->CharacterInfo().Community().index() != CharacterInfo().Community().index()) || (own_count + fighter_count > max_count))
+				continue;
+
+			bool const		lesser_number = (comrade->g_Squad() < squad) || ((comrade->g_Squad() == squad) && (comrade->g_Group() < group));
+			if ((fighter_count > count) || ((fighter_count == count) && lesser_number)) {
+				squad = comrade->g_Squad();
+				group = comrade->g_Group();
+				count = fighter_count;
+			}
+		}
+	}
+	if ((squad == g_Squad()) && (group == g_Group()))
+		return;
+
+	if (m_own_group == -1) {
+		m_own_squad = g_Squad();
+		m_own_group = g_Group();
+	}
+	Msg("PROBE_JOIN %d (%s) rank %d leaves %d.%d with %d men for %d.%d with %d", ID(), *CharacterInfo().Community().id(), Rank(), g_Squad(), g_Group(), own_count, squad, group, count); // PROBE
+	ChangeTeam				(g_Team(), squad, group);
 }
 
 float CAI_Stalker::shedule_Scale()
