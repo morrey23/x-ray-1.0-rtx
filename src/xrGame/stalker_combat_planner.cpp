@@ -106,6 +106,7 @@ void CStalkerCombatPlanner::update				()
 	object().react_on_grenades		();
 	object().update_discovery		();
 	object().update_stance			();
+	object().update_ambush			();
 	if (object().makes_use_of_smoke())
 		CScriptActionPlanner::m_storage.set_property(eWorldPropertyPositionHolded,	true);
 	// nobody steals up to one who is too strong for him
@@ -114,10 +115,6 @@ void CStalkerCombatPlanner::update				()
 
 	if (!CStalkerCombatActionGlobalAnimation::update_started(*this))
 		inherited::update			();
-	if ((Device.dwTimeGlobal/1000 + object().ID())%3 == 0) { // PROBE
-		static xr_map<u16,u32> last; u32 &t = last[object().ID()]; if (t != Device.dwTimeGlobal/3000) { t = Device.dwTimeGlobal/3000; // PROBE
-			CPropertyStorage &s = CScriptActionPlanner::m_storage; const CEntityAlive *e = object().memory().enemy().selected(); // PROBE
-			Msg("PROBE_ACT %d act %d in_cover %d looked %d held %d detoured %d sudden %d sees %d enemy %d seen %d ms ago, move %d body %d done %d speed %.1f cover %d smart %d",object().ID(),initialized() ? current_action_id() : -1,s.property(eWorldPropertyInCover),s.property(eWorldPropertyLookedOut),s.property(eWorldPropertyPositionHolded),s.property(eWorldPropertyEnemyDetoured),s.property(eWorldPropertyUseSuddenness),e && object().memory().visual().visible_now(e),e ? e->ID() : -1,e ? Device.dwTimeGlobal - object().memory().visual().visible_object_time_last_seen(e) : 0,int(object().movement().movement_type()),int(object().movement().body_state()),object().movement().path_completed(),object().movement().speed(),object().current_best_cover() != 0,object().current_best_cover() && e && object().best_loophole(*object().current_best_cover(),e->Position()) != 0); } } // PROBE
 
 	object().react_on_member_death	();
 

@@ -34,7 +34,6 @@ void CStateMonsterAttackHideInCoverAbstract::initialize()
 	inherited::initialize	();
 
 	const CEntityAlive		*enemy = object->EnemyMan.get_enemy();
-	Msg("PROBE_BEAST %s does not get at %s, %.1f m away and %.1f m higher, hides", *object->cName(), *enemy->cName(), enemy->Position().distance_to_xz(object->Position()), enemy->Position().y - object->Position().y); // PROBE
 }
 
 TEMPLATE_SPECIALIZATION

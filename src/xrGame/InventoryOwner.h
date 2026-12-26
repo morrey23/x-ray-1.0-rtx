@@ -137,6 +137,7 @@ public:
 	virtual float GetWeaponAccuracy			() const;
 	// so many times longer he aims with this weapon and reloads it
 	virtual float weapon_delay				(const CWeapon &weapon) const	{ return 1.f; }
+	virtual float missile_delay				(u32 state) const				{ return 1.f; }	// the same for a grenade or a bolt in his hand
 	// it hangs on his back over what he wears there
 	virtual Fvector weapon_shift			(const CWeapon &weapon) const	{ return Fvector().set(0.f, 0.f, 0.f); }
 	//максимальный переносимы вес

@@ -37,6 +37,7 @@ public:
 	// What stays of it in the air, as much as after so many shots of a rifle. What goes on to come out for some seconds is the pale smoke of a grenade.
 	void							AddSmoke		(const Fvector& place, float shots, float time = 0.f);
 	void							BlowSmoke		(const Fvector& place, float radius);		// away from there, by a blast
+	void							AddBlast		(const Fvector& place, float radius, float shots);		// a ball of fire that grows, rises and becomes smoke, as much as of so many shots
 	// How much of the sight gets through the smoke on this way: 1 is clear.
 	float							GetClear		(const Fvector& from, const Fvector& to) const;
 	u32								GetSmokeCount	() const	{ return smoke.size(); }
@@ -45,7 +46,7 @@ public:
 	// The smoke around the eye for a renderer that draws it as a volume: the constants of cells.h in the shaders of R5.
 	struct	SmokeBox
 	{
-		enum						{ WIDTH = 24, HEIGHT = 8, CELLS = WIDTH * HEIGHT * WIDTH, BALLS = 8, STIRS = 6 };
+		enum						{ WIDTH = 24, HEIGHT = 8, CELLS = WIDTH * HEIGHT * WIDTH, BALLS = 8, STIRS = 6, BLASTS = 4 };
 		Fvector						corner;			// of the first cell
 		float						cell;			// metres
 		Fvector						low;			// between these two there is all of it, there is none if they are the wrong way round
@@ -53,15 +54,19 @@ public:
 		Fvector						high;
 		u32							stir_count;
 		float						most;			// thickness of a metre of it, at 1023 in a cell
-		float						unused	[3];
+		u32							blast_count;
+		float						unused	[2];
 		Fvector4					balls	[BALLS];	// at the grenades: where, and how large
 		Fvector4					ball_thickness	[BALLS];	// of a metre, in x
 		Fvector4					stirs	[STIRS];	// who runs through it: where, and how wide he is
 		Fvector4					stir_ways	[STIRS];	// and how far he comes in a second
+		Fvector4					blasts	[BLASTS];	// where the fire is now, and how large
+		Fvector4					blast_ages	[BLASTS];	// in x from 0 to 1, in y the seconds, in z something that is its own
 		u32							cells	[CELLS];	// x goes first, then z: 10 bits of thickness, 4 of how pale it is, 3 for each side: where it ends there
 	};
 	void							FillSmoke		(SmokeBox& box, const Fvector& eye);
 	bool							IsSmokeVolume	() const;	// somebody draws it so, no puffs have to stand for it
+	bool							HasBlast		(const Fvector& place) const;	// a ball of fire is there now
 
 private:
 	enum	EKind					{ kLeaf, kPaper, kStraw, kPlate, kTwig, KINDS };
@@ -122,6 +127,14 @@ private:
 		float						life;			// of what comes out, the ball fades after it
 	};
 
+	struct	Blast
+	{
+		Fvector						P;
+		float						radius;			// of all the fire, a moment later
+		float						shots;			// so much smoke comes out of it while it cools down
+		float						age;
+	};
+
 	bool							Born			(Item& item, EKind kind) const;
 	void							Look			(Item& item) const;
 	void							Move			(Item& item, float dt) const;
@@ -156,6 +169,7 @@ private:
 	float							m_begin;		// where in its course the weather's wind was at the start
 	xr_map<u64, Smoke>				smoke;			// by GetCell
 	xr_vector<Source>				sources;
+	xr_vector<Blast>				blasts;
 	float							m_smoke_in;		// seconds until it moves again
 	u32								m_volume_frame;	// Device.dwFrame that a renderer last took it as a volume in
 };

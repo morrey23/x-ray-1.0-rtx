@@ -103,10 +103,15 @@ float3 get_mblur(float2 place, float3 sharp)
 }
 
 // What is brighter than white comes slowly up to it: a wall right before the torch, the sun, a flame keep their drawing.
+// Each colour by itself would come to its end alone: of a flame yellow would be left and then white. So a half of it keeps its colour and pales slowly.
 float3 compress(float3 c)
 {
 	static const float KNEE	= 0.75;
-	return select(c < KNEE, c, 1 - (1 - KNEE) * exp(-(c - KNEE) / (1 - KNEE)));
+	const float most	= max(max(c.r, c.g), max(c.b, 0.0001));
+	const float3 each	= select(c < KNEE, c, 1 - (1 - KNEE) * exp(-(c - KNEE) / (1 - KNEE)));
+	const float whole	= most < KNEE ? most : 1 - (1 - KNEE) * exp(-(most - KNEE) / (1 - KNEE));
+	const float3 same	= lerp(c * whole / most, whole, saturate(log2(max(most, 1)) * 0.22));
+	return lerp(each, same, 0.6);
 }
 
 // As on film: what is darker than the middle gets darker still, what is brighter brighter, and the colours stay what they are.
@@ -159,12 +164,24 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (any(id.xy >= uint2(window)))
 		return;
 	const float2 part	= id.xy / window;		// of the frame
-	float3 picture		= get_picture(first_place.xy + part * first_place.zw);
-	if (is_double > 0)
-		picture	= (picture + get_picture(second_place.xy + part * second_place.zw)) * 0.5;
+	const float2 first	= first_place.xy + part * first_place.zw;
+	const float2 second	= second_place.xy + part * second_place.zw;
+	float3 picture;
+	if (is_double > 0 && color.w < 1)
+	{
+		// stunned by a blast: the eyes do not hold the picture, it swims from one place to the other. Two sharp ones would look like stairs at every edge
+		static const uint STEPS	= 8;
+		static const float SWIMS	= 0.5;		// of the way between the two places
+		const float start	= frac(52.9829189 * frac(dot(float2(id.xy), float2(0.06711056, 0.00583715))));
+		picture	= 0;
+		for (uint i = 0; i < STEPS; ++i)
+			picture	+= get_picture(lerp(first, second, 0.5 + SWIMS * ((i + start) / STEPS - 0.5))) / STEPS;
+	}
+	else
+		picture	= is_double > 0 ? (get_picture(first) + get_picture(second)) * 0.5 : get_picture(first);
 
 	picture	= lerp(dot(picture, gray.rgb), picture, gray.w);
 	if (color.w < 1)
-		picture	= lerp(picture * noise.SampleLevel(linear_wrap, noise_place.xy + part * noise_place.zw, noise_level).rgb * 2, picture, color.w);
+		picture	= lerp(picture * lerp(1, noise.SampleLevel(linear_wrap, noise_place.xy + part * noise_place.zw, noise_level).rgb * 2, is_double > 0 ? 0.35 : 1), picture, color.w);
 	finished[id.xy]	= float4(saturate((picture * color.rgb + brightness.rgb) * 2), 1);
 }

@@ -11,11 +11,14 @@ cbuffer smoke_cells : register(b2)
 	float3	cells_high;
 	uint	stir_count;
 	float	thickest;			// of a metre, at 1023
-	float3	cells_unused;
+	uint	blast_count;
+	float2	cells_unused;
 	float4	balls[8];			// in w how large
 	float4	ball_thickness[8];
 	float4	stirs[6];			// who runs: in w how wide he is
 	float4	stir_ways[6];		// how far he comes in a second
+	float4	blasts[4];			// balls of fire: in w how large
+	float4	blast_ages[4];		// from 0 to 1, in seconds, and something that is its own
 	uint4	cells[1152];		// 10 bits of thickness, 4 of how pale it is, 3 for each side
 };
 
@@ -61,15 +64,16 @@ float get_balls(float3 p)
 	return thickness;
 }
 
-// Even between the middles of the cells, but where a wall is there it ends.
-float2 get_thickness(float3 p)
+// Even between the middles of the cells, but where a wall is there it ends. The cells are as large as a room and stand in rows: whoever sees them asks a
+// little aside, a shift in parts of a cell, everywhere another one, and never gets behind a wall by that.
+float2 get_thickness(float3 p, float3 shift)
 {
-	static const float SOFT	= 10;		// a third of a metre
+	static const float SOFT	= 4;		// nearly a metre, a shorter one is seen as a cut
 	const float3 at		= (p - cells_corner) / cell_size;
 	const int3 place	= int3(floor(at));
 	const float3 inside	= at - place;
 	const uint cell		= get_cell(place);
-	float3 off		= inside - 0.5;
+	float3 off		= clamp(inside - 0.5 + shift, -1, 1);
 	float ends		= 1;
 	if (cell)
 		for (uint axis = 0; axis < 3; ++axis)
@@ -88,7 +92,7 @@ float2 get_thickness(float3 p)
 			}
 		}
 	const int3 side		= int3(sign(off));
-	const float3 share	= abs(off);
+	const float3 share	= abs(off) * abs(off) * (3 - 2 * abs(off));		// no crease in the middle of a cell
 	float2 sum	= 0;
 	for (uint i = 0; i < 8; ++i)
 	{
@@ -101,6 +105,17 @@ float2 get_thickness(float3 p)
 	return sum * ends + get_balls(p);
 }
 
+float2 get_thickness(float3 p)
+{
+	return get_thickness(p, 0);
+}
+
+// How much of what is behind it a ball of fire hides, in its middle.
+float get_blast_cover(uint number)
+{
+	return smoothstep(1, 0.35, blast_ages[number].x);
+}
+
 // What is left of the sight after so much of the way.
 float get_veil(float3 from, float3 way, float length)
 {
@@ -108,10 +123,18 @@ float get_veil(float3 from, float3 way, float length)
 	float2 part	= float2(0, length);
 	if (!enter_cells(from, way, part))
 		return 1;
+	float left	= 1;
+	for (uint k = 0; k < blast_count; ++k)
+	{
+		const float3 to		= blasts[k].xyz - from;
+		const float along	= dot(to, way);
+		const float aside	= sqrt(max(dot(to, to) - along * along, 0)) / blasts[k].w;
+		left	*= 1 - get_blast_cover(k) * smoothstep(0.95, 0.6, aside) * smoothstep(-0.6, 0.2, (length - along) / blasts[k].w);
+	}
 	float thickness	= 0;
 	for (uint i = 0; i < STEPS; ++i)
 		thickness	+= get_thickness(from + way * lerp(part.x, part.y, (i + 0.5) / STEPS)).x;
-	return exp(-thickness * (part.y - part.x) / STEPS);
+	return left * exp(-thickness * (part.y - part.x) / STEPS);
 }
 
 // And of the light: it is thrown from one side to the other in there, and more of it comes out than one can see through. So the smoke shades itself and what

@@ -832,7 +832,6 @@ void CObjectActionSwitch::execute			()
 		return;
 
 	object().inventory().Action	(kWPN_FUNC,CMD_START);
-	Msg("PROBE_LAUNCHER %d switches to the %s",object().ID(),m_type ? "launcher" : "rifle"); // PROBE
 }
 
 void CObjectActionSwitch::finalize		()
@@ -969,29 +968,12 @@ void CObjectActionThrowMissile::initialize	()
 	VERIFY						(object().inventory().ActiveItem()->object().ID() == m_item->object().ID());
 
 	object().inventory().Action	(kWPN_ZOOM,	CMD_START);
-
-	float						distance = object().throw_target().distance_to(object().Position());
-	if (distance > 45) {
-		set_inertia_time		(2500);
-		return;
-	}
-
-	if (distance > 30) {
-		set_inertia_time		(2000);
-		return;
-	}
-
-	if (distance > 15) {
-		set_inertia_time		(1500);
-		return;
-	}
-
-	set_inertia_time			(1000);
 }
 
 void CObjectActionThrowMissile::execute		()
 {
 	inherited::execute		();
-	if (completed())
-		object().inventory().Action	(kWPN_ZOOM,CMD_STOP);
+
+	// the force does not grow while a stalker waits : he throws as soon as his arm is drawn back
+	object().inventory().Action	(kWPN_ZOOM,CMD_STOP);
 }

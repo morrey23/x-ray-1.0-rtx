@@ -89,6 +89,8 @@ private:
 	float							m_target_speed;
 	float							m_last_non_zero_speed;
 	bool							m_special_danger_move;
+	MotionID						m_wanted_torso;
+	u32								m_wanted_torso_time;
 
 public:
 	typedef fastdelegate::FastDelegate<MotionID (bool&)>	AnimationSelector;
@@ -219,6 +221,7 @@ private:
 private:
 			MotionID				assign_head_animation	();
 			MotionID				assign_torso_animation	();
+			MotionID				steady_torso_animation	(const MotionID &wanted);	// that one, or the one that he holds till he has wanted it long enough
 			MotionID				assign_sign_animation	();
 			MotionID				assign_legs_animation	();
 	const CStalkerAnimationScript	&assign_script_animation();

@@ -217,7 +217,21 @@ void CInventoryOwner::UpdateInventoryOwner(u32 deltaT)
 //достать PDA из специального слота инвентаря
 CPda* CInventoryOwner::GetPDA() const
 {
-	return (CPda*)(m_inventory->m_slots[PDA_SLOT].m_pIItem);
+	PIItem							item = m_inventory->m_slots[PDA_SLOT].m_pIItem;
+	if (item)
+		return						(CPda*)(item);
+
+	// a stalker does not wear his PDA in the slot (CAI_Stalker::CanPutInSlot), it lies in his bag,
+	// maybe beside those that he has taken from the dead
+	TIItemContainer::const_iterator	I = m_inventory->m_ruck.begin();
+	TIItemContainer::const_iterator	E = m_inventory->m_ruck.end();
+	for ( ; I != E; ++I) {
+		CPda						*pda = smart_cast<CPda*>(*I);
+		if (pda && (pda->GetOriginalOwnerID() == object_id()))
+			return					pda;
+	}
+
+	return							NULL;
 }
 
 CTrade* CInventoryOwner::GetTrade() 

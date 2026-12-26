@@ -214,5 +214,4 @@ void CStalkerAnimationManager::callback_hand		(CBoneInstance* bone)
 	turn							(transform,arm.place(),weight);
 	if (arm.m_follows)
 		arm.m_offset.sub			(transform.c,arm.m_animation.c);
-	if (arm.m_offset.magnitude() > weapon_room::s_max_shift + .01f) Msg("PROBE_HAND %s : a hand is %.2f m from where the animation has it, side %.0f",*arm.m_manager->object().cName(),arm.m_offset.magnitude(),arm.m_side); // PROBE
 }

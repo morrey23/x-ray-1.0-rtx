@@ -16,12 +16,27 @@ static const float	ROOM		= 7;	// under a roof there is dust in the air
 static const float	OPEN		= 1;	// under the open sky: the weathers of Clear Sky have a fog of their own
 static const float	IN_SMOKE	= 0.12;	// a beam has a body in smoke, share of the light that a metre of it throws aside beside what smoke_view.cs shows
 
-// The haze hangs in clouds, that go with the wind; in a room they only turn slowly.
+// The haze hangs in clouds, that go with the wind; in a room they only turn slowly. Who walks through a beam draws the dust after him and whirls it up, for
+// a moment the beam is alive behind him.
 float get_haze(float3 at, float dust)
 {
-	const float3 p		= at - float3(wind.x, 0, wind.y) * time * (dust > OPEN ? 0.05 : 0.4 + 2 * wind.z);
+	static const float LASTS	= 1.3;		// seconds
+	float3 p		= at - float3(wind.x, 0, wind.y) * time * (dust > OPEN ? 0.05 : 0.4 + 2 * wind.z);
+	float whirls	= 0;
+	for (uint i = 0; i < stir_count; ++i)
+	{
+		const float3 from	= at - stirs[i].xyz;
+		const float3 speed	= stir_ways[i].xyz;
+		const float ago		= clamp(-dot(from, speed) / dot(speed, speed), 0, LASTS);
+		const float3 aside	= from + speed * ago;
+		const float wide	= stirs[i].w * (0.7 + 0.6 * ago);		// it spreads
+		const float much	= exp(-dot(aside, aside) / (wide * wide)) * (1 - ago / LASTS);
+		p		-= (speed * 0.3 + cross(float3(0, 1, 0), aside) * 1.2) * much;
+		whirls	+= much;
+	}
 	const float clouds	= get_hills(p.xz * 0.21 + p.y * 0.17) * 0.9 + get_hills(p.zx * 0.8 + float2(p.y * 0.7, time * 0.06)) * 0.7;
-	return haze * dust * (0.2 + clouds);
+	const float fine	= whirls > 0.02 ? (get_hills(p.xz * 2.6 + float2(p.y * 2.1, 0)) - 0.4) * min(whirls, 1) * 1.1 : 0;
+	return haze * dust * max(0.2 + clouds + fine, 0.05);
 }
 
 // Before a lamp that shines to one side there is a cone of light in the air, and beside it nothing: so one sees from the other end of a corridor where it

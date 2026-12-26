@@ -438,6 +438,18 @@ bool CForward::AddModel(dxRender_Visual* visual, const Fmatrix& transform, float
     return true;
 }
 
+// The flames, the glow and the smoke of a blast as flat pictures. The sparks, the splinters and what trails behind them are no such.
+bool CForward::IsBlast(LPCSTR name)
+{
+    static LPCSTR const parts[] = { "glow", "flame", "smoke", "mushroom", "explotion", "benzin", "dym", "flash" };
+    if (!strstr(name, "expl") || strstr(name, "campfire") || strstr(name, "trail") || strstr(name, "spark"))
+        return false;
+    for (u32 i = 0; i < sizeof(parts) / sizeof(parts[0]); ++i)
+        if (strstr(name, parts[i]))
+            return true;
+    return false;
+}
+
 bool CForward::AddParticles(PS::CParticleEffect& effect, float distance)
 {
     const PS::CPEDef* kind = effect.GetDefinition();
@@ -454,6 +466,18 @@ bool CForward::AddParticles(PS::CParticleEffect& effect, float distance)
     m_corners.resize(batch.first + batch.count);
     if (!batch.count)
         return true;
+
+    // smoke_view.cs draws the ball of fire. The glow of it is ten metres wide: its middle tells where it is, a corner is far away
+    const CEffect_Wind& wind = *g_pGamePersistent->Environment().eff_Wind;
+    Fvector middle = m_corners[batch.first].p;
+    for (u32 i = 1; i < 4; ++i)
+        middle.add(m_corners[batch.first + i].p);
+    middle.mul(.25f);
+    if (wind.IsSmokeVolume() && IsBlast(effect.Name().c_str()) && wind.HasBlast(middle))
+    {
+        m_corners.resize(batch.first);
+        return true;
+    }
 
     // what does not shine by itself is lit by the rays. Of what is added to the picture only the smoke is such
     if (batch.pass == PASS_OVER ||

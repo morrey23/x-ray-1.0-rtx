@@ -600,12 +600,9 @@ static u32& attempt_count()
 	return				s_count;
 }
 
-static LPCSTR PROBE_name(request const& wish, MotionID motion) { accel_map* names = const_cast<shared_motions&>(wish.m_object->Visual()->dcast_PKinematicsAnimated()->LL_MotionsSlot(motion.slot)).cycle(); for (auto const& name : *names) if (name.second == motion.idx) return *name.first; return "-"; } // PROBE
-
 bool motion_room::find_place(request const& wish, place& result)
 {
 	VERIFY				(!wish.m_motions.empty());
-	CTimer PROBE_timer; PROBE_timer.Start(); u32 PROBE_count = attempt_count(); // PROBE
 	Fbox const			around		= region(wish);
 	Fvector				center, half_size;
 	around.get_CD		(center, half_size);
@@ -645,6 +642,5 @@ bool motion_room::find_place(request const& wish, place& result)
 	};
 
 	bool const			found		= look_round() || (result.m_free_time >= wish.m_min_time);
-	Msg("PROBE_ROOM %s %s : %s, turned by %.0f, free for %.2f of %.2f s, %d attempts, %d walls and things, %.2f ms", *wish.m_object->cName(), PROBE_name(wish, wish.m_motions.front()), found ? PROBE_name(wish, result.m_motion) : "no room", rad2deg(angle_difference(result.m_direction.getH(), wish.m_direction.getH())), _min(result.m_free_time, get_shape(*wish.m_object, result.m_motion).m_length), get_shape(*wish.m_object, result.m_motion).m_length, attempt_count() - PROBE_count, things.count(), PROBE_timer.GetElapsed_sec()*1000.f); // PROBE
 	return				found;
 }

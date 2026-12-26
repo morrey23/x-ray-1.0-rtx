@@ -100,6 +100,7 @@ float					leaves_factor	(loophole const& place, Fvector const& enemy_position);
 
 // how much light there is, measured as the luminocity of an object is
 float					luminocity		(Fvector const& position, CObject* object);
+float					sky_luminocity	(Fvector const& position, CObject* object);		// the same without lamps and torches
 
 // how wide the one who lies there sees to both sides of the enemy, from 0 to 1
 float					view_part		(loophole const& place, CObject* object);

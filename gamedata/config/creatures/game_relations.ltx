@@ -195,14 +195,17 @@ contrast					= 1.0		;how far a novice and a master are from each other in all th
 immunities_novice_k			= 1.0
 immunities_experienced_k	= 1.0
 
-visibility_novice_k			= 0.7		;how fast somebody is noticed
+visibility_novice_k			= 0.6		;how fast somebody is noticed
 visibility_experienced_k	= 1.6
 
 hearing_novice_k			= 0.7		;how loud the steps and the knocks are to him
 hearing_experienced_k		= 1.5
 
-dispersion_novice_k			= 0.6		;with a rifle he hits a man at 25 metres with three or four rounds of ten, it was 0.1 for everybody whose rank is over 100
-dispersion_experienced_k	= 0.2		;with nine of ten
+dispersion_novice_k			= 0.75		;with a rifle he hits a man at 25 metres with three rounds of ten, it was 0.1 for everybody whose rank is over 100
+dispersion_experienced_k	= 0.14		;with nine of ten
+
+movement_novice_k			= 1.0		;how much a walk, a run and the hip spoil his aim : all that disp_walk_stand and disp_run_stand of m_stalker.ltx say
+movement_experienced_k		= 0.15		;a master hits on the run too
 
 clumsiness_novice_k			= 3.0		;so many times wider he shoots with the hardest weapon, and the less the easier it is: see difficulty of a weapon.
 clumsiness_experienced_k	= 1.0		;It also makes his bursts wider, and those at a far enemy longer, and him slower at aiming and reloading
@@ -229,8 +232,8 @@ last_stand_experienced_k	= 0.75
 healing_novice_k			= -0.07		;the probability that he can heal himself if he has a medicine, once for a wound : 0.1 at the rank 150, 0.42 at 450, 0.75 at 750
 healing_experienced_k		= 0.92
 
-greed_novice_k				= 1.0		;after a fight he goes to search the bodies of his enemies : 25 metres far at 1, and takes three medkits or boxes of a kind,
-greed_experienced_k			= 0.3		;at 0.3 eight metres and one. 0 : he does not
+greed_novice_k				= 1.0		;after a fight he goes to search the bodies of his enemies : 60 metres far at 1, and takes three medkits or boxes of a kind,
+greed_experienced_k			= 0.3		;at 0.3 eighteen metres and one. 0 : he does not
 
 confusion_novice_k			= 0.9		;so many seconds he is lost when a grenade falls near, till a comrade cries of it. Below zero he is not lost at all
 confusion_experienced_k		= -0.3
@@ -349,6 +352,19 @@ monolith	=	15
 zombied		=	0
 bandit		=	0.5
 ecolog		=	0.5
+
+;how often the people of a faction finish a helpless enemy, he may only look so. With 1 they fire at him at once, whoever else is there,
+;the others when nobody else is left: a novice comes up to him, the experienced does it from afar
+[communities_finishing]
+stalker		=	0.3
+monolith	=	1
+military	=	0.6
+killer		=	0.8
+ecolog		=	0.1
+dolg		=	0.5
+freedom		=	0.35
+bandit		=	0.7
+zombied		=	0.5
 
 ;the part of those who can fight on from the ground who lie as if they could not, till the enemy turns his back
 [communities_feigning]

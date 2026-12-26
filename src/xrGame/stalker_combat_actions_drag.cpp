@@ -96,7 +96,6 @@ void CStalkerCombatActionDragWounded::finalize		()
 {
 	inherited::finalize					();
 
-	if (m_state != eStateLay) Msg("PROBE_DRAG %s lets go in the state %d after %.1f s, speed %.2f",*object().cName(),m_state,float(Device.dwTimeGlobal - m_state_time)/1000.f,m_speed); // PROBE
 	unbind_global_selector				();
 	if (object().g_Alive())
 		object().movement().set_nearest_accessible_position	();
@@ -111,7 +110,6 @@ void CStalkerCombatActionDragWounded::select_state	(EState state)
 // what is left is done where the wounded lies now
 void CStalkerCombatActionDragWounded::complete		(LPCSTR reason)
 {
-	Msg("PROBE_DRAG %s ends : %s, state %d, hold %d",*object().cName(),reason,m_state,m_hold); // PROBE
 	object().agent_manager().plan().on_drag_completed	();
 }
 
@@ -276,7 +274,6 @@ CStalkerCombatActionDragWounded::EState CStalkerCombatActionDragWounded::choose_
 	wounded.find_collar					(collar,direction);
 	Fvector								way = Fvector().sub(object().agent_manager().plan().drag_cover()->position(),wounded.Position());
 	way.y								= 0.f;
-	Msg("PROBE_DRAG %s drags %s : %.1f m, %.0f degrees from his head, hold %d, fights on %d, rank %d",*object().cName(),*wounded.cName(),way.magnitude(),rad2deg(acosf(clampr(Fvector(way).normalize_safe().dotproduct(direction),-1.f,1.f))),m_hold,wounded.fights_on(),object().Rank()); // PROBE
 	if (way.normalize_safe().dotproduct(direction) > _cos(s_swing_angle))
 		return							(eStateDrag);
 
@@ -340,8 +337,6 @@ void CStalkerCombatActionDragWounded::update_animation	(CBlend *blend)
 	if (m_hold == eHoldPistol)
 		update_pistol					(*blend,time_delta);
 
-	static xr_map<u16,u32> PROBE_times; u32 &PROBE_time = PROBE_times[object().ID()]; if (leads && (Device.dwTimeGlobal > PROBE_time + 1000)) { PROBE_time = Device.dwTimeGlobal; // PROBE
-		Msg("PROBE_DRAG %s %s : speed %.2f, grip %.2f, the hand is %.3f m from the collar, lean %.0f, collar %.2f m from where it should be, body %.2f m in the floor, %.1f m to go",*object().cName(),*wounded.cName(),m_speed,m_grip_weight,missing,rad2deg(m_lean),body->collar().distance_to(collar),body->PROBE_depth(),object().Position().distance_to(plan.drag_cover() ? plan.drag_cover()->position() : object().Position())); } // PROBE
 }
 
 // how far the hand that is the farthest does not reach

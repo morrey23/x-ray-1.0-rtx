@@ -60,7 +60,7 @@ const float	RUN_TO_COVER_DISTANCE	= 2.f;		// nearer than that he walks
 // the sudden attack
 const float	RUN_TO_ENEMY_DISTANCE	= 15.f;		// nearer than that he walks
 const float	WALK_TO_ENEMY_DISTANCE	= 8.f;		// nearer than that he crouches
-const float	SURE_SHOT_DISTANCE		= 4.f;
+const float	SURE_SHOT_DISTANCE		= 4.f;		// of the worst shot
 const u32	APPROACH_INTERVAL		= 1500;		// between two searches for a dark way, they cost rays
 const float	MIN_DROP_BACK_STEP		= 4.f;		// into the dark, when he has been noticed
 const float	MAX_DROP_BACK_STEP		= 15.f;
@@ -217,7 +217,8 @@ void CStalkerActionMakeItemKilling::execute	()
 //////////////////////////////////////////////////////////////////////////
 
 CStalkerActionRetreatFromEnemy::CStalkerActionRetreatFromEnemy	(CAI_Stalker *object, LPCSTR action_name) :
-	inherited				(object,action_name)
+	inherited				(object,action_name),
+	m_cover					(0)
 {
 }
 
@@ -225,6 +226,7 @@ void CStalkerActionRetreatFromEnemy::initialize	()
 {
 	inherited::initialize	();
 
+	m_cover					= 0;
 	if (in_order())
 		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundBackup);
 
@@ -273,7 +275,10 @@ void CStalkerActionRetreatFromEnemy::execute		()
 	if (!mem_object.m_object)
 		return;
 
-	const CCoverPoint					*point = object().find_retreat_cover(mem_object.m_object_params.m_position);
+	bool const							goes = m_cover && object().hardly_stands() && (object().Position().distance_to(m_cover->position()) > 1.f);
+	if (!goes)
+		m_cover							= object().find_retreat_cover(mem_object.m_object_params.m_position);
+	const CCoverPoint					*point = m_cover;
 	if (point) {
 		object().movement().set_level_dest_vertex	(point->level_vertex_id());
 		object().movement().set_desired_position	(&point->position());
@@ -333,11 +338,16 @@ CStalkerActionGetReadyToKill::CStalkerActionGetReadyToKill(bool affect_propertie
 	inherited(object,action_name)
 {
 	m_affect_properties		= affect_properties;
+	m_reload_cover			= 0;
+	m_reload_cover_time		= 0;
 }
 
 void CStalkerActionGetReadyToKill::initialize	()
 {
 	inherited::initialize								();
+
+	m_reload_cover										= 0;
+	m_reload_cover_time									= 0;
 
 	m_body_state										= object().movement().body_state();
 //	m_movement_type										= Random.randI(2) ? eMovementTypeRun : eMovementTypeWalk;
@@ -398,6 +408,8 @@ void CStalkerActionGetReadyToKill::execute		()
 	Fvector								position = mem_object.m_object_params.m_position;
 
 	const CCoverPoint					*point = object().best_cover(position);
+	if (m_reload_cover)
+		point							= m_reload_cover;
 	if (point) {
 		object().movement().set_level_dest_vertex	(point->level_vertex_id());
 		object().movement().set_desired_position	(&point->position());
@@ -432,12 +444,19 @@ void CStalkerActionGetReadyToKill::execute		()
 			object().sight().setup					(CSightAction(SightManager::eSightTypePosition,position,true));
 	}
 
-	// he reloads on his knee, it is not so easy to hit him
+	// He reloads on his knee where nobody sees him. Whoever sees him there kills him before he is ready : he goes on, out of the sight of the enemy, and loads on the way
+	static const u32					s_reload_cover_interval = 1500;
 	CWeapon								*weapon = smart_cast<CWeapon*>(object().best_weapon());
 	bool const							arrived = !point || (object().movement().path_completed() && (object().Position().distance_to(point->position()) < 1.f));
 	if (arrived && object().memory().enemy().selected()->human_being() && weapon && (weapon->GetState() == CWeapon::eReload)) {
-		object().movement().set_movement_type		(eMovementTypeStand);
-		object().movement().set_body_state			(eBodyStateCrouch);
+		if (object().enemies_see_me() && (Device.dwTimeGlobal > m_reload_cover_time + s_reload_cover_interval)) {
+			m_reload_cover				= object().find_retreat_cover(position);
+			m_reload_cover_time			= Device.dwTimeGlobal;
+		}
+		if (!m_reload_cover || (object().Position().distance_to(m_reload_cover->position()) < 1.f)) {
+			object().movement().set_movement_type	(eMovementTypeStand);
+			object().movement().set_body_state		(eBodyStateCrouch);
+		}
 	}
 
 	// a few cartridges are better than none when the enemy is here, see CWeaponShotgun::Action
@@ -940,7 +959,7 @@ void CStalkerActionHoldPosition::execute		()
 
 	bool const							human_being = object().memory().enemy().selected()->human_being();
 	bool const							waits = object().waits_for_enemy();
-	if ((completed() && waits) || object().should_change_place()) {
+	if ((completed() && waits && !object().lies_in_wait()) || object().should_change_place()) {
 		object().best_cover_invalidate	();
 		return;
 	}
@@ -1238,7 +1257,6 @@ void CStalkerActionGetDistance::finalize				()
 // CStalkerActionHideFromGrenade
 //////////////////////////////////////////////////////////////////////////
 
-static u32 &PROBE_escape_time(u16 id) { static xr_map<u16,u32> times; return times[id]; } // PROBE
 
 CStalkerActionHideFromGrenade::CStalkerActionHideFromGrenade	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited				(object, action_name),
@@ -1277,7 +1295,6 @@ void CStalkerActionHideFromGrenade::initialize				()
 		// those who are lost come to themselves when they hear it
 		if (!frightened && object().agent_manager().member().group_behaviour() && !object().hears_grenade_alarm() && !object().sound().active_sound_type(u32(eStalkerSoundMaskGrenadeAlarm)) && (::Random.randF() < object().rank_grenade()))
 			object().sound().play		(eStalkerSoundGrenadeAlarm);
-		PROBE_escape_time(object().ID()) = Device.dwTimeGlobal; // PROBE
 	}
 
 	m_storage->set_property						(eWorldPropertyInCover,false);
@@ -1333,8 +1350,6 @@ void CStalkerActionHideFromGrenade::execute					()
 		m_grenade_position				= position;
 		cover							= object().find_escape_cover(position);
 	}
-	if (moved) // PROBE
-		Msg("PROBE_ESCAPE %d rank %d runs %.2f s after he has seen it, knows %.2f, was lost for %.2f s, thinks that %.1f s are left, grenade at %.1f m, will lie at %.1f m, cover %d at %.1f m, speed %.1f, can sprint %d, enemy %d",object().ID(),object().Rank(),float(Device.dwTimeGlobal - PROBE_escape_time(object().ID()))/1000.f,object().rank_grenade(),object().rank_confusion(),object().grenade_time(),object().grenade()->Position().distance_to(object().Position()),position.distance_to(object().Position()),cover != 0,cover ? cover->position().distance_to(object().Position()) : 0.f,object().movement().speed(),object().animation().can_sprint(),object().memory().enemy().selected() != 0); // PROBE
 
 	// a roll ends a little beside it
 	bool const							arrived = object().movement().path_completed() || (cover && (cover->position().distance_to(object().Position()) < near_distance));
@@ -1474,7 +1489,6 @@ bool CStalkerActionHideFromGrenade::fall					()
 	if (!motion_room::find_place(wish,place))
 		return							(false);
 
-	Msg									("PROBE_ESCAPE %d rank %d falls on his face, grenade at %.1f m, thinks that %.1f s are left",object().ID(),object().Rank(),object().grenade()->Position().distance_to(object().Position()),object().grenade_time()); // PROBE
 	m_state								= eStateFall;
 	m_storage->set_property				(eWorldPropertyStartedToLieDown,true);
 	m_fall_start						= start;
@@ -1537,7 +1551,6 @@ void CStalkerActionHideFromGrenade::update_animation		(CBlend *blend)
 // he fights on as if it were not there, only the places near it are dangerous
 void CStalkerActionHideFromGrenade::forget_grenade			()
 {
-	Msg									("PROBE_ESCAPE %d rank %d forgets the grenade at %.1f m, believes in it %d, thinks that %.1f s are left",object().ID(),object().Rank(),object().grenade()->Position().distance_to(object().Position()),object().believes_in_grenade(),object().grenade_time()); // PROBE
 	object().memory().danger().ignore	(smart_cast<const CGameObject*>(object().grenade()));
 }
 
@@ -1605,7 +1618,6 @@ void CStalkerActionSuddenAttack::approach					(const Fvector &enemy_position, u3
 		m_approach_cover				= object().find_approach_cover(enemy_position,_min(distance,m_approach_distance) - min_gain);
 		if (m_approach_cover)
 			m_approach_distance			= m_approach_cover->position().distance_to(enemy_position);
-		Msg								("PROBE_STEAL %d rank %d %.1f m off goes on %s, he is seen here %.2f, there %.2f",object().ID(),object().Rank(),distance,m_approach_cover ? "from place to place" : "straight",object().visible_part(object().Position(),enemy_position),m_approach_cover ? object().visible_part(m_approach_cover->position(),enemy_position) : -1.f); // PROBE
 	}
 
 	if (m_approach_cover) {
@@ -1637,7 +1649,6 @@ bool CStalkerActionSuddenAttack::drop_back					(const CEntityAlive &enemy, const
 
 		m_drop_back_time				= Device.dwTimeGlobal;
 		++m_drop_back_count;
-		Msg								("PROBE_STEAL %d rank %d is noticed %.1f m off and drops back %.1f m, he is seen here %.2f, there %.2f",object().ID(),object().Rank(),object().Position().distance_to(enemy_position),object().Position().distance_to(m_dark_cover->position()),object().visible_part(object().Position(),enemy_position),object().visible_part(m_dark_cover->position(),enemy_position)); // PROBE
 	}
 
 	if (object().under_fire() || (Device.dwTimeGlobal >= m_drop_back_time + MAX_DROP_BACK_TIME))
@@ -1664,8 +1675,13 @@ bool CStalkerActionSuddenAttack::drop_back					(const CEntityAlive &enemy, const
 	m_dark_cover						= 0;
 	object().movement().set_movement_type	(eMovementTypeWalk);
 	object().agent_manager().member().member	(&object()).detour	(true);
-	Msg									("PROBE_STEAL %d rank %d has been lost and comes from another side",object().ID(),object().Rank()); // PROBE
 	return								(true);
+}
+
+// the one who shoots well does not go nearer than he needs, there he would be noticed and lose what he has gained
+float CStalkerActionSuddenAttack::sure_shot_distance		() const
+{
+	return								(SURE_SHOT_DISTANCE + _max(object().range().m_min - SURE_SHOT_DISTANCE,0.f)*_sqr(object().rank_cover()));
 }
 
 void CStalkerActionSuddenAttack::execute					()
@@ -1694,7 +1710,6 @@ void CStalkerActionSuddenAttack::execute					()
 
 	// he has been noticed, an ordinary fight begins anew
 	if (hit || m_dark_cover || enemy_see_me()) {
-		Msg						("PROBE_STEAL %d rank %d gives it up %.1f m off : %s",object().ID(),object().Rank(),object().Position().distance_to(mem_object.m_object_params.m_position),hit ? "he is hit" : "he is noticed"); // PROBE
 		m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
 		m_storage->set_property	(eWorldPropertyLookedOut,		false);
 		m_storage->set_property	(eWorldPropertyPositionHolded,	false);
@@ -1710,7 +1725,8 @@ void CStalkerActionSuddenAttack::execute					()
 
 	CMemberOrder						&order = object().agent_manager().member().member(&object());
 	float const							distance = object().Position().distance_to(mem_object.m_object_params.m_position);
-	if ((!visible_now || (distance >= SURE_SHOT_DISTANCE)) && freeze(*object().memory().enemy().selected())) {
+	bool const							sure = visible_now && (distance < (order.detour() ? SURE_SHOT_DISTANCE : sure_shot_distance()));
+	if (!sure && freeze(*object().memory().enemy().selected())) {
 		// it is better to go on where the other one does not look
 		if ((distance >= WALK_TO_ENEMY_DISTANCE) && object().watched_by(*object().memory().enemy().selected()))
 			order.detour				(true);
@@ -1732,6 +1748,16 @@ void CStalkerActionSuddenAttack::execute					()
 	if (order.detour() && object().agent_manager().plan().in_place(&object())) {
 		// he waits for the others
 	}
+	else if (sure) {
+		object().movement().set_body_state				(eBodyStateCrouch);
+		object().movement().set_movement_type			(eMovementTypeStand);
+
+		// when the enemy is within reach he strikes instead, that is another action
+		if (object().should_attack_melee())
+			m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
+		else
+			fire					();
+	}
 	else if (distance >= (m_movement_type == eMovementTypeWalk ? 2.f*RUN_TO_ENEMY_DISTANCE : RUN_TO_ENEMY_DISTANCE)) {
 		object().movement().set_body_state				(eBodyStateStand);
 		object().movement().set_movement_type			(eMovementTypeRun);
@@ -1745,21 +1771,9 @@ void CStalkerActionSuddenAttack::execute					()
 			aim_ready									();
 		}
 		else {
-			if ((distance >= SURE_SHOT_DISTANCE) || !visible_now) {
-				object().movement().set_body_state		(eBodyStateCrouch);
-				object().movement().set_movement_type	(m_movement_type);
-				aim_ready								();
-			}
-			else {
-				object().movement().set_body_state		(eBodyStateCrouch);
-				object().movement().set_movement_type	(eMovementTypeStand);
-
-				// when the enemy is within reach he strikes instead, that is another action
-				if (object().should_attack_melee())
-					m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
-				else
-					fire					();
-			}
+			object().movement().set_body_state			(eBodyStateCrouch);
+			object().movement().set_movement_type		(m_movement_type);
+			aim_ready									();
 		}
 	}
 
@@ -2023,7 +2037,6 @@ void CStalkerCombatActionLaunchGrenade::finalize		()
 
 void CStalkerCombatActionLaunchGrenade::set_state	(EState state)
 {
-	static LPCSTR const names[] = {"prepares","goes","aims","fires","waits"}; CAI_Stalker::CLaunch const &launch = object().launch(); if (launch.m_weapon) Msg("PROBE_LAUNCHER %d %s with %s, target %.1f m off, %s, %s arc, place %.1f m off, loaded %d of %d",object().ID(),names[state],*launch.m_weapon->cNameSect(),launch.m_target.distance_to(object().Position()),launch.m_crouch ? "on a knee" : "standing",launch.m_steep ? "steep" : "flat",launch.m_place.distance_to(object().Position()),launch.m_weapon->GetAmmoElapsed(),m_count); // PROBE
 	m_state								= state;
 	m_state_start_time					= Device.dwTimeGlobal;
 	m_next_search_time					= Device.dwTimeGlobal;
@@ -2112,7 +2125,6 @@ void CStalkerCombatActionLaunchGrenade::execute		()
 
 	if ((m_state == eStateFire) && in_hands && (launch.m_weapon->GetAmmoElapsed() < m_ammo_elapsed)) {
 		++m_launched_count;
-		Msg("PROBE_LAUNCHER %d has fired %d of %d at %.1f %.1f %.1f, %.1f m",object().ID(),m_launched_count,m_count,VPUSH(launch.m_target),launch.m_target.distance_to(object().Position())); // PROBE
 		object().on_grenade_launched	();
 		if ((m_launched_count == m_count) || !launch.m_weapon->GetAmmoElapsed()) {
 			finish						();
@@ -2123,7 +2135,6 @@ void CStalkerCombatActionLaunchGrenade::execute		()
 	}
 
 	if (!can_go_on()) {
-		Msg("PROBE_LAUNCHER %d gives it up in the state %d",object().ID(),m_state); // PROBE
 		finish							();
 		return;
 	}
@@ -2133,7 +2144,6 @@ void CStalkerCombatActionLaunchGrenade::execute		()
 		if (aimed && (m_state == eStateAim)) {
 			// a friend has come there, or something is before the barrel
 			bool const					blocked = object().launch_blocked();
-			if (blocked) Msg("PROBE_LAUNCHER %d holds: a friend or a thing is in the way to the target %.1f m off",object().ID(),launch.m_target.distance_to(object().Position())); // PROBE
 			set_state					(blocked ? eStateWait : eStateFire);
 		}
 		else if ((m_state == eStateFire) && (Device.dwTimeGlobal >= m_state_start_time + s_max_fire_time))
@@ -2216,7 +2226,6 @@ void CStalkerCombatActionAttackClose::initialize	()
 	// the experienced keeps silent while nobody sees him
 	if (object().enemies_see_me() || (object().max_close_shot_count() == u32(-1)))
 		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundAttackAlliesSingleEnemy);
-	Msg									("PROBE_SHOTGUN %d rank %d attacks from %.1f m, place %.1f m off, distracted %d, plan %d, shots %d",object().ID(),object().Rank(),m_enemy_position.distance_to(object().Position()),m_place.distance_to(object().Position()),object().enemy_distracted(),int(object().agent_manager().plan().current_plan()),m_left_shot_count); // PROBE
 }
 
 void CStalkerCombatActionAttackClose::finalize		()
@@ -2234,7 +2243,6 @@ void CStalkerCombatActionAttackClose::finalize		()
 // he hides, the shot has given him away
 void CStalkerCombatActionAttackClose::finish		()
 {
-	Msg									("PROBE_SHOTGUN %d ends the attack after %.1f s, fired %d, ready %d, suppressed %d",object().ID(),float(Device.dwTimeGlobal - start_level_time())/1000.f,m_fired,object().ready_to_kill(),object().suppressed()); // PROBE
 	m_storage->set_property				(eWorldPropertyStartedToAttackClose,false);
 	if (m_fired || object().enemies_see_me())
 		object().best_cover_invalidate	();
@@ -2556,7 +2564,6 @@ void CStalkerCombatActionJumpOver::finalize		()
 		return;
 
 	unbind_global_selector				();
-	Msg									("PROBE_JUMP %d ends at %.2f %.2f %.2f alive %d",object().ID(),VPUSH(object().Position()),object().g_Alive()); // PROBE
 	if (!object().g_Alive())
 		return;
 
@@ -2641,7 +2648,6 @@ void CStalkerCombatActionJumpOver::set_destination	(const Fvector &position)
 
 void CStalkerCombatActionJumpOver::jump			()
 {
-	Msg									("PROBE_JUMP %d rank %d %s starts at %.2f %.2f %.2f to %.2f %.2f %.2f run up %.2f lift %.2f movable %d speed %.1f animation %.2f",object().ID(),object().Rank(),m_hurdle.m_motion == smart_cover::hurdle::eMotionRoll ? "roll" : m_hurdle.m_description ? m_hurdle.m_description->motion_name("jump").c_str() : "jump",VPUSH(m_hurdle.m_start),VPUSH(m_hurdle.m_finish),m_hurdle.m_run_up,m_hurdle.m_lift,m_hurdle.m_movable,m_hurdle.m_speed,m_hurdle.m_animation_speed); // PROBE
 
 	object().movement().set_movement_type		(eMovementTypeStand);
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,direction(),true));
@@ -2694,7 +2700,6 @@ void CStalkerCombatActionJumpOver::move			(CBlend *blend)
 	if (smart_cover::still_fits(m_hurdle,blend->timeCurrent,&object()))
 		return;
 
-	Msg									("PROBE_JUMP %d stops at %.2f of %.2f s, something is in the way",object().ID(),blend->timeCurrent,m_hurdle.m_finish_time); // PROBE
 	m_hurdle.m_start					= m_hurdle.position(*smart_cast<IKinematicsAnimated*>(object().Visual()),blend->timeCurrent);
 	m_hurdle.m_finish					= m_hurdle.m_start;
 	complete							();
@@ -2774,7 +2779,6 @@ void CStalkerCombatActionAttackMelee::execute		()
 		bool const						late = Device.dwTimeGlobal > m_blow_start_time + s_max_blow_time;
 		bool const						gone = !enemy || !enemy->g_Alive() || !object().memory().visual().visible_now(enemy) || (object().Position().distance_to_sqr(enemy->Position()) > _sqr(s_max_blow_distance));
 		if (late || gone) {
-			Msg							("PROBE_MELEE %d breaks off after %d ms, late %d, enemy gone %d, %.1f m, animation %d slot %d, selector %d, blend %d",object().ID(),Device.dwTimeGlobal - m_blow_start_time,late,gone,enemy ? object().Position().distance_to(enemy->Position()) : -1.f,int(m_animation),m_slot,!!object().animation().global_selector(),object().animation().global().blend() != 0); // PROBE
 			stop_animation				();
 			return;
 		}
@@ -2845,7 +2849,6 @@ void CStalkerCombatActionAttackMelee::start_animation	()
 	m_enemy_hit							= false;
 	m_blow_start_time					= Device.dwTimeGlobal;
 	m_storage->set_property				(eWorldPropertyStartedToAttackMelee,true);
-	Msg									("PROBE_MELEE %d begins, animation %d slot %d, %s in his hands, %.1f m, ready to fire %d",object().ID(),int(m_animation),m_slot,object().inventory().ActiveItem() ? *object().inventory().ActiveItem()->object().cNameSect() : "nothing",object().Position().distance_to(object().memory().enemy().selected()->Position()),object().ready_to_kill()); // PROBE
 
 	object().movement().set_nearest_accessible_position	();
 	object().movement().set_movement_type		(eMovementTypeStand);
@@ -3088,7 +3091,6 @@ void CStalkerCombatActionBlinded::initialize		()
 {
 	inherited::initialize				();
 
-	Msg									("PROBE_BLINDED %d rank %d gropes, blindness %.2f",object().ID(),object().Rank(),object().blindness()); // PROBE
 	stop_fighting						();
 	m_storage->set_property				(eWorldPropertyStartedToGrope,	true);
 
@@ -3177,7 +3179,6 @@ void CStalkerCombatActionFrightened::finalize	()
 {
 	inherited::finalize					();
 
-	Msg									("PROBE_FRIGHT %d rank %d reason %d : %s for %d ms",object().ID(),object().Rank(),int(object().fright()),m_squats ? "squatted" : "cowered",Device.dwTimeGlobal - start_level_time()); // PROBE
 	m_storage->set_property				(eWorldPropertyStartedToCower,false);
 	unbind_global_selector				();
 }
@@ -3329,7 +3330,6 @@ void CStalkerCombatActionHelpWounded::update_animation	(CBlend *blend)
 	if (!medkit || (blend->timeCurrent < s_medkit_given_time) || (fis_zero(object().suppression()) && !object().under_fire()))
 		return;
 
-	Msg("PROBE_HELP %s leaves a medkit to %s, suppression %.2f under fire %d, health %.2f",*object().cName(),*plan.helped()->cName(),object().suppression(),object().under_fire(),plan.helped()->GetfHealth()); // PROBE
 	medkit->object().DestroyObject		();
 	plan.helped()->on_medkit_given		();
 	plan.on_help_completed				();
@@ -3343,7 +3343,6 @@ void CStalkerCombatActionHelpWounded::on_animation_end	()
 
 	CInventoryItem						*medkit = this->medkit();
 	bool const							helps = medkit || (::Random.randF() < s_bare_hands_probability*object().rank_cover());
-	Msg("PROBE_HELP %s %s %s, medkit %d, health %.2f",*object().cName(),helps ? "gets up" : "could not help",*plan.helped()->cName(),!!medkit,plan.helped()->GetfHealth()); // PROBE
 	if (medkit)
 		medkit->object().DestroyObject	();
 	if (helps) {
@@ -3531,6 +3530,7 @@ static const u32	s_walk_time							= 1700;		// of it he goes to the place with h
 static const float	s_max_slide							= .3f;		// nearer than that he is moved there, it is not seen
 static const float	s_slide_speed						= .5f;
 static const float	s_enter_speed						= 1.5f;
+static const float	s_same_place_distance				= .5f;
 static const u32	s_step_time							= 1500;		// something has stopped him
 static const float	s_step_speed						= 1.6f;
 static const float	s_step_precision					= .05f;
@@ -3594,7 +3594,6 @@ void CStalkerCombatActionSmartCover::finalize		()
 {
 	inherited::finalize					();
 
-	Msg									("PROBE_POSE %d leaves after %.1f s in state %d",object().ID(),float(Device.dwTimeGlobal - start_level_time())/1000.f,m_state); // PROBE
 	unbind_global_selector				();
 	m_storage->set_property				(eWorldPropertyStartedToLieDown,false);
 	if (!object().g_Alive())
@@ -3632,7 +3631,8 @@ void CStalkerCombatActionSmartCover::execute		()
 	if (!loophole)
 		return;
 
-	bool const							other_place = (loophole->m_description != m_loophole.m_description) || !loophole->m_position.similar(m_loophole.m_position);
+	// the place is found anew with every step of the enemy, a little beside the last one : he would enter his pose again and again and tremble there
+	bool const							other_place = (loophole->m_description != m_loophole.m_description) || (loophole->m_position.distance_to(m_loophole.m_position) > s_same_place_distance);
 	if (!m_loophole.m_description || (other_place && !stays())) {
 		if (m_storage->property(eWorldPropertyStartedToLieDown)) {
 			get_up						();
@@ -3657,7 +3657,6 @@ void CStalkerCombatActionSmartCover::execute		()
 	bool const							known = (m_state == eStateIdle) && object().should_change_place();
 	bool const							no_use = seen || blocked || known || ((m_state == eStateIdle) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object()));
 	if (near_enemy || (no_use && !stays())) {
-		Msg								("PROBE_POSE %d gives up after %.1f s in state %d : near %d seen %d blocked %d known %d",object().ID(),float(Device.dwTimeGlobal - start_level_time())/1000.f,m_state,near_enemy,seen,blocked,known); // PROBE
 		object().best_cover_invalidate	();
 		return;
 	}
@@ -3697,7 +3696,7 @@ void CStalkerCombatActionSmartCover::execute		()
 		return;
 
 	// while he hides he may find that there is a better place now
-	if (object().best_cover(mem_object.m_object_params.m_position) != cover)
+	if ((object().best_cover(mem_object.m_object_params.m_position) != cover) || object().lies_in_wait())
 		return;
 
 	u32									last_time_seen = object().memory().visual().visible_object_time_last_seen(enemy);
@@ -3895,7 +3894,6 @@ void CStalkerCombatActionSmartCover::throw_grenade	()
 		return;
 
 	object().on_throw_completed			();
-	Msg									("PROBE_THROW %d throws a grenade from %s",object().ID(),m_loophole.m_description->motion_name("idle").c_str()); // PROBE
 }
 
 bool CStalkerCombatActionSmartCover::fires_blindly	() const
@@ -3923,6 +3921,15 @@ bool CStalkerCombatActionSmartCover::can_fire_blindly	() const
 	return								(!object().can_kill_member(position,s_blind_fire_friend_radius) && !object().can_kill_member_from(object().Position(),position) && m_loophole.can_fire_blindly(position,&object()));
 }
 
+bool CStalkerCombatActionSmartCover::try_to_fire_blindly	()
+{
+	if ((::Random.randF() <= s_blind_fire_rank_factor*object().rank_cover()) || !can_fire_blindly())
+		return							(false);
+
+	set_state							(eStateIdle2Blind);
+	return								(true);
+}
+
 void CStalkerCombatActionSmartCover::setup_sight	()
 {
 	const CEntityAlive					*enemy = object().memory().enemy().selected();
@@ -3948,7 +3955,7 @@ bool CStalkerCombatActionSmartCover::stays			() const
 		return							(false);
 
 	bool const							rests = (m_state == eStateIdle) || (m_state == eStateFire) || (m_state == eStateLookout) || (m_state == eStateBlind) || (m_state == eStateReload) || (m_state == eStateDetour);
-	return								(!rests || (Device.dwTimeGlobal < start_level_time() + s_min_time));
+	return								(!rests || object().lies_in_wait() || (Device.dwTimeGlobal < start_level_time() + s_min_time));
 }
 
 bool CStalkerCombatActionSmartCover::looked_out		() const
@@ -3997,7 +4004,6 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 		m_storage->set_property			(eWorldPropertyStartedToLieDown,true);
 		// the way is taken out of the animation before it is played
 		m_loophole.m_description->way_part	(*smart_cast<IKinematicsAnimated*>(object().Visual()),"in",0.f);
-		Msg								("PROBE_LIE %d lies down at %.2f %.2f %.2f",object().ID(),VPUSH(m_loophole.m_position)); // PROBE
 	}
 
 	bool const							machine_gunner = object().machine_gunner();
@@ -4019,7 +4025,6 @@ void CStalkerCombatActionSmartCover::set_state		(EState state)
 		}
 		case eStateBlind : {
 			m_state_end_time			+= iFloor(object().rank_delay()*::Random.randF(500.f,1200.f));
-			Msg							("PROBE_BLIND %d rank %d fires blindly from %s, suppression %.2f",object().ID(),object().Rank(),m_loophole.m_description->motion_name("idle").c_str(),object().suppression()); // PROBE
 			break;
 		}
 		case eStateThrow : {
@@ -4201,13 +4206,18 @@ void CStalkerCombatActionSmartCover::update_state	()
 		return;
 	}
 
-	if ((m_state != eStateIdle) || !enemy || (plan.sign(&object()) != CAgentPlanManager::eSignNone))
+	if ((m_state != eStateIdle) || !enemy || object().lies_in_wait() || (plan.sign(&object()) != CAgentPlanManager::eSignNone))
 		return;
 
 	// while his partner loads his weapon he fires all that he has
 	bool const							covers = plan.covers(&object()), need_covering_fire = covers || plan.need_covering_fire();
 	if (!weapon || (weapon->GetState() == CWeapon::eReload) || (need_reload(*weapon) && (!covers || !weapon->GetAmmoElapsed())))
 		return;
+
+	if (object().springs_ambush()) {
+		set_state						(eStateIdle2Fire);
+		return;
+	}
 
 	if (object().frightened() || object().avoids_enemy())
 		return;
@@ -4217,8 +4227,7 @@ void CStalkerCombatActionSmartCover::update_state	()
 			return;
 
 		m_blind_fire_time				= Device.dwTimeGlobal + ::Random.randI(1500,3000);
-		if ((::Random.randF() > s_blind_fire_rank_factor*object().rank_cover()) && can_fire_blindly())
-			set_state					(eStateIdle2Blind);
+		try_to_fire_blindly				();
 		return;
 	}
 
@@ -4244,9 +4253,10 @@ void CStalkerCombatActionSmartCover::update_state	()
 		return;
 	}
 
-	// enough of them fire at this enemy, he waits for his turn, but not a machine gunner
+	// enough of them fire at this enemy, he waits for his turn or only puts the barrel out, but not a machine gunner
 	if (!object().machine_gunner() && !covers && !avenges && !object().agent_manager().member().can_look_out(enemy)) {
-		set_state						(eStateIdle);
+		if (!try_to_fire_blindly())
+			set_state					(eStateIdle);
 		return;
 	}
 

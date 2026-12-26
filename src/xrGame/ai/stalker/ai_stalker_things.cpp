@@ -47,7 +47,7 @@ static CExplosiveItem *get_explosive_thing	(CObject *object)
 static CPhysicsShellHolder *get_light_thing	(CObject *object)
 {
 	static const float					max_mass = 80.f;
-	static const float					min_radius = .2f, max_radius = .8f;
+	static const float					min_radius = .2f, max_radius = 1.f;	// a barrel has .9
 
 	CPhysicsShellHolder					*thing = smart_cast<CPhysicObject*>(object);
 	if (!thing)
@@ -92,7 +92,6 @@ void CAI_Stalker::remember_explosive_thing	(const CGameObject &thing) const
 		return;
 
 	location.add						(xr_new<CDangerObjectLocation>(&thing,Device.dwTimeGlobal,infinite_interval,CExplosive::GetDangerRadius(*thing.cNameSect()),mask));
-	Msg									("PROBE_THING %d rank %d keeps away from %s, %.1f m from him",ID(),Rank(),*thing.cName(),thing.Position().distance_to(Position())); // PROBE
 }
 
 // it stands near the enemy, he has a free line to it, and neither he nor a friend is hurt when it goes off
@@ -104,6 +103,7 @@ bool CAI_Stalker::can_fire_at_thing			(const CExplosiveItem &thing) const
 	static const float					time = 2.f;					// he aims, it burns for a while
 	static const float					hit_gap = .3f;				// the ray meets the thing itself before its middle
 	static const float					range_factor = 1.5f;		// it is bigger than a man and does not run
+	static const float					own_factor = .63f;			// of the radius, he himself and his comrades step back while it burns
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	MemorySpace::CMemoryInfo			mem_object = enemy ? memory().memory(enemy) : MemorySpace::CMemoryInfo();
@@ -128,7 +128,7 @@ bool CAI_Stalker::can_fire_at_thing			(const CExplosiveItem &thing) const
 	if (hit && (result.O != &thing) && (result.range < distance - hit_gap))
 		return							(false);
 
-	return								(!can_kill_member_by_grenade(center,radius,time));
+	return								((center.distance_to(Position()) > own_factor*radius) && !can_kill_member(center,own_factor*radius,thinks_of_covers() ? time : 0.f));
 }
 
 // he fires at it instead of the enemy till it burns, 0 if there is none
@@ -138,14 +138,8 @@ const CExplosiveItem *CAI_Stalker::target_thing	()
 	static const float					search_interval = 700.f;	// of a man of the middle rank
 	static const float					search_radius = 8.f;		// round the enemy
 
-	if (Device.dwTimeGlobal < m_thing_end_time) {
-		const CExplosiveItem			*thing = get_explosive_thing(Level().Objects.net_Find(m_thing_id));
-		if (thing && ready_to_kill() && can_fire_at_thing(*thing))
-			return						(thing);
-
-		m_thing_end_time				= 0;
-		return							(0);
-	}
+	if (const CExplosiveItem *thing = thing_to_watch())
+		return							(ready_to_kill() && can_fire_at_thing(*thing) ? thing : 0);
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if ((Device.dwTimeGlobal < m_next_thing_time) || !enemy || !ready_to_kill() || avoids_enemy() || !agent_manager().plan().can_use_thing())
@@ -159,17 +153,35 @@ const CExplosiveItem *CAI_Stalker::target_thing	()
 	xr_vector<CObject*>					objects;
 	Level().ObjectSpace.GetNearest		(objects,memory().memory_position(enemy),search_radius,this);
 	for (CObject *object : objects) {
-		const CExplosiveItem			*thing = get_explosive_thing(object);
-		if (!thing || !thinks_of_thing(*thing) || !can_fire_at_thing(*thing))
+		CExplosiveItem					*thing = get_explosive_thing(object);
+		if (!thing || thing->isActive() || !thinks_of_thing(*thing) || !can_fire_at_thing(*thing))
 			continue;
 
 		m_thing_id						= thing->ID();
 		m_thing_end_time				= Device.dwTimeGlobal + max_fire_time;
 		agent_manager().plan().on_thing_used	();
-		Msg								("PROBE_THING %d rank %d fires at %s, %.1f m from him, %.1f m from the enemy %d",ID(),Rank(),*thing->cName(),thing->Position().distance_to(Position()),thing->Position().distance_to(enemy->Position()),enemy->ID()); // PROBE
 		return							(thing);
 	}
 	return								(0);
+}
+
+CExplosiveItem *CAI_Stalker::thing_to_watch	() const
+{
+	CExplosiveItem						*thing = Device.dwTimeGlobal < m_thing_end_time ? get_explosive_thing(Level().Objects.net_Find(m_thing_id)) : 0;
+	return								(thing && !thing->isActive() ? thing : 0);
+}
+
+// he has sent it to the enemy
+void CAI_Stalker::watch_thing				(const CPhysicsShellHolder &thing)
+{
+	static const u32					watch_time = 4000;			// it burns after some rounds, not after the first one
+
+	if (!get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing)))
+		return;
+
+	m_thing_id							= thing.ID();
+	m_thing_end_time					= Device.dwTimeGlobal + watch_time;
+	agent_manager().plan().on_thing_used	();
 }
 
 static const float	s_kick_reach				= .95f;		// from him to the thing that his sole meets, the same as in kick.js
@@ -179,6 +191,10 @@ float CAI_Stalker::kick_speed				(const CPhysicsShellHolder &thing)
 {
 	static const float					light_mass = 10.f, heavy_mass = 70.f;
 	static const float					light_speed = 9.f, heavy_speed = 5.f;
+	static const float					roll_speed = 10.f;			// what goes off has to come to the enemy, nobody can fire at it half way
+
+	if (get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing)))
+		return							(roll_speed);
 
 	float const							mass = const_cast<CPhysicsShellHolder&>(thing).PPhysicsShell()->getMass();
 	return								(light_speed + (heavy_speed - light_speed)*clampr((mass - light_mass)/(heavy_mass - light_mass),0.f,1.f));
@@ -211,15 +227,24 @@ bool CAI_Stalker::find_kick					(const CPhysicsShellHolder &thing, CKick &result
 	static const float					max_angle_cos = .87f;		// between his foot and the enemy
 	static const float					max_way = 1.5f, way_speed = 3.f;
 	static const float					ready_time = .5f;			// he turns and swings his leg
+	static const float					min_burn_time = .8f;		// or it goes off at his foot
 	static const float					min_enemy_distance = 2.2f;	// nearer than that he strikes himself
-	static const float					min_distance = .8f, max_distance = 5.f;	// from the thing to the enemy
-	static const float					near_distance = 3.f;		// so near to it he need not come nearer
+	static const float					min_distance = .8f;			// from the thing to the enemy
+	static const float					roll_distance = 12.f;		// what goes off need not hit him, it rolls to him and is fired at there
 	static const float					min_approach_speed = .7f;
 	static const float					hit_gap = .4f;
 
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if (!enemy || !enemy->g_Alive() || !memory().visual().visible_now(enemy))
 		return							(false);
+
+	CExplosiveItem						*explosive = get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing));
+	if (explosive && explosive->isActive() && (explosive->Time() < min_burn_time))
+		return							(false);
+
+	bool const							rolls = explosive != 0;
+	float const							max_distance = rolls ? roll_distance : 5.f;
+	float const							near_distance = rolls ? roll_distance : 3.f;	// so near to it he need not come nearer
 
 	Fvector								center;
 	thing.Center						(center);
@@ -298,11 +323,13 @@ bool CAI_Stalker::should_kick_thing			()
 	for (CObject *object : objects) {
 		const CPhysicsShellHolder		*thing = get_light_thing(object);
 		CKick							kick;
-		if (!thing || !thinks_of_thing(*thing) || !find_kick(*thing,kick))
+		// whoever has not lost his head sends one that burns already back to the enemy
+		CExplosiveItem					*explosive = get_explosive_thing(object);
+		bool const						burns = explosive && explosive->isActive();
+		if (!thing || (burns ? frightened() : !thinks_of_thing(*thing)) || !find_kick(*thing,kick))
 			continue;
 
 		m_kick							= kick;
-		Msg								("PROBE_THING %d rank %d goes to kick %s, %.1f m from him, %.1f m from the enemy %d %s",ID(),Rank(),*thing->cName(),thing->Position().distance_to(Position()),thing->Position().distance_to(enemy->Position()),enemy->ID(),*enemy->cNameSect()); // PROBE
 		return							(true);
 	}
 	return								(false);
@@ -427,8 +454,6 @@ bool CAI_Stalker::find_ledge				()
 		m_ledge							= ledges[i];
 		m_ledge_found					= smart_cover::fits(m_ledge,this);
 	}
-	if (m_ledge_found)
-		Msg								("PROBE_THING %d rank %d goes to climb %.2f m high at %.1f %.1f %.1f, %.1f m from him, %s %.1f m, danger %.2f, %d enemies bite to %.2f, leap to %.2f, %d ledges",ID(),Rank(),get_height(m_ledge),VPUSH(m_ledge.m_finish),Position().distance_to_xz(m_ledge.m_start),*enemy->cNameSect(),enemy->Position().distance_to(Position()),enemy_danger(),memory().enemy().objects().size(),bite_height,leap_height,ledges.size()); // PROBE
 	return								(m_ledge_found);
 }
 
@@ -487,7 +512,6 @@ void CAI_Stalker::push_things				()
 
 		if (rises) {
 			control.SetVelocity			(Fvector().set(velocity.x,0.f,velocity.z));
-			Msg							("PROBE_THING %d is thrown up by %s with %.1f m/s, he stays on the floor",ID(),*thing->cName(),velocity.y); // PROBE
 			rises						= false;
 		}
 		// what he hides behind stands at the end of his way
@@ -505,6 +529,5 @@ void CAI_Stalker::push_things				()
 		shell.Enable					();
 		shell.set_LinearVel				(push.mul(speed).add(Fvector().set(0.f,lift_factor*speed,0.f)));
 		m_next_push_time				= Device.dwTimeGlobal + push_interval;
-		Msg								("PROBE_THING %d pushes %s of %.0f kg aside with %.1f m/s, he goes with %.1f",ID(),*thing->cName(),shell.getMass(),speed,movement().speed()); // PROBE
 	}
 }

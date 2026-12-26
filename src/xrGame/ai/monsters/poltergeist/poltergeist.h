@@ -78,7 +78,6 @@ public:
 
 	// Detection
 			bool	detected_enemy		();
-	IC		float	get_current_detection_level		() const {return m_current_detection_level;} // PROBE
 	IC		bool	detected_actor		() const {return (m_current_detection_level >= m_detection_success_level);}
 	IC		float	get_fly_around_distance				() const {return m_fly_around_distance;}
 	IC		float	get_fly_around_change_direction_time() const {return m_fly_around_change_direction_time;}

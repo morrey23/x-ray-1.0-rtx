@@ -1,24 +1,24 @@
 # Where every feature came from / Откуда какая фича
 
-The new fight step by step, 339 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
+The new fight step by step, 423 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
 
-Новый бой по шагам, их 339, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
+Новый бой по шагам, их 423, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
 
-- [Smart covers without marks / Умные укрытия без разметки](#s1): 73
-- [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 24
-- [Jumps, rolls, climbing / Прыжки, кувырки, залезание](#s3): 19
-- [Grenades: throws and escape from them / Гранаты: броски и бегство от них](#s4): 12
-- [Smoke, blindness, stunning / Дым, слепота, оглушение](#s5): 9
+- [Smart covers without marks / Умные укрытия без разметки](#s1): 78
+- [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 27
+- [Jumps, rolls, climbing / Прыжки, кувырки, залезание](#s3): 21
+- [Grenades: throws and escape from them / Гранаты: броски и бегство от них](#s4): 16
+- [Smoke, blindness, stunning / Дым, слепота, оглушение](#s5): 15
 - [Launchers / Гранатомёты](#s6): 6
-- [The wounded: crawl, last stand, treatment, help, dragging / Раненые: ползут, отстреливаются, лечатся, их тащат](#s7): 25
-- [Squads: plans, pairs, gestures, voices / Отряды: планы, двойки, жесты, голоса](#s8): 16
-- [Ranks, courage, fear / Ранги, смелость, страх](#s9): 16
-- [Snipers, shotguns, machine guns, accuracy / Снайперы, дробовики, пулемёты, меткость](#s10): 12
-- [Sight, light, torches, stealing up / Зрение, свет, фонарики, подкрадывание](#s11): 11
+- [The wounded: crawl, last stand, treatment, help, dragging / Раненые: ползут, отстреливаются, лечатся, их тащат](#s7): 29
+- [Squads: plans, pairs, gestures, voices / Отряды: планы, двойки, жесты, голоса](#s8): 22
+- [Ranks, courage, fear / Ранги, смелость, страх](#s9): 21
+- [Snipers, shotguns, machine guns, accuracy / Снайперы, дробовики, пулемёты, меткость](#s10): 14
+- [Sight, light, torches, stealing up / Зрение, свет, фонарики, подкрадывание](#s11): 19
 - [Beasts / Звери](#s12): 16
-- [Deaths, blood, bodies / Смерть, кровь, тела](#s13): 13
-- [Things: barrels, kicks, search of bodies / Вещи: бочки, пинки, обыск](#s14): 5
-- [Life of the Zone / Жизнь Зоны](#s15): 1
+- [Deaths, blood, bodies / Смерть, кровь, тела](#s13): 18
+- [Things: barrels, kicks, search of bodies / Вещи: бочки, пинки, обыск](#s14): 10
+- [Life of the Zone / Жизнь Зоны](#s15): 2
 - [Animations and their tools / Анимации и инструменты к ним](#s16): 6
 - [Crashes and errors of the original / Вылеты и ошибки оригинала](#s17): 4
 
@@ -100,11 +100,16 @@ Files / файлы (`src/xrGame`): `stalker_combat_actions.cpp`, `ai/stalker/ai_
 - [`9f44b4a4`](https://github.com/morrey23/x-ray-1.0-rtx/commit/9f44b4a4dc10ca0b8b3afbc2235e1cb0976baf0a) Grenades: flat throws under a ceiling, a throw to a corner when the enemy is behind it, from over the shoulder; smoke for the one who runs before the eyes of the enemy
 - [`357dd143`](https://github.com/morrey23/x-ray-1.0-rtx/commit/357dd14359cfca6f3691673b115eb958797797c9) He walks to the place of a pose and is moved only the last inches, smoothly: he slid up to two metres on standing legs, in jerks
 - [`3eae01ab`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3eae01ab6d29835af3485e4ed6267c79331e8fbf) settle stands beside the other questions of the pose
+- [`cb2226be`](https://github.com/morrey23/x-ray-1.0-rtx/commit/cb2226be3fc4733c7438ef234e62234bb453f827) The search for a cover takes no more than a few milliseconds of a frame
+- [`d9e78038`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d9e78038eff0f4cb82362c793b7287fcc73074cf) He who waits behind a cover for his turn to lean out may put only the barrel out and fire blindly, a novice more often
+- [`be802177`](https://github.com/morrey23/x-ray-1.0-rtx/commit/be8021772a5a5797c7d9434a4899d6f0b6946a12) He trembled in his pose: the place was found anew with every step of the enemy, some centimetres beside the last one, and he entered it again in every frame
+- [`f9c59ccf`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f9c59ccfedca48ca2f2aab367e91e2eee8ecace4) The hands hold a pose till another one has been wanted for a quarter of a second
+- [`73250377`](https://github.com/morrey23/x-ray-1.0-rtx/commit/732503776b08a2f39b9e4cb3a9f10e8a36e23038) Who hides in smoke or behind a wall is lost: he is somewhere there
 
 <a id="s2"></a>
 ## Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `stalker_animation_manager.h`, `stalker_animation_legs.cpp`, `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`, `stalker_combat_actions.h`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `stalker_animation_manager.h`, `stalker_animation_legs.cpp`, `ai/stalker/ai_stalker_things.cpp`, `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`
 
 - [`7718d33a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7718d33a19481b0c033193d92e79083969afc255) Under fire people hide in the nearest place, step aside when there is none, keep to the place they run to, reload and wait hidden and do not crowd
 - [`4805a7d1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/4805a7d1c2b3d2f619939baff91d87f2eec85e2e) The feet and the knees may go into the floor while he falls
@@ -130,11 +135,14 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `stalker_animation
 - [`81b2b184`](https://github.com/morrey23/x-ray-1.0-rtx/commit/81b2b184ef947c570f70575e9a87917d8f1a8b43) The feet of the one who drags are marked when they stand, the engine puts them on the floor then
 - [`ddc26254`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ddc26254309b0cd18de3d28a4ce650947f0bf947) The one who drags goes evenly : a motion of the whole body whose feet step says itself how fast it carries him, the speed of the path came in between; the pistol in his free hand looks along the barrel to the enemy and comes to another one smoothly
 - [`7c2044b5`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7c2044b5db2b842042879796c5ceb57ef6048165) A badly wounded leg lays a man down and he fires from the ground; with a bullet in his arm he puts the rifle away and fires his pistol
+- [`d58c535b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d58c535b9c15e8752233c971dd82c0c9642df88c) An explosive barrel flies to the feet of the enemy, half way nobody could fire at it
+- [`40ff6593`](https://github.com/morrey23/x-ray-1.0-rtx/commit/40ff6593e82b0bb2962e8b41f3753b3c02587ea1) He fires at a barrel from as near as six metres, it burns for two seconds and he has time to step back
+- [`3c5f651f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3c5f651f94a8669ec8ba8c5c9f6d1cebd2ff6bba) A lying man does not tremble: his body does not turn after his eyes
 
 <a id="s3"></a>
 ## Jumps, rolls, climbing / Прыжки, кувырки, залезание
 
-Files / файлы (`src/xrGame`): `smart_cover.cpp`, `ai/stalker/ai_stalker.h`, `smart_cover.h`, `stalker_combat_actions.cpp`, `ai/stalker/ai_stalker_cover.cpp`, `stalker_combat_actions.h`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `smart_cover.cpp`, `smart_cover.h`, `stalker_combat_actions.cpp`, `ai/stalker/ai_stalker_cover.cpp`, `stalker_combat_actions.h`
 
 - [`8eea6c19`](https://github.com/morrey23/x-ray-1.0-rtx/commit/8eea6c1997eb6dbd3836bcef7ee04a90919acc57) Jump over a low wall, in work: not seen in the game yet, the lines with PROBE are a measurement
 - [`ea35147d`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ea35147ddb24d08096b64949b827735f27c40932) Those who run jump over a low wall, a crate or a barrel when the path round it is longer: they look along the path for it, run up, fly over as high as it needs and go on; the jump did not move the man at all, his position was overwritten every frame
@@ -155,11 +163,13 @@ Files / файлы (`src/xrGame`): `smart_cover.cpp`, `ai/stalker/ai_stalker.h`,
 - [`ea6d056e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ea6d056e1d61d402066f75d7384e0784f3429dbe) Men jump over a single crate or a barrel in their way, not only where it saves half a metre: novices too now and then, and those who walk if the way round is long
 - [`f3126927`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f31269271b7df2dee566e339690d1e91db135877) He begins a climb 15 cm farther from the thing, nearer his arms had no room when he did not come to his place exactly; the bite on the run asks for the same height as the others
 - [`3b30bb70`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3b30bb704c3d7c6bd8b24ed25f44b52b9673905c) A hand that nobody leads any more goes back to the animation in a fifth of a second and does not jump; the turns of a bone have a header of their own
+- [`4e3f4a39`](https://github.com/morrey23/x-ray-1.0-rtx/commit/4e3f4a39e86fd4adbdcb121fe54b479f6d64879e) The weapon does not jump from the hip to the eye and back while he starts and stops: it goes to the hip at once and rises only when he has had time to aim for a moment
+- [`01c60652`](https://github.com/morrey23/x-ray-1.0-rtx/commit/01c6065203f32a9b8a7ac4d38240757c71c045e1) An explosive barrel is kicked at an enemy from twelve metres too: it rolls to him and is fired at there
 
 <a id="s4"></a>
 ## Grenades: throws and escape from them / Гранаты: броски и бегство от них
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `stalker_combat_actions.cpp`, `ai/stalker/ai_stalker.cpp`, `gamedata/config/creatures/game_relations.ltx`, `ai/stalker/ai_stalker_misc.cpp`, `ai/stalker/ai_stalker_cover.cpp`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `stalker_combat_actions.cpp`, `ai/stalker/ai_stalker_fire.cpp`, `ai/stalker/ai_stalker.cpp`, `gamedata/config/creatures/game_relations.ltx`, `ai/stalker/ai_stalker_misc.cpp`
 
 - [`f755470a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f755470ad900f10e84d6d9749142d1771a6aa36e) Everyone notices a grenade himself: he sees it, hears its knock or a cry of a mate near by, and comes to himself in his own time; hearing depends on the rank as sight does
 - [`fb694798`](https://github.com/morrey23/x-ray-1.0-rtx/commit/fb694798e7c35c3defcaf6fcff9c76e445e86d4a) Every shot leaves smoke by the powder in its cartridge, a silencer keeps a half of it; an explosion leaves as much as a magazine, the smoke grenade a cloud for some 25 seconds
@@ -173,11 +183,15 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `stalker_combat_ac
 - [`b650716b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b650716bce501129e10eb0275206b5e4db643291) Small squads of one faction who fight side by side become one and have a plan, a squad does not repeat its last manoeuvre, everybody waits less and runs more, more people carry grenades, a master is quicker
 - [`6df76a8a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/6df76a8a16bdef96146d2d47ce452de29847aee9) From a grenade he runs first and throws himself down only at the very last moment
 - [`b493dee3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b493dee3c7fadf9391bd20febe3d25b2c91c84b6) More grenades where many fight side by side: those who are at the edge of the blast have the time to run away; a wounded man is helped at five metres from the enemy too
+- [`e2dd7fa0`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e2dd7fa0ba1d2ba786742bfaae579aece489289f) A stalker throws a grenade in one movement and it leaves his hand
+- [`39cc2672`](https://github.com/morrey23/x-ray-1.0-rtx/commit/39cc26726cbf3e99cef63b6f030b20b2c2d5710a) The swing of a throw is played once, and the next grenade stays in the bag
+- [`7d8e95c0`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7d8e95c019eed4a56fd0d1847242981c98dbe4a4) A grenade leaves the hand when the arm is stretched out
+- [`3049cf34`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3049cf3432eae642dc0fcf2f9ce3b3c2f14fd3fa) No crash when a man who has just thrown a grenade is hit badly: he has no weapon in his hand for a moment
 
 <a id="s5"></a>
 ## Smoke, blindness, stunning / Дым, слепота, оглушение
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`, `ai/stalker/ai_stalker.h`, `Actor.cpp`, `entity_alive.h`, `agent_plan_manager.cpp`
+Files / файлы (`src/xrGame`): `gamedata/shaders/r5/smoke_view.cs`, `src/xrEngine/Wind.cpp`, `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`, `src/xrEngine/Wind.h`, `ai/stalker/ai_stalker.h`
 
 - [`2f96bc83`](https://github.com/morrey23/x-ray-1.0-rtx/commit/2f96bc83d024b48ac57abbd5f2821434cf1907a8) A campfire can be put out and lit from a script: it dies under the smoke and flares up again, in three seconds. From Clear Sky
 - [`adae164a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/adae164ade250e6c1959225b63137fae1906f138) Smoke gathers in the air: the space is cut into cells of three metres, it spreads from one to the next where a ray finds no wall, stays under a roof and is blown away under the sky, shows itself as large puffs; GetClear tells how much of the sight gets through; console: smoke\_amount
@@ -188,6 +202,12 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_fire.cpp`, `stalker_co
 - [`45a58d18`](https://github.com/morrey23/x-ray-1.0-rtx/commit/45a58d1837d9aee5894a66b08e77270a6a9584c9) A beast may hold a man : he recoils or kneels as it wants and is turned to it, it says so again and again, and when it is silent he is only stunned
 - [`ae7fa6c1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ae7fa6c13a82d137cf8dcc7c6cd8304fa7583a0a) In work: people and the actor are blinded in thick smoke, this commit does not compile yet
 - [`2b33877a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/2b33877a59c957994a906ad10bfea402f542ea23) A man looks for room before he plays a motion of the whole body : falls wounded, on his face, cowers, is stunned or blinded with a turn to the free side or in another way, strikes or shoves as the wall allows, kneels on the side of the wounded where nothing is in the way
+- [`c6877f76`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c6877f76276addf7c61a418ffddcd6a8b1df6860) Smoke is thin here and thick there: its large cells and the rows of the noise are not seen any more, the edges are soft, light goes through; a shot leaves a haze and not a fog
+- [`b8580b05`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b8580b052bbd8c6cbef8bff01a52960229945ac8) The net in the smoke is gone: it was looked through in steps of two metres; its edge at a wall is soft and not cut
+- [`c9b4b83a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c9b4b83ab4e30ec57e2960a8a80def0b3eb814a3) Smoke has holes that one sees through and clots that hide
+- [`93fde995`](https://github.com/morrey23/x-ray-1.0-rtx/commit/93fde995e0119dacd30e5addd612d482bddb2f38) The fire of a blast is a volume like smoke
+- [`51bd3e3b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/51bd3e3bafde60923392ccb8ebee1b10b8764a14) The smoke of a blast comes out of its fire while it cools down, the flash is not lost in a bright fog
+- [`e0a85a80`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e0a85a808eb9ea3792e075abde9a368d9864f4ac) Who is stunned by a blast sees the picture swim instead of two sharp copies of it, and less grain
 
 <a id="s6"></a>
 ## Launchers / Гранатомёты
@@ -204,7 +224,7 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_fire.cpp`, `ai/stalker
 <a id="s7"></a>
 ## The wounded: crawl, last stand, treatment, help, dragging / Раненые: ползут, отстреливаются, лечатся, их тащат
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.cpp`, `gamedata/config/creatures/game_relations.ltx`, `ai/stalker/ai_stalker.h`, `ai/stalker/ai_stalker_wound.cpp`, `stalker_combat_actions.cpp`, `gamedata/config/creatures/m_stalker.ltx`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.cpp`, `ai/stalker/ai_stalker_wound.cpp`, `gamedata/config/creatures/game_relations.ltx`, `ai/stalker/ai_stalker.h`, `stalker_combat_actions.cpp`, `gamedata/config/creatures/m_stalker.ltx`
 
 - [`40366d41`](https://github.com/morrey23/x-ray-1.0-rtx/commit/40366d411775f0d5bb7dad7dd9d43e7f06ea2955) The bloodsucker strikes and vanishes: after a strike that has reached the enemy or a bad wound he runs off unseen and comes back from behind; one who has slipped out of a melee is met from behind too. After Clear Sky
 - [`32c00ca7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/32c00ca7c1f7b213eb219413ddf52287bdb31015) Deaths differ: the pelvis is the root of our skeleton and its own turn was replaced by the angle of the shot, so everybody fell alike and into the walls; the wounded stagger and sit down before they fall
@@ -231,11 +251,15 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.cpp`, `gamedata/config
 - [`114d3290`](https://github.com/morrey23/x-ray-1.0-rtx/commit/114d3290afd76dd0aa961fd86f4f0e2265a97937) A wounded man may lie as if he could do nothing till the enemy shows his back; he turns along an arc and does not spin; the force of a throw depends on the man and on what is in the way
 - [`9990debc`](https://github.com/morrey23/x-ray-1.0-rtx/commit/9990debca3616c8601f834a84245e50dd92e398a) More people carry medicines, the Monolith heals itself too, the one who hardly stands goes away to do it; a comrade runs to a wounded man over a short open way while the others fire
 - [`e4615814`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e4615814863843f6c4186c09b4d15fb862487e8e) He drags a wounded man to where they are seen less, or at least away from the enemy, when there is no place that hides both
+- [`c1e25608`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c1e25608405e42056abb69b9acfe77c8ca8aae6d) A comrade goes to a wounded man from behind too: he had to be nearer to him than the enemy, and his people seldom are
+- [`f8ecf2b3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f8ecf2b3e37b3b6d7590d820d41807b99a373d38) Help for the wounded in a storm and in a retreat too: those who give ground drag him with them
+- [`3ee5ed2b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3ee5ed2bd49f3af2db09f177cb0d5d1bab37872d) Who lies there may only look helpless: the Monolith fires at everybody at once, the others finish him more or less often by their faction, a novice comes up to him and the experienced does it from afar
+- [`52a4baab`](https://github.com/morrey23/x-ray-1.0-rtx/commit/52a4baaba5c7cf55e42efa15d20ee1dd8cf9feca) A wounded man does not get up before the eyes of the enemy, and the one who hardly stands goes to one place
 
 <a id="s8"></a>
 ## Squads: plans, pairs, gestures, voices / Отряды: планы, двойки, жесты, голоса
 
-Files / файлы (`src/xrGame`): `agent_plan_manager.cpp`, `stalker_combat_actions.cpp`, `agent_plan_manager.h`, `stalker_combat_planner.cpp`, `gamedata/config/creatures/game_relations.ltx`, `ai/stalker/ai_stalker.h`
+Files / файлы (`src/xrGame`): `agent_plan_manager.cpp`, `stalker_combat_actions.cpp`, `ai/stalker/ai_stalker.h`, `agent_plan_manager.h`, `ai/stalker/ai_stalker_cover.cpp`, `stalker_combat_planner.cpp`
 
 - [`722a6aaa`](https://github.com/morrey23/x-ray-1.0-rtx/commit/722a6aaa72a079d44bf7b4424ff4542d505d3902) Stalkers turn to the one who has just hit them and drop a target that is an enemy no more; the squad counts who has been hit by whom as busy with him
 - [`5afe5ea1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5afe5ea108ab589b502b6ad9bcbe11ed9e6b2de5) Stalkers leave a camp when their time is out, in a squad after its commander, to a camp that is near and has room; hostile squads that meet far from the actor fight it out and their factions grow angrier
@@ -253,11 +277,17 @@ Files / файлы (`src/xrGame`): `agent_plan_manager.cpp`, `stalker_combat_act
 - [`d2159b4a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d2159b4a9b103fdcd118b0697537e58ad9d54c65) In an ambush at the place where they have lost the enemy one of a pair looks there and the other behind, whatever the plan is called by then
 - [`db736c8b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/db736c8ba2e7b4b8233457bc24e146f19ca1d7f1) The pair of an animation knows how a man stands
 - [`b8036d26`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b8036d26491203efc96bf59898782c6c9405a13b) After a raid they rest shorter and think anew what to do, they came in the same way again and again and spent half of the fight far away
+- [`d7469b37`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d7469b373a6ef38d05f02292ac1b8db423dbac87) Squads of one faction side by side: who sees the enemy tells the men of the other squads near him, and nobody takes a place that a man of another squad has
+- [`5d4dbe9f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5d4dbe9fed13c1a025002972aeb8c63791def2b1) He who notices an enemy raises the alarm: a squad shared an enemy only among those who fought already, the others sat on beside them till they saw him themselves
+- [`5b3dc72b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5b3dc72b19e2486f982db5479a5e2a5eab0b70c7) The probe of duels gives every pair squads of its own
+- [`722e29d0`](https://github.com/morrey23/x-ray-1.0-rtx/commit/722e29d04c9fdc46e7a33725baa2722486247e34) A barrel is fired at with comrades five metres from it, as he himself stands
+- [`b97f0114`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b97f011451b60915a3c8d24c00c740338045e0f6) A place with a wall or a comrade behind the back is worth a run
+- [`b346f935`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b346f9352ae2127cd6df45f930ced0e8de7adcbf) No crash when a squad without a plan is asked who looks behind
 
 <a id="s9"></a>
 ## Ranks, courage, fear / Ранги, смелость, страх
 
-Files / файлы (`src/xrGame`): `stalker_combat_action_base.cpp`, `stalker_combat_actions.cpp`, `ai/stalker/ai_stalker.h`, `gamedata/config/creatures/game_relations.ltx`, `ai/stalker/ai_stalker.cpp`, `ai/stalker/ai_stalker_cover.cpp`
+Files / файлы (`src/xrGame`): `gamedata/config/creatures/game_relations.ltx`, `stalker_combat_actions.cpp`, `ai/stalker/ai_stalker.h`, `ai/stalker/ai_stalker_fire.cpp`, `ai/stalker/ai_stalker.cpp`, `stalker_combat_action_base.cpp`
 
 - [`66f586e4`](https://github.com/morrey23/x-ray-1.0-rtx/commit/66f586e41b3e3af7747714d90cf64ca7df0c2919) Everybody has a character of his own within his rank, the rank is counted on the whole scale; the arena of the Bar as a scene for the fights
 - [`abe38a42`](https://github.com/morrey23/x-ray-1.0-rtx/commit/abe38a429eb7b59584df8e52199c0b35ae3177dc) Experienced stalkers steal up to the place where the enemy has been lost and lie in wait near it, bent and silent, up to a minute
@@ -275,11 +305,16 @@ Files / файлы (`src/xrGame`): `stalker_combat_action_base.cpp`, `stalker_co
 - [`eb52435b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/eb52435b761c720e7ded6a1f4e5c06e058e1b69b) He who steals up keeps to the dark: round the enemy and straight to him he goes from one dark place to the next, past a lamp and past the beam of a torch, a master eight metres round, a novice three; by day it is walls and bushes that count. When he stands still he does it behind what is within three steps. He puts out his torch, a novice forgets it. The light of the lamps is known now for any place, for snipers and bloodsuckers too: the light asks the renderer, so the engine and both renderers have to be built with it
 - [`335b226e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/335b226e17181e72274b2e48e2eb9f446196cb86) The chimera fights with leaps as in Call of Pripyat: three at the enemy, two past him to a place behind his back or beside him, she runs on after each and goes round him between them; one who does not see her behind him has a second and a half to turn. With her claws only where there is no room to leap. She turns faster, and does not gallop on the spot after a landing: the run after it is as long as its motion. A leap takes a half of the health of a master without armour, it was ten times the whole of it
 - [`1b6a56ac`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1b6a56ac6a209e6faf6e577dfd93deb7ef996491) In a fight those who know better put their torches out, the best search in the dark with short glimpses, a novice forgets about it and gives himself away
+- [`d7a7b7ee`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d7a7b7ee994d60d4349ea375b4524226785182d5) He who steals up fires from as far as he is sure of his shot, a master with a rifle from fourteen metres: everybody went on to four metres, was noticed there and lost what he had gained
+- [`69fb5fb1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/69fb5fb1510f882e7e3112c14e8bedf1f7d562c9) A walk and a run spoil the aim by the rank: a master hits on the run too, he missed there like a novice
+- [`180b18f3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/180b18f3f1f1d1bd1d4562875c0b02e0386a2d33) A novice shoots wider and notices later, a master shoots closer
+- [`6cf6914f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/6cf6914fd86cf28a54bf9a2343bd9c23abb13364) A master shoots closer still, on the run too
+- [`8a5375f0`](https://github.com/morrey23/x-ray-1.0-rtx/commit/8a5375f0555c0e9beab8b5381249c60b8161b78c) The experienced keeps his rounds till he sees the enemy, a novice goes on firing at where he has lost him
 
 <a id="s10"></a>
 ## Snipers, shotguns, machine guns, accuracy / Снайперы, дробовики, пулемёты, меткость
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.cpp`, `Weapon.cpp`, `stalker_animation_manager.h`, `ai/stalker/ai_stalker.h`, `ai/stalker/ai_stalker_fire.cpp`, `HudItem.cpp`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.cpp`, `ai/stalker/ai_stalker.h`, `Weapon.cpp`, `stalker_animation_manager.h`, `weapon_room.cpp`, `ai/stalker/ai_stalker_fire.cpp`
 
 - [`c1bcaf4e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c1bcaf4ef145327fe858a25458f56143723a73f4) The ragdoll of a stalker lets go of the geometry of the weapon in his hands when the weapon is deleted: it kept a pointer to it
 - [`82d43fed`](https://github.com/morrey23/x-ray-1.0-rtx/commit/82d43feda8eb7b35dca55218def9428cf347e3ab) More blood: a hit throws several marks in a cone along the shot onto the wall behind and onto the floor, and bursts of particles; a strong, a near and a shotgun hit throw more. blood\_amount scales all of it, 1 is the original game
@@ -293,11 +328,13 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.cpp`, `Weapon.cpp`, `s
 - [`cafcc088`](https://github.com/morrey23/x-ray-1.0-rtx/commit/cafcc088f9409b88afa6eee4b5598a84daf004ed) TOZ-34 is held by the neck of its stock like the other long weapons: it took the motions of a sawed-off, where the arm is stretched, and the stock lay inside the arm
 - [`222a7f25`](https://github.com/morrey23/x-ray-1.0-rtx/commit/222a7f25b4ff7d51e038447f95bb47983dfb4bc1) A weapon does not sink into the clothes of the one who holds it: the skin of his own model tells how thick a jacket, a suit or an exoskeleton is, the weapon goes out along the shortest way by up to 12 cm, the barrel looks where it did, and both hands go with it, the left one to the forend of this very weapon. What is on the back lies on the backpack and not in it. Only for those who are seen within 25 metres. A hand that is held at a place does not deceive the aimers any more
 - [`2bc46622`](https://github.com/morrey23/x-ray-1.0-rtx/commit/2bc46622c352570256dde241356ec68351cb95fe) The hands that go with a weapon are moved from where the animation has them, in the very bones that are laid out: they were moved from where they had been pulled in the last frame, went farther with every frame and the weapon stood over the head in two seconds. A hand never goes farther than 12 cm from its animation, the bones are laid out once in a frame and not three times, and the clothes of a new model are measured by a bone in a frame
+- [`99560a88`](https://github.com/morrey23/x-ray-1.0-rtx/commit/99560a88323b1ae500d62cca43d576706ec5f69d) The game fell when a weapon was moved out of clothes that begin far from the bone: the bounds were sought from the greatest whole number, and \_max of whole numbers subtracts
+- [`706a9ba6`](https://github.com/morrey23/x-ray-1.0-rtx/commit/706a9ba666f279d9a58ab2511fdc3ebf9e28552c) The kick and the shot are one action: he follows the barrel with his weapon and fires when it is at the enemy, unless he is hit himself
 
 <a id="s11"></a>
 ## Sight, light, torches, stealing up / Зрение, свет, фонарики, подкрадывание
 
-Files / файлы (`src/xrGame`): `visual_memory_manager.cpp`, `stalker_combat_actions.cpp`, `gamedata/config/creatures/m_stalker.ltx`, `ai/stalker/ai_stalker.h`, `ai/stalker/ai_stalker_fire.cpp`, `visual_memory_manager.h`
+Files / файлы (`src/xrGame`): `stalker_combat_actions.cpp`, `ai/stalker/ai_stalker.h`, `visual_memory_manager.cpp`, `gamedata/config/creatures/m_stalker.ltx`, `ai/stalker/ai_stalker_fire.cpp`, `ai/stalker/ai_stalker.cpp`
 
 - [`28ae59ae`](https://github.com/morrey23/x-ray-1.0-rtx/commit/28ae59ae7fb2b08bd0b5626a3ae4109bc1043059) Light and dark count for who is seen: lamps, the open sky, a torch and the flash of a shot give a man away, the dark and a crouch hide him; searchers light their torches in the dark
 - [`1b0cdc93`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1b0cdc93e491b93a354a322afa7b8b7dc07e3e66) A type of sight nobody executes means the current direction
@@ -310,6 +347,14 @@ Files / файлы (`src/xrGame`): `visual_memory_manager.cpp`, `stalker_combat_
 - [`45f73a0e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/45f73a0e3a2e41b9af5b3bfe71944f891b303463) He who stands still finishes it where he has hidden, and does not take the place for the end of his way round; in the dark he stays where he is
 - [`e55c8d37`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e55c8d370044c85e681d0c783b14ab08c2052211) He who goes back into the dark looks for it farther than the nearest few steps, gives it up after twelve seconds in any case, and looks one way at a time
 - [`4f5a1204`](https://github.com/morrey23/x-ray-1.0-rtx/commit/4f5a1204adf02f38c509ca3babde81bf470230a5) The one who keeps a post fights like everybody else when he sees the enemy or is hit, and comes back afterwards; those whom the story ties stay
+- [`73700a31`](https://github.com/morrey23/x-ray-1.0-rtx/commit/73700a3196a27f127f900455050f556e46e85633) An error in the animations is seen where it happens: it was caught and thrown again
+- [`52d07d32`](https://github.com/morrey23/x-ray-1.0-rtx/commit/52d07d32bf4ec7e0f0db178d50f4d7fffcce49f1) Barrels are kicked at last: they were a little bigger than what was held to be light
+- [`a3575430`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a357543028d5447de1c54ea089f19ad9bd073bba) Two bullets of a rifle set a barrel on fire; who walks through a beam of light draws the dust after him
+- [`5bb3019d`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5bb3019de1108918a1e08ed30a935b5961151603) The soot of a blast is dark and hides what is behind it a little longer
+- [`6f6f0774`](https://github.com/morrey23/x-ray-1.0-rtx/commit/6f6f07748f067495f9a92c254dc4d5f29738c06c) The hidden particles of a blast give no light and no shadow, the flash goes out evenly
+- [`85fa4bb8`](https://github.com/morrey23/x-ray-1.0-rtx/commit/85fa4bb87ce5bc74edcb60a265e54d17bcaa276a) Everybody finds the enemy with his own eyes
+- [`588382c3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/588382c3e8af95c3a7d13daa54a7587fd93eea96) Who is seen while he reloads goes on out of sight and loads on the way
+- [`065d5a1b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/065d5a1b7e55b5caef34204a4c0b95195e24a746) The torch of somebody who comes from behind gives him away for certain
 
 <a id="s12"></a>
 ## Beasts / Звери
@@ -336,7 +381,7 @@ Files / файлы (`src/xrGame`): `ai/monsters/bloodsucker/bloodsucker.cpp`, `a
 <a id="s13"></a>
 ## Deaths, blood, bodies / Смерть, кровь, тела
 
-Files / файлы (`src/xrGame`): `entity_alive.cpp`, `imotion_position.cpp`, `gamedata/config/creatures/m_stalker.ltx`, `Entity.cpp`, `GameObject.cpp`, `xrServer_process_event.cpp`
+Files / файлы (`src/xrGame`): `imotion_position.cpp`, `entity_alive.cpp`, `gamedata/config/creatures/m_stalker.ltx`, `CharacterPhysicsSupport.cpp`, `Entity.cpp`, `GameObject.cpp`
 
 - [`76a8ec27`](https://github.com/morrey23/x-ray-1.0-rtx/commit/76a8ec277499b30d62d962efb46189541ffb6540) Deaths are played: the names of the animations that the library really has; death\_anim\_debug tells which one
 - [`59e15aec`](https://github.com/morrey23/x-ray-1.0-rtx/commit/59e15aecc29fb03c988990420aa2d36ae7e3d318) A hit or a death whose author is already deleted has no author: everyone who took it dereferenced zero
@@ -351,17 +396,27 @@ Files / файлы (`src/xrGame`): `entity_alive.cpp`, `imotion_position.cpp`, `
 - [`18c91ec6`](https://github.com/morrey23/x-ray-1.0-rtx/commit/18c91ec695de818d7bba30c1d854b0571a2f3ee8) In work: how much room a motion of the whole body takes and whether there is so much, one question for everybody
 - [`3630efda`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3630efdaf5f5cdca244314230f864dd83c999bb6) Crumbs of broken crates do not catch bodies and each other: the class of small things was not in the mask, so nobody ever ignored them, and those of a group lost their classes
 - [`a4747297`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a4747297c9c3ef4e3022294b4fdc0e993b1cd133) Bodies and things find the way back out of walls: what has gone through a face goes back the way it came, not over the plane of the face, which says nothing beside the wall. The last place before the wall is kept till it is back, a moved thing forgets where it was, and water and bushes stop nobody
+- [`87e06527`](https://github.com/morrey23/x-ray-1.0-rtx/commit/87e06527851ba22af23ed26a41e68bb4d12489e9) The probes of bodies and barrels are called from outside, a file that is being read cannot wait
+- [`de0ca41b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/de0ca41b8ac9fa0c2029fec7246452c2d2196ba4) The probe of duels takes a man away without his callback of death
+- [`442a2327`](https://github.com/morrey23/x-ray-1.0-rtx/commit/442a23276708dc6b5099faa2afd573e7a6fea7da) After a fight men go to the bodies from farther and without seeing them from where they stand, and what there is to take they learn there: hardly any body was ever searched
+- [`120ba4e7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/120ba4e73d9b03cd9ab5ba8bad68bc87ce4c8cee) A dead body is not thrown about by the rest of the burst
+- [`fb28a4e0`](https://github.com/morrey23/x-ray-1.0-rtx/commit/fb28a4e012e67bb3ab1c32ec92b892c6d9710419) A body does not fly away when the motion of its death ends
 
 <a id="s14"></a>
 ## Things: barrels, kicks, search of bodies / Вещи: бочки, пинки, обыск
 
-Files / файлы (`src/xrGame`): `PhysicObject.cpp`, `stalker_combat_actions.cpp`, `stalker_combat_actions.h`, `stalker_combat_planner.cpp`, `stalker_search_actions.cpp`, `stalker_search_actions.h`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_things.cpp`, `stalker_thing_actions.cpp`, `PhysicObject.cpp`, `stalker_combat_actions.cpp`, `stalker_combat_actions.h`, `stalker_combat_planner.cpp`
 
 - [`b9edfbbf`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b9edfbbf0d88fe39c445848763f933931112079c) A lost enemy is searched for and waited for in an ambush: the stalker comes to where he saw him last, hides near by for fifteen seconds and only then forgets him
 - [`d4fa723c`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d4fa723ccebb30a97de4c8c5fae6c2a34d4cc117) Stalkers walk round boxes, barrels and other things that lie on their way: obstacle avoidance of Clear Sky over CStalkerMovementManager; a quad tree leaf does not lose its neighbours any more
 - [`0ab7fdd4`](https://github.com/morrey23/x-ray-1.0-rtx/commit/0ab7fdd492149d296b6f23f5668761a02c554699) Nobody strikes at one who is behind a crate or a wall
 - [`7d9007a6`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7d9007a6f61bc098f714bd64171cb50d36b1bd62) The barrel goes up at a wall as far as it needs and without haste, and stays there for a moment: a man who ran past crates threw it up at every edge
 - [`061dbc89`](https://github.com/morrey23/x-ray-1.0-rtx/commit/061dbc895590058614993e67f0f4c9cbfaf0003b) A physic object without a model does not crash the game, it says so and stays away from the level. The probe has sections of its own for containers, boxes, barrels, a bucket and a chair, give.js adds them to the config of the game only while the probe copy starts: the record of a thing cannot be written from a script that begins its packet with nothing
+- [`db872edc`](https://github.com/morrey23/x-ray-1.0-rtx/commit/db872edc6523e379cbede99e9aeb9d43a68e4f3f) A barrel burns for two seconds and not for one, and whoever has not lost his head kicks a burning one back at the enemy; nobody fires at one that burns already
+- [`6847b16b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/6847b16bc64134e39832e7853612642d11ec4cb1) He gives up the barrel that he has kicked only if he is hit after that, not for an old scratch
+- [`f3144884`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f31448847008ddf51bf2b5ad74ef65930cc0fb36) An explosive barrel is kicked high enough to come to the enemy, it fell down half way
+- [`9e76daa3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/9e76daa3fc477e16d5c8bd70a43cdd53eaea5986) He fires at the barrel that he has kicked from five metres, it burns while he goes back
+- [`15306a3f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/15306a3fb70798b178083e5b5855838b82f5b58e) He fires at the barrel till it burns, four seconds at most
 
 <a id="s15"></a>
 ## Life of the Zone / Жизнь Зоны
@@ -369,6 +424,7 @@ Files / файлы (`src/xrGame`): `PhysicObject.cpp`, `stalker_combat_actions.c
 Files / файлы (`src/xrGame`): `alife_dynamic_object.cpp`, `level_script.cpp`, `movement_manager.cpp`, `patrol_path_params.cpp`, `patrol_point.cpp`, `patrol_point.h`
 
 - [`e113a2ba`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e113a2ba44ad1743ea1717bcb4008bc86f49d5d2) A level vertex that does not exist is not an address any more: points of ways, scripts, restrictions, a-life objects, with 64 bits -1 made the game fall
+- [`221a0495`](https://github.com/morrey23/x-ray-1.0-rtx/commit/221a04953a0259f2665af5e26ac8b069102a07fc) The ambush links: the memory of a man is made in memory\_space\_impl.h
 
 <a id="s16"></a>
 ## Animations and their tools / Анимации и инструменты к ним
@@ -395,7 +451,7 @@ Files / файлы (`src/xrGame`): `alife_human_abstract.cpp`, `gamedata/config/
 <a id="other"></a>
 ## Other / Остальное
 
-Files / файлы (`src/xrGame`): `stalker_animation_manager_update.cpp`, `console_commands.cpp`, `character_community.cpp`, `character_community.h`, `level_script.cpp`, `relation_registry.cpp`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_animation_manager_update.cpp`, `ai/stalker/ai_stalker.cpp`, `gamedata/shaders/r5/smoke_view.cs`, `stalker_combat_planner.cpp`, `ai/stalker/ai_stalker.h`
 
 - [`55df182f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/55df182f965034e30e92fe6b3100e4eccf44531d) wpn\_aim\_toggle: a press of the key aims, another one stops; off by default
 - [`68ca4bd1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/68ca4bd12b6f3b24f72b46e571ee8262da4ac2f0) relation\_registry.community\_relation and set\_community\_relation for scripts
@@ -411,6 +467,24 @@ Files / файлы (`src/xrGame`): `stalker_animation_manager_update.cpp`, `cons
 - [`1a7618fd`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1a7618fd3647d74f5015cd615648c4dd6b60e83d) The one who helps breaks it off when he is hit, pressed down, the enemy comes near, the others give ground or it lasts too long; the next one goes after a pause
 - [`7a920e9b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7a920e9b4c14f03222dddd753bf281b23844f38d) He who turns or slows down still goes, he does not stand and start ten times in a second
 - [`6d458a72`](https://github.com/morrey23/x-ray-1.0-rtx/commit/6d458a72128c7fcc94df650fb3a71885757b6d81) Who has no health left falls at once and not from the next bullet: the script asked for it only when a bullet struck, before the health fell
+- [`dc1984de`](https://github.com/morrey23/x-ray-1.0-rtx/commit/dc1984deb0d4ca091c9d61a52944f282b0be0fe0) A pistol is not raised before a wall or a tree, it is too short to touch them
+- [`ad1a17ff`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ad1a17ff29083c6e7c7305191945b6aff4bf747f) The game hung: a man looked for a way round people who moved for ever, now he gives up after five of them
+- [`9cafcc06`](https://github.com/morrey23/x-ray-1.0-rtx/commit/9cafcc067fa0c5318b6434e3d2d67d4b0c530aff) Who lies on a slope lies along it: a half of him hung in the air
+- [`b9c8c7b1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b9c8c7b1f4a44cb6430c0eb014e2b01a6d2b3e8a) Contacts of the PDA show people again: a stalker keeps his PDA in the bag, and it was looked for only in the slot
+- [`7a7ef3c8`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7a7ef3c8c5e225b6742f4dded00951eeeee965cb) A probe of the page of contacts
+- [`849902f0`](https://github.com/morrey23/x-ray-1.0-rtx/commit/849902f071726a4f3ab37da2b228770e5917ae4a) The probe of contacts puts the actor beside people
+- [`6c3ef712`](https://github.com/morrey23/x-ray-1.0-rtx/commit/6c3ef7128fd84798e1be5a07e0083445c5c120f2) The missile of a man is asked from his hands: he may have nothing there
+- [`23738953`](https://github.com/morrey23/x-ray-1.0-rtx/commit/237389535313ea92004d745ac7d2c7dfe1c7113f) The fire of a blast is made of puffs with folds between them and cools down in half a second
+- [`eed68116`](https://github.com/morrey23/x-ray-1.0-rtx/commit/eed681161ffd8e083a7d120dd3f9d14e2957ef72) The ball of fire thins out evenly and is eaten from its edge, it does not go out all at once
+- [`199f34fb`](https://github.com/morrey23/x-ray-1.0-rtx/commit/199f34fbb6f0ff927a6e882bb13f74d22ae27aa5) The fire of a blast is orange and not red
+- [`3bfa81cf`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3bfa81cf9ff561fe21c26a04e289a0b34b437485) The flat glow of a blast is not drawn over its fire
+- [`60eb67a7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/60eb67a7afe34d258c9091ed4b9491133703165c) The fire of a blast hides the beams of the lamps behind it, its soot is black till the fire is out
+- [`af9293ba`](https://github.com/morrey23/x-ray-1.0-rtx/commit/af9293ba24e37be079bd1daf07db91f9b5123466) The hidden pictures of a blast stay hidden under the ceiling too: they lit it red when the fire was out
+- [`565e35ac`](https://github.com/morrey23/x-ray-1.0-rtx/commit/565e35ac962ef86ead68e89b4302b0d67f109c7f) The picture swims half as wide after a blast
+- [`69f5cfb0`](https://github.com/morrey23/x-ray-1.0-rtx/commit/69f5cfb0491a2d8d371129e4b3165c788ab4a4be) A bulb behind a grate does not flicker: the smoothing remembers a small bright point that stands still
+- [`1970514c`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1970514cf70d1812a2fa64f78fec140de97ae0c3) A lying man does not tremble: his height over uneven ground is kept from frame to frame
+- [`31727da9`](https://github.com/morrey23/x-ray-1.0-rtx/commit/31727da9a1e29ae25f80d5d37611ea67c392cf18) A man may lie in wait
+- [`2209db59`](https://github.com/morrey23/x-ray-1.0-rtx/commit/2209db59d060eb3aaa0914d330d3d5260218c7c8) The measures PROBE\_\* are taken out of the engine and of the scripts, revert this commit to measure
 
 <a id="tools"></a>
 ## Scenes, measures and configs before a change / Сцены, замеры и конфиги до правки
@@ -472,3 +546,13 @@ Files / файлы (`src/xrGame`): `stalker_animation_manager_update.cpp`, `cons
 - [`466f70d2`](https://github.com/morrey23/x-ray-1.0-rtx/commit/466f70d2cb02106fba4673c48296564e87603ab9) Probe: those who are knocked down
 - [`dc727420`](https://github.com/morrey23/x-ray-1.0-rtx/commit/dc7274204fc9cce936a9ebf9cb78afd05042bb47) Probe: the man of the scene falls
 - [`b9f34d03`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b9f34d03a8620604d14027b4d6b7dfc9af934007) Probe: the first scene of a window has nobody to take away
+- [`d5af00df`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d5af00dfd4aac47fae2795c6322b469dfeca1cc9) Probe: soldiers storm the car yard of Kordon, a free camera over it
+- [`715a34f2`](https://github.com/morrey23/x-ray-1.0-rtx/commit/715a34f2fd523493b246714df40e79ddd6e0bdb7) Probe: the yard in the morning as the game begins, noon.sh makes the whole game ten times faster
+- [`e6d64b01`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e6d64b01e3ffe1dcb465d26a6c0e4e9bae6c34ca) Probe: stopwatches on the parts of the fight
+- [`fd334344`](https://github.com/morrey23/x-ray-1.0-rtx/commit/fd334344d60e68a8e4430cea3c3b9465c9e3251a) Probes of the alarm, of the bodies and of the barrels that are kicked
+- [`f8776a61`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f8776a61f4e4828992627abf4bfd2b04cf5a02d6) Probe of the flight of a thing that has been kicked
+- [`a33d014f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a33d014f73c2992efd1f8978eccf80d8fb7d9074) probe/covers: the scene of blasts for the one who watches
+- [`6f8534b8`](https://github.com/morrey23/x-ray-1.0-rtx/commit/6f8534b8b8fab348c5d871146f7ad2683e99120a) probe/covers: the scene of those who fire from the ground
+- [`1e28c574`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1e28c57480ad41f8b0ca57a0d6c8f102807b368a) probe/covers: a torch behind three men
+- [`4c25a936`](https://github.com/morrey23/x-ray-1.0-rtx/commit/4c25a936265a059c346ee98d9ab6b72946fb9ae3) probe/covers: the torch is switched on by its key
+- [`5b2e3488`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5b2e3488baa817291765363d73d703940ae137e6) Probe: a squad has groups 0 to 31, the yard took number 32 and wrote past the end

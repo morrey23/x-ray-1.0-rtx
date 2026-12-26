@@ -1192,6 +1192,9 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
             !strstr(texture, "distort") && !strstr(effect->Name().c_str(), "smoke");
         if (!covers && !shines)
             continue;
+        // what is not drawn gives no light and no shadow either: the lamp of the blast does it
+        const CEffect_Wind& wind = *g_pGamePersistent->Environment().eff_Wind;
+        const bool is_blast = wind.IsSmokeVolume() && CForward::IsBlast(effect->Name().c_str());
         const u32 color = LoadColor(texture, HW12.GetTemporary());
         const Fvector picture = GetAlbedo(color);
         PAPI::Particle* particles = nullptr;
@@ -1204,6 +1207,8 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
             Fvector place = Fvector().set(it.pos.x, it.pos.y, it.pos.z);
             if (effect->m_RT_Flags.is(PS::CParticleEffect::flRT_XFORM))
                 effect->m_XFORM.transform_tiny(place);
+            if (is_blast && wind.HasBlast(place))
+                continue;
             if (covers)
             {
                 Fvector2 from = { 0.f, 0.f }, to = { 1.f, 1.f };
@@ -1238,6 +1243,12 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
     const float grey = (light.x + light.y + light.z) / 3.f;
     glow.color.set(_max(0.f, grey + (light.x - grey) * 2.2f), _max(0.f, grey + (light.y - grey) * 2.2f),
         _max(0.f, grey + (light.z - grey) * 2.2f));
+    // no fire is red by itself, however red its picture is
+    if (strstr(glow.name.c_str(), "expl") || strstr(glow.name.c_str(), "fire") || strstr(glow.name.c_str(), "flame"))
+    {
+        glow.color.y = _max(glow.color.y, 0.36f * glow.color.x);
+        glow.color.z = _max(glow.color.z, 0.07f * glow.color.x);
+    }
     glow.color.mul(_min(1.5f, 0.9f * _sqrt(bright)) / _max(glow.color.x, _max(glow.color.y, glow.color.z)));
     glow.core = clampr(1.2f + 1.2f * _sqrt(bright), 1.f, 6.f);
     glow.radius = clampr(0.3f * _sqrt(area), 0.05f, 0.6f);

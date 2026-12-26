@@ -513,7 +513,6 @@ void CAI_Bloodsucker::set_visibility_state(visibility_t state)
 {
 	if (state == m_visibility_state)	return;
 
-	Msg("PROBE_BEAST %s is seen %d, was %d : state %u, %.1f m to the nearest, %u ms since a hit, health %.2f", *cName(), state, m_visibility_state, StateMan->get_state_type(), get_nearest_enemy_distance(), time() - HitMemory.get_last_hit_time(), conditions().GetHealth()); // PROBE
 
 	if ((state == full_visibility) != (m_visibility_state == full_visibility))
 		m_visibility_state_last_changed_time	= time();

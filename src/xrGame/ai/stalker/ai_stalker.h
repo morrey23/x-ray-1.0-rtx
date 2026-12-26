@@ -150,6 +150,7 @@ private:
 	float							m_fRankFright;		// how often he cowers, 0 - never
 	float							m_fRankStrength;		// what he is worth against a beast, as so many men
 	float							m_fRankSuppression;	// how much the bullets that pass near press him to the ground, 0 - not at all
+	float							m_fRankMovement;	// how much his steps and the hip spoil his aim, 0 - not at all
 	float							m_fRankRecovery;	// of his health in a second while he lies wounded, 0 - he needs help
 	float							m_fRankLastStand;	// the probability that he fights on when he falls
 	bool							m_last_chance;		// the bullet that would kill him knocks him down, once in his life
@@ -446,6 +447,10 @@ public:
 	bool						experienced_sniper() const;
 	bool						undiscovered() const;
 	void						update_discovery();
+	void						notice_torch();
+	void						update_ambush();
+	bool						lies_in_wait() const;		// for an enemy who does not know of him, see update_ambush
+	bool						springs_ambush() const;		// he comes out and fires at once
 	IC		u32							shot_count() const;
 	float						suppression() const;
 	bool						suppressed() const;
@@ -461,6 +466,7 @@ public:
 	virtual float						GetWeaponAccuracy() const;
 	virtual float						step_volume() const;
 	virtual float						weapon_delay(const CWeapon &weapon) const;
+	virtual float						missile_delay(u32 state) const;
 	virtual Fvector						weapon_shift(const CWeapon &weapon) const;
 	virtual bool						unlimited_ammo();
 	virtual	void						spawn_supplies();
@@ -481,6 +487,11 @@ private:
 	u32					m_shot_count;				// from the place that he has now
 	float				m_discovery;				// how sure the actor is that the sniper is there, from 0 to 1
 	u32					m_discovery_time;			// when he was sure last, 0 : never
+	u32					m_torch_light_time;			// since when the torch of the actor shines on him, 0 : it does not
+	u32					m_ambush_time;				// not before that he lies in wait again
+	u32					m_ambush_end_time;
+	u32					m_spring_end_time;
+	float				m_ambush_distance;			// so near he lets him come
 	bool				m_can_kill_enemy;
 	float				m_pick_distance;
 	u32					m_pick_frame_id;
@@ -515,6 +526,7 @@ public:
 	bool						fire_make_sense();
 	bool						steps_back() const;
 	bool						hip_fire_mode() const;
+	void						update_hip_fire_mode();
 	bool						looked_out() const;
 	u32							combat_action_id() const;	// -1 if he does not fight
 	const CStalkerActionBase	*combat_action(u32 action_id) const;
@@ -526,6 +538,8 @@ public:
 	bool						thinks_of_thing(const CObject &thing) const;
 	bool						can_fire_at_thing(const CExplosiveItem &thing) const;
 	const CExplosiveItem		*target_thing();
+	CExplosiveItem				*thing_to_watch() const;	// he waits for the moment to fire at it, 0 when it burns
+	void						watch_thing(const CPhysicsShellHolder &thing);
 	void						remember_explosive_thing(const CGameObject &thing) const;
 
 	static float				kick_speed(const CPhysicsShellHolder &thing);
@@ -973,6 +987,7 @@ private:
 	bool						thinks_of_jumps() const;
 	bool						can_roll() const;
 	bool						can_use_smart_covers() const;
+	float						open_back(const CCoverPoint &cover, const Fvector &enemy_position, const xr_vector<const CAI_Stalker*> &comrades) const;
 	float						sniper_value(const Fvector &position, const Fvector &enemy_position) const;
 	bool						can_lie_down() const;
 	smart_cover::loophole		find_loophole(const Fvector &position, const Fvector &position_to_cover_from) const;
@@ -1024,6 +1039,9 @@ public:
 private:
 	bool								m_fights_on;
 	bool								m_feigns;		// he can fight on, but lies as if he could not
+	float								m_ground_height;
+	Fvector								m_ground_normal;	// under the one who lies, up under the others
+	u32									m_hip_fire_time;	// the last time when he had no time to aim
 
 private:
 	bool						can_fight_on() const;
@@ -1101,6 +1119,15 @@ private:
 	Fvector						crawl_direction() const;
 	float						turn_crawl(const Fvector &target, float angle);
 	void						update_feigning();
+	void						lie_along_ground();
+
+	// who lies there may be helpless or only look so
+public:
+	bool						spares(const CAI_Stalker &wounded) const;				// he leaves him alone
+	bool						distrusts(const CAI_Stalker &wounded) const;			// he fires at him as at any enemy and does not come near
+	bool						takes_for_wounded(const CAI_Stalker &wounded) const;
+
+private:
 	bool						crawl_step(float step);
 	bool						crawl(float time_delta);
 	void						update_fight();
@@ -1139,6 +1166,7 @@ private:
 	};
 
 	float								m_wound_bandage_bleeding;
+	float								m_finishing;				// how often its people finish a helpless enemy
 	float								m_healing_readiness;		// of his faction, how often its people think of it at all
 	EHealing							m_healing;					// decided once for a wound
 	StalkerSpace::EWoundStage			m_healing_stage;			// of that wound
@@ -1262,6 +1290,9 @@ public:
 	virtual	void						on_before_change_team();
 	virtual	void						on_after_change_team();
 	void						join_comrades();
+	void						tell_comrades();
+	bool						has_radio() const;
+	bool						hears(const CAI_Stalker &comrade) const;	// what the other one cries to him, by his voice or by radio
 
 public:
 	virtual	void						create_anim_mov_ctrl(CBlend *b, Fmatrix *start_pose, bool local_animation);

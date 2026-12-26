@@ -194,7 +194,6 @@ void CAI_Dog::on_activate_control(ControlCom::EControlType type)
 {
 	if (type == ControlCom::eControlJump) {
 		sound().play	(MonsterSound::eMonsterSoundAggressive);
-		if (EnemyMan.get_enemy()) Msg("PROBE_BEAST %s leaps at %s, %.1f m away and %.1f m higher", *cName(), *EnemyMan.get_enemy()->cName(), EnemyMan.get_enemy()->Position().distance_to_xz(Position()), EnemyMan.get_enemy()->Position().y - Position().y); // PROBE
 	}
 }
 

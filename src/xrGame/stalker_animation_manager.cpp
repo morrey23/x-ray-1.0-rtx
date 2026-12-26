@@ -84,6 +84,8 @@ void CStalkerAnimationManager::reinit				()
 	m_last_non_zero_speed		= m_target_speed;
 
 	m_special_danger_move		= false;
+	m_wanted_torso.invalidate	();
+	m_wanted_torso_time			= 0;
 }
 
 void CStalkerAnimationManager::reload				()

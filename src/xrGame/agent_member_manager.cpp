@@ -22,6 +22,11 @@
 #include "enemy_manager.h"
 #include "visual_memory_manager.h"
 #include "ai/stalker/ai_stalker_space.h"
+#include "level.h"
+#include "seniority_hierarchy_holder.h"
+#include "team_hierarchy_holder.h"
+#include "squad_hierarchy_holder.h"
+#include "group_hierarchy_holder.h"
 
 // half of a squad fires at one enemy from the covers, but not less and not more than that
 const u32 MIN_LOOKED_OUT_COUNT				= 2;
@@ -252,6 +257,22 @@ u32 CAgentMemberManager::active_sound_count	(bool only_playing) const
 	return								(active_sound_count);
 }
 
+void CAgentMemberManager::for_each_team_member	(int team_id, const std::function<void(const CMemberOrder&)> &action)
+{
+	for (const CSquadHierarchyHolder *squad : Level().seniority_holder().team(team_id).squads()) {
+		if (!squad)
+			continue;
+
+		for (const CGroupHierarchyHolder *group : squad->groups()) {
+			if (!group || !group->get_agent_manager())
+				continue;
+
+			for (const CMemberOrder *order : group->agent_manager().member().members())
+				action					(*order);
+		}
+	}
+}
+
 // a detour, a reload, a death : they do not wait for the pause after a phrase of another man
 bool CAgentMemberManager::can_cry_info_phrase	() const
 {
@@ -276,8 +297,6 @@ bool CAgentMemberManager::cry			(const CAI_Stalker *object, u32 internal_type)
 	if (repeated || keeps_silent(object) || !object->sound().play(internal_type))
 		return							(false);
 
-	static LPCSTR const names[] = {"die","anomaly","hit","humming","alarm","attack","attack one","attack many","cover me","detour","search","distant threat","lost","lost","friendly fire","panic","panic beast","tolls","comrade wounded","grenade","friendly grenade","i cover you","breath","kill wounded","help wounded","thanks","enemy hit","enemy down","throw grenade","fight is over"}; const CEntityAlive *enemy = object->memory().enemy().selected(); // PROBE
-	Msg("PROBE_CRY %d (%s) rank %d : %s, plan %d, %d men, enemy %d stunned %d, sees him %d, under fire %d, goes round %d, silent for %.1f s",object->ID(),*object->CharacterInfo().Community().id(),object->Rank(),names[internal_type],int(this->object().plan().current_plan()),combat_members().size(),enemy ? enemy->ID() : -1,enemy && enemy->stunned(),enemy && object->memory().visual().visible_now(enemy),object->under_fire(),member(object).detour(),float(Device.dwTimeGlobal - m_last_cry_time)/1000.f); // PROBE
 	m_last_cry_type						= internal_type;
 	m_last_cry_time						= Device.dwTimeGlobal;
 	m_last_cry_object_id				= object->ID();
@@ -292,12 +311,12 @@ bool CAgentMemberManager::cry			(const CAI_Stalker *object, u32 internal_type)
 // true if he has said it
 bool CAgentMemberManager::cry_info_phrase	(const CAI_Stalker *object, u32 internal_type)
 {
-	return								(can_cry_info_phrase() && cry(object,internal_type));
+	return								(can_cry_info_phrase() && !object->lies_in_wait() && cry(object,internal_type));
 }
 
 bool CAgentMemberManager::cry_noninfo_phrase	(const CAI_Stalker *object, u32 internal_type)
 {
-	return								((Device.dwTimeGlobal >= m_last_cry_time + iFloor(CRY_INTERVAL/object->rank_delay())) && can_cry_noninfo_phrase() && cry(object,internal_type));
+	return								((Device.dwTimeGlobal >= m_last_cry_time + iFloor(CRY_INTERVAL/object->rank_delay())) && can_cry_noninfo_phrase() && !object->lies_in_wait() && cry(object,internal_type));
 }
 
 bool CAgentMemberManager::waits_for_answer	(const CAI_Stalker *object, u32 internal_type) const

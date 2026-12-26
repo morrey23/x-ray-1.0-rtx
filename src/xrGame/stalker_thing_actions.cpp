@@ -15,9 +15,11 @@
 #include "memory_manager.h"
 #include "enemy_manager.h"
 #include "visual_memory_manager.h"
+#include "hit_memory_manager.h"
 #include "PHMovementControl.h"
 #include "CharacterPhysicsSupport.h"
 #include "PhysicsShell.h"
+#include "ExplosiveItem.h"
 #include "PHWorld.h"
 #include "level.h"
 #include "../xrEngine/GameMtlLib.h"
@@ -42,6 +44,7 @@ static const u32	s_kick_approach_time		= 1500;		// he gives it up if he has not 
 static const u32	s_max_kick_time				= 3000;		// with the approach, if the end of the motion has been lost he does not stand so for ever
 static const float	s_kick_min_lift				= .15f;		// of the speed, on the ground the friction would stop it at once
 static const float	s_kick_max_lift				= .4f;
+static const float	s_roll_max_lift				= .7f;		// of what goes off, it has to come far
 static const float	s_thing_min_hit_speed		= 3.f;		// a thing that only rolls hurts nobody
 static const float	s_thing_hit_energy			= 2000.f;	// that takes the whole health, a crate of ten kilograms has four hundred
 static const float	s_thing_min_hit_power		= .1f;
@@ -90,6 +93,11 @@ void CStalkerCombatActionKickThing::execute			()
 	if (object().best_weapon())
 		aim_ready						();
 	object().sight().turning_in_place	(true);
+
+	if (m_thing_kicked && !object().animation().global_selector()) {
+		watch							();
+		return;
+	}
 
 	// it may break at the enemy, then he only ends the motion
 	CPhysicsShellHolder					*thing = object().thing_to_kick();
@@ -164,7 +172,35 @@ void CStalkerCombatActionKickThing::update_animation	(CBlend *blend)
 
 void CStalkerCombatActionKickThing::on_animation_end	()
 {
-	complete							();
+	const CPhysicsShellHolder			*thing = object().thing_to_kick();
+	if (m_thing_kicked && thing)
+		object().watch_thing			(*thing);
+
+	if (object().thing_to_watch())
+		unbind_global_selector			();
+	else
+		complete						();
+}
+
+void CStalkerCombatActionKickThing::watch			()
+{
+	CExplosiveItem						*thing = object().thing_to_watch();
+	bool const							hit = object().memory().hit().last_hit_time() > start_level_time();
+	if (!thing || hit || object().suppressed()) {
+		complete						();
+		return;
+	}
+
+	if (!m_enemy_hit)
+		update_hit						(*thing);
+
+	bool const							fires = fire_at_thing();
+	if (fires)
+		return;
+
+	Fvector								center;
+	thing->Center						(center);
+	object().sight().setup				(CSightAction(SightManager::eSightTypePosition,center,true));
 }
 
 void CStalkerCombatActionKickThing::kick				(CPhysicsShellHolder &thing)
@@ -183,7 +219,8 @@ void CStalkerCombatActionKickThing::kick				(CPhysicsShellHolder &thing)
 	const CEntityAlive					*enemy = object().memory().enemy().selected();
 	float const							speed = CAI_Stalker::kick_speed(thing);
 	float const							time = (enemy ? thing.Position().distance_to_xz(enemy->Position()) : 0.f)/speed;
-	float const							lift = clampr(ph_world->Gravity()*time/2.f,s_kick_min_lift*speed,s_kick_max_lift*speed);
+	float const							max_lift = smart_cast<const CExplosiveItem*>(&thing) ? s_roll_max_lift : s_kick_max_lift;
+	float const							lift = clampr(ph_world->Gravity()*time/2.f,s_kick_min_lift*speed,max_lift*speed);
 
 	CPhysicsShell						&shell = *thing.PPhysicsShell();
 	shell.Enable						();
@@ -192,7 +229,6 @@ void CStalkerCombatActionKickThing::kick				(CPhysicsShellHolder &thing)
 
 	m_thing_kicked						= true;
 	m_thing_speed						= speed;
-	Msg									("PROBE_THING %d kicks %s of %.0f kg with %.1f m/s, up %.1f, the enemy %d is %.1f m from it",object().ID(),*thing.cName(),shell.getMass(),speed,lift,enemy ? enemy->ID() : -1,speed*time); // PROBE
 }
 
 void CStalkerCombatActionKickThing::play_kick_sound	(const CPhysicsShellHolder &thing)
@@ -230,7 +266,6 @@ void CStalkerCombatActionKickThing::update_hit		(CPhysicsShellHolder &thing)
 	hit									(*enemy,m_kick.m_direction,power,mass*speed,"bip01_spine1");
 	shake								(*enemy,m_kick.m_direction,s_thing_shake);
 	enemy->stun							(object().melee_stun_power(),object().Position());
-	Msg									("PROBE_THING %d hits %d %s with %s, %.1f m/s, power %.2f",object().ID(),enemy->ID(),*enemy->cNameSect(),*thing.cName(),speed,power); // PROBE
 }
 
 void CStalkerCombatActionKickThing::complete			()
@@ -429,7 +464,6 @@ void CStalkerCombatActionClimb::start_motion	(EState state)
 	m_hurdle.m_animation_speed			= clampr(1.f/object().rank_delay(),s_min_climb_speed,s_max_climb_speed);
 	m_storage->set_property				(eWorldPropertyStartedToClimb,true);
 	jump								();
-	Msg									("PROBE_THING %d %s, %.2f m",object().ID(),state == eStateClimb ? "climbs" : "jumps down",_abs(m_hurdle.m_finish.y - m_hurdle.m_start.y)); // PROBE
 }
 
 // he stands on his own feet again

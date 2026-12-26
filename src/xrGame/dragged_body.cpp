@@ -289,7 +289,6 @@ Fmatrix CDraggedBody::grip(EHand hand, const Fvector &shoulder) const
 	return				(result);
 }
 
-float CDraggedBody::PROBE_depth() const { float result = -flt_max; m_skeleton.CalculateBones(TRUE); for (u16 i = 0; i < m_skeleton.LL_BoneCount(); ++i) { Fvector place; m_object.XFORM().transform_tiny(place, m_skeleton.LL_GetTransform(i).c); result = _max(result, floor(place) - place.y); } return result; } // PROBE
 
 bool can_drag_body(const Fvector &start, u32 start_vertex_id, const Fvector &finish, float width, const std::function<bool (u32)> &accessible)
 {

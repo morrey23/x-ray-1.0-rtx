@@ -82,12 +82,8 @@ static float depth = 0;
 static float wall_depth = 0;
 static Fvector wall_shift = {0,0,0};//the way out of the deepest wall
 static float weapon_depth = 0;
-static CPhysicsShellHolder* PROBE_obj = 0; static Fvector PROBE_normal = {0,0,0}, PROBE_pos = {0,0,0}; static float PROBE_floor = 0, PROBE_wall = 0; // PROBE
 static void  get_depth( bool& do_colide, bool bo1, dContact& c, SGameMtl * /*material_1*/, SGameMtl * /*material_2*/)
 {
-	if( c.geom.depth > depth ) { dxGeomUserData* u = bo1 ? retrieveGeomUserData( c.geom.g2 ) : retrieveGeomUserData( c.geom.g1 ); PROBE_obj = u ? static_cast<CPhysicsShellHolder*>(u->ph_ref_object) : 0; } // PROBE
-	if( c.geom.depth > depth ) { PROBE_normal = cast_fv(c.geom.normal); PROBE_pos = cast_fv(c.geom.pos); } // PROBE
-	save_max( _abs(c.geom.normal[1]) > .7f ? PROBE_floor : PROBE_wall, c.geom.depth ); // PROBE
 	if( !do_colide )
 		return;//a bush
 	const bool	on_floor	= _abs( c.geom.normal[1] ) > M_SQRT1_2;
@@ -294,7 +290,6 @@ static void restore_fixes( )
 void	imotion_position::state_end( )
 {
 	VERIFY( shell );
-	if( blend ) Msg("PROBE_DEATH %s end: played %.2f of %.2f s, depth %.3f (start %.3f) with %s, normal end %d", *static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() )->cName(), blend->timeCurrent/blend->speed, blend->timeTotal/blend->speed, depth, start_depth, PROBE_obj ? *PROBE_obj->cName() : "static", time_to_end < ( max_collide_timedelta + end_delta )); // PROBE
 	inherited::state_end( );
 	
 	CPhysicsShellHolder *obj= static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() );
@@ -304,7 +299,10 @@ void	imotion_position::state_end( )
 	shell->setForce( Fvector().set( 0.f, 0.f, 0.f ) );
 	shell->setTorque( Fvector().set( 0.f, 0.f, 0.f ) );
 
-	shell->AnimToVelocityState( end_delta, default_l_limit * 10, default_w_limit * 10 );
+	// The speed is what the motion does in its last hundredth of a second, a jerk there threw the body away at eighteen metres in a second.
+	// Nobody who falls is faster than that
+	static const float max_fall_speed = 4.f, max_turn_speed = 8.f;
+	shell->AnimToVelocityState( end_delta, max_fall_speed, max_turn_speed );
 #ifdef	DEBUG
 	dbg_draw_state_end( shell );
 #endif
@@ -429,13 +427,11 @@ float imotion_position::collide_animation	( float dt, IKinematicsAnimated& k )
 #ifdef	DEBUG
 	collide_anim_dbg_draw ( shell, dt );
 #endif
-	PROBE_floor = PROBE_wall = 0; // PROBE
 #ifdef DEBUG
 	if( dbg_imotion_collide_debug )
 		DBG_OpenCashedDraw();
 #endif
 	collide_bones( );
-	if( blend ) Msg("PROBE_STEP %s t %.3f floor %.3f wall %.3f height %.2f with %s", *static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() )->cName(), blend->timeCurrent/blend->speed, PROBE_floor, PROBE_wall, PROBE_pos.y - shell->mXFORM.c.y, PROBE_obj ? *PROBE_obj->cName() : "static"); // PROBE
 #ifdef DEBUG
 	if( dbg_imotion_collide_debug )
 		DBG_ClosedCashedDraw(50000);
@@ -483,12 +479,10 @@ void imotion_position::leave_walls( )
 {
 	CPhysicsShellHolder *obj= static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() );
 	VERIFY( obj );
-	const float PROBE_depth = depth; const Fvector PROBE_from = obj->XFORM().c; // PROBE
 	collide_bones( );
 	push_out( );
 	if( weapon_depth > depth_resolve )
 		obj->character_physics_support()->weapon_geoms_clear( );
-	Msg("PROBE_DEATH %s rag: looked at depth %.3f, moved out by %.3f m, left in a wall %.3f, gun %.3f", *obj->cName(), PROBE_depth, PROBE_from.distance_to( obj->XFORM().c ), wall_depth, weapon_depth); // PROBE
 }
 
 static u32	blends_num( IKinematicsAnimated& KA )

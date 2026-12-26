@@ -89,7 +89,6 @@ void CStateBloodsuckerAbductAbstract::initialize()
 	object->path().prepare_builder		();
 	select_action						(eActionApproach);
 
-	if (man) Msg("PROBE_ABDUCT %s goes for %s, %.1f m, light %.2f", *object->cName(), *man->cName(), man->Position().distance_to(object->Position()), smart_cover::luminocity(man->Position(), const_cast<CAI_Stalker*>(man))); // PROBE
 }
 
 TEMPLATE_SPECIALIZATION
@@ -120,7 +119,6 @@ TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerAbductAbstract::critical_finalize()
 {
 	inherited::critical_finalize		();
-	if (m_action != eActionCompleted) complete("interrupted"); // PROBE
 
 	if (object->com_man().ta_is_active(object->anim_triple_abduct))
 		object->com_man().ta_deactivate	();
@@ -172,7 +170,6 @@ void CStateBloodsuckerAbductAbstract::execute_approach(CAI_Stalker *man)
 	LPCSTR	hindrance = get_victim_hindrance(man);
 	if (hindrance) {
 		CAI_Stalker						*other = find_victim();
-		Msg("PROBE_ABDUCT %s loses %s : %s, goes for %s", *object->cName(), man ? *man->cName() : "-", hindrance, other ? *other->cName() : "nobody"); // PROBE
 		if (other) {
 			man							= other;
 			m_victim					= other->ID();
@@ -186,7 +183,6 @@ void CStateBloodsuckerAbductAbstract::execute_approach(CAI_Stalker *man)
 		hindrance						= "it lasts too long";
 
 	if (hindrance) {
-		if (man) Msg("PROBE_ABDUCT %s could not come to %s : %s, %.1f m after %.1f s, on a path %d, light %.2f, health %.2f of %.2f", *object->cName(), *man->cName(), hindrance, man->Position().distance_to(object->Position()), float(time() - m_time_action)/1000.f, object->control().path_builder().is_moving_on_path(), smart_cover::luminocity(man->Position(), man), object->conditions().GetHealth(), m_health); // PROBE
 		complete						(hindrance);
 		return;
 	}
@@ -205,7 +201,6 @@ void CStateBloodsuckerAbductAbstract::execute_approach(CAI_Stalker *man)
 	object->sound().play				(CAI_Bloodsucker::eVampireGrasp);
 	select_action						(eActionSeize);
 	hold								(*man, ABDUCT_MOTION_SEIZE);
-	Msg("PROBE_ABDUCT %s seizes %s, %.1f m, his speed %.1f, afraid %d", *object->cName(), *man->cName(), man->Position().distance_to(object->Position()), man->movement().speed(), man->afraid_of_monster()); // PROBE
 }
 
 TEMPLATE_SPECIALIZATION
@@ -314,7 +309,6 @@ void CStateBloodsuckerAbductAbstract::select_action(EAction action)
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerAbductAbstract::complete(LPCSTR reason)
 {
-	Msg("PROBE_ABDUCT %s ends : %s, leaps %d, %.1f m from the place", *object->cName(), reason, m_leap_count, m_action > eActionApproach ? object->Position().distance_to(m_place) : 0.f); // PROBE
 	select_action						(eActionCompleted);
 }
 
@@ -322,7 +316,6 @@ void CStateBloodsuckerAbductAbstract::complete(LPCSTR reason)
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerAbductAbstract::break_off(LPCSTR reason)
 {
-	Msg("PROBE_ABDUCT %s breaks off : %s, action %d, health %.2f of %.2f, leaps %d", *object->cName(), reason, m_action, object->conditions().GetHealth(), m_health, m_leap_count); // PROBE
 	if (object->com_man().ta_is_active(object->anim_triple_abduct))
 		object->com_man().ta_deactivate	();
 
@@ -531,7 +524,6 @@ bool CStateBloodsuckerAbductAbstract::leap(CAI_Stalker &man)
 		return false;
 
 	object->com_man().script_jump		(position, -1.f);
-	Msg("PROBE_ABDUCT %s leaps with %s from %.1f %.1f %.1f to %.1f %.1f %.1f, %d", *object->cName(), *man.cName(), VPUSH(object->Position()), VPUSH(position), object->com_man().jump_is_active()); // PROBE
 	return true;
 }
 

@@ -471,7 +471,6 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 		m		= MotionID();
 	if (holder && (holder->wounded() || in_jump || K->LL_GetTransform( K->LL_GetBoneRoot() ).c.y < min_motion_height/* || holder->movement().current_params().cover())*/ ))
 		m		= MotionID();
-	Msg("PROBE_DEATH %s kill: wounded %d motion %d hit type %d by %s behind %d", *m_EntityAlife.cName(), holder && holder->wounded(), m.valid(), H.type(), H.who ? *H.who->cName() : "-", H.direction().dotproduct( prev_pose.k ) > .5f); // PROBE
 
 	if( m.valid( ) )//&& cmp( prev_pose, mXFORM ) 
 	{
@@ -493,6 +492,9 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 
 	m_character_shell_control.set_fatal_impulse( H );
 
+	// the rest of the burst does not throw the body about, whether it falls by a motion or by itself
+	m_flags.set( fl_block_hit, TRUE );
+
 	if( !is_imotion( m_interactive_motion ) )
 	{
 		
@@ -505,7 +507,6 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 #endif
 		
 		EndActivateFreeShell( H.who, start ,death_position, velocity );	
-		m_flags.set( fl_block_hit, TRUE );
 	}
 }
 const u32 hit_valide_time = 1000;

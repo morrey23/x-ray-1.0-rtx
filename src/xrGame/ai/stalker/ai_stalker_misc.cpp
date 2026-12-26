@@ -195,7 +195,7 @@ bool CAI_Stalker::should_search_body	()
 	static float const	search_interval = 1500.f;	// of a man of the middle rank
 	static u32 const	max_search_time = 40000;	// something is in his way, he gives it up
 	static u32 const	failed_interval = 60000;
-	static float const	max_distance = 25.f;		// for the greediest of the novices
+	static float const	max_distance = 60.f;		// for the greediest of the novices
 	static u32 const	max_fight_time = 60000;		// he has thought of other things since then
 	static float const	min_death_time = 1.5f;		// seconds
 	static float const	max_death_time = 180.f;		// it is not of this fight
@@ -246,9 +246,8 @@ bool CAI_Stalker::should_search_body	()
 		float const		death_time = float(s64(Level().GetGameTime() - body->GetGameDeathTime()))/(1000.f*Level().GetGameTimeFactor());
 		if ((distance >= min_distance) || (death_time < min_death_time) || (death_time > max_death_time) || !is_relation_enemy(body))
 			continue;
-		if (!memory().visual().visible_now(body) || !memory().item().useful(body) || !can_search_body(*body) || (std::find(taken.begin(),taken.end(),body->ID()) != taken.end()))
-			continue;
-		if (useful_loot(*body).empty())
+		// he remembers where the enemy has fallen, and what there is to take he will see there
+		if (!memory().item().useful(body) || !can_search_body(*body) || (std::find(taken.begin(),taken.end(),body->ID()) != taken.end()))
 			continue;
 		nearest			= body;
 		min_distance	= distance;
@@ -258,7 +257,6 @@ bool CAI_Stalker::should_search_body	()
 
 	m_body_id			= nearest->ID();
 	m_next_search_time	= Device.dwTimeGlobal + max_search_time;
-	Msg					("PROBE_LOOT %d (%s) rank %d greed %.2f goes to the body %s, %.1f m off, %d things for him",ID(),*CharacterInfo().Community().id(),Rank(),m_fRankGreed,*nearest->cName(),min_distance,useful_loot(*nearest).size()); // PROBE
 	return				(true);
 }
 
@@ -279,7 +277,6 @@ void CAI_Stalker::on_search_completed	()
 
 	body->m_searched	= true;
 	for (CInventoryItem *item : useful_loot(*body)) {
-		Msg				("PROBE_LOOT %d takes %s from %s",ID(),*item->object().cName(),*body->cName()); // PROBE
 		transfer_item	(item,body,this);
 	}
 }
@@ -429,7 +426,6 @@ void CAI_Stalker::react_on_grenades		()
 		bool const				near_friend = !enemy && (missile->Position().distance_to(Position()) < FRIENDLY_GRENADE_ALARM_DIST);
 		if (enemy || (near_friend && !sound().play(StalkerSpace::eStalkerSoundFriendlyGrenadeAlarm)))
 			sound().play		(StalkerSpace::eStalkerSoundGrenadeAlarm);
-		if (enemy || near_friend) Msg("PROBE_CRY %d (%s) rank %d : %s grenade, %.1f m off",ID(),*CharacterInfo().Community().id(),Rank(),enemy ? "enemy" : "friendly",missile->Position().distance_to(Position())); // PROBE
 	}
 
 	reaction.clear				();

@@ -615,7 +615,7 @@ float smart_cover::leaves_factor(loophole const& place, Fvector const& enemy_pos
 	return				result;
 }
 
-float smart_cover::luminocity(Fvector const& position, CObject* object)
+float smart_cover::sky_luminocity(Fvector const& position, CObject* object)
 {
 	static const float	s_sky_distance = 50.f, s_sun_distance = 200.f;
 	static const Fvector	s_sky[]	= { { 0.f, 1.f, 0.f }, { .7f, .7f, 0.f }, { -.7f, .7f, 0.f }, { 0.f, .7f, .7f }, { 0.f, .7f, -.7f } };
@@ -632,7 +632,12 @@ float smart_cover::luminocity(Fvector const& position, CObject* object)
 	Fvector				light		= Fvector(environment.ambient).mad(Fvector().set(environment.hemi_color.x, environment.hemi_color.y, environment.hemi_color.z), sky);
 	if (open(Fvector(environment.sun_dir).invert().normalize_safe(), s_sun_distance))
 		light.add		(environment.sun_color);
-	return				clampr(_max(light.x, _max(light.y, light.z)) + object->ROS()->get_luminocity_lamps(eyes), 0.f, 1.f);
+	return				clampr(_max(light.x, _max(light.y, light.z)), 0.f, 1.f);
+}
+
+float smart_cover::luminocity(Fvector const& position, CObject* object)
+{
+	return				clampr(sky_luminocity(position, object) + object->ROS()->get_luminocity_lamps(above(position, s_crouch_height)), 0.f, 1.f);
 }
 
 float smart_cover::view_part(loophole const& place, CObject* object)

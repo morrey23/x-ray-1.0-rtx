@@ -66,10 +66,11 @@ void CStalkerAnimationManager::update_barrel_lift	()
 	static u32 const				s_hold_time = 700;							// so long he keeps it up when the wall is behind him : he runs past many edges
 	static float const				s_height = .15f;							// of the eyes over the shoulders
 	static float const				s_max_shoot_factor = .5f;					// leaves and grass are no wall
+	static u32 const				s_pistol_type = 5;							// it is too short to touch anything
 
 	float							target = 0.f;
 	CWeapon* const					weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
-	bool const						holds = weapon && !object().CObjectHandler::weapon_strapped(weapon) && (weapon->GetState() != CWeapon::eReload) && !hand_usage();
+	bool const						holds = weapon && (weapon->ef_weapon_type() != s_pistol_type) && !object().CObjectHandler::weapon_strapped(weapon) && (weapon->GetState() != CWeapon::eReload) && !hand_usage();
 	Fvector const					direction = Fvector().setHP(-object().movement().m_head.current.yaw,-object().movement().m_head.current.pitch);
 	if (holds && !m_global.animation() && m_script_animations.empty() && (object().movement().mental_state() != MonsterSpace::eMentalStateFree)) {
 		Fvector						start = object().eye_matrix.c;
@@ -85,7 +86,6 @@ void CStalkerAnimationManager::update_barrel_lift	()
 	if (target == m_barrel_lift)
 		return;
 
-	if (fis_zero(m_barrel_lift)) Msg("PROBE_BARREL %s raises the barrel at a wall, in %s",*object().cName(),*weapon->cNameSect()); // PROBE
 	float const						step = s_speed*Device.fTimeDelta;
 	m_barrel_lift					+= clampr(target - m_barrel_lift,-step,step);
 

@@ -362,7 +362,6 @@ bool CStalkerActionCombatBase::freeze				(const CEntityAlive &enemy)
 	bool const							listens = !moves && m_enemy_moved_time && (Device.dwTimeGlobal < m_enemy_moved_time + listen_time);
 	bool const							watched = object().watched_by(enemy);
 	if (watched || listens) {
-		if (!m_freeze_start_time) Msg("PROBE_STEAL %d rank %d stands still : %s, %.1f m off, for %.1f s",object().ID(),object().Rank(),watched ? "the enemy looks at him" : "the enemy has stopped",object().Position().distance_to(enemy.Position()),style.m_freeze_time/1000.f); // PROBE
 		if (!m_freeze_start_time) {
 			m_freeze_start_time			= Device.dwTimeGlobal;
 			m_freeze_cover				= object().find_dark_cover(object().memory().memory_position(&enemy),0.f,object().rank_cover()*max_step);

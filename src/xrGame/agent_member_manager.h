@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <functional>
 #include "member_order.h"
 #include "memory_space.h"
  
@@ -43,6 +44,7 @@ protected:
 public:
 	IC								CAgentMemberManager		(CAgentManager *object);
 	virtual							~CAgentMemberManager	();
+	static	void					for_each_team_member	(int team_id, const std::function<void(const CMemberOrder&)> &action);	// of all the squads
 			void					update					();
 			void					add						(CEntity *member);
 			void					remove					(CEntity *member);

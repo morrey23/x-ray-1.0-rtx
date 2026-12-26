@@ -261,7 +261,6 @@ void CBurer::pull_weapon()
 
 		const float		stamina_hit = weapon->Weight()*m_weight_to_stamina_hit;
 		const bool		is_holding = (g_actor->conditions().GetPower() >= stamina_hit*m_weapon_drop_stamina_k);
-		Msg("PROBE_BEAST %s pulls at the weapon of %s, power %.2f of %.2f", *cName(), *enemy->cName(), g_actor->conditions().GetPower(), stamina_hit*m_weapon_drop_stamina_k); // PROBE
 		g_actor->conditions().PowerHit(stamina_hit, false);
 		AddHitEffector	(g_actor, effBigMonsterHit, pSettings->r_string(cNameSect(), "actor_hit_effect"), speed, 1.f);
 		if (is_holding)	return;
@@ -334,7 +333,6 @@ void CBurer::UpdateGraviObject()
 
 				HitEntity(m_gravi_object.enemy, m_gravi_hit_power, m_gravi_impulse_to_enemy, impulse_dir);
 				const_cast<CEntityAlive*>(m_gravi_object.enemy)->stun(GRAVI_STUN_POWER, Position());
-				Msg("PROBE_BEAST the wave of %s hits %s, %.1f m", *cName(), *m_gravi_object.enemy->cName(), Position().distance_to(m_gravi_object.enemy->Position())); // PROBE
 				m_gravi_object.deactivate();
 				return;
 			}

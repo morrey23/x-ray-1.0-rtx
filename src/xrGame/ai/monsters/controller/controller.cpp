@@ -588,7 +588,6 @@ void CController::tube_fire()
 
 	control().activate	(ControlCom::eComCustom1);
 
-	Msg("PROBE_BEAST %s aims his mind at the actor, %.1f m, sees him for %d ms", *cName(), Actor()->Position().distance_to(Position()), EnemyMan.see_enemy_duration()); // PROBE
 }
 
 

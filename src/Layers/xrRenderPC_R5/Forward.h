@@ -75,6 +75,8 @@ public:
     // What the game builds anew in every frame. Four corners make a sprite, in the order that the particles have, or
     // with TRIANGLES in mode three of them a triangle.
     void AddSprites(const ref_shader& shader, const FVF::LIT* corners, u32 count, EOrder order, u32 mode);
+    // A particle effect of a blast that smoke_view.cs draws itself, near CEffect_Wind::HasBlast.
+    static bool IsBlast(LPCSTR name);
     void AddTriangles(const ref_shader& shader, const FVF::LIT* vertices, const u16* indices, u32 count, EOrder order,
         u32 mode);
     bool HasDistortion() const;

@@ -24,7 +24,10 @@ static const float			smoke_step			= .25f;		// seconds
 static const u32			max_smoke			= 1500;		// cells
 static const float			most_smoke			= .9f;		// thickness of a metre: a hand is seen through any of it
 static const float			least_smoke			= .002f;	// and below this one there is nothing to be seen
+static const float			shot_smoke			= .05f;		// thickness of a cell from one shot: a magazine leaves a haze, only a machine gun that does not stop fills a room
 static const float			ball_fade			= 3.f;		// seconds
+static const float			blast_life			= 3.6f;
+static const float			blast_memory		= 9.f;		// the flat pictures of a blast live longer than its fire, they are not to come up after it
 
 struct CEffect_Wind::SKind
 {
@@ -532,7 +535,13 @@ void CEffect_Wind::AddSmoke(const Fvector& place, float shots, float time)
 	}
 	Smoke* const			in		= FindSmoke(place);
 	if (in)
-		in->gain			+= shots * .13f;
+		in->gain			+= shots * shot_smoke;
+}
+
+void CEffect_Wind::AddBlast(const Fvector& place, float radius, float shots)
+{
+	const Blast				blast	= { place, radius, shots, 0.f };
+	blasts.push_back		(blast);
 }
 
 // To the cells that lie farther from there, as far as they are known already.
@@ -726,7 +735,20 @@ void CEffect_Wind::UpdateSmoke()
 	if (Device.dwPrecacheFrame || ps_smoke_amount <= 0.f) {		// a level begins, or there shall be none
 		smoke.clear			();
 		sources.clear		();
+		blasts.clear		();
 		return;
+	}
+	for (u32 i = 0; i < blasts.size(); ) {
+		// the smoke comes out of the fire while it cools down : at the flash the air is clear, or the ball would be lost in a bright fog
+		const float			part	= clampr(blasts[i].age / blast_life, .1f, .7f);
+		blasts[i].age		+= Device.fTimeDelta;
+		const float			come	= (clampr(blasts[i].age / blast_life, .1f, .7f) - part) / .6f;
+		if (come > 0.f)
+			AddSmoke		(Fvector().set(blasts[i].P.x, blasts[i].P.y + 1.f, blasts[i].P.z), blasts[i].shots * come);
+		if (blasts[i].age < blast_memory)
+			++i;
+		else
+			blasts.erase	(blasts.begin() + i);
 	}
 	m_smoke_in				-= Device.fTimeDelta;
 	const bool				is_step	= m_smoke_in <= 0.f;
@@ -753,6 +775,17 @@ void CEffect_Wind::UpdateSmoke()
 	SpreadSmoke				();
 	if (!IsSmokeVolume())
 		ShowSmoke			();
+}
+
+bool CEffect_Wind::HasBlast(const Fvector& place) const
+{
+	// the pictures of a blast fly up to the ceiling and on
+	for (u32 i = 0; i < blasts.size(); ++i) {
+		const float			reach	= 3.f * blasts[i].radius, height = place.y - blasts[i].P.y;
+		if (blasts[i].P.distance_to_xz(place) < reach && height > -reach && height < 4.f * reach)
+			return			true;
+	}
+	return					false;
 }
 
 bool CEffect_Wind::IsSmokeVolume() const
@@ -842,10 +875,22 @@ void CEffect_Wind::FillSmoke(SmokeBox& box, const Fvector& eye)
 		box.low.min			(Fvector().set(middle.x - ball.w, middle.y - ball.w, middle.z - ball.w));
 		box.high.max		(Fvector().set(middle.x + ball.w, middle.y + ball.w, middle.z + ball.w));
 	}
-	if (box.low.x > box.high.x)
-		return;
 
-	// who runs leaves a trace in it
+	for (u32 i = blasts.size(); i-- && box.blast_count < SmokeBox::BLASTS; ) {		// the last ones come first
+		const Blast&		blast	= blasts[i];
+		if (blast.age >= blast_life || blast.P.distance_to(eye) > 120.f)
+			continue;
+		// it is there at once, then it only swells and lifts itself, the slower the colder it is
+		const float			radius	= blast.radius * (.2f + .8f * (1.f - expf(-blast.age * 11.f))) * (1.f + .2f * blast.age);
+		const Fvector		middle	= { blast.P.x, blast.P.y + blast.radius * (.3f + .9f * (1.f - expf(-blast.age * .8f))), blast.P.z };
+		const float			all		= radius * 1.35f;		// its edge is torn
+		box.blasts[box.blast_count].set	(middle.x, middle.y, middle.z, radius);
+		box.blast_ages[box.blast_count++].set	(blast.age / blast_life, blast.age, blast.P.x * 1.7f + blast.P.z * 2.3f, 0.f);
+		box.low.min			(Fvector().set(middle.x - all, middle.y - all, middle.z - all));
+		box.high.max		(Fvector().set(middle.x + all, middle.y + all, middle.z + all));
+	}
+
+	// who runs leaves a trace in it, and in the dust that a beam of light shows : there needs to be no smoke for that
 	xr_vector<ISpatial*>	nearest;
 	g_SpatialSpace->q_sphere	(nearest, 0, STYPE_REACTTOSOUND, eye, 25.f);
 	for (u32 i = 0; i < nearest.size() && box.stir_count < SmokeBox::STIRS; ++i) {

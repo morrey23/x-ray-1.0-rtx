@@ -71,22 +71,24 @@ bool CAgentLocationManager::suitable	(CAI_Stalker *object, const CCoverPoint *lo
 {
 	float const							distance_sqr = object->Position().distance_to_sqr(location->position()) + 2.f;
 
-	CAgentMemberManager::const_iterator	I = this->object().member().members().begin();
-	CAgentMemberManager::const_iterator	E = this->object().member().members().end();
-	for ( ; I != E; ++I) {
-		const CAI_Stalker				&member = (*I)->object();
-		if (member.ID() == object->ID())
-			continue;
+	// the men of the other squads too : two of them went to the same place and jostled each other there
+	bool								result = true;
+	CAgentMemberManager::for_each_team_member	(object->g_Team(),[&](const CMemberOrder &order) {
+		const CAI_Stalker				&member = order.object();
+		if ((member.ID() == object->ID()) || !member.g_Alive())
+			return;
 
 		// check if member cover is too close, and member to its cover is more close than we to our cover
-		const CCoverPoint				*cover = (*I)->cover();
+		const CCoverPoint				*cover = order.cover();
 		if (cover && (cover->position().distance_to_sqr(location->position()) <= _sqr(SAME_PLACE_DISTANCE)) && (member.Position().distance_to_sqr(cover->position()) <= distance_sqr))
-			return						(false);
+			result						= false;
 
 		// he may stand or go there without a cover too
 		if ((member.target_cover().position().distance_to_sqr(location->position()) <= _sqr(SAME_PLACE_DISTANCE)) && (member.Position().distance_to_sqr(location->position()) <= distance_sqr))
-			return						(false);
-	}
+			result						= false;
+	});
+	if (!result)
+		return							(false);
 
 	if (use_enemy_info) {
 		CAgentEnemyManager::ENEMIES::const_iterator	I = this->object().enemy().enemies().begin();

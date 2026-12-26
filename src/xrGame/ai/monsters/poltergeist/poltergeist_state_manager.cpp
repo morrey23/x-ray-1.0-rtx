@@ -86,7 +86,6 @@ void CStateManagerPoltergeist::execute()
 	//	object->EnableHide();
 
 	state_id = object->detected_enemy() ? eStateAttack_AttackHidden : eStateRest;
-	if (state_id != prev_substate) Msg("PROBE_BEAST %s %s, felt %.1f, enemy %s", *object->cName(), state_id == eStateRest ? "rests" : "circles", object->get_current_detection_level(), object->EnemyMan.get_enemy() ? *object->EnemyMan.get_enemy()->cName() : "-"); // PROBE
 	
 	select_state(state_id); 
 

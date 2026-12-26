@@ -72,16 +72,17 @@ static bool calc_skin(IKinematics& kinematics, LPCSTR name, skin& result)
 	if (triangles.empty())
 		return			false;
 
-	int					last		= -0x7fffffff;
-	result.m_first		= 0x7fffffff;
-	result.m_max_radius	= 0.f;
+	float				low			= flt_max;
+	float				high		= -flt_max;
 	Fmatrix const&		to_bone		= kinematics.LL_GetData(result.m_bone).m2b_transform;
 	for (Fvector& vertex : triangles) {
 		to_bone.transform_tiny	(vertex);
-		result.m_first	= _min(result.m_first, iFloor(vertex.x/s_slice));
-		last			= _max(last, iFloor(vertex.x/s_slice));
+		low				= _min(low, vertex.x);
+		high			= _max(high, vertex.x);
 	}
-	result.m_count		= last - result.m_first + 1;
+	result.m_first		= iFloor(low/s_slice);
+	result.m_count		= iFloor(high/s_slice) - result.m_first + 1;
+	result.m_max_radius	= 0.f;
 	result.m_radii.assign	(result.m_count*s_sectors, 0.f);
 	for_each_point		(triangles, s_grain, [&](Fvector const& point) {
 		float&			radius		= result.m_radii[clampr(iFloor(point.x/s_slice) - result.m_first, 0, result.m_count - 1)*s_sectors + sector(point.y, point.z)];

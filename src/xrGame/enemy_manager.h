@@ -41,6 +41,7 @@ private:
 			bool				too_close			(const CEntityAlive *object) const;
 			void				process_wounded		(bool &only_wounded);
 			bool				change_from_wounded	(const CEntityAlive *current, const CEntityAlive *previous) const;
+			bool				takes_for_wounded			(const CAI_Stalker &stalker) const;
 			void				remove_wounded		();
 			void				try_change_enemy	();
 

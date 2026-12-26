@@ -457,6 +457,12 @@ void CMissile::setup_throw_params()
 	m_throw_direction.set(trans.k);
 }
 
+float CMissile::GetMotionDelay(u32 state) const
+{
+	const CInventoryOwner	*owner = smart_cast<const CInventoryOwner*>(H_Parent());
+	return					(owner ? owner->missile_delay(state) : 1.f);
+}
+
 void CMissile::OnMotionMark(u32 state, const motion_marks& M)
 {
 	inherited::OnMotionMark(state, M);

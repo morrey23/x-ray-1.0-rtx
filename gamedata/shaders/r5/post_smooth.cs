@@ -125,7 +125,16 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float3 old	= to_ycocg(before.rgb);
 		const float3 off	= abs(old - mean) / spread;
 		const float outside	= max(max(off.x, off.y), max(off.z, 1));
-		const float3 kept	= mean + (old - mean) / outside;
+		float3 kept	= mean + (old - mean) / outside;
+		// A bulb behind a grate falls between the bars in one frame and not in the other: a small bright point that stood there all the time does not go out
+		// because it is missing once. It does within some frames if it is really gone
+		if (outside > 1 && old.x > mean.x && length(way * window) < 0.5)
+		{
+			float around	= 0;
+			for (uint side = 0; side < 4; ++side)
+				around	+= 0.25 * to_ycocg(history.SampleLevel(linear_clamp, place + (side & 1 ? 2 : -2) * (side & 2 ? float2(1, 0) : float2(0, 1)) / window, 0).rgb).x;
+			kept	= lerp(kept, old, 0.9 * smoothstep(1.2, 1.6, old.x / max(around, 0.01)));
+		}
 		frames	= min(before.a + brings, nearest < HUD && !has_motion ? HUD_FRAMES : MAX_FRAMES);
 		now		= lerp(kept, now, brings / frames);
 		// a man who moves: the old picture does not fit any more, and new points of the scene fall only into some of the pixels

@@ -11,10 +11,6 @@
 #include "xr_level_controller.h"
 #include "game_cl_base.h"
 #include "xrserver_objects_alife.h"
-#include "ai/stalker/ai_stalker.h" // PROBE
-#include "stalker_movement_manager.h" // PROBE
-#include "memory_manager.h" // PROBE
-#include "danger_manager.h" // PROBE
 
 #define GRENADE_REMOVE_TIME		30000
 const float default_grenade_detonation_threshold_hit = 100;
@@ -189,6 +185,10 @@ void CGrenade::Throw()
 	inherited::Throw();
 	m_fake_missile->processing_activate();//@sliph
 	m_thrown = true;
+
+	// it is another one that flies, this one would stay in his hand till the end of the motion
+	if (!smart_cast<CActor*>(H_Parent()))
+		setVisible(FALSE);
 }
 
 // the one that flies comes from the server, not at once
@@ -222,10 +222,6 @@ void CGrenade::Destroy()
 		m_destroy_callback = destroy_callback(NULL);
 	}
 
-	for (u32 i = 0, n = Level().Objects.o_count(); i < n; ++i) { // PROBE
-		CAI_Stalker *man = smart_cast<CAI_Stalker*>(Level().Objects.o_get_by_iterator(i)); if (!man || !man->g_Alive() || (man->Position().distance_to(Position()) > 25.f)) continue; // PROBE
-		Fvector eyes = Position(), chest; eyes.y += .2f; man->Center(chest); Fvector ray = Fvector().sub(chest,eyes); float range = ray.magnitude(); ray.normalize_safe(); collide::rq_result wall; const CDangerObject *danger = man->memory().danger().selected(); // PROBE
-		static LPCSTR const mistakes[] = { "did not notice it", "froze", "ducked", "ran the wrong way", "came back", "did right" }; Msg("PROBE_ESCAPE %d rank %d %s, the grenade %d goes off at %.1f m, covered %d, knows %d, speed %.1f, mental %d, body %d, health %.2f",man->ID(),man->Rank(),mistakes[man->grenade_mistake(this)],ID(),man->Position().distance_to(Position()),!!Level().ObjectSpace.RayPick(eyes,ray,range,collide::rqtStatic,wall,this),danger && (danger->dependent_object() == this),man->movement().speed(),int(man->movement().mental_state()),int(man->movement().body_state()),man->GetfHealth()); } // PROBE
 
 	FindNormal(normal);
 	CExplosive::GenExplodeEvent(Position(), normal);
@@ -273,14 +269,15 @@ void CGrenade::PutNextToSlot()
 
 		VERIFY(pNext != this);
 
-		if (pNext && m_pCurrentInventory->Slot(pNext))
+		// a stalker has thrown one and takes his weapon, he does not take out the next for nothing
+		bool const activate = active && smart_cast<CActor*>(m_pCurrentInventory->GetOwner());
+		if (pNext && m_pCurrentInventory->Slot(pNext, !activate))
 		{
 			pNext->u_EventGen(P, GEG_PLAYER_ITEM2SLOT, pNext->H_Parent()->ID());
 			P.w_u16(pNext->ID());
 //			P.w_u16(pNext->BaseSlot());
 			pNext->u_EventSend(P);
-			// a stalker has thrown one and takes his weapon, he does not take out the next for nothing
-			if (active && smart_cast<CActor*>(m_pCurrentInventory->GetOwner()))
+			if (activate)
 				m_pCurrentInventory->SetActiveSlot(pNext->GetSlot());
 		}
 		else

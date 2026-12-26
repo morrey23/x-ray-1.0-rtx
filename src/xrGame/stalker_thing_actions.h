@@ -46,6 +46,7 @@ private:
 			void		kick							(CPhysicsShellHolder &thing);
 			void		play_kick_sound					(const CPhysicsShellHolder &thing);
 			void		update_hit						(CPhysicsShellHolder &thing);
+			void		watch							();		// how it flies, to fire at it when it is there
 			void		complete						();
 };
 

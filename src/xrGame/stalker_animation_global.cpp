@@ -47,20 +47,10 @@ MotionID CStalkerAnimationManager::global_critical_hit		()
 	if (global().animation())
 		return					(global().animation());
 
+	// he had a weapon when he was hit, but a grenade may have left his hand by now and the weapon may not be in it yet
 	CWeapon						*weapon = smart_cast<CWeapon*>(object().inventory().ActiveItem());
-	VERIFY2						(
-		weapon,
-		make_string(
-			"current active item: %s",
-			object().inventory().ActiveItem() ? 
-			*object().inventory().ActiveItem()->object().cName() : 
-			"no active item"
-		)
-	);
-
-	u32							animation_slot = weapon->animation_slot();
-	VERIFY						(animation_slot >= 1);
-	VERIFY						(animation_slot <= 3);
+	u32							animation_slot = weapon ? weapon->animation_slot() : 1;
+	clamp						(animation_slot,u32(1),u32(3));
 
 	return						(
 		global().select(

@@ -59,11 +59,11 @@ private:
 
 public:
 	void	add_visible_object(const CObject *object, float time_delta, bool fictitious = false);
+	void	add_visible_object(const CVisibleObject visible_object);
 
 protected:
 	IC		void	fill_object(CVisibleObject &visible_object, const CGameObject *game_object);
 	bool	should_ignore_object(CObject const* object) const;
-	void	add_visible_object(const CVisibleObject visible_object);
 	float	object_visible_distance(const CGameObject *game_object, float &object_distance) const;
 	float	get_visible_value(float distance, float object_distance, float time_delta, float object_velocity, float visibility_factor) const;
 	float	get_object_velocity(const CGameObject *game_object, const CNotYetVisibleObject &not_yet_visible_object) const;

@@ -1,0 +1,5 @@
+// tremble.js log : for every wounded man of tremble.lua, second by second : how often a bone goes back and forth by more than 4 mm from frame to frame and how far it jumps at most
+const fs=require('fs');const M={};for(const l of fs.readFileSync(process.argv[2],'latin1').split('\n')){const m=l.match(/TREMBLE (\d+) (\d+) (-?[\d.]+ .*)/);if(!m)continue;(M[m[2]]=M[m[2]]||[]).push([+m[1],...m[3].trim().split(' ').map(Number)]);}
+const B={place:1,head:6,left:9,right:12,pelvis:15};
+for(const id in M){const A=M[id];const t0=A[0][0];const S={};for(let i=2;i<A.length;i++){const s=Math.floor((A[i][0]-t0)/1000);S[s]=S[s]||{};for(const b in B){const k=B[b];const v=j=>[0,1,2].map(d=>A[j][k+d]-A[j-1][k+d]);const a=v(i-1),c=v(i);const la=Math.hypot(...a),lc=Math.hypot(...c);const e=S[s][b]=S[s][b]||{f:0,m:0};if(la>.004&&lc>.004&&a[0]*c[0]+a[1]*c[1]+a[2]*c[2]<-.5*la*lc)e.f++;e.m=Math.max(e.m,lc);}}
+ console.log('== '+id+' frames '+A.length);for(const s in S)console.log(String(s).padStart(3),Object.entries(S[s]).map(([b,e])=>b+' '+e.f+'x '+(e.m*100).toFixed(1)+'cm').join('  '));}

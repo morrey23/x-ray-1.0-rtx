@@ -379,8 +379,7 @@ void CExplosive::Explode()
 		wind.AddSmoke(pos, 300.f, m_fExplodeDurationMax);
 	else {
 		wind.BlowSmoke(pos, m_fBlastRadius);
-		// a metre above the ground the smoke has room to go
-		wind.AddSmoke(Fvector().mad(pos, dir, 1.f), m_fBlastRadius * 6.f);
+		wind.AddBlast(pos, m_fBlastRadius * .36f, m_fBlastRadius * 6.f);
 	}
 
 	//trace frags
@@ -565,8 +564,8 @@ void CExplosive::UpdateCL()
 			if(m_fExplodeDuration > (m_fExplodeDurationMax - m_fLightTime))
 			{
 				float scale = (m_fExplodeDuration - (m_fExplodeDurationMax - m_fLightTime))/m_fLightTime;
+				scale *= scale;		// it goes out slowly at the end, a range that shrinks would draw its edge over the walls
 				m_pLight->set_color(m_LightColor.r*scale, m_LightColor.g*scale, m_LightColor.b*scale);
-				m_pLight->set_range(m_fLightRange*scale);
 			} 
 			else
 				StopLight();
