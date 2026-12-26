@@ -10,13 +10,13 @@ cbuffer smoke_cells : register(b2)
 	uint	ball_count;
 	float3	cells_high;
 	uint	stir_count;
-	float	thickest;			// of a metre, at 255
+	float	thickest;			// of a metre, at 1023
 	float3	cells_unused;
 	float4	balls[8];			// in w how large
 	float4	ball_thickness[8];
 	float4	stirs[6];			// who runs: in w how wide he is
 	float4	stir_ways[6];		// how far he comes in a second
-	uint4	cells[1152];		// a byte of thickness, 4 bits of how pale it is, 3 bits for each side
+	uint4	cells[1152];		// 10 bits of thickness, 4 of how pale it is, 3 for each side
 };
 
 bool has_cells()
@@ -49,8 +49,8 @@ uint get_cell(int3 place)
 // Of a metre: exp(-thickness) of the light comes out behind it. In y so much of that is the pale smoke of a grenade.
 float2 get_thickness(uint cell)
 {
-	const float share	= (cell & 255) / 255.0;
-	return share * share * thickest * float2(1, (cell >> 8 & 15) / 15.0);
+	const float share	= (cell & 1023) / 1023.0;
+	return share * share * thickest * float2(1, (cell >> 10 & 15) / 15.0);
 }
 
 float get_balls(float3 p)
@@ -74,8 +74,8 @@ float2 get_thickness(float3 p)
 	if (cell)
 		for (uint axis = 0; axis < 3; ++axis)
 		{
-			const uint high	= cell >> (12 + axis * 6) & 7;
-			const uint low	= cell >> (15 + axis * 6) & 7;
+			const uint high	= cell >> (14 + axis * 6) & 7;
+			const uint low	= cell >> (17 + axis * 6) & 7;
 			if (high < 7)
 			{
 				ends		*= saturate(((high + 1) / 7.0 - inside[axis]) * SOFT + 0.5);
@@ -115,19 +115,16 @@ float get_veil(float3 from, float3 way, float length)
 }
 
 // And of the light: it is thrown from one side to the other in there, and more of it comes out than one can see through. So the smoke shades itself and what
-// is behind it. The cells as they are do for that.
+// is behind it. Few places do for that, but it has to be even between the cells, or their edges would lie on the floor as steps.
 float get_shade(float3 from, float3 way, float length)
 {
-	static const uint STEPS		= 6;
+	static const uint STEPS		= 4;
 	static const float SHARE	= 0.35;
 	float2 part	= float2(0, length);
 	if (!enter_cells(from, way, part))
 		return 1;
 	float thickness	= 0;
 	for (uint i = 0; i < STEPS; ++i)
-	{
-		const float3 p	= from + way * lerp(part.x, part.y, (i + 0.5) / STEPS);
-		thickness	+= get_thickness(get_cell(int3(floor((p - cells_corner) / cell_size)))).x + get_balls(p);
-	}
+		thickness	+= get_thickness(from + way * lerp(part.x, part.y, (i + 0.5) / STEPS)).x;
 	return exp(-thickness * (part.y - part.x) / STEPS * SHARE);
 }
