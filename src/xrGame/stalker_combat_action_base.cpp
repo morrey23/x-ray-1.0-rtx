@@ -175,6 +175,13 @@ void CStalkerActionCombatBase::shake				(CEntityAlive &enemy, const Fvector &dir
 		AddHitEffector					(actor,effBigMonsterHit,READ_IF_EXISTS(pSettings,r_string,*object().cNameSect(),"actor_hit_effect",0),direction,factor);
 }
 
+// 0 if the last of them has just gone, a motion that is played to the end does not end with him
+float CStalkerActionCombatBase::enemy_distance		() const
+{
+	const CEntityAlive					*enemy = object().memory().enemy().selected();
+	return								(enemy ? enemy->Position().distance_to(object().Position()) : 0.f);
+}
+
 void CStalkerActionCombatBase::aim_ready			()
 {
 	// a grenadier loads all that he can while nobody sees him
@@ -184,16 +191,14 @@ void CStalkerActionCombatBase::aim_ready			()
 	}
 
 	u32									min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
-	float								distance = object().memory().enemy().selected()->Position().distance_to(object().Position());
-	select_queue_params					(distance,min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
+	select_queue_params					(enemy_distance(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 	object().CObjectHandler::set_goal	(eObjectActionAimReady1,object().best_weapon(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 }
 
 void CStalkerActionCombatBase::aim_ready_force_full	()
 {
 	u32									min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
-	float								distance = object().memory().enemy().selected()->Position().distance_to(object().Position());
-	select_queue_params					(distance,min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
+	select_queue_params					(enemy_distance(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 	object().CObjectHandler::set_goal	(eObjectActionAimForceFull1,object().best_weapon(),min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 }
 
