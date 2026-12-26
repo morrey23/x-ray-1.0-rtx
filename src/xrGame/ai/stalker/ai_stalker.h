@@ -515,6 +515,7 @@ public:
 	bool						fire_make_sense();
 	bool						steps_back() const;
 	bool						hip_fire_mode() const;
+	void						update_hip_fire_mode();
 	bool						looked_out() const;
 	u32							combat_action_id() const;	// -1 if he does not fight
 	const CStalkerActionBase	*combat_action(u32 action_id) const;
@@ -1025,6 +1026,7 @@ private:
 	bool								m_fights_on;
 	bool								m_feigns;		// he can fight on, but lies as if he could not
 	Fvector								m_ground_normal;	// under the one who lies, up under the others
+	u32									m_hip_fire_time;	// the last time when he had no time to aim
 
 private:
 	bool						can_fight_on() const;

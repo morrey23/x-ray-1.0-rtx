@@ -194,6 +194,7 @@ void CAI_Stalker::reinit()
 	m_fights_on = false;
 	m_feigns = false;
 	m_ground_normal.set(0.f, 1.f, 0.f);
+	m_hip_fire_time = 0;
 	m_wound_recovery_enabled = false;
 	m_medkit_time = 0;
 	m_healing = eHealingNone;
@@ -1078,8 +1079,10 @@ void CAI_Stalker::UpdateCL()
 		inherited::UpdateCL();
 	STOP_PROFILE
 
-	if (g_Alive())
+	if (g_Alive()) {
 		lie_along_ground();
+		update_hip_fire_mode();
+	}
 
 	// he has just landed and goes on at once, not when his turn to think comes
 	if (g_Alive() && !GetScriptControl() && (m_last_jump_time == Device.dwTimeGlobal) && animation().global_selector()) {

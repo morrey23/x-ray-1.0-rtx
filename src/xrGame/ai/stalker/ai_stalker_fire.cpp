@@ -1301,19 +1301,26 @@ bool CAI_Stalker::steps_back() const
 	return					((distance < max_distance) && (movement().detail().direction().dotproduct(to_enemy) < .5f*distance));
 }
 
-// he has no time to aim : he runs, steps back or aside, or the enemy is too near. Or he has no strength to hold it at his shoulder
+// the weapon goes to the hip at once, but it does not jump to the eye and back while he starts and stops, the experienced raises it sooner
 bool CAI_Stalker::hip_fire_mode() const
+{
+	static const u32		hold_time = 700;			// of a man of the middle rank
+
+	return					(memory().enemy().selected() && m_hip_fire_time && (Device.dwTimeGlobal < m_hip_fire_time + iFloor(rank_delay()*hold_time)));
+}
+
+// he has no time to aim : he runs, steps back or aside, or the enemy is too near. Or he has no strength to hold it at his shoulder
+void CAI_Stalker::update_hip_fire_mode()
 {
 	static const float		max_distance = 6.f;
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
 	if (!enemy)
-		return				(false);
+		return;
 
-	if (!movement().path_completed() && (movement().movement_type() == eMovementTypeRun))
-		return				(true);
-
-	return					(steps_back() || (memory().visual().visible_now(enemy) && (hardly_stands() || (Position().distance_to_sqr(enemy->Position()) < _sqr(max_distance)))));
+	bool const				runs = !movement().path_completed() && (movement().movement_type() == eMovementTypeRun);
+	if (runs || steps_back() || (memory().visual().visible_now(enemy) && (hardly_stands() || (Position().distance_to_sqr(enemy->Position()) < _sqr(max_distance)))))
+		m_hip_fire_time		= Device.dwTimeGlobal;
 }
 
 // what he carries, whatever he holds at the moment
