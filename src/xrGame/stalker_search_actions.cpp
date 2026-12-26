@@ -246,14 +246,17 @@ void CStalkerActionHoldAmbushLocation::execute						()
 		return;
 	}
 
-	// the enemy will come out from where he has been lost, or from where he is heard now
-	object().sight().setup				(
-		CSightAction(
-			SightManager::eSightTypePosition,
-			Fvector(mem_object.m_object_params.m_position).add(Fvector().set(0.f, .5f, 0.f)),
-			true
-		)
-	);
+	// the enemy will come out from where he has been lost, or from where he is heard now. In a pair the other one looks behind
+	if (object().agent_manager().plan().sector(&object()) == CAgentPlanManager::eSectorBack)
+		look_around						(mem_object.m_object_params.m_position);
+	else
+		object().sight().setup			(
+			CSightAction(
+				SightManager::eSightTypePosition,
+				Fvector(mem_object.m_object_params.m_position).add(Fvector().set(0.f, .5f, 0.f)),
+				true
+			)
+		);
 
 	if (!completed())
 		return;

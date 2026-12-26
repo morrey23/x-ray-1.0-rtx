@@ -412,6 +412,12 @@ public:
 	bool						avoids_enemy() const;		// he does not attack such a man first, he hides and lets him pass
 	bool						enemies_see_me() const;
 	bool						sees_me(const CEntityAlive &enemy) const;
+	bool						steals_up() const;			// to an enemy who has not noticed him, he does not run
+	bool						keeps_weapon() const;		// a change would be heard
+	bool						watched_by(const CEntityAlive &enemy) const;	// as he feels it, the enemy may not see him yet
+	bool						should_drop_back(const CEntityAlive &enemy) const;	// into the dark, from the one who has noticed him
+	StalkerSpace::SStealthStyle	stealth_style() const;
+	float						stealth_speed() const;		// a part of the usual one
 	bool						enemy_near() const;
 	bool						hit_lately() const;
 	bool						exposed() const;
@@ -446,6 +452,7 @@ public:
 	float						recoil() const;
 	float						weapon_dispersion_factor(const CWeapon &weapon, float recoil) const;
 	virtual float						GetWeaponAccuracy() const;
+	virtual float						step_volume() const;
 	virtual float						weapon_delay(const CWeapon &weapon) const;
 	virtual bool						unlimited_ammo();
 	virtual	void						spawn_supplies();
@@ -941,6 +948,8 @@ public:
 	const CCoverPoint			*find_retreat_cover(const Fvector &position_to_retreat_from);
 	const CCoverPoint			*find_detour_cover(const Fvector &position_to_detour, const Fvector &direction);
 	const CCoverPoint			*find_escape_cover(const Fvector &position_to_escape_from);
+	const CCoverPoint			*find_approach_cover(const Fvector &enemy_position, float max_enemy_distance);
+	const CCoverPoint			*find_dark_cover(const Fvector &enemy_position, float min_step, float max_step);
 	CCoverPoint					find_escape_place(const Fvector &position_to_escape_from);
 	CCoverPoint					find_stray_place(const Fvector &position_to_escape_from) const;
 
@@ -970,8 +979,9 @@ public:
 	const smart_cover::loophole	*best_loophole(const CCoverPoint &cover, const Fvector &position_to_cover_from);
 	CCoverPoint					target_cover() const;
 	float						open_part(const Fvector &position) const;
+	float						visible_part(const Fvector &position, const Fvector &enemy_position) const;
 	xr_vector<const CAI_Stalker*>	comrades() const;
-	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades) const;
+	float						comrades_value(const Fvector &position, const xr_vector<const CAI_Stalker*> &comrades, const xr_vector<CAI_Stalker*> &partners) const;
 	bool						find_hurdle();
 	bool						find_roll();
 	bool						find_cover_hurdle(const CStalkerCombatActionSmartCover &action);

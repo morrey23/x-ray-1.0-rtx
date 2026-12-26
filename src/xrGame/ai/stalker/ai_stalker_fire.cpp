@@ -663,7 +663,7 @@ void CAI_Stalker::update_best_item_info()
 			m_best_item_to_kill->can_kill()
 			) {
 
-			if (!memory().enemy().selected())
+			if (!memory().enemy().selected() || keeps_weapon())
 				return;
 
 			ai().ef_storage().non_alife().member() = this;
@@ -2353,6 +2353,8 @@ void CAI_Stalker::notify_on_wounded_or_killed(CObject *object)
 
 	// his comrades react whoever has done it, the actor too
 	notify_comrades();
+	if (!g_Alive() && enemy && enemy->human_being() && is_relation_enemy(enemy))
+		agent_manager().plan().on_member_killed(this, enemy);
 }
 
 void CAI_Stalker::notify_comrades()

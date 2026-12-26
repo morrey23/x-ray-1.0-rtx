@@ -1,6 +1,6 @@
 -- objects.lua : things for a fight on the arena of the Bar, after fight.lua and arena.lua. The log : PROBE_THING.
 -- objects.item("explosive_barrel", x, z) : a thing that has a section of its own : explosive_barrel, explosive_barrel_low, explosive_fuelcan, explosive_mobiltank, explosive_tank
--- objects.crate("box_wood_01", x, z) : a thing of the level by its model, objects.models tells the folders. fight.stop() takes all of them away
+-- objects.crate("box_wood_01", x, z, solid, mass) : a thing of the level by its model, objects.models tells the folders. fight.stop() takes all of them away
 -- objects.before(ids, { x, z }) : light things before these men
 -- objects.pack("dog_normal", 4, { x, z }), then objects.hunt(beast.ids) : a pack of beasts
 -- objects.litter() : light things on the way of both teams
@@ -20,7 +20,7 @@ function objects.item(section, x, z)
 	if o then log(string.format("OBJECTS %s %d at %.1f %.1f", section, o.id, p.x, p.z)) return o.id end
 end
 -- its record has no model till it is written there, that has to be done before it comes to the level
-function objects.crate(model, x, z, solid)
+function objects.crate(model, x, z, solid, mass)
 	local o, p = put(solid and "physic_object" or "physic_destroyable_object", x, z)
 	if not o then return end
 	local old, new = net_packet(), net_packet()
@@ -28,7 +28,7 @@ function objects.crate(model, x, z, solid)
 	new:w_u16(old:r_u16()) new:w_float(old:r_float()) new:w_u32(old:r_u32()) new:w_u32(old:r_u32()) new:w_u32(old:r_u32()) new:w_stringZ(old:r_stringZ()) new:w_u32(old:r_u32()) new:w_u32(old:r_u32())
 	new:w_stringZ("physics\\" .. objects.models[model] .. "\\" .. model) new:w_u8(0)
 	new:w_stringZ("$editor") new:w_u8(0) new:w_u16(65535)
-	new:w_u32(3) new:w_float(10) new:w_stringZ("")
+	new:w_u32(3) new:w_float(mass or 10) new:w_stringZ("")
 	o:STATE_Read(new, new:w_tell())
 	log(string.format("OBJECTS %s %d at %.1f %.1f", model, o.id, p.x, p.z))
 	return o.id
