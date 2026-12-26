@@ -564,8 +564,8 @@ void CExplosive::UpdateCL()
 			if(m_fExplodeDuration > (m_fExplodeDurationMax - m_fLightTime))
 			{
 				float scale = (m_fExplodeDuration - (m_fExplodeDurationMax - m_fLightTime))/m_fLightTime;
+				scale *= scale;		// it goes out slowly at the end, a range that shrinks would draw its edge over the walls
 				m_pLight->set_color(m_LightColor.r*scale, m_LightColor.g*scale, m_LightColor.b*scale);
-				m_pLight->set_range(m_fLightRange*scale);
 			} 
 			else
 				StopLight();

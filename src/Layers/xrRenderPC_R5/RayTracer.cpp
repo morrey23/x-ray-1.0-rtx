@@ -1192,6 +1192,9 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
             !strstr(texture, "distort") && !strstr(effect->Name().c_str(), "smoke");
         if (!covers && !shines)
             continue;
+        // what is not drawn gives no light and no shadow either: the lamp of the blast does it
+        const CEffect_Wind& wind = *g_pGamePersistent->Environment().eff_Wind;
+        const bool is_blast = wind.IsSmokeVolume() && CForward::IsBlast(effect->Name().c_str());
         const u32 color = LoadColor(texture, HW12.GetTemporary());
         const Fvector picture = GetAlbedo(color);
         PAPI::Particle* particles = nullptr;
@@ -1204,6 +1207,8 @@ void CRayTracer::AddGlow(dxRender_Visual* visual)
             Fvector place = Fvector().set(it.pos.x, it.pos.y, it.pos.z);
             if (effect->m_RT_Flags.is(PS::CParticleEffect::flRT_XFORM))
                 effect->m_XFORM.transform_tiny(place);
+            if (is_blast && wind.HasBlast(place))
+                continue;
             if (covers)
             {
                 Fvector2 from = { 0.f, 0.f }, to = { 1.f, 1.f };

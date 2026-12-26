@@ -439,7 +439,7 @@ bool CForward::AddModel(dxRender_Visual* visual, const Fmatrix& transform, float
 }
 
 // The flames, the glow and the smoke of a blast as flat pictures. The sparks, the splinters and what trails behind them are no such.
-static bool IsBlast(LPCSTR name)
+bool CForward::IsBlast(LPCSTR name)
 {
     static LPCSTR const parts[] = { "glow", "flame", "smoke", "mushroom", "explotion", "benzin", "dym", "flash" };
     if (!strstr(name, "expl") || strstr(name, "campfire") || strstr(name, "trail") || strstr(name, "spark"))
