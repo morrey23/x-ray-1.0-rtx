@@ -15,6 +15,7 @@
 #include "memory_manager.h"
 #include "enemy_manager.h"
 #include "visual_memory_manager.h"
+#include "hit_memory_manager.h"
 #include "PHMovementControl.h"
 #include "CharacterPhysicsSupport.h"
 #include "PhysicsShell.h"
@@ -174,6 +175,7 @@ void CStalkerCombatActionKickThing::on_animation_end	()
 	if (m_thing_kicked && thing)
 		object().watch_thing			(*thing);
 
+	Msg									("PROBE_THING %d has kicked %d, thing %d, watches %d",object().ID(),m_thing_kicked,thing != 0,object().thing_to_watch() != 0); // PROBE
 	if (object().thing_to_watch())
 		unbind_global_selector			();
 	else
@@ -183,7 +185,9 @@ void CStalkerCombatActionKickThing::on_animation_end	()
 void CStalkerCombatActionKickThing::watch			()
 {
 	CExplosiveItem						*thing = object().thing_to_watch();
-	if (!thing || object().hit_lately() || object().suppressed()) {
+	bool const							hit = object().memory().hit().last_hit_time() > start_level_time();
+	if (!thing || hit || object().suppressed()) {
+		Msg								("PROBE_THING %d stops watching : there %d, hit %d, suppressed %d",object().ID(),thing != 0,hit,object().suppressed()); // PROBE
 		complete						();
 		return;
 	}
@@ -191,7 +195,9 @@ void CStalkerCombatActionKickThing::watch			()
 	if (!m_enemy_hit)
 		update_hit						(*thing);
 
-	if (fire_at_thing())
+	bool const							fires = fire_at_thing();
+	static u32 PROBE_time = 0; if (Device.dwTimeGlobal > PROBE_time + 250) { PROBE_time = Device.dwTimeGlobal; const CEntityAlive *PROBE_enemy = object().memory().enemy().selected(); Msg("PROBE_THING %d watches %d : %.1f m from him, %.1f m from the enemy, ready %d, can %d, fires at it %d", object().ID(), thing->ID(), thing->Position().distance_to(object().Position()), PROBE_enemy ? thing->Position().distance_to(PROBE_enemy->Position()) : -1.f, object().ready_to_kill(), object().can_fire_at_thing(*thing), fires); } // PROBE
+	if (fires)
 		return;
 
 	Fvector								center;
