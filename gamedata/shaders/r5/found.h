@@ -45,9 +45,11 @@ float3 get_sky(float3 way)
 		return get_bright(ground + ambient);
 	const float3 color	= sky_color * lerp(get_sky_colour(sky.x, sky.z, way), get_sky_colour(sky.y, sky.w, way), sky_weight);
 	const float3 light	= get_bright(color * color * 1.4 + ambient);	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
-	// under clouds the light has nearly no colour and comes from above, three times as much as from the horizon: that alone gives the things a shape then.
-	// What lies flat gets as much of it as from an even sky
-	return lerp(light, lerp(light, dot(light, 0.3333), 0.6) * (3 + 6 * normalize(way).y) / 7, dull);
+	// under clouds the light has nearly no colour and comes from above, three times as much as from the horizon, and where the sun is behind them they are
+	// brighter by far: that alone gives the things a shape then, a light side, three times as light as the back, and a soft shadow
+	way	= normalize(way);
+	const float aside	= saturate(dot(way, to_sun) * 0.5 + 0.5);
+	return lerp(light, lerp(light, dot(light, 0.3333), 0.6) * (3 + 6 * way.y) / 7 * (0.55 + 2.2 * aside * aside * aside * aside), dull);
 }
 
 float3 get_turned(float3 way, float angle)
