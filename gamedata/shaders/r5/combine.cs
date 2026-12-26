@@ -6,11 +6,38 @@
 static const uint	LAMPS	= 1;			// in layer: the rays have done them, CRayTracer::Combine
 static const uint	SUN		= 2;
 static const uint	BOUNCE	= 4;
+static const uint	SMOKE	= 8;
 
 float3 get_small_sky(float3 way)
 {
 	const float3 color	= sky_color * lerp(get_sky_colour(sky.x, sky.z, way), get_sky_colour(sky.y, sky.w, way), sky_weight);
 	return color * color;
+}
+
+// Lays the smoke over the picture. Its pixels are larger: of the four around those count that look as far, or it would hang round every edge.
+float3 get_smoked(float3 color, int2 pixel, float far, float2 size)
+{
+	if (!(layer & SMOKE))
+		return color;
+	const float2 at		= float2(pixel - get_view_shift()) / VIEW;
+	const int2 first	= int2(floor(at));
+	const float2 part	= at - first;
+	float4 sum		= 0;
+	float weight	= 0;
+	for (uint i = 0; i < 4; ++i)
+	{
+		const int2 step		= int2(i & 1, i >> 1);
+		const int2 other	= clamp(first + step, 0, int2(size) / int(VIEW) - 1);
+		const int2 there	= get_view_pixel(other, size);
+		const float other_far	= depth[there] < 1 ? length(get_way_from_eye(there, size)) : 1000;
+		const float2 shares	= lerp(1 - part, part, step) + 0.01;
+		const float unlike	= get_air_difference(far, other_far);
+		const float share	= shares.x * shares.y / (0.01 + unlike * unlike);
+		sum		+= smoke_view[other] * share;
+		weight	+= share;
+	}
+	sum	/= weight;
+	return sum.a > 0.998 ? color : get_pressed(sqrt(pow(get_unpressed(color), 2) * sum.a + sum.rgb));
 }
 
 [RootSignature(ROOT)]
@@ -26,7 +53,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 behind		= get_background(look) * exposure[uint2(0, 0)];
 	if (depth[id.xy] >= 1)
 	{
-		frame_out[id.xy]	= float4(behind, 1);
+		frame_out[id.xy]	= float4(get_smoked(behind, id.xy, 1000, size), 1);
 		return;
 	}
 	const float3 normal		= normalize(surface_in[id.xy].xyz);
@@ -90,5 +117,5 @@ void main(uint3 id : SV_DispatchThreadID)
 	// into the fog, and with it into the sky
 	const float far		= saturate((distance - fog_near) / (fog_far - fog_near));
 	color				= lerp(color, get_fog(look), far) * exposure[uint2(0, 0)];
-	frame_out[id.xy]	= float4(lerp(get_pressed(color), behind, far * far), far * far);
+	frame_out[id.xy]	= float4(get_smoked(lerp(get_pressed(color), behind, far * far), id.xy, distance, size), far * far);
 }

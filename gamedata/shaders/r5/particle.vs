@@ -28,6 +28,7 @@ particle_point main(uint number : SV_VertexID)
 	o.place		= c.place;
 	o.color		= unpack_color(c.color);
 	o.from_eye	= c.position - eye_position;
+	o.veil		= (mode & (IN_HANDS | NEAREST)) ? 1 : get_veil(eye_position, normalize(o.from_eye), length(o.from_eye));
 	if (mode & FADES)
 	{
 		const uint begin	= first + number / 3 * 3;
