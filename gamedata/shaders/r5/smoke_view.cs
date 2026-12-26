@@ -80,7 +80,19 @@ float get_mist_waves(float3 p)
 	const float middle	= get_hills(mul(TURN, mul(TURN, at)) * 0.34 - 0.03 * time, unused);
 	const float small	= get_hills(mul(TURN, at).zxy * 1.15 + 0.07 * time, unused);
 	const float sum		= large * 0.5 + middle * 0.32 + small * 0.18;
-	return get_mist(p + float3(0, (0.5 - sum) * min(mist_soft * 5, 6), 0)) * (0.2 + 3.2 * sum * sum);
+	return get_mist(p + float3(0, (0.5 - sum) * min(mist_soft * 3, 6), 0)) * (0.2 + 3.2 * sum * sum);
+}
+
+// The light in it. All around there is the same fog, and so the cells of the light would be seen in it as squares: here they run into each other.
+float3 get_mist_light(float2 place, float ahead)
+{
+	float3 light	= 0;
+	for (uint i = 0; i < 4; ++i)
+	{
+		const float2 aside	= float2(i & 1 ? 1 : -1, i & 2 ? 1 : -1) * float2(0.4, 1.1);
+		light	+= get_bright(get_smoke(smoke_light, linear_wrap, saturate(place + float2(aside.x * 1.6, aside.y) / SMOKE_CELLS), ahead * (i == 1 || i == 2 ? 1.12 : 0.89)).rgb);
+	}
+	return light / 4;
 }
 
 // What burns goes from white over yellow and orange to a dark ember. It is never pure red. As all light here before it is pressed: squares.
@@ -195,9 +207,13 @@ void main(uint3 id : SV_DispatchThreadID)
 			if (all > 0)
 			{
 				const float stays	= exp(-all * (part.y - part.x) * (next - before));
-				const float3 light	= get_smoke(smoke_light, linear_wrap, (pixel + 0.5) / size, t * ahead).rgb;
-				const float3 color	= (bright * lerp(DARK, PALE, thickness.y / max(thickness.x, 0.0001)) * thickness.x + mist_color.rgb * waves) / all;
-				seen.rgb	+= seen.a * (1 - stays) * get_bright(light) * color;
+				const float2 place	= (pixel + 0.5) / size;
+				float3 thrown	= 0;
+				if (thickness.x > 0)
+					thrown	+= get_bright(get_smoke(smoke_light, linear_wrap, place, t * ahead).rgb) * bright * lerp(DARK, PALE, thickness.y / thickness.x) * thickness.x;
+				if (waves > 0)
+					thrown	+= get_mist_light(place, t * ahead) * mist_color.rgb * waves;
+				seen.rgb	+= seen.a * (1 - stays) * thrown / all;
 				seen.a		*= stays;
 			}
 			before	= next;
@@ -208,7 +224,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (mist > 0 && end > begin)
 	{
 		const float stays	= exp(-get_mist(eye + way * begin, way, end - begin));
-		seen.rgb	+= seen.a * (1 - stays) * get_bright(get_smoke(smoke_light, linear_wrap, (pixel + 0.5) / size, min(end, SMOKE_FAR) * ahead).rgb) * mist_color.rgb;
+		seen.rgb	+= seen.a * (1 - stays) * get_mist_light((pixel + 0.5) / size, min(end, SMOKE_FAR) * ahead) * mist_color.rgb;
 		seen.a		*= stays;
 	}
 	smoke_view_out[id.xy]	= seen;

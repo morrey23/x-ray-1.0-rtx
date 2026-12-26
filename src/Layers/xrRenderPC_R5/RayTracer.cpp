@@ -2400,7 +2400,7 @@ bool CRayTracer::DoFillBounce()
     bounce.clouds_way = environment.eff_Wind->GetTravelled();
     bounce.cloud_shade = ps_r5_cloud_shade;
     bounce.cloud_cover =
-        _min(0.15f + 0.4f * environment.wind_strength_factor + env.rain_density, 1.f); // a storm brings more of them
+        _min(0.36f + 0.4f * environment.wind_strength_factor + env.rain_density, 1.f); // over the Zone there are always some, a storm brings more of them
     bounce.fog.set(env.fog_color);
     bounce.fog_near = env.fog_near;
     bounce.fog_far = env.fog_far;

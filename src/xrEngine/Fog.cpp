@@ -36,7 +36,7 @@ CEffect_Fog::CEffect_Fog() : m_floor(0.f), m_next(0), m_is_known(false)
 	m_corner[0]				= m_corner[1] = type_max(int);
 }
 
-// One place in a frame. The fog lies in the hollows, so what counts is the lowest quarter of them, and it follows the eye slowly.
+// One place in a frame. The fog lies in the hollows, so what counts are the lowest of them, and it follows the eye slowly.
 void CEffect_Fog::UpdateFloor()
 {
 	const Fvector&			eye		= Device.vCameraPosition;
@@ -94,10 +94,11 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 	UpdateFloor				();
 	float					heights	[GRID * GRID];
 	CopyMemory				(heights, m_heights, sizeof(heights));
-	std::nth_element		(heights, heights + GRID * GRID / 4, heights + GRID * GRID);
-	if (heights[GRID * GRID / 4] == flt_max)
+	const u32				low		= GRID * GRID / 8;		// the very lowest may be a well
+	std::nth_element		(heights, heights + low, heights + GRID * GRID);
+	if (heights[low] == flt_max)
 		return;
-	m_floor					= m_is_known ? m_floor + (heights[GRID * GRID / 4] - m_floor) * (1.f - expf(-Device.fTimeDelta / 6.f)) : heights[GRID * GRID / 4];
+	m_floor					= m_is_known ? m_floor + (heights[low] - m_floor) * (1.f - expf(-Device.fTimeDelta / 6.f)) : heights[low];
 	m_is_known				= true;
 
 	switch (kind) {
@@ -105,13 +106,13 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 		m_layer.top			= m_floor + (.3f + 1.6f * own) * much;
 		m_layer.soft		= .45f;
 		m_layer.thickness	= (.22f + .3f * GetHash(day, 4)) * much;
-		m_layer.color.set	(.78f, .80f, .83f);
+		m_layer.color.set	(.80f, .81f, .78f);
 		break;
 	case kThick:
 		m_layer.top			= m_floor + 14.f;
 		m_layer.soft		= 9.f;
 		m_layer.thickness	= (.06f + .1f * own) * much;
-		m_layer.color.set	(.78f, .80f, .82f);
+		m_layer.color.set	(.80f, .81f, .78f);
 		break;
 	case kFire:
 		m_layer.top			= m_floor + 25.f;
