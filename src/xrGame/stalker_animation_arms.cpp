@@ -9,9 +9,11 @@
 #include "stalker_animation_manager.h"
 #include "ai/stalker/ai_stalker.h"
 #include "IKLimbsController.h"
+#include "bone_turn.h"
 #include "../Include/xrRender/Kinematics.h"
 
 using namespace StalkerSpace;
+using namespace bone_turn;
 
 static float const	s_max_stretch		= .999f;		// of the length of the arm
 static float const	s_elbow_pull		= .3f;			// of the upper arm : so strong the elbow is drawn to where it hangs by itself
@@ -23,42 +25,6 @@ static LPCSTR const	s_arm_bones[2][3]	= {
 	{ "bip01_r_upperarm", "bip01_r_forearm", "bip01_r_hand" }
 };
 
-static Fvector rotated				(Fvector const& vector, Fvector const& axis, float angle)
-{
-	float const						cosine = _cos(angle);
-	Fvector							result = Fvector().mul(vector,cosine);
-	result.mad						(Fvector().crossproduct(axis,vector),_sin(angle));
-	return							(result.mad(axis,axis.dotproduct(vector)*(1.f - cosine)));
-}
-
-// about its own origin
-static void rotate					(Fmatrix& bone, Fvector const& axis, float angle)
-{
-	bone.i							= rotated(bone.i,axis,angle);
-	bone.j							= rotated(bone.j,axis,angle);
-	bone.k							= rotated(bone.k,axis,angle);
-}
-
-// what looks to one side looks to the other one then
-static void turn					(Fmatrix& bone, Fvector const& from, Fvector const& to, float weight)
-{
-	Fvector							axis = Fvector().crossproduct(from,to);
-	float const						sine = axis.magnitude();
-	if (sine > EPS)
-		rotate						(bone,axis.div(sine),weight*atan2f(sine,from.dotproduct(to)));
-}
-
-// the shortest way to the turn of another one
-static void turn					(Fmatrix& bone, Fmatrix const& to, float weight)
-{
-	Fvector							axis = Fvector().crossproduct(bone.i,to.i);
-	axis.add						(Fvector().crossproduct(bone.j,to.j)).add(Fvector().crossproduct(bone.k,to.k));
-	float const						sine = axis.magnitude();
-	float const						cosine = bone.i.dotproduct(to.i) + bone.j.dotproduct(to.j) + bone.k.dotproduct(to.k) - 1.f;
-	if (sine > EPS)
-		rotate						(bone,axis.div(sine),weight*atan2f(sine,cosine));
-}
-
 void CStalkerAnimationManager::init_arms			()
 {
 	IKinematics						*kinematics = smart_cast<IKinematics*>(m_visual);
@@ -68,7 +34,7 @@ void CStalkerAnimationManager::init_arms			()
 		arm.m_manager				= this;
 		arm.m_side					= hand == eHandLeft ? 1.f : -1.f;
 		arm.m_weight				= 0.f;
-		arm.m_frame					= 0;
+		arm.m_time					= 0;
 		arm.m_hand.identity			();
 
 		static BoneCallback const	callbacks[] = { &callback_upper_arm, &callback_forearm, &callback_hand };
@@ -87,7 +53,7 @@ void CStalkerAnimationManager::init_arms			()
 
 // The hand comes to this place of the world with this turn : the upper arm and the forearm are bent in the drawn frame, the elbow stays where it hangs by
 // itself. It is said anew in every frame, the weight is the part of the way from the animation. If several want it in one frame, the last word belongs to
-// the one with the greater weight. How far the place is out of reach, metres
+// the one with the greater weight; when all are silent the hand goes back to the animation. How far the place is out of reach, metres
 float CStalkerAnimationManager::reach				(EHand hand, Fmatrix const& place, float weight)
 {
 	arm								&arm = m_arms[hand];
@@ -95,10 +61,10 @@ float CStalkerAnimationManager::reach				(EHand hand, Fmatrix const& place, floa
 	if (arm.m_bones[2] == BI_NONE)
 		return						(0.f);
 
-	if ((arm.m_frame != Device.dwFrame) || (weight > arm.m_weight)) {
+	if ((arm.m_time != Device.dwTimeGlobal) || (weight > arm.m_weight)) {
 		arm.m_place					= place;
 		arm.m_weight				= weight;
-		arm.m_frame					= Device.dwFrame;
+		arm.m_time					= Device.dwTimeGlobal;
 		kinematics->CalculateBones_Invalidate	();
 	}
 
@@ -107,10 +73,11 @@ float CStalkerAnimationManager::reach				(EHand hand, Fmatrix const& place, floa
 	return							(_max(shoulder.distance_to(place.c) - s_max_stretch*(arm.m_offsets[0].magnitude() + arm.m_offsets[1].magnitude()),0.f));
 }
 
-// bones may be laid out before he has said it in this frame
-bool CStalkerAnimationManager::arm::wanted			() const
+float CStalkerAnimationManager::arm::weight			() const
 {
-	return							((Device.dwFrame <= m_frame + 1) && !fis_zero(m_weight));
+	static float const				hold_time = 50.f, fade_time = 200.f;	// bones may be laid out before he has said it in this frame
+
+	return							(m_weight*clampr(1.f - (float(Device.dwTimeGlobal - m_time) - hold_time)/fade_time,0.f,1.f));
 }
 
 // before the body is shifted after its feet
@@ -139,7 +106,8 @@ void CStalkerAnimationManager::callback_upper_arm	(CBoneInstance* bone)
 	Fvector	const					shoulder = transform.c;
 	transform.mulA_43				(arm.m_manager->m_barrel_rotation);
 	transform.c						= shoulder;
-	if (!arm.wanted())
+	float const						weight = arm.weight();
+	if (fis_zero(weight))
 		return;
 
 	float const						upper = arm.m_offsets[0].magnitude(), lower = arm.m_offsets[1].magnitude();
@@ -164,7 +132,7 @@ void CStalkerAnimationManager::callback_upper_arm	(CBoneInstance* bone)
 	float const						cosine = clampr((_sqr(upper) + _sqr(length) - _sqr(lower))/(2.f*upper*length),-1.f,1.f);
 	Fvector							target = Fvector().mul(way,upper*cosine);
 	target.mad						(side,upper*_sqrt(1.f - _sqr(cosine)));
-	turn							(transform,elbow,target,arm.m_weight);
+	turn							(transform,elbow,target,weight);
 }
 
 void CStalkerAnimationManager::callback_forearm		(CBoneInstance* bone)
@@ -176,13 +144,14 @@ void CStalkerAnimationManager::callback_forearm		(CBoneInstance* bone)
 		parent.invert				(smart_cast<IKinematics*>(arm.m_manager->m_visual)->LL_GetTransform(arm.m_bones[0]));
 		parent.transform_tiny		(arm.m_offsets[0],transform.c);
 	}
-	if (!arm.wanted())
+	float const						weight = arm.weight();
+	if (fis_zero(weight))
 		return;
 
 	Fmatrix const					place = arm.place();
 	Fvector							wrist, way = Fvector().sub(place.c,transform.c);
 	transform.transform_dir			(wrist,arm.m_offsets[1]);
-	turn							(transform,wrist,way,arm.m_weight);
+	turn							(transform,wrist,way,weight);
 
 	// the skin of the wrist does not turn alone
 	way.normalize_safe				();
@@ -190,7 +159,7 @@ void CStalkerAnimationManager::callback_forearm		(CBoneInstance* bone)
 	hand.mul_43						(transform,arm.m_hand);
 	Fvector							before = Fvector().mad(hand.j,way,-hand.j.dotproduct(way)), after = Fvector().mad(place.j,way,-place.j.dotproduct(way));
 	float const						twist = atan2f(Fvector().crossproduct(before,after).dotproduct(way),before.dotproduct(after));
-	rotate							(transform,way,s_forearm_twist*arm.m_weight*twist);
+	rotate							(transform,way,s_forearm_twist*weight*twist);
 }
 
 void CStalkerAnimationManager::callback_hand		(CBoneInstance* bone)
@@ -203,6 +172,5 @@ void CStalkerAnimationManager::callback_hand		(CBoneInstance* bone)
 		arm.m_hand.mul_43			(parent,transform);
 		arm.m_offsets[1]			= arm.m_hand.c;
 	}
-	if (arm.wanted())
-		turn						(transform,arm.place(),arm.m_weight);
+	turn							(transform,arm.place(),arm.weight());
 }

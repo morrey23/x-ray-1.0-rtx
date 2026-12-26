@@ -131,9 +131,9 @@ private:
 		Fmatrix						m_hand;					// in the animation, in the frame of the forearm
 		Fmatrix						m_place;				// somebody wants the hand there, in the world
 		float						m_weight;
-		u32							m_frame;				// when he has said it
+		u32							m_time;					// when he has said it
 
-		bool						wanted					() const;
+		float						weight					() const;	// it fades when he is silent
 		Fmatrix						place					() const;	// in the frame of the object
 		bool						has						(CBoneInstance const* bone, u32 index) const;	// it is what will be drawn
 	};
