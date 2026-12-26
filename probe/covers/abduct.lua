@@ -1,9 +1,10 @@
 -- abduct.lua : a bloodsucker carries off a man who stands apart from two others, on the arena of the Bar, after fight.lua and arena.lua. The actor watches from a container.
 -- abduct.start() puts them there, the beast waits unseen until it is thirsty (45 s), abduct.go() lets it loose, abduct.where() a line for each, abduct.hurt(0.3) a hit : it lets the man go.
 -- The log : PROBE_ABDUCT. Other places : abduct.man, abduct.fellows, abduct.beast = { x, z }, abduct.section, abduct.gun, before start. The man must be nearer to the beast than the actor.
+-- abduct.start(100) : novices, they back away from the beast or run and are seized on the way (afraid 1 in the log); abduct.start() : rank 450. The game is started with KEEP=1, the config of the hand is read later.
 abduct = abduct or {}
-abduct.man, abduct.beast = abduct.man or { 142, 92 }, abduct.beast or { 142, 101 }
-abduct.fellows = abduct.fellows or { { 156, 92 }, { 159, 94 } }
+abduct.man, abduct.beast = abduct.man or { 149, 101 }, abduct.beast or { 147, 92 }
+abduct.fellows = abduct.fellows or { { 162, 100 }, { 164, 97 } }
 local thirst = 45000
 local function person(at, rank)
 	local p, lv = arena.place(at[1], at[2])

@@ -21,13 +21,12 @@ class	CStateBloodsuckerAbduct : public CState<_Object> {
 	EAction				m_action;
 	u32					m_time_action;			// when it began
 	u32					m_leap_count;			// how often he has tried
-	float				m_health;				// of his own when he seized the man
+	float				m_health;				// of his own when he began to come and when he seized the man
 
 	u16					m_victim;				// ID, the man may be deleted at any moment
 	Fvector				m_place;				// where he was seized
 
 	u32					m_time_search;			// not before it
-	u32					m_time_last_abduct;
 
 public:
 						CStateBloodsuckerAbduct	(_Object *obj);
@@ -57,16 +56,17 @@ private:
 
 			// the man
 			CAI_Stalker	*find_victim			() const;
-			bool		is_suitable				(CAI_Stalker &man) const;
-			bool		is_alone				(CAI_Stalker &man) const;
+			LPCSTR		get_victim_hindrance	(CAI_Stalker *man) const;	// 0 : he may take him
+			LPCSTR		get_fellows_hindrance	(CAI_Stalker &man) const;
 			void		get_fellows				(CAI_Stalker &man, float radius, xr_vector<CEntityAlive*> &fellows) const;
 			void		alarm_fellows			(CAI_Stalker &man) const;
 
 			// the beast
 			bool		can_seize				(CAI_Stalker &man) const;
+			void		run_to					(CAI_Stalker &man);
 			bool		hold					(CAI_Stalker &man, LPCSTR motion);
-			LPCSTR		get_hindrance			(CAI_Stalker *man) const;
-			bool		is_hurt					() const;
+			LPCSTR		get_hold_hindrance		(CAI_Stalker *man) const;	// 0 : he may hold him on
+			bool		is_hurt					(float health_loss) const;
 			void		take					(CAI_Stalker &man);
 			bool		leap					(CAI_Stalker &man);
 			bool		find_landing			(CAI_Stalker &man, Fvector &position) const;

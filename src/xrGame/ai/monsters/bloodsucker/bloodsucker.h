@@ -98,6 +98,12 @@ public:
 	static u32				m_time_abduct;				// when somebody of them was at it
 
 	IC		bool			can_abduct				() const {return anim_triple_abduct.pool[1].valid();}
+	IC		void			hold					(const Fvector &position) {m_hold_position = position;}	// the man stands there
+
+private:
+	Fvector					m_hold_position;
+
+			void			update_hold				();
 
 	//--------------------------------------------------------------------
 	// Alien
