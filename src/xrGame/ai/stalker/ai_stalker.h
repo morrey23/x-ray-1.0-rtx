@@ -1172,6 +1172,7 @@ private:
 
 	u32									m_last_throw_time;
 	u32									m_throw_time_interval;
+	u32									m_throw_search_time;	// the next one
 
 #ifdef DEBUG
 	xr_vector<trajectory_pick>			m_throw_picks;
@@ -1209,6 +1210,7 @@ public:
 	IC		const Fvector				&throw_target() const;
 	void						update_throw_params();
 	bool						should_throw_grenade();
+	bool						find_throw_target(const CGrenade &grenade, const Fvector &enemy_position, u32 enemy_vertex_id, CObject *enemy);
 	void						on_throw_completed();
 	IC		const u32					&last_throw_time() const;
 

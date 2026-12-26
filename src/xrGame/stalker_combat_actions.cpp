@@ -1882,7 +1882,7 @@ void CStalkerCombatActionThrowGrenade::initialize()
 	m_grenade_id = grenade->object().ID();
 
 	m_smoke = smart_cast<const CExplosive*>(grenade)->IsSmoke();
-	m_smoke_target = object().throw_target();
+	m_target = object().throw_target();
 	if (m_smoke)
 		object().agent_manager().plan().on_smoke_thrown();
 
@@ -1924,16 +1924,16 @@ void CStalkerCombatActionThrowGrenade::execute()
 
 	Fvector	enemy_position;
 	if (m_smoke) {
-		enemy_position = m_smoke_target;
-		object().sight().setup(CSightAction(SightManager::eSightTypePosition, m_smoke_target, true));
+		enemy_position = m_target;
+		object().sight().setup(CSightAction(SightManager::eSightTypePosition, m_target, true));
 	}
 	else if (object().memory().visual().visible_now(enemy)) {
 		enemy_position = enemy->Position();
 		object().sight().setup(CSightAction(enemy, true, true));
 	}
 	else {
-		enemy_position = mem_object.m_object_params.m_position;
-		object().sight().setup(CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position, true));
+		enemy_position = m_target;
+		object().sight().setup(CSightAction(SightManager::eSightTypePosition, m_target, true));
 	}
 
 	// somebody has come there and the grenade is not in his hand yet

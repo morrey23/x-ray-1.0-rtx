@@ -234,6 +234,7 @@ void CAI_Stalker::reinit()
 
 	m_can_throw_grenades = true;
 	m_throw_time_interval = 12000;
+	m_throw_search_time = 0;
 	m_own_squad = -1;
 	m_own_group = -1;
 

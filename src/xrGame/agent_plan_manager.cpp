@@ -1507,9 +1507,9 @@ bool CAgentPlanManager::needs_smoke		(const CMemberOrder &order) const
 		// they storm
 		case ePlanAttack :
 			return						(just_started && !order.detour());
-		// he has to come near
+		// he has to come near, or he runs before the eyes of the enemy
 		case ePlanPress :
-			return						(goes_first(stalker) && can_run(&stalker) && runs(order));
+			return						(can_run(&stalker) && runs(order) && (goes_first(stalker) || sees(*m_enemy,stalker)));
 		// they leave by turns
 		case ePlanBreakAway :
 		case ePlanFallBack :

@@ -285,7 +285,7 @@ protected:
 
 	ALife::_OBJECT_ID	m_grenade_id;
 	bool				m_smoke;
-	Fvector				m_smoke_target;		// it stays there, wherever the enemy goes
+	Fvector				m_target;			// it stays there, wherever the enemy goes, till he shows himself. A smoke grenade always
 
 public:
 	CStalkerCombatActionThrowGrenade(CAI_Stalker *object, LPCSTR action_name = "");

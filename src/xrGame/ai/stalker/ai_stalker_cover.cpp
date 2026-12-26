@@ -1032,6 +1032,34 @@ const CCoverPoint *CAI_Stalker::find_approach_cover	(const Fvector &enemy_positi
 	return								(result);
 }
 
+// He can not reach the enemy behind a corner, but a grenade that falls beside him is as good. The nearest place to him that it can fly to and that he is not hidden from
+bool CAI_Stalker::find_throw_target					(const CGrenade &grenade, const Fvector &enemy_position, u32 enemy_vertex_id, CObject *enemy)
+{
+	static const float					distances[] = { 2.f, 4.f };
+	static const float					burst_height = .3f, chest_height = .9f;
+	static const float					min_shoot_factor = .5f;
+	static const float					min_distance = 10.f;
+
+	if (!ai().level_graph().valid_vertex_id(enemy_vertex_id))
+		return							(false);
+
+	Fvector const						chest = Fvector().set(enemy_position.x,enemy_position.y + chest_height,enemy_position.z);
+	for (float distance : distances)
+		for (const CCoverPoint &place : get_covers_around(CCoverPoint(enemy_position,enemy_vertex_id),distance)) {
+			Fvector const				&position = place.position();
+			if (Position().distance_to_sqr(position) < _sqr(min_distance))
+				continue;
+
+			throw_target				(position,enemy);
+			if (!throw_enabled() || (smart_cover::shoot_factor(Fvector().set(position.x,position.y + burst_height,position.z),chest,enemy) < min_shoot_factor))
+				continue;
+
+			if (!can_kill_member_by_throw(grenade,position))
+				return					(true);
+		}
+	return								(false);
+}
+
 // The nearest place where the enemy hardly sees him : behind a wall, behind a bush or in the dark, and not nearer to the enemy than he is now.
 // 0 : there is none
 const CCoverPoint *CAI_Stalker::find_dark_cover		(const Fvector &enemy_position, float min_step, float max_step)

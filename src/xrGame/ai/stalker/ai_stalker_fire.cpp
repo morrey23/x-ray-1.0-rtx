@@ -2602,6 +2602,8 @@ void CAI_Stalker::update_throw_params()
 		const CStalkerCombatActionSmartCover	*action = smart_cover_action();
 		if (action && action->can_throw_grenade())
 			m_throw_position = action->throw_position();
+		else
+			m_throw_position.y += 1.8f;	// it is not in his hand yet, he throws it from over his shoulder and not from the ground
 	}
 
 	static float const distances[] = {
@@ -2610,10 +2612,8 @@ void CAI_Stalker::update_throw_params()
 	VERIFY(g_SingleGameDifficulty < sizeof(distances) / sizeof(distances[0]));
 	float const max_distance = distances[g_SingleGameDifficulty];
 
-	// computing velocity with minimum magnitude
-	m_throw_velocity.sub(m_throw_target_position, m_throw_position);
-
-	if (m_throw_velocity.magnitude() > max_distance) {
+	Fvector const			way = Fvector().sub(m_throw_target_position, m_throw_position);
+	if (way.magnitude() > max_distance) {
 		m_throw_enabled = false;
 
 #ifdef DEBUG
@@ -2622,10 +2622,22 @@ void CAI_Stalker::update_throw_params()
 		return;
 	}
 
-	float					time = ThrowMinVelTime(m_throw_velocity, ph_world->Gravity());
-	TransferenceToThrowVel(m_throw_velocity, time, ph_world->Gravity());
+	// with the least force first, the grenade goes high then; under a ceiling he throws it harder and flatter
+	static float const time_factors[] = { 1.f, .65f, .45f };
+	static float const max_speed = 24.f;
+	float const				min_force_time = ThrowMinVelTime(way, ph_world->Gravity());
+	m_throw_enabled = false;
+	for (float factor : time_factors) {
+		Fvector				velocity = way;
+		TransferenceToThrowVel(velocity, factor*min_force_time, ph_world->Gravity());
+		if ((factor < 1.f) && (velocity.magnitude() > max_speed))
+			break;
 
-	check_throw_trajectory(time);
+		m_throw_velocity = velocity;
+		check_throw_trajectory(factor*min_force_time);
+		if (m_throw_enabled)
+			break;
+	}
 
 	m_throw_velocity.mul(::Random.randF(.99f, 1.01f));
 }
@@ -2683,6 +2695,8 @@ bool CAI_Stalker::can_kill_member_by_throw(const CGrenade &grenade, const Fvecto
 // the target is set and the grenade is in its slot then
 bool CAI_Stalker::should_throw_grenade()
 {
+	static const u32		throw_search_interval = 500;
+
 	// do not throw grenades too often
 	if ((last_throw_time() + throw_time_interval() >= Device.dwTimeGlobal) || avoids_enemy())
 		return				(false);
@@ -2724,24 +2738,37 @@ bool CAI_Stalker::should_throw_grenade()
 	if (Position().distance_to_sqr(position) < _sqr(min_throw_distance))
 		return				(false);
 
-	if (!agent_manager().member().can_throw_grenade() || can_kill_member_by_throw(*grenade, position))
+	if (!agent_manager().member().can_throw_grenade())
 		return				(false);
-
-	// setup throw target
-	throw_target			(position, enemy_vertex_id, const_cast<CEntityAlive*>(enemy));
 
 	// here we should check if we are unable to stop grenade throwing
 	// in this case we should return true
-	if (inventory().ActiveItem() == grenade)
+	if (inventory().ActiveItem() == grenade) {
+		throw_target		(position, const_cast<CEntityAlive*>(enemy));
 		return				(true);
+	}
 
-	// do not throw grenades when throw trajectory is obstructed
-	if (!throw_enabled())
+	// the search costs rays
+	if (Device.dwTimeGlobal < m_throw_search_time)
 		return				(false);
+	m_throw_search_time		= Device.dwTimeGlobal + throw_search_interval;
+
+	// setup throw target, do not throw grenades when throw trajectory is obstructed
+	bool					found = false;
+	if (!can_kill_member_by_throw(*grenade, position)) {
+		throw_target		(position, enemy_vertex_id, const_cast<CEntityAlive*>(enemy));
+		found				= throw_enabled();
+	}
+	bool const				PROBE_straight = found; // PROBE
+	if (!found && !find_throw_target(*grenade, position, enemy_vertex_id, const_cast<CEntityAlive*>(enemy))) {
+		static u32 PROBE_refused = 0; if (!(++PROBE_refused % 20)) Msg("PROBE_THROWN refused %d times, the last by %d, enemy %.1f m, comrades there %d", PROBE_refused, ID(), Position().distance_to(position), can_kill_member_by_throw(*grenade, position)); // PROBE
+		return				(false);
+	}
+	Msg("PROBE_THROWN %d rank %d throws %s, enemy %.1f m, falls %.1f m from him, speed %.1f", ID(), Rank(), PROBE_straight ? "at him" : "to the corner", Position().distance_to(position), m_throw_target_position.distance_to(position), m_throw_velocity.magnitude()); // PROBE
 
 	// do throw grenade
 	take_grenade			(*grenade);
-	add_danger_location		(position, CExplosive::GetDangerRadius(*grenade->cNameSect()));
+	add_danger_location		(m_throw_target_position, CExplosive::GetDangerRadius(*grenade->cNameSect()));
 	return					(true);
 }
 
