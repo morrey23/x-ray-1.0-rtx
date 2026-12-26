@@ -27,7 +27,7 @@ static float GetStep(float from, float to, float at)
 	return					share * share * (3.f - 2.f * share);
 }
 
-CEffect_Fog::CEffect_Fog() : m_floor(0.f), m_next(0), m_is_known(false)
+CEffect_Fog::CEffect_Fog() : m_floor(0.f), m_open(0.f), m_next(0), m_is_known(false)
 {
 	m_layer.top				= 0.f;
 	m_layer.soft			= 1.f;
@@ -55,12 +55,23 @@ void CEffect_Fog::UpdateFloor()
 	do {
 		const Fvector		from	= { (corner[0] + int(m_next % GRID)) * grid_step, eye.y + 60.f, (corner[1] + int(m_next / GRID)) * grid_step };
 		collide::rq_result	result;
-		float&				height	= m_heights[m_next];
-		height				= g_pGameLevel->ObjectSpace.RayPick(from, Fvector().set(0.f, -1.f, 0.f), 160.f, collide::rqtStatic, result, NULL) ? from.y - result.range : flt_max;
-		// under the earth there is no weather
-		if (height < flt_max && g_pGameLevel->ObjectSpace.RayPick(Fvector().set(from.x, height + 1.f, from.z), Fvector().set(0.f, 1.f, 0.f), 100.f, collide::rqtStatic, result, NULL))
-			height			= flt_max;
+		m_heights[m_next]	= g_pGameLevel->ObjectSpace.RayPick(from, Fvector().set(0.f, -1.f, 0.f), 160.f, collide::rqtStatic, result, NULL) ? from.y - result.range : flt_max;
 	} while (++m_next < GRID * GRID && !m_is_known);
+}
+
+// A cellar or a laboratory has no weather, a house has windows.
+void CEffect_Fog::UpdateOpen()
+{
+	const u32				count	= m_is_known ? 3 : 200;
+	u32						open	= 0;
+	for (u32 i = 0; i < count; ++i) {
+		Fvector				up;
+		up.random_dir		();
+		up.y				= _abs(up.y);
+		collide::rq_result	result;
+		open				+= !g_pGameLevel->ObjectSpace.RayPick(Device.vCameraPosition, up, 300.f, collide::rqtStatic, result, NULL);
+	}
+	m_open					= m_is_known ? m_open + (float(open) / float(count) - m_open) * (1.f - expf(-Device.fTimeDelta / 8.f)) : float(open) / float(count);
 }
 
 void CEffect_Fog::OnFrame(u32 day, float time)
@@ -92,20 +103,26 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 		return;
 
 	UpdateFloor				();
+	UpdateOpen				();
+	much					*= GetStep(.003f, .02f, m_open);
 	float					heights	[GRID * GRID];
 	CopyMemory				(heights, m_heights, sizeof(heights));
 	const u32				low		= GRID * GRID / 8;		// the very lowest may be a well
 	std::nth_element		(heights, heights + low, heights + GRID * GRID);
 	if (heights[low] == flt_max)
 		return;
-	m_floor					= m_is_known ? m_floor + (heights[low] - m_floor) * (1.f - expf(-Device.fTimeDelta / 6.f)) : heights[low];
+	// who stands in the lowest place of all has it up to his knees or to his belt, and not over his head
+	collide::rq_result		under;
+	const float				own_floor	= g_pGameLevel->ObjectSpace.RayPick(Device.vCameraPosition, Fvector().set(0.f, -1.f, 0.f), 6.f, collide::rqtStatic, under, NULL) ? Device.vCameraPosition.y - under.range : flt_max;
+	const float				floor	= _min(heights[low], own_floor);
+	m_floor					= m_is_known ? m_floor + (floor - m_floor) * (1.f - expf(-Device.fTimeDelta / 6.f)) : floor;
 	m_is_known				= true;
 
 	switch (kind) {
 	case kLow:
-		m_layer.top			= m_floor + (.3f + 1.6f * own) * much;
-		m_layer.soft		= .45f;
-		m_layer.thickness	= (.22f + .3f * GetHash(day, 4)) * much;
+		m_layer.top			= m_floor + (.25f + .9f * own) * much;
+		m_layer.soft		= .2f;
+		m_layer.thickness	= (.16f + .24f * GetHash(day, 4)) * much;
 		m_layer.color.set	(.80f, .81f, .78f);
 		break;
 	case kThick:

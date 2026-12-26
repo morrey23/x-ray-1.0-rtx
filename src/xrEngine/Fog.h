@@ -28,10 +28,12 @@ public:
 private:
 	enum							{ GRID = 5 };	// places along a side of it, where the ground is asked for
 	void							UpdateFloor		();
+	void							UpdateOpen		();
 
 	Layer							m_layer;
 	float							m_floor;		// how high the low places around the eye lie
-	float							m_heights	[GRID * GRID];	// flt_max where there is no ground under the sky
+	float							m_open;			// share of the ways up from the eye that lead to the sky: under the earth there is none
+	float							m_heights	[GRID * GRID];	// flt_max where there is no ground
 	int								m_corner	[2];	// of the grid, in steps
 	u32								m_next;			// of m_heights to ask for
 	bool							m_is_known;		// all of them have been asked for once
