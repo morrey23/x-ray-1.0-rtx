@@ -194,7 +194,7 @@ EMovementDirection CStalkerAnimationManager::legs_direction	(float yaw, bool sta
 	const CStalkerMovementManager	&movement = object().movement();
 	float const					body_offset = movement.body_orientation().current.yaw - yaw;
 	float const					head_offset = movement.head_orientation().current.yaw - yaw;
-	float const					max_difference = PI_DIV_4 + (started ? direction_hysteresis : PI_DIV_2);
+	float const					max_difference = (started ? PI_DIV_4 : PI_DIV_2) + direction_hysteresis;
 	if (direction_difference(body_offset,m_current_direction) <= max_difference)
 		return					(m_current_direction);
 

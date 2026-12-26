@@ -317,6 +317,30 @@ static void PROBE_feet(CAI_Stalker& object, CStalkerAnimationManager& manager, I
 	if (slip > 40.f) Msg("PROBE_FEET %d %s slip %.0f : goes %.0f, path %.0f (%d), body %.0f, head %.0f, steps %d, wants %d, mental %d move %d speed %.1f of %.1f, turn %.2f", object.ID(), PROBE_name(animated, manager.legs().animation()), slip, rad2deg(-real_yaw), rad2deg(-yaw), known, rad2deg(body), rad2deg(object.movement().head_orientation().current.yaw), direction, wished, object.movement().mental_state(), object.movement().movement_type(), way.magnitude()/seconds, object.movement().speed(), object.movement().turn_factor());
 }
 
+// PROBE : how fast the standing foot moves over the ground, in windows of a third of a second, with everything that may be the reason
+static void PROBE_slide(CAI_Stalker& object, CStalkerAnimationManager& manager, IKinematicsAnimated& animated)
+{
+	struct record { Fvector start, l, r; u32 time, last, frames; float slide; MotionID motion; float blend, turn, wished; };
+	static xr_map<u16,record> records;
+	CBlend* legs = manager.legs().blend();
+	if (!legs || (Device.dwFrame > object.Visual()->getVisData().hom_frame + 3)) { records.erase(object.ID()); return; }
+	IKinematics& bones = *object.Visual()->dcast_PKinematics();
+	Fvector l, r; object.XFORM().transform_tiny(l, bones.LL_GetTransform(bones.LL_BoneID("bip01_l_foot")).c); object.XFORM().transform_tiny(r, bones.LL_GetTransform(bones.LL_BoneID("bip01_r_foot")).c); l.y = r.y = 0.f;
+	Fvector here = object.Position(); here.y = 0.f;
+	auto i = records.find(object.ID());
+	if ((i == records.end()) || !(i->second.motion == manager.legs().animation()) || (Device.dwTimeGlobal > i->second.last + 100)) {
+		record now; now.start = here; now.l = l; now.r = r; now.time = now.last = Device.dwTimeGlobal; now.frames = 0; now.slide = 0.f; now.motion = manager.legs().animation(); now.blend = legs->blendAmount; now.turn = object.movement().turn_factor(); now.wished = object.movement().speed();
+		records[object.ID()] = now; return;
+	}
+	record& w = i->second; if (w.last == Device.dwTimeGlobal) return;
+	float const step = float(Device.dwTimeGlobal - w.last)/1000.f; w.slide += _min(l.distance_to(w.l), r.distance_to(w.r)); w.l = l; w.r = r; w.last = Device.dwTimeGlobal; ++w.frames; (void)step;
+	if (Device.dwTimeGlobal < w.time + 330) return;
+	float const time = float(Device.dwTimeGlobal - w.time)/1000.f, speed = here.distance_to(w.start)/time;
+	Fvector way = Fvector().sub(here, w.start); float side = way.magnitude() > EPS_L ? rad2deg(angle_normalize_signed(object.movement().body_orientation().current.yaw + way.getH())) : 0.f;
+	if (speed > .3f) Msg("PROBE_SLIDE %d %s slide %.2f body %.2f told %.2f legs x%.2f def %.2f mixed %.2f turn %.2f side %.0f frames %d state %d mental %d wound %.2f factor %.2f far %.0f", object.ID(), PROBE_name(animated, w.motion), w.slide/time, speed, w.wished, legs->speed, animated.LL_GetMotionDef(w.motion)->Speed(), w.blend, w.turn, side, w.frames, object.movement().body_state(), object.movement().mental_state(), object.wound_speed(), object.movement().speed_factor(), object.Position().distance_to(Device.vCameraPosition));
+	records.erase(object.ID());
+}
+
 // PROBE : who does not move at all for longer than two seconds
 static void PROBE_frozen(CAI_Stalker& object, CStalkerAnimationManager& manager, IKinematicsAnimated& animated)
 {
@@ -343,6 +367,7 @@ void CStalkerAnimationManager::update						()
 	try {
 		update_impl			();
 		PROBE_frozen(object(), *this, *m_skeleton_animated); // PROBE
+		if (object().g_Alive()) PROBE_slide(object(), *this, *m_skeleton_animated); // PROBE
 		if (object().g_Alive()) PROBE_feet(object(), *this, *m_skeleton_animated, m_previous_speed_direction, m_current_direction); // PROBE
 	}
 	catch(...) {
