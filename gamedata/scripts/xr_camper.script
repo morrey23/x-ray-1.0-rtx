@@ -29,6 +29,16 @@ function evaluator_end:evaluate()
 end
 
 --' Обычный комбат или кемперский
+-- the one who only keeps a post fights like everybody else as soon as he sees the enemy or is hit, and comes back when it is over.
+-- Those whom the story ties to a place stay there : snipers, radius = 0, and the one who goes through to the end of his way (no_retreat)
+local fight_distance = 70
+local fight_time = 45000		-- so long he looks for an enemy whom he does not see any more
+local hit_time = 5000
+
+local function keeps_post(st)
+	return not st.sniper and not st.no_retreat and st.radius > 0
+end
+
 class "evaluator_close_combat" (property_evaluator)
 function evaluator_close_combat:__init(name, storage) super (nil, name)
 	self.a = storage
@@ -65,13 +75,20 @@ function evaluator_close_combat:evaluate()
 	end
 
 	if self.close_combat == false then
-		self.close_combat = self.object:position():distance_to(self.object:memory_position(self.object:best_enemy())) < self.a.radius
+		local enemy = self.object:best_enemy()
+		local distance = self.object:position():distance_to(self.object:memory_position(enemy))
+		self.close_combat = distance < self.a.radius
+		if not self.close_combat and keeps_post(self.a) then
+			local hit = self.a.hit_time ~= nil and time_global() - self.a.hit_time < hit_time
+			self.close_combat = hit or (distance < fight_distance and self.object:see(enemy))
+		end
+		if self.close_combat then log(string.format("PROBE_POST %d leaves his post %s, enemy %.0f m", self.object:id(), tostring(db.storage[self.object:id()].active_section), distance)) end -- PROBE
 	end
 
 	if self.close_combat == true then		
 		local a = self.object:memory_time(self.object:best_enemy())
 		if a then
-			if time_global() - a > 20000 then
+			if time_global() - a > (keeps_post(self.a) and fight_time or 20000) then
 				self.close_combat = false
 			end
 		else			
@@ -462,6 +479,11 @@ function action_patrol:get_next_point(flag)
 		end
 	end
 	return self.a.last_look_point
+end
+function action_patrol:hit_callback(obj, amount, local_direction, who, bone_index)
+	if amount > 0 and who ~= nil then
+		self.a.hit_time = time_global()
+	end
 end
 function action_patrol:process_point(mode, number)
 	return false
