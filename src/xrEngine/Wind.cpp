@@ -843,10 +843,8 @@ void CEffect_Wind::FillSmoke(SmokeBox& box, const Fvector& eye)
 		box.low.min			(Fvector().set(middle.x - ball.w, middle.y - ball.w, middle.z - ball.w));
 		box.high.max		(Fvector().set(middle.x + ball.w, middle.y + ball.w, middle.z + ball.w));
 	}
-	if (box.low.x > box.high.x)
-		return;
 
-	// who runs leaves a trace in it
+	// who runs leaves a trace in it, and in the dust that a beam of light shows : there needs to be no smoke for that
 	xr_vector<ISpatial*>	nearest;
 	g_SpatialSpace->q_sphere	(nearest, 0, STYPE_REACTTOSOUND, eye, 25.f);
 	for (u32 i = 0; i < nearest.size() && box.stir_count < SmokeBox::STIRS; ++i) {
