@@ -118,11 +118,11 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 		m_layer.top			= m_floor + 25.f;
 		m_layer.soft		= 30.f;
 		m_layer.thickness	= (.008f + .016f * own) * much;
-		m_layer.color.set	(.62f, .50f, .38f);
+		m_layer.color.set	(.58f, .53f, .45f);
 		// the sun is a dull disc in it, and all the light that is left is yellow
-		env.sun_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(.80f, .58f, .36f), much));
-		env.sky_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(.88f, .74f, .56f), much));
-		env.fog_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(1.05f, .85f, .62f), much));
+		env.sun_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(.84f, .71f, .55f), much));
+		env.sky_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(.90f, .82f, .70f), much));
+		env.fog_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(.98f, .89f, .76f), much));
 		break;
 	default:				NODEFAULT;
 	}
