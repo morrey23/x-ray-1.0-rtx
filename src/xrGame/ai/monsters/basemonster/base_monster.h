@@ -138,6 +138,7 @@ public:
 
 	virtual void			HitEntity						(const CEntity *pEntity, float fDamage, float impulse, Fvector &dir);
 	virtual	void			HitEntityInJump					(const CEntity *pEntity) {}
+	virtual bool			can_use_agressive_jump			(const CObject *enemy) {return false;}	// from nearby and more often
 
 	virtual	void			on_before_sell					(CInventoryItem *item);
 			float			GetSatiety						()							{return 0.5f;}

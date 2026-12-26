@@ -122,7 +122,7 @@ void CControlJump::start_jump(const Fvector &point)
 			// check nodes in direction
 			Fvector target_point;
 			target_point.mad(m_object->Position(), m_object->Direction(), dist);
-			prepared = is_way_straight(target_point);
+			prepared = (dist < m_object->Position().distance_to_xz(point)) && is_way_straight(target_point);
 
 			// node is checked, so try to build path
 			if (prepared) {
@@ -425,7 +425,8 @@ void CControlJump::remove_links(CObject *O)
 
 bool CControlJump::can_jump(CObject *target)
 {
-	if (m_time_next_allowed > Device.dwTimeGlobal) return false;
+	const bool	aggressive		= m_object->can_use_agressive_jump(target);
+	if (m_time_next_allowed > Device.dwTimeGlobal + (aggressive ? 2*m_delay_after_jump/3 : 0)) return false;
 
 	Fvector source_position		= m_object->Position	();
 	Fvector target_position;
@@ -433,7 +434,7 @@ bool CControlJump::can_jump(CObject *target)
 
 	// проверка на dist
 	float dist = source_position.distance_to(target_position);
-	if ((dist < m_min_distance) || (dist > m_max_distance)) return false;
+	if ((dist < (aggressive ? _min(1.f, m_min_distance) : m_min_distance)) || (dist > m_max_distance)) return false;
 
 	// получить вектор направления и его мир угол
 	float		dir_yaw = Fvector().sub(target_position, source_position).getH();
@@ -442,7 +443,7 @@ bool CControlJump::can_jump(CObject *target)
 	// проверка на angle
 	float yaw_current, yaw_target;
 	m_object->control().direction().get_heading(yaw_current, yaw_target);
-	if (angle_difference(yaw_current, dir_yaw) > m_max_angle) return false;
+	if (angle_difference(yaw_current, dir_yaw) > (aggressive ? _max(PI_DIV_6, m_max_angle) : m_max_angle)) return false;
 	
 	// check if target on the same floor etc
 	if (_abs(target_position.y-source_position.y) > m_max_height) return false;

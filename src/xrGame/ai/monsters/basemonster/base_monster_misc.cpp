@@ -51,7 +51,7 @@ void CBaseMonster::UpdateMemory()
 
 }
 
-// no path leads to one who has climbed on something, only teeth may get him there
+// no path leads to one who has climbed on something, only teeth or a leap may get him there
 bool CBaseMonster::can_reach(const CEntityAlive &enemy)
 {
 	static const float			max_distance = 1.2f, max_height = 1.4f;
@@ -64,7 +64,7 @@ bool CBaseMonster::can_reach(const CEntityAlive &enemy)
 		movement().restrictions().accessible(position))
 		return					(true);
 
-	return						(!MeleeChecker.should_stop_melee(&enemy));
+	return						(!MeleeChecker.should_stop_melee(&enemy) || can_use_agressive_jump(&enemy));
 }
 
 // he does not give up at once
