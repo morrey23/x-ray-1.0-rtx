@@ -60,7 +60,7 @@ const float	RUN_TO_COVER_DISTANCE	= 2.f;		// nearer than that he walks
 // the sudden attack
 const float	RUN_TO_ENEMY_DISTANCE	= 15.f;		// nearer than that he walks
 const float	WALK_TO_ENEMY_DISTANCE	= 8.f;		// nearer than that he crouches
-const float	SURE_SHOT_DISTANCE		= 4.f;
+const float	SURE_SHOT_DISTANCE		= 4.f;		// of the worst shot
 const u32	APPROACH_INTERVAL		= 1500;		// between two searches for a dark way, they cost rays
 const float	MIN_DROP_BACK_STEP		= 4.f;		// into the dark, when he has been noticed
 const float	MAX_DROP_BACK_STEP		= 15.f;
@@ -1668,6 +1668,12 @@ bool CStalkerActionSuddenAttack::drop_back					(const CEntityAlive &enemy, const
 	return								(true);
 }
 
+// the one who shoots well does not go nearer than he needs, there he would be noticed and lose what he has gained
+float CStalkerActionSuddenAttack::sure_shot_distance		() const
+{
+	return								(SURE_SHOT_DISTANCE + _max(object().range().m_min - SURE_SHOT_DISTANCE,0.f)*_sqr(object().rank_cover()));
+}
+
 void CStalkerActionSuddenAttack::execute					()
 {
 #ifdef TEST_MENTAL_STATE
@@ -1710,7 +1716,8 @@ void CStalkerActionSuddenAttack::execute					()
 
 	CMemberOrder						&order = object().agent_manager().member().member(&object());
 	float const							distance = object().Position().distance_to(mem_object.m_object_params.m_position);
-	if ((!visible_now || (distance >= SURE_SHOT_DISTANCE)) && freeze(*object().memory().enemy().selected())) {
+	bool const							sure = visible_now && (distance < (order.detour() ? SURE_SHOT_DISTANCE : sure_shot_distance()));
+	if (!sure && freeze(*object().memory().enemy().selected())) {
 		// it is better to go on where the other one does not look
 		if ((distance >= WALK_TO_ENEMY_DISTANCE) && object().watched_by(*object().memory().enemy().selected()))
 			order.detour				(true);
@@ -1732,6 +1739,16 @@ void CStalkerActionSuddenAttack::execute					()
 	if (order.detour() && object().agent_manager().plan().in_place(&object())) {
 		// he waits for the others
 	}
+	else if (sure) {
+		object().movement().set_body_state				(eBodyStateCrouch);
+		object().movement().set_movement_type			(eMovementTypeStand);
+
+		// when the enemy is within reach he strikes instead, that is another action
+		if (object().should_attack_melee())
+			m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
+		else
+			fire					();
+	}
 	else if (distance >= (m_movement_type == eMovementTypeWalk ? 2.f*RUN_TO_ENEMY_DISTANCE : RUN_TO_ENEMY_DISTANCE)) {
 		object().movement().set_body_state				(eBodyStateStand);
 		object().movement().set_movement_type			(eMovementTypeRun);
@@ -1745,21 +1762,9 @@ void CStalkerActionSuddenAttack::execute					()
 			aim_ready									();
 		}
 		else {
-			if ((distance >= SURE_SHOT_DISTANCE) || !visible_now) {
-				object().movement().set_body_state		(eBodyStateCrouch);
-				object().movement().set_movement_type	(m_movement_type);
-				aim_ready								();
-			}
-			else {
-				object().movement().set_body_state		(eBodyStateCrouch);
-				object().movement().set_movement_type	(eMovementTypeStand);
-
-				// when the enemy is within reach he strikes instead, that is another action
-				if (object().should_attack_melee())
-					m_storage->set_property	(eWorldPropertyUseSuddenness,	false);
-				else
-					fire					();
-			}
+			object().movement().set_body_state			(eBodyStateCrouch);
+			object().movement().set_movement_type		(m_movement_type);
+			aim_ready									();
 		}
 	}
 

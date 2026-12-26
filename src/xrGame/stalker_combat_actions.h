@@ -237,6 +237,7 @@ private:
 private:
 			void		approach					(const Fvector &enemy_position, u32 enemy_level_vertex_id);
 			bool		drop_back					(const CEntityAlive &enemy, const Fvector &enemy_position);
+			float		sure_shot_distance				() const;
 
 public:
 						CStalkerActionSuddenAttack	(CAI_Stalker *object, LPCSTR action_name = "");
