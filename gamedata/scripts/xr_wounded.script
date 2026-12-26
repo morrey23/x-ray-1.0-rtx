@@ -14,7 +14,7 @@ end
 function evaluator_wound:evaluate ()
 	if self.a.wounded_set ~= true then return false end
 	
---'	self.a.wound_manager:update()
+	self.a.wound_manager:refresh()
 	if self.mgr == nil then
 		self.mgr = self.object:motivation_action_manager()
 	end
@@ -187,6 +187,14 @@ function Cwound_manager:__init(npc, storage)
 	self.npc = npc
 	self.a = storage
 	self.can_use_medkit = false
+end
+-- a bullet is told of before the health falls: who had a twentieth of it left went about till the next one
+function Cwound_manager:refresh()
+	local hp, psy = math.floor(100*self.npc.health), math.floor(100*self.npc.psy_health)
+	if hp ~= self.last_hp or psy ~= self.last_psy then
+		self.last_hp, self.last_psy = hp, psy
+		self:update()
+	end
 end
 function Cwound_manager:update()
 	hp	= 100*self.npc.health

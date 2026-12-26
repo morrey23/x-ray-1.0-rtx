@@ -23,7 +23,7 @@ end
 function drag.fall()
 	local n = level.object_by_id(drag.own[1])
 	if not n then log("DRAG nobody to fall") return end
-	n.health = 0.12 - n.health
+	n.health = 0.05 - n.health
 	safe(drag.own, drag.safe) n:invulnerable(true)
 	log(string.format("DRAG %d falls at %.1f %.1f, health %.2f", n:id(), n:position().x, n:position().z, n.health))
 end

@@ -44,6 +44,7 @@ public:
 			bool		fire_at_thing				();			// a barrel near the enemy, false if there is none
 			void		hit							(const CEntityAlive &enemy, const Fvector &direction, float power, float impulse, LPCSTR bone_name);	// with his hands or with a thing
 			void		shake						(CEntityAlive &enemy, const Fvector &direction, float factor);	// the camera, if it is the actor
+			float		enemy_distance				() const;
 			void		aim_ready					();
 			void		aim_ready_force_full		();
 			void		look_around					(const Fvector &enemy_position);

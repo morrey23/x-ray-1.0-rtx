@@ -634,6 +634,14 @@ float CAI_Stalker::evaluate(const CInventoryItem *item) const
 	if (!enemy || !weapon)
 		return				(result);
 
+	// with a bullet in his arm he puts the long one away and fires his pistol, if he has one
+	if (arm_wounded() && (weapon->ef_weapon_type() != pistol_type))
+		for (const CInventoryItem *other : inventory().m_all) {
+			const CWeapon	*pistol = smart_cast<const CWeapon*>(other);
+			if (pistol && (pistol->ef_weapon_type() == pistol_type) && pistol->can_kill())
+				return		(reload_factor*result);
+		}
+
 	// a rocket waits for a target that is worth it, a grenade is not for one who is near or for a beast
 	if (weapon->ef_weapon_type() == launcher_type) {
 		float const		distance = launcher_factor*(inventory().ActiveItem() == item ? draw_distance : hold_distance);
@@ -2436,7 +2444,9 @@ void CAI_Stalker::wounded(bool value)
 
 	if (fights_on() && !value) PROBE_last_stand(*this, "gets up"); // PROBE
 	m_wounded = value;
-	m_fights_on = value && can_fight_on() && (::Random.randF() < rank_last_stand());
+	// nothing is wrong with his hands when it is his leg
+	static float const			leg_last_stand = .75f;
+	m_fights_on = value && can_fight_on() && (::Random.randF() < (leg_wounded() ? _max(rank_last_stand(), leg_last_stand) : rank_last_stand()));
 	m_feigns = m_fights_on && pSettings->section_exist("communities_feigning") && (::Random.randF() < READ_IF_EXISTS(pSettings, r_float, "communities_feigning", *CharacterInfo().Community().id(), 0.f));
 	if (m_feigns) Msg("PROBE_FEIGN %d (%s, rank %d) lies as if he could do nothing", ID(), *CharacterInfo().Community().id(), Rank()); // PROBE
 	if (value) PROBE_last_stand(*this, m_fights_on ? "falls and fights on" : "falls and lies"); // PROBE
@@ -2692,9 +2702,10 @@ void CAI_Stalker::add_danger_location(const Fvector &position, float radius)
 // before it is in his hand he may still change his mind
 bool CAI_Stalker::can_kill_member_by_throw(const CGrenade &grenade, const Fvector &position) const
 {
-	static const float		throw_time = 4.5f;			// he takes it out and throws, it lies there for a while
+	static const float		throw_time = 2.f;			// he takes it out and throws
+	static const float		run_factor = .6f;			// of the radius, those who are farther run away while it lies there, he cries of it
 
-	return					(can_kill_member_by_grenade(position, CExplosive::GetDangerRadius(*grenade.cNameSect()), throw_time));
+	return					(can_kill_member_by_grenade(position, run_factor*CExplosive::GetDangerRadius(*grenade.cNameSect()), throw_time));
 }
 
 // the target is set and the grenade is in its slot then
