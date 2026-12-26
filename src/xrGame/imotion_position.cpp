@@ -16,6 +16,7 @@
 #include "death_anims.h"
 #include "CharacterPhysicsSupport.h"
 #include "Geometry.h"
+#include "motion_room.h"
 #ifdef	DEBUG
 #include "phdebug.h"
 #endif
@@ -35,7 +36,6 @@ static const float collide_adwance_delta = 2.f*max_collide_timedelta;
 static const float depth_resolve = 0.01f;
 static const float floor_depth = 0.1f;//the feet and the knees go into the floor by 5-9 cm while he falls, but a rag that begins inside a crate stays there
 static const float max_start_depth = 0.2f;
-static const u32 choice_moments = 8;//a motion is looked at so many times, the fastest one flies 27 cm between them
 static const u32 push_out_steps = 4;
 
 imotion_position::imotion_position(): 
@@ -83,7 +83,6 @@ static float wall_depth = 0;
 static Fvector wall_shift = {0,0,0};//the way out of the deepest wall
 static float weapon_depth = 0;
 static CPhysicsShellHolder* PROBE_obj = 0; static Fvector PROBE_normal = {0,0,0}, PROBE_pos = {0,0,0}; static float PROBE_floor = 0, PROBE_wall = 0; // PROBE
-static u32 PROBE_collides = 0; // PROBE
 static void  get_depth( bool& do_colide, bool bo1, dContact& c, SGameMtl * /*material_1*/, SGameMtl * /*material_2*/)
 {
 	if( c.geom.depth > depth ) { dxGeomUserData* u = bo1 ? retrieveGeomUserData( c.geom.g2 ) : retrieveGeomUserData( c.geom.g1 ); PROBE_obj = u ? static_cast<CPhysicsShellHolder*>(u->ph_ref_object) : 0; } // PROBE
@@ -454,7 +453,6 @@ void imotion_position::collide_bones( )
 	depth = 0;
 	wall_depth = 0;
 	weapon_depth = 0;
-	++PROBE_collides; // PROBE
 	shell->CollideAll( );
 }
 
@@ -583,21 +581,6 @@ static void set_blends_motion( const MotionID& m, PlayCallback cb, IKinematicsAn
 	KA.LL_IterateBlends( cbl );
 }
 
-//the pose after dt : unlike LL_UpdateTracks it calls nobody at the end of a motion and destroys nothing
-static void update_blends( float dt, IKinematicsAnimated& KA )
-{
-	struct upbl: public IterateBlendsCallback, private boost::noncopyable
-	{
-		const float	dt;
-		upbl( float _dt ): dt( _dt ){}
-		virtual	void	operator () ( CBlend &B ) 
-		{
-			B.update( dt, 0 );
-		}
-	} cbl( dt );
-	KA.LL_IterateBlends( cbl );
-}
-
 //he is not pushed along his way but put somewhere else, the side of a wall he came from is not known any more
 static void clear_pushing( CPhysicsShell& shell )
 {
@@ -613,75 +596,35 @@ static void clear_pushing( CPhysicsShell& shell )
 	}
 }
 
-//how many of the moments pass before he goes into a wall
-u32 imotion_position::calc_free_moments( const MotionID& m, IKinematicsAnimated& KA )
-{
-	u32	sv_blends_num = blends_num( KA );
-	buffer_vector<sblend_save> saved_blends( _alloca( sv_blends_num*sizeof( sblend_save ) ), sv_blends_num );
-	save_blends( saved_blends, KA );
-	set_blends_motion( m, anim_callback, KA );
-
-	const float dt = KA.get_animation_length( m )/choice_moments;
-	u32 i = 0;
-	for( ; i < choice_moments; ++i )
-	{
-		update_blends( dt, KA );
-		force_calculate_bones( KA );
-		clear_pushing( *shell );
-		collide_bones( );
-		if( depth > start_depth + depth_resolve )
-			break;
-	}
-	clear_pushing( *shell );
-	restore_blends( saved_blends );
-	return i;
-}
-
 //plays the first motion that has room, or the one that goes on for the longest time
 void imotion_position::select_motion( IKinematicsAnimated& KA )
 {
-	CTimer PROBE_timer; PROBE_timer.Start(); PROBE_collides = 0; // PROBE
-	//the feet are not put on the ground while he only tries, but the root goes with the motion
-	const UpdateCallback	visual_callback	= saved_visual_callback;
-	const Fmatrix			root			= shell->PKinematics()->LL_GetTransform( 0 );
-	saved_visual_callback	= 0;
-	disable_update( false );
+	CPhysicsShellHolder *obj= static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() );
+	VERIFY( obj );
+	clear_pushing( *shell );
 
+	motion_room::request	wish;
+	wish.m_object		= obj;
+	wish.m_position		= obj->XFORM().c;
+	wish.m_direction.set( obj->XFORM().k.x, 0.f, obj->XFORM().k.z ).normalize_safe( );
+	wish.m_motions.push_back( blend->motionID );
 	const u32			count = others ? others->count() : 0;
 	const u32			first = count ? ::Random.randI( count ) : 0;
-	xr_vector<MotionID>	tried;
-	MotionID			best = blend->motionID;
-	float				best_time = 0.f;
-	for( u32 i = 0; i <= count; ++i )
+	for( u32 i = 0; i < count; ++i )
 	{
-		const MotionID m = i ? others->motion( ( first + i ) % count ) : blend->motionID;
-		if( std::find( tried.begin(), tried.end(), m ) != tried.end() )
-			continue;
-		tried.push_back( m );
-
-		const u32	moments	= calc_free_moments( m, KA );
-		const float	time	= moments*KA.get_animation_length( m );
-		if( time > best_time )
-		{
-			best		= m;
-			best_time	= time;
-		}
-		if( moments == choice_moments )
-		{
-			best		= m;
-			break;
-		}
+		const MotionID m = others->motion( ( first + i ) % count );
+		if( std::find( wish.m_motions.begin(), wish.m_motions.end(), m ) == wish.m_motions.end() )
+			wish.m_motions.push_back( m );
 	}
-	set_blends_motion( best, anim_callback, KA );
-	if( best_time == 0.f )
-		flags.set( fl_switch_dm_toragdoll, TRUE );
+	wish.m_min_time		= EPS_L;
+	wish.m_max_depth	= start_depth;
+	wish.m_max_floor_difference = 0.f;//he may fall down from there too
 
-	saved_visual_callback	= visual_callback;
-	disable_update( true );
-	shell->PKinematics()->LL_GetTransform( 0 ).set( root );
+	motion_room::place	place;
+	if( !motion_room::find_place( wish, place ) )
+		flags.set( fl_switch_dm_toragdoll, TRUE );
+	set_blends_motion( place.m_motion, anim_callback, KA );
 	force_calculate_bones( KA );
-	{ LPCSTR PROBE_name = "-"; accel_map* PROBE_map = const_cast<shared_motions&>( KA.LL_MotionsSlot( best.slot ) ).cycle(); for( accel_map::iterator I = PROBE_map->begin(); I != PROBE_map->end(); ++I ) if( I->second == best.idx ) PROBE_name = *I->first; // PROBE
-	Msg("PROBE_DEATH %s choice: %s, %.2f of %.2f s free, tried %d of %d motions, %d collisions, %.2f ms", *static_cast<CPhysicsShellHolder*>( shell->get_ElementByStoreOrder( 0 )->PhysicsRefObject() )->cName(), PROBE_name, best_time/choice_moments, KA.get_animation_length( best ), (int)tried.size(), count, PROBE_collides, PROBE_timer.GetElapsed_sec()*1000.f); } // PROBE
 }
 
 void  imotion_position::collide_not_move( IKinematicsAnimated& KA )
