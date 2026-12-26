@@ -50,24 +50,22 @@ void CPsyDogAura::reinit()
 {
 	m_time_actor_saw_phantom	= 0;
 	m_time_phantom_saw_actor	= 0;
-
-	m_actor						= smart_cast<CActor *>(Level().CurrentEntity());
-	VERIFY						(m_actor);
 }
 
 void CPsyDogAura::update_schedule()
 {
-	if (!m_object->g_Alive()) return;
+	// a dog may come to the level before the actor
+	if (!m_object->g_Alive() || !g_actor) return;
 
 	m_time_phantom_saw_actor	= 0;
 
 	// check memory of actor and check memory of phantoms
-	CVisualMemoryManager::VISIBLES::const_iterator	I = m_actor->memory().visual().objects().begin();
-	CVisualMemoryManager::VISIBLES::const_iterator	E = m_actor->memory().visual().objects().end();
+	CVisualMemoryManager::VISIBLES::const_iterator	I = g_actor->memory().visual().objects().begin();
+	CVisualMemoryManager::VISIBLES::const_iterator	E = g_actor->memory().visual().objects().end();
 	for ( ; I != E; ++I) {
 		const CGameObject *obj = (*I).m_object;
 		if (smart_cast<const CPsyDogPhantom *>(obj)) {
-			if (m_actor->memory().visual().visible_now(obj))
+			if (g_actor->memory().visual().visible_now(obj))
 				m_time_actor_saw_phantom = time();
 		}
 	}
@@ -75,13 +73,13 @@ void CPsyDogAura::update_schedule()
 	// check memory and enemy manager of phantoms whether they see actor
 	xr_vector<CPsyDogPhantom*>::iterator it = m_object->m_storage.begin();
 	for (; it !=  m_object->m_storage.end();++it) {
-		if ((*it)->EnemyMan.get_enemy() == m_actor)
+		if ((*it)->EnemyMan.get_enemy() == g_actor)
 			m_time_phantom_saw_actor = time();
 		else {
 			ENEMIES_MAP::const_iterator I = (*it)->EnemyMemory.get_memory().begin();
 			ENEMIES_MAP::const_iterator E = (*it)->EnemyMemory.get_memory().end();
 			for (; I != E; ++I) {
-				if (I->first == m_actor) {
+				if (I->first == g_actor) {
 					m_time_phantom_saw_actor = I->second.time;
 					break;
 				}

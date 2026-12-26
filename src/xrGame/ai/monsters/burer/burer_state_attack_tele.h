@@ -48,6 +48,7 @@ private:
 			bool		CheckTeleStart			();
 			// Выбор подходящих объектов для телекинеза
 			void		SelectObjects			();
+			void		ReleaseObjects			();
 
 			// internal for FindObjects
 			void		FindFreeObjects			(xr_vector<CObject*> &tpObjects, const Fvector &pos);

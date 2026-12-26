@@ -90,6 +90,8 @@ public:
 
 	void		critical_wound			(LPCSTR anim);
 
+	void		remove_links			(CObject *O);
+
 private:
 
 	void		check_attack_jump		();
