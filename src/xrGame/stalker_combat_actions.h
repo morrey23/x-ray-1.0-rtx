@@ -551,6 +551,31 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionHeal
+//////////////////////////////////////////////////////////////////////////
+
+class CStalkerCombatActionHeal : public CStalkerCombatActionGlobalAnimation {
+protected:
+	typedef CStalkerCombatActionGlobalAnimation inherited;
+
+private:
+	MotionID			m_motion;			// of the medicine that he has begun with
+
+public:
+						CStalkerCombatActionHeal		(CAI_Stalker *object, LPCSTR action_name = "");
+	virtual void		initialize						();
+	virtual void		execute							();
+	virtual void		finalize						();
+
+protected:
+	virtual MotionID	select_animation				(bool &animation_movement_controller);
+	virtual void		on_animation_end				();
+
+private:
+			void		start_animation					();
+};
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionSmartCover
 //////////////////////////////////////////////////////////////////////////
 

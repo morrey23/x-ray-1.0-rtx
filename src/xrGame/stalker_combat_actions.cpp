@@ -2826,6 +2826,76 @@ void CStalkerCombatActionHelpWounded::approach		(const CAI_Stalker &wounded)
 }
 
 //////////////////////////////////////////////////////////////////////////
+// CStalkerCombatActionHeal
+//////////////////////////////////////////////////////////////////////////
+
+CStalkerCombatActionHeal::CStalkerCombatActionHeal	(CAI_Stalker *object, LPCSTR action_name) :
+	inherited							(object,action_name)
+{
+}
+
+void CStalkerCombatActionHeal::initialize		()
+{
+	inherited::initialize				();
+
+	object().movement().set_desired_direction	(0);
+	object().movement().set_nearest_accessible_position	();
+	object().movement().set_mental_state		(eMentalStateDanger);
+	object().movement().set_body_state			(eBodyStateCrouch);
+	object().movement().set_movement_type		(eMovementTypeStand);
+	object().sight().setup				(CSightAction(SightManager::eSightTypeCurrentDirection,true));
+	object().CObjectHandler::set_goal	(eObjectActionIdle,object().best_weapon());
+	object().brain().affect_cover		(true);
+
+	start_animation						();
+}
+
+void CStalkerCombatActionHeal::finalize		()
+{
+	inherited::finalize					();
+
+	unbind_global_selector				();
+	if (m_storage->property(eWorldPropertyStartedToHeal) && object().g_Alive())
+		object().on_healing_broken		();
+	m_storage->set_property				(eWorldPropertyStartedToHeal,false);
+}
+
+void CStalkerCombatActionHeal::execute		()
+{
+	inherited::execute					();
+
+	// after a bandage comes a medkit
+	if (!m_storage->property(eWorldPropertyStartedToHeal))
+		start_animation					();
+}
+
+void CStalkerCombatActionHeal::start_animation	()
+{
+	m_motion							= object().healing_motion();
+	if (!m_motion)
+		return;
+
+	m_storage->set_property				(eWorldPropertyStartedToHeal,true);
+	object().animation().remove_bone_callbacks	();
+	object().animation().global().make_inactual	();
+	bind_global_selector				(true);
+	object().animation().global_modifier	(CStalkerAnimationManager::AnimationModifier(&object(),&CAI_Stalker::update_healing_motion));
+	object().on_healing_started			();
+}
+
+MotionID CStalkerCombatActionHeal::select_animation	(bool &animation_movement_controller)
+{
+	animation_movement_controller		= false;
+	return								(m_motion);
+}
+
+void CStalkerCombatActionHeal::on_animation_end	()
+{
+	object().on_healing_completed		();
+	m_storage->set_property				(eWorldPropertyStartedToHeal,false);
+}
+
+//////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionSmartCover
 //////////////////////////////////////////////////////////////////////////
 

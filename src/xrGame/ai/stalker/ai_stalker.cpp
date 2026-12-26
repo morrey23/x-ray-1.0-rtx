@@ -184,6 +184,8 @@ void CAI_Stalker::reinit()
 	m_fights_on = false;
 	m_wound_recovery_enabled = false;
 	m_medkit_time = 0;
+	m_healing = eHealingNone;
+	m_healing_stage = StalkerSpace::eWoundStageNone;
 	set_crawl_motion(eCrawlMotionNone);
 	m_crawl_distance = 0.f;
 	m_crawl_time = 0;
@@ -710,6 +712,10 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float novice_rank_roll = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "roll_novice_k", 0.f);
 	static float expirienced_rank_roll = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "roll_experienced_k", 0.f);
 
+	static float novice_rank_healing = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "healing_novice_k", 0.f);
+	static float expirienced_rank_healing = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "healing_experienced_k", 0.f);
+	static float min_rank_healing = .03f;		// nobody is hopeless
+
 	// a master begins at 900, see the rating in game_relations.ltx; the original game took everybody over 100 for the best
 	float rank_k = float(Rank()) / 900.f;
 	clamp(rank_k, 0.f, 1.f);
@@ -737,6 +743,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankConfusion = _max(personal(novice_rank_confusion, expirienced_rank_confusion), 0.f);
 	m_fRankGrenade = clampr(personal(novice_rank_grenade, expirienced_rank_grenade), 0.f, 1.f);
 	m_fRankRoll = clampr(personal(novice_rank_roll, expirienced_rank_roll), 0.f, 1.f);
+	m_fRankHealing = _max(personal(novice_rank_healing, expirienced_rank_healing), min_rank_healing);
 	m_fRankFright = _max(personal(novice_rank_fright, expirienced_rank_fright), 0.f);
 
 	// the rank does not matter when the profile has a threshold, and the story needs its people where they are
@@ -748,6 +755,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 		m_fRankPanic = m_fRankFright = 0.f;
 	if (pSettings->section_exist("communities_suppression"))
 		m_fRankSuppression *= READ_IF_EXISTS(pSettings, r_float, "communities_suppression", *CharacterInfo().Community().id(), 1.f);
+	m_healing_readiness = pSettings->section_exist("communities_healing") ? READ_IF_EXISTS(pSettings, r_float, "communities_healing", *CharacterInfo().Community().id(), 1.f) : 1.f;
 	if (pSettings->section_exist("communities_last_stand"))
 		m_fRankLastStand *= READ_IF_EXISTS(pSettings, r_float, "communities_last_stand", *CharacterInfo().Community().id(), 1.f);
 
@@ -1140,6 +1148,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 		STOP_PROFILE
 
 		update_wound_stage();
+		update_healing();
 		update_wound_recovery(dt);
 
 			STOP_PROFILE
