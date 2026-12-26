@@ -176,9 +176,9 @@ float CAI_Stalker::GetWeaponAccuracy() const
 	bool const			stands = movement().body_state() == eBodyStateStand;
 	bool const			moves = !movement().path_completed();
 	if (moves && (movement().movement_type() == eMovementTypeRun))
-		base			*= stands ? m_disp_run_stand : m_disp_run_crouch;
+		base			*= 1.f + m_fRankMovement*((stands ? m_disp_run_stand : m_disp_run_crouch) - 1.f);
 	else if ((moves && (movement().movement_type() == eMovementTypeWalk)) || hip_fire_mode())
-		base			*= stands ? m_disp_walk_stand : m_disp_walk_crouch;
+		base			*= 1.f + m_fRankMovement*((stands ? m_disp_walk_stand : m_disp_walk_crouch) - 1.f);
 	else if (zoom_state())
 		base			*= stands ? m_disp_stand_stand : m_disp_stand_crouch;
 	else

@@ -728,6 +728,9 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	static float novice_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_novice_k", 1.f);
 	static float expirienced_rank_suppression = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "suppression_experienced_k", 1.f);
 
+	static float novice_rank_movement = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "movement_novice_k", 1.f);
+	static float expirienced_rank_movement = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "movement_experienced_k", 1.f);
+
 	static float novice_rank_clumsiness = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "clumsiness_novice_k", 1.f);
 	static float expirienced_rank_clumsiness = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "clumsiness_experienced_k", 1.f);
 
@@ -771,6 +774,7 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_fRankCover = _min(personal(novice_rank_cover, expirienced_rank_cover), 1.f);
 	m_fRankPanic = personal(novice_rank_panic, expirienced_rank_panic);
 	m_fRankSuppression = personal(novice_rank_suppression, expirienced_rank_suppression);
+	m_fRankMovement = _max(personal(novice_rank_movement, expirienced_rank_movement), 0.f);
 	m_fRankRecovery = _max(personal(novice_rank_recovery, expirienced_rank_recovery), 0.f);
 	m_fRankLastStand = personal(novice_rank_last_stand, expirienced_rank_last_stand);
 	static float const last_chance = READ_IF_EXISTS(pSettings, r_float, "ranks_properties", "last_chance", 0.f);
