@@ -493,6 +493,9 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 
 	m_character_shell_control.set_fatal_impulse( H );
 
+	// the rest of the burst does not throw the body about, whether it falls by a motion or by itself
+	m_flags.set( fl_block_hit, TRUE );
+
 	if( !is_imotion( m_interactive_motion ) )
 	{
 		
@@ -505,7 +508,6 @@ void CCharacterPhysicsSupport::KillHit( SHit &H )
 #endif
 		
 		EndActivateFreeShell( H.who, start ,death_position, velocity );	
-		m_flags.set( fl_block_hit, TRUE );
 	}
 }
 const u32 hit_valide_time = 1000;
@@ -626,6 +628,7 @@ void CCharacterPhysicsSupport::in_UpdateCL( )
 		UpdateDeathAnims();
 
 		m_character_shell_control.UpdateFrictionAndJointResistanse( m_pPhysicsShell );
+		if( !m_EntityAlife.g_Alive( ) ) { struct fly { float top; u32 at; Fvector from; bool told, motion; }; static xr_map<u16,fly> PROBE_flies; u32 const ago = Device.dwTimeGlobal - m_EntityAlife.GetLevelDeathTime( ); if( ago < 3000 ) { fly& f = PROBE_flies[m_EntityAlife.ID( )]; if( !f.from.square_magnitude( ) ) { f.from = mXFORM.c; f.motion = is_imotion( m_interactive_motion ); } Fvector v = {0,0,0}; if( !is_imotion( m_interactive_motion ) ) m_pPhysicsShell->get_LinearVel( v ); if( v.magnitude( ) > f.top ) { f.top = v.magnitude( ); f.at = ago; } if( ago > 2500 && !f.told ) { f.told = true; Msg( "PROBE_FLY %s : top speed %.1f m/s at %d ms after the death, %.1f m from there, by a motion %d", *m_EntityAlife.cName( ), f.top, f.at, mXFORM.c.distance_to( f.from ), f.motion ); } } } // PROBE
 
 	} 
 	//else if ( !m_EntityAlife.g_Alive( ) && !m_EntityAlife.use_simplified_visual( ) )
