@@ -1,0 +1,6 @@
+// where the barrel looks, how far the left hand is from the weapon and the butt from the shoulder
+const C=require('./hold_clip.js');const f=v=>v.map(x=>x.toFixed(2).padStart(5)).join(' ');
+const near=(g,p)=>Math.min(...g.pts.map(q=>Math.hypot(...q.map((v,d)=>v-p[d]))));
+for(const a of process.argv.slice(2)){const [s,...ms]=a.split(':');const g=C.gun(s);const zmin=Math.min(...g.pts.map(p=>p[2]));const butt=g.pts.filter(p=>p[2]<zmin+.05);const bc=[0,1,2].map(d=>butt.reduce((x,p)=>x+p[d],0)/butt.length);
+ for(const m0 of ms){const one=/\+$/.test(m0),m=m0.replace('+','');if(!C.L.has(m)){console.log('no',m);continue;}const w=C.L.get(m,0).w;const X=C.place(w,g,one);const I=C.inv(X);const palm=n=>{const h=w['bip01_'+n+'_hand'].c,k=w['bip01_'+n+'_finger1'].c;return h.map((v,d)=>v+(k[d]-v)*.8);};const sh=w.bip01_r_upperarm.c;const loc=C.app(I,palm('l')),rl=C.app(I,palm('r')),b=C.app(X,bc);
+  const k=X.k;console.log(s.padEnd(20),m0.padEnd(24),'barrel yaw',(Math.atan2(k[0],k[2])*180/Math.PI).toFixed(0).padStart(4),'pitch',(Math.asin(k[1])*180/Math.PI).toFixed(0).padStart(4),'roll',(Math.asin(X.i[1])*180/Math.PI).toFixed(0).padStart(4),'| left palm in the weapon',f(loc),'to it',near(g,loc).toFixed(2),'| right palm',f(rl),'to it',near(g,rl).toFixed(2),'| butt from the shoulder',f(C.sub(b,sh)));}}

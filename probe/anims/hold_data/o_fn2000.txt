@@ -1,0 +1,137 @@
+wpn_fn2000	2	norm_torso_2_walk_1	0.2	8.5	26	torso:8.5@0.17 arm:7.5@-0.35
+wpn_fn2000	2	norm_torso_2_idle_0	0	9.3	3	torso:9.3@0.16
+wpn_fn2000	2	norm_torso_2_idle_1	0	7.0	28	torso:7.0@0.13 arm:5.9@-0.35
+wpn_fn2000	2	norm_torso_2_hello_0+	0	7.0	28	torso:7.0@0.13 arm:5.9@-0.35
+wpn_fn2000	2	norm_torso_2_escape_0	0	7.7	4	torso:7.7@-0.08 arm:4.5@-0.34
+wpn_fn2000	2	cr_raciya_2_talk_0+	0	3.6	7	arm:3.6@-0.17
+wpn_fn2000	2	norm_torso_2_run_0	0.8	7.7	6	arm:7.7@-0.35
+wpn_fn2000	2	norm_torso_2_run_1	0.8	8.3	8	torso:8.3@0.13
+wpn_fn2000	2	norm_torso_2_walk_0	0.8	6.2	0	torso:6.2@-0.07
+wpn_fn2000	2	cr_torso_2_check_corps_0+	0	8.4	7	arm:5.4@-0.35 torso:7.7@-0.14 head:8.4@-0.09
+wpn_fn2000	2	cr_torso_2_aim_0	0	7.1	9	torso:7.1@-0.35 head:6.1@-0.35 arm:3.7@-0.34
+wpn_fn2000	2	cr_torso_2_aim_1	0	4.9	5	torso:3.6@-0.35 arm:4.9@-0.31
+wpn_fn2000	2	cr_torso_2_aim_3	0	12.4	7	arm:4.7@-0.32 torso:12.4@0.14
+wpn_fn2000	2	cr_torso_2_attack_0	0	7.4	10	torso:7.4@-0.35 arm:5.7@-0.34 head:7.3@-0.35
+wpn_fn2000	2	cr_torso_2_attack_1	0	8.0	10	torso:8.0@-0.08 arm:3.4@-0.34
+wpn_fn2000	2	cr_torso_2_attack_2	0	6.2	8	arm:6.1@-0.35 torso:6.2@-0.35
+wpn_fn2000	2	cr_torso_2_attack_3	0	6.9	8	torso:6.7@-0.07 leg:6.9@-0.33 arm:5.1@-0.32
+wpn_fn2000	2	cr_torso_2_draw_0	0.8	6.9	9	arm:6.5@-0.35 torso:6.9@-0.35
+wpn_fn2000	2	cr_torso_2_holster_0	0.2	6.5	7	torso:6.3@-0.17 arm:6.5@-0.33
+wpn_fn2000	2	cr_torso_2_reload_0+	0.2	5.2	4	torso:4.9@-0.10 arm:5.2@-0.08
+wpn_fn2000	2	norm_torso_2_aim_0	0	8.3	10	torso:8.3@-0.33 arm:4.2@-0.34 head:1.9@-0.17
+wpn_fn2000	2	norm_torso_2_aim_1	0	5.3	9	arm:4.5@-0.34 torso:5.3@-0.14
+wpn_fn2000	2	norm_torso_2_attack_0	0	7.7	14	torso:7.7@-0.31 arm:7.3@-0.33 head:3.1@-0.13
+wpn_fn2000	2	norm_torso_2_attack_1	0	6.5	13	torso:4.3@-0.14 arm:6.5@-0.34
+wpn_fn2000	2	norm_torso_2_attack_2	0	7.4	9	torso:7.4@-0.33 arm:6.6@-0.34 head:1.5@-0.17
+wpn_fn2000	2	norm_torso_2_attack_3	0	5.7	2	arm:5.7@-0.31
+wpn_fn2000	2	norm_torso_2_draw_0	0.5	8.9	5	torso:7.8@-0.35 arm:8.9@-0.35
+wpn_fn2000	2	norm_torso_2_holster_0	0.2	6.8	9	torso:3.6@-0.18 arm:6.8@-0.35
+wpn_fn2000	2	norm_torso_2_reload_0+	0.8	7.2	6	torso:7.2@-0.31 arm:3.6@-0.35
+wpn_fn2000	2	cr_torso_2_aim_2	0	3.9	3	arm:3.9@-0.32
+wpn_fn2000	2	norm_torso_2_aim_2	0	6.1	12	torso:6.1@-0.34 arm:4.9@-0.35
+wpn_fn2000	2	norm_torso_2_aim_3	0	6.4	7	torso:5.3@-0.01 arm:6.4@-0.31
+wpn_fn2000	2	gop_stop_2_0+	0	8.3	10	torso:8.3@-0.33 arm:4.2@-0.34 head:1.9@-0.17
+wpn_fn2000	2	uhodi_2_0+	0	8.3	10	torso:8.3@-0.33 arm:4.2@-0.34 head:1.9@-0.17
+wpn_fn2000	2	jump_down_0+	0.2	9.2	10	torso:4.8@-0.17 arm:9.2@-0.32
+wpn_fn2000	2	norm_torso_2_aim_6	0	8.0	12	torso:8.0@-0.07 arm:6.1@-0.31
+wpn_fn2000	2	norm_torso_2_aim_4	0	5.5	10	torso:3.4@-0.35 arm:5.5@-0.30
+wpn_fn2000	2	norm_torso_2_aim_5	0	5.8	11	torso:4.3@-0.32 arm:5.8@-0.31
+wpn_fn2000	2	norm_cover_2_left_idle_0	0	6.0	7	torso:4.6@-0.17 arm:6.0@-0.33
+wpn_fn2000	2	norm_cover_2_left_attack_idle_0	0	5.3	12	head:5.0@-0.13 torso:4.6@-0.35 arm:5.3@-0.33
+wpn_fn2000	2	loophole_4_look_idle_0	0	5.2	0	arm:5.2@-0.31
+wpn_fn2000	2	loophole_4_reload_0+	0.2	6.0	15	torso:6.0@-0.07 arm:4.1@-0.32
+wpn_fn2000	2	loophole_4_grenade_1+	0.2	6.5	14	torso:6.5@0.06 arm:6.5@-0.06
+wpn_fn2000	2	norm_cover_2_right_idle_0	0	5.1	7	torso:4.6@-0.14 arm:5.1@-0.33
+wpn_fn2000	2	norm_cover_2_right_attack_idle_0	0	7.3	12	head:5.7@-0.16 torso:7.3@-0.17 arm:2.3@-0.31
+wpn_fn2000	2	loophole_5_look_idle_0	0	5.5	11	torso:5.5@-0.35 arm:4.1@-0.33
+wpn_fn2000	2	loophole_5_no_look_idle_0	0	0.0	0	
+wpn_fn2000	2	loophole_5_reload_0+	0.2	6.4	14	torso:6.4@-0.31
+wpn_fn2000	2	loophole_5_grenade_1+	0.5	8.3	31	torso:8.3@0.11 arm:7.0@-0.34
+wpn_fn2000	2	cr_cover_2_left_idle_0	0	5.0	10	torso:4.0@-0.10 leg:5.0@-0.11 arm:4.6@-0.31
+wpn_fn2000	2	cr_cover_2_left_attack_idle_0	0	6.7	11	head:3.7@-0.16 torso:6.7@-0.33
+wpn_fn2000	2	loophole_1_look_idle_0	0	5.9	14	leg:5.9@0.10 torso:3.8@-0.01 arm:5.8@-0.31
+wpn_fn2000	2	loophole_1_reload_0+	0.8	9.2	16	arm:5.7@-0.07 torso:8.6@-0.18 leg:9.2@-0.16
+wpn_fn2000	2	loophole_1_grenade_1+	0.8	6.5	10	arm:6.5@-0.35 torso:5.9@-0.35 leg:4.8@-0.09
+wpn_fn2000	2	loophole_1_jump_0+	0.2	7.3	9	arm:7.0@-0.32 torso:7.3@-0.32
+wpn_fn2000	2	cr_cover_2_right_idle_0	0	6.7	7	leg:6.7@-0.31 torso:5.7@0.10 arm:5.4@-0.08
+wpn_fn2000	2	cr_cover_2_right_attack_idle_0	0	7.3	10	head:6.9@-0.12 arm:7.3@-0.33 torso:6.4@-0.17
+wpn_fn2000	2	loophole_3_look_idle_0	0	4.7	18	torso:4.7@-0.01 leg:4.4@-0.31 arm:2.8@-0.32
+wpn_fn2000	2	loophole_3_no_look_idle_0	0	2.7	0	arm:2.7@-0.33
+wpn_fn2000	2	loophole_3_reload_0+	0.8	6.9	21	torso:6.9@-0.31 arm:3.2@-0.10
+wpn_fn2000	2	loophole_3_grenade_1+	0.8	7.9	17	torso:7.9@-0.30 arm:6.7@-0.31
+wpn_fn2000	2	loophole_3_jump_0+	0.8	7.9	15	torso:7.9@-0.08 arm:4.7@-0.32 leg:7.0@-0.31
+wpn_fn2000	2	cr_cover_2_up_idle_0	0	9.1	18	torso:9.1@0.11 arm:7.5@-0.10 leg:3.7@-0.16 head:8.6@0.11
+wpn_fn2000	2	cr_cover_2_up_attack_idle_0	0	4.7	5	head:3.6@-0.15 arm:4.7@-0.32
+wpn_fn2000	2	loophole_2_look_idle_0	0	7.0	18	arm:6.7@-0.30 torso:7.0@-0.08
+wpn_fn2000	2	loophole_2_no_look_idle_0	0	0.0	0	
+wpn_fn2000	2	loophole_2_reload_0+	0.8	7.2	22	arm:5.9@-0.08 head:2.7@0.24 torso:7.2@-0.35 leg:6.8@-0.35
+wpn_fn2000	2	loophole_2_grenade_1+	0.8	7.4	16	leg:5.4@-0.33 arm:7.4@-0.08 torso:6.3@-0.06
+wpn_fn2000	2	loophole_2_jump_0+	0.5	6.9	5	arm:6.9@-0.33
+wpn_fn2000	2	loophole_8_idle_0	0	8.5	16	torso:8.5@0.09 leg:8.5@0.13 arm:4.8@-0.09
+wpn_fn2000	2	loophole_10_attack_idle_0	0	9.2	10	head:4.0@-0.14 torso:9.2@-0.35 arm:8.5@-0.35
+wpn_fn2000	2	loophole_8_look_idle_0	0	9.8	24	torso:9.8@0.16 arm:6.6@-0.12 leg:8.1@0.14
+wpn_fn2000	2	loophole_8_attack_idle_0	0	0.0	0	
+wpn_fn2000	2	loophole_8_reload_0+	0.8	5.5	12	torso:3.6@-0.18 arm:5.5@-0.32
+wpn_fn2000	2	loophole_8_grenade_1+	0.8	15.0	21	torso:4.6@-0.03 arm:5.0@-0.35 leg:15.0@0.20
+wpn_fn2000	2	loophole_8_jump_0+	0.2	6.7	23	torso:6.7@0.11 arm:6.2@-0.30 leg:3.3@-0.16
+wpn_fn2000	2	loophole_11_attack_idle_0	0	4.3	2	arm:4.3@-0.35
+wpn_fn2000	2	loophole_9_idle_0	0	10.5	9	torso:10.5@-0.35 head:3.8@-0.08 arm:10.3@-0.35
+wpn_fn2000	2	loophole_9_attack_idle_0	0	9.2	8	torso:9.2@-0.35 head:2.8@-0.17 arm:8.5@-0.35
+wpn_fn2000	2	loophole_9_look_idle_0	0	8.8	4	torso:8.8@-0.33 arm:6.5@-0.06
+wpn_fn2000	2	loophole_9_reload_0+	0.5	6.5	5	arm:6.5@-0.34
+wpn_fn2000	2	loophole_9_grenade_1+	0.2	9.0	3	arm:7.4@-0.35 torso:9.0@-0.34
+wpn_fn2000	2	loophole_9_jump_0+	0.8	3.7	8	torso:3.6@-0.32 arm:3.7@-0.33
+wpn_g36	2	norm_torso_2_walk_1	0.2	8.6	22	arm:6.9@-0.37 torso:8.6@0.08 leg:1.6@0.11
+wpn_g36	2	norm_torso_2_idle_0	0	6.9	6	head:5.5@0.23 torso:6.9@0.08
+wpn_g36	2	norm_torso_2_idle_1	0	6.0	26	arm:4.8@-0.37 torso:6.0@-0.09 leg:2.6@0.11
+wpn_g36	2	norm_torso_2_hello_0+	0	6.0	26	arm:4.8@-0.37 torso:6.0@-0.09 leg:2.6@0.11
+wpn_g36	2	norm_torso_2_escape_0	0	7.5	5	arm:3.8@-0.36 torso:7.5@-0.09
+wpn_g36	2	cr_raciya_2_talk_0+	0	5.8	11	arm:5.0@-0.21 torso:5.8@-0.22
+wpn_g36	2	norm_torso_2_run_0	0.2	7.6	11	arm:6.3@-0.34 torso:7.6@-0.19
+wpn_g36	2	norm_torso_2_run_1	0.8	7.0	4	torso:7.0@0.07 leg:4.7@0.18
+wpn_g36	2	norm_torso_2_walk_0	0.8	5.9	0	torso:5.9@-0.10
+wpn_g36	2	cr_torso_2_check_corps_0+	0	7.8	9	torso:7.8@-0.15 arm:3.8@-0.36
+wpn_g36	2	cr_torso_2_aim_0	0	6.9	11	torso:6.9@-0.36 head:2.1@-0.20 arm:5.2@-0.36
+wpn_g36	2	cr_torso_2_aim_1	0	8.5	10	torso:8.5@-0.15 arm:5.6@-0.37
+wpn_g36	2	cr_torso_2_aim_3	0	11.8	13	arm:6.3@-0.34 torso:11.8@0.11
+wpn_g36	2	cr_torso_2_attack_0	0	7.0	11	torso:5.2@-0.34 head:7.0@-0.36 arm:5.0@-0.36
+wpn_g36	2	cr_torso_2_attack_1	0	8.7	13	torso:8.7@-0.09 arm:3.4@-0.36
+wpn_g36	2	cr_torso_2_attack_2	0	6.9	10	arm:4.8@-0.36 torso:6.9@-0.37
+wpn_g36	2	cr_torso_2_attack_3	0	8.9	12	torso:8.9@-0.03 arm:7.7@-0.30 leg:6.7@-0.32
+wpn_g36	2	cr_torso_2_draw_0	0.8	6.9	10	arm:6.8@-0.36 torso:6.9@-0.19
+wpn_g36	2	cr_torso_2_holster_0	0.2	6.6	9	torso:6.6@-0.37 arm:5.4@-0.34
+wpn_g36	2	cr_torso_2_reload_0+	0.2	5.1	5	torso:5.1@-0.11 arm:3.3@-0.34
+wpn_g36	2	norm_torso_2_aim_0	0	7.6	10	torso:6.5@-0.34 head:2.4@-0.34 arm:7.6@-0.36
+wpn_g36	2	norm_torso_2_aim_1	0	4.9	11	arm:3.6@-0.34 torso:4.9@-0.37
+wpn_g36	2	norm_torso_2_attack_0	0	5.9	14	torso:5.0@-0.36 head:2.2@-0.34 arm:5.9@-0.34
+wpn_g36	2	norm_torso_2_attack_1	0	6.2	15	arm:6.2@-0.36 torso:4.7@-0.22
+wpn_g36	2	norm_torso_2_attack_2	0	6.6	11	head:2.5@-0.37 torso:4.0@-0.36 arm:6.6@-0.34
+wpn_g36	2	norm_torso_2_attack_3	0	8.9	9	arm:6.4@-0.27 torso:8.9@0.06
+wpn_g36	2	norm_torso_2_draw_0	0.5	8.1	6	torso:7.6@-0.36 arm:8.1@-0.32
+wpn_g36	2	norm_torso_2_holster_0	0.8	5.4	6	arm:4.5@-0.36 torso:5.4@-0.30
+wpn_g36	2	norm_torso_2_reload_0+	0.2	6.0	11	arm:6.0@-0.15 torso:4.7@-0.16
+wpn_g36	2	cr_torso_2_aim_2	0	5.0	6	arm:5.0@-0.36 torso:2.5@-0.37
+wpn_g36	2	norm_torso_2_aim_2	0	4.7	14	torso:4.7@-0.19 arm:4.7@-0.37
+wpn_g36	2	norm_torso_2_aim_3	0	6.2	18	arm:6.2@-0.30 torso:5.2@-0.07
+wpn_g36	2	gop_stop_2_0+	0	7.6	10	torso:6.5@-0.34 head:2.5@-0.34 arm:7.6@-0.36
+wpn_g36	2	uhodi_2_0+	0	7.6	10	torso:6.5@-0.34 head:2.4@-0.34 arm:7.6@-0.36
+wpn_g36	2	jump_down_0+	0.2	7.8	17	arm:7.8@-0.32 torso:4.6@-0.20
+wpn_g36	2	norm_torso_2_aim_6	0	9.5	14	torso:9.5@-0.03 arm:4.2@-0.37
+wpn_g36	2	norm_torso_2_aim_4	0	4.9	8	torso:3.7@-0.30 arm:4.9@-0.34
+wpn_g36	2	norm_torso_2_aim_5	0	5.5	11	torso:3.8@-0.16 arm:5.5@-0.32
+wpn_g36	2	norm_cover_2_left_idle_0	0	5.2	4	arm:3.8@-0.33 torso:5.2@-0.30
+wpn_g36	2	norm_cover_2_left_attack_idle_0	0	6.2	11	torso:6.2@-0.27 head:3.6@-0.15 arm:2.9@-0.34
+wpn_g36	2	loophole_4_look_idle_0	0	0.0	0	
+wpn_g36	2	loophole_4_reload_0+	0.5	6.3	21	torso:6.3@-0.03 arm:4.1@-0.34
+wpn_g36	2	loophole_4_grenade_1+	0.5	7.8	20	torso:7.8@-0.34 arm:4.9@-0.03
+wpn_g36	2	norm_cover_2_right_idle_0	0	6.6	6	torso:6.6@0.11 arm:3.5@-0.37
+wpn_g36	2	norm_cover_2_right_attack_idle_0	0	5.7	12	torso:5.7@-0.30 head:4.1@-0.37 arm:1.8@-0.34
+wpn_g36	2	loophole_5_look_idle_0	0	7.3	14	torso:7.3@-0.37 leg:6.2@0.48
+wpn_g36	2	loophole_5_no_look_idle_0	0	0.0	0	
+wpn_g36	2	loophole_5_reload_0+	0.5	6.0	22	arm:6.0@-0.22 torso:5.9@-0.03
+wpn_g36	2	loophole_5_grenade_1+	0.5	7.5	22	torso:7.4@0.08 arm:7.5@-0.34 leg:5.7@0.11
+wpn_g36	2	cr_cover_2_left_idle_0	0	10.7	6	leg:10.7@0.18 torso:4.3@-0.21 arm:2.7@-0.32
+wpn_g36	2	cr_cover_2_left_attack_idle_0	0	5.7	11	torso:5.7@-0.37 head:2.0@-0.21
+wpn_g36	2	loophole_1_look_idle_0	0	8.3	19	torso:8.3@-0.01 leg:5.2@0.10 arm:3.6@-0.37
+wpn_g36	2	loophole_1_reload_0+	0.8	7.2	16	torso:7.2@-0.05 arm:5.5@-0.10
+wpn_g36	2	loophole_1_grenade_1+	0.8	14.1	10	torso:4.8@-0.37 arm:4.7@-0.36 leg:14.1@0.18
