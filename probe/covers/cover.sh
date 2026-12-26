@@ -2,8 +2,11 @@
 # cover.sh [save|new] : a separate copy of the game for the cover probe, port 3739. It never touches the copy on 3738 nor the player's game:
 # it refuses to start while any other game runs, and its guard closes it when another one appears or the card gets hot.
 HERE=$(cd "$(dirname "$0")" && pwd -W); cd "$(dirname "$0")/../../../game"; export MCP_PORT=3739; SAVE=${1:-new}
-running() { tasklist 2>/dev/null | grep -ci xrEngine; }
-if node mcp.js statistic >/dev/null 2>&1; then node mcp.js console quit >/dev/null 2>&1; for i in $(seq 1 20); do [ "$(running)" = 0 ] && break; sleep 0.5; done; fi
+# tasklist asks a service of Windows that may hang for minutes, ps does not
+running() { ps -W | grep -ci xrEngine; }
+# a question that hangs is not a cold card : without an answer it is taken for hot
+heat() { local t=$(timeout 10 nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader | cut -d. -f1); echo "${t:-99}"; }
+if node mcp.js statistic >/dev/null 2>&1; then timeout 10 node mcp.js console quit >/dev/null 2>&1; for i in $(seq 1 20); do [ "$(running)" = 0 ] && break; sleep 0.5; done; fi
 [ "$(running)" = 0 ] || { echo "another game runs, not started"; exit 1; }
 mkdir -p bin_cover _cover_/savedgames _cover_/logs
 # the engine, the renderers and their shaders are the ones that the player has, the game library is of the covers branch or of FROM
@@ -22,11 +25,11 @@ take_back() { [ -d $B ] || return; [ -f $B/new ] && while read -r x; do rm -f "g
 sed 's/_mcp_/_cover_/' fsgame_mcp.ltx > fsgame_cover.ltx
 sed -e 's/^renderer .*/renderer renderer_r5/' -e 's/^rs_fps_limit .*/rs_fps_limit 30/' -e 's/^rs_always_active .*/rs_always_active on/' -e 's/^r__wallmark_ttl .*/r__wallmark_ttl 300/' -e 's/^r2_sun_quality .*/r2_sun_quality st_opt_low/' -e 's/^r2_sun_shafts .*/r2_sun_shafts st_opt_off/' _mcp_/user.ltx > _cover_/user.ltx
 [ "$SAVE" = new ] && START="server(all/single/alife/new)" || { cp -n _mcp_/savedgames/$SAVE.* _cover_/savedgames/ 2>/dev/null; START="server($SAVE/single/alife/load)"; }
-for i in $(seq 1 25); do [ "$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader | cut -d. -f1)" -le 72 ] && break; sleep 1; done
+for i in $(seq 1 25); do [ "$(heat)" -le 72 ] && break; sleep 1; done
 (./bin_cover/xrEngine.exe -nointro -fsltx fsgame_cover.ltx -mcp_port $MCP_PORT $EXTRA -start "$START" "client(localhost)" >/dev/null 2>&1; echo "$(date +%T) the game ended with $?" >> _cover_/cool.log) &
 ( end=$(( $(date +%s) + 480 )); sleep 8
-  while [ "$(running)" -gt 0 ]; do t=$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader | cut -d. -f1); echo "$(date +%T) $t" >> _cover_/cool.log
-    if [ "$(running)" -gt 1 ] || [ "$t" -gt 82 ] || [ "$(date +%s)" -gt $end ]; then echo "$(date +%T) closed: games $(running), $t degrees" >> _cover_/cool.log; node mcp.js console quit >/dev/null 2>&1; break; fi; sleep 4; done ) >/dev/null 2>&1 &
+  while [ "$(running)" -gt 0 ]; do t=$(heat); echo "$(date +%T) $t" >> _cover_/cool.log
+    if [ "$(running)" -gt 1 ] || [ "$t" -gt 82 ] || [ "$(date +%s)" -gt $end ]; then echo "$(date +%T) closed: games $(running), $t degrees" >> _cover_/cool.log; timeout 10 node mcp.js console quit >/dev/null 2>&1; break; fi; sleep 4; done ) >/dev/null 2>&1 &
 for i in $(seq 1 45); do sleep 1; s=$(node mcp.js statistic 2>/dev/null)
   echo "$s" | grep -q 'level: l' && echo "$s" | grep -q 'left: 0' && { sleep 4; echo "ready"; echo "$s"; exit 0; }
   [ $i -gt 8 ] && [ "$(running)" = 0 ] && break; done
