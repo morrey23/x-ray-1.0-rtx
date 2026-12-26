@@ -72,6 +72,9 @@ public:
 	virtual _edge_value_type	weight					(const CSConditionState &condition0, const CSConditionState &condition1) const;
 
 private:
+	const CCoverPoint	*m_cover;		// of the one who hardly stands, he does not choose another one on the way
+
+private:
 			bool		in_order						() const;
 };
 

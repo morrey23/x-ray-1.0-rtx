@@ -217,7 +217,8 @@ void CStalkerActionMakeItemKilling::execute	()
 //////////////////////////////////////////////////////////////////////////
 
 CStalkerActionRetreatFromEnemy::CStalkerActionRetreatFromEnemy	(CAI_Stalker *object, LPCSTR action_name) :
-	inherited				(object,action_name)
+	inherited				(object,action_name),
+	m_cover					(0)
 {
 }
 
@@ -225,6 +226,7 @@ void CStalkerActionRetreatFromEnemy::initialize	()
 {
 	inherited::initialize	();
 
+	m_cover					= 0;
 	if (in_order())
 		object().agent_manager().member().cry_info_phrase	(&object(),eStalkerSoundBackup);
 
@@ -273,7 +275,10 @@ void CStalkerActionRetreatFromEnemy::execute		()
 	if (!mem_object.m_object)
 		return;
 
-	const CCoverPoint					*point = object().find_retreat_cover(mem_object.m_object_params.m_position);
+	bool const							goes = m_cover && object().hardly_stands() && (object().Position().distance_to(m_cover->position()) > 1.f);
+	if (!goes)
+		m_cover							= object().find_retreat_cover(mem_object.m_object_params.m_position);
+	const CCoverPoint					*point = m_cover;
 	if (point) {
 		object().movement().set_level_dest_vertex	(point->level_vertex_id());
 		object().movement().set_desired_position	(&point->position());

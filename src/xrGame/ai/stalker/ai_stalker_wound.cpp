@@ -161,10 +161,18 @@ void CAI_Stalker::update_wound_recovery(float time_delta)
 	if (Device.dwTimeGlobal < _max(m_wound_stage_time, memory().hit().last_hit_time()) + m_wound_recovery_time)
 		return;
 
-	if (m_medkit_time > m_wound_stage_time)
+	if (m_medkit_time > m_wound_stage_time) {
 		recover();
-	else
-		conditions().ChangeHealth(rank_recovery()*time_delta);
+		return;
+	}
+
+	// he would get up, hardly standing, before the eyes of the enemy : without a medicine he stays on the ground till the other one is gone
+	static const float		get_up_health = .1f, near_distance = 25.f;
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	bool const				near_enemy = enemy && enemy->g_Alive() && (Position().distance_to(memory().memory_position(enemy)) < near_distance);
+	float const				change = rank_recovery()*time_delta;
+	if (!near_enemy || (GetfHealth() + change < get_up_health))
+		conditions().ChangeHealth(change);
 }
 
 // A comrade can get him up. The one whom a scheme of a script or the story needs as he is, and the one with whom the actor talks, are not touched
