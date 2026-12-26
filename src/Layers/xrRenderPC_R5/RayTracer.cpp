@@ -2361,7 +2361,7 @@ bool CRayTracer::DoFillBounce()
     const float sunny = _min(sun_most * 1.3f, 1.f);
     // a dull weather may give the land no more light than a night does, though its clouds are bright, and at noon it lies black under them: by day,
     // as long as there is any sun, the sky that is seen gives light as well
-    static const float SEEN = .45f; // share of it, the other weathers have more than that anyway
+    static const float SEEN = .41f; // share of it, the other weathers have more than that anyway
     const float day = _min(sun_most * 12.f, 1.f);
     const float seen = day * SEEN * (env.sky_color.x + env.sky_color.y + env.sky_color.z) / 3.f;
     bounce.sky_color.lerp(hemi, Fvector().set(grey, grey, grey), _max(.6f, _min(env.rain_density * 3.f, 1.f)))
