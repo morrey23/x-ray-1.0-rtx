@@ -2702,9 +2702,10 @@ void CAI_Stalker::add_danger_location(const Fvector &position, float radius)
 // before it is in his hand he may still change his mind
 bool CAI_Stalker::can_kill_member_by_throw(const CGrenade &grenade, const Fvector &position) const
 {
-	static const float		throw_time = 4.5f;			// he takes it out and throws, it lies there for a while
+	static const float		throw_time = 2.f;			// he takes it out and throws
+	static const float		run_factor = .6f;			// of the radius, those who are farther run away while it lies there, he cries of it
 
-	return					(can_kill_member_by_grenade(position, CExplosive::GetDangerRadius(*grenade.cNameSect()), throw_time));
+	return					(can_kill_member_by_grenade(position, run_factor*CExplosive::GetDangerRadius(*grenade.cNameSect()), throw_time));
 }
 
 // the target is set and the grenade is in its slot then
