@@ -796,8 +796,10 @@ void CAI_Stalker::lie_along_ground()
 		}
 	}
 
+	// how far he is moved up or down is kept from frame to frame : a part of the way to it that is as long as the frame would shake him
 	float const				part = _min(speed*client_update_fdelta(), 1.f);
 	m_ground_normal.lerp	(m_ground_normal, normal, part).normalize_safe();
+	m_ground_height			= wounded() ? m_ground_height + part*(height - m_ground_height) : height;
 	if (m_ground_normal.y > 1.f - EPS_S)
 		return;
 
@@ -805,7 +807,7 @@ void CAI_Stalker::lie_along_ground()
 	turn.rotation			(Fvector().crossproduct(up, m_ground_normal).normalize_safe(), acosf(clampr(m_ground_normal.y, -1.f, 1.f)));
 	transform.mul_43		(turn, XFORM());
 	transform.c				= Position();
-	transform.c.y			+= part*(height - transform.c.y);
+	transform.c.y			= m_ground_height;
 	XFORM().set				(transform);
 }
 

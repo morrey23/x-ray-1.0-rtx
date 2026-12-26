@@ -1030,6 +1030,7 @@ public:
 private:
 	bool								m_fights_on;
 	bool								m_feigns;		// he can fight on, but lies as if he could not
+	float								m_ground_height;
 	Fvector								m_ground_normal;	// under the one who lies, up under the others
 	u32									m_hip_fire_time;	// the last time when he had no time to aim
 

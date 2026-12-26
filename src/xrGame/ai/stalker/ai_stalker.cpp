@@ -196,6 +196,7 @@ void CAI_Stalker::reinit()
 	m_fights_on = false;
 	m_feigns = false;
 	m_ground_normal.set(0.f, 1.f, 0.f);
+	m_ground_height = 0.f;
 	m_hip_fire_time = 0;
 	m_wound_recovery_enabled = false;
 	m_medkit_time = 0;
