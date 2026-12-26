@@ -31,6 +31,7 @@
 #include "../../agent_enemy_manager.h"
 #include "../../missile.h"
 #include "../../CustomRocket.h"
+#include "../../ExplosiveItem.h"
 #include "../../phworld.h"
 #include "../../trajectories.h"
 
@@ -53,6 +54,10 @@ const float GRENADE_RADIUS_MARGIN			= 3.f;
 // seconds till it goes off
 static float calc_grenade_time		(const CObject *grenade)
 {
+	// a barrel that burns
+	if (const CExplosiveItem *thing = smart_cast<const CExplosiveItem*>(grenade))
+		return			(const_cast<CExplosiveItem*>(thing)->Time());
+
 	const CMissile		*missile = smart_cast<const CMissile*>(grenade);
 	return				(missile && (missile->destroy_time() != u32(-1)) ? float(s32(missile->destroy_time() - Device.dwTimeGlobal))/1000.f : GRENADE_UNKNOWN_TIME);
 }
@@ -92,7 +97,7 @@ bool CAI_Stalker::useful		(const CItemManager *manager, const CGameObject *objec
 	const CExplosive	*explosive = smart_cast<const CExplosive*>(object);
 
 	if (explosive && (explosive->CurrentParentID() == 0xffff) && smart_cast<const CInventoryItem*>(object))
-		agent_manager().location().add	(xr_new<CDangerObjectLocation>(object,Device.dwTimeGlobal,DANGER_INFINITE_INTERVAL,DANGER_EXPLOSIVE_DISTANCE));
+		remember_explosive_thing	(*object);
 
 	if (explosive && (explosive->CurrentParentID() != 0xffff)) {
 		agent_manager().explosive().register_explosive(explosive,object);

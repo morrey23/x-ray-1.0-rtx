@@ -17,6 +17,9 @@
 #include "../../enemy_manager.h"
 #include "../../agent_manager.h"
 #include "../../agent_plan_manager.h"
+#include "../../agent_member_manager.h"
+#include "../../agent_location_manager.h"
+#include "../../danger_object_location.h"
 #include "../../level.h"
 
 using namespace StalkerSpace;
@@ -35,6 +38,25 @@ bool CAI_Stalker::thinks_of_thing			(const CObject &thing) const
 
 	CRandom								random(s32(u32(ID())*73856093 ^ u32(thing.ID())*19349663 ^ (Device.dwTimeGlobal/period)*83492791));
 	return								(random.randF() < _sqr(rank_cover()));
+}
+
+// He takes no cover beside it and leaves the one that he has. A novice does not know that it may go off, and for the same thing he never does
+void CAI_Stalker::remember_explosive_thing	(const CGameObject &thing) const
+{
+	static const u32					infinite_interval = 60000000;
+
+	CAgentLocationManager				&location = agent_manager().location();
+	CAgentLocationManager::CDangerLocationPtr const	known = location.location(&thing);
+	MemorySpace::squad_mask_type const	mask = agent_manager().member().mask(this);
+	if (known && known->mask().test(mask))
+		return;
+
+	CRandom								random(s32(u32(ID())*19349663 ^ u32(thing.ID())*83492791));
+	if (random.randF() >= rank_cover())
+		return;
+
+	location.add						(xr_new<CDangerObjectLocation>(&thing,Device.dwTimeGlobal,infinite_interval,CExplosive::GetDangerRadius(*thing.cNameSect()),mask));
+	Msg									("PROBE_THING %d rank %d keeps away from %s, %.1f m from him",ID(),Rank(),*thing.cName(),thing.Position().distance_to(Position())); // PROBE
 }
 
 // it stands near the enemy, he has a free line to it, and neither he nor a friend is hurt when it goes off

@@ -485,6 +485,7 @@ public:
 	bool						thinks_of_thing(const CObject &thing) const;
 	bool						can_fire_at_thing(const CExplosiveItem &thing) const;
 	const CExplosiveItem		*target_thing();
+	void						remember_explosive_thing(const CGameObject &thing) const;
 	bool						attacks_close() const;
 	u32							max_close_shot_count() const;	// from one place, then he disappears
 	const CCoverPoint			*find_close_cover(const CEntityAlive &enemy, float min_step) const;
