@@ -107,6 +107,7 @@ protected:
 			void			start_plan			(EPlan plan, const MEMBER_STORAGE &fighters);
 			bool			choose_detour		(const MEMBER_STORAGE &fighters);
 			void			choose_sides		(const MEMBER_STORAGE &fighters);
+			squad_mask_type	detour_mask			(const MEMBER_STORAGE &fighters) const;	// those who can be sent round the enemy or to look for him
 			void			update_detour		(const MEMBER_STORAGE &fighters);
 			void			update_pairs		(const MEMBER_STORAGE &fighters);
 			float			pair_distance		(const CAI_Stalker &stalker, squad_mask_type pair_mask) const;	// to the nearest of them
