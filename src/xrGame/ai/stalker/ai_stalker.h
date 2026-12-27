@@ -447,8 +447,8 @@ public:
 	bool						enemy_distracted() const;
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
-	bool						should_change_place() const;
-	bool						should_dash() const;
+	bool						should_change_place(u32 start_time) const;	// he is at this place since then
+	bool						should_dash(u32 start_time) const;
 	bool						experienced_sniper() const;
 	bool						undiscovered() const;
 	void						update_discovery();

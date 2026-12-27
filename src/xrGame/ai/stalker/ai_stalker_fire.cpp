@@ -1617,14 +1617,14 @@ bool CAI_Stalker::experienced_sniper() const
 }
 
 // the experienced goes away when he is discovered, the others count their shots, and a novice does not think of it for a long time
-bool CAI_Stalker::should_change_place() const
+bool CAI_Stalker::should_change_place(u32 start_time) const
 {
 	// no arc goes from here
 	if (grenadier())
 		return				(launch_failed());
 
 	if (!sniper())
-		return				(should_dash());
+		return				(should_dash(start_time));
 
 	if (experienced_sniper()) {
 		const CEntityAlive	*enemy = memory().enemy().selected();
@@ -1638,7 +1638,7 @@ bool CAI_Stalker::should_change_place() const
 }
 
 // The enemy knows this place by now, or nobody is to be seen from it : he runs to another one, see find_best_smart_cover. A master stays nowhere for long
-bool CAI_Stalker::should_dash() const
+bool CAI_Stalker::should_dash(u32 start_time) const
 {
 	static const float		max_stay_time = 12000.f;	// of a man of the middle rank
 
@@ -1653,7 +1653,7 @@ bool CAI_Stalker::should_dash() const
 	case CAgentPlanManager::ePlanPincer:
 	case CAgentPlanManager::ePlanAttack:
 	case CAgentPlanManager::ePlanStrike:
-		return				(!plan.covers(this) && (Device.dwTimeGlobal > m_left_cover_time + iFloor(rank_delay()*max_stay_time)));
+		return				(!plan.covers(this) && (Device.dwTimeGlobal > start_time + iFloor(rank_delay()*max_stay_time)));
 	default:
 		return				(false);
 	}

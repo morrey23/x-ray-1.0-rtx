@@ -72,6 +72,9 @@ struct loophole {
 	// is there nothing before the barrel when he leans out to fire at the position
 	bool				can_fire		(Fvector const& position, CObject* object) const;
 
+	// will the enemy be seen from here when he comes from the position : the way may begin behind a house, there is some free space before the barrel
+	bool				can_watch		(Fvector const& position, CObject* object) const;
+
 	// the same for the one who does not lean out and lifts only the weapon
 	bool				can_fire_blindly	(Fvector const& position, CObject* object) const;
 
@@ -85,6 +88,9 @@ struct loophole {
 
 // looks for a loophole within a step or two of the position, fire goes to the enemy position from the weapon
 loophole				best_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CWeapon const* weapon, CObject* object);
+
+// is there a wall on the side of the enemy, no pose at a wall fits without it; one ray, best_loophole needs many
+bool					has_wall		(Fvector const& position, Fvector const& enemy_position, CObject* object);
 
 // a level floor where he can lie and fire at an enemy who is far, he lies down from the position; without a pose if there is none
 loophole				lying_loophole	(Fvector const& position, Fvector const& enemy_position, xr_vector<Fvector> const& enemy_positions, CWeapon const* weapon, CObject* object);

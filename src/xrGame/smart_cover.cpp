@@ -25,8 +25,9 @@ static const float	s_body_radius		= .35f;		// ph_box0_size of a stalker
 static const float	s_side_step			= .2f;
 static const int	s_side_step_count	= 5;		// in both directions
 static const float	s_floor_difference	= .4f;
-static const float	s_fov_cos			= .8f;		// how far the barrel can be turned from the straight direction
+static const float	s_fov_cos			= .7f;		// how far the barrel can be turned from the straight direction, one of the two walls of a corner is always good
 static const float	s_enemy_wall_distance	= 3.f;		// the enemy may hide too, his wall is not in the way
+static const float	s_watch_distance	= 10.f;		// before the barrel of the one who waits for an enemy behind a house
 static const float	s_eyes_height		= 1.6f;
 static const float	s_chest_height		= 1.2f;
 static const float	s_crouch_height		= .9f;		// the barrel of the one who crouches
@@ -341,6 +342,19 @@ static bool can_fire(solid_picker& picker, loophole const& place, Fvector const&
 	return				std::all_of(pose.m_open.begin(), pose.m_open.end(), [&](float height) { return picker.free(place.point(pose.m_leaned, height), chest, s_enemy_wall_distance); });
 }
 
+// the enemy may be behind a house, then the way to him is watched, or the street straight before the wall : in_fov tells that he is on that side
+static bool can_watch(solid_picker& picker, Fvector const& barrel, Fvector const& direction, Fvector const& position)
+{
+	Fvector const		chest		= above(position, s_chest_height);
+	return				picker.free(barrel, chest, _max(s_enemy_wall_distance, barrel.distance_to(chest) - s_watch_distance)) || (picker.pick(barrel, direction, s_watch_distance) >= s_watch_distance);
+}
+
+static bool can_watch(solid_picker& picker, loophole const& place, Fvector const& position)
+{
+	description const&	pose		= *place.m_description;
+	return				std::all_of(pose.m_open.begin(), pose.m_open.end(), [&](float height) { return can_watch(picker, place.point(pose.m_leaned, height), place.m_direction, position); });
+}
+
 static bool exposed(solid_picker& picker, loophole const& place, Fvector const& position)
 {
 	// without a pose he just stands there
@@ -358,6 +372,12 @@ bool loophole::can_fire(Fvector const& position, CObject* object) const
 {
 	solid_picker		picker(object);
 	return				::can_fire(picker, *this, position);
+}
+
+bool loophole::can_watch(Fvector const& position, CObject* object) const
+{
+	solid_picker		picker(object);
+	return				::can_watch(picker, *this, position);
 }
 
 bool loophole::can_fire_blindly(Fvector const& position, CObject* object) const
@@ -412,7 +432,7 @@ static bool fits(solid_picker& picker, loophole const& place, Fvector const& ene
 			return		false;
 	}
 
-	return				can_fire(picker, place, enemy_position) && !exposed(picker, place, enemy_position);
+	return				can_watch(picker, place, enemy_position) && !exposed(picker, place, enemy_position);
 }
 
 // the wall that the ray meets : two rays beside it tell how the wall is turned and that it does not lean back
@@ -462,7 +482,7 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 	xr_vector<loophole>	places;		// a place for every pose that fits
 	for (int k = 0; k < 16; ++k) {
 		Fvector const	ray			= Fvector().setHP(k*PI/8.f, 0.f);
-		if (ray.dotproduct(to_enemy) < .1f)
+		if (ray.dotproduct(to_enemy) < .5f)
 			continue;
 
 		float			range;
@@ -476,6 +496,12 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 		// along the wall from the middle to both sides, till every pose has its place
 		place.m_position			= Fvector().mad(position, ray, range).mad(place.m_direction, -s_back_distance);
 		loophole const	middle		= place;
+
+		// most of the walls are too long and too high to lean out, or there is a house behind them : a few rays tell it, the poses need hundreds
+		static float const	offsets[]	= { 0.f, -1.f, 1.f, -1.9f, 1.9f };	// of the barrel, the last two are as far as any pose reaches from here
+		if (std::none_of(std::begin(offsets), std::end(offsets), [&](float offset) { return can_watch(picker, middle.point(offset, 1.3f), middle.m_direction, enemy_position); }))
+			continue;
+
 		xr_vector<description const*>	left	= poses;
 		for (int step = 0; (step <= 2*s_side_step_count) && !left.empty(); ++step) {
 			place.m_position		= middle.point(((step & 1) ? 1.f : -1.f)*float((step + 1)/2)*s_side_step, .7f);
@@ -498,6 +524,11 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 
 	if (places.empty())
 		return			blind_loophole(position, enemy_positions, object);
+
+	// to wait for him is only for the one who cannot fire at him
+	auto const			watching	= std::partition(places.begin(), places.end(), [&](loophole const& place) { return can_fire(picker, place, enemy_position); });
+	if (watching != places.begin())
+		places.erase	(watching, places.end());
 
 	// the poses that hide him from more enemies take turns
 	u32					least		= u32(-1);
@@ -576,6 +607,13 @@ loophole smart_cover::lying_loophole(Fvector const& position, Fvector const& ene
 //////////////////////////////////////////////////////////////////////////
 // the choice of a place
 //////////////////////////////////////////////////////////////////////////
+
+bool smart_cover::has_wall(Fvector const& position, Fvector const& enemy_position, CObject* object)
+{
+	Fvector				direction	= Fvector().sub(enemy_position, position);
+	direction.y			= 0.f;
+	return				(direction.magnitude() > EPS_L) && (solid_picker(object).pick(above(position, .7f), direction.normalize(), s_wall_distance) < s_wall_distance);
+}
 
 loophole smart_cover::blind_loophole(Fvector const& position, xr_vector<Fvector> const& enemy_positions, CObject* object)
 {
