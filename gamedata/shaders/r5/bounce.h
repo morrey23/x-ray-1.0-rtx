@@ -76,7 +76,7 @@ cbuffer bounce : register(b1)	// CRayTracer::SBounce
 	float3		horizon;		// what the sky looks like there, on the average of all sides
 	float		is_lightning;	// 1 while it burns
 	float3		to_lightning;
-	float		unused2;
+	float		clouds_shine;	// so many times as bright as it is seen the sky lights the land at least, 0 at night
 	float2		flood_corner;	// of the map of the water, along x and z
 	float		dull;			// 1 is a grey day without a sun, 0 a night or a sunny day
 	float		dew;			// how many drops hang on the leaves

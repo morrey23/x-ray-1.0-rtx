@@ -111,7 +111,7 @@ struct CRayTracer::SBounce
     Fvector horizon;
     float is_lightning;
     Fvector to_lightning;
-    float unused2;
+    float clouds_shine;
     Fvector2 flood_corner;
     float dull;
     float dew;
@@ -2370,7 +2370,9 @@ bool CRayTracer::DoFillBounce()
     const float sunny = _min(sun_most * 1.3f, 1.f);
     bounce.sky_color.lerp(hemi, Fvector().set(grey, grey, grey), _max(.6f, _min(env.rain_density * 3.f, 1.f)))
         .mul(4.f * ps_r2_sun_lumscale_hemi * (1.f - .16f * sunny)); // env_color of phase_combine
-    bounce.dull = _min(sun_most * 12.f, 1.f) * (1.f - sunny); // a night has no sun at all
+    const float day = _min(sun_most * 12.f, 1.f); // a night has no sun at all
+    bounce.dull = day * (1.f - sunny);
+    bounce.clouds_shine = 9.f * day * (1.f - .75f * sunny);
     bounce.sky_weight = env.weight;
     bounce.ground.set(env.fog_color).mul(0.5f);
     bounce.lumscale = ps_r5_bounce_lumscale;
