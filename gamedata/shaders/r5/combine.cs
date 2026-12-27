@@ -159,6 +159,8 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (wet <= 0)
 		mirrored	= lerp(mirrored, get_bright(seen.rgb), is_mirror);
 	const float3 shine		= s.front * lit.rgb / max(dot(lit.rgb, 0.3333), 0.00001) * lit.a * gloss_factor * gloss_factor;
+	if (s.kind == POLISHED)		// the room in a tile is much darker than a lamp in it, and would not be seen beside the light on the tile itself
+		s.front				= 0.36;
 	float3 reflects	= get_reflected(s, dot(-look, normal));
 	mirrored		*= reflects;
 	if (wet > 0)
