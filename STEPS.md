@@ -1,8 +1,8 @@
 # Where every feature came from / Откуда какая фича
 
-The new fight step by step, 499 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
+The new fight step by step, 500 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
 
-Новый бой по шагам, их 499, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
+Новый бой по шагам, их 500, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
 
 - [Smart covers without marks / Умные укрытия без разметки](#s1): 83
 - [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 27
@@ -536,7 +536,7 @@ Files / файлы (`src/xrGame`): `gamedata/config/rspec_minimum.ltx`, `gamedat
 <a id="other"></a>
 ## Other / Остальное
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_animation_manager_update.cpp`, `ai/stalker/ai_stalker.cpp`, `gamedata/shaders/r5/smoke_view.cs`, `stalker_combat_planner.cpp`, `entity_alive.cpp`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_animation_manager_update.cpp`, `ai/stalker/ai_stalker.cpp`, `gamedata/shaders/r5/smoke_view.cs`, `stalker_combat_planner.cpp`, `gamedata/config/system.ltx`
 
 - [`55df182f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/55df182f965034e30e92fe6b3100e4eccf44531d) wpn\_aim\_toggle: a press of the key aims, another one stops; off by default
 - [`68ca4bd1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/68ca4bd12b6f3b24f72b46e571ee8262da4ac2f0) relation\_registry.community\_relation and set\_community\_relation for scripts
@@ -581,6 +581,7 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_a
 - [`e1df85d2`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e1df85d27255c0ebba3dc38f2cfe62e17005724d) The damp goes over the edges of a wall without a seam
 - [`a7aa2784`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a7aa2784eeae66801dc207950665384309e95daa) The check of the flame has the name of its neighbours
 - [`b767b2ae`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b767b2aebbd8fa6e2ae986c9a03b9ac705c8842f) The flies are switched off till R5 draws them
+- [`89044ea7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/89044ea7c7ac2a6ec49ae0033e856d01af0e1df6) The flies are heard again, R5 does not draw them yet
 
 <a id="tools"></a>
 ## Scenes, measures and configs before a change / Сцены, замеры и конфиги до правки
