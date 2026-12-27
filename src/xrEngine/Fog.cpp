@@ -166,7 +166,7 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 		m_layer.soft		= 1.8f;
 		m_layer.thickness	= .055f * much;
 		m_layer.color.set	(.50f, .49f, .34f);		// damp, dust and old smoke
-		m_layer.motes		= .5f * much;
+		m_layer.motes		= .22f * much;
 		break;
 	default:				NODEFAULT;
 	}

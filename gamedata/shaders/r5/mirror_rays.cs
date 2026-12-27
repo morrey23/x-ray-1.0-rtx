@@ -73,7 +73,8 @@ float get_damp(shining s, stuff made_of, float hemi)
 	const float streaks	= get_hills(float2(along * 1.9, s.position.y * 0.24));
 	const float stains	= get_hills(abs(s.flat.y) > 0.7 ? s.position.xz * 0.5 : float2(along * 0.5 + 9, s.position.y * 0.6));
 	const float dark	= 1 - smoothstep(0.12, 0.45, dot(made_of.color, 0.3333));
-	return DAMP * smoothstep(0.5, 0.68, streaks * 0.45 + stains * 0.55 + dark * 0.1) * lerp(1, 0.4, saturate(hemi * 2));
+	const float damp	= DAMP * smoothstep(0.5, 0.68, streaks * 0.45 + stains * 0.55 + dark * 0.1) * lerp(1, 0.4, saturate(hemi * 2));
+	return damp > 0.02 ? damp : 0;		// less than that is lost in alpha, and the edge of it would be taken for a puddle
 }
 
 // Rings from the drops: in every cell one after another, each at a new place.
@@ -189,7 +190,8 @@ void main(uint3 id : SV_DispatchThreadID)
 
 	const float3 look	= normalize(s.position - eye);
 	const float reflects	= get_reflected(dot(-look, s.normal));
-	if (wet > 0 && reflects * reflects * film < 0.05)
+	const float shows	= wet > 0 ? smoothstep(0.03, 0.12, reflects * reflects * film) : 1;
+	if (shows <= 0)
 	{
 		// from the front a wet wall shows hardly anything: the light from around it is enough, and spares a ray
 		mirror_out[id.xy]	= float4(sqrt(bounce_in[id.xy].rgb), share);
@@ -225,5 +227,5 @@ void main(uint3 id : SV_DispatchThreadID)
 		light	= get_mirrored_view(way);
 	if ((layer & TRACED) && (share > 1 || s.is_water || s.is_polished))	// on what is only smooth they shine already, from lamp_rays
 		light	+= get_flames(origin, way, distance);
-	mirror_out[id.xy]	= float4(min(light, BRIGHTEST), share);
+	mirror_out[id.xy]	= float4(lerp(sqrt(bounce_in[id.xy].rgb), min(light, BRIGHTEST), shows), share);
 }

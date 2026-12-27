@@ -96,10 +96,10 @@ float3 get_motes(float2 place, float3 look, float far)
 		const float along	= dot(to, look);
 		if (along < 0.25 || along > far)
 			continue;
-		const float width	= 0.0004 + along * 0.0011;		// not smaller than a pixel
+		const float width	= 0.0002 + along * 0.0009;		// not smaller than a pixel
 		sum	+= saturate(1.5 - length(to - look * along) / width) * (0.35 + 0.65 * pow(saturate(sin(turns * 1.9)), 4)) * saturate(2 - along);
 	}
-	return sum > 0 ? sum * get_bright(get_smoke(smoke_light, linear_wrap, place, 1).rgb) * 5 : 0;
+	return sum > 0 ? sum * get_bright(get_smoke(smoke_light, linear_wrap, place, 1).rgb) * 0.8 : 0;
 }
 
 [RootSignature(ROOT)]
