@@ -191,17 +191,20 @@ void CAI_Stalker::recover()
 	conditions().ChangeHealth(_max(m_wound_help_health - GetfHealth(), 0.f));
 }
 
-// He decides once for a wound whether he can do something about it, and anew when it becomes worse. The story needs its people as they are
+// He decides whether he can do something about a wound, and anew when it becomes worse or when he still has it after a while. The story needs its people as they are
 void CAI_Stalker::update_healing()
 {
 	static const float		vain_part = .3f;		// of those who can not do it, the others do not even try
+	static const u32		interval = 15000;		// of a man of the middle rank
 
 	EWoundStage				stage = wound_stage();
 	if ((stage == eWoundStageNone) && (conditions().BleedingSpeed() > m_wound_bandage_bleeding))
 		stage				= eWoundStageLight;
 
-	if (stage > m_healing_stage) {
+	bool const				again = (stage != eWoundStageNone) && (m_healing == eHealingNone) && (Device.dwTimeGlobal > m_healing_time);
+	if ((stage > m_healing_stage) || again) {
 		m_healing			= eHealingNone;
+		m_healing_time		= Device.dwTimeGlobal + iFloor(rank_delay()*float(interval));
 		if ((story_id() == INVALID_STORY_ID) && (::Random.randF() < m_healing_readiness)) {
 			if (::Random.randF() < rank_healing())
 				m_healing	= eHealingGood;

@@ -207,6 +207,7 @@ void CAI_Stalker::reinit()
 	m_medkit_time = 0;
 	m_healing = eHealingNone;
 	m_healing_stage = StalkerSpace::eWoundStageNone;
+	m_healing_time = 0;
 	set_crawl_motion(eCrawlMotionNone);
 	m_crawl_distance = 0.f;
 	m_crawl_time = 0;

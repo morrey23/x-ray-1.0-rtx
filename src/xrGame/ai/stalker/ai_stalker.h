@@ -1177,8 +1177,9 @@ private:
 	float								m_wound_bandage_bleeding;
 	float								m_finishing;				// how often its people finish a helpless enemy
 	float								m_healing_readiness;		// of his faction, how often its people think of it at all
-	EHealing							m_healing;					// decided once for a wound
+	EHealing							m_healing;					// what he has decided about a wound
 	StalkerSpace::EWoundStage			m_healing_stage;			// of that wound
+	u32									m_healing_time;				// till then he does not decide again
 	ref_sound							m_healing_sound;
 
 private:
