@@ -97,7 +97,7 @@ void CAI_Stalker::remember_explosive_thing	(const CGameObject &thing) const
 // it stands near the enemy, he has a free line to it, and neither he nor a friend is hurt when it goes off
 bool CAI_Stalker::can_fire_at_thing			(const CExplosiveItem &thing) const
 {
-	static const float					near_factor = .7f;			// of the radius
+	static const float					near_factor = .95f;			// of the radius, whoever is not killed there is thrown down
 	static const float					chest_height = 1.f;
 	static const float					min_shoot_factor = .3f;		// of the blast that comes to the enemy
 	static const float					time = 2.f;					// he aims, it burns for a while
