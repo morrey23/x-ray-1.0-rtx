@@ -148,7 +148,9 @@ function film.hounds()
 	table.insert(film.dogs, alife():create("dog_normal", o.p, o.lv, db.actor:game_vertex_id()).id)
 	log("FILM a dog comes")
 end
--- three or four men of every side fight till only one side is left, ten seconds later the next round begins ; the dead stay where they lie
+-- three or four men against three or four from the opposite corners, two factions in every round, ten seconds after one side is gone the next round begins ; the dead stay where they lie.
+-- Four factions at once were too many for the arena : an enemy is nearer than eight metres then and nobody takes a pose
+film.pairs = { { 1, 2 }, { 3, 4 }, { 2, 3 }, { 1, 4 }, { 1, 3 }, { 2, 4 } }
 function film.next_round()
 	local left, winner = 0, "nobody"
 	for _, s in ipairs(film.sides) do if yard.living(s.men) > 0 then left, winner = left + 1, s.community end end
@@ -156,17 +158,23 @@ function film.next_round()
 	if film.round > 0 and not film.over then film.over = time_global() log(string.format("FILM round %d is over, %s is left", film.round, winner)) end
 	if film.round > 0 and time_global() < film.over + 10000 then return end
 	film.over, film.round = nil, film.round + 1
-	for _, s in ipairs(film.sides) do
+	film.corners = film.corners or { film.sides[1].from, film.sides[2].from }
+	local pair = film.pairs[(film.round - 1) % #film.pairs + 1]
+	for k, s in ipairs(film.sides) do
 		for _, id in ipairs(s.men) do local n = level.object_by_id(id) if n and n:alive() then alife():release(alife():object(id), true) end end
 		local pool, guns = {}, {}
 		for _, g in ipairs(s.guns) do table.insert(pool, g) end
 		for i = 1, math.random(3, 4) do table.insert(guns, table.remove(pool, math.random(#pool))) end
 		s.men = {}
+		local corner = (k == pair[1] and 1) or (k == pair[2] and 2)
+		if corner then
+		s.from = film.corners[corner]
 		yard.spawn(s.men, s.community, s.squad, s.section, s.from.p, s.from.lv, guns, s.ranks, s.things)
 		film.one_gun(s.men, guns)
 		for _, id in ipairs(s.men) do local n = level.object_by_id(id) if n and film.restrictors then n:add_restrictions(film.restrictors, "") end end
+		end
 	end
-	log(string.format("FILM round %d begins", film.round))
+	log(string.format("FILM round %d begins : %s against %s", film.round, film.sides[pair[1]].community, film.sides[pair[2]].community))
 end
 function film.reinforce()
 	if film.round then return film.next_round() end

@@ -14,5 +14,5 @@ lua "arena = arena or {} dofile([[$D/fight.lua]]) dofile([[$D/arena.lua]]) dofil
 lua "film.begin()"; sleep 8; lua "film.look() level.hide_indicators()"
 c "run_string film.eye(${PITCH:-0.35})"; c "demo_record film"; lua "film.leave()"; $M log lines=1 filter="YARD alive" 2>/dev/null | grep "alive" | cut -c1-80 && echo "the fight goes on $(date +%T)" || echo "the scene was closed"
 P=0; while sleep 5; do c "run_string film.look()"; $M statistic >/dev/null 2>&1 || break
-	[ "$TEST" ] && { P=$((P + 1)); f=$(timeout 8 $M screenshot 2>/dev/null | tail -1); [ -f "$f" ] && mkdir -p shots && mv "$f" "shots/film_$P.jpg"; $M statistic | sed -n 2p; [ $P -ge 8 ] && c quit; }; done
+	[ "$TEST" ] && { P=$((P + 1)); f=$(timeout 8 $M screenshot 2>/dev/null | tail -1); [ -f "$f" ] && mkdir -p shots && mv "$f" "shots/film_$P.jpg"; $M statistic | sed -n 2p; [ $P -ge ${SHOTS:-8} ] && c quit; }; done
 while ps -W | grep -qi xrEngine; do sleep 3; done; sleep 2; bash cover.sh back
