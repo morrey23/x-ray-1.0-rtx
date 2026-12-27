@@ -1394,7 +1394,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	static const float					light_value = 8.f;		// a sniper is seen there as in the sun
 	static const float					heavy_value = 10.f;		// a machine gunner does not lie there
 	static const float					view_value = 10.f;		// he lies, but sees nothing to the sides of the enemy
-	static const float					watch_value = 10.f;		// the enemy is behind a house, he can only wait for him there
+	static const float					watch_value = 5.f;		// the enemy is behind a house, he can only wait for him there
 	static const float					lying_factor = .5f;		// the one who lies is not so easily seen
 	static const float					front_value = 8.f;		// the one who has to come nearer comes to an enemy who looks there
 	static const float					range_value = .2f;		// a metre from where his weapon is the best
@@ -1417,7 +1417,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 	float const							near_value = keeps_away(position_to_cover_from) ? 2.5f : 1.f;	// or to go from him
 	float const							best_distance = outmatched() ? 0.f : range().m_best;
 	float const							exposed_value = hurry ? 30.f : (sniper ? 25.f : 15.f);	// an enemy sees him there
-	float const							blind_value = hurry ? 12.f : 30.f;		// there is no pose for him
+	float const							blind_value = hurry ? 20.f : 60.f;		// there is no pose for him : he goes far for a wall that he can fire from, to hide in a corner is no fight
 	// a metre under fire is worth so many more, the one who gives ground has time for a hidden way
 	float const							open_value = sniper || agent_manager().plan().withdraws(this) ? 4.f : 2.f;
 
