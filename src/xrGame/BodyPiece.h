@@ -6,6 +6,7 @@
 class IWallMarkArray;
 class IRenderVisual;
 class IKinematics;
+class CEntityAlive;
 
 // What is torn from a body : a lump of meat, a bone, a rag, a drop of blood. It flies, strikes the walls and the floor and leaves blood on them,
 // rolls, lies and is gone after a time. It is no object of the game : nobody runs into it, and neither the server nor the saves know of it
@@ -32,7 +33,10 @@ public:
 
 	static void				Load				(LPCSTR section);
 	// All that hangs on the bone comes off as it is now : the model of the body once more, with the rest of it hidden. place : from the body to the world, it has to live as long as the body
-	static void				TearLimb			(IKinematics& body, const Fmatrix& place, LPCSTR model, u16 bone, const Fvector& velocity, IWallMarkArray* marks, float mark_size);
+	static CBodyPiece*		TearLimb			(IKinematics& body, const Fmatrix& place, LPCSTR model, u16 bone, const Fvector& velocity, IWallMarkArray* marks, float mark_size);
+
+	// a beast has it across its jaws, and it leaves blood on the way, as long as CEntityAlive::IsCarryingLimb
+	void					Carry				(const CEntityAlive& beast);
 
 protected:
 	virtual					~CBodyPiece			();
@@ -42,14 +46,17 @@ private:
 
 	void					Fly					(float time);
 	void					Roll				(float time);
+	bool					FollowBeast			();					// false : it has let it fall
+	void					LeaveTrail			();
 	void					Strike				(const Fvector& dir, const collide::rq_result& surface);
 	void					Turn				(const Fvector& axis, float angle);
 	bool					Settle				(float time);		// true : its flattest side is on the floor
 	void					UpdatePlace			();
+	void					UpdateTransform		();
 	float					GetExtent			(const Fvector& dir) const;
 	Fvector					GetNormal			(const Fvector& dir, const collide::rq_result& surface) const;	// against dir
 
-	enum EState {eFlies, eRolls, eLies};
+	enum EState {eFlies, eRolls, eLies, eCarried};
 
 	EKind					m_kind;
 	EState					m_state;
@@ -64,6 +71,8 @@ private:
 	IWallMarkArray*			m_marks;
 	float					m_mark_size;
 	u32						m_marks_left;
+	u16						m_beast;			// its ID
+	Fvector					m_mark_position;	// where it has left the last blood on the way
 
 	static xr_vector<CBodyPiece*>	m_Pieces;	// that stay, the oldest are the first
 	static u32				m_dwLimit;			// of them in the level

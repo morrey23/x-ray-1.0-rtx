@@ -81,6 +81,7 @@ void CStateGroupEatAbstract::release_corpse()
 	}
 	object->EatedCorpse = NULL;
 	object->b_end_state_eat = true;
+	object->DropLimb();
 }
 
 TEMPLATE_SPECIALIZATION
@@ -171,8 +172,12 @@ void CStateGroupEatAbstract::reselect_state()
 	{
 		m_time_last_eat = time();
 
-		if (!hungry()) 
+		if (!hungry()) {
+			// it takes something with it
+			if (object->EatedCorpse)
+				object->TakeLimb(*const_cast<CEntityAlive*>(object->EatedCorpse));
 			select_state(eStateEat_WalkAway); 
+		}
 		else 
 			select_state(eStateEat_CorpseApproachWalk);
 		return;
@@ -180,6 +185,7 @@ void CStateGroupEatAbstract::reselect_state()
 
 	if ( prev_substate == eStateEat_WalkAway )
 	{ 
+		object->DropLimb();
 		select_state(eStateEat_Rest);		
 		return; 
 	}
@@ -298,7 +304,7 @@ TEMPLATE_SPECIALIZATION
 bool CStateGroupEatAbstract::check_completion()
 {
 	if (corpse != object->EatedCorpse) return true;
-	if (!hungry()) return true;
+	if (!hungry()) return !object->IsCarryingLimb();
 
 	return false;
 }

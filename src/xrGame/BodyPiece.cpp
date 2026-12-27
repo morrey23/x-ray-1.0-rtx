@@ -17,6 +17,8 @@
 #define PIECE_SINK_TIME			2000	// then it is in the floor
 #define PIECE_DROP_TIME			4000	// it has met nothing
 #define PIECE_STUMP_MARKS		5		// of blood, where a limb was torn off
+#define PIECE_TRAIL_STEP		.3f		// metres between the marks of one that is carried
+#define PIECE_JAWS				.16f	// from the head bone of a dog to its teeth
 
 xr_vector<CBodyPiece*>	CBodyPiece::m_Pieces;
 u32						CBodyPiece::m_dwLimit = 0;
@@ -42,6 +44,8 @@ CBodyPiece::CBodyPiece			(IRenderVisual* visual, EKind kind, const Fmatrix& plac
 	m_marks					= marks;
 	m_mark_size				= mark_size;
 	m_marks_left			= (eDrop == kind) ? 1 : PIECE_MARKS;
+	m_beast					= u16(-1);
+	m_mark_position			= place.c;
 	m_iLifeTime				= (eDrop == kind) ? PIECE_DROP_TIME : m_dwLifeTime;
 
 	renderable.visual		= visual;
@@ -68,7 +72,7 @@ CBodyPiece::CBodyPiece			(IRenderVisual* visual, EKind kind, const Fmatrix& plac
 	}
 }
 
-void CBodyPiece::TearLimb		(IKinematics& body, const Fmatrix& place, LPCSTR model, u16 bone, const Fvector& velocity, IWallMarkArray* marks, float mark_size)
+CBodyPiece* CBodyPiece::TearLimb	(IKinematics& body, const Fmatrix& place, LPCSTR model, u16 bone, const Fvector& velocity, IWallMarkArray* marks, float mark_size)
 {
 	IRenderVisual* visual	= Render->model_Create(model);
 	IKinematics& limb		= *PKinematics(visual);
@@ -102,6 +106,45 @@ void CBodyPiece::TearLimb		(IKinematics& body, const Fmatrix& place, LPCSTR mode
 	body.CalculateBones		(TRUE);
 	StainStump				(body, place, at, marks);
 	StainStump				(limb, piece->renderable.xform, at, marks);
+	return					piece;
+}
+
+void CBodyPiece::Carry			(const CEntityAlive& beast)
+{
+	m_state					= eCarried;
+	m_beast					= beast.ID();
+}
+
+bool CBodyPiece::FollowBeast	()
+{
+	const CEntityAlive* beast	= smart_cast<const CEntityAlive*>(Level().Objects.net_Find(m_beast));
+	if (!beast || !beast->IsCarryingLimb())
+		return				false;
+
+	IKinematics& body		= *PKinematics(beast->Visual());
+	const u16 head			= body.LL_BoneID("bip01_head");
+	Fvector	jaws, neck;
+	beast->XFORM().transform_tiny	(jaws, body.LL_GetTransform(head).c);
+	beast->XFORM().transform_tiny	(neck, body.LL_GetTransform(body.LL_GetData(head).GetParentID()).c);
+	const Fvector ahead		= Fvector().sub(jaws, neck).normalize_safe();
+
+	// its longest side lies across, the heavier end hangs
+	const Fvector across	= Fvector().mad(beast->XFORM().i, Fvector().set(0.f, -1.f, 0.f), .35f).normalize_safe();
+	const Fvector longest	= ((m_half.x > m_half.y) && (m_half.x > m_half.z)) ? m_turn.i : ((m_half.y > m_half.z) ? m_turn.j : m_turn.k);
+	Turn					(Fvector().crossproduct(longest, across), acosf(clampr(longest.dotproduct(across), -1.f, 1.f)));
+	m_position.mad			(jaws, ahead, PIECE_JAWS);
+	return					true;
+}
+
+void CBodyPiece::LeaveTrail		()
+{
+	collide::rq_result		surface;
+	const Fvector down		= {0.f, -1.f, 0.f};
+	if ((m_position.distance_to(m_mark_position) >= PIECE_TRAIL_STEP) && Level().ObjectSpace.RayPick(m_position, down, 1.5f, collide::rqtStatic, surface, NULL))
+	{
+		m_mark_position		= m_position;
+		CEntityAlive::PlaceBloodWallmark	(surface, Fvector().mad(m_position, down, surface.range), m_mark_size*::Random.randF(.2f, .5f), m_marks);
+	}
 }
 
 void CBodyPiece::StainStump		(IKinematics& body, const Fmatrix& place, const Fvector& joint, IWallMarkArray* marks)
@@ -128,7 +171,17 @@ void CBodyPiece::shedule_Update	(u32 dt)
 
 	// after a pause of the game it goes on from where it was
 	const float time		= _min(dt*.001f, .1f);
-	if ((eSolid == m_kind) && (m_iLifeTime < PIECE_SINK_TIME))
+	if (eCarried == m_state)
+	{
+		if (FollowBeast())
+			LeaveTrail		();
+		else
+		{
+			m_state			= eFlies;
+			m_velocity.set	(0.f, 0.f, 0.f);
+		}
+	}
+	else if ((eSolid == m_kind) && (m_iLifeTime < PIECE_SINK_TIME))
 		m_position.y		-= 2.f*GetExtent(Fvector().set(0.f, 1.f, 0.f))*time*1000.f/PIECE_SINK_TIME;
 	else if (eFlies == m_state)
 		Fly					(time);
@@ -141,6 +194,9 @@ void CBodyPiece::shedule_Update	(u32 dt)
 
 void CBodyPiece::renderable_Render	()
 {
+	// the head moves in every frame
+	if ((eCarried == m_state) && FollowBeast())
+		UpdateTransform		();
 	::Render->set_Transform	(&renderable.xform);
 	::Render->add_Visual	(renderable.visual);
 }
@@ -294,6 +350,13 @@ void CBodyPiece::Turn			(const Fvector& axis, float angle)
 
 void CBodyPiece::UpdatePlace	()
 {
+	UpdateTransform			();
+	spatial.sphere.P		= m_position;
+	spatial_move			();
+}
+
+void CBodyPiece::UpdateTransform	()
+{
 	Fmatrix& place			= renderable.xform;
 	place					= m_turn;
 	place.i.mul				(m_size);
@@ -301,9 +364,6 @@ void CBodyPiece::UpdatePlace	()
 	place.k.mul				(m_size);
 	place.transform_dir		(place.c, m_middle);
 	place.c.sub				(m_position, place.c);
-
-	spatial.sphere.P		= m_position;
-	spatial_move			();
 }
 
 // as of an ellipsoid

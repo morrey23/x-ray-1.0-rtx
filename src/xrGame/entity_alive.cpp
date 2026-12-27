@@ -32,9 +32,10 @@
 #define BLOOD_VISIBLE_DISTANCE	100.f	// the renderer refuses marks that are farther
 #define BLOOD_MAN_MASS			80.f
 #define BLOOD_POOL_STEP			0.05f	// seconds between two sizes of a pool, the eye sees the steps of a longer one
-#define BLOOD_POOL_REST_TIME	0.5f	// so long he has to lie still before it begins
+#define BLOOD_POOL_REST_TIME	0.5f	// so long he has to lie still before it begins, and so often one whose pool is full is looked at
 #define BLOOD_POOL_LEVEL		0.9f	// a floor steeper than 25 degrees keeps no pool
 #define BLOOD_BURST_SPEED		1.5f	// so the shot carries its particles on, if they take any of it
+#define LIMB_CARRY_TIME			30000	// then the beast lets it fall wherever it is
 #define BLOOD_TEAR_IMPULSE		100.f	// of a blast that throws the pieces of a body as far as they usually fly
 #define BLOOD_MARKS_SECT		"bloody_marks"
 
@@ -122,6 +123,7 @@ CEntityAlive::CEntityAlive()
 	m_fBloodPoolSize		= 0.f;
 	m_fBloodPoolTime		= 0.f;
 	m_dwTornLimbs			= 0;
+	m_dwCarryLimbTime		= 0;
 	m_vTornVelocity.set		(0.f, 0.f, 0.f);
 }
 
@@ -698,6 +700,47 @@ void CEntityAlive::ThrowBodyPieces (const SHit& hit, const Fvector& start_pos, u
 	}
 }
 
+CBodyPiece* CEntityAlive::TearLimb (u16 bone, const Fvector& velocity)
+{
+	IKinematics*	V = smart_cast<IKinematics*>(Visual());
+	CBodyPiece*		piece = CBodyPiece::TearLimb(*V, XFORM(), *cNameVisual(), bone, Fvector().random_dir().mul(1.5f).add(velocity), &**m_pBloodSplashVector, m_fBloodMarkSizeMax);
+	const SStump	stump = {bone, Device.fTimeGlobal + m_fStumpTime, 0.f};
+	m_Stumps.push_back(stump);
+	m_BloodPoolBone	= V->LL_GetData(bone).GetParentID();
+	return piece;
+}
+
+void CEntityAlive::TakeLimb (CEntityAlive& body)
+{
+	IKinematics*	V = smart_cast<IKinematics*>(body.Visual());
+	if(!V || body.g_Alive() || !body.CanBeTorn() || !body.PPhysicsShell() || !body.PPhysicsShell()->isFullActive() || (BI_NONE == smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head")))
+		return;
+
+	// the nearest one, but the head is too large for its jaws
+	V->CalculateBones(TRUE);
+	const u16		head = V->LL_BoneID("bip01_head");
+	u16				nearest = BI_NONE;
+	float			distance = flt_max;
+	for(int i = 0; i < _GetItemCount(m_szTearBones); ++i)
+	{
+		string256	tmp;
+		const u16	bone = V->LL_BoneID(_GetItem(m_szTearBones, i, tmp));
+		if((BI_NONE == bone) || (head == bone) || !V->LL_GetBoneVisible(bone))
+			continue;
+		Fvector		pos;
+		body.XFORM().transform_tiny(pos, V->LL_GetTransform(bone).c);
+		if(pos.distance_to(Position()) >= distance)
+			continue;
+		distance	= pos.distance_to(Position());
+		nearest		= bone;
+	}
+	if(BI_NONE == nearest)
+		return;
+
+	m_dwCarryLimbTime = Device.dwTimeGlobal + LIMB_CARRY_TIME;
+	body.TearLimb	(nearest, Fvector().set(0.f, 0.f, 0.f))->Carry(*this);
+}
+
 void CEntityAlive::UpdateTornLimbs ()
 {
 	// he has survived it by the will of a script
@@ -708,13 +751,6 @@ void CEntityAlive::UpdateTornLimbs ()
 
 	IKinematics*	V = smart_cast<IKinematics*>(Visual());
 	V->CalculateBones(TRUE);
-	const auto		tear = [this, V](u16 bone, const Fvector& velocity)
-	{
-		CBodyPiece::TearLimb(*V, XFORM(), *cNameVisual(), bone, Fvector().random_dir().mul(1.5f).add(velocity), &**m_pBloodSplashVector, m_fBloodMarkSizeMax);
-		const SStump stump = {bone, Device.fTimeGlobal + m_fStumpTime, 0.f};
-		m_Stumps.push_back(stump);
-		m_BloodPoolBone	= V->LL_GetData(bone).GetParentID();
-	};
 	for(u32 i = 0; i < m_LimbHits.size(); )
 	{
 		if(m_LimbHits[i].left > 0.f)
@@ -723,7 +759,7 @@ void CEntityAlive::UpdateTornLimbs ()
 			continue;
 		}
 		if(V->LL_GetBoneVisible(m_LimbHits[i].bone))
-			tear	(m_LimbHits[i].bone, m_LimbHits[i].velocity);
+			TearLimb(m_LimbHits[i].bone, m_LimbHits[i].velocity);
 		m_LimbHits.erase(m_LimbHits.begin() + i);
 	}
 
@@ -734,7 +770,7 @@ void CEntityAlive::UpdateTornLimbs ()
 		const u16	bone = V->LL_BoneID(_GetItem(m_szTearBones, (first + i)%kinds, tmp));
 		if((BI_NONE == bone) || !V->LL_GetBoneVisible(bone))
 			continue;
-		tear		(bone, Fvector().mul(m_vTornVelocity, ::Random.randF(.5f, 1.f)));
+		TearLimb	(bone, Fvector().mul(m_vTornVelocity, ::Random.randF(.5f, 1.f)));
 		--m_dwTornLimbs;
 	}
 	m_dwTornLimbs = 0;
@@ -1109,9 +1145,13 @@ void CEntityAlive::UpdateBloodPool()
 
 	// as much flows in every second, so it is the area that grows evenly
 	const float size = m_fBloodPoolSizeMax*GetBloodScale()*_sqrt(m_fBloodAmount - 1.f);
-	m_fBloodPoolSize = _sqrt(_sqr(m_fBloodPoolSize) + _sqr(size)*BLOOD_POOL_STEP/m_fBloodPoolGrowTime);
 	if(m_fBloodPoolSize >= size)
-		m_BloodPoolBone = BI_NONE;
+	{
+		// whoever kicks or drags him away sees that he has more of it
+		m_fBloodPoolTime = Device.fTimeGlobal + BLOOD_POOL_REST_TIME;
+		return;
+	}
+	m_fBloodPoolSize = _sqrt(_sqr(m_fBloodPoolSize) + _sqr(size)*BLOOD_POOL_STEP/m_fBloodPoolGrowTime);
 
 	// The renderer chooses a mark and turns it by random numbers, and a mark takes the place of another one of the same look with the same
 	// centre : with the same numbers each time it is one pool that grows. What lies under the body does not hold the blood back

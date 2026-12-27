@@ -10,6 +10,7 @@ DEFINE_VECTOR(shared_str, STR_VECTOR, STR_VECTOR_IT);
 class MONSTER_COMMUNITY; 
 class CEntityCondition;
 class CWound;
+class CBodyPiece;
 class CCharacterPhysicsSupport;
 class CMaterialManager;
 class CVisualMemoryManager;
@@ -121,6 +122,10 @@ public:
 	void						ClearBloodWounds		() {m_BloodWounds.clear();};
 	// a blast or a shot tears him just now
 	bool						IsTorn					() const;
+	// a beast takes what it has bitten off away in its teeth, till it lets it fall or the time is over
+	void						TakeLimb				(CEntityAlive& body);
+	void						DropLimb				()			{m_dwCarryLimbTime = 0;}
+	bool						IsCarryingLimb			() const	{return g_Alive() && (Device.dwTimeGlobal < m_dwCarryLimbTime);}
 protected:
 	// false : the blood has met nothing within trace_dist and flies on. level : the least cosine between dir and the way into the surface
 	virtual bool				PlaceBloodWallmark		(const Fvector& dir, const Fvector& start_pos, 
@@ -132,6 +137,7 @@ protected:
 	bool						CanBeTorn				() const;
 	bool						CanBeTorn				(const SHit& hit) const;		// by this blast
 	void						AddLimbHit				(const SHit& hit);
+	CBodyPiece*					TearLimb				(u16 bone, const Fvector& velocity);
 	void						UpdateTornLimbs			();
 	void						UpdateStumps			();
 	bool						SpendBlood				(const Fvector& pos);
@@ -201,6 +207,7 @@ protected:
 	};
 	static float						m_fStumpTime;
 	xr_vector<SStump>					m_Stumps;
+	u32									m_dwCarryLimbTime;			// so long the beast has one in its teeth
 
 	//текстурки капель крови
 	static FactoryPtr<IWallMarkArray>	*m_pBloodDropsVector;
