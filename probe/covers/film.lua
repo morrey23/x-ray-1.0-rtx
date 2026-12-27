@@ -91,6 +91,13 @@ end
 function film.eye(pitch)
 	local c, s = yard.center, yard.from.p
 	local away = vector():set(c.x - s.x, 0, c.z - s.z):normalize()
+	-- on another level he stands between the two sides, a little higher than they
+	if film.third then
+		local p = vector():set(c.x + (s.x - c.x) * 0.35, c.y + (s.y - c.y) * 0.35 + 3.5, c.z + (s.z - c.z) * 0.35)
+		db.actor:set_actor_position(p)
+		db.actor:set_actor_direction(math.atan2(away.x, away.z) + math.pi, 0.25)
+		return
+	end
 	db.actor:set_actor_position(vector():set(c.x + 9 * away.x, c.y + 7, c.z + 9 * away.z))
 	db.actor:set_actor_direction(math.atan2(-away.x, -away.z), pitch)
 end
