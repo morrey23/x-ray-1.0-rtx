@@ -40,7 +40,7 @@
 #define FLIES_DISTANCE			35.f	// farther nobody sees them
 #define FLIES_FEAR_DISTANCE		1.3f
 #define FLIES_WIND				12.f	// metres in a second that carry them away, a clear day has gusts of 8
-#define LIMB_CARRY_TIME			30000	// then the beast lets it fall wherever it is
+#define LIMB_CARRY_TIME			30000	// at most, then the beast lets it fall wherever it is
 #define BLOOD_BLAST_MARKS		3		// so many times more of them than a shot leaves, to all sides
 #define BLOOD_BLAST_DISTANCE	2.f		// and so many times farther
 #define BLOOD_TEAR_IMPULSE		100.f	// of a blast that throws the pieces of a body as far as they usually fly
@@ -764,7 +764,7 @@ void CEntityAlive::TakeLimb (CEntityAlive& body)
 	if(BI_NONE == nearest)
 		return;
 
-	m_dwCarryLimbTime = Device.dwTimeGlobal + LIMB_CARRY_TIME;
+	m_dwCarryLimbTime = Device.dwTimeGlobal + ::Random.randI(LIMB_CARRY_TIME/2, LIMB_CARRY_TIME);
 	body.TearLimb	(nearest, Fvector().set(0.f, 0.f, 0.f))->Carry(*this);
 }
 
