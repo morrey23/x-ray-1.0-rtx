@@ -12,7 +12,14 @@
 #define PIECE_FRICTION			6.f		// metres in a second that a second on the floor takes away
 #define PIECE_BOUNCE_SPEED		1.2f	// what strikes slower does not jump off
 #define PIECE_MARK_SPEED		1.f		// and leaves no blood
-#define PIECE_MARKS				2		// so often it leaves some
+#define PIECE_BLOOD_KEPT		.88f	// of its blood after each mark, by a limb or a head
+#define PIECE_BLOOD_KEPT_SMALL	.45f	// by a lump of meat
+#define PIECE_BLOOD_LEAST		.12f	// it is dry
+#define PIECE_KICK_BLOOD		.6f		// a kick shakes some more out of it
+#define PIECE_KICK_PERIOD		100
+#define PIECE_KICK_DISTANCE		.45f	// from the middle of him
+#define PIECE_KICK_SPEED		1.2f	// who walks slower steps over it
+#define PIECE_SMALL				.09f	// half of its length, in metres
 #define PIECE_FLOOR				.3f		// what is steeper is a wall
 #define PIECE_SINK_TIME			2000	// then it is in the floor
 #define PIECE_DROP_TIME			4000	// it has met nothing
@@ -43,7 +50,8 @@ CBodyPiece::CBodyPiece			(IRenderVisual* visual, EKind kind, const Fmatrix& plac
 	m_normal.set			(0.f, 1.f, 0.f);
 	m_marks					= marks;
 	m_mark_size				= mark_size;
-	m_marks_left			= (eDrop == kind) ? 1 : PIECE_MARKS;
+	m_blood					= 1.f;
+	m_kick_time				= 0;
 	m_beast					= u16(-1);
 	m_mark_position			= place.c;
 	m_iLifeTime				= (eDrop == kind) ? PIECE_DROP_TIME : m_dwLifeTime;
@@ -136,6 +144,45 @@ bool CBodyPiece::FollowBeast	()
 	return					true;
 }
 
+void CBodyPiece::LeaveBlood		(const collide::rq_result& surface, const Fvector& at)
+{
+	if (m_blood < PIECE_BLOOD_LEAST)
+		return;
+	CEntityAlive::PlaceBloodWallmark	(surface, at, m_mark_size*m_blood*::Random.randF(.5f, 1.f), m_marks);
+	m_blood					*= (m_half.x + m_half.y + m_half.z > 3.f*PIECE_SMALL) ? PIECE_BLOOD_KEPT : PIECE_BLOOD_KEPT_SMALL;
+	m_mark_position			= m_position;
+}
+
+// A man, a beast or the player who comes along drives it before him
+void CBodyPiece::FindKick		()
+{
+	if ((Device.dwTimeGlobal < m_kick_time) || (Device.vCameraPosition.distance_to_sqr(m_position) > _sqr(40.f)))
+		return;
+	m_kick_time				= Device.dwTimeGlobal + PIECE_KICK_PERIOD;
+
+	xr_vector<ISpatial*>	nearest;
+	g_SpatialSpace->q_sphere	(nearest, 0, STYPE_REACTTOSOUND, m_position, 2.f);
+	for (ISpatial* one : nearest)
+	{
+		const CEntityAlive* walker	= smart_cast<const CEntityAlive*>(one->dcast_CObject());
+		const u32 count		= walker && walker->g_Alive() ? walker->ps_Size() : 0;
+		if ((count < 2) || (walker->ID() == m_beast) || (walker->Position().distance_to_xz(m_position) > PIECE_KICK_DISTANCE) || (_abs(walker->Position().y - m_position.y) > .6f))
+			continue;
+		const CObject::SavedPosition before = walker->ps_Element(count - 2), now = walker->ps_Element(count - 1);
+		const Fvector way	= Fvector().sub(now.vPosition, before.vPosition);
+		const float speed	= way.magnitude()/_max(float(now.dwTime - before.dwTime)*.001f, .001f);
+		if ((speed < PIECE_KICK_SPEED) || (speed > 15.f) || (way.dotproduct(Fvector().sub(m_position, walker->Position())) < 0.f))
+			continue;
+
+		m_velocity.mul		(Fvector(way).normalize_safe(), speed*1.4f).mad(Fvector().random_dir(), .6f);
+		m_velocity.y		= .6f + .25f*speed;
+		m_spin.random_dir	().mul(::Random.randF(6.f, 16.f));
+		m_state				= eFlies;
+		m_blood				= _max(m_blood, PIECE_KICK_BLOOD);
+		return;
+	}
+}
+
 void CBodyPiece::LeaveTrail		()
 {
 	collide::rq_result		surface;
@@ -143,7 +190,8 @@ void CBodyPiece::LeaveTrail		()
 	if ((m_position.distance_to(m_mark_position) >= PIECE_TRAIL_STEP) && Level().ObjectSpace.RayPick(m_position, down, 1.5f, collide::rqtStatic, surface, NULL))
 	{
 		m_mark_position		= m_position;
-		CEntityAlive::PlaceBloodWallmark	(surface, Fvector().mad(m_position, down, surface.range), m_mark_size*::Random.randF(.2f, .5f), m_marks);
+		CEntityAlive::PlaceBloodWallmark	(surface, Fvector().mad(m_position, down, surface.range), m_mark_size*m_blood*::Random.randF(.25f, .6f), m_marks);
+		m_blood				= _max(m_blood*.98f, PIECE_BLOOD_LEAST);
 	}
 }
 
@@ -187,7 +235,9 @@ void CBodyPiece::shedule_Update	(u32 dt)
 		Fly					(time);
 	else if (eRolls == m_state)
 		Roll				(time);
-	else
+	if ((eSolid == m_kind) && ((eRolls == m_state) || (eLies == m_state)) && (m_iLifeTime >= PIECE_SINK_TIME))
+		FindKick			();
+	if ((eLies == m_state) && (m_iLifeTime >= PIECE_SINK_TIME))
 		return;
 	UpdatePlace				();
 }
@@ -233,11 +283,8 @@ void CBodyPiece::Strike			(const Fvector& dir, const collide::rq_result& surface
 	Fvector	at;
 	at.mad					(m_position, dir, surface.range);
 
-	if (m_marks_left && (speed > PIECE_MARK_SPEED))
-	{
-		--m_marks_left;
-		CEntityAlive::PlaceBloodWallmark	(surface, at, m_mark_size*::Random.randF(.5f, 1.f), m_marks);
-	}
+	if (speed > PIECE_MARK_SPEED)
+		LeaveBlood			(surface, at);
 	if (eDrop == m_kind)
 	{
 		PSI_destroy			();
@@ -292,6 +339,10 @@ void CBodyPiece::Roll			(float time)
 		m_state				= eFlies;
 		return;
 	}
+
+	// so long as it bleeds, it paints its way
+	if (m_position.distance_to(m_mark_position) >= PIECE_TRAIL_STEP)
+		LeaveBlood			(surface, Fvector().mad(m_position, down, surface.range));
 
 	bool rests				= false;
 	if (speed > .5f)

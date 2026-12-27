@@ -9,7 +9,7 @@ class IKinematics;
 class CEntityAlive;
 
 // What is torn from a body : a lump of meat, a bone, a rag, a drop of blood. It flies, strikes the walls and the floor and leaves blood on them,
-// rolls, lies and is gone after a time. It is no object of the game : nobody runs into it, and neither the server nor the saves know of it
+// rolls, lies and is gone after a time. It is no object of the game : nobody stumbles over it, he only kicks it away, and neither the server nor the saves know of it
 class CBodyPiece : public CPS_Instance
 {
 	typedef CPS_Instance	inherited;
@@ -48,6 +48,8 @@ private:
 	void					Roll				(float time);
 	bool					FollowBeast			();					// false : it has let it fall
 	void					LeaveTrail			();
+	void					LeaveBlood			(const collide::rq_result& surface, const Fvector& at);
+	void					FindKick			();					// somebody walks into it
 	void					Strike				(const Fvector& dir, const collide::rq_result& surface);
 	void					Turn				(const Fvector& axis, float angle);
 	bool					Settle				(float time);		// true : its flattest side is on the floor
@@ -70,7 +72,8 @@ private:
 	Fvector					m_normal;			// of the floor under it
 	IWallMarkArray*			m_marks;
 	float					m_mark_size;
-	u32						m_marks_left;
+	float					m_blood;			// what is still in it, 1 in a fresh one
+	u32						m_kick_time;		// when it looks who comes
 	u16						m_beast;			// its ID
 	Fvector					m_mark_position;	// where it has left the last blood on the way
 
