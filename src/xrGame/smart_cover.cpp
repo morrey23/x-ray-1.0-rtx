@@ -498,8 +498,9 @@ loophole smart_cover::best_loophole(Fvector const& position, Fvector const& enem
 		loophole const	middle		= place;
 
 		// most of the walls are too long and too high to lean out, or there is a house behind them : a few rays tell it, the poses need hundreds
-		static float const	offsets[]	= { 0.f, -1.f, 1.f, -1.9f, 1.9f };	// of the barrel, the last two are as far as any pose reaches from here
-		if (std::none_of(std::begin(offsets), std::end(offsets), [&](float offset) { return can_watch(picker, middle.point(offset, 1.3f), middle.m_direction, enemy_position); }))
+		// where the barrels are, aside and above the floor : over the top, beside the wall, as far as any pose reaches from here
+		static Fvector2 const	barrels[]	= { { 0.f, 1.3f }, { 0.f, 1.5f }, { -.9f, 1.35f }, { .8f, 1.35f }, { -.9f, .85f }, { .7f, .8f }, { -1.9f, 1.35f }, { 1.8f, 1.35f } };
+		if (std::none_of(std::begin(barrels), std::end(barrels), [&](Fvector2 const& barrel) { return can_watch(picker, middle.point(barrel.x, barrel.y), middle.m_direction, enemy_position); }))
 			continue;
 
 		xr_vector<description const*>	left	= poses;
