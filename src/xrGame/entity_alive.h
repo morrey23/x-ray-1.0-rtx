@@ -10,6 +10,7 @@ DEFINE_VECTOR(shared_str, STR_VECTOR, STR_VECTOR_IT);
 class MONSTER_COMMUNITY; 
 class CEntityCondition;
 class CWound;
+class CBodyPiece;
 class CCharacterPhysicsSupport;
 class CMaterialManager;
 class CVisualMemoryManager;
@@ -119,8 +120,15 @@ public:
 	static  void				PlaceBloodWallmark		(const collide::rq_result& surface, const Fvector& pos, float wallmark_size, IWallMarkArray *pwallmarks_vector);
 
 	void						ClearBloodWounds		() {m_BloodWounds.clear();};
-	// a blast tears him just now
-	bool						IsTorn					() const {return !!m_dwTornLimbs;}
+	// a blast or a shot tears him just now
+	bool						IsTorn					() const;
+	// one bite of a beast that eats : it tears lumps off, now and then a limb, and its muzzle is in blood
+	void						EatFrom					(CEntityAlive& body);
+	void						StainMuzzle				();
+	// a beast takes what it has bitten off away in its teeth, till it lets it fall or the time is over
+	void						TakeLimb				(CEntityAlive& body);
+	void						DropLimb				()			{m_dwCarryLimbTime = 0;}
+	bool						IsCarryingLimb			() const	{return g_Alive() && (Device.dwTimeGlobal < m_dwCarryLimbTime);}
 protected:
 	// false : the blood has met nothing within trace_dist and flies on. level : the least cosine between dir and the way into the surface
 	virtual bool				PlaceBloodWallmark		(const Fvector& dir, const Fvector& start_pos, 
@@ -129,8 +137,13 @@ protected:
 														float level = -1.f, collide::rq_target target = collide::rqtBoth);
 	void						BloodySplash			(const SHit& hit, const Fvector& start_pos);
 	void						ThrowBodyPieces			(const SHit& hit, const Fvector& start_pos, u32 count);
-	bool						CanBeTorn				(const SHit& hit) const;
+	bool						CanBeTorn				() const;
+	bool						CanBeTorn				(const SHit& hit) const;		// by this blast
+	void						AddLimbHit				(const SHit& hit);
+	u16							FindLimb				(const Fvector& pos) const;		// the nearest one that still can come off, not the head
+	CBodyPiece*					TearLimb				(u16 bone, const Fvector& velocity);
 	void						UpdateTornLimbs			();
+	void						UpdateStumps			();
 	bool						SpendBlood				(const Fvector& pos);
 	float						GetBloodScale			() const;	// 1 for a man
 
@@ -179,6 +192,27 @@ protected:
 	u32									m_dwTornLimbs;				// that shall come off when his body falls freely : a ragdoll begins with all of its bones
 	Fvector								m_vTornVelocity;
 
+	// what shots and bites do to a limb adds up, till it comes off
+	struct SLimbHit
+	{
+		u16				bone;		// one of m_szTearBones
+		float			left;		// of the damage that it bears
+		Fvector			velocity;	// that the last of them gives it
+	};
+	static Fvector2						m_TearShots;				// the damage that a limb of a man bears, x - the head, y - the others
+	xr_vector<SLimbHit>					m_LimbHits;
+
+	// blood spurts from where a limb was
+	struct SStump
+	{
+		u16				bone;		// that came off
+		float			end_time;
+		float			next_time;	// of a spurt
+	};
+	static float						m_fStumpTime;
+	xr_vector<SStump>					m_Stumps;
+	u32									m_dwCarryLimbTime;			// so long the beast has one in its teeth
+
 	//текстурки капель крови
 	static FactoryPtr<IWallMarkArray>	*m_pBloodDropsVector;
 	//список ран с которых капает кровь
@@ -216,6 +250,19 @@ protected:
 	u16							m_BloodPoolBone;		// of the wound, BI_NONE - nothing flows
 	float						m_fBloodPoolSize;
 	float						m_fBloodPoolTime;		// of its next step
+
+	// they gather over one who has been dead for a while, and leave him when somebody comes near, when he is moved, in the rain, in a wind and at night
+	void						UpdateFlies				();
+	void						ScareFlies				();
+
+	static LPCSTR				m_szFlies;
+	static LPCSTR				m_szFliesSounds;
+	static float				m_fFliesTime;			// seconds after his death
+	CParticlesObject*			m_pFlies;
+	ref_sound					m_FliesSound;
+	Fvector						m_vFliesPos;
+	float						m_fFliesComeTime;
+	float						m_fFliesLookTime;		// when they look at him again
 
 
 	//отношения между существами и персонажами в зоне

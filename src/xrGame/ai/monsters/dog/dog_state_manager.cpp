@@ -41,6 +41,7 @@ void CStateManagerDog::execute()
 		const CEntityAlive* enemy	= object->EnemyMan.get_enemy();
 		bool			atack	= false;
 		if (enemy) {
+			object->DropLimb();
 			const Fvector	&enemy_pos	= enemy->Position();
 			if (object->Home->at_min_home(enemy_pos) || (object->Position().distance_to(enemy_pos) < atack_decision_maxdist))
 				squad->set_home_in_danger();

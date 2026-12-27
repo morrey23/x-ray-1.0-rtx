@@ -36,6 +36,7 @@
 #include "profiler.h"
 
 #include "../Include/xrRender/Kinematics.h"
+#include "BodyPiece.h"
 
 #define EFFECTOR_RADIUS 30.f
 const float	STUN_RADIUS_FACTOR=2.f;		// of the blast radius
@@ -379,6 +380,7 @@ void CExplosive::Explode()
 		wind.AddSmoke(pos, 300.f, m_fExplodeDurationMax);
 	else {
 		wind.BlowSmoke(pos, m_fBlastRadius);
+		CBodyPiece::Blow(pos, m_fBlastRadius);
 		wind.AddBlast(pos, m_fBlastRadius * .36f, m_fBlastRadius * 6.f);
 	}
 

@@ -47,6 +47,10 @@ namespace MonsterSpace {
 	enum EMovementDirection;
 };
 
+namespace MemorySpace {
+	struct CMemoryInfo;
+};
+
 namespace StalkerSpace {
 	enum EBodyAction;
 	enum EFright;
@@ -449,6 +453,7 @@ public:
 	bool						undiscovered() const;
 	void						update_discovery();
 	void						notice_torch();
+	Fvector						expected_place(const MemorySpace::CMemoryInfo &enemy);	// to look at while the enemy is out of sight
 	void						update_ambush();
 	bool						lies_in_wait() const;		// for an enemy who does not know of him, see update_ambush
 	bool						springs_ambush() const;		// he comes out and fires at once
@@ -493,6 +498,9 @@ private:
 	u32					m_ambush_end_time;
 	u32					m_spring_end_time;
 	float				m_ambush_distance;			// so near he lets him come
+	u32					m_expected_time;			// till then he does not think again where the enemy will come from
+	Fvector				m_expected_for;				// where that one was
+	Fvector				m_expected_place;			// the same if nothing is between them
 	bool				m_can_kill_enemy;
 	float				m_pick_distance;
 	u32					m_pick_frame_id;
@@ -1169,8 +1177,9 @@ private:
 	float								m_wound_bandage_bleeding;
 	float								m_finishing;				// how often its people finish a helpless enemy
 	float								m_healing_readiness;		// of his faction, how often its people think of it at all
-	EHealing							m_healing;					// decided once for a wound
+	EHealing							m_healing;					// what he has decided about a wound
 	StalkerSpace::EWoundStage			m_healing_stage;			// of that wound
+	u32									m_healing_time;				// till then he does not decide again
 	ref_sound							m_healing_sound;
 
 private:

@@ -12,11 +12,20 @@
 #define PIECE_FRICTION			6.f		// metres in a second that a second on the floor takes away
 #define PIECE_BOUNCE_SPEED		1.2f	// what strikes slower does not jump off
 #define PIECE_MARK_SPEED		1.f		// and leaves no blood
-#define PIECE_MARKS				2		// so often it leaves some
+#define PIECE_BLOOD_KEPT		.88f	// of its blood after each mark, by a limb or a head
+#define PIECE_BLOOD_KEPT_SMALL	.45f	// by a lump of meat
+#define PIECE_BLOOD_LEAST		.12f	// it is dry
+#define PIECE_KICK_BLOOD		.6f		// a kick shakes some more out of it
+#define PIECE_KICK_PERIOD		100
+#define PIECE_KICK_DISTANCE		.45f	// from the middle of him
+#define PIECE_KICK_SPEED		1.2f	// who walks slower steps over it
+#define PIECE_SMALL				.09f	// half of its length, in metres
 #define PIECE_FLOOR				.3f		// what is steeper is a wall
 #define PIECE_SINK_TIME			2000	// then it is in the floor
 #define PIECE_DROP_TIME			4000	// it has met nothing
 #define PIECE_STUMP_MARKS		5		// of blood, where a limb was torn off
+#define PIECE_TRAIL_STEP		.3f		// metres between the marks of one that is carried
+#define PIECE_JAWS				.16f	// from the head bone of a dog to its teeth
 
 xr_vector<CBodyPiece*>	CBodyPiece::m_Pieces;
 u32						CBodyPiece::m_dwLimit = 0;
@@ -41,7 +50,10 @@ CBodyPiece::CBodyPiece			(IRenderVisual* visual, EKind kind, const Fmatrix& plac
 	m_normal.set			(0.f, 1.f, 0.f);
 	m_marks					= marks;
 	m_mark_size				= mark_size;
-	m_marks_left			= (eDrop == kind) ? 1 : PIECE_MARKS;
+	m_blood					= 1.f;
+	m_kick_time				= 0;
+	m_beast					= u16(-1);
+	m_mark_position			= place.c;
 	m_iLifeTime				= (eDrop == kind) ? PIECE_DROP_TIME : m_dwLifeTime;
 
 	renderable.visual		= visual;
@@ -49,6 +61,10 @@ CBodyPiece::CBodyPiece			(IRenderVisual* visual, EKind kind, const Fmatrix& plac
 	const vis_data& vis		= visual->getVisData();
 	vis.box.getcenter		(m_middle);
 	place.transform_tiny	(m_position, m_middle);
+	m_turn_before.set		(m_turn);
+	m_position_before		= m_position;
+	m_step_time				= 0.f;
+	m_step					= 0.f;
 	vis.box.getsize			(m_half);
 	m_half.mul				(size*.5f);
 
@@ -68,7 +84,7 @@ CBodyPiece::CBodyPiece			(IRenderVisual* visual, EKind kind, const Fmatrix& plac
 	}
 }
 
-void CBodyPiece::TearLimb		(IKinematics& body, const Fmatrix& place, LPCSTR model, u16 bone, const Fvector& velocity, IWallMarkArray* marks, float mark_size)
+CBodyPiece* CBodyPiece::TearLimb	(IKinematics& body, const Fmatrix& place, LPCSTR model, u16 bone, const Fvector& velocity, IWallMarkArray* marks, float mark_size)
 {
 	IRenderVisual* visual	= Render->model_Create(model);
 	IKinematics& limb		= *PKinematics(visual);
@@ -102,6 +118,101 @@ void CBodyPiece::TearLimb		(IKinematics& body, const Fmatrix& place, LPCSTR mode
 	body.CalculateBones		(TRUE);
 	StainStump				(body, place, at, marks);
 	StainStump				(limb, piece->renderable.xform, at, marks);
+	return					piece;
+}
+
+void CBodyPiece::Carry			(const CEntityAlive& beast)
+{
+	m_state					= eCarried;
+	m_beast					= beast.ID();
+}
+
+bool CBodyPiece::FollowBeast	()
+{
+	const CEntityAlive* beast	= smart_cast<const CEntityAlive*>(Level().Objects.net_Find(m_beast));
+	if (!beast || !beast->IsCarryingLimb())
+		return				false;
+
+	IKinematics& body		= *PKinematics(beast->Visual());
+	const u16 head			= body.LL_BoneID("bip01_head");
+	Fvector	jaws, neck;
+	beast->XFORM().transform_tiny	(jaws, body.LL_GetTransform(head).c);
+	beast->XFORM().transform_tiny	(neck, body.LL_GetTransform(body.LL_GetData(head).GetParentID()).c);
+	const Fvector ahead		= Fvector().sub(jaws, neck).normalize_safe();
+
+	// its longest side lies across, the heavier end hangs
+	const Fvector across	= Fvector().mad(beast->XFORM().i, Fvector().set(0.f, -1.f, 0.f), .35f).normalize_safe();
+	const Fvector longest	= ((m_half.x > m_half.y) && (m_half.x > m_half.z)) ? m_turn.i : ((m_half.y > m_half.z) ? m_turn.j : m_turn.k);
+	Turn					(Fvector().crossproduct(longest, across), acosf(clampr(longest.dotproduct(across), -1.f, 1.f)));
+	m_position.mad			(jaws, ahead, PIECE_JAWS);
+	return					true;
+}
+
+void CBodyPiece::LeaveBlood		(const collide::rq_result& surface, const Fvector& at)
+{
+	if (m_blood < PIECE_BLOOD_LEAST)
+		return;
+	CEntityAlive::PlaceBloodWallmark	(surface, at, m_mark_size*m_blood*::Random.randF(.5f, 1.f), m_marks);
+	m_blood					*= (m_half.x + m_half.y + m_half.z > 3.f*PIECE_SMALL) ? PIECE_BLOOD_KEPT : PIECE_BLOOD_KEPT_SMALL;
+	m_mark_position			= m_position;
+}
+
+// A man, a beast or the player who comes along drives it before him
+void CBodyPiece::FindKick		()
+{
+	if ((Device.dwTimeGlobal < m_kick_time) || (Device.vCameraPosition.distance_to_sqr(m_position) > _sqr(40.f)))
+		return;
+	m_kick_time				= Device.dwTimeGlobal + PIECE_KICK_PERIOD;
+
+	xr_vector<ISpatial*>	nearest;
+	g_SpatialSpace->q_sphere	(nearest, 0, STYPE_REACTTOSOUND, m_position, 2.f);
+	for (ISpatial* one : nearest)
+	{
+		const CEntityAlive* walker	= smart_cast<const CEntityAlive*>(one->dcast_CObject());
+		const u32 count		= walker && walker->g_Alive() ? walker->ps_Size() : 0;
+		if ((count < 2) || (walker->ID() == m_beast) || (walker->Position().distance_to_xz(m_position) > PIECE_KICK_DISTANCE) || (_abs(walker->Position().y - m_position.y) > .6f))
+			continue;
+		const CObject::SavedPosition before = walker->ps_Element(count - 2), now = walker->ps_Element(count - 1);
+		const Fvector way	= Fvector().sub(now.vPosition, before.vPosition);
+		const float speed	= way.magnitude()/_max(float(now.dwTime - before.dwTime)*.001f, .001f);
+		if ((speed < PIECE_KICK_SPEED) || (speed > 15.f) || (way.dotproduct(Fvector().sub(m_position, walker->Position())) < 0.f))
+			continue;
+
+		m_velocity.mul		(Fvector(way).normalize_safe(), speed*1.4f).mad(Fvector().random_dir(), .6f);
+		m_velocity.y		= .6f + .25f*speed;
+		m_spin.random_dir	().mul(::Random.randF(6.f, 16.f));
+		m_state				= eFlies;
+		m_blood				= _max(m_blood, PIECE_KICK_BLOOD);
+		return;
+	}
+}
+
+void CBodyPiece::Blow			(const Fvector& place, float radius)
+{
+	for (CBodyPiece* piece : m_Pieces)
+	{
+		const Fvector away	= Fvector().sub(piece->m_position, place);
+		const float power	= 1.f - away.magnitude()/radius;
+		if ((power <= 0.f) || (piece->m_iLifeTime < PIECE_SINK_TIME))
+			continue;
+		piece->m_velocity.mul	(Fvector(away).normalize_safe(), 9.f*power).mad(Fvector().random_dir(), 3.f*power);
+		piece->m_velocity.y	+= 5.f*power;
+		piece->m_spin.random_dir	().mul(::Random.randF(8.f, 25.f));
+		piece->m_state		= eFlies;
+		piece->m_blood		= 1.f;
+	}
+}
+
+void CBodyPiece::LeaveTrail		()
+{
+	collide::rq_result		surface;
+	const Fvector down		= {0.f, -1.f, 0.f};
+	if ((m_position.distance_to(m_mark_position) >= PIECE_TRAIL_STEP) && Level().ObjectSpace.RayPick(m_position, down, 1.5f, collide::rqtStatic, surface, NULL))
+	{
+		m_mark_position		= m_position;
+		CEntityAlive::PlaceBloodWallmark	(surface, Fvector().mad(m_position, down, surface.range), m_mark_size*m_blood*::Random.randF(.25f, .6f), m_marks);
+		m_blood				= _max(m_blood*.98f, PIECE_BLOOD_LEAST);
+	}
 }
 
 void CBodyPiece::StainStump		(IKinematics& body, const Fmatrix& place, const Fvector& joint, IWallMarkArray* marks)
@@ -128,19 +239,49 @@ void CBodyPiece::shedule_Update	(u32 dt)
 
 	// after a pause of the game it goes on from where it was
 	const float time		= _min(dt*.001f, .1f);
-	if ((eSolid == m_kind) && (m_iLifeTime < PIECE_SINK_TIME))
+	m_turn_before.set		(m_turn);
+	m_position_before		= m_position;
+	m_step_time				= Device.fTimeGlobal;
+	m_step					= time;
+	if (eCarried == m_state)
+	{
+		if (FollowBeast())
+			LeaveTrail		();
+		else
+		{
+			m_state			= eFlies;
+			m_velocity.set	(0.f, 0.f, 0.f);
+		}
+	}
+	else if ((eSolid == m_kind) && (m_iLifeTime < PIECE_SINK_TIME))
 		m_position.y		-= 2.f*GetExtent(Fvector().set(0.f, 1.f, 0.f))*time*1000.f/PIECE_SINK_TIME;
 	else if (eFlies == m_state)
 		Fly					(time);
 	else if (eRolls == m_state)
 		Roll				(time);
-	else
+	if ((eSolid == m_kind) && ((eRolls == m_state) || (eLies == m_state)) && (m_iLifeTime >= PIECE_SINK_TIME))
+		FindKick			();
+	if ((eLies == m_state) && (m_iLifeTime >= PIECE_SINK_TIME))
 		return;
 	UpdatePlace				();
 }
 
 void CBodyPiece::renderable_Render	()
 {
+	if (eCarried == m_state)
+	{
+		if (FollowBeast())
+			UpdateTransform	(m_turn, m_position);
+	}
+	else if (!m_position.similar(m_position_before, EPS) || (eFlies == m_state) || (eRolls == m_state))
+	{
+		const float	part	= (m_step > EPS) ? clampr((Device.fTimeGlobal - m_step_time)/m_step, 0.f, 1.f) : 1.f;
+		Fquaternion	now, shown;
+		Fmatrix	turn;
+		now.set				(m_turn);
+		turn.rotation		(shown.slerp(m_turn_before, now, part));
+		UpdateTransform		(turn, Fvector().lerp(m_position_before, m_position, part));
+	}
 	::Render->set_Transform	(&renderable.xform);
 	::Render->add_Visual	(renderable.visual);
 }
@@ -177,11 +318,8 @@ void CBodyPiece::Strike			(const Fvector& dir, const collide::rq_result& surface
 	Fvector	at;
 	at.mad					(m_position, dir, surface.range);
 
-	if (m_marks_left && (speed > PIECE_MARK_SPEED))
-	{
-		--m_marks_left;
-		CEntityAlive::PlaceBloodWallmark	(surface, at, m_mark_size*::Random.randF(.5f, 1.f), m_marks);
-	}
+	if (speed > PIECE_MARK_SPEED)
+		LeaveBlood			(surface, at);
 	if (eDrop == m_kind)
 	{
 		PSI_destroy			();
@@ -236,6 +374,10 @@ void CBodyPiece::Roll			(float time)
 		m_state				= eFlies;
 		return;
 	}
+
+	// so long as it bleeds, it paints its way
+	if (m_position.distance_to(m_mark_position) >= PIECE_TRAIL_STEP)
+		LeaveBlood			(surface, Fvector().mad(m_position, down, surface.range));
 
 	bool rests				= false;
 	if (speed > .5f)
@@ -294,16 +436,20 @@ void CBodyPiece::Turn			(const Fvector& axis, float angle)
 
 void CBodyPiece::UpdatePlace	()
 {
+	UpdateTransform			(m_turn, m_position);
+	spatial.sphere.P		= m_position;
+	spatial_move			();
+}
+
+void CBodyPiece::UpdateTransform	(const Fmatrix& turn, const Fvector& position)
+{
 	Fmatrix& place			= renderable.xform;
-	place					= m_turn;
+	place					= turn;
 	place.i.mul				(m_size);
 	place.j.mul				(m_size);
 	place.k.mul				(m_size);
 	place.transform_dir		(place.c, m_middle);
-	place.c.sub				(m_position, place.c);
-
-	spatial.sphere.P		= m_position;
-	spatial_move			();
+	place.c.sub				(position, place.c);
 }
 
 // as of an ellipsoid

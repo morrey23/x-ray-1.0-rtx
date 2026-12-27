@@ -666,13 +666,14 @@ _value_type CStalkerPropertyEvaluatorShouldHeal::evaluate	()
 	)
 		return					(false);
 
-	// in his cover, or there where he has fled to
-	if (!m_storage->property(eWorldPropertyInCover) && (!object().retreating() || !object().movement().path_completed()))
+	// in his cover, there where he has fled to, or behind the first corner on his way : he may flee till the end of the fight
+	bool const					arrived = m_storage->property(eWorldPropertyInCover) || (object().retreating() && object().movement().path_completed());
+	if (!arrived && !object().retreating())
 		return					(false);
 
 	// the one who has the enemy before him fires at him
 	const CEntityAlive			*enemy = object().memory().enemy().selected();
-	return						((!enemy || !object().memory().visual().visible_now(enemy)) && object().should_heal());
+	return						((!enemy || !object().memory().visual().visible_now(enemy)) && object().should_heal() && (arrived || !object().exposed()));
 }
 
 //////////////////////////////////////////////////////////////////////////

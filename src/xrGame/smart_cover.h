@@ -152,7 +152,7 @@ bool					find_cover_hurdle	(loophole const& place, CObject* object, hurdle& resu
 bool					find_ledge		(Fvector const& position, Fvector const& direction, float range, float min_height, CObject* object, hurdle& result);
 // from the top to the floor, over the place that he has climbed from
 bool					find_jump_down	(Fvector const& position, Fvector const& foot, CObject* object, hurdle& result);
-// is there room for the jump, the roll or the climb that one of these has found, and how high he has to fly
+// is there room for the jump, the roll or the climb that one of these has found and no fire on the way, and how high he has to fly
 bool					fits			(hurdle& result, CObject* object);
 // has nobody and nothing come in his way since then
 bool					still_fits		(hurdle const& way, float time, CObject* object);

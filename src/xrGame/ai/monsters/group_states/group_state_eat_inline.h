@@ -171,8 +171,12 @@ void CStateGroupEatAbstract::reselect_state()
 	{
 		m_time_last_eat = time();
 
-		if (!hungry()) 
+		if (!hungry()) {
+			// it takes something with it
+			if (object->EatedCorpse)
+				object->TakeLimb(*const_cast<CEntityAlive*>(object->EatedCorpse));
 			select_state(eStateEat_WalkAway); 
+		}
 		else 
 			select_state(eStateEat_CorpseApproachWalk);
 		return;

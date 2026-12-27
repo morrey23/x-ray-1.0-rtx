@@ -7,7 +7,7 @@ static const float	ASLANT		= 0.5;	// a puff is lit from one side and seen from a
 static const float	BRIGHTEST	= 4;
 static const float	MAX_FRAMES	= 16;
 static const float	MISTY_FRAMES	= 48;	// a fog fills all the picture, and every spot of its light is seen
-static const uint	RAYS_NEW	= 4;	// where nothing is known yet
+static const uint	RAYS_NEW	= 4;	// where nothing is known yet, and in a flash: one of them left the smoke in blots
 static const uint	FRESH		= 1;	// layer: the last frame has left nothing, CRayTracer::RenderSmoke
 static const uint	FLASH		= 2;	// a lamp went on just now, or off again: what is known counts little, and all the cells ask
 
@@ -23,13 +23,14 @@ float3 get_air(float2 place, float distance, float2 size, bool is_seen)
 	return eye + step * distance;
 }
 
-float3 get_light_around(float3 at)
+// Of several rays from one cell every one has its own part of all the sides, from 0 to 1.
+float3 get_light_around(float3 at, float part)
 {
 	float3 light	= get_lamps(at, 0) * ASLANT;
 	if (any(sun_color > 0) && !is_hidden(at, to_sun, FAR))
 		light	+= get_bright(sun_color) * ASLANT * get_sunshine(at);
 
-	const float2 random	= get_random();
+	const float2 random	= frac(get_random() + float2(part, part * 2.5));
 	const float z		= random.x * 2 - 1;
 	float2 around;
 	sincos(random.y * 6.2831853, around.y, around.x);
@@ -56,16 +57,16 @@ void main(uint3 id : SV_DispatchThreadID)
 		known	= get_smoke(smoke_history, linear_wrap, before, screen.w);
 
 	const bool is_new	= known.a < 1;
-	const uint rays		= is_new ? RAYS_NEW : (layer & FLASH) ? 1 : (uint(cell.x + cell.y + cell.z) + frame) & 1;
+	const uint rays		= is_new || (layer & FLASH) ? RAYS_NEW : (uint(cell.x + cell.y + cell.z) + frame) & 1;
 	float3 light		= 0;
 	for (uint i = 0; i < rays; ++i)
 	{
 		const float3 at	= cell + float3(get_random(), get_random().x);
-		light	+= get_light_around(get_air(at.xy / SMOKE_CELLS, get_smoke_distance(at.z), size, true));
+		light	+= get_light_around(get_air(at.xy / SMOKE_CELLS, get_smoke_distance(at.z), size, true), float(i) / rays);
 	}
 	if (rays > 0)
 	{
-		const float frames	= is_new ? 1 : min(known.a + 1, (layer & FLASH) ? 2 : mist > 0 ? MISTY_FRAMES : MAX_FRAMES);
+		const float frames	= is_new ? 1 : min(known.a + 1, (layer & FLASH) ? 3 : mist > 0 ? MISTY_FRAMES : MAX_FRAMES);
 		known	= float4(lerp(known.rgb, light / rays, 1 / frames), frames);
 	}
 	smoke_history_out[id.xy]	= known;

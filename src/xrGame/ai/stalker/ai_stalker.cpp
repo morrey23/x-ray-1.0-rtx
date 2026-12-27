@@ -171,6 +171,9 @@ void CAI_Stalker::reinit()
 	m_torch_light_time = 0;
 	m_ambush_time = m_ambush_end_time = m_spring_end_time = 0;
 	m_ambush_distance = 0.f;
+	m_expected_time = 0;
+	m_expected_for.set(0.f, 0.f, 0.f);
+	m_expected_place.set(0.f, 0.f, 0.f);
 	m_pick_distance = 0.f;
 	m_pick_frame_id = 0;
 
@@ -204,6 +207,7 @@ void CAI_Stalker::reinit()
 	m_medkit_time = 0;
 	m_healing = eHealingNone;
 	m_healing_stage = StalkerSpace::eWoundStageNone;
+	m_healing_time = 0;
 	set_crawl_motion(eCrawlMotionNone);
 	m_crawl_distance = 0.f;
 	m_crawl_time = 0;

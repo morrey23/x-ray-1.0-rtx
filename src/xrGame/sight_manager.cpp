@@ -296,7 +296,7 @@ void CSightManager::setup			(const CSightAction &sight_action)
 }
 
 // The memory keeps the place of the feet of an enemy, and he aimed there as soon as the enemy was out of sight :
-// the weapon nodded every time when that one looked out and hid again
+// the weapon nodded every time when that one looked out and hid again. And who is behind a wall is not looked for through it
 void CSightManager::aim_over_ground	(CSightAction &sight_action) const
 {
 	CEntityAlive const* const	enemy = object().memory().enemy().selected();
@@ -308,6 +308,7 @@ void CSightManager::aim_over_ground	(CSightAction &sight_action) const
 	if (!mem_object.m_object || !position.similar(mem_object.m_object_params.m_position,.1f))
 		return;
 
+	position					= object().expected_place(mem_object);
 	position.y					+= m_aim_height;
 	sight_action.set_vector3d	(position);
 }

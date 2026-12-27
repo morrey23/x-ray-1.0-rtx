@@ -1,28 +1,28 @@
 # Where every feature came from / Откуда какая фича
 
-The new fight step by step, 474 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
+The new fight step by step, 499 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
 
-Новый бой по шагам, их 474, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
+Новый бой по шагам, их 499, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
 
-- [Smart covers without marks / Умные укрытия без разметки](#s1): 80
-- [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 28
-- [Jumps, rolls, climbing / Прыжки, кувырки, залезание](#s3): 21
+- [Smart covers without marks / Умные укрытия без разметки](#s1): 83
+- [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 27
+- [Jumps, rolls, climbing / Прыжки, кувырки, залезание](#s3): 19
 - [Grenades: throws and escape from them / Гранаты: броски и бегство от них](#s4): 16
-- [Smoke, blindness, stunning / Дым, слепота, оглушение](#s5): 15
+- [Smoke, blindness, stunning / Дым, слепота, оглушение](#s5): 17
 - [Launchers / Гранатомёты](#s6): 6
-- [The wounded: crawl, last stand, treatment, help, dragging / Раненые: ползут, отстреливаются, лечатся, их тащат](#s7): 29
+- [The wounded: crawl, last stand, treatment, help, dragging / Раненые: ползут, отстреливаются, лечатся, их тащат](#s7): 28
 - [Squads: plans, pairs, gestures, voices / Отряды: планы, двойки, жесты, голоса](#s8): 22
 - [Ranks, courage, fear / Ранги, смелость, страх](#s9): 21
-- [Snipers, shotguns, machine guns, accuracy / Снайперы, дробовики, пулемёты, меткость](#s10): 15
+- [Snipers, shotguns, machine guns, accuracy / Снайперы, дробовики, пулемёты, меткость](#s10): 14
 - [Sight, light, torches, stealing up / Зрение, свет, фонарики, подкрадывание](#s11): 20
-- [Beasts / Звери](#s12): 17
-- [Deaths, blood, bodies / Смерть, кровь, тела](#s13): 18
+- [Beasts / Звери](#s12): 16
+- [Deaths, blood, limbs, flies / Смерть, кровь, оторванные руки и ноги, мухи](#s13): 37
 - [Things: barrels, kicks, search of bodies / Вещи: бочки, пинки, обыск](#s14): 10
 - [Life of the Zone / Жизнь Зоны](#s15): 2
 - [Animations and their tools / Анимации и инструменты к ним](#s16): 6
 - [Crashes and errors of the original / Вылеты и ошибки оригинала](#s17): 4
 - [Light of the R5 renderer / Свет рендера R5](#s18): 10
-- [Weather: fog, rain, wind / Погода: туман, дождь, ветер](#s19): 14
+- [Weather: fog, rain, wind / Погода: туман, дождь, ветер](#s19): 15
 - [Crows / Вороны](#s20): 3
 - [The options menu / Меню настроек](#s21): 5
 
@@ -111,11 +111,14 @@ Files / файлы (`src/xrGame`): `stalker_combat_actions.cpp`, `ai/stalker/ai_
 - [`f9c59ccf`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f9c59ccfedca48ca2f2aab367e91e2eee8ecace4) The hands hold a pose till another one has been wanted for a quarter of a second
 - [`73250377`](https://github.com/morrey23/x-ray-1.0-rtx/commit/732503776b08a2f39b9e4cb3a9f10e8a36e23038) Who hides in smoke or behind a wall is lost: he is somewhere there
 - [`88aceef1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/88aceef17e1017d44324c2ce3596420617aea91c) Who is much stronger hunts the one who hides, from cover to cover, and lies in wait for him seldom: half of the duels ended with nobody
+- [`144818fe`](https://github.com/morrey23/x-ray-1.0-rtx/commit/144818fe65e54f73819d696a8319c60674c013b7) Behind a wall an enemy is expected where he would come into view : a man holds the door, the gap or the corner and no longer aims at the bricks
+- [`22176b44`](https://github.com/morrey23/x-ray-1.0-rtx/commit/22176b443b55d2e3e56c1a5d05e5a705bacd8c78) The way of a hidden enemy is looked for as far as 150 metres, and a wall before the eyes is told by a ray and not by the covers of the level
+- [`f4eb0cfe`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f4eb0cfe63ef138616c54c54e7fde1463cb0a3c4) Who flees with a wound treats it behind the first corner where nobody can hit him : he ran from place to place till the end of the fight
 
 <a id="s2"></a>
 ## Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `ai/stalker/ai_stalker_things.cpp`, `stalker_animation_manager.h`, `stalker_animation_legs.cpp`, `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `ai/stalker/ai_stalker_things.cpp`, `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`, `stalker_animation_manager.h`, `stalker_animation_legs.cpp`
 
 - [`7718d33a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7718d33a19481b0c033193d92e79083969afc255) Under fire people hide in the nearest place, step aside when there is none, keep to the place they run to, reload and wait hidden and do not crowd
 - [`4805a7d1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/4805a7d1c2b3d2f619939baff91d87f2eec85e2e) The feet and the knees may go into the floor while he falls
@@ -124,14 +127,12 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `ai/stalker/ai_sta
 - [`bd4bff0e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/bd4bff0edb16fe506c565c9e18af8cf66334e349) He turns his eyes, his body and the bones that aim evenly, with a beginning and an end; when the way of aiming is changed the bones go to the new aim from where they are, before he twisted by 170 degrees in one frame as soon as he hid after a burst
 - [`064c7b9f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/064c7b9f7ba8849c8b6411686f9428da5087fc35) The feet step where the body moves: the legs take a new direction at once and the body turns after them while they are mixed, he does not hesitate between two directions; a calm or a fleeing man turns his legs along the path whatever he looks at
 - [`4eaa6069`](https://github.com/morrey23/x-ray-1.0-rtx/commit/4eaa606979a7467c554e4a02eace0797bdef13c8) A grenade that goes off near the enemy will do, not only one at his feet: it is found where the arc really ends, he aims over a low wall too, and only the blast has to reach the man; the log says why there is no way
-- [`76f5eee1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/76f5eee12a7d1d136289951fec3ab1f9942dd7a8) The blast that tears a body takes a limb or two off it: a leg, an arm or the head flies away as it is, in its own clothes, and the skin closes over the joint. A hidden bone shrinks into the joint it hangs on and not into the feet of the model. It waits until the ragdoll falls freely, one who is torn plays no motion of death; tear\_limbs = 0 leaves the bodies whole
 - [`45518868`](https://github.com/morrey23/x-ray-1.0-rtx/commit/45518868e27b17fbd48e56b2275ad212eae639c0) In work: a weapon and a body are drawn together, legs and torso play motions of their own
 - [`f8034383`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f8034383759dfc56cb93a10ad827234f34b6bed2) Smoke fades evenly: it was moved four times a second and shown as it was then, now it goes from one step to the next; the last of a cloud gets thinner and does not vanish cell by cell, no crate cuts it, its shadow has no edges of the cells, the net of the noise is filtered out; men look through the same thickness as the eye
 - [`e9ec11f6`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e9ec11f69b14e504c24acd0ca547a2b1f151af48) The weapon follows an enemy smoothly: when only a part of him is seen or he has hidden, the place to aim at came by jumps a few times a second and the weapon nodded from the head to the feet; now it goes there softly, at the height where he was seen, and he begins to fire when it has come
 - [`fe1d6998`](https://github.com/morrey23/x-ray-1.0-rtx/commit/fe1d6998db008ea06cec64f4f5735ea0f29657c9) Room for a motion : no step aside, nobody asks for it; a jump may be 35 cm higher than in the animation, or a wall of 1.1 m is too high for the thickness of his legs
 - [`a92d5f4e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a92d5f4ef1d77360e5212fc093a292b8926b8443) He starts as fast as his legs step, the hands reload as long as the weapon does
 - [`a67fd26e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a67fd26ef71e8a537557885c77e389698d8aec5c) Between two opposite directions he goes sideways for a moment; probe: the speed of the standing foot
-- [`c62e083e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c62e083ec26df0ece1326f3a870e4dafd9405c57) The feet step by the way the body stands now: the one who aims does not turn it, and his legs went forward while he was carried aside. Blood gathers under a wounded man who lies, not only under a dead one
 - [`bb21bd0a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/bb21bd0a9a51b5010cc437ed95a4674008509108) He kicks a crate, a barrel or a chair at the enemy who comes near or at the beast that runs at him : he steps up to it, kicks it with his foot, the lighter the faster, it hurts by its speed and he is the one to blame; the ranks think of it as of a barrel, nobody kicks it at a friend; a barrel that explodes is fired at then as any other
 - [`37816622`](https://github.com/morrey23/x-ray-1.0-rtx/commit/37816622a4ba9d82323f567c74f800ff5f1f2ec1) Men do not go for a thing that lies where nobody walks or on a roof. A grenade or a bottle splashes when it falls into water, once at a place. On the way down a step the body does not leap to its lower place, and it goes up again with the next step
 - [`8cd4992b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/8cd4992bbd7580c58f828a8a9c524f6f158ea951) A light thing right in the way of a man who walks is moved aside with his leg, the lighter the faster, but not the one that he goes to hide behind; what he steps on does not throw him up
@@ -145,11 +146,12 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `ai/stalker/ai_sta
 - [`40ff6593`](https://github.com/morrey23/x-ray-1.0-rtx/commit/40ff6593e82b0bb2962e8b41f3753b3c02587ea1) He fires at a barrel from as near as six metres, it burns for two seconds and he has time to step back
 - [`3c5f651f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3c5f651f94a8669ec8ba8c5c9f6d1cebd2ff6bba) A lying man does not tremble: his body does not turn after his eyes
 - [`503f11c3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/503f11c3cabe8630ac8706dc7a1d81afeb051481) The game stood still when a man on his way pushed a chair and two points of the way lay one over the other: the chair got a speed of 0/0, and a body that is nowhere meets every triangle of the level in each step. No push without a direction; and the physics puts such a body back and names it, wherever it comes from
+- [`85411882`](https://github.com/morrey23/x-ray-1.0-rtx/commit/854118824513ab73bb6fa429efac5a74d79796e2) Some of the dead jerk an arm or a leg for a few seconds, weaker and weaker
 
 <a id="s3"></a>
 ## Jumps, rolls, climbing / Прыжки, кувырки, залезание
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `smart_cover.cpp`, `smart_cover.h`, `stalker_combat_actions.cpp`, `ai/stalker/ai_stalker_cover.cpp`, `stalker_combat_actions.h`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `smart_cover.cpp`, `smart_cover.h`, `ai/stalker/ai_stalker_cover.cpp`, `stalker_combat_actions.cpp`, `ai/monsters/control_jump.cpp`
 
 - [`8eea6c19`](https://github.com/morrey23/x-ray-1.0-rtx/commit/8eea6c1997eb6dbd3836bcef7ee04a90919acc57) Jump over a low wall, in work: not seen in the game yet, the lines with PROBE are a measurement
 - [`ea35147d`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ea35147ddb24d08096b64949b827735f27c40932) Those who run jump over a low wall, a crate or a barrel when the path round it is longer: they look along the path for it, run up, fly over as high as it needs and go on; the jump did not move the man at all, his position was overwritten every frame
@@ -158,20 +160,18 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `smart_cover.cpp`,
 - [`3d703ae8`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3d703ae896d8d7cbe27fd3e4045d8f22b8a194af) The pseudogiant jumps again : he growls and crouches, comes down before the enemy and stamps, the actor may jump over the wave; not under a ceiling, not over a wall, once in half a minute; the config of the original game had no height for it and he slid through the enemy
 - [`1e5b84c3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1e5b84c337e388ee30df0e321a64e733fd204a0d) The chimera threatens again : she rises and roars once before she attacks, where the enemy can see it, seldom, and stops at once when she is hurt or somebody comes near; she jumps only after it
 - [`a1f5070e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a1f5070eda4f755640b051501ca15fc6a8fcd24f) Motions for a roll and for a jump over a wall that begin and end on the floor of the object: cut from two scenes whose floors go up and down, the roll ends crouched, the jump ends as the sprint begins. What makes new motions out of old ones is common for them and the crawl
-- [`a18e3ce7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a18e3ce7cf660e275f69365c23c18a4a6f9b5b7d) A blast that is near tears the body: lumps of meat, bones, rags and drops, small models that fly, strike the walls and the floor, leave blood there, roll and lie, no more than 60 in a level. From farther it only kills, and neither the player nor those whom the story needs are torn; a shotgun from near tears off a lump or two. The blood of it is a burst of threads, a cloud and drops with sprites of our own instead of the photographs of organs; the models, the sprites and the library of particles are grown out of noise by probe/blood
 - [`1e422ee3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1e422ee3e015cd77cbec7338cc18d58ea1b93b52) The smoke is a volume in R5: billows with torn edges, the light of the lamps, of a torch, of a shot and of the sun in it, the shadows of the walls and of the smoke itself; it goes through doors and not through walls, a blast pushes it, who runs leaves a trace. The smoke grenade has no flat particles there: a thick ball grows over it, rolls on over the floor and fills the room, and NPC look through the same smoke. Console: r5\_smoke\_volume
 - [`30675ceb`](https://github.com/morrey23/x-ray-1.0-rtx/commit/30675cebae8b290ae453325a1c29543b79fc3a65) The one who runs up to a jump or rolls looks before himself all the way and stops before a man, a door or a crate that has come there
 - [`69d6714c`](https://github.com/morrey23/x-ray-1.0-rtx/commit/69d6714c7c832d3d9b5c37266af9ff95ab988f08) A beast jumps only where its body has room all the way : the same question about room instead of two rays, for every one that jumps
 - [`bc48159f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/bc48159fe31ad46c36081b0e7f41e117949b5042) Beasts forget an enemy only when he himself is gone: any thing that left the level, a grenade or a corpse, took the enemy from every beast and from its whole pack. What an interrupted burer held falls and does not hang for ten seconds, he takes no thing twice and does not miss one that is ready, his wave does not follow one who is deleted; a jump forgets a target that is deleted in the air; no crash when a psy dog comes to the level before the actor or a beast looks for a way without him
 - [`98d5c8e0`](https://github.com/morrey23/x-ray-1.0-rtx/commit/98d5c8e01d325e7c553884e5ccd535ce116c42e7) A dog leaps at one who has climbed on a crate, from nearby too and more often than other beasts do; at one on a roof it does not. Nobody who takes a run for a leap runs past the one he leaps at. The motions of the leap are joined to the library of the dogs by merge\_beast.js, without them the dogs are as they were
 - [`48e36c53`](https://github.com/morrey23/x-ray-1.0-rtx/commit/48e36c5341d61afaa02f6dd3ff260924d2434ec3) Dogs, boars and bloodsuckers bite on the run: they run past the enemy a little to the side of him, the teeth, the tusks or the nearer hand come together beside him, they run out, round him and back from the other side. A pack still comes from afar as it did and takes to it nearby; a boar charges again and again; a bloodsucker strikes once and vanishes as before. Not at one who has climbed on something. After Call of Pripyat, the keys aom\_\*: they lay in the configs and nobody read them. A beast whose library has no motions for it bites as it did
-- [`6d3c2376`](https://github.com/morrey23/x-ray-1.0-rtx/commit/6d3c2376647cd6d9ae5b99e2a7cf8071ec7aa01c) Who is alone or weak against dogs and other beasts that do not jump climbs on a container, a wall or a car near him, fires at them from there and jumps down when they are dead or gone; a beast does not bite higher than it reaches; a save puts him on the floor before the thing
 - [`fab91bf7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/fab91bf7e249eefd09ad452474762eb7040a1986) The burer fights as in Call of Pripyat: he keeps between seven and eleven metres and runs from one who comes nearer, sends the wave from a metre to fifteen every five seconds, stands behind his shield with a hand before him when he is shot at and lowers it while the enemy reloads. He catches a grenade that lies near him and throws it back. One who aims at him for a second loses his weapon: a stalker at once, the actor when he has no breath to hold it, a pistol is easier to hold than a machine gun. The wave stuns and wounds, it does not kill at once any more, crates fly no faster than one can jump aside
 - [`ea6d056e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ea6d056e1d61d402066f75d7384e0784f3429dbe) Men jump over a single crate or a barrel in their way, not only where it saves half a metre: novices too now and then, and those who walk if the way round is long
-- [`f3126927`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f31269271b7df2dee566e339690d1e91db135877) He begins a climb 15 cm farther from the thing, nearer his arms had no room when he did not come to his place exactly; the bite on the run asks for the same height as the others
 - [`3b30bb70`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3b30bb704c3d7c6bd8b24ed25f44b52b9673905c) A hand that nobody leads any more goes back to the animation in a fifth of a second and does not jump; the turns of a bone have a header of their own
 - [`4e3f4a39`](https://github.com/morrey23/x-ray-1.0-rtx/commit/4e3f4a39e86fd4adbdcb121fe54b479f6d64879e) The weapon does not jump from the hip to the eye and back while he starts and stops: it goes to the hip at once and rises only when he has had time to aim for a moment
 - [`01c60652`](https://github.com/morrey23/x-ray-1.0-rtx/commit/01c6065203f32a9b8a7ac4d38240757c71c045e1) An explosive barrel is kicked at an enemy from twelve metres too: it rolls to him and is fired at there
+- [`127bd460`](https://github.com/morrey23/x-ray-1.0-rtx/commit/127bd460e282b1d60f25104e95cb502318afb97f) Nobody jumps or rolls through a campfire or an anomaly
 
 <a id="s4"></a>
 ## Grenades: throws and escape from them / Гранаты: броски и бегство от них
@@ -198,7 +198,7 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `stalker_combat_ac
 <a id="s5"></a>
 ## Smoke, blindness, stunning / Дым, слепота, оглушение
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`, `ZoneCampfire.cpp`, `ai/stalker/ai_stalker.h`, `gamedata/shaders/r5/smoke_view.cs`, `src/Layers/xrRenderPC_R5/RayTracer.cpp`
+Files / файлы (`src/xrGame`): `src/xrEngine/Wind.cpp`, `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`, `ZoneCampfire.cpp`, `src/xrEngine/Wind.h`, `ai/stalker/ai_stalker.h`
 
 - [`2f96bc83`](https://github.com/morrey23/x-ray-1.0-rtx/commit/2f96bc83d024b48ac57abbd5f2821434cf1907a8) A campfire can be put out and lit from a script: it dies under the smoke and flares up again, in three seconds. From Clear Sky
 - [`adae164a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/adae164ade250e6c1959225b63137fae1906f138) Smoke gathers in the air: the space is cut into cells of three metres, it spreads from one to the next where a ray finds no wall, stays under a roof and is blown away under the sky, shows itself as large puffs; GetClear tells how much of the sight gets through; console: smoke\_amount
@@ -215,6 +215,8 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_fire.cpp`, `stalker_co
 - [`e0a85a80`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e0a85a808eb9ea3792e075abde9a368d9864f4ac) Who is stunned by a blast sees the picture swim instead of two sharp copies of it, and less grain
 - [`49eeac84`](https://github.com/morrey23/x-ray-1.0-rtx/commit/49eeac84e93e160be3e04e0b7afe5cd9e06ee119) A campfire has a live light: brighter and warmer than the lamp the game has for it, it trembles and the shadows dance; its smoke stays in the air as a volume. Under the earth stands a stale air, thickest at the floor
 - [`265f4551`](https://github.com/morrey23/x-ray-1.0-rtx/commit/265f4551fe24cab870e2c0e5f97e591f7b8577c5) The fire is less orange and smokes more, the air of a cellar is thicker, damp and brownish
+- [`59395204`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5939520452f920d91379be79f6e3309cf94b271f) The rain presses the smoke under the open sky down and washes it out, and the scene of the film keeps its weather
+- [`fa19e43b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/fa19e43b10271c3f4ca35f0403ff6024bec6599f) A usual rain takes less of the smoke than a storm
 
 <a id="s6"></a>
 ## Launchers / Гранатомёты
@@ -231,7 +233,7 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_fire.cpp`, `ai/stalker
 <a id="s7"></a>
 ## The wounded: crawl, last stand, treatment, help, dragging / Раненые: ползут, отстреливаются, лечатся, их тащат
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.cpp`, `ai/stalker/ai_stalker_wound.cpp`, `gamedata/config/creatures/game_relations.ltx`, `ai/stalker/ai_stalker.h`, `stalker_combat_actions.cpp`, `gamedata/config/creatures/m_stalker.ltx`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.cpp`, `ai/stalker/ai_stalker_wound.cpp`, `ai/stalker/ai_stalker.h`, `gamedata/config/creatures/game_relations.ltx`, `stalker_combat_actions.cpp`, `gamedata/config/creatures/m_stalker.ltx`
 
 - [`40366d41`](https://github.com/morrey23/x-ray-1.0-rtx/commit/40366d411775f0d5bb7dad7dd9d43e7f06ea2955) The bloodsucker strikes and vanishes: after a strike that has reached the enemy or a bad wound he runs off unseen and comes back from behind; one who has slipped out of a melee is met from behind too. After Clear Sky
 - [`32c00ca7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/32c00ca7c1f7b213eb219413ddf52287bdb31015) Deaths differ: the pelvis is the root of our skeleton and its own turn was replaced by the angle of the shot, so everybody fell alike and into the walls; the wounded stagger and sit down before they fall
@@ -242,7 +244,6 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.cpp`, `ai/stalker/ai_s
 - [`d2b4117d`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d2b4117d1739ff6631479a423e319d2ccee503f8) At the wounded he goes down on a knee with his back to the safe side and binds up his wounds, the rifle stays in his hand; the wounded gets up and hardly stands. It takes three seconds and a medkit, his own or that of the wounded, six without it and then it seldom helps; under bullets he leaves the medkit, and the wounded uses it when he is let alone
 - [`74ac4901`](https://github.com/morrey23/x-ray-1.0-rtx/commit/74ac4901768953cf64081d84b879f2490fd7b5b5) The voices of help: the one who has a medkit says it, the wounded thanks him; his cry for help comes from the scheme as before
 - [`10334120`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1033412068379770098991b34220543280b288bd) The weapon of the one who helps a wounded man stays in his right hand too
-- [`ca9d6b47`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ca9d6b4703ea1025528bb0eb4be51b335b15fd48) A dead body that is dragged away leaves a trail of blood
 - [`cbf399c9`](https://github.com/morrey23/x-ray-1.0-rtx/commit/cbf399c90718a8a620df94672003c400bf62c462) A bloodsucker abducts a man : he comes unseen to one who is alone, holds him on his knees where his people can see and shoot the beast, then kills him and leaps away with the body; a wound makes him let the man go
 - [`32114d36`](https://github.com/morrey23/x-ray-1.0-rtx/commit/32114d36fb9bae831964e298ffb39d0d28b573bf) The one who fires from the ground holds his weapon with both hands: the motion of the scheme that waits under his own does not decide about it
 - [`ce679eb3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ce679eb35666f04d79e94e6871413533479bfc24) The bloodsucker does not give up a man who moves : he runs to where the man will be, seizes him from two metres and on the run, comes right before him himself; bullets fired at his noise do not stop him, only a real wound, fifteen seconds or the man's own people, and then he takes another one if there is any; when he could not come he tries again in 8 seconds and not in 40; the log tells why
@@ -250,7 +251,6 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.cpp`, `ai/stalker/ai_s
 - [`c87a7110`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c87a71108f373d037d0766f15bff1940ae72c9fc) Twice as many people carry a medkit and a bandage: they can heal themselves now. What is found on the dead does not come from there
 - [`adb6d5d5`](https://github.com/morrey23/x-ray-1.0-rtx/commit/adb6d5d5035318acb00712e7364274668bc39c39) The one who heals himself moves as a man does: on his knee his back and his head are taken from a motion of a man who looks over another one, on the ground he raises his head to the wound; the hand goes round his own shoulder, and the elbow does not turn over. No library of the games has a treatment, Call of Pripyat itself plays the planting of a mine for it
 - [`46d9c8e6`](https://github.com/morrey23/x-ray-1.0-rtx/commit/46d9c8e65df3e1efbdfba79f98d293fc8586a91d) The controller aims his mind at the one he sees every eight seconds, from five metres and after half a second of sight, for a smaller wound: he threw dice, and did it about once in a minute. Who hides before the end is not hurt. His slap takes the breath, and the weapon flies out of the hands of one who has none left
-- [`3fde21de`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3fde21de8a6bf20f3343aa138b10b7730b606bbf) A bloodsucker is seen by the distance : all of him within 4 m, a shimmer up to 7 m, nothing beyond; a hit shows the shimmer for a moment, the blood of a man heals him
 - [`8dabf863`](https://github.com/morrey23/x-ray-1.0-rtx/commit/8dabf86393bfe784d944361f1c856dd730e2fe12) A wounded man goes aside with the steps of the others: his own ones go nearly forward
 - [`271ec224`](https://github.com/morrey23/x-ray-1.0-rtx/commit/271ec224d850efb17e41e2298fd435faececa33f) The partner of a wounded man is the first to help him and goes oftener than another one would. When his partner is killed he presses the one who has done it for eight seconds, if he is brave enough by his rank: takes him for his enemy, comes nearer, fires without a break and does not hide
 - [`8007caaf`](https://github.com/morrey23/x-ray-1.0-rtx/commit/8007caafdc636f9248bef0809095db03005a43c6) After a fight men search the bodies of their enemies: one of them goes to the nearest one that he sees, kneels beside it, looks it over for six seconds and takes a medkit, cartridges for the weapons that he has, or a weapon that is better than his own. The others stand guard, nobody goes while somebody of the squad still fights, and not to a body that the player is searching
@@ -262,6 +262,7 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.cpp`, `ai/stalker/ai_s
 - [`f8ecf2b3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f8ecf2b3e37b3b6d7590d820d41807b99a373d38) Help for the wounded in a storm and in a retreat too: those who give ground drag him with them
 - [`3ee5ed2b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3ee5ed2bd49f3af2db09f177cb0d5d1bab37872d) Who lies there may only look helpless: the Monolith fires at everybody at once, the others finish him more or less often by their faction, a novice comes up to him and the experienced does it from afar
 - [`52a4baab`](https://github.com/morrey23/x-ray-1.0-rtx/commit/52a4baaba5c7cf55e42efa15d20ee1dd8cf9feca) A wounded man does not get up before the eyes of the enemy, and the one who hardly stands goes to one place
+- [`b7c976ae`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b7c976aea80928e63612038a68270b311c5f0654) Who still has a wound after a while thinks again of treating it : a skilled man with a medkit sat wounded to the end of the fight when he had failed to think of it at once
 
 <a id="s8"></a>
 ## Squads: plans, pairs, gestures, voices / Отряды: планы, двойки, жесты, голоса
@@ -324,7 +325,6 @@ Files / файлы (`src/xrGame`): `gamedata/config/creatures/game_relations.ltx
 Files / файлы (`src/xrGame`): `Weapon.cpp`, `ai/stalker/ai_stalker.cpp`, `ai/stalker/ai_stalker.h`, `stalker_animation_manager.h`, `weapon_room.cpp`, `ai/stalker/ai_stalker_fire.cpp`
 
 - [`c1bcaf4e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c1bcaf4ef145327fe858a25458f56143723a73f4) The ragdoll of a stalker lets go of the geometry of the weapon in his hands when the weapon is deleted: it kept a pointer to it
-- [`82d43fed`](https://github.com/morrey23/x-ray-1.0-rtx/commit/82d43feda8eb7b35dca55218def9428cf347e3ab) More blood: a hit throws several marks in a cone along the shot onto the wall behind and onto the floor, and bursts of particles; a strong, a near and a shotgun hit throw more. blood\_amount scales all of it, 1 is the original game
 - [`cf9a8273`](https://github.com/morrey23/x-ray-1.0-rtx/commit/cf9a8273035d7631d428c1158f8c1f1daddbb6d4) A place to lie: a level floor with a wide view and an enemy who is far; machine gunners look for it first, snipers like it, the others seldom. A machine gun is heavy: its man is slower, fires on the move only in need and badly, seldom leaves his place and draws a pistol when the enemy is at hand
 - [`97c5d70c`](https://github.com/morrey23/x-ray-1.0-rtx/commit/97c5d70c1edd30e270acd236e32f57a1038d35b6) Every weapon knows how hard it is to shoot with, by its weight, the powder of its cartridge and the speed of its bullet; its owner may be slow at reloading it, and a pistol fires several shots in a row for those who are not the actor
 - [`86f58d42`](https://github.com/morrey23/x-ray-1.0-rtx/commit/86f58d42ce57f579590b2e0e3cc874ac33aa2a2d) A shotgun counts the shots that it is told to fire, as a pistol does, so after two of them there is a pause; who has changed his mind does not fire the second one; it knows from how far one shot of it kills, by the spread, the power and the speed of the shot
@@ -380,7 +380,6 @@ Files / файлы (`src/xrGame`): `ai/monsters/bloodsucker/bloodsucker.cpp`, `a
 - [`04acc141`](https://github.com/morrey23/x-ray-1.0-rtx/commit/04acc1412520446a1cf3cab060a45ae78b7723b7) The controller strikes one who has come up to him, before he only pushed. After Clear Sky
 - [`1c89e8c3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1c89e8c3d3c4dfc8aa060ac63803eeedb4b827e2) The controller does not aim his mind at the actor when he fights somebody else: it did no harm but was heard at any distance
 - [`49848ca3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/49848ca323fde71b61b351dc939eb75733062607) A beast that has turned to the enemy behind it bites him: it ran away for three seconds as if he were still behind
-- [`5c6b0ebf`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5c6b0ebfcd2af54482262cf31da3ede88524a829) The marks of blood grow with the mass of the body: a dog leaves smaller ones than a man, a boar and a giant larger
 - [`364b895f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/364b895ff44bfcf53ececc73d95917c8486ee426) While the bloodsucker holds the player his hands are down and the indicators are off, a knife he may draw
 - [`d233e6b7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d233e6b7c5e2ea868f82dba9e66d9523cdee1ec8) The motions of a beast that Call of Pripyat has and we have not are joined to our library: the leaps of the swamp bloodsucker and how he seizes a man
 - [`da0db5ee`](https://github.com/morrey23/x-ray-1.0-rtx/commit/da0db5ee9104767e9360182eb0dc1d73033c29a1) A body that is held and gets caught behind something is let go at release\_distance, it is not torn through; the bloodsucker holds a body with his hand and not with his mouth, strong enough for a leap
@@ -389,9 +388,9 @@ Files / файлы (`src/xrGame`): `ai/monsters/bloodsucker/bloodsucker.cpp`, `a
 - [`177a5232`](https://github.com/morrey23/x-ray-1.0-rtx/commit/177a523211371ab7d1539e18dccb2ff38ebced36) A chimera comes to the level: her model names a bone for particles that it has not, and that was fatal. A script can tell a beast of its enemy too
 
 <a id="s13"></a>
-## Deaths, blood, bodies / Смерть, кровь, тела
+## Deaths, blood, limbs, flies / Смерть, кровь, оторванные руки и ноги, мухи
 
-Files / файлы (`src/xrGame`): `imotion_position.cpp`, `entity_alive.cpp`, `gamedata/config/creatures/m_stalker.ltx`, `CharacterPhysicsSupport.cpp`, `Entity.cpp`, `GameObject.cpp`
+Files / файлы (`src/xrGame`): `entity_alive.cpp`, `entity_alive.h`, `gamedata/config/system.ltx`, `BodyPiece.cpp`, `BodyPiece.h`, `gamedata/particles_blood.xr`
 
 - [`76a8ec27`](https://github.com/morrey23/x-ray-1.0-rtx/commit/76a8ec277499b30d62d962efb46189541ffb6540) Deaths are played: the names of the animations that the library really has; death\_anim\_debug tells which one
 - [`59e15aec`](https://github.com/morrey23/x-ray-1.0-rtx/commit/59e15aecc29fb03c988990420aa2d36ae7e3d318) A hit or a death whose author is already deleted has no author: everyone who took it dereferenced zero
@@ -401,16 +400,35 @@ Files / файлы (`src/xrGame`): `imotion_position.cpp`, `entity_alive.cpp`, `
 - [`0680f7f5`](https://github.com/morrey23/x-ray-1.0-rtx/commit/0680f7f554bb610387737ef23a7ecfed7670035f) A dying one goes into the floor, not into walls and crates; the build
 - [`2c9adcec`](https://github.com/morrey23/x-ray-1.0-rtx/commit/2c9adcec9ac6df7c98dc345a7ca49297103c05b3) The gun of a corpse no longer has an invisible double in its hands: the dropped one takes the place and the speed of its geometry in the ragdoll
 - [`1ccce83b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1ccce83b17d80836fdbba4dda09478f1be1c8f9d) A dying man fires 8-20 rounds, not the whole magazine
+- [`82d43fed`](https://github.com/morrey23/x-ray-1.0-rtx/commit/82d43feda8eb7b35dca55218def9428cf347e3ab) More blood: a hit throws several marks in a cone along the shot onto the wall behind and onto the floor, and bursts of particles; a strong, a near and a shotgun hit throw more. blood\_amount scales all of it, 1 is the original game
 - [`ae45a03a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ae45a03a85c52abd6804c6e4c768da8b3ff4b4e5) A hit in the head throws more blood and wider, a blast tears those whom it kills; the blood of a blast starts at the body and not at a place far away that it told in the world as if it were at the bone
+- [`5c6b0ebf`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5c6b0ebfcd2af54482262cf31da3ede88524a829) The marks of blood grow with the mass of the body: a dog leaves smaller ones than a man, a boar and a giant larger
 - [`6a03213b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/6a03213b1a72f10dd126fab8ad22272a668f739f) The pool of blood grows smoothly, twenty times a second, and begins when the body has lain still for half a second
+- [`ca9d6b47`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ca9d6b4703ea1025528bb0eb4be51b335b15fd48) A dead body that is dragged away leaves a trail of blood
+- [`a18e3ce7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a18e3ce7cf660e275f69365c23c18a4a6f9b5b7d) A blast that is near tears the body: lumps of meat, bones, rags and drops, small models that fly, strike the walls and the floor, leave blood there, roll and lie, no more than 60 in a level. From farther it only kills, and neither the player nor those whom the story needs are torn; a shotgun from near tears off a lump or two. The blood of it is a burst of threads, a cloud and drops with sprites of our own instead of the photographs of organs; the models, the sprites and the library of particles are grown out of noise by probe/blood
+- [`76f5eee1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/76f5eee12a7d1d136289951fec3ab1f9942dd7a8) The blast that tears a body takes a limb or two off it: a leg, an arm or the head flies away as it is, in its own clothes, and the skin closes over the joint. A hidden bone shrinks into the joint it hangs on and not into the feet of the model. It waits until the ragdoll falls freely, one who is torn plays no motion of death; tear\_limbs = 0 leaves the bodies whole
 - [`18c91ec6`](https://github.com/morrey23/x-ray-1.0-rtx/commit/18c91ec695de818d7bba30c1d854b0571a2f3ee8) In work: how much room a motion of the whole body takes and whether there is so much, one question for everybody
+- [`3fde21de`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3fde21de8a6bf20f3343aa138b10b7730b606bbf) A bloodsucker is seen by the distance : all of him within 4 m, a shimmer up to 7 m, nothing beyond; a hit shows the shimmer for a moment, the blood of a man heals him
+- [`c62e083e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c62e083ec26df0ece1326f3a870e4dafd9405c57) The feet step by the way the body stands now: the one who aims does not turn it, and his legs went forward while he was carried aside. Blood gathers under a wounded man who lies, not only under a dead one
 - [`3630efda`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3630efdaf5f5cdca244314230f864dd83c999bb6) Crumbs of broken crates do not catch bodies and each other: the class of small things was not in the mask, so nobody ever ignored them, and those of a group lost their classes
+- [`6d3c2376`](https://github.com/morrey23/x-ray-1.0-rtx/commit/6d3c2376647cd6d9ae5b99e2a7cf8071ec7aa01c) Who is alone or weak against dogs and other beasts that do not jump climbs on a container, a wall or a car near him, fires at them from there and jumps down when they are dead or gone; a beast does not bite higher than it reaches; a save puts him on the floor before the thing
+- [`f3126927`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f31269271b7df2dee566e339690d1e91db135877) He begins a climb 15 cm farther from the thing, nearer his arms had no room when he did not come to his place exactly; the bite on the run asks for the same height as the others
 - [`a4747297`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a4747297c9c3ef4e3022294b4fdc0e993b1cd133) Bodies and things find the way back out of walls: what has gone through a face goes back the way it came, not over the plane of the face, which says nothing beside the wall. The last place before the wall is kept till it is back, a moved thing forgets where it was, and water and bushes stop nobody
 - [`87e06527`](https://github.com/morrey23/x-ray-1.0-rtx/commit/87e06527851ba22af23ed26a41e68bb4d12489e9) The probes of bodies and barrels are called from outside, a file that is being read cannot wait
 - [`de0ca41b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/de0ca41b8ac9fa0c2029fec7246452c2d2196ba4) The probe of duels takes a man away without his callback of death
 - [`442a2327`](https://github.com/morrey23/x-ray-1.0-rtx/commit/442a23276708dc6b5099faa2afd573e7a6fea7da) After a fight men go to the bodies from farther and without seeing them from where they stand, and what there is to take they learn there: hardly any body was ever searched
 - [`120ba4e7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/120ba4e73d9b03cd9ab5ba8bad68bc87ce4c8cee) A dead body is not thrown about by the rest of the burst
 - [`fb28a4e0`](https://github.com/morrey23/x-ray-1.0-rtx/commit/fb28a4e012e67bb3ab1c32ec92b892c6d9710419) A body does not fly away when the motion of its death ends
+- [`f9c89bac`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f9c89bac17b52d592c7cbbfad96d8055f0e93015) Shots, knives and teeth tear a limb or the head off when enough of them have struck it, blood spurts from the stump, and there is more of it from every wound
+- [`074c84bf`](https://github.com/morrey23/x-ray-1.0-rtx/commit/074c84bf89d5662fc7ea3d87f53f8a134c8b5eee) A dog that has eaten bites a limb off and carries it away in its teeth, blood marks its way, and a body that is kicked or dragged from its pool leaves a new trail and a new pool
+- [`3f43abe0`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3f43abe0b28cc29ae6f1fc611668acc3524e835c) What is torn off paints its way with less and less blood, and whoever walks into it kicks it away
+- [`31f0d489`](https://github.com/morrey23/x-ray-1.0-rtx/commit/31f0d489d9dd065a0b09ae7e44da9204f1339617) Flies gather over one who has been dead for a while and leave him when somebody comes near, when he is moved, in the rain, in a wind and at night
+- [`a68adcfa`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a68adcfaed8c633d7ad09d35c7119eee04a22dbd) A blast throws blood to all sides of a room and scatters what lies there, and what is torn off moves in every frame and not by steps
+- [`9889d19d`](https://github.com/morrey23/x-ray-1.0-rtx/commit/9889d19d1fd0b1bc11bd7adb29c6f5aba56c379e) Flies bear the wind of a clear day
+- [`61da3523`](https://github.com/morrey23/x-ray-1.0-rtx/commit/61da3523601918b6a903b0504a0465ab2668e514) Our own flies: the swarm of the game has no picture and draws nothing
+- [`ad79adb2`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ad79adb2ad58c40db775d9cacac342182207ecd8) A dog keeps the limb in its teeth till an enemy comes or half a minute has gone, and the flies are large enough to be seen
+- [`e8a3db37`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e8a3db37c7a1cd170fabce9df386ef29539ffa71) Every beast that eats tears lumps and limbs off the dead, whoever eats or bites has a bloody muzzle, and bites hold on to one limb till it comes off
+- [`01c471ce`](https://github.com/morrey23/x-ray-1.0-rtx/commit/01c471ce40767b15943d6df6dcd73778fed13880) The flies are a group of effects as all the blood is, the storm of the Warehouses has three sides, the scenes open in a window
 
 <a id="s14"></a>
 ## Things: barrels, kicks, search of bodies / Вещи: бочки, пинки, обыск
@@ -493,6 +511,7 @@ Files / файлы (`src/xrGame`): `src/xrEngine/Fog.cpp`, `src/Layers/xrRenderP
 - [`8b7847e2`](https://github.com/morrey23/x-ray-1.0-rtx/commit/8b7847e204f71462ad9bcc70e240125384f9774c) The fog is not lighter than the clouds over it
 - [`652e84d2`](https://github.com/morrey23/x-ray-1.0-rtx/commit/652e84d24fef2ae88f28882aea7c149987fa7c9c) R5: a lightning is blue and does not burn the trees to white
 - [`d8f6df81`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d8f6df81c7d374af0995538cb470d71b4a08b8d8) R5: one way to know the light of a place, the one from the screen is gone; no fog is counted where none is seen
+- [`874fa8fb`](https://github.com/morrey23/x-ray-1.0-rtx/commit/874fa8fbbca722feea7302450ffca60fe29a2e66) In a flash of a shot or a lightning the smoke asks four rays for its light : one of them left it in blots
 
 <a id="s20"></a>
 ## Crows / Вороны
@@ -517,7 +536,7 @@ Files / файлы (`src/xrGame`): `gamedata/config/rspec_minimum.ltx`, `gamedat
 <a id="other"></a>
 ## Other / Остальное
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_animation_manager_update.cpp`, `ai/stalker/ai_stalker.cpp`, `gamedata/shaders/r5/smoke_view.cs`, `stalker_combat_planner.cpp`, `ai/stalker/ai_stalker.h`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_animation_manager_update.cpp`, `ai/stalker/ai_stalker.cpp`, `gamedata/shaders/r5/smoke_view.cs`, `stalker_combat_planner.cpp`, `entity_alive.cpp`
 
 - [`55df182f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/55df182f965034e30e92fe6b3100e4eccf44531d) wpn\_aim\_toggle: a press of the key aims, another one stops; off by default
 - [`68ca4bd1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/68ca4bd12b6f3b24f72b46e571ee8262da4ac2f0) relation\_registry.community\_relation and set\_community\_relation for scripts
@@ -561,6 +580,7 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_a
 - [`7c30e41e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7c30e41ef3ca334c51ecadf47c25b8af93c052ec) The reflection in a wet wall comes up evenly as one looks along it; fewer and dimmer motes
 - [`e1df85d2`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e1df85d27255c0ebba3dc38f2cfe62e17005724d) The damp goes over the edges of a wall without a seam
 - [`a7aa2784`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a7aa2784eeae66801dc207950665384309e95daa) The check of the flame has the name of its neighbours
+- [`b767b2ae`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b767b2aebbd8fa6e2ae986c9a03b9ac705c8842f) The flies are switched off till R5 draws them
 
 <a id="tools"></a>
 ## Scenes, measures and configs before a change / Сцены, замеры и конфиги до правки
@@ -635,3 +655,8 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_a
 - [`1658a4a4`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1658a4a4b6f2662672a23349d3cd8776ece4a9c0) probe/covers: COOL=yes, a fight that nobody looks at runs without the rays
 - [`cab23cdd`](https://github.com/morrey23/x-ray-1.0-rtx/commit/cab23cdd23b4b469727b57b60291afffb95a9db4) probe/covers: film.sh, the yard in the sun for a film, masters against a crowd of novices; cover.sh takes the frames, the minutes, the heat and the size of the window
 - [`7790a95f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7790a95fef9025c3d18f615b17ac90e9661ce8f9) probe/covers: the library that knows the version goes with the others
+- [`aec70850`](https://github.com/morrey23/x-ray-1.0-rtx/commit/aec70850abc34dfb6ed7aed419370899ca5f5135) probe/covers: the Monolith holds the yard against Dolg, for a film
+- [`91033d27`](https://github.com/morrey23/x-ray-1.0-rtx/commit/91033d274b10153a1f4ec63e154a1c8fc9e32bc4) probe/covers: the particles and textures of the blood go into my copy of the game with the configs
+- [`c2b8e009`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c2b8e009db6538e80def978e7542fe658fe27395) probe/covers: the Monolith storms the Army Warehouses, for a film
+- [`5ddf8f44`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5ddf8f449275f5240096456a84fc2e1a736f1980) probe/covers: barrels that explode lie on the way of the storm
+- [`5edfaa02`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5edfaa02640bd918c03598bce6079377f19e04be) probe/covers: the camera of the storm begins between the sides

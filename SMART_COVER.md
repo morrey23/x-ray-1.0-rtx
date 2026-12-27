@@ -8,18 +8,31 @@
 - **Hunters.** Who is much stronger goes after the one who hides, from cover to cover; a novice runs from a master. `CAI_Stalker::hunts`.
 - **Alarm.** Who notices an enemy and begins to fight tells everybody of his faction within 30 metres, the men of other squads too. Whoever is killed before that betrays nobody. Everybody has to find the enemy with his own eyes: who does not see him knows only about where he is, from the last cry, and up to 80 metres there is nothing but the alarm. `CAI_Stalker::tell_comrades`, `CMemoryManager::update_known_places`.
 - **Ambush.** When the enemy is lost, one of the squad stays behind his wall, silent, and fires when the other one comes near or shows his back. The more experienced he is, the longer he bears it, up to a minute. `CAI_Stalker::update_ambush`.
+- **Nobody aims at bricks.** Behind a wall an enemy is expected where he would come into view: a man holds the door, the gap or the corner. `CAI_Stalker::expected_place`, used for every aim by `CSightManager::aim_over_ground`.
 - **Torch.** In the dark a torch behind his back gives you away for certain. `CAI_Stalker::notice_torch`.
 - **Reloading.** Who is seen while he reloads goes on out of sight and loads on the way.
 - **Ranks.** Everybody has his own numbers between a novice and a master: accuracy, reaction, fear, grenades, treatment. `[ranks_properties]` in `gamedata/config/creatures/game_relations.ltx`.
 - **Weapons.** Every class keeps its distance; launchers of all kinds work in the hands of people, and no round is lost any more, for the player too.
 - **Broken numbers in the physics.** A body whose place or speed is not a number met every triangle of the level in each step, and the game went at one frame a second. Now it is put back and named in the log. `CPHElement::PhDataUpdate`, `dBodyStateFinite`.
-- **The wounded** limp, crawl, fire from the ground, pretend to be helpless and strike from behind, treat themselves; comrades drag them out of the fire. Enemies may finish a man who lies, every faction in its own way: `[communities_finishing]`.
+- **The wounded** limp, crawl, fire from the ground, pretend to be helpless and strike from behind, treat themselves behind the first corner where nobody can hit them (`CAI_Stalker::update_healing`, `CStalkerPropertyEvaluatorShouldHeal`); comrades drag them out of the fire. Enemies may finish a man who lies, every faction in its own way: `[communities_finishing]`.
 - **Dashes.** Who has fired from one place long enough runs to another cover, sideways and firing from the hip. Big squads move several men at once.
 - **Grenades** fly high or flat, over a wall, under a ceiling or to the corner behind which the enemy hides. The arm is drawn back once and the grenade leaves the hand: `CAI_Stalker::missile_delay`.
 - **Stealth.** Light, dark and torches count, people steal up from one dark place to the next.
 - **Things.** A barrel is kicked to the enemy and fired at when it has come to him, crates are kicked at him too, a man climbs on a crate from the dogs. `src/xrGame/ai/stalker/ai_stalker_things.cpp`.
 - **Beasts.** A bloodsucker seizes the player and carries people off, a giant leaps, a chimera threatens, packs hunt together.
-- **Smoke and blood.** The smoke of shots and of grenades is a volume and hides people from each other; the fire of a blast is a volume too, it cools down and turns into smoke; a blast tears a body. `src/xrEngine/Wind.cpp`, `gamedata/shaders/r5/smoke_view.cs`.
+- **Smoke.** The smoke of shots and of grenades is a volume and hides people from each other; the fire of a blast is a volume too, it cools down and turns into smoke. The rain presses the smoke under the open sky down and washes it out, a grenade hides less in a storm. `src/xrEngine/Wind.cpp`, `gamedata/shaders/r5/smoke_view.cs`.
+### Blood
+
+All the numbers are in `[bloody_marks]` of `gamedata/config/system.ltx`; `blood_amount = 1` is the original game.
+
+- **What comes off.** Every limb and the head bear so much damage of bullets, knives and teeth, and then come off along the shot: a shotgun near the head does it at once, a rifle needs a burst. A blast tears too, and throws blood to all sides of a room. The player and the people of the story stay whole. `CEntityAlive::AddLimbHit`, `UpdateTornLimbs`; `tear_shots`, `tear_hit`, `tear_bones`.
+- **The stump** spurts for some seconds, weaker with every beat. `CEntityAlive::UpdateStumps`, `stump_time`.
+- **The pieces** fly, roll, paint what they touch with less and less blood, and whoever walks into one kicks it away; a blast scatters those that lie around. They are no objects of the physics: one ray for a step. `src/xrGame/BodyPiece.cpp`.
+- **Trails and pools.** A pool grows under the wound; a body that is kicked or dragged away leaves a trail and a new pool. `CEntityAlive::UpdateBloodPool`.
+- **Beasts that eat.** Every beast tears lumps of meat off the dead, now and then an arm or a leg, and its muzzle is in blood, after a bite in a fight too. A dog that has eaten carries a limb away in its teeth, with blood on its way. `CEntityAlive::EatFrom`, `StainMuzzle`, `TakeLimb`.
+- **Flies** gather over one who has been dead for a while. They leave when somebody comes near, in the rain, in a storm and at night. Not finished and switched off, `flies_time = 0`: R5 does not draw the swarm yet. `CEntityAlive::UpdateFlies`, `flies_time`.
+- **Jerks.** Some of the dead still jerk an arm or a leg for a few seconds, weaker and weaker. `twitch` in `entity_alive.cpp`.
+- **To take it alone:** `BodyPiece.*`, the parts of `entity_alive.*` above, `[bloody_marks]`, `particles_blood.xr`, the models and textures `gore\*`. The code asks nothing of the rays; it has been tried on R5 only.
 
 ## Light and weather (the R5 renderer, rays on DX12)
 
@@ -52,18 +65,31 @@ The library of the stalkers `gamedata/meshes/actors/stalker_animation.omf` is th
 - **Охота.** Кто намного сильнее, сам идёт за тем, кто прячется, от укрытия к укрытию. Новичок от мастера убегает.
 - **Тревога.** Кто заметил врага и вступил в бой, сообщает о нём всем своим в 30 метрах, и чужим отрядам тоже. Если убрать его раньше, остальные ничего не узнают. Найти врага каждый должен своими глазами: кто его не видит, знает только примерное место из последнего крика, а до 80 метров слышна одна тревога.
 - **Засада.** Когда врага потеряли, один из отряда молча остаётся за стеной и стреляет, если тот подошёл близко или прошёл мимо и показал спину. Чем опытнее, тем дольше выжидает, до минуты.
+- **В стену никто не целится.** Если враг за стеной, боец держит то место, откуда он выйдет: дверь, проём или угол. `CAI_Stalker::expected_place`, через него идут все прицеливания в `CSightManager::aim_over_ground`.
 - **Фонарик.** В темноте свет фонарика из-за спины выдаёт наверняка.
 - **Перезарядка.** Кого видно во время перезарядки, тот уходит с глаз и перезаряжается на ходу.
 - **Ранги.** У каждого свои числа между новичком и мастером: меткость, реакция, страх, гранаты, лечение. Раздел `[ranks_properties]` в `game_relations.ltx`.
 - **Оружие.** Каждый класс держит свою дистанцию. Все гранатомёты работают в руках у людей, заряд больше не теряется, у игрока тоже.
 - **Сломанные числа в физике.** Вещь, у которой место или скорость «не число», каждый шаг сталкивалась со всем уровнем, и игра шла один кадр в секунду. Теперь она возвращается на место, а её имя пишется в журнал.
-- **Раненые** хромают, ползут, отстреливаются лёжа, притворяются беспомощными и бьют в спину, лечатся; товарищи вытаскивают их из-под огня. Лежачего могут добить, у каждой группировки свой нрав.
+- **Раненые** хромают, ползут, отстреливаются лёжа, притворяются беспомощными и бьют в спину. Лечатся за первым же углом, где их никто не достанет (`CAI_Stalker::update_healing`), товарищи вытаскивают их из-под огня. Лежачего могут добить, у каждой группировки свой нрав.
 - **Рывки.** Отстрелялся с одного места — бежит боком в другое укрытие и стреляет от бедра. В большом отряде перебегают сразу несколько человек.
 - **Гранаты** летят навесом или настильно, через стену, под потолком или к углу, за которым прячется враг. Замах один, граната вылетает из руки.
 - **Скрытность.** Свет, темнота и фонарики имеют значение, подкрадываются от одного тёмного места к другому.
 - **Вещи.** Бочку пинают к врагу и стреляют по ней, когда она докатилась. Ящиками тоже бьют, от собак залезают на ящик.
 - **Звери.** Кровосос хватает игрока и утаскивает людей, псевдогигант прыгает, химера угрожает, стаи охотятся вместе.
-- **Дым и кровь.** Дым выстрелов и гранат объёмный и скрывает людей друг от друга. Огонь взрыва тоже объёмный, он остывает и становится дымом. Взрыв рвёт тело.
+- **Дым.** Дым выстрелов и гранат объёмный и скрывает людей друг от друга. Огонь взрыва тоже объёмный, он остывает и становится дымом. Дождь прижимает дым к земле и вымывает его: в ливень дымовая граната прячет хуже. `src/xrEngine/Wind.cpp`.
+**Кровь**
+
+Все числа в разделе `[bloody_marks]` файла `gamedata/config/system.ltx`; `blood_amount = 1` — как в оригинале.
+
+- **Что отрывает.** Рука, нога и голова выдерживают определённый урон от пуль, ножей и зубов, а потом отлетают по ходу выстрела. Дробовик в упор сносит голову сразу, автомату нужна очередь. Взрыв тоже рвёт тело и раскидывает кровь по всей комнате. Игрок и сюжетные персонажи остаются целыми. `CEntityAlive::AddLimbHit`, `UpdateTornLimbs`; `tear_shots`, `tear_hit`, `tear_bones`.
+- **Культя** несколько секунд бьёт кровью, с каждым толчком слабее. `CEntityAlive::UpdateStumps`, `stump_time`.
+- **Оторванное** летит, катится и пачкает всё, чего коснётся, крови с каждым разом меньше. Кто на него набежит, тот его пнёт, а взрыв раскидает то, что лежит рядом. Физический движок в этом не участвует: один луч за шаг. `src/xrGame/BodyPiece.cpp`.
+- **Следы и лужи.** Под раной растёт лужа. Если тело пнули или потащили, за ним тянется след, а на новом месте натекает новая. `CEntityAlive::UpdateBloodPool`.
+- **Звери едят.** Любой зверь отрывает от трупа куски мяса, а иногда руку или ногу, и морда у него в крови, после укуса в бою тоже. Собака, поев, уносит добычу в зубах, за ней остаётся кровь. `CEntityAlive::EatFrom`, `StainMuzzle`, `TakeLimb`.
+- **Мухи** слетаются на того, кто давно лежит мёртвым. Улетают, если кто-то подошёл, в дождь, в бурю и ночью. Не закончено и выключено, `flies_time = 0`: R5 пока не рисует рой. `CEntityAlive::UpdateFlies`, `flies_time`.
+- **Судороги.** У некоторых убитых ещё несколько секунд подёргиваются руки и ноги, всё слабее. `twitch` в `entity_alive.cpp`.
+- **Чтобы забрать отдельно:** `BodyPiece.*`, перечисленные части `entity_alive.*`, `[bloody_marks]`, `particles_blood.xr`, модели и текстуры `gore\*`. От лучей код не зависит, но проверен только на R5.
 
 **Свет и погода (рендер R5, лучи на DX12)**
 

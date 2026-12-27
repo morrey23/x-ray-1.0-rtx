@@ -972,9 +972,11 @@ void CStalkerActionHoldPosition::execute		()
 		if (!waits && !too_far && (current_cover(m_object) < 3.f))
 			m_storage->set_property		(eWorldPropertyLookedOut,false);
 
+		// he does not know from where that one may come
+		bool const					no_way = object().expected_place(mem_object).similar(mem_object.m_object_params.m_position);
 		float						yaw, pitch;
 		Fvector().sub				(mem_object.m_object_params.m_position,object().Position()).getHP(yaw,pitch);
-		if ((Device.dwTimeGlobal > start_level_time() + LOOK_AT_WALL_TIME) && closed(yaw) && !object().memory().visual().visible_now(object().memory().enemy().selected()))
+		if (no_way && (Device.dwTimeGlobal > start_level_time() + LOOK_AT_WALL_TIME) && closed(yaw) && !object().memory().visual().visible_now(object().memory().enemy().selected()))
 			look_around				(mem_object.m_object_params.m_position);
 		else
 			object().sight().setup	(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));

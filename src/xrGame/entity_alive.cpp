@@ -32,9 +32,20 @@
 #define BLOOD_VISIBLE_DISTANCE	100.f	// the renderer refuses marks that are farther
 #define BLOOD_MAN_MASS			80.f
 #define BLOOD_POOL_STEP			0.05f	// seconds between two sizes of a pool, the eye sees the steps of a longer one
-#define BLOOD_POOL_REST_TIME	0.5f	// so long he has to lie still before it begins
+#define BLOOD_POOL_REST_TIME	0.5f	// so long he has to lie still before it begins, and so often one whose pool is full is looked at
 #define BLOOD_POOL_LEVEL		0.9f	// a floor steeper than 25 degrees keeps no pool
 #define BLOOD_BURST_SPEED		1.5f	// so the shot carries its particles on, if they take any of it
+#define TWITCH_SHARE				.4f		// of the dead whose nerves do not know it yet
+#define FLIES_LOOK_PERIOD		.5f
+#define FLIES_BACK_TIME			8.f		// they have been scared
+#define FLIES_DISTANCE			35.f	// farther nobody sees them
+#define FLIES_FEAR_DISTANCE		1.3f
+#define FLIES_WIND				12.f	// metres in a second that carry them away, a clear day has gusts of 8
+#define BITE_LUMP_SHARE			.3f		// of all the bites
+#define BITE_LIMB_SHARE			.05f
+#define LIMB_CARRY_TIME			30000	// at most, then the beast lets it fall wherever it is
+#define BLOOD_BLAST_MARKS		3		// so many times more of them than a shot leaves, to all sides
+#define BLOOD_BLAST_DISTANCE	2.f		// and so many times farther
 #define BLOOD_TEAR_IMPULSE		100.f	// of a blast that throws the pieces of a body as far as they usually fly
 #define BLOOD_MARKS_SECT		"bloody_marks"
 
@@ -64,6 +75,11 @@ float CEntityAlive::m_fBodyPieceDrops = 0.f;
 float CEntityAlive::m_fTearHit = 0.f;
 LPCSTR CEntityAlive::m_szTearBones = NULL;
 u32	  CEntityAlive::m_dwTearLimbsMax = 0;
+Fvector2 CEntityAlive::m_TearShots = {0.f, 0.f};
+float CEntityAlive::m_fStumpTime = 0.f;
+LPCSTR CEntityAlive::m_szFlies = NULL;
+LPCSTR CEntityAlive::m_szFliesSounds = NULL;
+float CEntityAlive::m_fFliesTime = 0.f;
 
 //капание крови
 FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodDropsVector = NULL;
@@ -120,6 +136,11 @@ CEntityAlive::CEntityAlive()
 	m_fBloodPoolSize		= 0.f;
 	m_fBloodPoolTime		= 0.f;
 	m_dwTornLimbs			= 0;
+	m_dwCarryLimbTime		= 0;
+	m_pFlies				= NULL;
+	m_vFliesPos.set			(0.f, 0.f, 0.f);
+	m_fFliesComeTime		= 0.f;
+	m_fFliesLookTime		= 0.f;
 	m_vTornVelocity.set		(0.f, 0.f, 0.f);
 }
 
@@ -217,7 +238,12 @@ void CEntityAlive::LoadBloodyWallmarks (LPCSTR section)
 	m_fTearHit				= _max(pSettings->r_float(section, "tear_hit"), EPS);
 	m_szTearBones			= pSettings->r_string(section, "tear_bones");
 	m_dwTearLimbsMax		= pSettings->r_u32(section, "tear_limbs");
+	m_TearShots				= pSettings->r_fvector2(section, "tear_shots");
+	m_fStumpTime			= _max(pSettings->r_float(section, "stump_time"), EPS);
 	CBodyPiece::Load		(section);
+	m_szFlies				= pSettings->r_string(section, "flies");
+	m_szFliesSounds			= pSettings->r_string(section, "flies_sounds");
+	m_fFliesTime			= pSettings->r_float(section, "flies_time");
 
 	// smaller wounds bleed too
 	m_fStartBloodWoundSize	= _max(m_fStartBloodWoundSize/m_fBloodAmount, m_fStopBloodWoundSize);
@@ -319,6 +345,32 @@ void CEntityAlive::reload		(LPCSTR section)
 	m_fFood					= 100*pSettings->r_float	(section,"ph_mass");
 }
 
+// For some seconds after his death an arm or a leg still jerks, weaker and weaker. Who does it and how long is told by his number, so there is nothing to keep
+static void twitch(CEntityAlive& body)
+{
+	static LPCSTR const	limbs[] = {"bip01_l_forearm", "bip01_r_forearm", "bip01_l_hand", "bip01_l_calf", "bip01_r_calf", "bip01_l_foot", "bip01_r_foot", "bip01_head"};
+
+	CRandom				own(s32(u32(body.ID())*7919));
+	const bool			has_nerves = own.randF() < TWITCH_SHARE;
+	const float			lasts = own.randF(2.5f, 7.f);
+	const float			age = float(Device.dwTimeGlobal - body.GetLevelDeathTime())*.001f;
+	if(!has_nerves || (age > lasts) || !body.PPhysicsShell() || !body.PPhysicsShell()->isFullActive())
+		return;
+
+	// by fits, and between them he lies still
+	const float			power = 1.f - age/lasts;
+	if((_sin(age*(5.f + 3.f*power) + own.randF(PI_MUL_2)) < .2f) || (::Random.randF() > .3f + .3f*power))
+		return;
+	IKinematics*		V = smart_cast<IKinematics*>(body.Visual());
+	const u16			bone = V->LL_BoneID(limbs[::Random.randI(sizeof(limbs)/sizeof(limbs[0]))]);
+	CPhysicsElement*	element = ((BI_NONE == bone) || !V->LL_GetBoneVisible(bone)) ? NULL : body.PPhysicsShell()->get_Element(bone);
+	if(!element)
+		return;
+	Fvector				way = Fvector().random_dir();
+	way.y				= _abs(way.y);
+	element->applyImpulse(way, element->getMass()*::Random.randF(.8f, 2.2f)*power);
+}
+
 void CEntityAlive::shedule_Update(u32 dt)
 {
 	inherited::shedule_Update	(dt);
@@ -333,6 +385,10 @@ void CEntityAlive::shedule_Update(u32 dt)
 	UpdateBloodTrail	();
 	UpdateBloodPool		();
 	UpdateTornLimbs		();
+	UpdateStumps		();
+	UpdateFlies			();
+	if(!g_Alive() && AlreadyDie())
+		twitch			(*this);
 	//обновить раны
 	conditions().UpdateWounds		();
 
@@ -363,6 +419,8 @@ BOOL CEntityAlive::net_Spawn	(CSE_Abstract* DC)
 	m_ParticleWounds.clear		();
 	m_BloodPoolBone				= BI_NONE;
 	m_dwTornLimbs				= 0;
+	m_LimbHits.clear			();
+	m_Stumps.clear				();
 
 	//добавить кровь и огонь на партиклы, если нужно
 	for(WOUND_VECTOR::const_iterator it = conditions().wounds().begin(); conditions().wounds().end() != it; ++it)
@@ -380,6 +438,8 @@ void CEntityAlive::net_Destroy	()
 	// a motion of death works over the shell and the visual, the inherited deletes both
 	if (character_physics_support())
 		character_physics_support()->destroy_imotion	();
+	CParticlesObject::Destroy	(m_pFlies);
+	m_FliesSound.destroy		();
 	inherited::net_Destroy		();
 }
 
@@ -437,6 +497,7 @@ void CEntityAlive::Die	(CObject* who)
 		RELATION_REGISTRY().Action(smart_cast<CEntityAlive*>(who), this, RELATION_REGISTRY::KILL);
 	inherited::Die(who);
 	StartBloodPool();
+	m_fFliesComeTime = Device.fTimeGlobal + m_fFliesTime*::Random.randF(.7f, 1.3f);
 	
 	const CGameObject *who_object = smart_cast<const CGameObject*>(who);
 	callback(GameObject::eDeath)(lua_game_object(), who_object ? who_object->lua_game_object() : 0);
@@ -523,7 +584,10 @@ void CEntityAlive::BloodyWallmarks (const SHit& hit)
 
 	// a fire, a shock and a blow of a fist do not throw it around
 	if((ALife::eHitTypeFireWound == hit.type()) || (ALife::eHitTypeWound == hit.type()) || (ALife::eHitTypeExplosion == hit.type()))
+	{
 		BloodySplash(hit, start_pos);
+		AddLimbHit(hit);
+	}
 }
 
 // 1 throws what is torn off as far as it usually flies
@@ -590,24 +654,79 @@ void CEntityAlive::BloodySplash (const SHit& hit, const Fvector& start_pos)
 
 	VERIFY(m_pBloodSplashVector);
 	const float wallmark_size = m_fBloodMarkSizeMax*_min(hit.damage()/m_fNominalHit, 1.f)*GetBloodScale();
-	u32 marks = _min(u32(splash.marks*power + ::Random.randF()), m_dwBloodSplashMarksMax);
+	const bool torn = eSplashBlast == type;
+	const float distance = m_fBloodSplashDistance*(torn ? BLOOD_BLAST_DISTANCE : 1.f);
+	u32 marks = _min(u32(splash.marks*power*(torn ? BLOOD_BLAST_MARKS : 1) + ::Random.randF()), m_dwBloodSplashMarksMax*(torn ? BLOOD_BLAST_MARKS : 1));
 	for(; marks; --marks)
 	{
 		Fvector fly;
-		fly.random_dir(dir, splash.angle);
-		const float dist = m_fBloodSplashDistance*::Random.randF(0.1f, 1.f);
+		// a half of what a blast throws goes away from it, the rest anywhere
+		if(torn && (marks & 1))
+			fly.random_dir();
+		else
+			fly.random_dir(dir, splash.angle);
+		const float dist = distance*::Random.randF(0.1f, 1.f);
 		const float size = _max(wallmark_size*::Random.randF(0.3f, 1.f), m_fBloodMarkSizeMin);
 
 		if(!PlaceBloodWallmark(fly, start_pos, dist, size, &**m_pBloodSplashVector))
-			PlaceBloodWallmark(down, Fvector().mad(start_pos, fly, dist), m_fBloodSplashDistance, size, &**m_pBloodSplashVector);
+			PlaceBloodWallmark(down, Fvector().mad(start_pos, fly, dist), distance, size, &**m_pBloodSplashVector);
 	}
 }
 
-// He was near, and it has killed him or has found him dead. The player stays whole, and those whom the story needs
+// The player stays whole, and those whom the story needs
+bool CEntityAlive::CanBeTorn () const
+{
+	return (m_fBloodAmount > 1.f) && (ALife::_STORY_ID(-1) == story_id()) && !smart_cast<const CActor*>(this);
+}
+
+// He was near, and it has killed him or has found him dead
 bool CEntityAlive::CanBeTorn (const SHit& hit) const
 {
-	return (ALife::eHitTypeExplosion == hit.type()) && (hit.damage() >= m_fTearHit) && (conditions().GetHealthLost() >= conditions().GetHealth())
-		&& (ALife::_STORY_ID(-1) == story_id()) && !smart_cast<const CActor*>(this);
+	return (ALife::eHitTypeExplosion == hit.type()) && (hit.damage() >= m_fTearHit) && (conditions().GetHealthLost() >= conditions().GetHealth()) && CanBeTorn();
+}
+
+bool CEntityAlive::IsTorn () const
+{
+	return m_dwTornLimbs || std::any_of(m_LimbHits.begin(), m_LimbHits.end(), [](const SLimbHit& limb) {return limb.left <= 0.f;});
+}
+
+// The limb that is hit bears so much and then comes off. Nobody lives on without it
+void CEntityAlive::AddLimbHit (const SHit& hit)
+{
+	if((ALife::eHitTypeExplosion == hit.type()) || !CanBeTorn() || (g_Alive() && !conditions().CanBeHarmed()))
+		return;
+
+	IKinematics*	V = smart_cast<IKinematics*>(Visual());
+	const int		kinds = V ? _GetItemCount(m_szTearBones) : 0;
+	u16				torn = BI_NONE;
+	for(int i = 0; i < kinds; ++i)
+	{
+		string256	tmp;
+		const u16	bone = V->LL_BoneID(_GetItem(m_szTearBones, i, tmp));
+		// the nearest one that the wound hangs on
+		if((BI_NONE != bone) && V->LL_GetBoneVisible(bone) && find_in_parents(bone, hit.bone(), *V) && ((BI_NONE == torn) || find_in_parents(torn, bone, *V)))
+			torn	= bone;
+	}
+	// a beast does not say where it bites : it holds on to the limb that it has seized
+	if((BI_NONE == torn) && V && (hit.bone() == V->LL_GetBoneRoot()) && (ALife::eHitTypeWound == hit.type()))
+	{
+		string256	tmp;
+		torn		= m_LimbHits.empty() ? V->LL_BoneID(_GetItem(m_szTearBones, ::Random.randI(kinds), tmp)) : m_LimbHits.back().bone;
+	}
+	if((BI_NONE == torn) || !V->LL_GetBoneVisible(torn))
+		return;
+
+	xr_vector<SLimbHit>::iterator limb = std::find_if(m_LimbHits.begin(), m_LimbHits.end(), [torn](const SLimbHit& other) {return other.bone == torn;});
+	if(m_LimbHits.end() == limb)
+	{
+		const float	bears = (V->LL_BoneID("bip01_head") == torn) ? m_TearShots.x : m_TearShots.y;
+		const SLimbHit whole = {torn, bears*GetBloodScale(), {0.f, 0.f, 0.f}};
+		limb		= m_LimbHits.insert(m_LimbHits.end(), whole);
+	}
+	limb->left		-= hit.damage();
+	limb->velocity.mul(hit.direction(), 4.f*GetTearForce(hit));
+	if((limb->left <= 0.f) && g_Alive())
+		SetfHealth	(0.f);
 }
 
 // A blast throws them from all over the body, a shot from the wound
@@ -645,16 +764,124 @@ void CEntityAlive::ThrowBodyPieces (const SHit& hit, const Fvector& start_pos, u
 	}
 }
 
+CBodyPiece* CEntityAlive::TearLimb (u16 bone, const Fvector& velocity)
+{
+	IKinematics*	V = smart_cast<IKinematics*>(Visual());
+	CBodyPiece*		piece = CBodyPiece::TearLimb(*V, XFORM(), *cNameVisual(), bone, Fvector().random_dir().mul(1.5f).add(velocity), &**m_pBloodSplashVector, m_fBloodMarkSizeMax);
+	const SStump	stump = {bone, Device.fTimeGlobal + m_fStumpTime, 0.f};
+	m_Stumps.push_back(stump);
+	m_BloodPoolBone	= V->LL_GetData(bone).GetParentID();
+	return piece;
+}
+
+void CEntityAlive::EatFrom (CEntityAlive& body)
+{
+	StainMuzzle		();
+	if(body.g_Alive() || !body.CanBeTorn() || !body.PPhysicsShell() || !body.PPhysicsShell()->isFullActive())
+		return;
+
+	Fvector			at;
+	body.Center		(at);
+	at.lerp			(at, Position(), .3f);
+	Fvector			velocity = Fvector().random_dir().mul(1.2f);
+	velocity.y		= ::Random.randF(1.f, 2.2f);
+	const float		chance = ::Random.randF();
+	if(chance < BITE_LIMB_SHARE)
+	{
+		const u16	limb = body.FindLimb(Position());
+		if(BI_NONE != limb)
+			body.TearLimb(limb, velocity);
+	}
+	else if(chance < BITE_LIMB_SHARE + BITE_LUMP_SHARE)
+	{
+		string256	tmp;
+		Fmatrix		place;
+		place.setHPB(::Random.randF(PI_MUL_2), ::Random.randF(PI_MUL_2), ::Random.randF(PI_MUL_2));
+		place.c		= at;
+		xr_new<CBodyPiece>(Render->model_Create(_GetItem(m_szBodyPieces, ::Random.randI(_GetItemCount(m_szBodyPieces)), tmp)), CBodyPiece::eSolid, place, velocity,
+			body.GetBloodScale()*::Random.randF(.4f, .8f), &**m_pBloodSplashVector, m_fBloodMarkSizeMax*.5f);
+	}
+}
+
+void CEntityAlive::StainMuzzle ()
+{
+	IKinematics*	V = smart_cast<IKinematics*>(Visual());
+	const u16		head = (V && (m_fBloodAmount > 1.f)) ? V->LL_BoneID("bip01_head") : BI_NONE;
+	if((BI_NONE == head) || !SpendBlood(Position()))
+		return;
+
+	Fvector			at, neck, ahead;
+	XFORM().transform_tiny(at, V->LL_GetTransform(head).c);
+	XFORM().transform_tiny(neck, V->LL_GetTransform(V->LL_GetData(head).GetParentID()).c);
+	ahead.sub		(at, neck).normalize_safe();
+	at.mad			(ahead, .15f*GetBloodScale());
+	for(u32 i = 0; i < 2; ++i)
+	{
+		// from before it, and the more of it from below
+		Fvector		from = Fvector().random_dir().mul(.7f).add(ahead);
+		from.y		-= .3f;
+		from.normalize_safe();
+		::Render->add_SkeletonWallmark(&XFORM(), V, &**m_pBloodSplashVector, Fvector().mad(at, from, .5f), Fvector().invert(from), ::Random.randF(.05f, .11f)*GetBloodScale());
+	}
+}
+
+u16 CEntityAlive::FindLimb (const Fvector& to) const
+{
+	IKinematics*	V = smart_cast<IKinematics*>(Visual());
+	V->CalculateBones(TRUE);
+	const u16		head = V->LL_BoneID("bip01_head");
+	u16				nearest = BI_NONE;
+	float			distance = flt_max;
+	for(int i = 0; i < _GetItemCount(m_szTearBones); ++i)
+	{
+		string256	tmp;
+		const u16	bone = V->LL_BoneID(_GetItem(m_szTearBones, i, tmp));
+		if((BI_NONE == bone) || (head == bone) || !V->LL_GetBoneVisible(bone))
+			continue;
+		Fvector		pos;
+		XFORM().transform_tiny(pos, V->LL_GetTransform(bone).c);
+		if(pos.distance_to(to) >= distance)
+			continue;
+		distance	= pos.distance_to(to);
+		nearest		= bone;
+	}
+	return nearest;
+}
+
+void CEntityAlive::TakeLimb (CEntityAlive& body)
+{
+	if(body.g_Alive() || !body.CanBeTorn() || !body.PPhysicsShell() || !body.PPhysicsShell()->isFullActive() || (BI_NONE == smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head")))
+		return;
+	const u16		nearest = body.FindLimb(Position());
+	if(BI_NONE == nearest)
+		return;
+
+	m_dwCarryLimbTime = Device.dwTimeGlobal + ::Random.randI(LIMB_CARRY_TIME/2, LIMB_CARRY_TIME);
+	body.TearLimb	(nearest, Fvector().set(0.f, 0.f, 0.f))->Carry(*this);
+}
+
 void CEntityAlive::UpdateTornLimbs ()
 {
 	// he has survived it by the will of a script
 	if(g_Alive())
 		m_dwTornLimbs = 0;
-	if(!m_dwTornLimbs || !character_physics_support() || !character_physics_support()->can_drop_active_weapon() || !PPhysicsShell() || !PPhysicsShell()->isFullActive())
+	if(!IsTorn() || !character_physics_support() || !character_physics_support()->can_drop_active_weapon() || !PPhysicsShell() || !PPhysicsShell()->isFullActive())
 		return;
 
 	IKinematics*	V = smart_cast<IKinematics*>(Visual());
 	V->CalculateBones(TRUE);
+	for(u32 i = 0; i < m_LimbHits.size(); )
+	{
+		if(m_LimbHits[i].left > 0.f)
+		{
+			++i;
+			continue;
+		}
+		if(V->LL_GetBoneVisible(m_LimbHits[i].bone))
+			TearLimb(m_LimbHits[i].bone, m_LimbHits[i].velocity);
+		m_LimbHits.erase(m_LimbHits.begin() + i);
+	}
+
 	const int		kinds = _GetItemCount(m_szTearBones), first = ::Random.randI(kinds);
 	for(int i = 0; (i < kinds) && m_dwTornLimbs; ++i)
 	{
@@ -662,12 +889,62 @@ void CEntityAlive::UpdateTornLimbs ()
 		const u16	bone = V->LL_BoneID(_GetItem(m_szTearBones, (first + i)%kinds, tmp));
 		if((BI_NONE == bone) || !V->LL_GetBoneVisible(bone))
 			continue;
-		Fvector		velocity = m_vTornVelocity;
-		velocity.mul(::Random.randF(.5f, 1.f)).mad(Fvector().random_dir(), 1.5f);
-		CBodyPiece::TearLimb(*V, XFORM(), *cNameVisual(), bone, velocity, &**m_pBloodSplashVector, m_fBloodMarkSizeMax);
+		TearLimb	(bone, Fvector().mul(m_vTornVelocity, ::Random.randF(.5f, 1.f)));
 		--m_dwTornLimbs;
 	}
 	m_dwTornLimbs = 0;
+}
+
+// With every beat of the heart, each time weaker and later
+void CEntityAlive::UpdateStumps ()
+{
+	for(u32 i = 0; i < m_Stumps.size(); )
+	{
+		SStump&		stump = m_Stumps[i];
+		const float	power = (stump.end_time - Device.fTimeGlobal)/m_fStumpTime;
+		if(power <= 0.f)
+		{
+			m_Stumps.erase(m_Stumps.begin() + i);
+			continue;
+		}
+		++i;
+		if(Device.fTimeGlobal < stump.next_time)
+			continue;
+		stump.next_time	= Device.fTimeGlobal + (.5f - .35f*power)*::Random.randF(.8f, 1.2f);
+
+		IKinematics*	V = smart_cast<IKinematics*>(Visual());
+		V->CalculateBones();
+		Fvector		pos, from, dir;
+		XFORM().transform_tiny(pos, V->LL_GetTransform(stump.bone).c);
+		XFORM().transform_tiny(from, V->LL_GetTransform(V->LL_GetData(stump.bone).GetParentID()).c);
+		dir.sub		(pos, from).normalize_safe();
+		if(!SpendBlood(pos))
+			continue;
+
+		for(u32 drops = 2 + u32(6.f*power); drops; --drops)
+		{
+			Fmatrix		place;
+			place.setHPB(0.f, 0.f, 0.f);
+			place.c		= pos;
+			Fvector		velocity;
+			velocity.mul(dir, (1.f + 2.5f*power)*::Random.randF(.6f, 1.f)).mad(Fvector().random_dir(), .5f);
+			velocity.y	+= .8f*power;
+			xr_new<CBodyPiece>(Render->model_Create(m_szBodyPieceDrop), CBodyPiece::eDrop, place, velocity, ::Random.randF(.6f, 1.4f), &**m_pBloodDropsVector, m_fBloodDropSize*(1.f + power));
+		}
+		if(::Random.randF() < power)
+		{
+			LPCSTR		particles = m_BloodSplashes[eSplashHead].particles;
+			string256	tmp;
+			Fmatrix		place;
+			place.identity();
+			place.k		= dir;
+			Fvector::generate_orthonormal_basis(place.k, place.j, place.i);
+			place.c		= pos;
+			CParticlesObject* ps = CParticlesObject::Create(_GetItem(particles, ::Random.randI(_GetItemCount(particles)), tmp), TRUE);
+			ps->UpdateParent(place, Fvector().mul(dir, BLOOD_BURST_SPEED));
+			GamePersistent().ps_needtoplay.push_back(ps);
+		}
+	}
 }
 
 // False : there is no blood for one more ray or burst now, or nobody would see it.
@@ -987,9 +1264,13 @@ void CEntityAlive::UpdateBloodPool()
 
 	// as much flows in every second, so it is the area that grows evenly
 	const float size = m_fBloodPoolSizeMax*GetBloodScale()*_sqrt(m_fBloodAmount - 1.f);
-	m_fBloodPoolSize = _sqrt(_sqr(m_fBloodPoolSize) + _sqr(size)*BLOOD_POOL_STEP/m_fBloodPoolGrowTime);
 	if(m_fBloodPoolSize >= size)
-		m_BloodPoolBone = BI_NONE;
+	{
+		// whoever kicks or drags him away sees that he has more of it
+		m_fBloodPoolTime = Device.fTimeGlobal + BLOOD_POOL_REST_TIME;
+		return;
+	}
+	m_fBloodPoolSize = _sqrt(_sqr(m_fBloodPoolSize) + _sqr(size)*BLOOD_POOL_STEP/m_fBloodPoolGrowTime);
 
 	// The renderer chooses a mark and turns it by random numbers, and a mark takes the place of another one of the same look with the same
 	// centre : with the same numbers each time it is one pool that grows. What lies under the body does not hold the blood back
@@ -998,6 +1279,71 @@ void CEntityAlive::UpdateBloodPool()
 	PlaceBloodWallmark(Fvector().set(0.f, -1.f, 0.f), Fvector().set(m_vBloodPos.x, m_vBloodPos.y + 0.2f, m_vBloodPos.z), 
 					m_fBloodMarkDistance, m_fBloodPoolSize, &**m_pBloodPoolVector, BLOOD_POOL_LEVEL, collide::rqtStatic);
 	::Random = random;
+}
+
+void CEntityAlive::ScareFlies()
+{
+	m_fFliesComeTime = _max(m_fFliesComeTime, Device.fTimeGlobal + FLIES_BACK_TIME);
+	m_FliesSound.stop();
+	if(!m_pFlies)
+		return;
+	// those who are in the air fly away
+	m_pFlies->SetAutoRemove(true);
+	m_pFlies->Stop(TRUE);
+	m_pFlies = NULL;
+}
+
+void CEntityAlive::UpdateFlies()
+{
+	if(g_Alive() || (m_fBloodAmount <= 1.f) || (m_fFliesTime <= 0.f) || (Device.fTimeGlobal < m_fFliesLookTime))
+		return;
+	m_fFliesLookTime = Device.fTimeGlobal + FLIES_LOOK_PERIOD;
+
+	IKinematics* V = smart_cast<IKinematics*>(Visual());
+	if(!V || (Device.vCameraPosition.distance_to_sqr(Position()) > _sqr(FLIES_DISTANCE)))
+	{
+		if(m_pFlies)
+			ScareFlies	();
+		return;
+	}
+	Fvector pos;
+	V->CalculateBones();
+	CParticlesPlayer::GetBonePos(this, (BI_NONE == m_BloodPoolBone) ? V->LL_GetBoneRoot() : m_BloodPoolBone, Fvector().set(0.f, 0.f, 0.f), pos);
+
+	const CEnvironment& environment = g_pGamePersistent->Environment();
+	const float hour = Level().GetGameDayTimeSec()/3600.f;
+	bool scared = !pos.similar(m_vFliesPos, .1f) || (hour < 6.f) || (hour > 21.f) || (environment.CurrentEnv->rain_density > .05f) || (environment.eff_Wind->GetSpeed(pos) > FLIES_WIND);
+	m_vFliesPos = pos;
+	if(!scared)
+	{
+		xr_vector<ISpatial*> nearest;
+		g_SpatialSpace->q_sphere(nearest, 0, STYPE_REACTTOSOUND, pos, FLIES_FEAR_DISTANCE);
+		scared = std::any_of(nearest.begin(), nearest.end(), [this](ISpatial* one)
+		{
+			const CEntityAlive* visitor = smart_cast<const CEntityAlive*>(one->dcast_CObject());
+			return visitor && (visitor != this) && visitor->g_Alive() && (visitor->Position().distance_to(m_vFliesPos) < FLIES_FEAR_DISTANCE);
+		});
+	}
+	if(scared)
+	{
+		ScareFlies		();
+		return;
+	}
+	if(Device.fTimeGlobal < m_fFliesComeTime)
+		return;
+
+	pos.y += .25f;
+	if(!m_pFlies)
+	{
+		m_pFlies		= CParticlesObject::Create(m_szFlies, FALSE);
+		m_pFlies->play_at_pos(pos);
+		string256		tmp;
+		m_FliesSound.create(_GetItem(m_szFliesSounds, ::Random.randI(_GetItemCount(m_szFliesSounds)), tmp), st_Effect, sg_SourceType);
+	}
+	else if(!m_pFlies->IsPlaying())
+		m_pFlies->play_at_pos(pos);
+	if(!m_FliesSound._feedback())
+		m_FliesSound.play_at_pos(this, pos);
 }
 
 void CEntityAlive::save	(NET_Packet &output_packet)
