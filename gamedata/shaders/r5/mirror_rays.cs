@@ -69,9 +69,9 @@ float get_damp(shining s, stuff made_of, float hemi)
 	static const float DAMP	= 0.9;
 	if (made_of.kind <= CLOTH || made_of.kind > STONE || s.rough < 0 || s.is_water || s.is_glass || s.is_polished)
 		return 0;
-	const float along	= dot(s.position.xz, normalize(float2(-s.flat.z, s.flat.x) + 0.0001));
-	const float streaks	= get_hills(float2(along * 1.9, s.position.y * 0.24));
-	const float stains	= get_hills(abs(s.flat.y) > 0.7 ? s.position.xz * 0.5 : float2(along * 0.5 + 9, s.position.y * 0.6));
+	float3 unused;		// in the space and not along the wall : a vault has many sides, the stains go over all of them
+	const float streaks	= get_hills(s.position * float3(1.9, 0.24, 1.9), unused);
+	const float stains	= get_hills(s.position * 0.55 + 9, unused);
 	const float dark	= 1 - smoothstep(0.12, 0.45, dot(made_of.color, 0.3333));
 	const float damp	= DAMP * smoothstep(0.5, 0.68, streaks * 0.45 + stains * 0.55 + dark * 0.1) * lerp(1, 0.4, saturate(hemi * 2));
 	return damp > 0.02 ? damp : 0;		// less than that is lost in alpha, and the edge of it would be taken for a puddle
