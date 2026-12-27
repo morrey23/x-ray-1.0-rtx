@@ -376,8 +376,8 @@ void CEffect_Wind::AddSmoke(const Fvector& place, const Fvector& way, float much
 // Puffs of dust over bare ground, where a gust sweeps it. None as long as the ground is wet.
 void CEffect_Wind::UpdateDust()
 {
-	const float				from		= 6.f;		// speed of the wind that begins to lift it
-	const float				most		= 90.f;
+	const float				from		= 4.5f;		// speed of the wind that begins to lift it
+	const float				most		= 130.f;
 	const float				dt			= _min(Device.fTimeDelta, .1f);
 	for (u32 i = 0; i < dust.size(); ) {
 		Dust&				puff		= dust[i];

@@ -82,6 +82,7 @@ private:
 	// How wet the ground is, from 0 to 1, and how long it has been dry
 	float							m_wetness;
 	float							m_dry_time;
+	float							m_dew;
 
 	// Some methods
 	void							Born			(Item& dest, float radius);
@@ -97,6 +98,8 @@ public:
 
 	// 1 after half a minute of rain, and 0 again some minutes after it: the puddles stand as long.
 	float							GetWetness		() const	{ return m_wetness; }
+	// How many drops hang on the leaves and the grass, from 0 to 1. They stay long after the puddles, but not in the sun.
+	float							GetDew			() const	{ return m_dew; }
 	// Grows from 0 to 1 when the last puddle is gone: then the wind can lift dust.
 	float							GetDryness		() const	{ return _min(m_dry_time / 240.f, 1.f); }
 };

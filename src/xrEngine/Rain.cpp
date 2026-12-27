@@ -37,6 +37,7 @@ CEffect_Rain::CEffect_Rain()
 {
 	state							= stIdle;
 	m_wetness						= 0.f;
+	m_dew							= 0.f;
 	m_dry_time						= 1000.f;	// there was no rain before the game
 	
 	snd_Ambient.create				("ambient\\rain",st_Effect,sg_Undefined);
@@ -123,6 +124,8 @@ void	CEffect_Rain::OnFrame	()
 	m_wetness					+= (factor > .05f ? 1.f / 30.f : -1.f / 240.f) * Device.fTimeDelta;
 	clamp						(m_wetness, 0.f, 1.f);
 	m_dry_time					= m_wetness > 0.f ? 0.f : m_dry_time + Device.fTimeDelta;
+	m_dew						+= (factor > .05f ? 1.f / 30.f : -(1.f + 2.f * g_pGamePersistent->Environment().CurrentEnv->sun_color.x) / 1200.f) * Device.fTimeDelta;
+	clamp						(m_dew, 0.f, 1.f);
 	float	hemi_factor			= 1.f;
 	CObject* E 					= g_pGameLevel->CurrentViewEntity();
 	if (E&&E->renderable_ROS())

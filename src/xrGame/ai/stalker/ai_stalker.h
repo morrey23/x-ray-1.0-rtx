@@ -437,6 +437,7 @@ public:
 	const StalkerSpace::SRangeStyle	&range_style() const;		// of his main weapon
 	StalkerSpace::SRange		range() const;
 	bool						comes_closer(const Fvector &enemy_position) const;	// it is too far for his weapon
+	bool						hunts() const;				// a man who is much weaker than he and hides
 	bool						keeps_away(const Fvector &enemy_position) const;	// it is too near
 	float						shot_distance() const;		// the one with a shotgun waits till the enemy is so near
 	bool						enemy_distracted() const;

@@ -71,6 +71,30 @@ float2 get_smoke(float3 p, out float bright)
 	return smoothstep(edge - SOFT, edge + SOFT, get_billows(moved, bright)) * billow * float2(1, pale);
 }
 
+// The fog on the land has no even top: it rises and sinks in slow waves, is torn open in places, and creeps with the wind.
+float get_mist_waves(float3 p)
+{
+	const float3 at		= (p - float3(wind.x, 0, wind.y) * time * (0.3 + wind.z * 4)) * float3(1, 2.4, 1);
+	float3 unused;
+	const float large	= get_hills(mul(TURN, at * 0.1) + 0.013 * time, unused);
+	const float middle	= get_hills(mul(TURN, mul(TURN, at)) * 0.34 - 0.03 * time, unused);
+	const float small	= get_hills(mul(TURN, at).zxy * 1.15 + 0.07 * time, unused);
+	const float sum		= large * 0.5 + middle * 0.32 + small * 0.18;
+	return get_mist(p + float3(0, (0.5 - sum) * min(mist_soft * 3, 6), 0)) * (0.2 + 3.2 * sum * sum);
+}
+
+// The light in it. All around there is the same fog, and so the cells of the light would be seen in it as squares: here they run into each other.
+float3 get_mist_light(float2 place, float ahead)
+{
+	float3 light	= 0;
+	for (uint i = 0; i < 4; ++i)
+	{
+		const float2 aside	= float2(i & 1 ? 1 : -1, i & 2 ? 1 : -1) * float2(0.4, 1.1);
+		light	+= get_bright(get_smoke(smoke_light, linear_wrap, saturate(place + float2(aside.x * 1.6, aside.y) / SMOKE_CELLS), ahead * (i == 1 || i == 2 ? 1.12 : 0.89)).rgb);
+	}
+	return light / 4;
+}
+
 // What burns goes from white over yellow and orange to a dark ember. It is never pure red. As all light here before it is pressed: squares.
 float3 get_fire(float heat)
 {
@@ -144,8 +168,14 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 way	= path / far;
 	const float ahead	= dot(way, normalize(get_way_from_eye(0.5, 0.5)));
 	float4 seen	= float4(0, 0, 0, 1);
-	float2 part	= float2(0, depth[pixel] < HUD ? 0 : depth[pixel] < 1 ? far : 1000);
-	if (enter_cells(eye, way, part))
+	const float end	= depth[pixel] < HUD ? 0 : depth[pixel] < 1 ? far : 1000;
+	float2 part		= float2(0, end);
+	float2 misty	= part;
+	const bool has_mist		= enter_mist(eye, way, misty);
+	const bool has_smoke	= enter_cells(eye, way, part);
+	if (has_mist)
+		part	= has_smoke ? float2(min(part.x, misty.x), max(part.y, misty.y)) : misty;
+	if (has_mist || has_smoke)
 	{
 		const float start	= frac(get_noise(id.xy) + moment * 0.61803399);
 		const uint steps	= layer * 3 / 2;
@@ -170,17 +200,32 @@ void main(uint3 id : SV_DispatchThreadID)
 					seen.a		*= fires[n].a;
 					fires[n]	= float4(0, 0, 0, 1);
 				}
-			float bright;
-			const float2 thickness	= get_smoke(eye + way * t, bright) * smoothstep(0.1, NEAR, t);
-			if (thickness.x > 0)
+			float bright			= 1;
+			const float2 thickness	= has_smoke ? get_smoke(eye + way * t, bright) * smoothstep(0.1, NEAR, t) : 0;
+			const float waves		= has_mist && t < misty.y ? get_mist_waves(eye + way * t) : 0;
+			const float all			= thickness.x + waves;
+			if (all > 0)
 			{
-				const float stays	= exp(-thickness.x * (part.y - part.x) * (next - before));
-				const float3 light	= get_smoke(smoke_light, linear_wrap, (pixel + 0.5) / size, t * ahead).rgb;
-				seen.rgb	+= seen.a * (1 - stays) * get_bright(light) * bright * lerp(DARK, PALE, thickness.y / thickness.x);
+				const float stays	= exp(-all * (part.y - part.x) * (next - before));
+				const float2 place	= (pixel + 0.5) / size;
+				float3 thrown	= 0;
+				if (thickness.x > 0)
+					thrown	+= get_bright(get_smoke(smoke_light, linear_wrap, place, t * ahead).rgb) * bright * lerp(DARK, PALE, thickness.y / thickness.x) * thickness.x;
+				if (waves > 0)
+					thrown	+= get_mist_light(place, t * ahead) * mist_color.rgb * waves;
+				seen.rgb	+= seen.a * (1 - stays) * thrown / all;
 				seen.a		*= stays;
 			}
 			before	= next;
 		}
+	}
+	// farther away the waves are too small to be seen
+	const float begin	= has_mist ? misty.y : 0;
+	if (mist > 0 && end > begin)
+	{
+		const float stays	= exp(-get_mist(eye + way * begin, way, end - begin));
+		seen.rgb	+= seen.a * (1 - stays) * get_mist_light((pixel + 0.5) / size, min(end, SMOKE_FAR) * ahead) * mist_color.rgb;
+		seen.a		*= stays;
 	}
 	smoke_view_out[id.xy]	= seen;
 }

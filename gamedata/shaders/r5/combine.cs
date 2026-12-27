@@ -45,6 +45,37 @@ float3 get_smoked(float3 color, int2 pixel, float2 size)
 	return sum.a > 0.998 ? color : get_pressed(sqrt(pow(get_unpressed(color), 2) * sum.a + sum.rgb));
 }
 
+// The wind is seen on the land. On a grey day the clouds are thinner here and thicker there, and the light and the dark of them go over the hills. Leaves and
+// grass show the gusts by themselves: where one passes they lie down and turn up their pale side. As CEffect_Wind::GetSpeed. hemi: under a roof there is nothing of it
+float get_passing(float3 p, uint kind, float hemi)
+{
+	const float2 at		= p.xz - clouds_way;
+	const float thin	= smoothstep(0.25, 0.7, get_hills(at / 38) * 0.65 + get_hills(at.yx / 15 + 9) * 0.35);
+	const float gust	= get_hills(at / 30) * 0.65 + get_hills(at / 11 + float2(31, 0)) * 0.35;
+	const float light	= lerp(1, lerp(0.5, 1.4, thin), dull) * (kind == LEAVES ? 1 + wind.z * 2.8 * (gust * gust - 0.2) : 1);
+	return lerp(1, light, saturate(hemi * 2.5));
+}
+
+// A drop on a leaf is a small lens: the sky stands in it on its head, so it is light below, and somewhere on it is the sun. As brightness.
+float3 get_drops(float3 p, float3 look, float distance, float3 around, float3 sunshine)
+{
+	static const float STEP	= 0.014;	// metres from one to the next
+	static const float FAR_OFF	= 9;	// where they are too small to be seen
+	const float3 at		= p / STEP;
+	const float3 cell	= floor(at);
+	seed				= uint3(int3(cell));
+	const float2 first	= get_random();
+	const float2 second	= get_random();
+	if (second.y > 0.3 * dew)
+		return 0;
+	const float3 from	= (at - cell - 0.5 - (float3(first, second.x) - 0.5) * 0.4) / lerp(0.2, 0.42, first.x);
+	const float away	= length(from);
+	if (away >= 1)
+		return 0;
+	const float3 normal	= normalize(from - look * sqrt(1 - away * away));
+	return (around * lerp(2.4, 0.2, saturate(normal.y * 0.7 + 0.5)) + sunshine * pow(saturate(dot(normal, normalize(to_sun - look))), 90) * 12) * saturate(2 - distance / FAR_OFF * 2);
+}
+
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID)
@@ -64,6 +95,8 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 normal		= normalize(surface_in[id.xy].xyz);
 	float hemi;
 	stuff s					= get_stuff(id.xy, hemi);
+	if (s.kind == LEAVES)		// it is autumn in the Zone, whatever the painter of the grass thought
+		s.color				= lerp(s.color, dot(s.color, 0.3333) * float3(1.16, 1.02, 0.68), 0.4);
 
 	// what shines in the surface
 	const float4 seen		= mirror_in[id.xy].a >= 4 ? 0 : mirror_in[id.xy];	// that is of a glass before it
@@ -87,7 +120,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	if (layer & BOUNCE)
 	{
 		// not from a sky that may be behind the wall
-		around		= bounce_in[id.xy].rgb;
+		around		= bounce_in[id.xy].rgb * get_passing(p, s.kind, hemi);
 		mirrored	= around * bounce_in[id.xy].a;
 	}
 	else
@@ -111,7 +144,8 @@ void main(uint3 id : SV_DispatchThreadID)
 		mirrored	= lerp(mirrored, water * get_bright(seen.rgb), is_mirror);
 		reflects	= lerp(reflects, water, is_mirror);
 	}
-	float3 color	= sqrt(get_bright(s.color) * (1 - reflects) * (lit.rgb + around) + shine + mirrored);
+	const float3 drops	= dew > 0 && s.kind == LEAVES && distance < 9 ? get_drops(p, look, distance, around, layer & SUN ? get_bright(sun_color) * (1 - sun_shadow[id.xy]) : 0) : 0;
+	float3 color	= sqrt(get_bright(s.color) * (1 - reflects) * (lit.rgb + around) + shine + mirrored + drops);
 
 	if (puddle > 0)
 	{

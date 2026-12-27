@@ -45,6 +45,18 @@ void FlushLogs()
 #endif // DEBUG
 }
 
+void PrintStack()
+{
+	ai().script_engine().print_stack	();
+}
+
+LPCSTR VectorToString(const Fvector &vector)
+{
+	static string128	text;
+	sprintf_s			(text,"[%.3f:%.3f:%.3f]",VPUSH(vector));
+	return				(text);
+}
+
 void verify_if_thread_is_running()
 {
 	THROW2	(ai().script_engine().current_thread(),"coroutine.yield() is called outside the LUA thread!");
@@ -203,6 +215,8 @@ void CScriptEngine::script_register(lua_State *L)
 	function	(L,	"log",							LuaLog);
 	function	(L,	"error_log",					ErrorLog);
 	function	(L,	"flush",						FlushLogs);
+	function	(L,	"callstack",					PrintStack);
+	function	(L,	"vec_to_str",					VectorToString);
 	function	(L,	"prefetch",						prefetch_module);
 	function	(L,	"verify_if_thread_is_running",	verify_if_thread_is_running);
 	function	(L,	"editor",						is_editor);

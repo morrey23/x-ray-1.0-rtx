@@ -1,5 +1,6 @@
 #!/bin/bash
 # cover.sh [save|new] : a separate copy of the game for the cover probe, port 3739. It never touches the copy on 3738 nor the player's game:
+# COOL=yes : without the rays and with a small picture, for a fight that nobody looks at the card stays cold.
 # it refuses to start while any other game runs, and its guard closes it when another one appears or the card gets hot.
 HERE=$(cd "$(dirname "$0")" && pwd -W); cd "$(dirname "$0")/../../../game"; export MCP_PORT=3739; SAVE=${1:-new}
 # tasklist asks a service of Windows that may hang for minutes, ps does not
@@ -25,6 +26,7 @@ take_back() { [ -d $B ] || return; [ -f $B/new ] && while read -r x; do rm -f "g
 [ "$KEEP" ] || trap take_back EXIT; give	# KEEP=1 : till bash cover.sh back, a change of the level reads the scripts again
 sed 's/_mcp_/_cover_/' fsgame_mcp.ltx > fsgame_cover.ltx
 sed -e 's/^renderer .*/renderer renderer_r5/' -e 's/^rs_fps_limit .*/rs_fps_limit 30/' -e 's/^rs_always_active .*/rs_always_active on/' -e 's/^r__wallmark_ttl .*/r__wallmark_ttl 300/' -e 's/^r2_sun_quality .*/r2_sun_quality st_opt_low/' -e 's/^r2_sun_shafts .*/r2_sun_shafts st_opt_off/' _mcp_/user.ltx > _cover_/user.ltx
+[ "$COOL" ] && sed -i -E 's/^(r5_(bounce|mirror|air|smoke)_rays) .*/\1 off/; s/^r5_scene_height .*/r5_scene_height 360/' _cover_/user.ltx
 [ "$SAVE" = new ] && START="server(all/single/alife/new)" || { cp -n _mcp_/savedgames/$SAVE.* _cover_/savedgames/ 2>/dev/null; START="server($SAVE/single/alife/load)"; }
 for i in $(seq 1 25); do [ "$(heat)" -le 72 ] && break; sleep 1; done
 (./bin_cover/xrEngine.exe -nointro -fsltx fsgame_cover.ltx -mcp_port $MCP_PORT $EXTRA -start "$START" "client(localhost)" >/dev/null 2>&1; echo "$(date +%T) the game ended with $?" >> _cover_/cool.log) &

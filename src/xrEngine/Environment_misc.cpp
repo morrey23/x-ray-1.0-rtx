@@ -8,6 +8,7 @@
 #include "thunderbolt.h"
 #include "rain.h"
 #include "wind.h"
+#include "fog.h"
 
 #include "IGame_Level.h"
 #include "../xrGame/object_broker.h"
@@ -718,6 +719,7 @@ void CEnvironment::load		()
 	//tonemap					= Device.Resources->_CreateTexture("$user$tonemap");	//. hack
 	if (!eff_Rain)    		eff_Rain 		= xr_new<CEffect_Rain>();
 	if (!eff_Wind)    		eff_Wind 		= xr_new<CEffect_Wind>();
+	if (!eff_Fog)    		eff_Fog 		= xr_new<CEffect_Fog>();
 	if (!eff_LensFlare)		eff_LensFlare 	= xr_new<CLensFlare>();
 	if (!eff_Thunderbolt)	eff_Thunderbolt	= xr_new<CEffect_Thunderbolt>();
 	
@@ -752,6 +754,7 @@ void CEnvironment::unload	()
 	// misc
 	xr_delete			(eff_Rain);
 	xr_delete			(eff_Wind);
+	xr_delete			(eff_Fog);
 	xr_delete			(eff_LensFlare);
 	xr_delete			(eff_Thunderbolt);
 	CurrentWeather		= 0;

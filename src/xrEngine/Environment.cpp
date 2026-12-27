@@ -7,6 +7,7 @@
 #include "xr_efflensflare.h"
 #include "rain.h"
 #include "wind.h"
+#include "fog.h"
 #include "thunderbolt.h"
 #include "xrHemisphere.h"
 
@@ -50,6 +51,7 @@ CEnvironment::CEnvironment	() :
     CurrentWeatherName		= 0;
 	eff_Rain				= 0;
 	eff_Wind				= 0;
+	eff_Fog					= 0;
     eff_LensFlare			= 0;
     eff_Thunderbolt			= 0;
 	OnDeviceCreate			();
@@ -57,6 +59,7 @@ CEnvironment::CEnvironment	() :
 	m_paused				= false;
 
 	fGameTime				= 0.f;
+	m_day					= 0;
     fTimeFactor				= 12.f;
 
 	wind_strength_factor	= 0.f;
@@ -231,7 +234,7 @@ float CEnvironment::TimeWeight(float val, float min_t, float max_t)
 	return			weight;
 }
 
-void CEnvironment::SetGameTime(float game_time, float time_factor)
+void CEnvironment::SetGameTime(float game_time, float time_factor, u32 day)
 {
 	if (m_paused) {
 		g_pGameLevel->SetEnvironmentGameTimeFactor	(iFloor(fGameTime*1000.f), fTimeFactor);
@@ -241,6 +244,7 @@ void CEnvironment::SetGameTime(float game_time, float time_factor)
 		wfx_time			-= TimeDiff(fGameTime,game_time);
 	fGameTime				= game_time;  
 	fTimeFactor				= time_factor;	
+	m_day					= day;
 }
 
 float CEnvironment::NormalizeTime(float tm)
@@ -460,6 +464,7 @@ void CEnvironment::OnFrame()
 #endif // #ifndef MASTER_GOLD
 
 	eff_Wind->OnFrame					();
+	eff_Fog->OnFrame					(m_day,fGameTime);
 
     shared_str l_id						=	(current_weight<0.5f)?Current[0]->lens_flare_id:Current[1]->lens_flare_id;
 	eff_LensFlare->OnFrame				(l_id);

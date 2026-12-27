@@ -4,6 +4,8 @@
 
 static const float	BRIGHTEST	= 0.25;	// how bright all of the frame may be, as a share of middle_gray
 static const float	BURNT		= 0.6;	// more than this is white anyway
+static const float	CLOSES		= 2.5;	// how fast the pupil does that in the light,
+static const float	OPENS		= 0.65;	// and how slowly it opens in the dark: who steps out of a cellar is dazzled, and who goes in sees nothing at first
 
 #ifndef LAST
 [RootSignature(ROOT)]
@@ -24,16 +26,19 @@ void main(uint3 id : SV_DispatchThreadID)
 void main()
 {
 	// to most of what it sees: a window in a dark room counts by its size, not by how bright it is
-	float sum = 0, all = 0;
+	float sum = 0, all = 0, weights = 0;
 	for (uint i = 0; i < 64; ++i)
 	{
 		const float found	= luminance[uint2(i % 8, i / 8)];
-		sum	+= log(found + 0.002);
-		all	+= min(found, BURNT) * min(found, BURNT);	// what is bright counts for more
+		const float2 aside	= (float2(i % 8, i / 8) - 3.5) / 4;
+		const float weight	= 0.4 + exp(-dot(aside, aside) * 2.5);		// and the more the nearer to the middle: that is what one looks at
+		sum		+= log(found + 0.002) * weight;
+		weights	+= weight;
+		all		+= min(found, BURNT) * min(found, BURNT);	// what is bright counts for more
 	}
 	const float known	= exposure[uint2(0, 0)];
 	// but the whole does not get so bright that over a dark land the sky burns out
-	const float wanted	= min(middle_gray / (exp(sum / 64) * adapts + low_luminance), known * middle_gray * BRIGHTEST / max(sqrt(all / 64), 0.0001));
-	exposure[uint2(0, 0)]	= clamp(lerp(known, wanted, adaptation), 1.0 / 128, 20);
+	const float wanted	= min(middle_gray / (exp(sum / weights) * adapts + low_luminance), known * middle_gray * BRIGHTEST / max(sqrt(all / 64), 0.0001));
+	exposure[uint2(0, 0)]	= clamp(lerp(known, wanted, saturate(adaptation * (wanted < known ? CLOSES : OPENS))), 1.0 / 128, 20);
 }
 #endif

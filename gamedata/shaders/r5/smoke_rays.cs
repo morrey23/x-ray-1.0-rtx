@@ -6,6 +6,7 @@
 static const float	ASLANT		= 0.5;	// a puff is lit from one side and seen from another
 static const float	BRIGHTEST	= 4;
 static const float	MAX_FRAMES	= 16;
+static const float	MISTY_FRAMES	= 48;	// a fog fills all the picture, and every spot of its light is seen
 static const uint	RAYS_NEW	= 4;	// where nothing is known yet
 static const uint	FRESH		= 1;	// layer: the last frame has left nothing, CRayTracer::RenderSmoke
 static const uint	FLASH		= 2;	// a lamp went on just now, or off again: what is known counts little, and all the cells ask
@@ -34,8 +35,9 @@ float3 get_light_around(float3 at)
 	sincos(random.y * 6.2831853, around.y, around.x);
 	const float3 way	= float3(around * sqrt(1 - z * z), z);
 	place first;
-	light	+= find(at, way, 4, first) ? get_light(first) * get_share(first) : get_sky(way);
-	return min(light, BRIGHTEST);
+	const float3 from	= find(at, way, 4, first) ? get_light(first) * get_share(first) : get_sky(way);
+	// the ground is dark and the sky is light: two opposite ways together know both
+	return min(light + (mist > 0 ? (from + (find(at, -way, 4, first) ? get_light(first) * get_share(first) : get_sky(-way))) / 2 : from), BRIGHTEST);
 }
 
 [RootSignature(ROOT)]
@@ -63,7 +65,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	}
 	if (rays > 0)
 	{
-		const float frames	= is_new ? 1 : min(known.a + 1, (layer & FLASH) ? 2 : MAX_FRAMES);
+		const float frames	= is_new ? 1 : min(known.a + 1, (layer & FLASH) ? 2 : mist > 0 ? MISTY_FRAMES : MAX_FRAMES);
 		known	= float4(lerp(known.rgb, light / rays, 1 / frames), frames);
 	}
 	smoke_history_out[id.xy]	= known;

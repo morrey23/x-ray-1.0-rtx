@@ -84,6 +84,7 @@ extern	BOOL	g_show_wnd_rect			;
 extern	BOOL	g_show_wnd_rect2			;
 
 float			g_aim_predict_time = 0.44f;
+extern	float	g_crow_sit				;
 
 
 //-----------------------------------------------------------
@@ -1587,6 +1588,7 @@ void CCC_RegisterCommands()
 #endif // MASTER_GOLD
 
 	CMD4(CCC_Float,		"ai_aim_predict_time",	&g_aim_predict_time, 0.f, 10.f);
+	CMD4(CCC_Float,		"crow_sit",				&g_crow_sit, 0.f, 1.f);
 
 	CMD1(CCC_GSCheckForUpdates, "check_for_updates");
 #ifdef DEBUG

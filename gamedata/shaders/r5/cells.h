@@ -13,6 +13,11 @@ cbuffer smoke_cells : register(b2)
 	float	thickest;			// of a metre, at 1023
 	uint	blast_count;
 	float2	cells_unused;
+	float	mist_top;			// the fog that lies on the land, CEffect_Fog::Layer: up to this height there is all of it,
+	float	mist_soft;			// and in so many metres above that it gets thinner
+	float	mist;				// thickness of a metre, 0 is none
+	float	mist_unused;
+	float4	mist_color;
 	float4	balls[8];			// in w how large
 	float4	ball_thickness[8];
 	float4	stirs[6];			// who runs: in w how wide he is
@@ -25,6 +30,36 @@ cbuffer smoke_cells : register(b2)
 bool has_cells()
 {
 	return cells_low.x <= cells_high.x;
+}
+
+// How much of it lies between its top and that height, if there was one all of it.
+float get_mist_sum(float height)
+{
+	const float above	= height - mist_top;
+	return above < 0 ? above : mist_soft * (1 - exp(-above / mist_soft));
+}
+
+float get_mist(float3 p)	// of a metre there
+{
+	return mist * exp(-max(p.y - mist_top, 0) / mist_soft);
+}
+
+float get_mist(float3 from, float3 way, float length)	// of all this way
+{
+	const float up	= way.y * length;
+	return abs(up) > 0.01 ? mist * length * (get_mist_sum(from.y + up) - get_mist_sum(from.y)) / up : get_mist(from) * length;
+}
+
+// Leaves the part of the way where it is drawn with its waves. False if there is none.
+static const float	MIST_FAR	= 80;
+bool enter_mist(float3 from, float3 way, inout float2 part)
+{
+	if (mist <= 0)
+		return false;
+	const float steep	= way.y > 0 ? max(way.y, 0.0001) : min(way.y, -0.0001);
+	const float to		= (mist_top + mist_soft * 4 - from.y) / steep;
+	part	= float2(way.y > 0 ? part.x : max(part.x, to), min(way.y > 0 ? min(part.y, to) : part.y, MIST_FAR));
+	return part.y > part.x;
 }
 
 // Leaves the part of the way that can lead through smoke. False if there is none.
@@ -121,9 +156,9 @@ float get_veil(float3 from, float3 way, float length)
 {
 	static const uint STEPS	= 8;
 	float2 part	= float2(0, length);
+	float left	= mist > 0 ? exp(-get_mist(from, way, length)) : 1;
 	if (!enter_cells(from, way, part))
-		return 1;
-	float left	= 1;
+		return left;
 	for (uint k = 0; k < blast_count; ++k)
 	{
 		const float3 to		= blasts[k].xyz - from;
@@ -144,10 +179,11 @@ float get_shade(float3 from, float3 way, float length)
 	static const uint STEPS		= 4;
 	static const float SHARE	= 0.35;
 	float2 part	= float2(0, length);
+	const float misty	= mist > 0 ? get_mist(from, way, length) : 0;
 	if (!enter_cells(from, way, part))
-		return 1;
+		return exp(-misty * SHARE);
 	float thickness	= 0;
 	for (uint i = 0; i < STEPS; ++i)
 		thickness	+= get_thickness(from + way * lerp(part.x, part.y, (i + 0.5) / STEPS)).x;
-	return exp(-thickness * (part.y - part.x) / STEPS * SHARE);
+	return exp(-(misty + thickness * (part.y - part.x) / STEPS) * SHARE);
 }

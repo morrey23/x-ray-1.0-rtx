@@ -43,8 +43,16 @@ float3 get_sky(float3 way)
 {
 	if (way.y <= 0)
 		return get_bright(ground + ambient);
-	const float3 color	= sky_color * lerp(get_sky_colour(sky.x, sky.z, way), get_sky_colour(sky.y, sky.w, way), sky_weight);
-	return get_bright(color * color * 1.4 + ambient);	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
+	const float3 seen	= lerp(get_sky_colour(sky.x, sky.z, way), get_sky_colour(sky.y, sky.w, way), sky_weight);
+	const float3 color	= sky_color * seen;
+	float3 light		= get_bright(color * color * 1.4 + ambient);	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
+	// A dull weather may give the land no more light than a night does, though its clouds are bright, and at noon or before a sunset it lay black under them
+	light	= max(light, get_bright(sky_view * seen) * clouds_shine);
+	// under clouds the light has nearly no colour and comes from above, three times as much as from the horizon, and where the sun is behind them they are
+	// brighter by far: that alone gives the things a shape then, a light side, three times as light as the back, and a soft shadow
+	way	= normalize(way);
+	const float aside	= saturate(dot(way, to_sun) * 0.5 + 0.5);
+	return lerp(light, lerp(light, dot(light, 0.3333), 0.6) * (3 + 6 * way.y) / 7 * (0.55 + 2.2 * aside * aside * aside * aside), dull);
 }
 
 float3 get_turned(float3 way, float angle)
@@ -169,6 +177,8 @@ bool find(float3 origin, float3 way, float level, out place found)
 	return true;
 }
 
+#include "r5\spots.h"
+
 // How much of the light goes on in this direction, 1 would be the same to all sides: haze throws most of it forward.
 float get_phase(float cosine)
 {
@@ -224,34 +234,33 @@ float3 get_light(place at)
 	return light;
 }
 
-// All the light around that place, if the last frame saw it: so the light goes on from surface to surface.
-bool recall(float3 position, out float3 light)
-{
-	light	= 0;
-	const float4 screen	= mul(m_previous, float4(position, 1));
-	const float2 place	= screen.xy / screen.w * float2(0.5, -0.5) + 0.5;
-	if (is_fresh || screen.w <= 0 || any(place < 0) || any(place >= 1))
-		return false;
-	const int2 pixel	= int2(place * extent);
-	const float expected	= length(position - eye_previous);
-	const float4 before	= history[pixel];
-	light	= before.rgb;
-	return before.a > 3 && abs(history_distance[pixel] - expected) < 0.05 + expected * 0.02;
-}
-
-// How much of the light a surface throws back: the textures of the game are darker than the things in them.
+// How much of the light a surface throws back: the textures of the game are darker than the things in them, the dark ones the most. Concrete and brick
+// give back a third of it, by get_bright it would be a tenth, and a room would end where the lamp does.
 float3 get_share(place at)
 {
-	return min(get_bright(at.albedo) * lumscale, 0.9);
+	return min(pow(at.albedo, 1.5) * lumscale, 0.9);
 }
 
-// The light that comes there from around: known from the last frame, or one more ray brings it, from the sky or from the next surface.
+// The light that comes there from around: known from the frames before, or one more ray brings it, from the sky or from the next surface.
 float3 get_around(place at, float level)
 {
 	float3 around;
-	if (recall(at.position, around))
+	uint spot;
+	const bool is_known	= recall(at, around, spot);
+	if (is_known && get_random().x > SPOT_ASKED)
 		return around;
 	const float3 way	= get_way(at.normal);
 	place next;
-	return find(at.position, way, level, next) ? get_light(next) * get_share(next) : get_sky(way);
+	float3 light;
+	if (find(at.position, way, level, next))
+	{
+		float3 beyond;
+		uint other;
+		recall(next, beyond, other);
+		light	= (get_light(next) + beyond) * get_share(next);
+	}
+	else
+		light	= get_sky(way);
+	remember(spot, light);
+	return is_known ? around : light;
 }

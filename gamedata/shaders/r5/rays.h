@@ -9,7 +9,7 @@
 	"DescriptorTable(SRV(t0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"DescriptorTable(SRV(t0, space=3, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE)), " \
 	"SRV(t0, space=4), SRV(t1, space=4), " \
-	"CBV(b2), " \
+	"CBV(b2), UAV(u27), " \
 	"StaticSampler(s0, filter=FILTER_MIN_MAG_LINEAR_MIP_POINT)"
 
 cbuffer params : register(b0)	// SRays in RayTracer.cpp

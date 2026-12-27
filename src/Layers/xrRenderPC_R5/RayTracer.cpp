@@ -14,6 +14,7 @@
 #include "xrEngine/rain.h"
 #include "xrEngine/thunderbolt.h"
 #include "xrEngine/wind.h"
+#include "xrEngine/fog.h"
 #include "xrEngine/xr_object.h"
 #include "xrEngine/CustomHUD.h"
 
@@ -110,9 +111,10 @@ struct CRayTracer::SBounce
     Fvector horizon;
     float is_lightning;
     Fvector to_lightning;
-    float unused2;
+    float clouds_shine;
     Fvector2 flood_corner;
-    Fvector2 unused3;
+    float dull;
+    float dew;
     SLamp lamps[MAX_LAMPS];
     SModelSurface models[MAX_MODELS];
     SSmoke puffs[MAX_PUFFS];
@@ -269,6 +271,7 @@ bool CRayTracer::CreatePasses()
         { "bounce_filter" },
         { "bounce_filter", "BACK" },
         { "bounce_spread" },
+        { "spots_gather" },
         { "mirror_rays" },
         { "mirror_gather" },
         { "air_rays" },
@@ -930,7 +933,9 @@ bool CRayTracer::BuildScene(SLoading& loading)
         !HW12.CreateCopy(&loading.normals.front(), loading.normals.size() * sizeof(u32), loading.temporary, m_normals) ||
         !HW12.CreateCopy(&surfaces.front(), surfaces.size() * sizeof(SSurface), loading.temporary, m_surfaces) ||
         !HW12.CreateBuffer(MAX_FACES * sizeof(SFace), D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_NONE,
-            D3D12_RESOURCE_STATE_COMMON, m_faces))
+            D3D12_RESOURCE_STATE_COMMON, m_faces) ||
+        !HW12.CreateBuffer(SPOTS * SPOT_SIZE, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+            D3D12_RESOURCE_STATE_COMMON, m_spots))
         return false;
     for (u32 i = 0; i < m_structures.size(); ++i)
         loading.memory += u32(m_structures[i]->GetDesc().Width);
@@ -979,6 +984,7 @@ void CRayTracer::Unload()
         structure = SStructure();
     m_bent_vertices.Reset();
     m_faces.Reset();
+    m_spots.Reset();
     m_face_count = 0;
     m_new_faces.clear();
     m_most_models = 0;
@@ -1612,6 +1618,7 @@ bool CRayTracer::BeginPass()
     HW12.pList->SetComputeRootShaderResourceView(12,
         (m_bent_vertices ? m_bent_vertices : m_faces)->GetGPUVirtualAddress()); // nobody reads it as long as nothing bends
     HW12.pList->SetComputeRootConstantBufferView(13, GetSmokeCells());
+    HW12.pList->SetComputeRootUnorderedAccessView(14, m_spots->GetGPUVirtualAddress());
     D3D12_GPU_DESCRIPTOR_HANDLE views = m_descriptors->GetGPUDescriptorHandleForHeapStart();
     HW12.pList->SetComputeRootDescriptorTable(4, views);
     views.ptr += FIRST_TEXTURE * HW12.pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -2034,8 +2041,13 @@ void CRayTracer::RenderBounce()
         HW12.pList->SetPipelineState(m_passes[steps[i].pass].Get());
         HW12.pList->Dispatch((m_width / part + 7) / 8, (m_height / part + 7) / 8, 1);
     }
-    const D3D12_RESOURCE_BARRIER done = CHW12::GetTransition(m_bounce.Get(), write, read);
-    HW12.pList->ResourceBarrier(1, &done);
+    D3D12_RESOURCE_BARRIER done[2] = { CHW12::GetTransition(m_bounce.Get(), write, read) };
+    done[1].Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+    done[1].UAV.pResource = m_spots.Get();
+    HW12.pList->ResourceBarrier(2, done);
+    HW12.pList->SetPipelineState(m_passes[PASS_SPOTS_GATHER].Get());
+    HW12.pList->Dispatch(SPOTS / 64, 1, 1);
+    HW12.pList->ResourceBarrier(1, done + 1);
     HW12.EndTime();
     EndPass();
 
@@ -2199,8 +2211,16 @@ D3D12_GPU_VIRTUAL_ADDRESS CRayTracer::GetSmokeCells()
         ZeroMemory(&box, sizeof(box));
         box.low.set(1.f, 1.f, 1.f);
         if (IsVolumeEnabled())
-            g_pGamePersistent->Environment().eff_Wind->FillSmoke(box, Device.vCameraPosition);
-        m_has_volume = box.low.x <= box.high.x;
+        {
+            const CEnvironment& environment = g_pGamePersistent->Environment();
+            environment.eff_Wind->FillSmoke(box, Device.vCameraPosition);
+            const CEffect_Fog::Layer& mist = environment.eff_Fog->GetLayer();
+            box.mist_top = mist.top;
+            box.mist_soft = mist.soft;
+            box.mist = mist.thickness;
+            box.mist_color.set(mist.color.x, mist.color.y, mist.color.z, 0.f);
+        }
+        m_has_volume = box.low.x <= box.high.x || box.mist > 0.f;
         CHECK_OR_EXIT(HW12.FillUpload(&box, sizeof(box), HW12.GetTemporary(), cells),
             "DirectX 12 has no memory for the smoke, see the log.");
         m_cells_frame = Device.dwFrame;
@@ -2346,9 +2366,13 @@ bool CRayTracer::DoFillBounce()
     // bright and as red as the sun beside it: while that shines the sky gets half of it (it is squared twice), and more of its own colour, in the rain all
     const Fvector hemi = { env.hemi_color.x, env.hemi_color.y, env.hemi_color.z };
     const float grey = (hemi.x + hemi.y + hemi.z) / 3.f;
-    const float sunny = _min(_max(env.sun_color.x, _max(env.sun_color.y, env.sun_color.z)) * 1.3f, 1.f);
+    const float sun_most = _max(env.sun_color.x, _max(env.sun_color.y, env.sun_color.z));
+    const float sunny = _min(sun_most * 1.3f, 1.f);
     bounce.sky_color.lerp(hemi, Fvector().set(grey, grey, grey), _max(.6f, _min(env.rain_density * 3.f, 1.f)))
         .mul(4.f * ps_r2_sun_lumscale_hemi * (1.f - .16f * sunny)); // env_color of phase_combine
+    const float day = _min(sun_most * 12.f, 1.f); // a night has no sun at all
+    bounce.dull = day * (1.f - sunny);
+    bounce.clouds_shine = 9.f * day * (1.f - .35f * sunny); // the sun has to stand out
     bounce.sky_weight = env.weight;
     bounce.ground.set(env.fog_color).mul(0.5f);
     bounce.lumscale = ps_r5_bounce_lumscale;
@@ -2373,7 +2397,7 @@ bool CRayTracer::DoFillBounce()
     bounce.clouds_way = environment.eff_Wind->GetTravelled();
     bounce.cloud_shade = ps_r5_cloud_shade;
     bounce.cloud_cover =
-        _min(0.15f + 0.4f * environment.wind_strength_factor + env.rain_density, 1.f); // a storm brings more of them
+        _min(0.36f + 0.4f * environment.wind_strength_factor + env.rain_density, 1.f); // over the Zone there are always some, a storm brings more of them
     bounce.fog.set(env.fog_color);
     bounce.fog_near = env.fog_near;
     bounce.fog_far = env.fog_far;
@@ -2384,6 +2408,7 @@ bool CRayTracer::DoFillBounce()
     bounce.wind.set(environment.eff_Wind->GetDirection().x, environment.eff_Wind->GetDirection().z,
         environment.wind_strength_factor, 0.f);
     bounce.wetness = environment.eff_Rain->GetWetness();
+    bounce.dew = environment.eff_Rain->GetDew();
     // the map of the water goes with the eye, in large steps
     const Fvector2 centre = { m_flood_corner.x + FLOOD_SIZE * FLOOD_STEP / 2.f,
         m_flood_corner.y + FLOOD_SIZE * FLOOD_STEP / 2.f };
@@ -2394,6 +2419,8 @@ bool CRayTracer::DoFillBounce()
     bounce.flood_corner = m_flood_corner;
     bounce.is_lightning = environment.eff_Thunderbolt->GetLightning(bounce.to_lightning) ? 1.f : 0.f;
     bounce.to_lightning.sub(Device.vCameraPosition).normalize_safe();
+    if (bounce.is_lightning > 0.f) // as strong as the weather has it, it burns the leaves and the boards to white, as if it had snowed for a moment
+        bounce.sun_color.mul(Fvector().set(.50f, .57f, .68f));
     bounce.haze =
         1.05f * ps_r5_air_haze * (1.f + 4.f * env.m_fSunShaftsIntensity) / _max(env.fog_far, 10.f); // where the fog of the weather is near, the air is thick
     bounce.gloss_factor = ps_r2_gloss_factor;
