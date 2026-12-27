@@ -146,6 +146,13 @@ void CAI_Stalker::update_wound_stage()
 // it never comes back farther than to where he hardly stands
 void CAI_Stalker::update_wound_recovery(float time_delta)
 {
+	// The wounded gets his breath back where nobody sees him, or the one who cannot heal himself would stay behind his wall for ever
+	static const float		min_breath = .004f;			// of health in a second, a novice needs a minute and the most experienced half of it
+	if (limps() && !enemies_see_me() && (Device.dwTimeGlobal > memory().hit().last_hit_time() + m_wound_recovery_time)) {
+		conditions().ChangeHealth(_max(rank_recovery(), min_breath)*time_delta);
+		return;
+	}
+
 	if ((wound_stage() != eWoundStageDown) || !wound_recovery_enabled() || crawls() || (story_id() != INVALID_STORY_ID))
 		return;
 
