@@ -39,7 +39,7 @@
 #define FLIES_BACK_TIME			8.f		// they have been scared
 #define FLIES_DISTANCE			35.f	// farther nobody sees them
 #define FLIES_FEAR_DISTANCE		1.3f
-#define FLIES_WIND				7.f		// metres in a second that carry them away
+#define FLIES_WIND				12.f	// metres in a second that carry them away, a clear day has gusts of 8
 #define LIMB_CARRY_TIME			30000	// then the beast lets it fall wherever it is
 #define BLOOD_BLAST_MARKS		3		// so many times more of them than a shot leaves, to all sides
 #define BLOOD_BLAST_DISTANCE	2.f		// and so many times farther
