@@ -200,6 +200,10 @@ bool CAI_Stalker::should_search_body	()
 	static float const	min_death_time = 1.5f;		// seconds
 	static float const	max_death_time = 180.f;		// it is not of this fight
 
+	// the dead is asked too, and he has no squad any more : when he was the last of it, there is none at all
+	if (!g_Alive())
+		return			(false);
+
 	if (Device.dwTimeGlobal < m_next_search_time)
 		return			(body_to_search() != 0);
 

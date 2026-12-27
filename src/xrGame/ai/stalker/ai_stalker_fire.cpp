@@ -561,8 +561,10 @@ static float range_error(const CWeapon &weapon, float distance)
 // in his hands, or on his back while he has a pistol in them
 static const CWeapon *main_weapon(const CAI_Stalker &stalker)
 {
-	const CWeapon			*weapon = smart_cast<const CWeapon*>(stalker.inventory().ItemFromSlot(RIFLE_SLOT));
-	return					(weapon ? weapon : smart_cast<const CWeapon*>(stalker.best_weapon()));
+	const CWeapon			*rifle = smart_cast<const CWeapon*>(stalker.inventory().ItemFromSlot(RIFLE_SLOT));
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(stalker.best_weapon());
+	// the rifle is empty or too heavy for a wounded hand : with a pistol he has to come nearer
+	return					(rifle && (!weapon || (weapon->GetSlot() != PISTOL_SLOT)) ? rifle : weapon);
 }
 
 const SRangeStyle &CAI_Stalker::range_style() const
@@ -1617,14 +1619,14 @@ bool CAI_Stalker::experienced_sniper() const
 }
 
 // the experienced goes away when he is discovered, the others count their shots, and a novice does not think of it for a long time
-bool CAI_Stalker::should_change_place() const
+bool CAI_Stalker::should_change_place(u32 start_time) const
 {
 	// no arc goes from here
 	if (grenadier())
 		return				(launch_failed());
 
 	if (!sniper())
-		return				(should_dash());
+		return				(should_dash(start_time));
 
 	if (experienced_sniper()) {
 		const CEntityAlive	*enemy = memory().enemy().selected();
@@ -1638,7 +1640,7 @@ bool CAI_Stalker::should_change_place() const
 }
 
 // The enemy knows this place by now, or nobody is to be seen from it : he runs to another one, see find_best_smart_cover. A master stays nowhere for long
-bool CAI_Stalker::should_dash() const
+bool CAI_Stalker::should_dash(u32 start_time) const
 {
 	static const float		max_stay_time = 12000.f;	// of a man of the middle rank
 
@@ -1653,7 +1655,7 @@ bool CAI_Stalker::should_dash() const
 	case CAgentPlanManager::ePlanPincer:
 	case CAgentPlanManager::ePlanAttack:
 	case CAgentPlanManager::ePlanStrike:
-		return				(!plan.covers(this) && (Device.dwTimeGlobal > m_left_cover_time + iFloor(rank_delay()*max_stay_time)));
+		return				(!plan.covers(this) && (Device.dwTimeGlobal > start_time + iFloor(rank_delay()*max_stay_time)));
 	default:
 		return				(false);
 	}
@@ -2616,6 +2618,9 @@ void CAI_Stalker::wounded(bool value)
 	static float const			leg_last_stand = .75f;
 	m_fights_on = value && can_fight_on() && (::Random.randF() < (leg_wounded() ? _max(rank_last_stand(), leg_last_stand) : rank_last_stand()));
 	m_feigns = m_fights_on && pSettings->section_exist("communities_feigning") && (::Random.randF() < READ_IF_EXISTS(pSettings, r_float, "communities_feigning", *CharacterInfo().Community().id(), 0.f));
+	// he waits with a grenade for those who come to finish him
+	if (value && m_sacrifice_count && splinter_grenade())
+		m_feigns = true;
 
 	if (!m_wounded && g_Alive())
 	//	character_physics_support()->CreateCharacterSafe();

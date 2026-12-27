@@ -566,7 +566,7 @@ void CAgentPlanManager::choose_plan		()
 			CPreference const			value = preference(fighters);
 			if (fighters.size() < 2)
 				set_plan				(ePlanNone,fighters);
-			else if (enemy_lost())
+			else if (enemy_lost() && detour_mask(fighters))
 				start_plan				(ePlanSearch,fighters);
 			else if (losing(fighters)) {
 				// those who like raids do not leave one by one
@@ -693,13 +693,33 @@ bool CAgentPlanManager::choose_detour	(const MEMBER_STORAGE &fighters)
 }
 
 // everybody goes, those who are on the left by the left side. A machine gunner stays and covers the others if there are any
+// The healthy riflemen go. When there are none of them, the snipers and the gunners, and then those who limp : somebody has to, or both sides would wait for each other for ever
+MemorySpace::squad_mask_type CAgentPlanManager::detour_mask	(const MEMBER_STORAGE &fighters) const
+{
+	squad_mask_type						result = 0;
+	u32									first_turn = u32(-1);
+	for (const CMemberOrder *order : fighters) {
+		const CAI_Stalker				&stalker = order->object();
+		if (stalker.waits_for_enemy() || stalker.hardly_stands() || (helper() == &stalker))
+			continue;
+
+		u32 const						turn = (stalker.limps() ? 2 : 0) + (keeps_back(stalker) ? 1 : 0);
+		if (turn < first_turn)
+			result						= 0;
+		if (turn <= first_turn)
+			result						|= object().member().mask(&stalker);
+		first_turn						= _min(first_turn,turn);
+	}
+	return								(result);
+}
+
 void CAgentPlanManager::choose_sides	(const MEMBER_STORAGE &fighters)
 {
 	typedef std::pair<float,const CAI_Stalker*>	MEMBER;
 	xr_vector<MEMBER>					members;
-	bool const							only_gunners = std::all_of(fighters.begin(),fighters.end(),[](const CMemberOrder *order) { return keeps_back(order->object()); });
+	squad_mask_type const				can_go = detour_mask(fighters);
 	for (const CMemberOrder *order : fighters)
-		if (!order->object().waits_for_enemy() && !order->object().limps() && (only_gunners || !keeps_back(order->object())) && (helper() != &order->object()))
+		if (can_go & object().member().mask(&order->object()))
 			members.push_back			(MEMBER(detour_angle(order->object().Position()),&order->object()));
 	std::sort							(members.begin(),members.end());
 
@@ -725,10 +745,11 @@ void CAgentPlanManager::update_detour	(const MEMBER_STORAGE &fighters)
 	bool const							can_start = time < s_start_time;
 	u32									detour_count = 0, in_place_count = 0, not_started_count = 0;
 	bool								hit = false, seen = false;
+	squad_mask_type const				can_go = detour_mask(fighters);
 	for (const CMemberOrder *order : fighters) {
 		const CAI_Stalker				&stalker = order->object();
 		if (!goes_round(&stalker)) {
-			if ((m_plan == ePlanPincer) || keeps_back(stalker) || stalker.waits_for_enemy() || stalker.limps() || (helper() == &stalker))
+			if ((m_plan == ePlanPincer) || !(can_go & object().member().mask(&stalker)))
 				continue;
 
 			// he has joined them later
@@ -1252,7 +1273,7 @@ bool CAgentPlanManager::goes_round		(const CAI_Stalker *stalker) const
 
 bool CAgentPlanManager::can_detour		(const CAI_Stalker *stalker) const
 {
-	if (stalker->waits_for_enemy() || stalker->limps() || stalker->outmatched() || waits_for_sign())
+	if (stalker->waits_for_enemy() || (stalker->limps() && !goes_round(stalker)) || stalker->outmatched() || waits_for_sign())
 		return							(false);
 
 	switch (m_plan) {

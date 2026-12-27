@@ -200,6 +200,7 @@ void CAI_Stalker::reinit()
 	m_wound_stagger_time = 0;
 	m_fights_on = false;
 	m_feigns = false;
+	m_sacrifice_count = 0;
 	m_ground_normal.set(0.f, 1.f, 0.f);
 	m_ground_height = 0.f;
 	m_hip_fire_time = 0;
@@ -542,6 +543,8 @@ void CAI_Stalker::Die(CObject* who)
 //	movement().on_death();
 
 	notify_on_wounded_or_killed(who);
+	if (should_sacrifice())
+		sacrifice(1500);
 
 	SelectAnimation(XFORM().k, movement().detail().direction(), movement().speed());
 
@@ -819,6 +822,10 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 	m_healing_readiness = pSettings->section_exist("communities_healing") ? READ_IF_EXISTS(pSettings, r_float, "communities_healing", *CharacterInfo().Community().id(), 1.f) : 1.f;
 	if (pSettings->section_exist("communities_last_stand"))
 		m_fRankLastStand *= READ_IF_EXISTS(pSettings, r_float, "communities_last_stand", *CharacterInfo().Community().id(), 1.f);
+	// a fanatic takes one enemy with him, the others only several of them, and only the experienced think of it
+	bool const fearless = !!strstr(fearless_communities, *CharacterInfo().Community().id());
+	float const sacrifice_share = (story_id() == INVALID_STORY_ID) && pSettings->section_exist("communities_sacrifice") ? READ_IF_EXISTS(pSettings, r_float, "communities_sacrifice", *CharacterInfo().Community().id(), 0.f) : 0.f;
+	m_sacrifice_count = ::Random.randF() < (fearless ? sacrifice_share : sacrifice_share*(2.f*rank_cover() - 1.f)) ? (fearless ? 1 : 2) : 0;
 	if (pSettings->section_exist("communities_greed"))
 		m_fRankGreed *= READ_IF_EXISTS(pSettings, r_float, "communities_greed", *CharacterInfo().Community().id(), 1.f);
 	if (story_id() != INVALID_STORY_ID)

@@ -447,8 +447,9 @@ public:
 	bool						enemy_distracted() const;
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
-	bool						should_change_place() const;
-	bool						should_dash() const;
+	bool						keeps_enemy() const;		// while he hides from him in a pose
+	bool						should_change_place(u32 start_time) const;	// he is at this place since then
+	bool						should_dash(u32 start_time) const;
 	bool						experienced_sniper() const;
 	bool						undiscovered() const;
 	void						update_discovery();
@@ -456,6 +457,8 @@ public:
 	Fvector						expected_place(const MemorySpace::CMemoryInfo &enemy);	// to look at while the enemy is out of sight
 	void						update_ambush();
 	bool						lies_in_wait() const;		// for an enemy who does not know of him, see update_ambush
+	bool						should_sacrifice() const;	// himself, with the enemies beside him
+	void						sacrifice(u32 fuse_time);
 	bool						springs_ambush() const;		// he comes out and fires at once
 	IC		u32							shot_count() const;
 	float						suppression() const;
@@ -1048,6 +1051,7 @@ public:
 private:
 	bool								m_fights_on;
 	bool								m_feigns;		// he can fight on, but lies as if he could not
+	u32									m_sacrifice_count;	// so many enemies must be beside him before he blows himself up with them, one is enough when he lies wounded; 0 : he never does
 	float								m_ground_height;
 	Fvector								m_ground_normal;	// under the one who lies, up under the others
 	u32									m_hip_fire_time;	// the last time when he had no time to aim

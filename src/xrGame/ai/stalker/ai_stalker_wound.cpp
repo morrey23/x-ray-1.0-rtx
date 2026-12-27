@@ -33,6 +33,7 @@
 #include "../../stalker_movement_restriction.h"
 #include "../../inventory.h"
 #include "../../weapon.h"
+#include "../../Grenade.h"
 #include "../../effectorshot.h"
 #include "../../clsid_game.h"
 #include "../../dragged_body.h"
@@ -145,6 +146,13 @@ void CAI_Stalker::update_wound_stage()
 // it never comes back farther than to where he hardly stands
 void CAI_Stalker::update_wound_recovery(float time_delta)
 {
+	// The wounded gets his breath back where nobody sees him, or the one who cannot heal himself would stay behind his wall for ever
+	static const float		min_breath = .004f;			// of health in a second, a novice needs a minute and the most experienced half of it
+	if (limps() && !enemies_see_me() && (Device.dwTimeGlobal > memory().hit().last_hit_time() + m_wound_recovery_time)) {
+		conditions().ChangeHealth(_max(rank_recovery(), min_breath)*time_delta);
+		return;
+	}
+
 	if ((wound_stage() != eWoundStageDown) || !wound_recovery_enabled() || crawls() || (story_id() != INVALID_STORY_ID))
 		return;
 
@@ -831,17 +839,58 @@ bool CAI_Stalker::takes_for_wounded(const CAI_Stalker &wounded) const
 	return					(wounded.helpless() && !distrusts(wounded));
 }
 
+static bool shows_back(const CEntityAlive &enemy, const Fvector &position)
+{
+	static const float		back_cos = -.2f;			// between the look of the enemy and the way from him
+
+	Fvector const			way = Fvector().sub(position, enemy.Position());
+	return					(way.dotproduct(enemy.Direction()) < back_cos*way.magnitude());
+}
+
+// He cannot be saved, but he has a grenade. A fanatic does not care who else is there, the others do not do it among their own people
+bool CAI_Stalker::should_sacrifice() const
+{
+	static const float		near_distance = 4.f, comrade_distance = 7.f;
+
+	if (!m_sacrifice_count || !splinter_grenade())
+		return				(false);
+
+	u32						count = 0;
+	for (const CEntityAlive *enemy : memory().enemy().objects())
+		// the one who passes by gets a bullet, see update_feigning
+		if (enemy->g_Alive() && enemy->human_being() && (Position().distance_to_sqr(enemy->Position()) < _sqr(near_distance)) && !(m_feigns && m_fights_on && shows_back(*enemy, Position())))
+			++count;
+	// the one who lies has nothing to lose
+	if (count < (wounded() ? 1 : m_sacrifice_count))
+		return				(false);
+
+	xr_vector<const CAI_Stalker*> const	comrades = this->comrades();
+	return					((m_sacrifice_count == 1) || std::none_of(comrades.begin(), comrades.end(), [this](const CAI_Stalker *comrade) { return Position().distance_to_sqr(comrade->Position()) < _sqr(comrade_distance); }));
+}
+
+// the grenade falls from his hand, those who notice it have so many milliseconds to run
+void CAI_Stalker::sacrifice(u32 fuse_time)
+{
+	CGrenade				*grenade = splinter_grenade();
+	m_sacrifice_count		= 0;
+	grenade->SetInitiator	(ID());
+	grenade->set_destroy_time(fuse_time);
+
+	NET_Packet				packet;
+	u_EventGen				(packet, GE_OWNERSHIP_REJECT, ID());
+	packet.w_u16			(grenade->ID());
+	u_EventSend				(packet);
+}
+
 // He waits till the enemy has passed by and shows his back, then he takes up his weapon. He gives it up when nobody comes or a comrade drags him away
 void CAI_Stalker::update_feigning()
 {
 	static const float		near_distance = 14.f, far_distance = 40.f;
-	static const float		back_cos = -.2f;			// between the look of the enemy and the way to him
 	static const u32		max_time = 90000;
 
 	const CEntityAlive		*enemy = memory().enemy().selected();
-	Fvector const			way = enemy ? Fvector().sub(Position(), enemy->Position()) : Fvector().set(0.f, 0.f, 0.f);
-	float const				distance = way.magnitude();
-	bool const				strikes = enemy && enemy->g_Alive() && (distance < near_distance) && (way.dotproduct(enemy->Direction()) < back_cos*distance);
+	float const				distance = enemy ? Position().distance_to(enemy->Position()) : flt_max;
+	bool const				strikes = m_fights_on && enemy && enemy->g_Alive() && (distance < near_distance) && shows_back(*enemy, Position());
 	bool const				gives_up = !enemy || !enemy->g_Alive() || (distance > far_distance) || waits_for_drag() || (Device.dwTimeGlobal > m_wound_stage_time + max_time);
 	if (!strikes && !gives_up)
 		return;
@@ -868,6 +917,9 @@ void CAI_Stalker::update_crawl()
 		else if (!weapon->can_kill())
 			CObjectHandler::set_goal(eObjectActionDrop, inventory().ActiveItem());
 	}
+
+	if (should_sacrifice())
+		sacrifice(1000);
 
 	if (m_feigns) {
 		update_feigning();

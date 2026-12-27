@@ -567,7 +567,7 @@ void CStalkerActionKillEnemy::execute			()
 	bool const						too_near = object().keeps_away(enemy->Position()) && (Device.dwTimeGlobal > start_level_time() + iFloor(object().rank_delay()*NEAR_STAY_TIME));
 	bool const						can_leave = object().grenadier() || too_far || too_near || (completed() && !object().agent_manager().plan().covers(&object())) || (suppressed && (Device.dwTimeGlobal > start_level_time() + SUPPRESSED_STAY_TIME));
 	bool const						fired_enough = object().shotgunner() && (object().shot_count() >= object().max_close_shot_count());
-	if (enemy->human_being() && (hit || fired_enough || object().should_change_place() || (can_leave && object().enemies_see_me()))) {
+	if (enemy->human_being() && (hit || fired_enough || object().should_change_place(start_level_time()) || (can_leave && object().enemies_see_me()))) {
 		object().best_cover_invalidate	();
 		return;
 	}
@@ -959,7 +959,7 @@ void CStalkerActionHoldPosition::execute		()
 
 	bool const							human_being = object().memory().enemy().selected()->human_being();
 	bool const							waits = object().waits_for_enemy();
-	if ((completed() && waits && !object().lies_in_wait()) || object().should_change_place()) {
+	if ((completed() && waits && !object().lies_in_wait()) || object().should_change_place(start_level_time())) {
 		object().best_cover_invalidate	();
 		return;
 	}
@@ -1397,8 +1397,10 @@ void CStalkerActionHideFromGrenade::finalize				()
 	unbind_global_selector				();
 	m_storage->set_property				(eWorldPropertyStartedToLieDown,false);
 
-	// the cover that he has left is near the grenade, he takes one where he is
-	if (object().g_Alive())
+	// he goes on to the cover that he had chosen if he is still near it, a grenade beside it makes it bad by itself; otherwise he takes one where he is
+	static const float					near_distance = 12.f;
+	const CCoverPoint					*cover = object().g_Alive() ? object().current_best_cover() : 0;
+	if (cover && (object().Position().distance_to_sqr(cover->position()) > _sqr(near_distance)))
 		object().best_cover_invalidate	();
 }
 
@@ -3537,6 +3539,7 @@ static const u32	s_step_time							= 1500;		// something has stopped him
 static const float	s_step_speed						= 1.6f;
 static const float	s_step_precision					= .05f;
 static const u32	s_seen_time							= 700;		// he has not hidden at once
+static const float	s_watch_time						= 7000.f;	// of a man of the middle rank, where the enemy cannot be fired at from
 static const float	s_open_side_distance				= 8.f;		// he does not wait when the one who sees him is so near
 static const u32	s_stand_up_time						= 500;		// without attack_in, attack_idle is mixed in that long
 static const u32	s_enemy_found_time					= 3000;		// he has seen him so long ago and knows where to fire
@@ -3656,8 +3659,10 @@ void CStalkerCombatActionSmartCover::execute		()
 	bool const							seen = hidden && (open_side || (Device.dwTimeGlobal > m_state_start_time + s_seen_time)) && found;
 	bool const							near_enemy = object().memory().visual().visible_now(enemy) && (object().Position().distance_to_sqr(enemy->Position()) < _sqr(lies ? s_near_lying_distance : MIN_SUITABLE_ENEMY_DISTANCE));
 	bool const							blocked = (m_state == eStateFire) && object().fire_blocked();
-	bool const							known = (m_state == eStateIdle) && object().should_change_place();
-	bool const							no_use = seen || blocked || known || ((m_state == eStateIdle) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object()));
+	bool const							known = (m_state == eStateIdle) && object().should_change_place(start_level_time());
+	// the enemy does not come here, it is no use to wait for him any longer
+	bool const							watched = !object().lies_in_wait() && (Device.dwTimeGlobal > start_level_time() + iFloor(object().rank_delay()*s_watch_time)) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object());
+	bool const							no_use = seen || blocked || known || ((m_state == eStateIdle) && (watched || !m_loophole.can_watch(mem_object.m_object_params.m_position,&object())));
 	if (near_enemy || (no_use && !stays())) {
 		object().best_cover_invalidate	();
 		return;
@@ -4177,7 +4182,7 @@ void CStalkerCombatActionSmartCover::update_state	()
 
 	if (m_state == eStateFire) {
 		// the experienced stays leaned out as long as nobody knows where he is
-		bool const						has_fired = object().experienced_sniper() ? object().should_change_place() : object().sniper() && (object().shot_count() >= m_last_shot_count);
+		bool const						has_fired = object().experienced_sniper() ? object().should_change_place(start_level_time()) : object().sniper() && (object().shot_count() >= m_last_shot_count);
 		// a machine gunner lies in wait for him with the barrel on the wall
 		bool const						waits = object().machine_gunner() && enemy_seen_lately(object(),s_enemy_forgotten_time);
 		if (!enemy || (time_is_out && !waits) || frightened || has_fired || !weapon || !weapon->GetAmmoElapsed()) {
