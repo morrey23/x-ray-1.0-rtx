@@ -8,6 +8,7 @@ local function spawn(team, community, squad, section, p, lv, guns, ranks, things
 	for i = 1, #guns do
 		local q = vector():set(p.x + 2.5 * ((i - 1) % 3 - 1), p.y, p.z + 2.5 * math.floor((i - 1) / 3))
 		local qlv = level.vertex_id(q)
+		if yard.place then local free, at = yard.place(q.x, q.z) if free then q, qlv = free, at end end	-- where nobody stands
 		if not qlv or qlv >= 4294967295 then q, qlv = p, lv end
 		fight.start(q.x, q.y, q.z, qlv, 1, guns[i], section, ranks[(i - 1) % #ranks + 1])
 		local n = level.object_by_id(fight.ids[#fight.ids])
