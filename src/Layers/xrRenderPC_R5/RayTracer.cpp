@@ -2368,14 +2368,9 @@ bool CRayTracer::DoFillBounce()
     const float grey = (hemi.x + hemi.y + hemi.z) / 3.f;
     const float sun_most = _max(env.sun_color.x, _max(env.sun_color.y, env.sun_color.z));
     const float sunny = _min(sun_most * 1.3f, 1.f);
-    // a dull weather may give the land no more light than a night does, though its clouds are bright, and at noon it lies black under them: by day,
-    // as long as there is any sun, the sky that is seen gives light as well
-    static const float SEEN = .47f; // share of it, the other weathers have more than that anyway
-    const float day = _min(sun_most * 12.f, 1.f);
-    const float seen = day * SEEN * (env.sky_color.x + env.sky_color.y + env.sky_color.z) / 3.f;
     bounce.sky_color.lerp(hemi, Fvector().set(grey, grey, grey), _max(.6f, _min(env.rain_density * 3.f, 1.f)))
-        .mul(4.f * ps_r2_sun_lumscale_hemi * (1.f - .16f * sunny) * _max(seen / _max(grey, .01f), 1.f)); // env_color of phase_combine
-    bounce.dull = day * (1.f - sunny);
+        .mul(4.f * ps_r2_sun_lumscale_hemi * (1.f - .16f * sunny)); // env_color of phase_combine
+    bounce.dull = _min(sun_most * 12.f, 1.f) * (1.f - sunny); // a night has no sun at all
     bounce.sky_weight = env.weight;
     bounce.ground.set(env.fog_color).mul(0.5f);
     bounce.lumscale = ps_r5_bounce_lumscale;

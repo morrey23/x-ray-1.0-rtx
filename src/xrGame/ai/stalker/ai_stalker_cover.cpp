@@ -571,6 +571,7 @@ void CAI_Stalker::update_stance						()
 	const CEntityAlive					*enemy = memory().enemy().selected();
 	if (!enemy)
 		return;
+	if (Device.dwTimeGlobal % 3000 < 60) Msg("PROBE_HUNT %d rank %d danger %.2f stance %d hunts %d waits %d distance %.1f unseen %.1f s, cover %.1f m, from it to him %.1f, act %d",ID(),Rank(),enemy_danger(),int(m_stance),hunts(),lies_in_wait(),Position().distance_to(enemy->Position()),memory().visual().visible_object_time_last_seen(enemy) == u32(-1) ? -1.f : float(Device.dwTimeGlobal - memory().visual().visible_object_time_last_seen(enemy))/1000.f,m_best_cover ? m_best_cover->position().distance_to(Position()) : -1.f,m_best_cover ? m_best_cover->position().distance_to(enemy->Position()) : -1.f,brain().initialized() ? int(brain().current_action_id()) : -1); // PROBE
 
 
 	if (outmatched()) {

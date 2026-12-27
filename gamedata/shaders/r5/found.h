@@ -43,8 +43,13 @@ float3 get_sky(float3 way)
 {
 	if (way.y <= 0)
 		return get_bright(ground + ambient);
-	const float3 color	= sky_color * lerp(get_sky_colour(sky.x, sky.z, way), get_sky_colour(sky.y, sky.w, way), sky_weight);
-	const float3 light	= get_bright(color * color * 1.4 + ambient);	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
+	static const float CLOUDS	= 5;
+	const float3 seen	= lerp(get_sky_colour(sky.x, sky.z, way), get_sky_colour(sky.y, sky.w, way), sky_weight);
+	const float3 color	= sky_color * seen;
+	float3 light		= get_bright(color * color * 1.4 + ambient);	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
+	// A dull weather may give the land no more light than a night does, though its clouds are bright, and at noon it lay black under them: they shine at least as
+	// they are seen, only the eye takes it for so much less
+	light	= lerp(light, max(light, get_bright(sky_view * seen) * CLOUDS), dull);
 	// under clouds the light has nearly no colour and comes from above, three times as much as from the horizon, and where the sun is behind them they are
 	// brighter by far: that alone gives the things a shape then, a light side, three times as light as the back, and a soft shadow
 	way	= normalize(way);
