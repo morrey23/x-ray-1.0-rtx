@@ -40,6 +40,8 @@
 #define FLIES_DISTANCE			35.f	// farther nobody sees them
 #define FLIES_FEAR_DISTANCE		1.3f
 #define FLIES_WIND				12.f	// metres in a second that carry them away, a clear day has gusts of 8
+#define BITE_LUMP_SHARE			.3f		// of all the bites
+#define BITE_LIMB_SHARE			.05f
 #define LIMB_CARRY_TIME			30000	// at most, then the beast lets it fall wherever it is
 #define BLOOD_BLAST_MARKS		3		// so many times more of them than a shot leaves, to all sides
 #define BLOOD_BLAST_DISTANCE	2.f		// and so many times farther
@@ -676,7 +678,13 @@ void CEntityAlive::AddLimbHit (const SHit& hit)
 		if((BI_NONE != bone) && V->LL_GetBoneVisible(bone) && find_in_parents(bone, hit.bone(), *V) && ((BI_NONE == torn) || find_in_parents(torn, bone, *V)))
 			torn	= bone;
 	}
-	if(BI_NONE == torn)
+	// a beast does not say where it bites : it holds on to the limb that it has seized
+	if((BI_NONE == torn) && V && (hit.bone() == V->LL_GetBoneRoot()) && (ALife::eHitTypeWound == hit.type()))
+	{
+		string256	tmp;
+		torn		= m_LimbHits.empty() ? V->LL_BoneID(_GetItem(m_szTearBones, ::Random.randI(kinds), tmp)) : m_LimbHits.back().bone;
+	}
+	if((BI_NONE == torn) || !V->LL_GetBoneVisible(torn))
 		return;
 
 	xr_vector<SLimbHit>::iterator limb = std::find_if(m_LimbHits.begin(), m_LimbHits.end(), [torn](const SLimbHit& other) {return other.bone == torn;});
@@ -737,13 +745,60 @@ CBodyPiece* CEntityAlive::TearLimb (u16 bone, const Fvector& velocity)
 	return piece;
 }
 
-void CEntityAlive::TakeLimb (CEntityAlive& body)
+void CEntityAlive::EatFrom (CEntityAlive& body)
 {
-	IKinematics*	V = smart_cast<IKinematics*>(body.Visual());
-	if(!V || body.g_Alive() || !body.CanBeTorn() || !body.PPhysicsShell() || !body.PPhysicsShell()->isFullActive() || (BI_NONE == smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head")))
+	StainMuzzle		();
+	if(body.g_Alive() || !body.CanBeTorn() || !body.PPhysicsShell() || !body.PPhysicsShell()->isFullActive())
 		return;
 
-	// the nearest one, but the head is too large for its jaws
+	Fvector			at;
+	body.Center		(at);
+	at.lerp			(at, Position(), .3f);
+	Fvector			velocity = Fvector().random_dir().mul(1.2f);
+	velocity.y		= ::Random.randF(1.f, 2.2f);
+	const float		chance = ::Random.randF();
+	if(chance < BITE_LIMB_SHARE)
+	{
+		const u16	limb = body.FindLimb(Position());
+		if(BI_NONE != limb)
+			body.TearLimb(limb, velocity);
+	}
+	else if(chance < BITE_LIMB_SHARE + BITE_LUMP_SHARE)
+	{
+		string256	tmp;
+		Fmatrix		place;
+		place.setHPB(::Random.randF(PI_MUL_2), ::Random.randF(PI_MUL_2), ::Random.randF(PI_MUL_2));
+		place.c		= at;
+		xr_new<CBodyPiece>(Render->model_Create(_GetItem(m_szBodyPieces, ::Random.randI(_GetItemCount(m_szBodyPieces)), tmp)), CBodyPiece::eSolid, place, velocity,
+			body.GetBloodScale()*::Random.randF(.4f, .8f), &**m_pBloodSplashVector, m_fBloodMarkSizeMax*.5f);
+	}
+}
+
+void CEntityAlive::StainMuzzle ()
+{
+	IKinematics*	V = smart_cast<IKinematics*>(Visual());
+	const u16		head = (V && (m_fBloodAmount > 1.f)) ? V->LL_BoneID("bip01_head") : BI_NONE;
+	if((BI_NONE == head) || !SpendBlood(Position()))
+		return;
+
+	Fvector			at, neck, ahead;
+	XFORM().transform_tiny(at, V->LL_GetTransform(head).c);
+	XFORM().transform_tiny(neck, V->LL_GetTransform(V->LL_GetData(head).GetParentID()).c);
+	ahead.sub		(at, neck).normalize_safe();
+	at.mad			(ahead, .15f*GetBloodScale());
+	for(u32 i = 0; i < 2; ++i)
+	{
+		// from before it, and the more of it from below
+		Fvector		from = Fvector().random_dir().mul(.7f).add(ahead);
+		from.y		-= .3f;
+		from.normalize_safe();
+		::Render->add_SkeletonWallmark(&XFORM(), V, &**m_pBloodSplashVector, Fvector().mad(at, from, .5f), Fvector().invert(from), ::Random.randF(.05f, .11f)*GetBloodScale());
+	}
+}
+
+u16 CEntityAlive::FindLimb (const Fvector& to) const
+{
+	IKinematics*	V = smart_cast<IKinematics*>(Visual());
 	V->CalculateBones(TRUE);
 	const u16		head = V->LL_BoneID("bip01_head");
 	u16				nearest = BI_NONE;
@@ -755,12 +810,20 @@ void CEntityAlive::TakeLimb (CEntityAlive& body)
 		if((BI_NONE == bone) || (head == bone) || !V->LL_GetBoneVisible(bone))
 			continue;
 		Fvector		pos;
-		body.XFORM().transform_tiny(pos, V->LL_GetTransform(bone).c);
-		if(pos.distance_to(Position()) >= distance)
+		XFORM().transform_tiny(pos, V->LL_GetTransform(bone).c);
+		if(pos.distance_to(to) >= distance)
 			continue;
-		distance	= pos.distance_to(Position());
+		distance	= pos.distance_to(to);
 		nearest		= bone;
 	}
+	return nearest;
+}
+
+void CEntityAlive::TakeLimb (CEntityAlive& body)
+{
+	if(body.g_Alive() || !body.CanBeTorn() || !body.PPhysicsShell() || !body.PPhysicsShell()->isFullActive() || (BI_NONE == smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head")))
+		return;
+	const u16		nearest = body.FindLimb(Position());
 	if(BI_NONE == nearest)
 		return;
 

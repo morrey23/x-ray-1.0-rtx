@@ -122,6 +122,9 @@ public:
 	void						ClearBloodWounds		() {m_BloodWounds.clear();};
 	// a blast or a shot tears him just now
 	bool						IsTorn					() const;
+	// one bite of a beast that eats : it tears lumps off, now and then a limb, and its muzzle is in blood
+	void						EatFrom					(CEntityAlive& body);
+	void						StainMuzzle				();
 	// a beast takes what it has bitten off away in its teeth, till it lets it fall or the time is over
 	void						TakeLimb				(CEntityAlive& body);
 	void						DropLimb				()			{m_dwCarryLimbTime = 0;}
@@ -137,6 +140,7 @@ protected:
 	bool						CanBeTorn				() const;
 	bool						CanBeTorn				(const SHit& hit) const;		// by this blast
 	void						AddLimbHit				(const SHit& hit);
+	u16							FindLimb				(const Fvector& pos) const;		// the nearest one that still can come off, not the head
 	CBodyPiece*					TearLimb				(u16 bone, const Fvector& velocity);
 	void						UpdateTornLimbs			();
 	void						UpdateStumps			();
