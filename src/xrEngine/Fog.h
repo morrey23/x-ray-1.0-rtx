@@ -6,6 +6,7 @@
 
 // A morning without a sun has a fog, every day another one: none, one that fills only the low places, or one that nobody sees through. And after a hot
 // day the smoke of a far fire may come over the Zone. The day of the game says which it is, so it is the same after a load. A heavy rain hides the land as well.
+// Where no sky is seen, under the earth, stands an air that nobody has let out for twenty years.
 class ENGINE_API CEffect_Fog
 {
 public:
@@ -16,6 +17,7 @@ public:
 		float						soft;			// metres in which it gets thinner
 		float						thickness;		// of a metre: exp(-thickness) of the sight gets through, 0 is none
 		Fvector						color;			// of what it throws back
+		float						motes;			// how many of them hang in it and flash under a lamp, 1 is the most
 	};
 
 									CEffect_Fog		();
@@ -39,6 +41,6 @@ private:
 	bool							m_is_known;		// all of them have been asked for once
 };
 
-extern ENGINE_API int				ps_fog_kind;	// instead of the day's: 0 none, 1 low, 2 thick, 3 smoke of a fire, 4 a heavy rain; below zero is the day
+extern ENGINE_API int				ps_fog_kind;	// instead of the day's: 0 none, 1 low, 2 thick, 3 smoke of a fire, 4 a heavy rain, 5 the stale air of a cellar; below zero is the day
 
 #endif //FogH

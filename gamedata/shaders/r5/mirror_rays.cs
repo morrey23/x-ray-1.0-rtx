@@ -62,6 +62,21 @@ float get_wet(shining s)
 	return wetness * lerp(0.6, 1, saturate(s.flat.y)) * (0.5 + 0.5 * get_hills(s.position.xz * 2 + s.position.y));
 }
 
+// The Zone is damp all the time: water comes out of stone and plaster in streaks and stains, under a roof they never dry quite. The painters of the walls have
+// made the damp places dark, so there it is wetter
+float get_damp(shining s, stuff made_of, float hemi)
+{
+	static const float DAMP	= 0.9;
+	if (made_of.kind <= CLOTH || made_of.kind > STONE || s.rough < 0 || s.is_water || s.is_glass || s.is_polished)
+		return 0;
+	float3 unused;		// in the space and not along the wall : a vault has many sides, the stains go over all of them
+	const float streaks	= get_hills(s.position * float3(1.9, 0.24, 1.9), unused);
+	const float stains	= get_hills(s.position * 0.55 + 9, unused);
+	const float dark	= 1 - smoothstep(0.12, 0.45, dot(made_of.color, 0.3333));
+	const float damp	= DAMP * smoothstep(0.5, 0.68, streaks * 0.45 + stains * 0.55 + dark * 0.1) * lerp(1, 0.4, saturate(hemi * 2));
+	return damp > 0.02 ? damp : 0;		// less than that is lost in alpha, and the edge of it would be taken for a puddle
+}
+
 // Rings from the drops: in every cell one after another, each at a new place.
 float2 get_rings(float2 place)
 {
@@ -153,9 +168,10 @@ void main(uint3 id : SV_DispatchThreadID)
 		s.rough		= 0;
 		share		= 1 + puddle;
 	}
-	const float wet		= puddle > 0 ? 0 : get_wet(s);
 	float hemi;
-	const float film	= get_film(get_stuff(id.xy, hemi).kind, albedo[id.xy].a, wet);
+	const stuff made_of	= get_stuff(id.xy, hemi);
+	const float wet		= puddle > 0 ? 0 : max(get_wet(s), get_damp(s, made_of, hemi));
+	const float film	= get_film(made_of.kind, albedo[id.xy].a, wet);
 	if (wet > 0)
 	{
 		// a film of water lies over the grain
@@ -174,7 +190,8 @@ void main(uint3 id : SV_DispatchThreadID)
 
 	const float3 look	= normalize(s.position - eye);
 	const float reflects	= get_reflected(dot(-look, s.normal));
-	if (wet > 0 && reflects * reflects * film < 0.05)
+	const float shows	= wet > 0 ? smoothstep(0.03, 0.12, reflects * reflects * film) : 1;
+	if (shows <= 0)
 	{
 		// from the front a wet wall shows hardly anything: the light from around it is enough, and spares a ray
 		mirror_out[id.xy]	= float4(sqrt(bounce_in[id.xy].rgb), share);
@@ -210,5 +227,5 @@ void main(uint3 id : SV_DispatchThreadID)
 		light	= get_mirrored_view(way);
 	if ((layer & TRACED) && (share > 1 || s.is_water || s.is_polished))	// on what is only smooth they shine already, from lamp_rays
 		light	+= get_flames(origin, way, distance);
-	mirror_out[id.xy]	= float4(min(light, BRIGHTEST), share);
+	mirror_out[id.xy]	= float4(lerp(sqrt(bounce_in[id.xy].rgb), min(light, BRIGHTEST), shows), share);
 }

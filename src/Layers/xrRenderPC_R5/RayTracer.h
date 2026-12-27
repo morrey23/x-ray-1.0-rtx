@@ -98,6 +98,7 @@ public:
     const xr_vector<SGlow>& GetGlows() const { return m_glows; }
     // The panes that its light comes from: those of its model if they shine, or else those of the level.
     const SGlow* FindBody(const light& lamp) const;
+    bool IsFlame(const light& lamp) const;
     // A soft ball of smoke or of dust, that light gets through only in part.
     struct SPuff
     {

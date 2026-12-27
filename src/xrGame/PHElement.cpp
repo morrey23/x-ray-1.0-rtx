@@ -415,6 +415,30 @@ void CPHElement::PhDataUpdate(dReal step){
 	const dReal* linear_velocity	=	dBodyGetLinearVel(m_body)	;
 	const dReal* angular_velocity	=	dBodyGetAngularVel(m_body)	;
 
+	// A body that is nowhere meets every triangle of the level in each step, that takes a second. It goes back to where it was and lies still
+	if(!dBodyStateFinite(m_body))
+	{
+		CPhysicsShellHolder* ph=PhysicsRefObject();
+		Msg("! physics: %s has no place or no speed any more, it is put back",ph ? *ph->cName() : "a body");
+		Fvector	pos;
+		m_body_interpolation.GetPosition(pos,0);
+		if(!dV_finite(&pos.x) && ph)pos.set(ph->Position());
+		if(!dV_finite(&pos.x))pos.set(0.f,0.f,0.f);
+		dBodySetPosition(m_body,pos.x,pos.y,pos.z);
+		const dReal* q=dBodyGetQuaternion(m_body);
+		if(!dV_finite(q) || !_finite(q[3]))
+		{
+			const dQuaternion	none={1.f,0.f,0.f,0.f};
+			dBodySetQuaternion(m_body,none);
+		}
+		dBodySetLinearVel(m_body,0.f,0.f,0.f);
+		dBodySetAngularVel(m_body,0.f,0.f,0.f);
+		dBodySetForce(m_body,0.f,0.f,0.f);
+		dBodySetTorque(m_body,0.f,0.f,0.f);
+		FillInterpolation();
+		dBodyDisable(m_body);
+		return;
+	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	///////////////scale velocity///////////////////////////////////////////////////////////////////////////////////////

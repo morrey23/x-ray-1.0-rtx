@@ -17,7 +17,7 @@ cbuffer smoke_cells : register(b2)
 	float	mist_soft;			// and in so many metres above that it gets thinner
 	float	mist;				// thickness of a metre, 0 is none
 	float	mist_unused;
-	float4	mist_color;
+	float4	mist_color;			// in w how many motes of dust hang in it
 	float4	balls[8];			// in w how large
 	float4	ball_thickness[8];
 	float4	stirs[6];			// who runs: in w how wide he is

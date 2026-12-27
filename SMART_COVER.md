@@ -12,6 +12,7 @@
 - **Reloading.** Who is seen while he reloads goes on out of sight and loads on the way.
 - **Ranks.** Everybody has his own numbers between a novice and a master: accuracy, reaction, fear, grenades, treatment. `[ranks_properties]` in `gamedata/config/creatures/game_relations.ltx`.
 - **Weapons.** Every class keeps its distance; launchers of all kinds work in the hands of people, and no round is lost any more, for the player too.
+- **Broken numbers in the physics.** A body whose place or speed is not a number met every triangle of the level in each step, and the game went at one frame a second. Now it is put back and named in the log. `CPHElement::PhDataUpdate`, `dBodyStateFinite`.
 - **The wounded** limp, crawl, fire from the ground, pretend to be helpless and strike from behind, treat themselves; comrades drag them out of the fire. Enemies may finish a man who lies, every faction in its own way: `[communities_finishing]`.
 - **Dashes.** Who has fired from one place long enough runs to another cover, sideways and firing from the hip. Big squads move several men at once.
 - **Grenades** fly high or flat, over a wall, under a ceiling or to the corner behind which the enemy hides. The arm is drawn back once and the grenade leaves the hand: `CAI_Stalker::missile_delay`.
@@ -25,7 +26,10 @@
 - **A grey day has light.** The clouds that are seen shine on the land, more from the side where the sun hides, so that things have a light side and a soft shadow, up to the sunset. `gamedata/shaders/r5/found.h`.
 - **The light is remembered in the world** and not only on the screen: it stays when the eye turns and goes on from wall to wall. `gamedata/shaders/r5/spots.h`, `spots_gather.cs`.
 - **The eye** gets used to light fast and to dark slowly. `post_adapt.cs`.
-- **Fog, a volume.** A morning without a sun has a fog, every day another one: up to the belt or so thick that nothing is seen. After a hot day the smoke of a far fire may come. A heavy rain hides the land. It does not go under a roof, and people see no better in it than the player. `src/xrEngine/Fog.cpp`; `fog_kind` in the console chooses it: -1 as the day wants, 0 none, 1 low, 2 thick, 3 fire, 4 rain.
+- **Fog, a volume.** A morning without a sun has a fog, every day another one: up to the belt or so thick that nothing is seen. After a hot day the smoke of a far fire may come. A heavy rain hides the land. It does not go under a roof, and people see no better in it than the player. `src/xrEngine/Fog.cpp`; `fog_kind` in the console chooses it: -1 as the day wants, 0 none, 1 low, 2 thick, 3 fire, 4 rain, 5 the stale air of a cellar.
+- **Fire.** A campfire or a barrel lights the walls around it, brighter and warmer than the lamp that the game has for it; the light trembles and the shadows with it, and the smoke is a volume. `CRayTracer::IsFlame`, `CZoneCampfire::shedule_Update`.
+- **Cellars.** Where no sky is seen the air is stale: thicker at the floor, with motes of dust that flash under a lamp. It comes in some seconds, while one goes down. `CEffect_Fog`, `get_motes` in `combine.cs`.
+- **Damp walls.** Stone, concrete and plaster have wet streaks and stains, and what is around shows in them, under a roof more than in the open. Tiles mirror the room, the old paint of a car catches the light. `get_damp` in `gamedata/shaders/r5/mirror_rays.cs`, `surface.h`.
 - **Wind.** On a grey day gusts go over the grass, the light and dark of the clouds over the hills, every branch swings by itself. After a rain drops hang on the grass.
 - **Crows** sit on trees, roofs and poles and fly off when somebody comes near or fires. `src/xrGame/ai/crow`, `crow_sit` in the console says how often, from 0 to 1.
 - **The options** know both renderers, R4 (DX11) and R5 (rays, DX12). The advanced page shows what the chosen one really has, the sliders say their numbers, and the five presets set R5 too. R4 keeps the settings of R5, so nothing is lost by a change. `gamedata/scripts/ui_mm_opt_video_adv.script`, `gamedata/config/ui/ui_mm_opt.xml`, `gamedata/config/rspec_*.ltx`.
@@ -52,6 +56,7 @@ The library of the stalkers `gamedata/meshes/actors/stalker_animation.omf` is th
 - **Перезарядка.** Кого видно во время перезарядки, тот уходит с глаз и перезаряжается на ходу.
 - **Ранги.** У каждого свои числа между новичком и мастером: меткость, реакция, страх, гранаты, лечение. Раздел `[ranks_properties]` в `game_relations.ltx`.
 - **Оружие.** Каждый класс держит свою дистанцию. Все гранатомёты работают в руках у людей, заряд больше не теряется, у игрока тоже.
+- **Сломанные числа в физике.** Вещь, у которой место или скорость «не число», каждый шаг сталкивалась со всем уровнем, и игра шла один кадр в секунду. Теперь она возвращается на место, а её имя пишется в журнал.
 - **Раненые** хромают, ползут, отстреливаются лёжа, притворяются беспомощными и бьют в спину, лечатся; товарищи вытаскивают их из-под огня. Лежачего могут добить, у каждой группировки свой нрав.
 - **Рывки.** Отстрелялся с одного места — бежит боком в другое укрытие и стреляет от бедра. В большом отряде перебегают сразу несколько человек.
 - **Гранаты** летят навесом или настильно, через стену, под потолком или к углу, за которым прячется враг. Замах один, граната вылетает из руки.
@@ -65,7 +70,10 @@ The library of the stalkers `gamedata/meshes/actors/stalker_animation.omf` is th
 - **В пасмурный день есть свет.** Землю освещают те облака, которые видно на небе, сильнее с той стороны, где спряталось солнце. У вещей появились светлая сторона и мягкая тень, и так до самого заката.
 - **Свет запоминается в мире,** а не только на экране: он не меняется, когда поворачиваешь голову, и переходит со стены на стену.
 - **Глаз** привыкает к свету быстро, к темноте медленно.
-- **Туман объёмный.** Утром без солнца он есть всегда и каждый день свой: по пояс или такой, что ничего не видно. После жаркого дня может прийти дым далёкого пожара. Ливень закрывает даль. Под крышу туман не заходит, а люди видят в нём не лучше игрока. Команда `fog_kind` в консоли выбирает его: -1 по погоде, 0 нет, 1 низкий, 2 густой, 3 пожар, 4 ливень.
+- **Туман объёмный.** Утром без солнца он есть всегда и каждый день свой: по пояс или такой, что ничего не видно. После жаркого дня может прийти дым далёкого пожара. Ливень закрывает даль. Под крышу туман не заходит, а люди видят в нём не лучше игрока. Команда `fog_kind` в консоли выбирает его: -1 по погоде, 0 нет, 1 низкий, 2 густой, 3 пожар, 4 ливень, 5 воздух подвала.
+- **Огонь.** Костёр или бочка освещает стены вокруг, ярче и теплее, чем игровая лампа на этом месте. Свет дрожит, тени вместе с ним, дым объёмный.
+- **Подвалы.** Где не видно неба, воздух затхлый: гуще у пола, с пылинками, которые вспыхивают под лампой. Он появляется за несколько секунд, пока спускаешься.
+- **Сырые стены.** На камне, бетоне и штукатурке есть мокрые потёки и пятна, в них отражается то, что вокруг, под крышей сильнее, чем на улице. Кафель отражает комнату, старая краска машин ловит свет.
 - **Ветер.** В пасмурный день по траве идут порывы, по холмам — свет и тень туч, каждая ветка качается сама. После дождя на траве висят капли.
 - **Вороны** сидят на деревьях, крышах и столбах и улетают, когда кто-то подходит или стреляет. Команда `crow_sit` задаёт, как часто, от 0 до 1.
 - **Меню настроек** знает оба рендера, R4 (DX11) и R5 (лучи, DX12). На странице «Расширенные» видно только то, что у выбранного рендера действительно работает, рядом с ползунками стоят числа, а пять пресетов настраивают и R5. R4 хранит настройки R5, при переключении ничего не теряется.

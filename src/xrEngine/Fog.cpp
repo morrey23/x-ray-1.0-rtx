@@ -10,7 +10,7 @@
 ENGINE_API int			ps_fog_kind			= -1;
 
 static const float		grid_step			= 22.f;		// metres
-enum					EKind				{ kNone, kLow, kThick, kFire, kRain };
+enum					EKind				{ kNone, kLow, kThick, kFire, kRain, kStale };
 
 // Its own for every day and every question, from 0 to 1.
 static float GetHash(u32 day, u32 question)
@@ -33,6 +33,7 @@ CEffect_Fog::CEffect_Fog() : m_floor(0.f), m_open(0.f), m_next(0), m_is_known(fa
 	m_layer.soft			= 1.f;
 	m_layer.thickness		= 0.f;
 	m_layer.color.set		(1.f, 1.f, 1.f);
+	m_layer.motes			= 0.f;
 	m_corner[0]				= m_corner[1] = type_max(int);
 }
 
@@ -71,12 +72,13 @@ void CEffect_Fog::UpdateOpen()
 		collide::rq_result	result;
 		open				+= !g_pGameLevel->ObjectSpace.RayPick(Device.vCameraPosition, up, 300.f, collide::rqtStatic, result, NULL);
 	}
-	m_open					= m_is_known ? m_open + (float(open) / float(count) - m_open) * (1.f - expf(-Device.fTimeDelta / 8.f)) : float(open) / float(count);
+	m_open					= m_is_known ? m_open + (float(open) / float(count) - m_open) * (1.f - expf(-Device.fTimeDelta / 2.5f)) : float(open) / float(count);
 }
 
 void CEffect_Fog::OnFrame(u32 day, float time)
 {
 	m_layer.thickness		= 0.f;
+	m_layer.motes			= 0.f;
 	if (!g_pGameLevel)
 		return;
 
@@ -105,11 +107,9 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 		kind				= kRain;
 		much				= pours;
 	}
-	if (kind == kNone || much <= .001f)
-		return;
-
 	UpdateFloor				();
 	UpdateOpen				();
+
 	float					heights	[GRID * GRID];
 	CopyMemory				(heights, m_heights, sizeof(heights));
 	const u32				low		= GRID * GRID / 8;		// the very lowest may be a well
@@ -122,8 +122,14 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 	const float				floor	= _min(heights[low], own_floor);
 	m_floor					= m_is_known ? m_floor + (floor - m_floor) * (1.f - expf(-Device.fTimeDelta / 6.f)) : floor;
 	m_is_known				= true;
-	much					*= GetStep(.003f, .02f, m_open);
-	if (much <= .001f)
+	const float				sky		= GetStep(.003f, .02f, m_open);
+	if (ps_fog_kind < 0 && sky < .5f) {
+		kind				= kStale;
+		much				= 1.f - 2.f * sky;
+	}
+	else if (kind != kStale)
+		much				*= _max(2.f * sky - 1.f, 0.f);
+	if (kind == kNone || much <= .001f)
 		return;
 
 	switch (kind) {
@@ -154,6 +160,13 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 		m_layer.soft		= 20.f;
 		m_layer.thickness	= .045f * much;
 		m_layer.color.set	(.66f, .69f, .70f);
+		break;
+	case kStale:			// it is thickest at the floor, and a lamp has a cone of dust under it
+		m_layer.top			= own_floor + .5f;
+		m_layer.soft		= 1.8f;
+		m_layer.thickness	= .036f * much;
+		m_layer.color.set	(.50f, .49f, .34f);		// damp, dust and old smoke
+		m_layer.motes		= .22f * much;
 		break;
 	default:				NODEFAULT;
 	}

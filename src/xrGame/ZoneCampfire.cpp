@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "ZoneCampfire.h"
 #include "ParticlesObject.h"
+#include "../xrEngine/IGame_Persistent.h"
+#include "../xrEngine/Wind.h"
 
 #define OVL_TIME 3000
 
@@ -125,6 +127,17 @@ void CZoneCampfire::UpdateCL()
 		if(!IsEnabled())
 			StopIdleLight		();
 	}
+}
+
+// What rises from the flames stays in the air for a while, and they light it from below.
+void CZoneCampfire::shedule_Update(u32 dt)
+{
+	static const float			smokes	= 1.2f;	// as much in a second as from so many shots of a rifle
+	static const float			seen	= 45.f;	// farther away nobody sees it
+
+	inherited::shedule_Update	(dt);
+	if(IsEnabled() && !m_turn_time && Position().distance_to(Device.vCameraPosition)<seen)
+		g_pGamePersistent->Environment().eff_Wind->AddSmoke(Fvector().set(Position()).add(Fvector().set(0.f,1.3f,0.f)),smokes*float(dt)/1000.f);
 }
 
 // While it turns, UpdateCL decides when the flames come and go.

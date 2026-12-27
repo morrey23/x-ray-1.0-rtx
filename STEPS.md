@@ -1,20 +1,20 @@
 # Where every feature came from / Откуда какая фича
 
-The new fight step by step, 464 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
+The new fight step by step, 474 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
 
-Новый бой по шагам, их 464, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
+Новый бой по шагам, их 474, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
 
 - [Smart covers without marks / Умные укрытия без разметки](#s1): 80
-- [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 27
+- [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 28
 - [Jumps, rolls, climbing / Прыжки, кувырки, залезание](#s3): 21
 - [Grenades: throws and escape from them / Гранаты: броски и бегство от них](#s4): 16
-- [Smoke, blindness, stunning / Дым, слепота, оглушение](#s5): 13
+- [Smoke, blindness, stunning / Дым, слепота, оглушение](#s5): 15
 - [Launchers / Гранатомёты](#s6): 6
 - [The wounded: crawl, last stand, treatment, help, dragging / Раненые: ползут, отстреливаются, лечатся, их тащат](#s7): 29
 - [Squads: plans, pairs, gestures, voices / Отряды: планы, двойки, жесты, голоса](#s8): 22
 - [Ranks, courage, fear / Ранги, смелость, страх](#s9): 21
 - [Snipers, shotguns, machine guns, accuracy / Снайперы, дробовики, пулемёты, меткость](#s10): 15
-- [Sight, light, torches, stealing up / Зрение, свет, фонарики, подкрадывание](#s11): 19
+- [Sight, light, torches, stealing up / Зрение, свет, фонарики, подкрадывание](#s11): 20
 - [Beasts / Звери](#s12): 17
 - [Deaths, blood, bodies / Смерть, кровь, тела](#s13): 18
 - [Things: barrels, kicks, search of bodies / Вещи: бочки, пинки, обыск](#s14): 10
@@ -115,7 +115,7 @@ Files / файлы (`src/xrGame`): `stalker_combat_actions.cpp`, `ai/stalker/ai_
 <a id="s2"></a>
 ## Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `stalker_animation_manager.h`, `stalker_animation_legs.cpp`, `ai/stalker/ai_stalker_things.cpp`, `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `ai/stalker/ai_stalker_things.cpp`, `stalker_animation_manager.h`, `stalker_animation_legs.cpp`, `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`
 
 - [`7718d33a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7718d33a19481b0c033193d92e79083969afc255) Under fire people hide in the nearest place, step aside when there is none, keep to the place they run to, reload and wait hidden and do not crowd
 - [`4805a7d1`](https://github.com/morrey23/x-ray-1.0-rtx/commit/4805a7d1c2b3d2f619939baff91d87f2eec85e2e) The feet and the knees may go into the floor while he falls
@@ -144,6 +144,7 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `stalker_animation
 - [`d58c535b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d58c535b9c15e8752233c971dd82c0c9642df88c) An explosive barrel flies to the feet of the enemy, half way nobody could fire at it
 - [`40ff6593`](https://github.com/morrey23/x-ray-1.0-rtx/commit/40ff6593e82b0bb2962e8b41f3753b3c02587ea1) He fires at a barrel from as near as six metres, it burns for two seconds and he has time to step back
 - [`3c5f651f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3c5f651f94a8669ec8ba8c5c9f6d1cebd2ff6bba) A lying man does not tremble: his body does not turn after his eyes
+- [`503f11c3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/503f11c3cabe8630ac8706dc7a1d81afeb051481) The game stood still when a man on his way pushed a chair and two points of the way lay one over the other: the chair got a speed of 0/0, and a body that is nowhere meets every triangle of the level in each step. No push without a direction; and the physics puts such a body back and names it, wherever it comes from
 
 <a id="s3"></a>
 ## Jumps, rolls, climbing / Прыжки, кувырки, залезание
@@ -197,7 +198,7 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `stalker_combat_ac
 <a id="s5"></a>
 ## Smoke, blindness, stunning / Дым, слепота, оглушение
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`, `ai/stalker/ai_stalker.h`, `gamedata/shaders/r5/smoke_view.cs`, `src/xrEngine/Wind.cpp`, `src/xrEngine/Wind.h`
+Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_fire.cpp`, `stalker_combat_actions.cpp`, `ZoneCampfire.cpp`, `ai/stalker/ai_stalker.h`, `gamedata/shaders/r5/smoke_view.cs`, `src/Layers/xrRenderPC_R5/RayTracer.cpp`
 
 - [`2f96bc83`](https://github.com/morrey23/x-ray-1.0-rtx/commit/2f96bc83d024b48ac57abbd5f2821434cf1907a8) A campfire can be put out and lit from a script: it dies under the smoke and flares up again, in three seconds. From Clear Sky
 - [`adae164a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/adae164ade250e6c1959225b63137fae1906f138) Smoke gathers in the air: the space is cut into cells of three metres, it spreads from one to the next where a ray finds no wall, stays under a roof and is blown away under the sky, shows itself as large puffs; GetClear tells how much of the sight gets through; console: smoke\_amount
@@ -212,6 +213,8 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_fire.cpp`, `stalker_co
 - [`c9b4b83a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c9b4b83ab4e30ec57e2960a8a80def0b3eb814a3) Smoke has holes that one sees through and clots that hide
 - [`93fde995`](https://github.com/morrey23/x-ray-1.0-rtx/commit/93fde995e0119dacd30e5addd612d482bddb2f38) The fire of a blast is a volume like smoke
 - [`e0a85a80`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e0a85a808eb9ea3792e075abde9a368d9864f4ac) Who is stunned by a blast sees the picture swim instead of two sharp copies of it, and less grain
+- [`49eeac84`](https://github.com/morrey23/x-ray-1.0-rtx/commit/49eeac84e93e160be3e04e0b7afe5cd9e06ee119) A campfire has a live light: brighter and warmer than the lamp the game has for it, it trembles and the shadows dance; its smoke stays in the air as a volume. Under the earth stands a stale air, thickest at the floor
+- [`265f4551`](https://github.com/morrey23/x-ray-1.0-rtx/commit/265f4551fe24cab870e2c0e5f97e591f7b8577c5) The fire is less orange and smokes more, the air of a cellar is thicker, damp and brownish
 
 <a id="s6"></a>
 ## Launchers / Гранатомёты
@@ -360,6 +363,7 @@ Files / файлы (`src/xrGame`): `stalker_combat_actions.cpp`, `ai/stalker/ai_
 - [`85fa4bb8`](https://github.com/morrey23/x-ray-1.0-rtx/commit/85fa4bb87ce5bc74edcb60a265e54d17bcaa276a) Everybody finds the enemy with his own eyes
 - [`588382c3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/588382c3e8af95c3a7d13daa54a7587fd93eea96) Who is seen while he reloads goes on out of sight and loads on the way
 - [`065d5a1b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/065d5a1b7e55b5caef34204a4c0b95195e24a746) The torch of somebody who comes from behind gives him away for certain
+- [`8103138c`](https://github.com/morrey23/x-ray-1.0-rtx/commit/8103138cb0088378639d1e24a5a6e5dfdeb4681d) The room is seen in the tiles again: since walls throw back more light it was lost there. The air of a cellar is a third thinner
 
 <a id="s12"></a>
 ## Beasts / Звери
@@ -551,6 +555,12 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_a
 - [`e33fe909`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e33fe909f2a63e594d0027953e81379569035ca8) set\_actor\_direction takes the pitch as well, as in Call of Pripyat
 - [`be808894`](https://github.com/morrey23/x-ray-1.0-rtx/commit/be8088945b0eab670af12f84abc2de705e57ab4f) Scripts have callstack: state\_mgr\_direction.script calls it when a man has to look at the place where he stands, and the game fell
 - [`63b0c001`](https://github.com/morrey23/x-ray-1.0-rtx/commit/63b0c00141ba4bf755d234db419f553f955e0138) And vec\_to\_str, that the same script calls in the next line
+- [`9542d18f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/9542d18fe186b1b2e07394c8c19559eea20a061f) Motes of dust hang in the air of a cellar and flash where a lamp reaches them
+- [`a5e93988`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a5e939887a6c5ff99b8d3ac10525fd058e122b07) Walls of stone and plaster are damp in streaks and stains, what is around shows in them; the old paint of a car shines; skin has a material of its own
+- [`504731bd`](https://github.com/morrey23/x-ray-1.0-rtx/commit/504731bd7caa7d6dd6d6f0fd79f5849cdb2c6949) The air changes in some seconds, while one goes down the stairs, and not in half a minute
+- [`7c30e41e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7c30e41ef3ca334c51ecadf47c25b8af93c052ec) The reflection in a wet wall comes up evenly as one looks along it; fewer and dimmer motes
+- [`e1df85d2`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e1df85d27255c0ebba3dc38f2cfe62e17005724d) The damp goes over the edges of a wall without a seam
+- [`a7aa2784`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a7aa2784eeae66801dc207950665384309e95daa) The check of the flame has the name of its neighbours
 
 <a id="tools"></a>
 ## Scenes, measures and configs before a change / Сцены, замеры и конфиги до правки

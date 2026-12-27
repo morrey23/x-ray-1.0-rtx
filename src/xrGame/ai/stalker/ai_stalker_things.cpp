@@ -491,6 +491,9 @@ void CAI_Stalker::push_things				()
 		return;
 
 	Fvector const						direction = get_flat_direction(Fvector().set(0.f,0.f,0.f),moves ? movement().detail().direction() : velocity);
+	if (fis_zero(direction.square_magnitude()))		// two points of the way lie one over the other, there is nothing before him
+		return;
+
 	Fvector const						right = Fvector().set(direction.z,0.f,-direction.x);
 	auto								extensions = [&](CPhysicsShell &shell, const Fvector &axis) {
 		Fvector2						result;		// from him
