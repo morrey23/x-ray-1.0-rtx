@@ -4,6 +4,7 @@
 
 #ifdef BLOOD
 static const float	GLOSS	= 0.22;
+static const float	POOL_GLOSS	= 0.62;		// it stands as water does : surface.h takes so much for a glaze, and the rays show what is mirrored there
 static const float	DENSE	= 0.92;
 static const float3	BLOOD_COLOR	= float3(0.36, 0.025, 0.02);
 
@@ -13,13 +14,20 @@ struct mark
 	float4	keeps	: SV_Target1;	// of what was there: of the colour and of the gloss
 };
 
+float get_much(float3 picture)
+{
+	const float bleak		= max(picture.g, picture.b);
+	return saturate(max((picture.r - bleak) * 2.5, (0.35 - bleak) * 4));
+}
+
 mark main(mark_point p)
 {
 	const float3 picture	= get_texel(base, p.place).rgb;
-	const float bleak		= max(picture.g, picture.b);
-	const float much		= saturate(max((picture.r - bleak) * 2.5, (0.35 - bleak) * 4)) * DENSE * (1 - smoothstep(0.8, 1, p.color.a));
+	const float much		= get_much(picture) * DENSE * (1 - smoothstep(0.8, 1, p.color.a));
+	// there is a pool where there is blood all around, drops and thin splashes soak in
+	const float pool		= smoothstep(0.6, 0.95, get_much(textures[base].SampleBias(linear_clamp, p.place, 4).rgb));
 	mark o;
-	o.adds	= float4(BLOOD_COLOR * (0.45 + picture.r), GLOSS) * much;	// what is black in the texture has only dried
+	o.adds	= float4(BLOOD_COLOR * (0.45 + picture.r), lerp(GLOSS, POOL_GLOSS, pool)) * much;	// what is black in the texture has only dried
 	o.keeps	= 1 - much;
 	return o;
 }
