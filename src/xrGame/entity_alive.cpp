@@ -64,6 +64,8 @@ float CEntityAlive::m_fBodyPieceDrops = 0.f;
 float CEntityAlive::m_fTearHit = 0.f;
 LPCSTR CEntityAlive::m_szTearBones = NULL;
 u32	  CEntityAlive::m_dwTearLimbsMax = 0;
+Fvector2 CEntityAlive::m_TearShots = {0.f, 0.f};
+float CEntityAlive::m_fStumpTime = 0.f;
 
 //капание крови
 FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodDropsVector = NULL;
@@ -217,6 +219,8 @@ void CEntityAlive::LoadBloodyWallmarks (LPCSTR section)
 	m_fTearHit				= _max(pSettings->r_float(section, "tear_hit"), EPS);
 	m_szTearBones			= pSettings->r_string(section, "tear_bones");
 	m_dwTearLimbsMax		= pSettings->r_u32(section, "tear_limbs");
+	m_TearShots				= pSettings->r_fvector2(section, "tear_shots");
+	m_fStumpTime			= _max(pSettings->r_float(section, "stump_time"), EPS);
 	CBodyPiece::Load		(section);
 
 	// smaller wounds bleed too
@@ -333,6 +337,7 @@ void CEntityAlive::shedule_Update(u32 dt)
 	UpdateBloodTrail	();
 	UpdateBloodPool		();
 	UpdateTornLimbs		();
+	UpdateStumps		();
 	//обновить раны
 	conditions().UpdateWounds		();
 
@@ -363,6 +368,8 @@ BOOL CEntityAlive::net_Spawn	(CSE_Abstract* DC)
 	m_ParticleWounds.clear		();
 	m_BloodPoolBone				= BI_NONE;
 	m_dwTornLimbs				= 0;
+	m_LimbHits.clear			();
+	m_Stumps.clear				();
 
 	//добавить кровь и огонь на партиклы, если нужно
 	for(WOUND_VECTOR::const_iterator it = conditions().wounds().begin(); conditions().wounds().end() != it; ++it)
@@ -523,7 +530,10 @@ void CEntityAlive::BloodyWallmarks (const SHit& hit)
 
 	// a fire, a shock and a blow of a fist do not throw it around
 	if((ALife::eHitTypeFireWound == hit.type()) || (ALife::eHitTypeWound == hit.type()) || (ALife::eHitTypeExplosion == hit.type()))
+	{
 		BloodySplash(hit, start_pos);
+		AddLimbHit(hit);
+	}
 }
 
 // 1 throws what is torn off as far as it usually flies
@@ -603,11 +613,54 @@ void CEntityAlive::BloodySplash (const SHit& hit, const Fvector& start_pos)
 	}
 }
 
-// He was near, and it has killed him or has found him dead. The player stays whole, and those whom the story needs
+// The player stays whole, and those whom the story needs
+bool CEntityAlive::CanBeTorn () const
+{
+	return (m_fBloodAmount > 1.f) && (ALife::_STORY_ID(-1) == story_id()) && !smart_cast<const CActor*>(this);
+}
+
+// He was near, and it has killed him or has found him dead
 bool CEntityAlive::CanBeTorn (const SHit& hit) const
 {
-	return (ALife::eHitTypeExplosion == hit.type()) && (hit.damage() >= m_fTearHit) && (conditions().GetHealthLost() >= conditions().GetHealth())
-		&& (ALife::_STORY_ID(-1) == story_id()) && !smart_cast<const CActor*>(this);
+	return (ALife::eHitTypeExplosion == hit.type()) && (hit.damage() >= m_fTearHit) && (conditions().GetHealthLost() >= conditions().GetHealth()) && CanBeTorn();
+}
+
+bool CEntityAlive::IsTorn () const
+{
+	return m_dwTornLimbs || std::any_of(m_LimbHits.begin(), m_LimbHits.end(), [](const SLimbHit& limb) {return limb.left <= 0.f;});
+}
+
+// The limb that is hit bears so much and then comes off. Nobody lives on without it
+void CEntityAlive::AddLimbHit (const SHit& hit)
+{
+	if((ALife::eHitTypeExplosion == hit.type()) || !CanBeTorn() || (g_Alive() && !conditions().CanBeHarmed()))
+		return;
+
+	IKinematics*	V = smart_cast<IKinematics*>(Visual());
+	const int		kinds = V ? _GetItemCount(m_szTearBones) : 0;
+	u16				torn = BI_NONE;
+	for(int i = 0; i < kinds; ++i)
+	{
+		string256	tmp;
+		const u16	bone = V->LL_BoneID(_GetItem(m_szTearBones, i, tmp));
+		// the nearest one that the wound hangs on
+		if((BI_NONE != bone) && V->LL_GetBoneVisible(bone) && find_in_parents(bone, hit.bone(), *V) && ((BI_NONE == torn) || find_in_parents(torn, bone, *V)))
+			torn	= bone;
+	}
+	if(BI_NONE == torn)
+		return;
+
+	xr_vector<SLimbHit>::iterator limb = std::find_if(m_LimbHits.begin(), m_LimbHits.end(), [torn](const SLimbHit& other) {return other.bone == torn;});
+	if(m_LimbHits.end() == limb)
+	{
+		const float	bears = (V->LL_BoneID("bip01_head") == torn) ? m_TearShots.x : m_TearShots.y;
+		const SLimbHit whole = {torn, bears*GetBloodScale(), {0.f, 0.f, 0.f}};
+		limb		= m_LimbHits.insert(m_LimbHits.end(), whole);
+	}
+	limb->left		-= hit.damage();
+	limb->velocity.mul(hit.direction(), 4.f*GetTearForce(hit));
+	if((limb->left <= 0.f) && g_Alive())
+		SetfHealth	(0.f);
 }
 
 // A blast throws them from all over the body, a shot from the wound
@@ -650,11 +703,30 @@ void CEntityAlive::UpdateTornLimbs ()
 	// he has survived it by the will of a script
 	if(g_Alive())
 		m_dwTornLimbs = 0;
-	if(!m_dwTornLimbs || !character_physics_support() || !character_physics_support()->can_drop_active_weapon() || !PPhysicsShell() || !PPhysicsShell()->isFullActive())
+	if(!IsTorn() || !character_physics_support() || !character_physics_support()->can_drop_active_weapon() || !PPhysicsShell() || !PPhysicsShell()->isFullActive())
 		return;
 
 	IKinematics*	V = smart_cast<IKinematics*>(Visual());
 	V->CalculateBones(TRUE);
+	const auto		tear = [this, V](u16 bone, const Fvector& velocity)
+	{
+		CBodyPiece::TearLimb(*V, XFORM(), *cNameVisual(), bone, Fvector().random_dir().mul(1.5f).add(velocity), &**m_pBloodSplashVector, m_fBloodMarkSizeMax);
+		const SStump stump = {bone, Device.fTimeGlobal + m_fStumpTime, 0.f};
+		m_Stumps.push_back(stump);
+		m_BloodPoolBone	= V->LL_GetData(bone).GetParentID();
+	};
+	for(u32 i = 0; i < m_LimbHits.size(); )
+	{
+		if(m_LimbHits[i].left > 0.f)
+		{
+			++i;
+			continue;
+		}
+		if(V->LL_GetBoneVisible(m_LimbHits[i].bone))
+			tear	(m_LimbHits[i].bone, m_LimbHits[i].velocity);
+		m_LimbHits.erase(m_LimbHits.begin() + i);
+	}
+
 	const int		kinds = _GetItemCount(m_szTearBones), first = ::Random.randI(kinds);
 	for(int i = 0; (i < kinds) && m_dwTornLimbs; ++i)
 	{
@@ -662,12 +734,62 @@ void CEntityAlive::UpdateTornLimbs ()
 		const u16	bone = V->LL_BoneID(_GetItem(m_szTearBones, (first + i)%kinds, tmp));
 		if((BI_NONE == bone) || !V->LL_GetBoneVisible(bone))
 			continue;
-		Fvector		velocity = m_vTornVelocity;
-		velocity.mul(::Random.randF(.5f, 1.f)).mad(Fvector().random_dir(), 1.5f);
-		CBodyPiece::TearLimb(*V, XFORM(), *cNameVisual(), bone, velocity, &**m_pBloodSplashVector, m_fBloodMarkSizeMax);
+		tear		(bone, Fvector().mul(m_vTornVelocity, ::Random.randF(.5f, 1.f)));
 		--m_dwTornLimbs;
 	}
 	m_dwTornLimbs = 0;
+}
+
+// With every beat of the heart, each time weaker and later
+void CEntityAlive::UpdateStumps ()
+{
+	for(u32 i = 0; i < m_Stumps.size(); )
+	{
+		SStump&		stump = m_Stumps[i];
+		const float	power = (stump.end_time - Device.fTimeGlobal)/m_fStumpTime;
+		if(power <= 0.f)
+		{
+			m_Stumps.erase(m_Stumps.begin() + i);
+			continue;
+		}
+		++i;
+		if(Device.fTimeGlobal < stump.next_time)
+			continue;
+		stump.next_time	= Device.fTimeGlobal + (.5f - .35f*power)*::Random.randF(.8f, 1.2f);
+
+		IKinematics*	V = smart_cast<IKinematics*>(Visual());
+		V->CalculateBones();
+		Fvector		pos, from, dir;
+		XFORM().transform_tiny(pos, V->LL_GetTransform(stump.bone).c);
+		XFORM().transform_tiny(from, V->LL_GetTransform(V->LL_GetData(stump.bone).GetParentID()).c);
+		dir.sub		(pos, from).normalize_safe();
+		if(!SpendBlood(pos))
+			continue;
+
+		for(u32 drops = 2 + u32(6.f*power); drops; --drops)
+		{
+			Fmatrix		place;
+			place.setHPB(0.f, 0.f, 0.f);
+			place.c		= pos;
+			Fvector		velocity;
+			velocity.mul(dir, (1.f + 2.5f*power)*::Random.randF(.6f, 1.f)).mad(Fvector().random_dir(), .5f);
+			velocity.y	+= .8f*power;
+			xr_new<CBodyPiece>(Render->model_Create(m_szBodyPieceDrop), CBodyPiece::eDrop, place, velocity, ::Random.randF(.6f, 1.4f), &**m_pBloodDropsVector, m_fBloodDropSize*(1.f + power));
+		}
+		if(::Random.randF() < power)
+		{
+			LPCSTR		particles = m_BloodSplashes[eSplashHead].particles;
+			string256	tmp;
+			Fmatrix		place;
+			place.identity();
+			place.k		= dir;
+			Fvector::generate_orthonormal_basis(place.k, place.j, place.i);
+			place.c		= pos;
+			CParticlesObject* ps = CParticlesObject::Create(_GetItem(particles, ::Random.randI(_GetItemCount(particles)), tmp), TRUE);
+			ps->UpdateParent(place, Fvector().mul(dir, BLOOD_BURST_SPEED));
+			GamePersistent().ps_needtoplay.push_back(ps);
+		}
+	}
 }
 
 // False : there is no blood for one more ray or burst now, or nobody would see it.

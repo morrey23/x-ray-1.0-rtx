@@ -119,8 +119,8 @@ public:
 	static  void				PlaceBloodWallmark		(const collide::rq_result& surface, const Fvector& pos, float wallmark_size, IWallMarkArray *pwallmarks_vector);
 
 	void						ClearBloodWounds		() {m_BloodWounds.clear();};
-	// a blast tears him just now
-	bool						IsTorn					() const {return !!m_dwTornLimbs;}
+	// a blast or a shot tears him just now
+	bool						IsTorn					() const;
 protected:
 	// false : the blood has met nothing within trace_dist and flies on. level : the least cosine between dir and the way into the surface
 	virtual bool				PlaceBloodWallmark		(const Fvector& dir, const Fvector& start_pos, 
@@ -129,8 +129,11 @@ protected:
 														float level = -1.f, collide::rq_target target = collide::rqtBoth);
 	void						BloodySplash			(const SHit& hit, const Fvector& start_pos);
 	void						ThrowBodyPieces			(const SHit& hit, const Fvector& start_pos, u32 count);
-	bool						CanBeTorn				(const SHit& hit) const;
+	bool						CanBeTorn				() const;
+	bool						CanBeTorn				(const SHit& hit) const;		// by this blast
+	void						AddLimbHit				(const SHit& hit);
 	void						UpdateTornLimbs			();
+	void						UpdateStumps			();
 	bool						SpendBlood				(const Fvector& pos);
 	float						GetBloodScale			() const;	// 1 for a man
 
@@ -178,6 +181,26 @@ protected:
 	static u32							m_dwTearLimbsMax;			// of one blast
 	u32									m_dwTornLimbs;				// that shall come off when his body falls freely : a ragdoll begins with all of its bones
 	Fvector								m_vTornVelocity;
+
+	// what shots and bites do to a limb adds up, till it comes off
+	struct SLimbHit
+	{
+		u16				bone;		// one of m_szTearBones
+		float			left;		// of the damage that it bears
+		Fvector			velocity;	// that the last of them gives it
+	};
+	static Fvector2						m_TearShots;				// the damage that a limb of a man bears, x - the head, y - the others
+	xr_vector<SLimbHit>					m_LimbHits;
+
+	// blood spurts from where a limb was
+	struct SStump
+	{
+		u16				bone;		// that came off
+		float			end_time;
+		float			next_time;	// of a spurt
+	};
+	static float						m_fStumpTime;
+	xr_vector<SStump>					m_Stumps;
 
 	//текстурки капель крови
 	static FactoryPtr<IWallMarkArray>	*m_pBloodDropsVector;
