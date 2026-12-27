@@ -561,8 +561,10 @@ static float range_error(const CWeapon &weapon, float distance)
 // in his hands, or on his back while he has a pistol in them
 static const CWeapon *main_weapon(const CAI_Stalker &stalker)
 {
-	const CWeapon			*weapon = smart_cast<const CWeapon*>(stalker.inventory().ItemFromSlot(RIFLE_SLOT));
-	return					(weapon ? weapon : smart_cast<const CWeapon*>(stalker.best_weapon()));
+	const CWeapon			*rifle = smart_cast<const CWeapon*>(stalker.inventory().ItemFromSlot(RIFLE_SLOT));
+	const CWeapon			*weapon = smart_cast<const CWeapon*>(stalker.best_weapon());
+	// the rifle is empty or too heavy for a wounded hand : with a pistol he has to come nearer
+	return					(rifle && (!weapon || (weapon->GetSlot() != PISTOL_SLOT)) ? rifle : weapon);
 }
 
 const SRangeStyle &CAI_Stalker::range_style() const
