@@ -10,7 +10,7 @@
 ENGINE_API int			ps_fog_kind			= -1;
 
 static const float		grid_step			= 22.f;		// metres
-enum					EKind				{ kNone, kLow, kThick, kFire };
+enum					EKind				{ kNone, kLow, kThick, kFire, kRain };
 
 // Its own for every day and every question, from 0 to 1.
 static float GetHash(u32 day, u32 question)
@@ -88,7 +88,7 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 	EKind					kind;
 	float					much;
 	if (ps_fog_kind >= 0) {
-		kind				= EKind(_min(ps_fog_kind, int(kFire)));
+		kind				= EKind(ps_fog_kind);
 		much				= 1.f;
 	}
 	else if (hour < 11.f) {
@@ -99,7 +99,13 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 		kind				= GetHash(day, 3) < .3f ? kFire : kNone;
 		much				= GetStep(11.f, 15.f, hour) * (1.f - GetStep(19.f, 21.f, hour)) * GetStep(.5f, .8f, sun);
 	}
-	if (kind == kNone || much <= 0.f)
+	// it pours now more and now less, sheets of water go over the land
+	const float				pours	= env.rain_density * env.rain_density * (.8f + .3f * _sin(Device.fTimeGlobal * .21f) + .2f * _sin(Device.fTimeGlobal * .57f + 1.f));
+	if (ps_fog_kind < 0 && pours > much) {
+		kind				= kRain;
+		much				= pours;
+	}
+	if (kind == kNone || much <= .001f)
 		return;
 
 	UpdateFloor				();
@@ -140,6 +146,12 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 		env.sun_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(.84f, .71f, .55f), much));
 		env.sky_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(.90f, .82f, .70f), much));
 		env.fog_color.mul	(Fvector().lerp(Fvector().set(1.f, 1.f, 1.f), Fvector().set(.98f, .89f, .76f), much));
+		break;
+	case kRain:
+		m_layer.top			= m_floor + 60.f;
+		m_layer.soft		= 20.f;
+		m_layer.thickness	= .045f * much;
+		m_layer.color.set	(.66f, .69f, .70f);
 		break;
 	default:				NODEFAULT;
 	}

@@ -5,7 +5,7 @@
 #pragma once
 
 // A morning without a sun has a fog, every day another one: none, one that fills only the low places, or one that nobody sees through. And after a hot
-// day the smoke of a far fire may come over the Zone. The day of the game says which it is, so it is the same after a load.
+// day the smoke of a far fire may come over the Zone. The day of the game says which it is, so it is the same after a load. A heavy rain hides the land as well.
 class ENGINE_API CEffect_Fog
 {
 public:
@@ -39,6 +39,6 @@ private:
 	bool							m_is_known;		// all of them have been asked for once
 };
 
-extern ENGINE_API int				ps_fog_kind;	// instead of the day's: 0 none, 1 low, 2 thick, 3 smoke of a fire; below zero is the day
+extern ENGINE_API int				ps_fog_kind;	// instead of the day's: 0 none, 1 low, 2 thick, 3 smoke of a fire, 4 a heavy rain; below zero is the day
 
 #endif //FogH
