@@ -583,6 +583,19 @@ static const CWeapon *enemy_shotgun(const CAI_Stalker &stalker)
 	return					(weapon && (weapon->ef_weapon_type() == shotgun_type) ? weapon : 0);
 }
 
+// He knows that the other one is weak and does not wait till he comes out : he goes to him, from cover to cover. The better he is, the sooner
+bool CAI_Stalker::hunts() const
+{
+	static const float		lost_time = 7000.f;			// of a man of the middle rank
+
+	const CEntityAlive		*enemy = memory().enemy().selected();
+	if (!enemy || !enemy->human_being() || (stance() != eStanceAttack) || sniper() || grenadier() || machine_gunner() || limps() || lies_in_wait())
+		return				(false);
+
+	u32 const				last_time_seen = memory().visual().visible_object_time_last_seen(enemy);
+	return					((last_time_seen != u32(-1)) && (Device.dwTimeGlobal > last_time_seen + iFloor(rank_delay()*lost_time)));
+}
+
 // a novice is mistaken by a half, another time in another way, a master hardly at all
 SRange CAI_Stalker::range() const
 {
@@ -607,12 +620,19 @@ SRange CAI_Stalker::range() const
 		result.m_best		= _max(result.m_best, result.m_min);
 		result.m_max		= _max(result.m_max, 1.5f*result.m_min);
 	}
+
+	static const float		hunt_best = 9.f, hunt_max = 14.f;
+	if (hunts()) {
+		result.m_min		= _min(result.m_min, MIN_SUITABLE_ENEMY_DISTANCE);
+		result.m_best		= _min(result.m_best, hunt_best);
+		result.m_max		= _min(result.m_max, hunt_max);
+	}
 	return					(result);
 }
 
 bool CAI_Stalker::comes_closer(const Fvector &enemy_position) const
 {
-	return					(range_style().m_comes_closer && (Position().distance_to(enemy_position) > (shotgunner() ? shot_distance() : range().m_max)));
+	return					((range_style().m_comes_closer || hunts()) && (Position().distance_to(enemy_position) > (shotgunner() ? shot_distance() : range().m_max)));
 }
 
 // long before it is too late
@@ -1553,7 +1573,8 @@ void CAI_Stalker::update_ambush()
 		if ((members.size() > 1) && ((count + 1)*men_for_one > members.size()))
 			return;
 
-		if (::Random.randF() > .2f + .6f*skill)
+		// the one who is much stronger rather goes and looks for him
+		if (::Random.randF() > (.2f + .6f*skill)*(stance() == eStanceAttack ? .4f : 1.f))
 			return;
 
 		m_ambush_end_time	= Device.dwTimeGlobal + min_time + iFloor(skill*::Random.randF(.6f, 1.f)*float(max_time - min_time));
