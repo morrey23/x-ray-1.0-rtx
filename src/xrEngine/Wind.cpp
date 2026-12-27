@@ -93,10 +93,10 @@ static bool RayPick(const Fvector& from, const Fvector& way, float range, float&
 	return					true;
 }
 
-// How much of the smoke under the open sky the rain takes: all that it can in a storm, a drizzle hardly any.
+// How hard the rain is for the smoke under the open sky: a usual one leaves half of the work to a storm.
 static float GetRain()
 {
-	return					clampr(g_pGamePersistent->Environment().CurrentEnv->rain_density * 2.f, 0.f, 1.f);
+	return					clampr(g_pGamePersistent->Environment().CurrentEnv->rain_density * 1.2f, 0.f, 1.f);
 }
 
 CEffect_Wind::CEffect_Wind()
