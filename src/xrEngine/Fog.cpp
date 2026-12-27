@@ -110,7 +110,6 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 
 	UpdateFloor				();
 	UpdateOpen				();
-	much					*= GetStep(.003f, .02f, m_open);
 	float					heights	[GRID * GRID];
 	CopyMemory				(heights, m_heights, sizeof(heights));
 	const u32				low		= GRID * GRID / 8;		// the very lowest may be a well
@@ -123,6 +122,9 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 	const float				floor	= _min(heights[low], own_floor);
 	m_floor					= m_is_known ? m_floor + (floor - m_floor) * (1.f - expf(-Device.fTimeDelta / 6.f)) : floor;
 	m_is_known				= true;
+	much					*= GetStep(.003f, .02f, m_open);
+	if (much <= .001f)
+		return;
 
 	switch (kind) {
 	case kLow:

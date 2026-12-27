@@ -111,7 +111,7 @@ struct CRayTracer::SBounce
     Fvector horizon;
     float is_lightning;
     Fvector to_lightning;
-    u32 has_spots;
+    float unused2;
     Fvector2 flood_corner;
     float dull;
     float dew;
@@ -2420,7 +2420,6 @@ bool CRayTracer::DoFillBounce()
         m_flood_corner.set(floorf(Device.vCameraPosition.x / FLOOD_STEP - FLOOD_SIZE / 2) * FLOOD_STEP,
             floorf(Device.vCameraPosition.z / FLOOD_STEP - FLOOD_SIZE / 2) * FLOOD_STEP);
     bounce.flood_corner = m_flood_corner;
-    bounce.has_spots = ps_r2_ls_flags_ext.test(R2FLAGEXT_BOUNCE_MEMORY);
     bounce.is_lightning = environment.eff_Thunderbolt->GetLightning(bounce.to_lightning) ? 1.f : 0.f;
     bounce.to_lightning.sub(Device.vCameraPosition).normalize_safe();
     if (bounce.is_lightning > 0.f) // as strong as the weather has it, it burns the leaves and the boards to white, as if it had snowed for a moment

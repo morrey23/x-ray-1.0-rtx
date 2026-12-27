@@ -231,21 +231,6 @@ float3 get_light(place at)
 	return light;
 }
 
-// All the light around that place, if the last frame saw it: so the light goes on from surface to surface.
-bool recall(float3 position, out float3 light)
-{
-	light	= 0;
-	const float4 screen	= mul(m_previous, float4(position, 1));
-	const float2 place	= screen.xy / screen.w * float2(0.5, -0.5) + 0.5;
-	if (is_fresh || screen.w <= 0 || any(place < 0) || any(place >= 1))
-		return false;
-	const int2 pixel	= int2(place * extent);
-	const float expected	= length(position - eye_previous);
-	const float4 before	= history[pixel];
-	light	= before.rgb;
-	return before.a > 3 && abs(history_distance[pixel] - expected) < 0.05 + expected * 0.02;
-}
-
 // How much of the light a surface throws back: the textures of the game are darker than the things in them, the dark ones the most. Concrete and brick
 // give back a third of it, by get_bright it would be a tenth, and a room would end where the lamp does.
 float3 get_share(place at)
@@ -257,19 +242,18 @@ float3 get_share(place at)
 float3 get_around(place at, float level)
 {
 	float3 around;
-	uint spot			= NO_SPOT;
-	const bool is_known	= has_spots ? recall(at, around, spot) : recall(at.position, around);
-	if (is_known && (!has_spots || get_random().x > SPOT_ASKED))
+	uint spot;
+	const bool is_known	= recall(at, around, spot);
+	if (is_known && get_random().x > SPOT_ASKED)
 		return around;
 	const float3 way	= get_way(at.normal);
 	place next;
 	float3 light;
 	if (find(at.position, way, level, next))
 	{
-		float3 beyond	= 0;
+		float3 beyond;
 		uint other;
-		if (has_spots)
-			recall(next, beyond, other);
+		recall(next, beyond, other);
 		light	= (get_light(next) + beyond) * get_share(next);
 	}
 	else
