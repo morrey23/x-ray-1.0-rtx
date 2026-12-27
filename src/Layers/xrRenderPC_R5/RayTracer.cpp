@@ -1885,9 +1885,9 @@ void CRayTracer::GetLamps(SBounce& bounce)
             // The game has it dim and even. Flames leap: the light of them trembles and comes from here and from there, and the shadows dance with it
             const float at = Device.fTimeGlobal * 5.f + lamp.position.x * 7.f + lamp.position.z * 13.f;
             const float leap = _sin(at) * .45f + _sin(at * 2.3f + 1.f) * .35f + _sin(at * 5.7f + 2.f) * .2f;
-            bounce.lamps[i].color.mul(2.6f * (1.f + .22f * leap));
-            bounce.lamps[i].color.y *= .82f;
-            bounce.lamps[i].color.z *= .55f;
+            bounce.lamps[i].color.mul(2.3f * (1.f + .22f * leap));
+            bounce.lamps[i].color.y *= .9f;
+            bounce.lamps[i].color.z *= .72f;
             bounce.lamps[i].position.add(Fvector().set(_sin(at * .9f + 4.f), leap, _sin(at * 1.3f)).mul(.06f));
             bounce.lamps[i].right.x = .18f;
             continue;

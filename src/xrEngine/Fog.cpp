@@ -160,10 +160,10 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 		m_layer.color.set	(.66f, .69f, .70f);
 		break;
 	case kStale:			// it is thickest at the floor, and a lamp has a cone of dust under it
-		m_layer.top			= own_floor + .8f;
-		m_layer.soft		= 2.2f;
-		m_layer.thickness	= .03f * much;
-		m_layer.color.set	(.56f, .55f, .46f);
+		m_layer.top			= own_floor + .5f;
+		m_layer.soft		= 1.8f;
+		m_layer.thickness	= .055f * much;
+		m_layer.color.set	(.50f, .49f, .34f);		// damp, dust and old smoke
 		break;
 	default:				NODEFAULT;
 	}

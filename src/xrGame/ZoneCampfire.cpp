@@ -132,7 +132,7 @@ void CZoneCampfire::UpdateCL()
 // What rises from the flames stays in the air for a while, and they light it from below.
 void CZoneCampfire::shedule_Update(u32 dt)
 {
-	static const float			smokes	= .5f;	// as much in a second as from so many shots of a rifle
+	static const float			smokes	= 1.2f;	// as much in a second as from so many shots of a rifle
 	static const float			seen	= 45.f;	// farther away nobody sees it
 
 	inherited::shedule_Update	(dt);
