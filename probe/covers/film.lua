@@ -1,0 +1,26 @@
+-- film.lua : the yard for a film, after yard.lua and launchers.lua. The soldiers are masters and veterans, among the bandits there are more novices than experienced men
+yard.army = { guns = { "wpn_groza", "wpn_abakan", "wpn_spas12", "wpn_pkm", "wpn_svd", "wpn_ak74" }, ranks = { 950, 900, 900, 800, 950, 850 }, things = { "medkit", "medkit", "bandage", "grenade_f1", "grenade_gd-05", "wpn_pm", "ammo_9x18_fmj" } }
+yard.gang = { guns = { "wpn_ak74", "wpn_toz34", "wpn_ak74u", "wpn_ak74", "wpn_spas12", "wpn_bm16", "wpn_ak74", "wpn_ak74u", "wpn_toz34" }, ranks = { 800, 100, 150, 550, 600, 60, 120, 450, 80 }, things = { "medkit", "bandage", "grenade_rgd5", "wpn_pm", "ammo_9x18_fmj" } }
+yard.least = 1
+film = { bodies = {}, most = 14 }
+-- the oldest bodies go away where they are too many
+function film.look()
+	yard.look()
+	launchers.arm()
+	for _, id in ipairs(fight.ids) do
+		local n = level.object_by_id(id)
+		if n and not n:alive() and not film.bodies[id] then film.bodies[id] = true table.insert(film.bodies, id) end
+	end
+	while #film.bodies > film.most do
+		local o = alife():object(table.remove(film.bodies, 1))
+		if o then alife():release(o, true) end
+	end
+end
+-- the free camera begins where the actor looks from : for a moment he hangs over the yard with the soldiers before him, then he goes out of the way
+function film.eye(pitch)
+	local c, s = yard.center, yard.from.p
+	local away = vector():set(c.x - s.x, 0, c.z - s.z):normalize()
+	db.actor:set_actor_position(vector():set(c.x + 9 * away.x, c.y + 7, c.z + 9 * away.z))
+	db.actor:set_actor_direction(math.atan2(-away.x, -away.z), pitch)
+end
+function film.leave() db.actor:set_actor_position(vector():set(yard.seat.p.x, yard.seat.p.y + 0.2, yard.seat.p.z)) end

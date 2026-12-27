@@ -1,5 +1,9 @@
 -- the car yard of Kordon (ATP) : soldiers storm the bandits who live there, the actor takes no part, a free camera flies over it. After fight.lua, military.lua and pace.lua
 yard = yard or {}
+-- who comes and with what, see film.lua ; a side that has no more than so many left comes anew
+yard.army = { guns = { "wpn_ak74", "wpn_abakan", "wpn_spas12", "wpn_pkm", "wpn_ak74", "wpn_abakan" }, ranks = { 900, 700, 600, 500, 400, 800 }, things = { "medkit", "bandage", "grenade_f1", "wpn_pm", "ammo_9x18_fmj" } }
+yard.gang = { guns = { "wpn_ak74", "wpn_bm16", "wpn_ak74u", "wpn_ak74", "wpn_toz34" }, ranks = { 700, 300, 500, 200, 400 }, things = { "medkit", "bandage", "grenade_rgd5", "wpn_pm", "ammo_9x18_fmj" } }
+yard.least = 0
 local function spawn(team, community, squad, section, p, lv, guns, ranks, things)
 	for i = 1, #guns do
 		local q = vector():set(p.x + 2.5 * ((i - 1) % 3 - 1), p.y, p.z + 2.5 * math.floor((i - 1) / 3))
@@ -34,16 +38,16 @@ function yard.go()
 end
 function yard.storm()
 	yard.soldiers = {}
-	spawn(yard.soldiers, "military", 21, "esc_soldier_respawn_1", yard.from.p, yard.from.lv, { "wpn_ak74", "wpn_abakan", "wpn_spas12", "wpn_pkm", "wpn_ak74", "wpn_abakan" }, { 900, 700, 600, 500, 400, 800 }, { "medkit", "bandage", "grenade_f1", "wpn_pm", "ammo_9x18_fmj" })
+	spawn(yard.soldiers, "military", 21, "esc_soldier_respawn_1", yard.from.p, yard.from.lv, yard.army.guns, yard.army.ranks, yard.army.things)
 end
 function yard.guard()
 	yard.bandits = {}
-	spawn(yard.bandits, "bandit", 22, "esc_stalker_respawn_1", yard.center, yard.lv, { "wpn_ak74", "wpn_bm16", "wpn_ak74u", "wpn_ak74", "wpn_toz34" }, { 700, 300, 500, 200, 400 }, { "medkit", "bandage", "grenade_rgd5", "wpn_pm", "ammo_9x18_fmj" })
+	spawn(yard.bandits, "bandit", 22, "esc_stalker_respawn_1", yard.center, yard.lv, yard.gang.guns, yard.gang.ranks, yard.gang.things)
 end
 -- they learn of each other, a side that is beaten comes anew
 function yard.look()
-	if living(yard.soldiers) == 0 then yard.storm() end
-	if living(yard.bandits) == 0 then yard.guard() end
+	if living(yard.soldiers) <= yard.least then yard.storm() end
+	if living(yard.bandits) <= yard.least then yard.guard() end
 	yard.peace()
 	local a, b = {}, {}
 	for i = 1, 65534 do
