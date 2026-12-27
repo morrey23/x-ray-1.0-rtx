@@ -99,35 +99,16 @@ function options_dialog:UpdateControls()
 end
 
 function options_dialog:UpdateDependControls()
-	
+
 	local _current_id	= self.combo_r2:CurrentID()
-	local _ssample_trb_val	= self.ss_trb:GetIValue()
-	local _ssample_cb_val	= self.ss_cb:CurrentID()
-	
+
 	for i,j in pairs(self.m_preconditions) do
-		j(i, _current_id, _ssample_trb_val, _ssample_cb_val)
+		j(i, _current_id)
 	end
 
-	self:UpdateMSAA()
-end
-
-function options_dialog:UpdateMSAA()
-	local _r3_msaa_opt_enabled	= self.chk_r3_msaa_opt:GetCheck()
-	local bNeedResetValue = false
-	local _id = 2
-	if _r3_msaa_opt_enabled then
-		self.r3_msaa_alphatest:enable_id(_id)
-	else
-		bNeedResetValue = (self.r3_msaa_alphatest:CurrentID()==_id)
-		self.r3_msaa_alphatest:disable_id(_id)
-	end
-
-	self.r3_msaa_alphatest:SetCurrentOptValue()
-
-	if bNeedResetValue then
-		self.r3_msaa_alphatest:SetCurrentID(1)
-	end
-
+	-- the rows of another renderer are in the list now
+	self.dlg_video_adv.scroll_v:ForceUpdate()
+	self.dlg_video_adv.scroll_v:ScrollToBegin()
 end
 
 function options_dialog:InitCallBacks()

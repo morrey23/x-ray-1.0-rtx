@@ -1504,6 +1504,15 @@ bool CUIXmlInit::InitTrackBar(CUIXml& xml_doc, LPCSTR path, int index, CUITrackB
 	bool stretch_BE_flag = !!xml_doc.ReadAttribInt(path, index, "stretch_b_e_textures", 1);
 	pWnd->SetStretchBETextures(stretch_BE_flag);
 
+	string512			buf;
+	strconcat(sizeof(buf), buf, path, ":output_wnd");
+	if (xml_doc.NavigateToNode(buf, index))
+	{
+		InitStatic(xml_doc, buf, index, pWnd->m_static);
+		pWnd->m_static_format = xml_doc.ReadAttrib(buf, index, "format", NULL);
+		pWnd->m_static->Enable(true);
+	}
+
 	return				true;
 }
 

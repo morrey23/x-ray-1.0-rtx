@@ -28,6 +28,7 @@
 - **Fog, a volume.** A morning without a sun has a fog, every day another one: up to the belt or so thick that nothing is seen. After a hot day the smoke of a far fire may come. A heavy rain hides the land. It does not go under a roof, and people see no better in it than the player. `src/xrEngine/Fog.cpp`; `fog_kind` in the console chooses it: -1 as the day wants, 0 none, 1 low, 2 thick, 3 fire, 4 rain.
 - **Wind.** On a grey day gusts go over the grass, the light and dark of the clouds over the hills, every branch swings by itself. After a rain drops hang on the grass.
 - **Crows** sit on trees, roofs and poles and fly off when somebody comes near or fires. `src/xrGame/ai/crow`, `crow_sit` in the console says how often, from 0 to 1.
+- **The options** know both renderers, R4 (DX11) and R5 (rays, DX12). The advanced page shows what the chosen one really has, the sliders say their numbers, and the five presets set R5 too. R4 keeps the settings of R5, so nothing is lost by a change. `gamedata/scripts/ui_mm_opt_video_adv.script`, `gamedata/config/ui/ui_mm_opt.xml`, `gamedata/config/rspec_*.ltx`.
 
 ## Animations
 
@@ -67,5 +68,6 @@ The library of the stalkers `gamedata/meshes/actors/stalker_animation.omf` is th
 - **Туман объёмный.** Утром без солнца он есть всегда и каждый день свой: по пояс или такой, что ничего не видно. После жаркого дня может прийти дым далёкого пожара. Ливень закрывает даль. Под крышу туман не заходит, а люди видят в нём не лучше игрока. Команда `fog_kind` в консоли выбирает его: -1 по погоде, 0 нет, 1 низкий, 2 густой, 3 пожар, 4 ливень.
 - **Ветер.** В пасмурный день по траве идут порывы, по холмам — свет и тень туч, каждая ветка качается сама. После дождя на траве висят капли.
 - **Вороны** сидят на деревьях, крышах и столбах и улетают, когда кто-то подходит или стреляет. Команда `crow_sit` задаёт, как часто, от 0 до 1.
+- **Меню настроек** знает оба рендера, R4 (DX11) и R5 (лучи, DX12). На странице «Расширенные» видно только то, что у выбранного рендера действительно работает, рядом с ползунками стоят числа, а пять пресетов настраивают и R5. R4 хранит настройки R5, при переключении ничего не теряется.
 
 **Анимации.** Библиотека сталкеров `gamedata/meshes/actors/stalker_animation.omf` — это библиотека «Теней Чернобыля» с движениями из «Зова Припяти» и с нашими: кувырок, прыжок, ползание, стрельба лёжа, лечение. У кровососа движения болотного. Скрипты, которыми они собраны, лежат в `probe/anims`.

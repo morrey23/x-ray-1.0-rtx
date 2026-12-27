@@ -80,7 +80,7 @@
 		<cap_renderer x="20" y="20" width="143" height="21">
 			<text font="letterica16" r="215" g="195" b="170">ui_mm_renderer</text>			
 		</cap_renderer>
-		<list_renderer x="194" y="20" width="261" height="21" list_length="3">
+		<list_renderer x="194" y="20" width="261" height="21" list_length="2">
 			<options_item entry="renderer" group="mm_opt_video"/>
 			<text_color>
 				<e r="216" g="186" b="140"/>
@@ -161,15 +161,21 @@
 		<cap_vis_dist x="20" y="0" width="143" height="21">
 			<text font="letterica16" r="215" g="195" b="170">ui_mm_vis_distance</text>
 		</cap_vis_dist>
-		<track_vis_dist x="194" y="0" width="245" height="21" step="0.1">
+		<track_vis_dist x="194" y="0" width="205" height="21" step="0.1">
 			<options_item entry="rs_vis_distance" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.1f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
 		</track_vis_dist>
 		
 		<cap_geometry_lod x="20" y="0" width="143" height="21">
 			<text font="letterica16" r="215" g="195" b="170">ui_mm_geometry_lod</text>
 		</cap_geometry_lod>
-		<track_geometry_lod x="194" y="0" width="245" height="21" step="0.1">
+		<track_geometry_lod x="194" y="0" width="205" height="21" step="0.1">
 			<options_item entry="r__geometry_lod" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.1f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
 		</track_geometry_lod>
 		
 		<cap_detail_density x="20" y="0" width="143" height="21">
@@ -189,16 +195,16 @@
 		<cap_aniso x="20" y="0" width="143" height="21">
 			<text font="letterica16" r="215" g="195" b="170">ui_mm_anisotropic</text>
 		</cap_aniso>
-		<track_aniso x="194" y="0" width="245" height="21" step="1" is_integer="1">
+		<track_aniso x="194" y="0" width="205" height="21" step="1" is_integer="1">
 			<options_item entry="r__tf_aniso" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%d">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
 		</track_aniso>
 		
 		<cap_ssample x="20" y="0" width="143" height="21">
 			<text font="letterica16" r="215" g="195" b="170">ui_mm_supersample</text>
 		</cap_ssample>
-		<track_ssample x="194" y="0" width="245" height="21" step="1" is_integer="1">
-			<options_item entry="r__supersample" group="mm_opt_video_adv" depend="vid"/>
-		</track_ssample>
     <combo_ssample x="194" y="0" width="245" height="21" list_length="4" always_show_scroll="0">
       <options_item entry="r3_msaa" group="mm_opt_video_adv" depend="vid"/>
       <text_color>
@@ -216,12 +222,6 @@
 			<options_item entry="r2_sun" group="mm_opt_video"/>
 		</check_r2_sun>
 
-    <cap_r1_no_detail_textures x="20" y="0" width="143" height="21">
-      <text font="letterica16" r="215" g="195" b="170">ui_mm_r1_no_detail_textures</text>
-    </cap_r1_no_detail_textures>
-    <check_r1_no_detail_textures x="194" y="0" width="30" height="21">
-      <options_item entry="r1_no_detail_textures" group="mm_opt_video"/>
-    </check_r1_no_detail_textures>
     
     <cap_r2_detail_bump x="20" y="0" width="143" height="21">
       <text font="letterica16" r="215" g="195" b="170">ui_mm_r2_detail_bump</text>
@@ -240,7 +240,7 @@
     <cap_r2_sun_quality x="20" y="0" width="143" height="21">
       <text font="letterica16" r="215" g="195" b="170">ui_mm_r2_sun_quality</text>
     </cap_r2_sun_quality>
-    <list_r2_sun_quality x="194" y="0" width="245" height="21" list_length="3">
+    <combo_r2_sun_quality x="194" y="0" width="245" height="21" list_length="3">
       <options_item entry="r2_sun_quality" group="mm_opt_video"/>
       <text_color>
         <e r="216" g="186" b="140"/>
@@ -248,7 +248,7 @@
       </text_color>
       <list_font_s r="240" g="217" b="182"/>
       <list_font	 r="216" g="186" b="140" font="letterica16"/>
-    </list_r2_sun_quality>
+    </combo_r2_sun_quality>
 
     <cap_r3_dynamic_wet_surfaces x="20" y="0" width="143" height="21">
       <text font="letterica16" r="215" g="195" b="170">ui_mm_r3_dynamic_wet_surfaces</text>
@@ -261,8 +261,11 @@
     <cap_light_distance x="20" y="0" width="143" height="21">
 			<text font="letterica16" r="215" g="195" b="170">ui_mm_light_distance</text>
 		</cap_light_distance>
-		<track_light_distance x="194" y="0" width="245" height="21">
+		<track_light_distance x="194" y="0" width="205" height="21">
 			<options_item entry="r2_slight_fade" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.1f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
 		</track_light_distance>
 		
 		<cap_npc_torch x="20" y="0" width="143" height="21">
@@ -275,8 +278,11 @@
 		<cap_particles_distance x="20" y="0" width="143" height="21">
 			<text font="letterica16" r="215" g="195" b="170">ui_mm_sun_quality</text>
 		</cap_particles_distance>
-		<track_particles_distance x="194" y="0" width="245" height="21" step="0.1">
+		<track_particles_distance x="194" y="0" width="205" height="21" step="0.1">
 			<options_item entry="r2_ls_squality" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.1f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
 		</track_particles_distance>
 		
 		<cap_vsync x="20" y="0" width="143" height="21">
@@ -348,25 +354,7 @@
       <options_item entry="r2_volumetric_lights" group="mm_opt_video_adv" depend="restart"/>
     </check_volumetric_light>
 
-    <cap_r3_msaa_alphatest x="20" y="0" width="143" height="21">
-      <text font="letterica16" r="215" g="195" b="170">ui_mm_msaa_alphatest</text>
-    </cap_r3_msaa_alphatest>
-    <combo_r3_msaa_alphatest x="194" y="0" width="245" height="21" always_show_scroll="1">
-      <options_item entry="r3_msaa_alphatest" group="mm_opt_video" depend="restart"/>
-      <text_color>
-        <e r="216" g="186" b="140"/>
-        <d color="ui_gray"/>
-      </text_color>
-      <list_font_s r="240" g="217" b="182"/>
-      <list_font	 r="216" g="186" b="140" font="letterica16"/>
-    </combo_r3_msaa_alphatest>
     
-    <cap_r3_msaa_opt x="20" y="0" width="143" height="21">
-      <text font="letterica16" r="215" g="195" b="170">ui_mm_r3_DX10_1</text>
-    </cap_r3_msaa_opt>
-    <check_r3_msaa_opt x="194" y="0" width="30" height="21">
-      <options_item entry="r3_use_dx10_1" group="mm_opt_video_adv" depend="vid"/>
-    </check_r3_msaa_opt> 
 	
 	<cap_r4_tessellation x="20" y="0" width="143" height="21">
       <text font="letterica16" r="215" g="195" b="170">ui_mm_r4_enable_tessellation</text>
@@ -375,6 +363,198 @@
       <options_item entry="r4_enable_tessellation" group="mm_opt_video_adv" depend="vid"/>
     </check_r4_tessellation>
 
+		<cap_detail_radius x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_detail_radius</text>
+		</cap_detail_radius>
+		<track_detail_radius x="194" y="0" width="205" height="21" step="5" is_integer="1">
+			<options_item entry="r__detail_radius" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%d">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_detail_radius>
+		<cap_wallmark_ttl x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_wallmark_ttl</text>
+		</cap_wallmark_ttl>
+		<track_wallmark_ttl x="194" y="0" width="205" height="21" step="5">
+			<options_item entry="r__wallmark_ttl" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.0f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_wallmark_ttl>
+		<cap_fps_limit x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_fps_limit</text>
+		</cap_fps_limit>
+		<track_fps_limit x="194" y="0" width="205" height="21" step="10" is_integer="1">
+			<options_item entry="rs_fps_limit" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%d">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_fps_limit>
+		<cap_always_active x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_always_active</text>
+		</cap_always_active>
+		<check_always_active x="194" y="0" width="30" height="21">
+			<options_item entry="rs_always_active" group="mm_opt_video_adv"/>
+		</check_always_active>
+		<group_r4 x="20" y="4" width="419" height="21">
+			<text font="graffiti19" r="227" g="199" b="178">ui_mm_group_r4</text>
+		</group_r4>
+		<group_r5_picture x="20" y="4" width="419" height="21">
+			<text font="graffiti19" r="227" g="199" b="178">ui_mm_group_r5_picture</text>
+		</group_r5_picture>
+		<cap_r5_scene_height x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_scene_height</text>
+		</cap_r5_scene_height>
+		<track_r5_scene_height x="194" y="0" width="205" height="21" step="60" is_integer="1">
+			<options_item entry="r5_scene_height" group="mm_opt_video_adv" depend="vid"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%d">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_r5_scene_height>
+		<cap_r5_aa x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_aa</text>
+		</cap_r5_aa>
+		<check_r5_aa x="194" y="0" width="30" height="21">
+			<options_item entry="r5_aa" group="mm_opt_video_adv"/>
+		</check_r5_aa>
+		<cap_r5_contrast x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_contrast</text>
+		</cap_r5_contrast>
+		<track_r5_contrast x="194" y="0" width="205" height="21" step="0.05">
+			<options_item entry="r5_contrast" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.2f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_r5_contrast>
+		<cap_r5_glow x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_glow</text>
+		</cap_r5_glow>
+		<track_r5_glow x="194" y="0" width="205" height="21" step="0.05">
+			<options_item entry="r5_glow" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.2f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_r5_glow>
+		<cap_r5_relief x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_relief</text>
+		</cap_r5_relief>
+		<track_r5_relief x="194" y="0" width="205" height="21" step="0.005">
+			<options_item entry="r5_relief" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.3f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_r5_relief>
+		<cap_mblur x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_mblur</text>
+		</cap_mblur>
+		<track_mblur x="194" y="0" width="205" height="21" step="0.05">
+			<options_item entry="r2_mblur" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.2f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_mblur>
+		<group_r5_light x="20" y="4" width="419" height="21">
+			<text font="graffiti19" r="227" g="199" b="178">ui_mm_group_r5_light</text>
+		</group_r5_light>
+		<cap_r5_bounce_rays x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_bounce_rays</text>
+		</cap_r5_bounce_rays>
+		<check_r5_bounce_rays x="194" y="0" width="30" height="21">
+			<options_item entry="r5_bounce_rays" group="mm_opt_video_adv"/>
+		</check_r5_bounce_rays>
+		<cap_r5_bounce_lumscale x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_bounce_lumscale</text>
+		</cap_r5_bounce_lumscale>
+		<track_r5_bounce_lumscale x="194" y="0" width="205" height="21" step="0.1">
+			<options_item entry="r5_bounce_lumscale" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.1f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_r5_bounce_lumscale>
+		<cap_r5_mirror_rays x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_mirror_rays</text>
+		</cap_r5_mirror_rays>
+		<check_r5_mirror_rays x="194" y="0" width="30" height="21">
+			<options_item entry="r5_mirror_rays" group="mm_opt_video_adv"/>
+		</check_r5_mirror_rays>
+		<cap_r5_sun_size x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_sun_size</text>
+		</cap_r5_sun_size>
+		<track_r5_sun_size x="194" y="0" width="205" height="21" step="0.05">
+			<options_item entry="r5_sun_size" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.2f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_r5_sun_size>
+		<cap_r5_light_size x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_light_size</text>
+		</cap_r5_light_size>
+		<track_r5_light_size x="194" y="0" width="205" height="21" step="0.01">
+			<options_item entry="r5_light_size" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.2f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_r5_light_size>
+		<cap_r5_cloud_shade x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_cloud_shade</text>
+		</cap_r5_cloud_shade>
+		<track_r5_cloud_shade x="194" y="0" width="205" height="21" step="0.05">
+			<options_item entry="r5_cloud_shade" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.2f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_r5_cloud_shade>
+		<cap_r5_actor_shadow x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_actor_shadow</text>
+		</cap_r5_actor_shadow>
+		<check_r5_actor_shadow x="194" y="0" width="30" height="21">
+			<options_item entry="r5_actor_shadow" group="mm_opt_video_adv"/>
+		</check_r5_actor_shadow>
+		<group_r5_air x="20" y="4" width="419" height="21">
+			<text font="graffiti19" r="227" g="199" b="178">ui_mm_group_r5_air</text>
+		</group_r5_air>
+		<cap_r5_air_rays x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_air_rays</text>
+		</cap_r5_air_rays>
+		<check_r5_air_rays x="194" y="0" width="30" height="21">
+			<options_item entry="r5_air_rays" group="mm_opt_video_adv"/>
+		</check_r5_air_rays>
+		<cap_r5_air_haze x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_air_haze</text>
+		</cap_r5_air_haze>
+		<track_r5_air_haze x="194" y="0" width="205" height="21" step="0.1">
+			<options_item entry="r5_air_haze" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.1f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_r5_air_haze>
+		<cap_r5_smoke_rays x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_smoke_rays</text>
+		</cap_r5_smoke_rays>
+		<check_r5_smoke_rays x="194" y="0" width="30" height="21">
+			<options_item entry="r5_smoke_rays" group="mm_opt_video_adv"/>
+		</check_r5_smoke_rays>
+		<cap_r5_smoke_volume x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_smoke_volume</text>
+		</cap_r5_smoke_volume>
+		<combo_r5_smoke_volume x="194" y="0" width="245" height="21" list_length="4" always_show_scroll="0">
+			<options_item entry="r5_smoke_volume" group="mm_opt_video_adv"/>
+			<text_color>
+				<e r="216" g="186" b="140"/>
+				<d color="ui_gray"/>
+			</text_color>
+			<list_font_s r="240" g="217" b="182"/>
+			<list_font	 r="216" g="186" b="140" font="letterica16"/>
+		</combo_r5_smoke_volume>
+		<cap_smoke_amount x="20" y="0" width="170" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_smoke_amount</text>
+		</cap_smoke_amount>
+		<track_smoke_amount x="194" y="0" width="205" height="21" step="0.1">
+			<options_item entry="smoke_amount" group="mm_opt_video_adv"/>
+			<output_wnd x="211" y="0" width="34" height="21" format="%.1f">
+				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
+			</output_wnd>
+		</track_smoke_amount>
     <btn_to_simply x="342" y="325" width="111" height="29">
 			<text align="c" font="letterica16" r="227" g="199" b="178">ui_mm_simply</text>	
 			<texture>ui_button_ordinary</texture>			

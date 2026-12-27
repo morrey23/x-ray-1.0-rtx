@@ -78,6 +78,14 @@ xr_token							qminmax_sm_token					[ ]={
 	{ 0,							0												}
 };
 
+xr_token							qsmoke_volume_token					[ ]={
+	{ "st_opt_off",					0												},
+	{ "st_opt_low",					1												},
+	{ "st_opt_medium",				2												},
+	{ "st_opt_high",				3												},
+	{ 0,							0												}
+};
+
 //	“Off”
 //	“DX10.0 style [Standard]”
 //	“DX10.1 style [Higher quality]”
@@ -235,6 +243,18 @@ float		ps_r2_dof_kernel_size		= 5.0f;						//	7.0f
 float		ps_r3_dyn_wet_surf_near		= 10.f;				// 10.0f
 float		ps_r3_dyn_wet_surf_far		= 30.f;				// 30.0f
 int			ps_r3_dyn_wet_surf_sm_res	= 256;				// 256
+
+// R5, both renderers know them : who changes from one to the other finds them as he left them
+float		ps_r5_sun_size				= 0.27f;			// the real sun
+float		ps_r5_light_size			= 0.04f;			// a bulb
+float		ps_r5_bounce_lumscale		= 1.3f;
+float		ps_r5_air_haze				= 1.f;
+float		ps_r5_cloud_shade			= 0.65f;
+u32			ps_r5_smoke_volume			= 2;
+float		ps_r5_relief				= 0.03f;
+float		ps_r5_contrast				= 1.4f;
+float		ps_r5_glow					= 0.15f;
+int			ps_r5_scene_height			= 720;
 
 
 //- Mad Max
@@ -900,7 +920,6 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r2_ssao_hdao",					&ps_r2_ls_flags_ext,		R2FLAGEXT_SSAO_HDAO);//Need restart
 	CMD3(CCC_Mask,		"r4_enable_tessellation",		&ps_r2_ls_flags_ext,		R2FLAGEXT_ENABLE_TESSELLATION);//Need restart
 	CMD3(CCC_Mask,		"r4_wireframe",					&ps_r2_ls_flags_ext,		R2FLAGEXT_WIREFRAME);//Need restart
-#ifdef USE_DXR
 	CMD4(CCC_Float,		"r5_sun_size",					&ps_r5_sun_size,			0.f,	5.f);
 	CMD4(CCC_Float,		"r5_light_size",				&ps_r5_light_size,			0.f,	0.5f);
 	CMD3(CCC_Mask,		"r5_bounce_rays",				&ps_r2_ls_flags_ext,		R2FLAGEXT_BOUNCE_RAYS);
@@ -911,12 +930,13 @@ void		xrRender_initconsole	()
 	CMD3(CCC_Mask,		"r5_actor_shadow",				&ps_r2_ls_flags_ext,		R2FLAGEXT_ACTOR_SHADOW);
 	CMD4(CCC_Float,		"r5_air_haze",					&ps_r5_air_haze,			0.f,	5.f);
 	CMD4(CCC_Float,		"r5_cloud_shade",				&ps_r5_cloud_shade,			0.f,	1.f);
-	CMD4(CCC_Integer,	"r5_smoke_volume",				&ps_r5_smoke_volume,		0,		3);
+	CMD3(CCC_Token,		"r5_smoke_volume",				&ps_r5_smoke_volume,		qsmoke_volume_token);
 	CMD4(CCC_Float,		"r5_relief",					&ps_r5_relief,				0.f,	0.1f);
 	CMD4(CCC_Float,		"r5_contrast",					&ps_r5_contrast,			1.f,	2.f);
 	CMD4(CCC_Float,		"r5_glow",						&ps_r5_glow,				0.f,	1.f);
 	CMD4(CCC_Integer,	"r5_scene_height",				&ps_r5_scene_height,		360,	2160);
 	CMD3(CCC_Mask,		"r5_aa",						&ps_r2_ls_flags_ext,		R2FLAGEXT_AA);
+#ifdef USE_DXR
 	CMD1(CCC_RaysTime,	"r5_rays_time");
 	CMD1(CCC_Lamps,		"r5_lamps");
 #endif

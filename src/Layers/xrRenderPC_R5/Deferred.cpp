@@ -605,7 +605,6 @@ void CDeferred::Unload()
 // The frame
 
 extern float r_ssaGLOD_start, r_ssaGLOD_end;
-float ps_r5_relief = 0.03f;
 
 bool CDeferred::IsNew(const SPass* pass)
 {

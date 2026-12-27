@@ -18,14 +18,6 @@
 #include "xrEngine/xr_object.h"
 #include "xrEngine/CustomHUD.h"
 
-float ps_r5_sun_size = 0.27f;   // the real sun
-float ps_r5_light_size = 0.04f; // a bulb
-float ps_r5_bounce_lumscale = 1.3f;
-float ps_r5_air_haze = 1.f;
-float ps_r5_cloud_shade = 0.65f;
-int ps_r5_smoke_volume = 2;
-int ps_r5_scene_height = 720;
-
 // params in rays.h
 struct CRayTracer::SRays
 {

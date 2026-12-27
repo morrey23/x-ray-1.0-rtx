@@ -5,225 +5,103 @@ end
 
 function opt_video_adv:__finalize()
 end
--- R1 only
-function only_1_mode(ctrl, _id, _ssample_trb_val, _ssample_cb_val)
-	local bEnabled	= _id==0
-	ctrl:Enable		(bEnabled)
+
+local row_height = 30
+
+-- a row that the chosen renderer has not takes no place in the list
+local function show_row(row, visible)
+	row:Show		(visible)
+	row:Enable		(visible)
+	row:SetHeight	(visible and row_height or 0)
 end
 
---R1 && R2a
-function only_12_mode(ctrl, _id, _ssample_trb_val, _ssample_cb_val)
-	local bEnabled	= _id<=1
-	ctrl:Enable		(bEnabled)
+-- the ids of the renderers are those of vid_quality_token in EngineAPI.cpp
+local function only_r4(row, _id)
+	show_row(row, _id == 5)
 end
 
--- >=R2a
-function only_2a_and_more_mode(ctrl, _id, _ssample_trb_val, _ssample_cb_val)
-	local bEnabled	= _id>=1
-	ctrl:Enable		(bEnabled)
+local function only_r5(row, _id)
+	show_row(row, _id == 6)
 end
 
--- >=R2
-function only_2_and_more_mode(ctrl, _id, _ssample_trb_val, _ssample_cb_val)
-	local bEnabled	= _id>=2
-	ctrl:Enable		(bEnabled)
-end
+-- the kind of the control, its name in ui_mm_opt.xml behind cap_ and the kind, the renderer that has it : without one both have
+local rows = {
+	{ "track",	"vis_dist"					},
+	{ "track",	"texture_lod"				},
+	{ "track",	"detail_density"			},
+	{ "track",	"detail_radius"				},
+	{ "track",	"light_distance"			},
+	{ "track",	"wallmark_ttl"				},
+	{ "check",	"npc_torch"					},
+	{ "check",	"dof"						},
+	{ "check",	"vsync"						},
+	{ "track",	"fps_limit"					},
+	{ "check",	"always_active"				},
 
--- >=R2.5
-function only_25_and_more_mode(ctrl, _id, _ssample_trb_val, _ssample_cb_val)
-	local bEnabled	= _id>=3
-	ctrl:Enable		(bEnabled)
-end
+	{ "group",	"r4",						only_r4 },
+	{ "combo",	"ssample",					only_r4 },
+	{ "track",	"aniso",					only_r4 },
+	{ "track",	"geometry_lod",				only_r4 },
+	{ "check",	"r2_sun",					only_r4 },
+	{ "combo",	"r2_sun_quality",			only_r4 },
+	{ "track",	"particles_distance",		only_r4 },
+	{ "combo",	"sun_shafts",				only_r4 },
+	{ "check",	"volumetric_light",			only_r4 },
+	{ "combo",	"ssao",						only_r4 },
+	{ "check",	"r2_detail_bump",			only_r4 },
+	{ "check",	"r2_steep_parallax",		only_r4 },
+	{ "check",	"r4_tessellation",			only_r4 },
+	{ "check",	"r3_dynamic_wet_surfaces",	only_r4 },
+	{ "check",	"soft_water",				only_r4 },
+	{ "check",	"soft_particles",			only_r4 },
+	{ "check",	"60hz",						only_r4 },
 
--- >=R3
-function only_3_and_more_mode(ctrl, _id, _ssample_trb_val, _ssample_cb_val)
-	local bEnabled	= _id>=4
-	ctrl:Enable		(bEnabled)
-end
+	{ "group",	"r5_picture",				only_r5 },
+	{ "track",	"r5_scene_height",			only_r5 },
+	{ "check",	"r5_aa",					only_r5 },
+	{ "track",	"r5_contrast",				only_r5 },
+	{ "track",	"r5_glow",					only_r5 },
+	{ "track",	"r5_relief",				only_r5 },
+	{ "track",	"mblur",					only_r5 },
+	{ "group",	"r5_light",					only_r5 },
+	{ "check",	"r5_bounce_rays",			only_r5 },
+	{ "track",	"r5_bounce_lumscale",		only_r5 },
+	{ "check",	"r5_mirror_rays",			only_r5 },
+	{ "track",	"r5_sun_size",				only_r5 },
+	{ "track",	"r5_light_size",			only_r5 },
+	{ "track",	"r5_cloud_shade",			only_r5 },
+	{ "check",	"r5_actor_shadow",			only_r5 },
+	{ "group",	"r5_air",					only_r5 },
+	{ "check",	"r5_air_rays",				only_r5 },
+	{ "track",	"r5_air_haze",				only_r5 },
+	{ "check",	"r5_smoke_rays",			only_r5 },
+	{ "combo",	"r5_smoke_volume",			only_r5 },
+	{ "track",	"smoke_amount",				only_r5 },
+}
 
-function only_r3_and_r3msaa_more_than_zero(ctrl, _id, _ssample_trb_val, _ssample_cb_val)
-	local bEnabled	= (_id==4)	
-	ctrl:Enable		(bEnabled)
-end
-
-function only_3_and_more_mode_visible(ctrl, _id, _ssample_trb_val, _ssample_cb_val)
-	local bEnabled	= _id>=4
-	ctrl:Enable		(bEnabled)
-	ctrl:Show		(bEnabled)
-end
-
-function only_3_and_more_mode_invisible(ctrl, _id, _ssample_trb_val, _ssample_cb_val)
-	local bEnabled	= _id<4
-	ctrl:Enable		(bEnabled)
-	ctrl:Show		(bEnabled)
-end
-
--- >=R4
-
-function only_4_mode(ctrl, _id)    
-    local bEnabled	= _id >= 5
-	ctrl:Enable		(bEnabled)
-end
-
-function supersample_more_than_1(ctrl, _id, _ssample_trb_val, _ssample_cb_val)
-	local bEnabled	= _ssample_trb_val>1
-	ctrl:Enable		(bEnabled)
-end
-
-function dx_level_ge_655361(ctrl, _id, _ssample_trb_val, _ssample_cb_val)
-	local bEnabled	= render_get_dx_level()>=655361
-	ctrl:Enable		(bEnabled)
-end
+local controls = { track = "InitTrackBar", check = "InitCheck", combo = "InitComboBox" }
 
 function opt_video_adv:InitControls(x, y, xml, handler)
-	local ctl
 	self:Init									(x,y, 738, 416)
 	self:SetAutoDelete							(true)
-	
+
 	self.bk			= xml:InitFrame				("frame_videoadv", self)
 	self.scroll_v	= xml:InitScrollView		("video_adv:scroll_v", self)
 
-local _st		= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_vis_dist",				_st)
-	xml:InitTrackBar							("video_adv:track_vis_dist",			_st)
+	for _, row in ipairs(rows) do
+		local kind, name, only = row[1], row[2], row[3]
+		local _st	= xml:InitStatic			("video_adv:templ_item", self.scroll_v)
+		if kind == "group" then
+			xml:InitStatic						("video_adv:group_"..name, _st)
+		else
+			xml:InitStatic						("video_adv:cap_"..name, _st)
+			xml[controls[kind]]					(xml, "video_adv:"..kind.."_"..name, _st)
+		end
+		if only then
+			handler.m_preconditions[_st]		= only
+		end
+	end
 
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_geometry_lod",			_st)
-	xml:InitTrackBar							("video_adv:track_geometry_lod",		_st)
-
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_texture_lod",			_st)
-	xml:InitTrackBar							("video_adv:track_texture_lod",			_st)
-	
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_aniso",					_st)
-	xml:InitTrackBar							("video_adv:track_aniso",				_st)
-	
---    
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_ssample",				_st)
-	ctl				= xml:InitTrackBar			("video_adv:track_ssample",				_st)
-	handler.ss_trb	= ctl
-	handler:Register(ctl, "trb_ssample")
-	handler.m_preconditions[ctl]				= only_3_and_more_mode_invisible
-
-	ctl				= xml:InitComboBox			("video_adv:combo_ssample",				_st)
-	handler.ss_cb	= ctl
-	handler:Register(ctl, "cb_ssample")
-	handler.m_preconditions[ctl]				= only_3_and_more_mode_visible
-          
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_detail_density",		_st)
-	xml:InitTrackBar							("video_adv:track_detail_density",		_st)
-
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_r2_sun",				_st)
-	ctl			= xml:InitCheck					("video_adv:check_r2_sun",				_st)
-	handler.m_preconditions[ctl]		= only_2_and_more_mode
-	
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_light_distance",		_st)
-	ctl				= xml:InitTrackBar			("video_adv:track_light_distance",		_st)
-	handler.m_preconditions[ctl]		= only_2a_and_more_mode
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_particles_distance",	_st)
-	ctl				= xml:InitTrackBar			("video_adv:track_particles_distance",	_st)
-	handler.m_preconditions[ctl]		= only_2a_and_more_mode
-
-	_st											= xml:InitStatic						("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_npc_torch",				_st)
-	xml:InitCheck								("video_adv:check_npc_torch",			_st)
-
--- r1_no_detail_textures	r1 only
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_r1_no_detail_textures",	_st)
-	ctl			= xml:InitCheck					("video_adv:check_r1_no_detail_textures",_st)
-	handler.m_preconditions[ctl]		= only_1_mode
-
--- r2_detail_bump			=>r2
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_r2_detail_bump",	_st)
-	ctl			= xml:InitCheck					("video_adv:check_r2_detail_bump",_st)
-	handler.m_preconditions[ctl]		= only_2_and_more_mode
-
--- r2_steep_parallax		>r2
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_r2_steep_parallax",	_st)
-	ctl			= xml:InitCheck					("video_adv:check_r2_steep_parallax",_st)
-	handler.m_preconditions[ctl]		= only_25_and_more_mode
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_r2_sun_quality",	_st)
-	ctl			= xml:InitComboBox				("video_adv:list_r2_sun_quality",_st)
-	handler.m_preconditions[ctl]		= only_25_and_more_mode
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_sun_shafts",			_st)
-	ctl				= xml:InitComboBox			("video_adv:combo_sun_shafts",			_st)
-	handler.m_preconditions[ctl]		= only_25_and_more_mode
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_ssao",					_st)
-	ctl				= xml:InitComboBox			("video_adv:combo_ssao",				_st)
-	handler.m_preconditions[ctl]		= only_25_and_more_mode
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_soft_water",			_st)
-	ctl				= xml:InitCheck				("video_adv:check_soft_water",			_st)
-	handler.m_preconditions[ctl]		= only_25_and_more_mode
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_soft_particles",		_st)
-	ctl				= xml:InitCheck				("video_adv:check_soft_particles",		_st)
-	handler.m_preconditions[ctl]		= only_25_and_more_mode
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_dof",					_st)
-	ctl				= xml:InitCheck				("video_adv:check_dof",					_st)
-	handler.m_preconditions[ctl]		= only_25_and_more_mode
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_volumetric_light",		_st)
-	ctl				= xml:InitCheck				("video_adv:check_volumetric_light",	_st)
-	handler.m_preconditions[ctl]		= only_25_and_more_mode
-
--- r3_dynamic_wet_surfaces	>r25
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_r3_dynamic_wet_surfaces",	_st)
-	ctl			= xml:InitCheck					("video_adv:check_r3_dynamic_wet_surfaces",_st)
-	handler.m_preconditions[ctl]				= only_3_and_more_mode
-	
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_r3_msaa_alphatest",	_st)
-	ctl			= xml:InitComboBox				("video_adv:combo_r3_msaa_alphatest",_st)
-	handler.m_preconditions[ctl]				= only_r3_and_r3msaa_more_than_zero
-	handler.r3_msaa_alphatest					= ctl
-	
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_r3_msaa_opt",	_st)
-	ctl			= xml:InitCheck					("video_adv:check_r3_msaa_opt",_st)
-	handler.m_preconditions[ctl]				= only_r3_and_r3msaa_more_than_zero
-	handler.chk_r3_msaa_opt						= ctl
-	handler:Register							(ctl, "check_r3_msaa_opt")	
-
--- r4_enable_tessellation		only r4
-	_st            = xml:InitStatic			    ("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic                              ("video_adv:cap_r4_tessellation",   _st)
-	ctl            = xml:InitCheck              ("video_adv:check_r4_tessellation", _st)
-	handler.m_preconditions[ctl]		        = only_4_mode
-
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_vsync",					_st)
-	xml:InitCheck								("video_adv:check_vsync",				_st)
-	
-	_st				= xml:InitStatic			("video_adv:templ_item",				self.scroll_v)
-	xml:InitStatic								("video_adv:cap_60hz",					_st)
-	xml:InitCheck								("video_adv:check_60hz",				_st)
-
-	btn		= xml:Init3tButton					("video_adv:btn_to_simply",	self)	
-	handler:Register							(btn, "btn_simply_graphic")	
+	local btn		= xml:Init3tButton			("video_adv:btn_to_simply",	self)
+	handler:Register							(btn, "btn_simply_graphic")
 end

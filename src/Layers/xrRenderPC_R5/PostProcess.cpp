@@ -26,9 +26,6 @@ static void GetWeights(float radius, float sum, Fvector4& near_steps, Fvector4& 
     far_steps.set(weights[5], weights[6], weights[7], weights[0]);
 }
 
-float ps_r5_contrast = 1.4f;
-float ps_r5_glow = .15f;
-
 CPostProcess::CPostProcess()
 {
     m_history_frame = u32(-1);

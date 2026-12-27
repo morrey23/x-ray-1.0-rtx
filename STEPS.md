@@ -1,8 +1,8 @@
 # Where every feature came from / Откуда какая фича
 
-The new fight step by step, 457 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
+The new fight step by step, 464 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
 
-Новый бой по шагам, их 457, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
+Новый бой по шагам, их 464, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
 
 - [Smart covers without marks / Умные укрытия без разметки](#s1): 80
 - [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 27
@@ -24,6 +24,7 @@ The new fight step by step, 457 steps, so that anybody can take what they need. 
 - [Light of the R5 renderer / Свет рендера R5](#s18): 10
 - [Weather: fog, rain, wind / Погода: туман, дождь, ветер](#s19): 14
 - [Crows / Вороны](#s20): 3
+- [The options menu / Меню настроек](#s21): 5
 
 <a id="s1"></a>
 ## Smart covers without marks / Умные укрытия без разметки
@@ -498,6 +499,17 @@ Files / файлы (`src/xrGame`): `ai/crow/ai_crow.cpp`, `ai/crow/ai_crow.h`, `
 - [`7914bdaf`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7914bdaf271fd50af57a2e957d91759d57717258) The crows sit where they are seen: under the open sky, and rather on a roof or a pole than in a tree
 - [`7e71596a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7e71596aba9057fcf95688cba249d425f9300dfb) The measures of the crows are gone
 
+<a id="s21"></a>
+## The options menu / Меню настроек
+
+Files / файлы (`src/xrGame`): `gamedata/config/rspec_minimum.ltx`, `gamedata/config/ui/ui_mm_opt.xml`, `gamedata/scripts/ui_mm_opt_video_adv.script`, `gamedata/config/rspec_default.ltx`, `gamedata/config/rspec_extreme.ltx`, `gamedata/config/rspec_high.ltx`
+
+- [`64249f7f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/64249f7fcfbee851647fd61e6952882809d30428) The options show the renderers that are there, R4 and R5, and of the advanced settings those that the chosen one has; the presets set R5 too. A slider can say its number, as in Call of Pripyat; R4 keeps the settings of R5
+- [`61c0a23b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/61c0a23ba8a6c2e81b39800196e2ab2a6d8439c1) The rows of the options are made through the object : luabind calls no method of a class by itself, and the menu fell
+- [`68b292da`](https://github.com/morrey23/x-ray-1.0-rtx/commit/68b292dac5b5e67d9f55600b5e82e699e26b7264) The menu says the version of Shadow of Chernobyl, 1.0006, and not that of Clear Sky
+- [`afdb5bd5`](https://github.com/morrey23/x-ray-1.0-rtx/commit/afdb5bd5f01de296ad6b47e0c1be996765cf443d) The lowest preset asked for grass thinner than is allowed and was not heard
+- [`619defee`](https://github.com/morrey23/x-ray-1.0-rtx/commit/619defee4237dc34879bd69c451608dfbaed69be) How many rows the scene has is set up with the device, the menu starts the video anew after a change
+
 <a id="other"></a>
 ## Other / Остальное
 
@@ -611,3 +623,5 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_a
 - [`4c25a936`](https://github.com/morrey23/x-ray-1.0-rtx/commit/4c25a936265a059c346ee98d9ab6b72946fb9ae3) probe/covers: the torch is switched on by its key
 - [`5b2e3488`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5b2e3488baa817291765363d73d703940ae137e6) Probe: a squad has groups 0 to 31, the yard took number 32 and wrote past the end
 - [`1658a4a4`](https://github.com/morrey23/x-ray-1.0-rtx/commit/1658a4a4b6f2662672a23349d3cd8776ece4a9c0) probe/covers: COOL=yes, a fight that nobody looks at runs without the rays
+- [`cab23cdd`](https://github.com/morrey23/x-ray-1.0-rtx/commit/cab23cdd23b4b469727b57b60291afffb95a9db4) probe/covers: film.sh, the yard in the sun for a film, masters against a crowd of novices; cover.sh takes the frames, the minutes, the heat and the size of the window
+- [`7790a95f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/7790a95fef9025c3d18f615b17ac90e9661ce8f9) probe/covers: the library that knows the version goes with the others
