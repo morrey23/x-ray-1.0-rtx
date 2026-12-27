@@ -6,6 +6,7 @@ film = { bodies = {}, most = 14 }
 -- the oldest bodies go away where they are too many
 function film.look()
 	yard.look()
+	yard.peace()		-- the new ones come as enemies of the actor
 	launchers.arm()
 	for _, id in ipairs(fight.ids) do
 		local n = level.object_by_id(id)

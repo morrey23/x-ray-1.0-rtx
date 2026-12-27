@@ -1833,6 +1833,58 @@ static float way_length								(u32 start_vertex_id, const Fvector &start, u32 f
 	return								(result + corner.distance_to(last) + last.distance_to(finish));
 }
 
+// Where he looks for an enemy who is out of sight. As long as nothing is between them it is where he remembers him. Behind a wall it is where that one would
+// come into view first on his way here : a door, a gap, the end of the wall
+Fvector CAI_Stalker::expected_place					(const MemorySpace::CMemoryInfo &enemy)
+{
+	static const u32					interval = 1500;		// of a man of the middle rank
+	static const float					same_place = 1.f;
+	static const float					eye_height = 1.6f, chest_height = 1.2f;	// what he looks over is not in his way, though he may crouch now
+	static const float					min_shoot_factor = .5f;
+	static const float					max_length = 60.f;
+	static const u32					max_vertex_count = 4096;
+
+	Fvector const						position = enemy.m_object_params.m_position;
+	// in a pose he has one side to look to
+	if (combat_action(StalkerDecisionSpace::eWorldOperatorInSmartCover))
+		return							(position);
+
+	if ((Device.dwTimeGlobal < m_expected_time) && m_expected_for.similar(position,same_place))
+		return							(m_expected_place.similar(m_expected_for) ? position : m_expected_place);
+
+	m_expected_time						= Device.dwTimeGlobal + iFloor(rank_delay()*float(interval));
+	m_expected_for						= position;
+	m_expected_place					= position;
+
+	Fvector const						eyes = Fvector().set(Position().x,Position().y + eye_height,Position().z);
+	auto								sees = [&](const Fvector &place) {
+		return							(smart_cover::shoot_factor(eyes,Fvector().set(place.x,place.y + chest_height,place.z),this) >= min_shoot_factor);
+	};
+	if (sees(position))
+		return							(position);
+
+	CLevelGraph const					&graph = ai().level_graph();
+	u32 const							start_vertex_id = enemy.m_object_params.m_level_vertex_id;
+	xr_vector<u32>						path;
+	if (!graph.valid_vertex_id(start_vertex_id) || !ai().graph_engine().search(graph,start_vertex_id,ai_location().level_vertex_id(),&path,GraphEngineSpace::CBaseParameters(max_length,u32(-1),max_vertex_count)))
+		return							(position);
+
+	Fvector								last = position;
+	for (u32 vertex_id : path) {
+		Fvector const					place = graph.vertex_position(vertex_id);
+		if (place.similar(last,same_place))
+			continue;
+
+		last							= place;
+		if (!sees(place))
+			continue;
+
+		m_expected_place				= place;
+		break;
+	}
+	return								(m_expected_place);
+}
+
 // He leaves the pose by a jump over his own cover if he goes forwards and it is shorter so, or if a grenade lies on his side of it
 bool CAI_Stalker::find_cover_hurdle					(const CStalkerCombatActionSmartCover &action)
 {
