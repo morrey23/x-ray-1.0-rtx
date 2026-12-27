@@ -26,7 +26,19 @@ function film.storm(community)
 	yard.army = { community = "monolith", section = "mil_monolit_rush_respawn_1", guns = { "wpn_groza", "wpn_pkm", "wpn_spas12", "wpn_svd", "wpn_groza", "wpn_spas12", "wpn_abakan", "wpn_spas12", "wpn_groza" }, ranks = { 950, 900, 850, 950, 700, 900, 800, 750, 900 }, things = things }
 	yard.gang = { community = community, section = "mil_freedom_respawn_3", guns = { "wpn_groza", "wpn_spas12", "wpn_abakan", "wpn_pkm", "wpn_spas12" }, ranks = { 850, 600, 700, 900, 500 }, things = things }
 	yard.least = 3
+	film.barrel_count = 12
 	log(string.format("FILM %s at %.1f %.1f %.1f, the Monolith comes from %.1f %.1f %.1f", community, yard.center.x, yard.center.y, yard.center.z, yard.from.p.x, yard.from.p.y, yard.from.p.z))
+end
+-- barrels that explode lie where they fight, new ones come for those that are gone
+function film.barrels(most)
+	local count = 0
+	for i = 1, 65534 do local o = level.object_by_id(i) if o and o:section() == "explosive_barrel" and o:position():distance_to(yard.center) < 60 then count = count + 1 end end
+	for k = count + 1, most do
+		local t, a = 0.15 + 0.75 * math.random(), 2 * math.pi * math.random()
+		local x, z = yard.center.x + (yard.from.p.x - yard.center.x) * t + 9 * math.sin(a), yard.center.z + (yard.from.p.z - yard.center.z) * t + 9 * math.cos(a)
+		local lv = level.vertex_id(vector():set(x, yard.center.y + (yard.from.p.y - yard.center.y) * t, z))
+		if lv and lv < 4294967295 then local p = level.vertex_position(lv) alife():create("explosive_barrel", vector():set(p.x, p.y + 0.15, p.z), lv, db.actor:game_vertex_id()) end
+	end
 end
 -- the oldest bodies go away where they are too many
 function film.look()
@@ -35,6 +47,7 @@ function film.look()
 	yard.look()
 	yard.peace()		-- the new ones come as enemies of the actor
 	launchers.arm()
+	if film.barrel_count then film.barrels(film.barrel_count) end
 	for _, id in ipairs(fight.ids) do
 		local n = level.object_by_id(id)
 		if n and not n:alive() and not film.bodies[id] then film.bodies[id] = true table.insert(film.bodies, id) end
