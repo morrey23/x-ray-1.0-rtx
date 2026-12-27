@@ -22,11 +22,11 @@ function film.storm(community)
 	yard.from = military.outside(yard.center, 45)
 	yard.seat = military.outside(yard.center, 80) or yard.from
 	db.actor:set_actor_position(vector():set(yard.seat.p.x, yard.seat.p.y + 0.2, yard.seat.p.z))
-	local things = { "medkit", "medkit", "bandage", "grenade_f1", "grenade_f1", "grenade_gd-05", "wpn_knife" }
+	local things = { "medkit", "bandage", "grenade_f1", "grenade_f1", "grenade_f1", "grenade_rgd5", "grenade_rgd5", "wpn_knife" }
 	yard.army = { community = "monolith", section = "mil_monolit_rush_respawn_1", guns = { "wpn_groza", "wpn_pkm", "wpn_spas12", "wpn_svd", "wpn_groza", "wpn_spas12", "wpn_abakan", "wpn_spas12", "wpn_groza" }, ranks = { 950, 900, 850, 950, 700, 900, 800, 750, 900 }, things = things }
 	yard.gang = { community = community, section = "mil_freedom_respawn_3", guns = { "wpn_groza", "wpn_spas12", "wpn_abakan", "wpn_pkm", "wpn_spas12" }, ranks = { 850, 600, 700, 900, 500 }, things = things }
 	yard.least = 3
-	film.barrel_count = 12
+	film.barrel_count = 22
 	film.third = { community = "dolg", section = "bar_dolg_respawn_3", guns = { "wpn_groza", "wpn_spas12", "wpn_pkm", "wpn_abakan", "wpn_spas12", "wpn_groza" }, ranks = { 900, 800, 850, 600, 500, 950 }, things = things, from = film.aside(yard.center, 45, yard.from.p) }
 	log(string.format("FILM %s at %.1f %.1f %.1f, the Monolith comes from %.1f %.1f %.1f", community, yard.center.x, yard.center.y, yard.center.z, yard.from.p.x, yard.from.p.y, yard.from.p.z))
 end
