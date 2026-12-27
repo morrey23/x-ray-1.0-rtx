@@ -38,11 +38,11 @@ function yard.go()
 end
 function yard.storm()
 	yard.soldiers = {}
-	spawn(yard.soldiers, "military", 21, "esc_soldier_respawn_1", yard.from.p, yard.from.lv, yard.army.guns, yard.army.ranks, yard.army.things)
+	spawn(yard.soldiers, yard.army.community or "military", 21, yard.army.section or "esc_soldier_respawn_1", yard.from.p, yard.from.lv, yard.army.guns, yard.army.ranks, yard.army.things)
 end
 function yard.guard()
 	yard.bandits = {}
-	spawn(yard.bandits, "bandit", 22, "esc_stalker_respawn_1", yard.center, yard.lv, yard.gang.guns, yard.gang.ranks, yard.gang.things)
+	spawn(yard.bandits, yard.gang.community or "bandit", 22, yard.gang.section or "esc_stalker_respawn_1", yard.center, yard.lv, yard.gang.guns, yard.gang.ranks, yard.gang.things)
 end
 -- they learn of each other, a side that is beaten comes anew
 function yard.look()
@@ -53,12 +53,12 @@ function yard.look()
 	for i = 1, 65534 do
 		local n = level.object_by_id(i)
 		if n and n:clsid() == clsid.script_stalker and n:alive() and n:position():distance_to(yard.center) < 90 then
-			if n:character_community() == "military" then table.insert(a, n) elseif n:character_community() == "bandit" then table.insert(b, n) end
+			if n:character_community() == (yard.army.community or "military") then table.insert(a, n) elseif n:character_community() == (yard.gang.community or "bandit") then table.insert(b, n) end
 		end
 	end
 	for _, x in ipairs(a) do for _, y in ipairs(b) do
 		if not x:best_enemy() then x:make_object_visible_somewhen(y) end
 		if not y:best_enemy() then y:make_object_visible_somewhen(x) end
 	end end
-	log(string.format("YARD alive : %d soldiers, %d bandits", #a, #b))
+	log(string.format("YARD alive : %d of %s, %d of %s", #a, yard.army.community or "soldiers", #b, yard.gang.community or "bandits"))
 end

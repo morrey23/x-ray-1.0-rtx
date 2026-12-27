@@ -3,6 +3,17 @@ yard.army = { guns = { "wpn_groza", "wpn_abakan", "wpn_spas12", "wpn_pkm", "wpn_
 yard.gang = { guns = { "wpn_ak74", "wpn_toz34", "wpn_ak74u", "wpn_ak74", "wpn_spas12", "wpn_bm16", "wpn_ak74", "wpn_ak74u", "wpn_toz34" }, ranks = { 800, 100, 150, 550, 600, 60, 120, 450, 80 }, things = { "medkit", "bandage", "grenade_rgd5", "wpn_pm", "ammo_9x18_fmj" } }
 yard.least = 1
 film = { bodies = {}, most = 14 }
+-- after yard.go() : the Monolith holds the yard and Dolg storms it, all of them know how to fight ; those who lived there go away
+function film.monolith()
+	local things = { "medkit", "medkit", "bandage", "grenade_f1", "grenade_f1", "grenade_gd-05", "wpn_knife" }
+	yard.army = { community = "dolg", section = "bar_dolg_respawn_3", guns = { "wpn_groza", "wpn_spas12", "wpn_pkm", "wpn_abakan", "wpn_spas12", "wpn_groza", "wpn_ak74" }, ranks = { 900, 750, 850, 600, 800, 500, 950 }, things = things }
+	yard.gang = { community = "monolith", section = "pri_monolith_respawn_2", guns = { "wpn_groza", "wpn_pkm", "wpn_spas12", "wpn_svd", "wpn_groza", "wpn_abakan", "wpn_spas12" }, ranks = { 950, 900, 850, 950, 700, 800, 900 }, things = things }
+	yard.least = 2
+	for i = 1, 65534 do
+		local o = alife():object(i)
+		if o and o.community and o:clsid() == clsid.script_stalker and o:community() == "bandit" and o.position:distance_to(yard.center) < 90 then alife():release(o, true) end
+	end
+end
 -- the oldest bodies go away where they are too many
 function film.look()
 	-- the game chooses another weather at every hour
