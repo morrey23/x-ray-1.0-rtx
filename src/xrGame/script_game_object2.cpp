@@ -332,9 +332,14 @@ void CScriptGameObject::SetActorPosition			(Fvector pos)
 
 void CScriptGameObject::SetActorDirection		(float dir)
 {
+	SetActorDirection						(dir,0.f);
+}
+
+void CScriptGameObject::SetActorDirection		(float dir, float pitch)
+{
 	CActor* actor = smart_cast<CActor*>(&object());
 	if(actor){
-		actor->cam_Active()->Set(dir,0,0);
+		actor->cam_Active()->Set(dir,pitch,0);
 //		actor->XFORM().setXYZ(0,dir,0);
 	}else
 		ai().script_engine().script_log		(ScriptStorage::eLuaMessageTypeError,"ScriptGameObject : attempt to call SetActorDirection method for non-actor object");
