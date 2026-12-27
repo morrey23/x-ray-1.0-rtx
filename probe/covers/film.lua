@@ -30,6 +30,46 @@ function film.storm(community)
 	film.third = { community = "dolg", section = "bar_dolg_respawn_3", guns = { "wpn_groza", "wpn_spas12", "wpn_pkm", "wpn_abakan", "wpn_spas12", "wpn_groza" }, ranks = { 900, 800, 850, 600, 500, 950 }, things = things, from = film.aside(yard.center, 45, yard.from.p) }
 	log(string.format("FILM %s at %.1f %.1f %.1f, the Monolith comes from %.1f %.1f %.1f", community, yard.center.x, yard.center.y, yard.center.z, yard.from.p.x, yard.from.p.y, yard.from.p.z))
 end
+-- one fight from its beginning to its end : eight of the Monolith against eight of the faction that lives there, nobody comes to help. Half a minute after it is over the next one begins
+function film.duel(community)
+	film.storm(community)
+	if not yard.center then return end
+	film.third, film.barrel_count, yard.least = nil, 5, -1
+	yard.from = military.outside(yard.center, 70) or yard.from
+	local things = { "medkit", "medkit", "bandage", "grenade_f1", "grenade_gd-05" }
+	yard.army.things, yard.gang.things = things, things
+	yard.army.guns = { "wpn_abakan", "wpn_g36", "wpn_ak74", "wpn_pkm", "wpn_abakan", "wpn_svd", "wpn_ak74", "wpn_g36" }
+	yard.army.ranks = { 950, 900, 850, 900, 800, 950, 750, 850 }
+	yard.gang.guns = { "wpn_abakan", "wpn_g36", "wpn_pkm", "wpn_ak74", "wpn_abakan", "wpn_g36", "wpn_svd", "wpn_ak74" }
+	yard.gang.ranks = { 950, 850, 900, 800, 850, 750, 900, 900 }
+	film.rounds = 1
+	for i = 1, 65534 do
+		local o = alife():object(i)
+		if o and o.community and o:clsid() == clsid.script_stalker and o.position:distance_to(yard.center) < 150 then alife():release(o, true) end
+	end
+end
+-- each keeps only the rifle that he has been given, and his pistol
+function film.one_gun(ids, guns)
+	for i, id in ipairs(ids or {}) do
+		local n = level.object_by_id(id)
+		if n and n:alive() then
+			local spare = {}
+			n:iterate_inventory(function(_, o) local s = o:section() if string.find(s, "^wpn_") and not string.find(s, "addon") and s ~= guns[i] and not string.find(s, "_pm") and not string.find(s, "fort") and not string.find(s, "usp") and not string.find(s, "colt") and not string.find(s, "walther") and not string.find(s, "sig") and not string.find(s, "beretta") and not string.find(s, "hpsa") then table.insert(spare, o:id()) end end, n)
+			for _, k in ipairs(spare) do local o = alife():object(k) if o then alife():release(o, true) end end
+		end
+	end
+end
+function film.next()
+	if not film.rounds then return end
+	local a, b = yard.living(yard.soldiers), yard.living(yard.bandits)
+	if a > 0 and b > 0 then film.over = nil return end
+	film.over = film.over or time_global()
+	if time_global() < film.over + 30000 then return end
+	for _, id in ipairs(fight.ids) do local o = alife():object(id) if o then alife():release(o, true) end end
+	fight.ids, film.bodies, film.over, film.rounds = {}, {}, nil, film.rounds + 1
+	yard.guard() yard.storm()
+	log("FILM the fight " .. film.rounds .. " begins")
+end
 -- a place so far from the center, not on the side of the other one
 function film.aside(center, distance, other)
 	local best, value = nil, 1000
@@ -73,6 +113,8 @@ end
 function film.look()
 	-- the game chooses another weather at every hour
 	if film.weather and level.get_weather() ~= film.weather then level.set_weather(film.weather, true) end
+	film.next()
+	if film.rounds then film.one_gun(yard.soldiers, yard.army.guns) film.one_gun(yard.bandits, yard.gang.guns) end
 	yard.look()
 	film.others()
 	yard.peace()		-- the new ones come as enemies of the actor
@@ -92,7 +134,7 @@ function film.eye(pitch)
 	local c, s = yard.center, yard.from.p
 	local away = vector():set(c.x - s.x, 0, c.z - s.z):normalize()
 	-- on another level he stands between the two sides, a little higher than they
-	if film.third then
+	if film.third or film.rounds then
 		local p = vector():set(c.x + (s.x - c.x) * 0.35, c.y + (s.y - c.y) * 0.35 + 3.5, c.z + (s.z - c.z) * 0.35)
 		db.actor:set_actor_position(p)
 		db.actor:set_actor_direction(math.atan2(away.x, away.z) + math.pi, 0.25)

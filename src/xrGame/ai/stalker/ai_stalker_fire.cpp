@@ -730,6 +730,13 @@ void CAI_Stalker::update_best_item_info()
 				return;
 		}
 
+		// with two rifles he took the other one as often as the enemy made a step, and never came to his cover : only a much better one is worth the time. A pistol he gives up at once
+		static const float				min_gain = 1.25f;
+		TIItemContainer const			&items = inventory().m_all;
+		CInventoryItem					*previous = (std::find(items.begin(), items.end(), m_best_item_to_kill) != items.end()) ? m_best_item_to_kill : 0;
+		if (previous && (!previous->can_kill() || (previous->object().ef_weapon_type() == 5)))
+			previous = 0;
+
 		// initialize parameters
 		m_item_actuality = true;
 		ai().ef_storage().non_alife().member() = this;
@@ -768,6 +775,14 @@ void CAI_Stalker::update_best_item_info()
 					m_best_item_value = value;
 					m_best_item_to_kill = *I;
 				}
+			}
+		}
+
+		if (previous && (previous != m_best_item_to_kill) && memory().enemy().selected()) {
+			float const					value = evaluate(previous);
+			if (value*min_gain >= m_best_item_value) {
+				m_best_item_to_kill = previous;
+				m_best_item_value = value;
 			}
 		}
 
