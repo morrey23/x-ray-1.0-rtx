@@ -2,7 +2,7 @@
 
 // The artists of the game have told cloth, stone, wood, leaves, weapons and metal apart, by the material of every texture in textures.ltx.
 // These are the last numbers of each as the picture packs them.
-static const uint	CLOTH = 4, STONE = 7, WOOD = 10, TILE = 12, LEAVES = 13, PAINT = 16, WEAPON = 21, METAL = 30, POLISHED = 31;	// skin goes with the stone, earth with the wood, cars with the paint
+static const uint	CLOTH = 4, STONE = 5, SKIN = 7, WOOD = 10, TILE = 12, LEAVES = 13, PAINT = 16, WEAPON = 21, CAR = 23, METAL = 30, POLISHED = 31;	// earth goes with the wood; the skin of people had the number of stone, CDeferred gives it its own
 
 struct stuff
 {
@@ -16,8 +16,8 @@ struct stuff
 // color: the gloss is in w
 stuff get_stuff(uint kind, float4 color)
 {
-	float2 rough	= kind <= CLOTH ? float2(1, 0.7) : kind <= STONE ? float2(0.95, 0.45) : kind <= WOOD ? float2(0.95, 0.5) : kind <= TILE ? float2(0.6, 0.2)
-		: kind <= LEAVES ? float2(0.95, 0.45) : kind <= PAINT ? float2(0.7, 0.2) : kind <= WEAPON ? float2(0.5, 0.2) : kind <= METAL ? float2(0.7, 0.2) : float2(0.7, 0.05);
+	float2 rough	= kind <= CLOTH ? float2(1, 0.7) : kind <= SKIN ? float2(0.95, 0.45) : kind <= WOOD ? float2(0.95, 0.5) : kind <= TILE ? float2(0.6, 0.2)
+		: kind <= LEAVES ? float2(0.95, 0.45) : kind <= PAINT ? float2(0.7, 0.2) : kind <= WEAPON ? float2(0.5, 0.2) : kind == CAR ? float2(0.46, 0.2) : kind <= METAL ? float2(0.7, 0.2) : float2(0.7, 0.05);
 	const float high	= max(color.r, max(color.g, color.b));
 	const float low		= min(color.r, min(color.g, color.b));
 	// the lens of a sight or of binoculars lies on the texture of the whole thing: nothing else there is dark and shines so much
@@ -33,7 +33,7 @@ stuff get_stuff(uint kind, float4 color)
 	s.color		= color.rgb * lerp(1, 0.7, bare) * lerp(1, 0.4, lens);
 	s.front		= lerp(lerp(0.04, 0.12, kind == POLISHED ? 1 : glass), min(color.rgb * color.rgb * 2 + 0.06, 0.9), bare);	// a glaze gets more than it has: the lamps are not as bright here as real ones are
 	s.rough		= lerp(lerp(rough.x, rough.y, saturate(color.a * 3)), 0.05, glass);
-	s.falloff	= kind <= CLOTH ? 0.75 : kind <= STONE ? 0.8 : kind <= LEAVES ? 0.9 : 1;
+	s.falloff	= kind <= CLOTH ? 0.75 : kind <= SKIN ? 0.8 : kind <= LEAVES ? 0.9 : 1;
 	s.kind		= kind;
 	return s;
 }
@@ -41,7 +41,7 @@ stuff get_stuff(uint kind, float4 color)
 // How much of a wet surface has water standing on it, that mirrors: earth, stone and cloth soak it up, from leaves it runs down, on iron, paint and tiles it stays.
 float get_film(uint kind, float gloss, float wet)
 {
-	return wet * (kind == LEAVES ? 0.08 : kind <= WOOD ? lerp(0.2, 1, saturate(gloss * 4)) : 1);
+	return wet * (kind == LEAVES ? 0.08 : kind <= WOOD ? lerp(0.45, 1, saturate(gloss * 4)) : 1);
 }
 
 // In the rain it gets smoother. From leaves the water runs down, and grass has its normals straight up: after a rain it would glare like snow against the sun.

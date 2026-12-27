@@ -62,6 +62,20 @@ float get_wet(shining s)
 	return wetness * lerp(0.6, 1, saturate(s.flat.y)) * (0.5 + 0.5 * get_hills(s.position.xz * 2 + s.position.y));
 }
 
+// The Zone is damp all the time: water comes out of stone and plaster in streaks and stains, under a roof they never dry quite. The painters of the walls have
+// made the damp places dark, so there it is wetter
+float get_damp(shining s, stuff made_of, float hemi)
+{
+	static const float DAMP	= 0.9;
+	if (made_of.kind <= CLOTH || made_of.kind > STONE || s.rough < 0 || s.is_water || s.is_glass || s.is_polished)
+		return 0;
+	const float along	= dot(s.position.xz, normalize(float2(-s.flat.z, s.flat.x) + 0.0001));
+	const float streaks	= get_hills(float2(along * 1.9, s.position.y * 0.24));
+	const float stains	= get_hills(abs(s.flat.y) > 0.7 ? s.position.xz * 0.5 : float2(along * 0.5 + 9, s.position.y * 0.6));
+	const float dark	= 1 - smoothstep(0.12, 0.45, dot(made_of.color, 0.3333));
+	return DAMP * smoothstep(0.5, 0.68, streaks * 0.45 + stains * 0.55 + dark * 0.1) * lerp(1, 0.4, saturate(hemi * 2));
+}
+
 // Rings from the drops: in every cell one after another, each at a new place.
 float2 get_rings(float2 place)
 {
@@ -153,9 +167,10 @@ void main(uint3 id : SV_DispatchThreadID)
 		s.rough		= 0;
 		share		= 1 + puddle;
 	}
-	const float wet		= puddle > 0 ? 0 : get_wet(s);
 	float hemi;
-	const float film	= get_film(get_stuff(id.xy, hemi).kind, albedo[id.xy].a, wet);
+	const stuff made_of	= get_stuff(id.xy, hemi);
+	const float wet		= puddle > 0 ? 0 : max(get_wet(s), get_damp(s, made_of, hemi));
+	const float film	= get_film(made_of.kind, albedo[id.xy].a, wet);
 	if (wet > 0)
 	{
 		// a film of water lies over the grain

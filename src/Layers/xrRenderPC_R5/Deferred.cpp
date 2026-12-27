@@ -289,7 +289,9 @@ static float GetMaterial(const shared_str& texture)
     for (const pcstr name : polished)
         if (!is_rough && strstr(texture.c_str(), name))
             return 4.9f;
-    return dxRenderDeviceRender::Instance().Resources->m_textures_description.GetMaterial(texture);
+    const float material = dxRenderDeviceRender::Instance().Resources->m_textures_description.GetMaterial(texture);
+    // faces and hands are told to be of stone; stone is damp in the Zone, they are not: SKIN of surface.h
+    return material == .5f && !strncmp(texture.c_str(), "act\\", 4) ? .6f : material;
 }
 
 const SPass* CDeferred::GetPass(const ShaderElement* element)
