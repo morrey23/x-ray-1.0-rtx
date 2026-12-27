@@ -7,6 +7,7 @@
 #define __XRAY_AI_CROW__
 
 #include "../../entity_alive.h"
+#include "../../../xrEngine/feel_sound.h"
 #include "../../../Include/xrRender/KinematicsAnimated.h"
 
 
@@ -14,7 +15,7 @@ class CMotionDef;
 class CBlend;
 class IKinematicsAnimated;
 
-class CAI_Crow : public CEntity
+class CAI_Crow : public CEntity, public Feel::Sound
 {
 	typedef	CEntity inherited;
 	enum ECrowStates 	{
@@ -22,7 +23,10 @@ class CAI_Crow : public CEntity
 		eDeathFall = 0,
 		eDeathDead,
 		eFlyIdle,
-		eFlyUp
+		eFlyUp,
+		eFlyDown,		// to its place
+		eSitIdle,		// there
+		eFlyAway		// and from there
 	};
 
 	// constants and types
@@ -63,6 +67,7 @@ protected:
 	struct SCrowSounds
 	{
 		SSound		m_idle;
+		SSound		m_wings;
 	};
 	SCrowSounds		m_Sounds;
 
@@ -86,20 +91,46 @@ protected:
 	float			fGoalChangeTime;
 	float			fIdleSoundTime;
 
+	// sitting
+	Fvector			vPlace;				// where it sits or is going to
+	float			fGoalHeading;		// how it is turned there
+	float			fHeadTurn;			// of the head beside the body
+	float			fGoalHeadTurn;
+	float			fHeadTurnTime;		// until the next one
+	float			fSit;				// how much the wings are folded: 0 flies, 1 sits
+
 	// 
 	bool			bPlayDeathIdle;
 
 	void			switch2_FlyUp();
 	void			switch2_FlyIdle();
+	void			switch2_FlyDown();
+	void			switch2_SitIdle();
+	void			switch2_FlyAway();
 	void			switch2_DeathFall();
 	void			switch2_DeathDead();
 
 	void			state_DeathFall();
 	void			state_Flying(float dt);
+	void			state_FlyStraight(float dt);
+	void			state_SitIdle(float dt);
+	void			TurnTo(float heading, float pitch, float step);
+
+	bool			FindPlace();
+	bool			CanSitAt(const Fvector& place) const;
+	bool			HasPlace() const	{ return eFlyDown == st_target || eSitIdle == st_target; }
+	void			FlyAway(const Fvector& from, float delay);
+	const CEntityAlive*	FindAlive(const Fvector& place, float radius, float crouch_radius) const;	// somebody who is so near, who crouches may come nearer
+
+	void			SetCallbacks();
+	void			ResetCallbacks();
 
 	void			CreateSkeleton();
 
 	void			UpdateWorkload(float DT);
+
+	static void		GetSitting(xr_vector<CAI_Crow*>& crows);	// all that have a place
+	static void		SitCallback(CBoneInstance* B);
 
 public:
 	u32				o_workload_frame;
@@ -118,6 +149,9 @@ public:
 	virtual void	UpdateCL();
 
 	virtual CEntity*cast_entity()			{ return this; }
+
+	virtual Feel::Sound*	dcast_FeelSound()	{ return this; }
+	virtual void	feel_sound_new(CObject* who, int type, CSound_UserDataPtr user_data, const Fvector& Position, float power);
 
 	virtual void	net_Export(NET_Packet& P);
 	virtual void	net_Import(NET_Packet& P);
