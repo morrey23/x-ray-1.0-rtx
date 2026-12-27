@@ -1,8 +1,8 @@
 # Where every feature came from / Откуда какая фича
 
-The new fight step by step, 500 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
+The new fight step by step, 501 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
 
-Новый бой по шагам, их 500, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
+Новый бой по шагам, их 501, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
 
 - [Smart covers without marks / Умные укрытия без разметки](#s1): 83
 - [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 27
@@ -661,3 +661,4 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_a
 - [`c2b8e009`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c2b8e009db6538e80def978e7542fe658fe27395) probe/covers: the Monolith storms the Army Warehouses, for a film
 - [`5ddf8f44`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5ddf8f449275f5240096456a84fc2e1a736f1980) probe/covers: barrels that explode lie on the way of the storm
 - [`5edfaa02`](https://github.com/morrey23/x-ray-1.0-rtx/commit/5edfaa02640bd918c03598bce6079377f19e04be) probe/covers: the camera of the storm begins between the sides
+- [`e037a22f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e037a22f3843c895923e91e40b9612555d4f82d8) probe/covers: more barrels and grenades in the storm
