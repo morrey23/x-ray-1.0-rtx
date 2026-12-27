@@ -125,10 +125,10 @@ function film.arena()
 		if o and o.community and o:clsid() == clsid.script_stalker and o.position:distance_to(yard.center) < 80 then alife():release(o, true) end
 	end
 	film.royale_sides({ { 143, 91 }, { 163, 121 }, { 143, 121 }, { 163, 91 } })
-	film.sides[1].guns = { "wpn_groza", "wpn_spas12", "wpn_pkm", "wpn_abakan", "wpn_svd" }
-	film.sides[2].guns = { "wpn_g36", "wpn_rg-6", "wpn_spas12", "wpn_pkm", "wpn_groza" }
-	film.sides[3].guns = { "wpn_abakan", "wpn_spas12", "wpn_g36", "wpn_rg-6", "wpn_svd" }
-	film.sides[4].guns = { "wpn_vintorez", "wpn_spas12", "wpn_groza", "wpn_g36", "wpn_pkm" }
+	film.sides[1].guns = { "wpn_groza", "wpn_spas12", "wpn_pkm", "wpn_abakan", "wpn_svd", "wpn_ak74", "wpn_abakan" }
+	film.sides[2].guns = { "wpn_g36", "wpn_rg-6", "wpn_spas12", "wpn_pkm", "wpn_groza", "wpn_abakan", "wpn_g36" }
+	film.sides[3].guns = { "wpn_abakan", "wpn_spas12", "wpn_g36", "wpn_rg-6", "wpn_svd", "wpn_ak74", "wpn_g36" }
+	film.sides[4].guns = { "wpn_vintorez", "wpn_spas12", "wpn_groza", "wpn_g36", "wpn_pkm", "wpn_abakan", "wpn_g36" }
 	yard.place, film.restrictors, film.dog_time = arena.place, "bar_restrictor,bar_arena_restrictor", math.huge
 	film.barrel_count, film.most, film.round, yard.from = 6, 18, 0, film.sides[1].from
 	-- with many grenades everybody only runs from them : the fanatics have one each for the last moment, the others have smoke
@@ -148,7 +148,7 @@ function film.hounds()
 	table.insert(film.dogs, alife():create("dog_normal", o.p, o.lv, db.actor:game_vertex_id()).id)
 	log("FILM a dog comes")
 end
--- three or four men against three or four from the opposite corners, two factions in every round, ten seconds after one side is gone the next round begins ; the dead stay where they lie.
+-- five or six men against five or six from the opposite corners (of three or four too few were left when the wounded had run away), two factions in every round, ten seconds after one side is gone the next round begins ; the dead stay where they lie.
 -- Four factions at once were too many for the arena : an enemy is nearer than eight metres then and nobody takes a pose
 film.pairs = { { 1, 2 }, { 3, 4 }, { 2, 3 }, { 1, 4 }, { 1, 3 }, { 2, 4 } }
 function film.next_round()
@@ -164,7 +164,7 @@ function film.next_round()
 		for _, id in ipairs(s.men) do local n = level.object_by_id(id) if n and n:alive() then alife():release(alife():object(id), true) end end
 		local pool, guns = {}, {}
 		for _, g in ipairs(s.guns) do table.insert(pool, g) end
-		for i = 1, math.random(3, 4) do table.insert(guns, table.remove(pool, math.random(#pool))) end
+		for i = 1, math.random(5, 6) do table.insert(guns, table.remove(pool, math.random(#pool))) end
 		s.men = {}
 		local corner = (k == pair[1] and 1) or (k == pair[2] and 2)
 		if corner then
