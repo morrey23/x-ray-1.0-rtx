@@ -7,10 +7,10 @@
 cd "$(dirname "$0")"; export MCP_PORT=3739 FPS=60 MINUTES=40 HOT=87 MODE=${MODE:-1600x900} FULL=${FULL:-off} EXTRA="-center_screen $EXTRA"; M="node ../../../game/mcp.js"; D=$(pwd -W); R=$(KEEP=1 bash cover.sh new | head -1); echo "$R"; [ "$R" = ready ] || exit 1
 c() { timeout 12 $M console "$1" >/dev/null 2>&1; }; lua() { c "run_string $1"; sleep 0.4; }
 [ "$LEVEL" ] && { c "g_god on"; c "jump_to_level $LEVEL"; for i in $(seq 1 60); do sleep 1; $M statistic 2>/dev/null | grep -q "level: $LEVEL" && break; done; sleep 6; }
-for x in "g_god on" "hud_weapon off" "fog_kind 0" "r5_scene_height ${LINES_:-720}"; do c "$x"; done
+for x in "g_god on" "hud_weapon off" "fog_kind ${FOG:-0}" "r5_scene_height ${LINES_:-720}"; do c "$x"; done
 lua "level.set_time_factor(4000)"; for i in $(seq 1 60); do lua 'log("HOUR "..level.get_time_hours())'; h=$($M log lines=1 filter=HOUR | grep -oE 'HOUR [0-9]+' | cut -d' ' -f2); [ "$h" = "${HOUR:-11}" ] && break; done; lua "level.set_time_factor(1) level.set_weather('${WEATHER:=default_clear_sky}',true)"
 lua "arena = arena or {} dofile([[$D/fight.lua]]) dofile([[$D/military.lua]]) dofile([[$D/launchers.lua]])"; lua "dofile([[$D/yard.lua]]) dofile([[$D/film.lua]]) film.weather='$WEATHER' $([ "$CROWD" ] && echo "film.${KIND:-storm}('$CROWD')" || echo "yard.go()")"; sleep 7; [ "$SIDES" ] && { lua "film.$SIDES()"; sleep 2; }
-lua "yard.guard()"; lua "yard.storm()"; sleep 3; lua "film.look() level.hide_indicators()"
+lua "film.begin()"; sleep 8; lua "film.look() level.hide_indicators()"
 c "run_string film.eye(${PITCH:-0.35})"; c "demo_record film"; lua "film.leave()"; $M log lines=1 filter="YARD alive" 2>/dev/null | grep "alive" | cut -c1-80 && echo "the fight goes on $(date +%T)" || echo "the scene was closed"
 P=0; while sleep 5; do c "run_string film.look()"; $M statistic >/dev/null 2>&1 || break
 	[ "$TEST" ] && { P=$((P + 1)); f=$(timeout 8 $M screenshot 2>/dev/null | tail -1); [ -f "$f" ] && mkdir -p shots && mv "$f" "shots/film_$P.jpg"; $M statistic | sed -n 2p; [ $P -ge 8 ] && c quit; }; done

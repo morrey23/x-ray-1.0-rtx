@@ -59,6 +59,64 @@ function film.one_gun(ids, guns)
 		end
 	end
 end
+-- a war without an end : Dolg comes from one side and the Monolith from the other, between them there are covers, barrels and things to kick. Whoever has three men left gets new ones from behind
+function film.war(community)
+	film.duel(community)
+	if not yard.center then return end
+	film.rounds, film.barrel_count, film.most = nil, 9, 24
+	yard.from = film.aside(yard.center, 55, vector():set(yard.center.x - 1, yard.center.y, yard.center.z)) or yard.from
+	local other = film.aside(yard.center, 55, yard.from.p)
+	local things = { "medkit", "medkit", "bandage", "grenade_f1", "grenade_rgd5", "grenade_gd-05" }
+	film.sides = {
+		{ community = "dolg", squad = 21, section = "bar_dolg_respawn_3", from = yard.from, guns = { "wpn_abakan", "wpn_ak74", "wpn_spas12", "wpn_pkm", "wpn_abakan", "wpn_svd", "wpn_ak74", "wpn_spas12" }, ranks = { 950, 850, 900, 900, 750, 950, 600, 800 } },
+		{ community = "monolith", squad = 22, section = "pri_monolith_respawn_2", from = other, guns = { "wpn_g36", "wpn_abakan", "wpn_spas12", "wpn_pkm", "wpn_g36", "wpn_svd", "wpn_abakan", "wpn_spas12" }, ranks = { 950, 900, 900, 850, 800, 950, 700, 850 } },
+		-- between them, against both
+		{ community = "freedom", squad = 23, section = "mil_freedom_respawn_3", from = { p = yard.center, lv = yard.lv }, guns = { "wpn_abakan", "wpn_g36", "wpn_pkm", "wpn_spas12", "wpn_g36", "wpn_svd" }, ranks = { 950, 900, 850, 900, 800, 950 } } }
+	for _, s in ipairs(film.sides) do s.men, s.things = {}, things end
+	yard.army.community, yard.gang.community = "dolg", "monolith"
+	local models = { "box_wood_01", "bochka_close_1", "stul_wood_01", "box_metall_01" }
+	for i = 1, 14 do
+		local a, d = i * 2.4, 4 + 1.6 * i
+		local lv = level.vertex_id(vector():set(yard.center.x + d * math.sin(a), yard.center.y, yard.center.z + d * math.cos(a)))
+		local s = "probe_" .. models[i % #models + 1]
+		if lv and lv < 4294967295 and system_ini():section_exist(s) then local p = level.vertex_position(lv) alife():create(s, vector():set(p.x, p.y + 0.05, p.z), lv, db.actor:game_vertex_id()) end
+	end
+end
+-- a few hungry dogs come to those who have lain there the longest
+function film.hounds()
+	film.dogs = film.dogs or {}
+	local alive = 0
+	for i = #film.dogs, 1, -1 do local n = level.object_by_id(film.dogs[i]) if n and n:alive() then alive = alive + 1 elseif not n then table.remove(film.dogs, i) end end
+	if alive >= 2 or #film.bodies < 4 or time_global() < (film.dog_time or 0) then return end
+	film.dog_time = time_global() + 20000
+	local old = level.object_by_id(film.bodies[math.random(3)])
+	if not old then return end
+	local p = old:position()
+	local o = film.aside(p, 14, yard.center)
+	if not o then return end
+	table.insert(film.dogs, alife():create("dog_normal", o.p, o.lv, db.actor:game_vertex_id()).id)
+	log("FILM a dog comes")
+end
+function film.reinforce()
+	for _, s in ipairs(film.sides) do
+		if yard.living(s.men) <= 3 then
+			local left = {}
+			for _, id in ipairs(s.men) do local n = level.object_by_id(id) if n and n:alive() then table.insert(left, id) end end
+			local fresh = {}
+			yard.spawn(fresh, s.community, s.squad, s.section, s.from.p, s.from.lv, s.guns, s.ranks, s.things)
+			film.one_gun(fresh, s.guns)
+			for _, id in ipairs(fresh) do table.insert(left, id) end
+			s.men = left
+			log(string.format("FILM %d men of %s come", #fresh, s.community))
+		end
+	end
+end
+-- one side after the other : both at once took each other for their own men, for a spawn waits
+function film.begin()
+	film.busy = true
+	if film.sides then film.reinforce() else yard.guard() yard.storm() end
+	film.busy = nil
+end
 function film.next()
 	if not film.rounds then return end
 	local a, b = yard.living(yard.soldiers), yard.living(yard.bandits)
@@ -67,7 +125,7 @@ function film.next()
 	if time_global() < film.over + 30000 then return end
 	for _, id in ipairs(fight.ids) do local o = alife():object(id) if o then alife():release(o, true) end end
 	fight.ids, film.bodies, film.over, film.rounds = {}, {}, nil, film.rounds + 1
-	yard.guard() yard.storm()
+	film.begin()
 	log("FILM the fight " .. film.rounds .. " begins")
 end
 -- a place so far from the center, not on the side of the other one
@@ -111,6 +169,8 @@ function film.barrels(most)
 end
 -- the oldest bodies go away where they are too many
 function film.look()
+	if film.busy then return end
+	if film.sides then film.busy = true film.reinforce() film.busy = nil film.hounds() end
 	-- the game chooses another weather at every hour
 	if film.weather and level.get_weather() ~= film.weather then level.set_weather(film.weather, true) end
 	film.next()
@@ -134,7 +194,7 @@ function film.eye(pitch)
 	local c, s = yard.center, yard.from.p
 	local away = vector():set(c.x - s.x, 0, c.z - s.z):normalize()
 	-- on another level he stands between the two sides, a little higher than they
-	if film.third or film.rounds then
+	if film.third or film.rounds or film.sides then
 		local p = vector():set(c.x + (s.x - c.x) * 0.35, c.y + (s.y - c.y) * 0.35 + 3.5, c.z + (s.z - c.z) * 0.35)
 		db.actor:set_actor_position(p)
 		db.actor:set_actor_direction(math.atan2(away.x, away.z) + math.pi, 0.25)
