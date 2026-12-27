@@ -406,7 +406,7 @@
 			<text font="letterica16" r="215" g="195" b="170">ui_mm_r5_scene_height</text>
 		</cap_r5_scene_height>
 		<track_r5_scene_height x="194" y="0" width="205" height="21" step="60" is_integer="1">
-			<options_item entry="r5_scene_height" group="mm_opt_video_adv"/>
+			<options_item entry="r5_scene_height" group="mm_opt_video_adv" depend="vid"/>
 			<output_wnd x="211" y="0" width="34" height="21" format="%d">
 				<text font="letterica16" r="216" g="186" b="140" align="r" vert_align="c"/>
 			</output_wnd>
