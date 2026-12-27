@@ -2616,6 +2616,9 @@ void CAI_Stalker::wounded(bool value)
 	static float const			leg_last_stand = .75f;
 	m_fights_on = value && can_fight_on() && (::Random.randF() < (leg_wounded() ? _max(rank_last_stand(), leg_last_stand) : rank_last_stand()));
 	m_feigns = m_fights_on && pSettings->section_exist("communities_feigning") && (::Random.randF() < READ_IF_EXISTS(pSettings, r_float, "communities_feigning", *CharacterInfo().Community().id(), 0.f));
+	// he waits with a grenade for those who come to finish him
+	if (value && m_sacrifice_count && splinter_grenade())
+		m_feigns = true;
 
 	if (!m_wounded && g_Alive())
 	//	character_physics_support()->CreateCharacterSafe();
