@@ -129,13 +129,13 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 		m_layer.top			= m_floor + (.25f + .9f * own) * much;
 		m_layer.soft		= .2f;
 		m_layer.thickness	= (.16f + .24f * GetHash(day, 4)) * much;
-		m_layer.color.set	(.80f, .81f, .78f);
+		m_layer.color.set	(.50f, .51f, .48f);		// lighter than the clouds over it, it would be snow
 		break;
 	case kThick:
 		m_layer.top			= m_floor + 14.f;
 		m_layer.soft		= 9.f;
 		m_layer.thickness	= (.06f + .1f * own) * much;
-		m_layer.color.set	(.80f, .81f, .78f);
+		m_layer.color.set	(.62f, .63f, .60f);
 		break;
 	case kFire:
 		m_layer.top			= m_floor + 25.f;
