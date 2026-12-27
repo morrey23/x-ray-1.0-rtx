@@ -3539,6 +3539,7 @@ static const u32	s_step_time							= 1500;		// something has stopped him
 static const float	s_step_speed						= 1.6f;
 static const float	s_step_precision					= .05f;
 static const u32	s_seen_time							= 700;		// he has not hidden at once
+static const float	s_watch_time						= 7000.f;	// of a man of the middle rank, where the enemy cannot be fired at from
 static const float	s_open_side_distance				= 8.f;		// he does not wait when the one who sees him is so near
 static const u32	s_stand_up_time						= 500;		// without attack_in, attack_idle is mixed in that long
 static const u32	s_enemy_found_time					= 3000;		// he has seen him so long ago and knows where to fire
@@ -3659,7 +3660,9 @@ void CStalkerCombatActionSmartCover::execute		()
 	bool const							near_enemy = object().memory().visual().visible_now(enemy) && (object().Position().distance_to_sqr(enemy->Position()) < _sqr(lies ? s_near_lying_distance : MIN_SUITABLE_ENEMY_DISTANCE));
 	bool const							blocked = (m_state == eStateFire) && object().fire_blocked();
 	bool const							known = (m_state == eStateIdle) && object().should_change_place(start_level_time());
-	bool const							no_use = seen || blocked || known || ((m_state == eStateIdle) && !m_loophole.can_watch(mem_object.m_object_params.m_position,&object()));
+	// the enemy does not come here, it is no use to wait for him any longer
+	bool const							watched = !object().lies_in_wait() && (Device.dwTimeGlobal > start_level_time() + iFloor(object().rank_delay()*s_watch_time)) && !m_loophole.can_fire(mem_object.m_object_params.m_position,&object());
+	bool const							no_use = seen || blocked || known || ((m_state == eStateIdle) && (watched || !m_loophole.can_watch(mem_object.m_object_params.m_position,&object())));
 	if (near_enemy || (no_use && !stays())) {
 		object().best_cover_invalidate	();
 		return;

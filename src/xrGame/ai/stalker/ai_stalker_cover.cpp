@@ -1389,7 +1389,7 @@ const CCoverPoint *CAI_Stalker::find_best_smart_cover	(const Fvector &position_t
 
 	// a place is worth the metres that he has to run, and these are added to them
 	static const float					danger_value = 30.f;	// a grenade or a corpse lies there, or he has been hit there
-	static const float					plan_value = 30.f;		// it is his turn to run, and this place does not serve the plan of the squad
+	static const float					plan_value = 80.f;		// it is his turn to run, and this place does not serve the plan of the squad : an order is worth more than a pose, or nobody would go forward
 	static const float					left_value = 30.f;		// he has just given it up, it is not better now
 	static const float					light_value = 8.f;		// a sniper is seen there as in the sun
 	static const float					heavy_value = 10.f;		// a machine gunner does not lie there
