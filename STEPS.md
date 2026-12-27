@@ -1,10 +1,10 @@
 # Where every feature came from / Откуда какая фича
 
-The new fight step by step, 501 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
+The new fight step by step, 502 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
 
-Новый бой по шагам, их 501, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
+Новый бой по шагам, их 502, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
 
-- [Smart covers without marks / Умные укрытия без разметки](#s1): 83
+- [Smart covers without marks / Умные укрытия без разметки](#s1): 84
 - [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 27
 - [Jumps, rolls, climbing / Прыжки, кувырки, залезание](#s3): 19
 - [Grenades: throws and escape from them / Гранаты: броски и бегство от них](#s4): 16
@@ -114,6 +114,7 @@ Files / файлы (`src/xrGame`): `stalker_combat_actions.cpp`, `ai/stalker/ai_
 - [`144818fe`](https://github.com/morrey23/x-ray-1.0-rtx/commit/144818fe65e54f73819d696a8319c60674c013b7) Behind a wall an enemy is expected where he would come into view : a man holds the door, the gap or the corner and no longer aims at the bricks
 - [`22176b44`](https://github.com/morrey23/x-ray-1.0-rtx/commit/22176b443b55d2e3e56c1a5d05e5a705bacd8c78) The way of a hidden enemy is looked for as far as 150 metres, and a wall before the eyes is told by a ray and not by the covers of the level
 - [`f4eb0cfe`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f4eb0cfe63ef138616c54c54e7fde1463cb0a3c4) Who flees with a wound treats it behind the first corner where nobody can hit him : he ran from place to place till the end of the fight
+- [`94be21f0`](https://github.com/morrey23/x-ray-1.0-rtx/commit/94be21f0f673d045e04d63a31f8bac4e923a32cf) A man keeps the rifle that he has unless another one is much better: with two of them he took the other one again and again and never came to his cover. A barrel is fired at when the enemy is anywhere in its blast, and every five seconds. A film of one fight, eight against eight
 
 <a id="s2"></a>
 ## Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты
