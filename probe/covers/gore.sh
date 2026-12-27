@@ -1,7 +1,7 @@
 #!/bin/bash
 # gore.sh : what comes off by shots, to be filmed : the whole screen, a sunny day, no words on the picture, a free camera, every 14 seconds three men more
 # HOUR=11 : the time of the day. WEATHER=default_clear_sky_rain : another one. EVERY=14 : seconds
-cd "$(dirname "$0")"; export MCP_PORT=3739 FPS=60 MINUTES=40 HOT=87 MODE=1920x1080; M="node ../../../game/mcp.js"; D=$(pwd -W); R=$(KEEP=1 bash cover.sh new | head -1); echo "$R"; [ "$R" = ready ] || exit 1
+cd "$(dirname "$0")"; export MCP_PORT=3739 FPS=60 MINUTES=40 HOT=87 MODE=${MODE:-1600x900} FULL=${FULL:-off} EXTRA="-center_screen $EXTRA"; M="node ../../../game/mcp.js"; D=$(pwd -W); R=$(KEEP=1 bash cover.sh new | head -1); echo "$R"; [ "$R" = ready ] || exit 1
 c() { timeout 12 $M console "$1" >/dev/null 2>&1; }; lua() { c "run_string $1"; sleep 0.4; }; W=${WEATHER:-default_clear_sky}
 for x in "g_god on" "ai_ignore_actor on" "hud_weapon off" "fog_kind 0" "r5_scene_height ${LINES_:-720}"; do c "$x"; done
 lua "dofile([[$D/road.lua]]) dofile([[$D/gore.lua]]) road.eye(4.5,0.9,0.22) level.hide_indicators()"

@@ -18,7 +18,9 @@ local function spawn(team, community, squad, section, p, lv, guns, ranks, things
 		end
 	end
 end
+yard.spawn = spawn
 local function living(ids) local c = 0 for _, id in ipairs(ids or {}) do local n = level.object_by_id(id) if n and n:alive() then c = c + 1 end end return c end
+yard.living = living
 -- everybody near is neutral to the actor
 function yard.peace()
 	for i = 1, 65534 do

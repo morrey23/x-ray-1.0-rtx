@@ -52,9 +52,9 @@ const EFFECTS=[
  effect('blood\\head_cloud',4,'pfx\\pfx_blood_cloud',2,NOW,0,[DO.source({from:ball(.06),speed:ball(.9),size:[.14,.3],alpha:.8,rate:once(4)}),DO.die(.8),DO.grow(.7,2.4),DO.brake(3),DO.fall(.5),DO.fade([.75,.75,.75],0,3.2),DO.move()]),
  effect('blood\\head_drops',16,'pfx\\pfx_blood_spray',4,NOW,ALIGNED|STRETCHED|STRIKES|GONE,[DO.source({from:ball(.06),speed:ball(3.6,1),turn:0,size:[.025,.07],color:[[.75,.75,.75],[1,1,1]],rate:once(16)}),DO.die(1.1),DO.fall(9.8),DO.move()],.01),
  // round one who lies dead, as long as CEntityAlive::UpdateFlies wants it
- effect("blood\\flies",26,"pfx\\pfx_flies",2,0,0,[DO.source({from:ball(.4),speed:ball(.8),size:[.035,.055],rate:7}),DO.die(5),DO.orbit(3,.15,4),DO.jerk(ball(26)),DO.pace(.25,1.7),DO.move()]),
+ effect("blood\\flies_swarm",26,"pfx\\pfx_flies",2,0,0,[DO.source({from:ball(.4),speed:ball(.8),size:[.035,.055],rate:7}),DO.die(5),DO.orbit(3,.15,4),DO.jerk(ball(26)),DO.pace(.25,1.7),DO.move()]),
 ];
-const GROUPS=[group('blood\\burst',3.6,['threads','cloud','haze','drops'].map(n=>'blood\\burst_'+n)),group('blood\\head',1.4,['threads','cloud','drops'].map(n=>'blood\\head_'+n))];
+const GROUPS=[group('blood\\burst',3.6,['threads','cloud','haze','drops'].map(n=>'blood\\burst_'+n)),group('blood\\head',1.4,['threads','cloud','drops'].map(n=>'blood\\head_'+n)),group('blood\\flies',0,['blood\\flies_swarm'])];
 
 const [,,out,view]=process.argv;if(!out){console.log('node particles.js <gamedata> [preview.png]');process.exit(1);}
 look=pictures();const dir=path.join(out,'textures/pfx');fs.mkdirSync(dir,{recursive:true});

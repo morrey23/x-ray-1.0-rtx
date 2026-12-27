@@ -27,7 +27,7 @@ take_back() { [ -d $B ] || return; [ -f $B/new ] && while read -r x; do rm -f "g
 [ "$KEEP" ] || trap take_back EXIT; give	# KEEP=1 : till bash cover.sh back, a change of the level reads the scripts again
 sed 's/_mcp_/_cover_/' fsgame_mcp.ltx > fsgame_cover.ltx
 sed -e 's/^renderer .*/renderer renderer_r5/' -e "s/^rs_fps_limit .*/rs_fps_limit ${FPS:-30}/" -e 's/^rs_always_active .*/rs_always_active on/' -e 's/^r__wallmark_ttl .*/r__wallmark_ttl 300/' -e 's/^r2_sun_quality .*/r2_sun_quality st_opt_low/' -e 's/^r2_sun_shafts .*/r2_sun_shafts st_opt_off/' _mcp_/user.ltx > _cover_/user.ltx
-[ "$MODE" ] && sed -i -E "s/^vid_mode .*/vid_mode $MODE/; s/^rs_fullscreen .*/rs_fullscreen on/" _cover_/user.ltx	# MODE=1920x1080 : the whole screen
+[ "$MODE" ] && sed -i -E "s/^vid_mode .*/vid_mode $MODE/; s/^rs_fullscreen .*/rs_fullscreen ${FULL:-on}/" _cover_/user.ltx	# MODE=1920x1080 : the whole screen, FULL=off : a window of this size, so that it can be recorded
 [ "$COOL" ] && sed -i -E 's/^(r5_(bounce|mirror|air|smoke)_rays) .*/\1 off/; s/^r5_scene_height .*/r5_scene_height 360/' _cover_/user.ltx
 [ "$SAVE" = new ] && START="server(all/single/alife/new)" || { cp -n _mcp_/savedgames/$SAVE.* _cover_/savedgames/ 2>/dev/null; START="server($SAVE/single/alife/load)"; }
 for i in $(seq 1 25); do [ "$(heat)" -le 72 ] && break; sleep 1; done

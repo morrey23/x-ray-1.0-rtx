@@ -27,7 +27,36 @@ function film.storm(community)
 	yard.gang = { community = community, section = "mil_freedom_respawn_3", guns = { "wpn_groza", "wpn_spas12", "wpn_abakan", "wpn_pkm", "wpn_spas12" }, ranks = { 850, 600, 700, 900, 500 }, things = things }
 	yard.least = 3
 	film.barrel_count = 12
+	film.third = { community = "dolg", section = "bar_dolg_respawn_3", guns = { "wpn_groza", "wpn_spas12", "wpn_pkm", "wpn_abakan", "wpn_spas12", "wpn_groza" }, ranks = { 900, 800, 850, 600, 500, 950 }, things = things, from = film.aside(yard.center, 45, yard.from.p) }
 	log(string.format("FILM %s at %.1f %.1f %.1f, the Monolith comes from %.1f %.1f %.1f", community, yard.center.x, yard.center.y, yard.center.z, yard.from.p.x, yard.from.p.y, yard.from.p.z))
+end
+-- a place so far from the center, not on the side of the other one
+function film.aside(center, distance, other)
+	local best, value = nil, 1000
+	local away = math.atan2(other.x - center.x, other.z - center.z)
+	for k = -4, 4 do
+		local a = away + math.pi + k * math.pi / 9
+		local x, z = center.x + distance * math.sin(a), center.z + distance * math.cos(a)
+		for _, h in ipairs({ 0, 2, -2, 5, -5 }) do
+			local lv = level.vertex_id(vector():set(x, center.y + h, z))
+			if lv and lv < 4294967295 then
+				local q = level.vertex_position(lv)
+				local v = math.sqrt((q.x - x) ^ 2 + (q.z - z) ^ 2) + 2 * math.abs(q.y - center.y)
+				if v < value then best, value = { p = q, lv = lv }, v end
+			end
+		end
+	end
+	return best
+end
+-- the third side comes anew when it is beaten, and knows of the others
+function film.others()
+	local t = film.third
+	if not t or not t.from then return end
+	t.men = t.men or {}
+	if yard.living(t.men) <= 2 then t.men = {} yard.spawn(t.men, t.community, 23, t.section, t.from.p, t.from.lv, t.guns, t.ranks, t.things) end
+	local foes = {}
+	for i = 1, 65534 do local n = level.object_by_id(i) if n and n:clsid() == clsid.script_stalker and n:alive() and n:character_community() ~= t.community and n:position():distance_to(yard.center) < 90 then table.insert(foes, n) end end
+	for k, id in ipairs(t.men) do local n = level.object_by_id(id) if n and n:alive() and not n:best_enemy() and #foes > 0 then n:make_object_visible_somewhen(foes[(k - 1) % #foes + 1]) end end
 end
 -- barrels that explode lie where they fight, new ones come for those that are gone
 function film.barrels(most)
@@ -45,6 +74,7 @@ function film.look()
 	-- the game chooses another weather at every hour
 	if film.weather and level.get_weather() ~= film.weather then level.set_weather(film.weather, true) end
 	yard.look()
+	film.others()
 	yard.peace()		-- the new ones come as enemies of the actor
 	launchers.arm()
 	if film.barrel_count then film.barrels(film.barrel_count) end
