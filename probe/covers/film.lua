@@ -14,6 +14,20 @@ function film.monolith()
 		if o and o.community and o:clsid() == clsid.script_stalker and o:community() == "bandit" and o.position:distance_to(yard.center) < 90 then alife():release(o, true) end
 	end
 end
+-- on another level, instead of yard.go() : the storm of the place where the most people of a faction live, here the Monolith comes to Freedom
+function film.storm(community)
+	fight.ids = fight.ids or {}
+	yard.center, yard.lv = military.crowd(community, 40)
+	if not yard.center then log("FILM nobody of " .. community .. " lives here") return end
+	yard.from = military.outside(yard.center, 45)
+	yard.seat = military.outside(yard.center, 80) or yard.from
+	db.actor:set_actor_position(vector():set(yard.seat.p.x, yard.seat.p.y + 0.2, yard.seat.p.z))
+	local things = { "medkit", "medkit", "bandage", "grenade_f1", "grenade_f1", "grenade_gd-05", "wpn_knife" }
+	yard.army = { community = "monolith", section = "mil_monolit_rush_respawn_1", guns = { "wpn_groza", "wpn_pkm", "wpn_spas12", "wpn_svd", "wpn_groza", "wpn_spas12", "wpn_abakan", "wpn_spas12", "wpn_groza" }, ranks = { 950, 900, 850, 950, 700, 900, 800, 750, 900 }, things = things }
+	yard.gang = { community = community, section = "mil_freedom_respawn_3", guns = { "wpn_groza", "wpn_spas12", "wpn_abakan", "wpn_pkm", "wpn_spas12" }, ranks = { 850, 600, 700, 900, 500 }, things = things }
+	yard.least = 3
+	log(string.format("FILM %s at %.1f %.1f %.1f, the Monolith comes from %.1f %.1f %.1f", community, yard.center.x, yard.center.y, yard.center.z, yard.from.p.x, yard.from.p.y, yard.from.p.z))
+end
 -- the oldest bodies go away where they are too many
 function film.look()
 	-- the game chooses another weather at every hour
