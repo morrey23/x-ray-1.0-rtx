@@ -35,6 +35,7 @@
 #define BLOOD_POOL_REST_TIME	0.5f	// so long he has to lie still before it begins, and so often one whose pool is full is looked at
 #define BLOOD_POOL_LEVEL		0.9f	// a floor steeper than 25 degrees keeps no pool
 #define BLOOD_BURST_SPEED		1.5f	// so the shot carries its particles on, if they take any of it
+#define TWITCH_SHARE				.4f		// of the dead whose nerves do not know it yet
 #define FLIES_LOOK_PERIOD		.5f
 #define FLIES_BACK_TIME			8.f		// they have been scared
 #define FLIES_DISTANCE			35.f	// farther nobody sees them
@@ -344,6 +345,32 @@ void CEntityAlive::reload		(LPCSTR section)
 	m_fFood					= 100*pSettings->r_float	(section,"ph_mass");
 }
 
+// For some seconds after his death an arm or a leg still jerks, weaker and weaker. Who does it and how long is told by his number, so there is nothing to keep
+static void twitch(CEntityAlive& body)
+{
+	static LPCSTR const	limbs[] = {"bip01_l_forearm", "bip01_r_forearm", "bip01_l_hand", "bip01_l_calf", "bip01_r_calf", "bip01_l_foot", "bip01_r_foot", "bip01_head"};
+
+	CRandom				own(s32(u32(body.ID())*7919));
+	const bool			has_nerves = own.randF() < TWITCH_SHARE;
+	const float			lasts = own.randF(2.5f, 7.f);
+	const float			age = float(Device.dwTimeGlobal - body.GetLevelDeathTime())*.001f;
+	if(!has_nerves || (age > lasts) || !body.PPhysicsShell() || !body.PPhysicsShell()->isFullActive())
+		return;
+
+	// by fits, and between them he lies still
+	const float			power = 1.f - age/lasts;
+	if((_sin(age*(5.f + 3.f*power) + own.randF(PI_MUL_2)) < .2f) || (::Random.randF() > .3f + .3f*power))
+		return;
+	IKinematics*		V = smart_cast<IKinematics*>(body.Visual());
+	const u16			bone = V->LL_BoneID(limbs[::Random.randI(sizeof(limbs)/sizeof(limbs[0]))]);
+	CPhysicsElement*	element = ((BI_NONE == bone) || !V->LL_GetBoneVisible(bone)) ? NULL : body.PPhysicsShell()->get_Element(bone);
+	if(!element)
+		return;
+	Fvector				way = Fvector().random_dir();
+	way.y				= _abs(way.y);
+	element->applyImpulse(way, element->getMass()*::Random.randF(.8f, 2.2f)*power);
+}
+
 void CEntityAlive::shedule_Update(u32 dt)
 {
 	inherited::shedule_Update	(dt);
@@ -360,6 +387,8 @@ void CEntityAlive::shedule_Update(u32 dt)
 	UpdateTornLimbs		();
 	UpdateStumps		();
 	UpdateFlies			();
+	if(!g_Alive() && AlreadyDie())
+		twitch			(*this);
 	//обновить раны
 	conditions().UpdateWounds		();
 
