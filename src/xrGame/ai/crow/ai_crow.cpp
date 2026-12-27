@@ -247,14 +247,12 @@ void CAI_Crow::switch2_SitIdle()
 {
 	smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_idle.GetRandom());
 	fIdleSoundTime = _min(fIdleSoundTime, Random.randF(4.f, 60.f));
-	Msg("PROBE_CROW [%s] sits at [%.1f %.1f %.1f] for %.0f s", *cName(), VPUSH(vPlace), fGoalChangeTime); // PROBE
 }
 void CAI_Crow::switch2_FlyAway()
 {
 	smart_cast<IKinematicsAnimated*>(Visual())->LL_PlayCycle(BI_NONE, m_Anims.m_fly.GetRandom(), TRUE, 4.f, 4.f, 2.5f, FALSE, 0, 0);
 	::Sound->play_at_pos(m_Sounds.m_wings.GetRandom(), H_Root(), Position());
 	fGoalChangeTime = 2.f*fGoalChangeDelta;
-	Msg("PROBE_CROW [%s] flies off to [%.1f %.1f %.1f]", *cName(), VPUSH(vGoalDir)); // PROBE
 }
 void CAI_Crow::switch2_DeathDead()
 {
@@ -482,7 +480,6 @@ bool CAI_Crow::FindPlace()
 			break;
 		}
 	}
-	Msg("PROBE_CROW [%s] looks for a place: %s [%.1f %.1f %.1f], %.1f over the actor and %.1f m from him, %d sit", *cName(), best > -flt_max ? "goes to" : "nothing", VPUSH(vPlace), vPlace.y - eye.y, vPlace.distance_to(eye), sitting.size()); // PROBE
 	return best > -flt_max;
 }
 
@@ -549,7 +546,6 @@ void CAI_Crow::GetSitting(xr_vector<CAI_Crow*>& crows)
 void CAI_Crow::feel_sound_new(CObject* who, int type, CSound_UserDataPtr /**user_data/**/, const Fvector& Position, float /**power/**/)
 {
 	if ((type & SOUND_TYPE_WEAPON_SHOOTING) != SOUND_TYPE_WEAPON_SHOOTING || !HasPlace() || Position.distance_to(vPlace) > shot_radius)	return;
-	Msg("PROBE_CROW [%s] is scared by a shot of [%s] at %.1f m", *cName(), who ? *who->cName() : "nobody", Position.distance_to(vPlace)); // PROBE
 	FlyAway(Position, Random.randF(.4f));
 }
 
@@ -693,7 +689,6 @@ void CAI_Crow::shedule_Update(u32 DT)
 	case eFlyDown:
 	case eSitIdle:
 		if (const CEntityAlive* who = FindAlive(vPlace, scare_radius, crouch_radius)){
-			Msg("PROBE_CROW [%s] is scared by [%s] at %.1f m", *cName(), *who->cName(), who->Position().distance_to(vPlace)); // PROBE
 			xr_vector<CAI_Crow*> flock;
 			GetSitting(flock);
 			for (u32 i = 0; i<flock.size(); ++i)
