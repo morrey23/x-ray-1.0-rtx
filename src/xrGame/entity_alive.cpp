@@ -1295,7 +1295,7 @@ void CEntityAlive::ScareFlies()
 
 void CEntityAlive::UpdateFlies()
 {
-	if(g_Alive() || (m_fBloodAmount <= 1.f) || (Device.fTimeGlobal < m_fFliesLookTime))
+	if(g_Alive() || (m_fBloodAmount <= 1.f) || (m_fFliesTime <= 0.f) || (Device.fTimeGlobal < m_fFliesLookTime))
 		return;
 	m_fFliesLookTime = Device.fTimeGlobal + FLIES_LOOK_PERIOD;
 
