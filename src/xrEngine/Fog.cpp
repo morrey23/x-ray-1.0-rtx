@@ -72,7 +72,7 @@ void CEffect_Fog::UpdateOpen()
 		collide::rq_result	result;
 		open				+= !g_pGameLevel->ObjectSpace.RayPick(Device.vCameraPosition, up, 300.f, collide::rqtStatic, result, NULL);
 	}
-	m_open					= m_is_known ? m_open + (float(open) / float(count) - m_open) * (1.f - expf(-Device.fTimeDelta / 8.f)) : float(open) / float(count);
+	m_open					= m_is_known ? m_open + (float(open) / float(count) - m_open) * (1.f - expf(-Device.fTimeDelta / 2.5f)) : float(open) / float(count);
 }
 
 void CEffect_Fog::OnFrame(u32 day, float time)
