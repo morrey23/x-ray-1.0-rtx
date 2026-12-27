@@ -58,7 +58,91 @@
 		<text>Улучшенное полное освещение (DX10)</text>
 	</string>
 	<string id="renderer_r4">
-		<text>Улучшенное полное освещение (DX11)</text>
+		<text>R4: полное освещение (DX11)</text>
+	</string>
+	<string id="renderer_r5">
+		<text>R5: трассировка лучей (DX12)</text>
+	</string>
+	<string id="st_opt_extreme">
+		<text>Экстрим</text>
+	</string>
+	<string id="ui_mm_detail_radius">
+		<text>Дальность травы</text>
+	</string>
+	<string id="ui_mm_wallmark_ttl">
+		<text>Следы держатся, с</text>
+	</string>
+	<string id="ui_mm_fps_limit">
+		<text>Предел кадров (0 - нет)</text>
+	</string>
+	<string id="ui_mm_always_active">
+		<text>Не замирать в фоне</text>
+	</string>
+	<string id="ui_mm_group_r4">
+		<text>R4: полное освещение</text>
+	</string>
+	<string id="ui_mm_group_r5_picture">
+		<text>R5: картинка</text>
+	</string>
+	<string id="ui_mm_group_r5_light">
+		<text>R5: свет и тени</text>
+	</string>
+	<string id="ui_mm_group_r5_air">
+		<text>R5: воздух и дым</text>
+	</string>
+	<string id="ui_mm_r5_scene_height">
+		<text>Чёткость (строк кадра)</text>
+	</string>
+	<string id="ui_mm_r5_aa">
+		<text>Сглаживание</text>
+	</string>
+	<string id="ui_mm_r5_contrast">
+		<text>Контраст света</text>
+	</string>
+	<string id="ui_mm_r5_glow">
+		<text>Свечение ярких мест</text>
+	</string>
+	<string id="ui_mm_r5_relief">
+		<text>Глубина рельефа</text>
+	</string>
+	<string id="ui_mm_mblur">
+		<text>Размытие в движении</text>
+	</string>
+	<string id="ui_mm_r5_bounce_rays">
+		<text>Отражённый свет</text>
+	</string>
+	<string id="ui_mm_r5_bounce_lumscale">
+		<text>Сила отражённого света</text>
+	</string>
+	<string id="ui_mm_r5_mirror_rays">
+		<text>Отражения</text>
+	</string>
+	<string id="ui_mm_r5_sun_size">
+		<text>Мягкость тени солнца</text>
+	</string>
+	<string id="ui_mm_r5_light_size">
+		<text>Мягкость тени ламп</text>
+	</string>
+	<string id="ui_mm_r5_cloud_shade">
+		<text>Тени туч</text>
+	</string>
+	<string id="ui_mm_r5_actor_shadow">
+		<text>Тень игрока</text>
+	</string>
+	<string id="ui_mm_r5_air_rays">
+		<text>Лучи света в воздухе</text>
+	</string>
+	<string id="ui_mm_r5_air_haze">
+		<text>Дымка в воздухе</text>
+	</string>
+	<string id="ui_mm_r5_smoke_rays">
+		<text>Свет и тени в дыму</text>
+	</string>
+	<string id="ui_mm_r5_smoke_volume">
+		<text>Объёмный дым</text>
+	</string>
+	<string id="ui_mm_smoke_amount">
+		<text>Дым от выстрелов</text>
 	</string>
 	<string id="st_artefacthunt">
 		<text>Охота за артефактом</text>

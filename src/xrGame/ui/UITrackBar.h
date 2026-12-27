@@ -6,10 +6,12 @@
 
 class CUI3tButton;
 class CUITrackButton;
+class CUIStatic;
 
 class CUITrackBar : public CUI_IB_FrameLineWnd, public CUIOptionsItem
 {
 	friend class CUITrackButton;
+	friend class CUIXmlInit;
 public:
 	CUITrackBar();
 	// CUIOptionsItem
@@ -41,6 +43,8 @@ protected:
 	void 	UpdatePosRelativeToMouse();
 
 	CUI3tButton*		m_pSlider;
+	CUIStatic*			m_static;
+	shared_str			m_static_format;
 	bool				m_b_invert;
 	bool				m_b_is_float;
 	bool				m_b_mouse_capturer;
