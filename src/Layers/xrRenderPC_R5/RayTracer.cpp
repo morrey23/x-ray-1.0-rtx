@@ -2372,7 +2372,7 @@ bool CRayTracer::DoFillBounce()
         .mul(4.f * ps_r2_sun_lumscale_hemi * (1.f - .16f * sunny)); // env_color of phase_combine
     const float day = _min(sun_most * 12.f, 1.f); // a night has no sun at all
     bounce.dull = day * (1.f - sunny);
-    bounce.clouds_shine = 9.f * day * (1.f - .75f * sunny);
+    bounce.clouds_shine = 9.f * day * (1.f - .35f * sunny); // the sun has to stand out
     bounce.sky_weight = env.weight;
     bounce.ground.set(env.fog_color).mul(0.5f);
     bounce.lumscale = ps_r5_bounce_lumscale;
