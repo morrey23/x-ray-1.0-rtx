@@ -33,6 +33,7 @@ CEffect_Fog::CEffect_Fog() : m_floor(0.f), m_open(0.f), m_next(0), m_is_known(fa
 	m_layer.soft			= 1.f;
 	m_layer.thickness		= 0.f;
 	m_layer.color.set		(1.f, 1.f, 1.f);
+	m_layer.motes			= 0.f;
 	m_corner[0]				= m_corner[1] = type_max(int);
 }
 
@@ -77,6 +78,7 @@ void CEffect_Fog::UpdateOpen()
 void CEffect_Fog::OnFrame(u32 day, float time)
 {
 	m_layer.thickness		= 0.f;
+	m_layer.motes			= 0.f;
 	if (!g_pGameLevel)
 		return;
 
@@ -164,6 +166,7 @@ void CEffect_Fog::OnFrame(u32 day, float time)
 		m_layer.soft		= 1.8f;
 		m_layer.thickness	= .055f * much;
 		m_layer.color.set	(.50f, .49f, .34f);		// damp, dust and old smoke
+		m_layer.motes		= .5f * much;
 		break;
 	default:				NODEFAULT;
 	}

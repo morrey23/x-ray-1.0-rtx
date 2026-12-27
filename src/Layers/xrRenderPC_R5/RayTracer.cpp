@@ -2231,7 +2231,7 @@ D3D12_GPU_VIRTUAL_ADDRESS CRayTracer::GetSmokeCells()
             box.mist_top = mist.top;
             box.mist_soft = mist.soft;
             box.mist = mist.thickness;
-            box.mist_color.set(mist.color.x, mist.color.y, mist.color.z, 0.f);
+            box.mist_color.set(mist.color.x, mist.color.y, mist.color.z, mist.motes);
         }
         m_has_volume = box.low.x <= box.high.x || box.mist > 0.f;
         CHECK_OR_EXIT(HW12.FillUpload(&box, sizeof(box), HW12.GetTemporary(), cells),

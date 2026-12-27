@@ -17,6 +17,7 @@ public:
 		float						soft;			// metres in which it gets thinner
 		float						thickness;		// of a metre: exp(-thickness) of the sight gets through, 0 is none
 		Fvector						color;			// of what it throws back
+		float						motes;			// how many of them hang in it and flash under a lamp, 1 is the most
 	};
 
 									CEffect_Fog		();

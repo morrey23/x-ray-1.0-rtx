@@ -2,6 +2,7 @@
 // reflections of the rays, and without anything that shines by itself.
 #include "r5\found.h"
 #include "r5\tone.h"
+#include "r5\smoke.h"
 
 static const uint	LAMPS	= 1;			// in layer: the rays have done them, CRayTracer::Combine
 static const uint	SUN		= 2;
@@ -74,6 +75,31 @@ float3 get_drops(float3 p, float3 look, float distance, float3 around, float3 su
 		return 0;
 	const float3 normal	= normalize(from - look * sqrt(1 - away * away));
 	return (around * lerp(2.4, 0.2, saturate(normal.y * 0.7 + 0.5)) + sunshine * pow(saturate(dot(normal, normalize(to_sun - look))), 90) * 12) * saturate(2 - distance / FAR_OFF * 2);
+}
+
+// Under the earth nobody moves the air: motes of dust hang in it, and turn slowly, and flash where a lamp reaches them. Those near the eye, as brightness.
+float3 get_motes(float2 place, float3 look, float far)
+{
+	static const float CELL	= 0.15;	// metres, there is one of them in each at most
+	const float3 sinks	= float3(0.013, -0.009, 0.007) * time;
+	float sum	= 0;
+	for (uint i = 0; i < 14; ++i)
+	{
+		const float3 cell	= floor((eye + look * (0.3 + i * CELL) - sinks) / CELL);
+		seed				= uint3(int3(cell));
+		const float2 first	= get_random();
+		const float2 second	= get_random();
+		if (second.y > mist_color.w)
+			continue;
+		const float turns	= time * (0.4 + first.x) + first.y * 6.28;
+		const float3 to		= (cell + 0.5 + (float3(first, second.x) - 0.5) * 0.5 + 0.15 * float3(sin(turns), cos(turns * 0.7), sin(turns * 1.3))) * CELL + sinks - eye;
+		const float along	= dot(to, look);
+		if (along < 0.25 || along > far)
+			continue;
+		const float width	= 0.0004 + along * 0.0011;		// not smaller than a pixel
+		sum	+= saturate(1.5 - length(to - look * along) / width) * (0.35 + 0.65 * pow(saturate(sin(turns * 1.9)), 4)) * saturate(2 - along);
+	}
+	return sum > 0 ? sum * get_bright(get_smoke(smoke_light, linear_wrap, place, 1).rgb) * 5 : 0;
 }
 
 [RootSignature(ROOT)]
@@ -152,6 +178,9 @@ void main(uint3 id : SV_DispatchThreadID)
 		// the ground is darker under the water
 		color	= lerp(color * lerp(1, 0.45, puddle), seen.rgb, get_reflected(-look.y) * puddle);
 	}
+
+	if (mist_color.w > 0)
+		color	= sqrt(color * color + get_motes((id.xy + 0.5) / size, look, distance));
 
 	// into the fog, and with it into the sky
 	const float far		= saturate((distance - fog_near) / (fog_far - fog_near));
