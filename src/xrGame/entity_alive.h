@@ -247,6 +247,19 @@ protected:
 	float						m_fBloodPoolSize;
 	float						m_fBloodPoolTime;		// of its next step
 
+	// they gather over one who has been dead for a while, and leave him when somebody comes near, when he is moved, in the rain, in a wind and at night
+	void						UpdateFlies				();
+	void						ScareFlies				();
+
+	static LPCSTR				m_szFlies;
+	static LPCSTR				m_szFliesSounds;
+	static float				m_fFliesTime;			// seconds after his death
+	CParticlesObject*			m_pFlies;
+	ref_sound					m_FliesSound;
+	Fvector						m_vFliesPos;
+	float						m_fFliesComeTime;
+	float						m_fFliesLookTime;		// when they look at him again
+
 
 	//отношения между существами и персонажами в зоне
 public:

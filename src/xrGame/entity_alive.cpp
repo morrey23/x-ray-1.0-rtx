@@ -35,6 +35,11 @@
 #define BLOOD_POOL_REST_TIME	0.5f	// so long he has to lie still before it begins, and so often one whose pool is full is looked at
 #define BLOOD_POOL_LEVEL		0.9f	// a floor steeper than 25 degrees keeps no pool
 #define BLOOD_BURST_SPEED		1.5f	// so the shot carries its particles on, if they take any of it
+#define FLIES_LOOK_PERIOD		.5f
+#define FLIES_BACK_TIME			8.f		// they have been scared
+#define FLIES_DISTANCE			35.f	// farther nobody sees them
+#define FLIES_FEAR_DISTANCE		1.3f
+#define FLIES_WIND				7.f		// metres in a second that carry them away
 #define LIMB_CARRY_TIME			30000	// then the beast lets it fall wherever it is
 #define BLOOD_TEAR_IMPULSE		100.f	// of a blast that throws the pieces of a body as far as they usually fly
 #define BLOOD_MARKS_SECT		"bloody_marks"
@@ -67,6 +72,9 @@ LPCSTR CEntityAlive::m_szTearBones = NULL;
 u32	  CEntityAlive::m_dwTearLimbsMax = 0;
 Fvector2 CEntityAlive::m_TearShots = {0.f, 0.f};
 float CEntityAlive::m_fStumpTime = 0.f;
+LPCSTR CEntityAlive::m_szFlies = NULL;
+LPCSTR CEntityAlive::m_szFliesSounds = NULL;
+float CEntityAlive::m_fFliesTime = 0.f;
 
 //капание крови
 FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodDropsVector = NULL;
@@ -124,6 +132,10 @@ CEntityAlive::CEntityAlive()
 	m_fBloodPoolTime		= 0.f;
 	m_dwTornLimbs			= 0;
 	m_dwCarryLimbTime		= 0;
+	m_pFlies				= NULL;
+	m_vFliesPos.set			(0.f, 0.f, 0.f);
+	m_fFliesComeTime		= 0.f;
+	m_fFliesLookTime		= 0.f;
 	m_vTornVelocity.set		(0.f, 0.f, 0.f);
 }
 
@@ -224,6 +236,9 @@ void CEntityAlive::LoadBloodyWallmarks (LPCSTR section)
 	m_TearShots				= pSettings->r_fvector2(section, "tear_shots");
 	m_fStumpTime			= _max(pSettings->r_float(section, "stump_time"), EPS);
 	CBodyPiece::Load		(section);
+	m_szFlies				= pSettings->r_string(section, "flies");
+	m_szFliesSounds			= pSettings->r_string(section, "flies_sounds");
+	m_fFliesTime			= pSettings->r_float(section, "flies_time");
 
 	// smaller wounds bleed too
 	m_fStartBloodWoundSize	= _max(m_fStartBloodWoundSize/m_fBloodAmount, m_fStopBloodWoundSize);
@@ -340,6 +355,7 @@ void CEntityAlive::shedule_Update(u32 dt)
 	UpdateBloodPool		();
 	UpdateTornLimbs		();
 	UpdateStumps		();
+	UpdateFlies			();
 	//обновить раны
 	conditions().UpdateWounds		();
 
@@ -389,6 +405,8 @@ void CEntityAlive::net_Destroy	()
 	// a motion of death works over the shell and the visual, the inherited deletes both
 	if (character_physics_support())
 		character_physics_support()->destroy_imotion	();
+	CParticlesObject::Destroy	(m_pFlies);
+	m_FliesSound.destroy		();
 	inherited::net_Destroy		();
 }
 
@@ -446,6 +464,7 @@ void CEntityAlive::Die	(CObject* who)
 		RELATION_REGISTRY().Action(smart_cast<CEntityAlive*>(who), this, RELATION_REGISTRY::KILL);
 	inherited::Die(who);
 	StartBloodPool();
+	m_fFliesComeTime = Device.fTimeGlobal + m_fFliesTime*::Random.randF(.7f, 1.3f);
 	
 	const CGameObject *who_object = smart_cast<const CGameObject*>(who);
 	callback(GameObject::eDeath)(lua_game_object(), who_object ? who_object->lua_game_object() : 0);
@@ -1160,6 +1179,71 @@ void CEntityAlive::UpdateBloodPool()
 	PlaceBloodWallmark(Fvector().set(0.f, -1.f, 0.f), Fvector().set(m_vBloodPos.x, m_vBloodPos.y + 0.2f, m_vBloodPos.z), 
 					m_fBloodMarkDistance, m_fBloodPoolSize, &**m_pBloodPoolVector, BLOOD_POOL_LEVEL, collide::rqtStatic);
 	::Random = random;
+}
+
+void CEntityAlive::ScareFlies()
+{
+	m_fFliesComeTime = _max(m_fFliesComeTime, Device.fTimeGlobal + FLIES_BACK_TIME);
+	m_FliesSound.stop();
+	if(!m_pFlies)
+		return;
+	// those who are in the air fly away
+	m_pFlies->SetAutoRemove(true);
+	m_pFlies->Stop(TRUE);
+	m_pFlies = NULL;
+}
+
+void CEntityAlive::UpdateFlies()
+{
+	if(g_Alive() || (m_fBloodAmount <= 1.f) || (Device.fTimeGlobal < m_fFliesLookTime))
+		return;
+	m_fFliesLookTime = Device.fTimeGlobal + FLIES_LOOK_PERIOD;
+
+	IKinematics* V = smart_cast<IKinematics*>(Visual());
+	if(!V || (Device.vCameraPosition.distance_to_sqr(Position()) > _sqr(FLIES_DISTANCE)))
+	{
+		if(m_pFlies)
+			ScareFlies	();
+		return;
+	}
+	Fvector pos;
+	V->CalculateBones();
+	CParticlesPlayer::GetBonePos(this, (BI_NONE == m_BloodPoolBone) ? V->LL_GetBoneRoot() : m_BloodPoolBone, Fvector().set(0.f, 0.f, 0.f), pos);
+
+	const CEnvironment& environment = g_pGamePersistent->Environment();
+	const float hour = Level().GetGameDayTimeSec()/3600.f;
+	bool scared = !pos.similar(m_vFliesPos, .1f) || (hour < 6.f) || (hour > 21.f) || (environment.CurrentEnv->rain_density > .05f) || (environment.eff_Wind->GetSpeed(pos) > FLIES_WIND);
+	m_vFliesPos = pos;
+	if(!scared)
+	{
+		xr_vector<ISpatial*> nearest;
+		g_SpatialSpace->q_sphere(nearest, 0, STYPE_REACTTOSOUND, pos, FLIES_FEAR_DISTANCE);
+		scared = std::any_of(nearest.begin(), nearest.end(), [this](ISpatial* one)
+		{
+			const CEntityAlive* visitor = smart_cast<const CEntityAlive*>(one->dcast_CObject());
+			return visitor && (visitor != this) && visitor->g_Alive() && (visitor->Position().distance_to(m_vFliesPos) < FLIES_FEAR_DISTANCE);
+		});
+	}
+	if(scared)
+	{
+		ScareFlies		();
+		return;
+	}
+	if(Device.fTimeGlobal < m_fFliesComeTime)
+		return;
+
+	pos.y += .25f;
+	if(!m_pFlies)
+	{
+		m_pFlies		= CParticlesObject::Create(m_szFlies, FALSE);
+		m_pFlies->play_at_pos(pos);
+		string256		tmp;
+		m_FliesSound.create(_GetItem(m_szFliesSounds, ::Random.randI(_GetItemCount(m_szFliesSounds)), tmp), st_Effect, sg_SourceType);
+	}
+	else if(!m_pFlies->IsPlaying())
+		m_pFlies->play_at_pos(pos);
+	if(!m_FliesSound._feedback())
+		m_FliesSound.play_at_pos(this, pos);
 }
 
 void CEntityAlive::save	(NET_Packet &output_packet)

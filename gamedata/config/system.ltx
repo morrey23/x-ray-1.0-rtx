@@ -256,6 +256,11 @@ blood_pools			= wm\wm_blood_1_2
 blood_pool_size			= 0.5			;радиус лужи (м) под человеком на единицу blood_amount сверх 1; вчетверо больше крови - вдвое шире, при 3 - 0.6
 blood_pool_time			= 12.0			;сколько секунд она растёт
 
+;мухи над тем, кто давно лежит мёртвым: улетают, когда подходят или двигают тело, в дождь, ветер и ночью их нет
+flies				= nature\flies_01
+flies_sounds			= ambient\rnd_outdoor\rnd_flies_1,ambient\rnd_outdoor\rnd_flies_2,ambient\rnd_outdoor\rnd_flies_3
+flies_time			= 90			;через столько секунд после смерти
+
 
 [entity_fire_particles]
 fire_particles = damage_fx\burn_creatures
