@@ -8,6 +8,7 @@
 #include "entity_alive.h"
 #include "weapon.h"
 #include "motion_room.h"
+#include "MosquitoBald.h"
 #include "../xrEngine/gamemtllib.h"
 #include "../xrEngine/SkeletonMotions.h"
 #include "../xrEngine/SkeletonMotionDefs.h"
@@ -1033,8 +1034,31 @@ static hurdle const* find_flight(xr_vector<hurdle> const& flights, float start_t
 	return				motion_room::find_place(wish, place) ? &flights[place.m_way] : 0;
 }
 
+// a fire or an anomaly there is no thing that he sees in the way of his body
+static bool crosses_anomaly(Fvector const& start, Fvector const& finish)
+{
+	Fvector				direction	= Fvector().sub(finish, start);
+	float const			length		= direction.magnitude();
+	direction.normalize_safe	();
+	xr_vector<ISpatial*>	nearest;
+	g_SpatialSpace->q_sphere	(nearest, 0, STYPE_SHAPE, Fvector().lerp(start, finish, .5f), .5f*length);
+	for (ISpatial* spatial : nearest) {
+		CMosquitoBald*	zone		= smart_cast<CMosquitoBald*>(spatial->dcast_CObject());
+		if (!zone || !zone->IsEnabled())
+			continue;
+
+		float const		passed		= clampr(Fvector().sub(zone->Position(), start).dotproduct(direction), 0.f, length);
+		if (Fvector().mad(start, direction, passed).distance_to(zone->Position()) < zone->Radius())
+			return		true;
+	}
+	return				false;
+}
+
 bool smart_cover::fits(hurdle& result, CObject* object)
 {
+	if (crosses_anomaly(result.m_start, result.m_finish))
+		return			false;
+
 	// he flies as low as he can
 	xr_vector<hurdle>	flights;
 	for (float lift : { s_min_lift, 0.f, s_max_lift })
