@@ -30,7 +30,7 @@ All the numbers are in `[bloody_marks]` of `gamedata/config/system.ltx`; `blood_
 - **The pieces** fly, roll, paint what they touch with less and less blood, and whoever walks into one kicks it away; a blast scatters those that lie around. They are no objects of the physics: one ray for a step. `src/xrGame/BodyPiece.cpp`.
 - **Trails and pools.** A pool grows under the wound; a body that is kicked or dragged away leaves a trail and a new pool. `CEntityAlive::UpdateBloodPool`.
 - **Beasts that eat.** Every beast tears lumps of meat off the dead, now and then an arm or a leg, and its muzzle is in blood, after a bite in a fight too. A dog that has eaten carries a limb away in its teeth, with blood on its way. `CEntityAlive::EatFrom`, `StainMuzzle`, `TakeLimb`.
-- **Flies** gather over one who has been dead for a while. They leave when somebody comes near, in the rain, in a storm and at night. Not finished and switched off, `flies_time = 0`: R5 does not draw the swarm yet. `CEntityAlive::UpdateFlies`, `flies_time`.
+- **Flies** gather over one who has been dead for a while. They leave when somebody comes near, in the rain, in a storm and at night. They are only heard so far, R5 does not draw the swarm yet; `flies_time = 0` switches them off. `CEntityAlive::UpdateFlies`, `flies_time`.
 - **Jerks.** Some of the dead still jerk an arm or a leg for a few seconds, weaker and weaker. `twitch` in `entity_alive.cpp`.
 - **To take it alone:** `BodyPiece.*`, the parts of `entity_alive.*` above, `[bloody_marks]`, `particles_blood.xr`, the models and textures `gore\*`. The code asks nothing of the rays; it has been tried on R5 only.
 
@@ -87,7 +87,7 @@ The library of the stalkers `gamedata/meshes/actors/stalker_animation.omf` is th
 - **Оторванное** летит, катится и пачкает всё, чего коснётся, крови с каждым разом меньше. Кто на него набежит, тот его пнёт, а взрыв раскидает то, что лежит рядом. Физический движок в этом не участвует: один луч за шаг. `src/xrGame/BodyPiece.cpp`.
 - **Следы и лужи.** Под раной растёт лужа. Если тело пнули или потащили, за ним тянется след, а на новом месте натекает новая. `CEntityAlive::UpdateBloodPool`.
 - **Звери едят.** Любой зверь отрывает от трупа куски мяса, а иногда руку или ногу, и морда у него в крови, после укуса в бою тоже. Собака, поев, уносит добычу в зубах, за ней остаётся кровь. `CEntityAlive::EatFrom`, `StainMuzzle`, `TakeLimb`.
-- **Мухи** слетаются на того, кто давно лежит мёртвым. Улетают, если кто-то подошёл, в дождь, в бурю и ночью. Не закончено и выключено, `flies_time = 0`: R5 пока не рисует рой. `CEntityAlive::UpdateFlies`, `flies_time`.
+- **Мухи** слетаются на того, кто давно лежит мёртвым. Улетают, если кто-то подошёл, в дождь, в бурю и ночью. Пока их только слышно, R5 ещё не рисует рой; `flies_time = 0` выключает. `CEntityAlive::UpdateFlies`, `flies_time`.
 - **Судороги.** У некоторых убитых ещё несколько секунд подёргиваются руки и ноги, всё слабее. `twitch` в `entity_alive.cpp`.
 - **Чтобы забрать отдельно:** `BodyPiece.*`, перечисленные части `entity_alive.*`, `[bloody_marks]`, `particles_blood.xr`, модели и текстуры `gore\*`. От лучей код не зависит, но проверен только на R5.
 
