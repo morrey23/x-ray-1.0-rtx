@@ -1850,6 +1850,15 @@ const CRayTracer::SGlow* CRayTracer::FindBody(const light& lamp) const
     return body;
 }
 
+// The fire that a lamp of the game stands for.
+const CRayTracer::SGlow* CRayTracer::FindFlame(const light& lamp) const
+{
+    for (const SGlow& glow : m_glows)
+        if (!glow.is_model && strstr(glow.name.c_str(), "campfire") && glow.position.distance_to(lamp.position) < 1.5f)
+            return &glow;
+    return nullptr;
+}
+
 void CRayTracer::GetLamps(SBounce& bounce)
 {
     lamps found = GetLampsAround();
@@ -1871,6 +1880,18 @@ void CRayTracer::GetLamps(SBounce& bounce)
         bounce.lamps[i].cone = -2.f;
         bounce.lamps[i].pattern = u32(-1);
         bounce.lamps[i].right.set(ps_r5_light_size, 0.f, 0.f); // without a pattern it holds the radius
+        if (FindFlame(lamp))
+        {
+            // The game has it dim and even. Flames leap: the light of them trembles and comes from here and from there, and the shadows dance with it
+            const float at = Device.fTimeGlobal * 5.f + lamp.position.x * 7.f + lamp.position.z * 13.f;
+            const float leap = _sin(at) * .45f + _sin(at * 2.3f + 1.f) * .35f + _sin(at * 5.7f + 2.f) * .2f;
+            bounce.lamps[i].color.mul(2.6f * (1.f + .22f * leap));
+            bounce.lamps[i].color.y *= .82f;
+            bounce.lamps[i].color.z *= .55f;
+            bounce.lamps[i].position.add(Fvector().set(_sin(at * .9f + 4.f), leap, _sin(at * 1.3f)).mul(.06f));
+            bounce.lamps[i].right.x = .18f;
+            continue;
+        }
         const SGlow* body = FindBody(lamp);
         if (body)
         {

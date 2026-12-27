@@ -25,6 +25,7 @@ public:
 	virtual		void		Load						(LPCSTR section);
 	virtual		void		net_Destroy					();
 	virtual		void		UpdateCL					();
+	virtual		void		shedule_Update				(u32 dt);
 
 				void		turn_on_script				();
 				void		turn_off_script				();
