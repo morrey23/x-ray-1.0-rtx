@@ -45,6 +45,11 @@ void FlushLogs()
 #endif // DEBUG
 }
 
+void PrintStack()
+{
+	ai().script_engine().print_stack	();
+}
+
 void verify_if_thread_is_running()
 {
 	THROW2	(ai().script_engine().current_thread(),"coroutine.yield() is called outside the LUA thread!");
@@ -203,6 +208,7 @@ void CScriptEngine::script_register(lua_State *L)
 	function	(L,	"log",							LuaLog);
 	function	(L,	"error_log",					ErrorLog);
 	function	(L,	"flush",						FlushLogs);
+	function	(L,	"callstack",					PrintStack);
 	function	(L,	"prefetch",						prefetch_module);
 	function	(L,	"verify_if_thread_is_running",	verify_if_thread_is_running);
 	function	(L,	"editor",						is_editor);
