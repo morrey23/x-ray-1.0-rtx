@@ -95,6 +95,8 @@ void main(uint3 id : SV_DispatchThreadID)
 	const float3 normal		= normalize(surface_in[id.xy].xyz);
 	float hemi;
 	stuff s					= get_stuff(id.xy, hemi);
+	if (s.kind == LEAVES)		// it is autumn in the Zone, whatever the painter of the grass thought
+		s.color				= lerp(s.color, dot(s.color, 0.3333) * float3(1.16, 1.02, 0.68), 0.4);
 
 	// what shines in the surface
 	const float4 seen		= mirror_in[id.xy].a >= 4 ? 0 : mirror_in[id.xy];	// that is of a glass before it
