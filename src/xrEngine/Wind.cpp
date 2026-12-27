@@ -93,6 +93,12 @@ static bool RayPick(const Fvector& from, const Fvector& way, float range, float&
 	return					true;
 }
 
+// How much of the smoke under the open sky the rain takes: all that it can in a storm, a drizzle hardly any.
+static float GetRain()
+{
+	return					clampr(g_pGamePersistent->Environment().CurrentEnv->rain_density * 2.f, 0.f, 1.f);
+}
+
 CEffect_Wind::CEffect_Wind()
 {
 	snd_Ambient.create		("ambient\\rnd_outdoor\\rnd_wind_tree", st_Effect, sg_Undefined);
@@ -481,14 +487,14 @@ float CEffect_Wind::GetThickness(const Fvector& place) const
 
 float CEffect_Wind::GetThickness(const Source& ball)
 {
-	return					1.3f * _min(ps_smoke_amount, 1.f) * clampr(1.f + ball.life / ball_fade, 0.f, 1.f);
+	return					1.3f * _min(ps_smoke_amount, 1.f) * clampr(1.f + ball.life / ball_fade, 0.f, 1.f) * (1.f - .5f * ball.rain);
 }
 
-// It creeps over the ground first and lifts itself as it grows.
+// It creeps over the ground first and lifts itself as it grows. The rain keeps it small and low.
 Fvector4 CEffect_Wind::GetBall(const Source& source)
 {
-	const float				radius	= .3f + 2.2f * (1.f - expf(-source.age / 3.f));
-	return					Fvector4().set(source.P.x, source.P.y + .45f * radius, source.P.z, radius);
+	const float				radius	= (.3f + 2.2f * (1.f - expf(-source.age / 3.f))) * (1.f - .3f * source.rain);
+	return					Fvector4().set(source.P.x, source.P.y + (.45f - .2f * source.rain) * radius, source.P.z, radius);
 }
 
 float CEffect_Wind::GetClear(const Fvector& from, const Fvector& to) const
@@ -645,20 +651,24 @@ CEffect_Wind::Smoke* CEffect_Wind::FindNext(u64 cell, Smoke& from, u32 side, flo
 	return					fresh;
 }
 
-// Under a roof it goes evenly to all sides, under the sky with the wind and soon there is nothing left of it.
+// Under a roof it goes evenly to all sides, under the sky with the wind and soon there is nothing left of it. The rain presses it down and washes it out.
 void CEffect_Wind::SpreadSmoke()
 {
 	static const float		shares	[SIDES]	= { 1.15f, 1.15f, .75f, 1.f, 1.15f, 1.15f };	// it creeps sooner than it climbs
+	const float				rain	= GetRain();
 	int						rays	= 96;
 	for (xr_map<u64, Smoke>::iterator it = smoke.begin(); it != smoke.end(); ++it) {
 		Smoke&				in		= it->second;
 		const float			wind	= in.is_open ? _min(GetSpeed(in.P) * .5f / smoke_cell, 1.4f) : 0.f;
+		const float			press	= in.is_open ? rain : 0.f;
 		// the smoke of a grenade is heavy: it rolls on where it is thick and has an edge, that of the powder goes everywhere
 		const float			mixes	= .28f * (1.f - in.pale / _max(in.amount, EPS_S) * (1.f - _min(in.amount / .6f, 1.f)));
 		for (u32 side = 0; side < SIDES && in.amount > 0.f; ++side) {
 			if (in.walls & (1 << side))
 				continue;
-			const float		flow	= in.amount * smoke_step * (mixes * shares[side] + wind * _max(m_direction.dotproduct(sides[side].way), 0.f));
+			const float		up		= sides[side].way.y;
+			const float		flow	= in.amount * smoke_step * (mixes * shares[side] * (1.f - .8f * press * _max(up, 0.f)) + .5f * press * _max(-up, 0.f) +
+				wind * _max(m_direction.dotproduct(sides[side].way), 0.f));
 			Smoke* const	next	= FindNext(it->first, in, side, flow, rays);
 			if (next)
 				Move		(in, *next, flow);
@@ -670,7 +680,7 @@ void CEffect_Wind::SpreadSmoke()
 		Smoke&				in		= it->second;
 		in.before			= in.amount;
 		in.pale_before		= in.pale;
-		const float			thins	= 1.f + smoke_step * (.02f + .03f * in.amount + (in.is_open ? .2f : 0.f));
+		const float			thins	= 1.f + smoke_step * (.02f + .03f * in.amount + (in.is_open ? .2f + .4f * rain : 0.f));
 		in.amount			= _max(in.amount + in.gain, 0.f) / thins;
 		in.pale				= clampr((in.pale + in.pale_gain) / thins, 0.f, in.amount);
 		in.gain				= in.pale_gain = 0.f;
@@ -761,6 +771,7 @@ void CEffect_Wind::UpdateSmoke()
 		if (in) {
 			in->gain		+= source.shots * smoke_step * .13f;
 			in->pale_gain	+= source.shots * smoke_step * .13f;
+			source.rain		= in->is_open ? GetRain() : 0.f;
 		}
 		if (source.life > -ball_fade)
 			++i;

@@ -130,6 +130,7 @@ private:
 		float						shots;			// in a second
 		float						age;
 		float						life;			// of what comes out, the ball fades after it
+		float						rain;			// how much of it falls there, 0 under a roof
 	};
 
 	struct	Blast

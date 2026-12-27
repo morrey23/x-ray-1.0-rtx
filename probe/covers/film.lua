@@ -5,6 +5,8 @@ yard.least = 1
 film = { bodies = {}, most = 14 }
 -- the oldest bodies go away where they are too many
 function film.look()
+	-- the game chooses another weather at every hour
+	if film.weather and level.get_weather() ~= film.weather then level.set_weather(film.weather, true) end
 	yard.look()
 	yard.peace()		-- the new ones come as enemies of the actor
 	launchers.arm()
