@@ -41,6 +41,7 @@ static const float	scare_radius	= 10.f;		// and who comes so near to a crow scar
 static const float	crouch_radius	= 5.f;
 static const float	shot_radius		= 45.f;
 static const float	flock_radius	= 20.f;		// these go with the one that is scared
+static const float	tree_height		= 9.f;		// so much lower a roof or a pole may be and is still better than a tree: there it is seen
 
 // How a crow sits. Its motions can only fly, so SitCallback turns every bone: heading, pitch and bank of its matrix
 // in the space of the crow, in degrees. The feathers of a closed wing and tail lie over each other: so much is left of the length and the width.
@@ -410,12 +411,13 @@ bool CAI_Crow::FindPlace()
 	GetSitting(sitting);
 
 	// Not on the land itself, there are slopes everywhere
-	xr_vector<u8> can_hold;
+	xr_vector<bool> can_hold, is_tree;
 	for (u32 i = 0; i<GMLib.CountMaterial(); ++i){
 		const SGameMtl* material = GMLib.GetMaterialByIdx(u16(i));
 		LPCSTR name = *material->m_Name;
 		can_hold.push_back(!material->Flags.is_any(SGameMtl::flPassable | SGameMtl::flClimable)
 			&& !strstr(name, "earth") && !strstr(name, "dirt") && !strstr(name, "grass") && !strstr(name, "sand") && !strstr(name, "gravel"));
+		is_tree.push_back(strstr(name, "tree") || strstr(name, "bush"));
 	}
 
 	const Fvector& eye = Actor()->Position();
@@ -461,7 +463,7 @@ bool CAI_Crow::FindPlace()
 			if (_abs(place.P.x - center.x) > half.x || _abs(place.P.z - center.z) > half.z)	continue;	// the rest of a large one
 
 			place.heading = along.getH() + (Random.randI(2) ? 0.f : PI) + Random.randF(-.3f, .3f);
-			place.worth = place.P.y - eye.y + Random.randF(3.f);
+			place.worth = place.P.y - eye.y + Random.randF(3.f) - (is_tree[tri.material] ? tree_height : 0.f);
 			float nearest = flt_max;
 			for (u32 k = 0; k<sitting.size(); ++k)
 				nearest = _min(nearest, sitting[k]->vPlace.distance_to(place.P) - sit_height);
@@ -492,6 +494,9 @@ bool CAI_Crow::CanSitAt(const Fvector& place) const
 	way.sub(from, Position());
 	const float distance = way.magnitude();
 	if (!IsFree(over, down, .95f) || !IsFree(Position(), way.div(distance), distance))	return false;
+	// The sky over it, or nobody sees it among the leaves
+	collide::rq_result leaves;
+	if (Level().ObjectSpace.RayPick(over, Fvector().set(0.f, 1.f, 0.f), 25.f, collide::rqtStatic, leaves, NULL))	return false;
 
 	// The ground has to be lower on some side
 	bool is_edge = false;
