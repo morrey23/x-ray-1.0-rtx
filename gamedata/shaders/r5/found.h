@@ -43,7 +43,7 @@ float3 get_sky(float3 way)
 {
 	if (way.y <= 0)
 		return get_bright(ground + ambient);
-	static const float CLOUDS	= 5;
+	static const float CLOUDS	= 11;
 	const float3 seen	= lerp(get_sky_colour(sky.x, sky.z, way), get_sky_colour(sky.y, sky.w, way), sky_weight);
 	const float3 color	= sky_color * seen;
 	float3 light		= get_bright(color * color * 1.4 + ambient);	// as hmodel.h does; and what the weather gives to everything comes from there, not from the walls
