@@ -38,6 +38,22 @@ IC BOOL dBodyStateValide(const dBodyID body)
 		;
 }
 
+// _valid does not take the very small numbers either, that a thing has which comes to rest
+IC bool dV_finite			(const dReal * v)
+{
+	return _finite(v[0])&&_finite(v[1])&&_finite(v[2]);
+}
+IC bool dBodyStateFinite(const dBodyID body)
+{
+	return dV_finite(dBodyGetPosition(body))&&
+		dV_finite(dBodyGetQuaternion(body))&&
+		dV_finite(dBodyGetLinearVel(body))&&
+		dV_finite(dBodyGetAngularVel(body))&&
+		dV_finite(dBodyGetTorque(body))&&
+		dV_finite(dBodyGetForce(body))
+		;
+}
+
 #ifdef DEBUG
 #define	VERIFY_BOUNDARIES2(pos,bounds,obj,msg)\
 {\
