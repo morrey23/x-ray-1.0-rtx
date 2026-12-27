@@ -79,11 +79,7 @@ local rows = {
 	{ "track",	"smoke_amount",				only_r5 },
 }
 
-local controls = {
-	track = CScriptXmlInit.InitTrackBar,
-	check = CScriptXmlInit.InitCheck,
-	combo = CScriptXmlInit.InitComboBox,
-}
+local controls = { track = "InitTrackBar", check = "InitCheck", combo = "InitComboBox" }
 
 function opt_video_adv:InitControls(x, y, xml, handler)
 	self:Init									(x,y, 738, 416)
@@ -99,7 +95,7 @@ function opt_video_adv:InitControls(x, y, xml, handler)
 			xml:InitStatic						("video_adv:group_"..name, _st)
 		else
 			xml:InitStatic						("video_adv:cap_"..name, _st)
-			controls[kind]						(xml, "video_adv:"..kind.."_"..name, _st)
+			xml[controls[kind]]					(xml, "video_adv:"..kind.."_"..name, _st)
 		end
 		if only then
 			handler.m_preconditions[_st]		= only
