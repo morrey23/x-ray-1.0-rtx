@@ -127,7 +127,7 @@ function film.arena()
 	film.royale_sides({ { 143, 91 }, { 163, 121 }, { 143, 121 }, { 163, 91 } })
 	film.sides[1].guns = { "wpn_groza", "wpn_spas12", "wpn_pkm", "wpn_abakan", "wpn_svd", "wpn_ak74", "wpn_abakan" }
 	film.sides[2].guns = { "wpn_g36", "wpn_rg-6", "wpn_spas12", "wpn_pkm", "wpn_groza", "wpn_abakan", "wpn_g36" }
-	film.sides[3].guns = { "wpn_abakan", "wpn_spas12", "wpn_g36", "wpn_rg-6", "wpn_svd", "wpn_ak74", "wpn_g36" }
+	film.sides[3].guns = { "wpn_abakan", "wpn_spas12", "wpn_g36", "wpn_groza", "wpn_svd", "wpn_ak74", "wpn_g36" }
 	film.sides[4].guns = { "wpn_vintorez", "wpn_spas12", "wpn_groza", "wpn_g36", "wpn_pkm", "wpn_abakan", "wpn_g36" }
 	yard.place, film.restrictors, film.dog_time = arena.place, "bar_restrictor,bar_arena_restrictor", math.huge
 	film.barrel_count, film.most, film.round, yard.from = 6, 18, 0, film.sides[1].from
@@ -151,7 +151,27 @@ end
 -- five or six men against five or six from the opposite corners (of three or four too few were left when the wounded had run away), two factions in every round, ten seconds after one side is gone the next round begins ; the dead stay where they lie.
 -- Four factions at once were too many for the arena : an enemy is nearer than eight metres then and nobody takes a pose
 film.pairs = { { 1, 2 }, { 3, 4 }, { 2, 3 }, { 1, 4 }, { 1, 3 }, { 2, 4 } }
+-- whoever can hardly stand and has nothing left to heal himself with finds one more medkit
+function film.supply()
+	for _, s in ipairs(film.sides) do for _, id in ipairs(s.men) do
+		local n = level.object_by_id(id)
+		if n and n:alive() then
+			local give = {}
+			if n.health < 0.35 and not n:object("medkit") then table.insert(give, "medkit") end
+			-- nobody is left with a pistol because his rifle is empty
+			n:iterate_inventory(function(_, o)
+				local s = o:section()
+				if string.find(s, "^wpn_") and system_ini():line_exist(s, "ammo_class") and system_ini():line_exist(s, "slot") and system_ini():r_u32(s, "slot") == 2 then
+					local a = string.match(system_ini():r_string(s, "ammo_class"), "[%w_%.%-]+")
+					if a and not n:object(a) then table.insert(give, a) table.insert(give, a) end
+				end
+			end, n)
+			for _, s in ipairs(give) do alife():create(s, n:position(), n:level_vertex_id(), n:game_vertex_id(), id) end
+		end
+	end end
+end
 function film.next_round()
+	film.supply()
 	local left, winner = 0, "nobody"
 	for _, s in ipairs(film.sides) do if yard.living(s.men) > 0 then left, winner = left + 1, s.community end end
 	if left > 1 then film.over = nil return end
@@ -174,6 +194,7 @@ function film.next_round()
 		for _, id in ipairs(s.men) do local n = level.object_by_id(id) if n and film.restrictors then n:add_restrictions(film.restrictors, "") end end
 		end
 	end
+	for _, s in ipairs(film.sides) do arena.look_away(s.men) end		-- nobody fights with the one who looks at them
 	log(string.format("FILM round %d begins : %s against %s", film.round, film.sides[pair[1]].community, film.sides[pair[2]].community))
 end
 function film.reinforce()
