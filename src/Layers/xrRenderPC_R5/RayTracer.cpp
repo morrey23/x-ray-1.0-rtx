@@ -2423,6 +2423,8 @@ bool CRayTracer::DoFillBounce()
     bounce.has_spots = ps_r2_ls_flags_ext.test(R2FLAGEXT_BOUNCE_MEMORY);
     bounce.is_lightning = environment.eff_Thunderbolt->GetLightning(bounce.to_lightning) ? 1.f : 0.f;
     bounce.to_lightning.sub(Device.vCameraPosition).normalize_safe();
+    if (bounce.is_lightning > 0.f) // as strong as the weather has it, it burns the leaves and the boards to white, as if it had snowed for a moment
+        bounce.sun_color.mul(Fvector().set(.50f, .57f, .68f));
     bounce.haze =
         1.05f * ps_r5_air_haze * (1.f + 4.f * env.m_fSunShaftsIntensity) / _max(env.fog_far, 10.f); // where the fog of the weather is near, the air is thick
     bounce.gloss_factor = ps_r2_gloss_factor;
