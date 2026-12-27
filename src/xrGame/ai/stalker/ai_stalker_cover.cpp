@@ -2137,6 +2137,19 @@ void CAI_Stalker::best_cover_can_try_advance		()
 	m_best_cover_can_try_advance		= true;
 }
 
+// Behind the wall he does not see the one with whom he fights, and another enemy would call him to another wall
+bool CAI_Stalker::keeps_enemy						() const
+{
+	static const u32					known_time = 8000;
+
+	const CEntityAlive					*enemy = memory().enemy().selected();
+	if (!enemy || !enemy->human_being() || !smart_cover_action() || !m_best_loophole.m_description || !m_best_loophole.in_fov(memory().memory_position(enemy)))
+		return							(false);
+
+	u32 const							last_time_seen = memory().visual().visible_object_time_last_seen(enemy);
+	return								((last_time_seen != u32(-1)) && (Device.dwTimeGlobal < last_time_seen + known_time));
+}
+
 // it is only a step aside, somebody sees him there too
 bool CAI_Stalker::best_cover_exposed				() const
 {

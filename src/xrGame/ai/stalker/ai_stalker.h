@@ -447,6 +447,7 @@ public:
 	bool						enemy_distracted() const;
 	bool						waits_for_enemy() const;
 	bool						good_shot(u32 start_time) const;
+	bool						keeps_enemy() const;		// while he hides from him in a pose
 	bool						should_change_place(u32 start_time) const;	// he is at this place since then
 	bool						should_dash(u32 start_time) const;
 	bool						experienced_sniper() const;
