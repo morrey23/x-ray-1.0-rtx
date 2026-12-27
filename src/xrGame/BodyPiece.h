@@ -32,6 +32,8 @@ public:
 	virtual void			renderable_Render	();
 
 	static void				Load				(LPCSTR section);
+	// a blast throws away what lies around
+	static void				Blow				(const Fvector& place, float radius);
 	// All that hangs on the bone comes off as it is now : the model of the body once more, with the rest of it hidden. place : from the body to the world, it has to live as long as the body
 	static CBodyPiece*		TearLimb			(IKinematics& body, const Fmatrix& place, LPCSTR model, u16 bone, const Fvector& velocity, IWallMarkArray* marks, float mark_size);
 
@@ -54,7 +56,7 @@ private:
 	void					Turn				(const Fvector& axis, float angle);
 	bool					Settle				(float time);		// true : its flattest side is on the floor
 	void					UpdatePlace			();
-	void					UpdateTransform		();
+	void					UpdateTransform		(const Fmatrix& turn, const Fvector& position);
 	float					GetExtent			(const Fvector& dir) const;
 	Fvector					GetNormal			(const Fvector& dir, const collide::rq_result& surface) const;	// against dir
 
@@ -64,6 +66,10 @@ private:
 	EState					m_state;
 	Fmatrix					m_turn;				// only how it is turned
 	Fvector					m_position;			// of its middle
+	Fquaternion				m_turn_before;		// both at the step before : it is drawn on the way from there, in every frame
+	Fvector					m_position_before;
+	float					m_step_time;		// Device.fTimeGlobal of the last step
+	float					m_step;				// seconds from the one before
 	Fvector					m_middle;			// where that is in the model
 	Fvector					m_half;				// its half size along its axes, in metres
 	float					m_size;				// of the model

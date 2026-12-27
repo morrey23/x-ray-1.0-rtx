@@ -61,6 +61,10 @@ CBodyPiece::CBodyPiece			(IRenderVisual* visual, EKind kind, const Fmatrix& plac
 	const vis_data& vis		= visual->getVisData();
 	vis.box.getcenter		(m_middle);
 	place.transform_tiny	(m_position, m_middle);
+	m_turn_before.set		(m_turn);
+	m_position_before		= m_position;
+	m_step_time				= 0.f;
+	m_step					= 0.f;
 	vis.box.getsize			(m_half);
 	m_half.mul				(size*.5f);
 
@@ -183,6 +187,22 @@ void CBodyPiece::FindKick		()
 	}
 }
 
+void CBodyPiece::Blow			(const Fvector& place, float radius)
+{
+	for (CBodyPiece* piece : m_Pieces)
+	{
+		const Fvector away	= Fvector().sub(piece->m_position, place);
+		const float power	= 1.f - away.magnitude()/radius;
+		if ((power <= 0.f) || (piece->m_iLifeTime < PIECE_SINK_TIME))
+			continue;
+		piece->m_velocity.mul	(Fvector(away).normalize_safe(), 9.f*power).mad(Fvector().random_dir(), 3.f*power);
+		piece->m_velocity.y	+= 5.f*power;
+		piece->m_spin.random_dir	().mul(::Random.randF(8.f, 25.f));
+		piece->m_state		= eFlies;
+		piece->m_blood		= 1.f;
+	}
+}
+
 void CBodyPiece::LeaveTrail		()
 {
 	collide::rq_result		surface;
@@ -219,6 +239,10 @@ void CBodyPiece::shedule_Update	(u32 dt)
 
 	// after a pause of the game it goes on from where it was
 	const float time		= _min(dt*.001f, .1f);
+	m_turn_before.set		(m_turn);
+	m_position_before		= m_position;
+	m_step_time				= Device.fTimeGlobal;
+	m_step					= time;
 	if (eCarried == m_state)
 	{
 		if (FollowBeast())
@@ -244,9 +268,20 @@ void CBodyPiece::shedule_Update	(u32 dt)
 
 void CBodyPiece::renderable_Render	()
 {
-	// the head moves in every frame
-	if ((eCarried == m_state) && FollowBeast())
-		UpdateTransform		();
+	if (eCarried == m_state)
+	{
+		if (FollowBeast())
+			UpdateTransform	(m_turn, m_position);
+	}
+	else if (!m_position.similar(m_position_before, EPS) || (eFlies == m_state) || (eRolls == m_state))
+	{
+		const float	part	= (m_step > EPS) ? clampr((Device.fTimeGlobal - m_step_time)/m_step, 0.f, 1.f) : 1.f;
+		Fquaternion	now, shown;
+		Fmatrix	turn;
+		now.set				(m_turn);
+		turn.rotation		(shown.slerp(m_turn_before, now, part));
+		UpdateTransform		(turn, Fvector().lerp(m_position_before, m_position, part));
+	}
 	::Render->set_Transform	(&renderable.xform);
 	::Render->add_Visual	(renderable.visual);
 }
@@ -401,20 +436,20 @@ void CBodyPiece::Turn			(const Fvector& axis, float angle)
 
 void CBodyPiece::UpdatePlace	()
 {
-	UpdateTransform			();
+	UpdateTransform			(m_turn, m_position);
 	spatial.sphere.P		= m_position;
 	spatial_move			();
 }
 
-void CBodyPiece::UpdateTransform	()
+void CBodyPiece::UpdateTransform	(const Fmatrix& turn, const Fvector& position)
 {
 	Fmatrix& place			= renderable.xform;
-	place					= m_turn;
+	place					= turn;
 	place.i.mul				(m_size);
 	place.j.mul				(m_size);
 	place.k.mul				(m_size);
 	place.transform_dir		(place.c, m_middle);
-	place.c.sub				(m_position, place.c);
+	place.c.sub				(position, place.c);
 }
 
 // as of an ellipsoid

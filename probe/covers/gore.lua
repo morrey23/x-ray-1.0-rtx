@@ -1,4 +1,4 @@
--- gore.lua : on the road, after road.lua. gore.film(seconds) : again and again three men come and are shot to pieces, each time in another way. gore.shot(id, bone, power, count, every ms)
+-- gore.lua : on the road, after road.lua. gore.film(seconds) : again and again three men come and are shot to pieces, each time in another way, and then a dog comes to them. gore.shot(id, bone, power, count, every ms)
 gore = { bodies = {}, most = 9 }
 function gore.shot(id, bone, power, count, every, after)
 	local left, nxt = count, time_global() + (after or 0)
@@ -29,13 +29,23 @@ function gore.wave()
 	end
 	log(string.format("GORE a wave, %d bodies", #gore.bodies))
 end
+-- a hungry dog comes from behind the bodies, and the one before it goes away
+function gore.hound()
+	local old = gore.dog and alife():object(gore.dog)
+	if old then alife():release(old, true) end
+	local p, lv = road.at(9, 3)
+	gore.dog = alife():create("dog_normal", p, lv, db.actor:game_vertex_id()).id
+	log("GORE a dog")
+end
+-- two waves, then it is quiet : flies gather and a dog comes to eat ; and all of it again
 function gore.film(seconds)
-	local nxt = 0
+	local nxt, step = 0, 0
 	level.add_call(function()
 		if time_global() < nxt then return false end
-		nxt = time_global() + seconds * 1000
 		if gore.weather and level.get_weather() ~= gore.weather then level.set_weather(gore.weather, true) end
-		gore.wave()
+		step = step % 3 + 1
+		if step < 3 then nxt = time_global() + seconds * 1000 gore.wave()
+		else nxt = time_global() + (gore.quiet or 60) * 1000 gore.hound() end
 		return false
 	end, function() end)
 end

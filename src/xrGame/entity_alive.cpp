@@ -41,6 +41,8 @@
 #define FLIES_FEAR_DISTANCE		1.3f
 #define FLIES_WIND				7.f		// metres in a second that carry them away
 #define LIMB_CARRY_TIME			30000	// then the beast lets it fall wherever it is
+#define BLOOD_BLAST_MARKS		3		// so many times more of them than a shot leaves, to all sides
+#define BLOOD_BLAST_DISTANCE	2.f		// and so many times farther
 #define BLOOD_TEAR_IMPULSE		100.f	// of a blast that throws the pieces of a body as far as they usually fly
 #define BLOOD_MARKS_SECT		"bloody_marks"
 
@@ -621,16 +623,22 @@ void CEntityAlive::BloodySplash (const SHit& hit, const Fvector& start_pos)
 
 	VERIFY(m_pBloodSplashVector);
 	const float wallmark_size = m_fBloodMarkSizeMax*_min(hit.damage()/m_fNominalHit, 1.f)*GetBloodScale();
-	u32 marks = _min(u32(splash.marks*power + ::Random.randF()), m_dwBloodSplashMarksMax);
+	const bool torn = eSplashBlast == type;
+	const float distance = m_fBloodSplashDistance*(torn ? BLOOD_BLAST_DISTANCE : 1.f);
+	u32 marks = _min(u32(splash.marks*power*(torn ? BLOOD_BLAST_MARKS : 1) + ::Random.randF()), m_dwBloodSplashMarksMax*(torn ? BLOOD_BLAST_MARKS : 1));
 	for(; marks; --marks)
 	{
 		Fvector fly;
-		fly.random_dir(dir, splash.angle);
-		const float dist = m_fBloodSplashDistance*::Random.randF(0.1f, 1.f);
+		// a half of what a blast throws goes away from it, the rest anywhere
+		if(torn && (marks & 1))
+			fly.random_dir();
+		else
+			fly.random_dir(dir, splash.angle);
+		const float dist = distance*::Random.randF(0.1f, 1.f);
 		const float size = _max(wallmark_size*::Random.randF(0.3f, 1.f), m_fBloodMarkSizeMin);
 
 		if(!PlaceBloodWallmark(fly, start_pos, dist, size, &**m_pBloodSplashVector))
-			PlaceBloodWallmark(down, Fvector().mad(start_pos, fly, dist), m_fBloodSplashDistance, size, &**m_pBloodSplashVector);
+			PlaceBloodWallmark(down, Fvector().mad(start_pos, fly, dist), distance, size, &**m_pBloodSplashVector);
 	}
 }
 
