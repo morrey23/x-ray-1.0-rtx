@@ -228,12 +228,14 @@ void CStalkerActionCombatBase::look_around			(const Fvector &enemy_position)
 	object().sight().setup				(CSightAction(SightManager::eSightTypeDirection,Fvector().setHP(yaw,0.f),true));
 }
 
-// a wall is so near that nobody comes from there
+// a wall is so near that nobody comes from there. The covers of the level graph are too low to tell it, nearly every side of a yard was closed by them
 bool CStalkerActionCombatBase::closed				(float angle) const
 {
-	static const float					closed_value = .3f;
+	static const float					near_distance = 3.f;
+	static const float					min_shoot_factor = .5f;
 
-	return								(ai().level_graph().cover_in_direction(angle,object().ai_location().level_vertex_id()) <= closed_value);
+	Fvector const						eyes = object().eye_matrix.c;
+	return								(smart_cover::shoot_factor(eyes,Fvector().mad(eyes,Fvector().setHP(angle,0.f),near_distance),&object()) < min_shoot_factor);
 }
 
 // The one decision how to go to a place before the enemy : he keeps his face to him.

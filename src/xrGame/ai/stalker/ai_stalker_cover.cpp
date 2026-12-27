@@ -1841,8 +1841,8 @@ Fvector CAI_Stalker::expected_place					(const MemorySpace::CMemoryInfo &enemy)
 	static const float					same_place = 1.f;
 	static const float					eye_height = 1.6f, chest_height = 1.2f;	// what he looks over is not in his way, though he may crouch now
 	static const float					min_shoot_factor = .5f;
-	static const float					max_length = 60.f;
-	static const u32					max_vertex_count = 4096;
+	static const float					max_length = 150.f;		// the way out of a house may be much longer than the wall is thick
+	static const u32					max_vertex_count = 65535;
 
 	Fvector const						position = enemy.m_object_params.m_position;
 	// in a pose he has one side to look to
