@@ -2,6 +2,7 @@
 #include "ActorHands.h"
 #include "Actor.h"
 #include "loose_things.h"
+#include "thrown_things.h"
 #include "PhysicsShellHolder.h"
 #include "PhysicsShell.h"
 #include "PHWorld.h"
@@ -12,7 +13,6 @@
 #include "inventory_space.h"
 #include "Level.h"
 #include "../xrEngine/CameraBase.h"
-#include "../Include/xrRender/Kinematics.h"
 
 static const float	s_min_radius		= .05f, s_max_radius = 1.f;		// a tin, a barrel has .9
 static const float	s_gap				= .55f;		// from his eyes to the side of the thing
@@ -24,7 +24,8 @@ static const float	s_turn_factor		= 12.f;
 static const float	s_max_turn_speed	= 8.f;
 static const float	s_max_lag			= .9f;
 static const u32	s_max_lag_time		= 500;
-static const u32	s_flight_time		= 4000;		// it has come down by then
+static const u32	s_release_time		= 4000;		// he does not stand in it for ever
+static const float	s_free_distance		= .5f;		// from its side
 static const float	s_throw_lift		= .1f;		// of the speed
 static const float	s_throw_spin		= 3.f;
 
@@ -72,12 +73,11 @@ void CActorHands::Take(CObject* object)
 	m_distance				= s_gap + m_thing->Radius();
 	m_lag_time				= 0;
 
-	// he has thrown it a moment ago
+	// he has let it go a moment ago
 	auto const				released	= std::find_if(m_released.begin(), m_released.end(), [this](const SReleased& other) { return other.m_thing == m_thing; });
-	bool const				passes		= (released != m_released.end()) && released->m_passes;
 	if (released != m_released.end())
 		m_released.erase	(released);
-	if (!passes)
+	else
 		m_thing->PPhysicsShell()->add_ObjectContactCallback(pass_actor);
 
 	Fmatrix					view, transform;
@@ -101,10 +101,13 @@ void CActorHands::Drop()
 	if (!m_thing)
 		return;
 
-	Fvector					velocity;
-	m_thing->PPhysicsShell() ? m_thing->PPhysicsShell()->get_LinearVel(velocity) : velocity.set(0.f, 0.f, 0.f);
-	limit					(velocity, s_max_follow_speed/2.f);
-	Release					(velocity, 0.f);
+	if (CPhysicsShell* shell = m_thing->PPhysicsShell()) {
+		Fvector				velocity;
+		shell->get_LinearVel(velocity);
+		limit				(velocity, s_max_follow_speed/2.f);
+		shell->set_LinearVel(velocity);
+	}
+	Release					();
 }
 
 void CActorHands::Throw()
@@ -112,24 +115,29 @@ void CActorHands::Throw()
 	if (!m_thing)
 		return;
 
-	float const				speed		= _min(_sqrt(2.f*m_throw_energy/_max(m_thing->PPhysicsShell()->getMass(), EPS_L)), m_throw_max_speed);
-	Fvector					velocity	= Fvector().mul(m_actor.cam_Active()->vDirection, speed);
-	velocity.y				+= s_throw_lift*speed;
-	velocity.add			(m_actor.character_physics_support()->movement()->GetVelocity());
-	m_thing->PPhysicsShell()->set_AngularVel(Fvector().random_dir().mul(s_throw_spin));
-	Release					(velocity, speed);
+	if (CPhysicsShell* shell = m_thing->PPhysicsShell()) {
+		float const			speed		= _min(_sqrt(2.f*m_throw_energy/_max(shell->getMass(), EPS_L)), m_throw_max_speed);
+		Fvector				velocity	= Fvector().mul(m_actor.cam_Active()->vDirection, speed);
+		velocity.y			+= s_throw_lift*speed;
+		velocity.add		(m_actor.character_physics_support()->movement()->GetVelocity());
+		shell->set_AngularVel(Fvector().random_dir().mul(s_throw_spin));
+		Level().thrown_things().Throw(*m_thing, velocity, m_actor);
+	}
+	Release					();
 }
 
-void CActorHands::Release(const Fvector& velocity, float speed)
+void CActorHands::Release()
 {
-	if (CPhysicsShell* shell = m_thing->PPhysicsShell()) {
-		shell->Enable		();
-		shell->set_LinearVel(velocity);
-		m_released.push_back({ m_thing, speed, Device.dwTimeGlobal + s_flight_time, true, {} });
-	}
+	if (m_thing->PPhysicsShell())
+		m_released.push_back({ m_thing, Device.dwTimeGlobal + s_release_time });
 	m_thing					= 0;
 	Deactivate				();
 	m_actor.SetWeaponHideState(INV_STATE_BLOCK_ALL, false);
+}
+
+bool CActorHands::IsHolding(const CPhysicsShellHolder& thing) const
+{
+	return					(m_thing == &thing) || std::any_of(m_released.begin(), m_released.end(), [&thing](const SReleased& released) { return released.m_thing == &thing; });
 }
 
 bool CActorHands::IsBurdened() const
@@ -213,64 +221,13 @@ bool CActorHands::UpdateReleased(SReleased& released)
 	if (!shell || !shell->isActive())
 		return				false;
 
-	Fvector					center, velocity;
-	released.m_thing->Center(center);
-	if (released.m_passes && ((center.distance_to_xz(m_actor.Position()) > released.m_thing->Radius() + .5f) || (Device.dwTimeGlobal > released.m_end_time))) {
-		shell->remove_ObjectContactCallback(pass_actor);
-		released.m_passes	= false;
-	}
-
-	if (!fis_zero(released.m_speed)) {
-		shell->get_LinearVel(velocity);
-		Strike				(released, velocity);
-	}
-	return					released.m_passes || (!fis_zero(released.m_speed) && (Device.dwTimeGlobal < released.m_end_time));
-}
-
-void CActorHands::Strike(SReleased& released, const Fvector& velocity)
-{
-	// the blow itself has slowed it down already
-	float const				speed		= _max(velocity.magnitude(), released.m_speed);
-	float const				mass		= released.m_thing->PPhysicsShell()->getMass();
-	float const				power		= loose_things::hit_power(mass, speed);
-	released.m_speed		= _max(velocity.magnitude(), EPS_L*10.f);
-	if (fis_zero(power))
-		return;
-
 	Fvector					center;
 	released.m_thing->Center(center);
-	xr_vector<CObject*>		objects;
-	Level().ObjectSpace.GetNearest(objects, center, released.m_thing->Radius() + 1.5f, &m_actor);
-	for (CObject* object : objects) {
-		CEntityAlive*		entity		= smart_cast<CEntityAlive*>(object);
-		if (!entity || (entity == &m_actor) || !entity->g_Alive() || !loose_things::touches(*released.m_thing, *entity))
-			continue;
-		if (std::find(released.m_struck.begin(), released.m_struck.end(), entity->ID()) != released.m_struck.end())
-			continue;
+	if ((center.distance_to_xz(m_actor.Position()) <= released.m_thing->Radius() + s_free_distance) && (Device.dwTimeGlobal < released.m_end_time))
+		return				true;
 
-		// the bone that is the nearest to it
-		IKinematics&		skeleton	= *smart_cast<IKinematics*>(entity->Visual());
-		u16					bone		= skeleton.LL_GetBoneRoot();
-		float				nearest		= flt_max;
-		Fvector				local;
-		Fmatrix				world_to_entity;
-		world_to_entity.invert(entity->XFORM()).transform_tiny(local, center);
-		for (u16 i = 0; i < skeleton.LL_BoneCount(); ++i) {
-			float const		distance	= skeleton.LL_GetTransform(i).c.distance_to_sqr(local);
-			if (skeleton.LL_GetBoneVisible(i) && (distance < nearest)) {
-				nearest		= distance;
-				bone		= i;
-			}
-		}
-
-		released.m_struck.push_back(entity->ID());
-		Fvector				direction	= Fvector(velocity).normalize_safe();
-		SHit				hit			(power, direction, &m_actor, bone, Fvector().set(0.f, 0.f, 0.f), mass*speed, ALife::eHitTypeStrike, 0.f, false);
-		hit.whoID			= m_actor.ID();
-		hit.weaponID		= released.m_thing->ID();
-		entity->Hit			(&hit);
-		entity->stun		(1.f, m_actor.Position());
-	}
+	shell->remove_ObjectContactCallback(pass_actor);
+	return					false;
 }
 
 void CActorHands::remove_links(CObject* object)

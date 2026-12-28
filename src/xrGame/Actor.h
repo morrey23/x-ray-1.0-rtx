@@ -794,6 +794,8 @@ private:
 private:
 	CLocationManager				*m_location_manager;
 	CActorHands						*m_hands;
+public:
+	const CActorHands				&hands					() const	{ return *m_hands; }
 
 public:
 	IC		const CLocationManager	&locations					() const

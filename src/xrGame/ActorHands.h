@@ -6,7 +6,7 @@ class CActor;
 class CPhysicsShellHolder;
 
 // What the player carries before his eyes. The hands have only so much strength : a heavy thing lags behind and is thrown not far, a wall stops any of them.
-// What he has thrown hurts whoever it meets, see loose_things
+// What he has thrown hurts whoever it meets, see CThrownThings
 class CActorHands : public CPHUpdateObject
 {
 public:
@@ -18,6 +18,7 @@ public:
 	void					Drop				();
 	void					Throw				();
 	bool					IsHolding			() const	{ return m_thing != 0; }
+	bool					IsHolding			(const CPhysicsShellHolder& thing) const;	// or it has not left them yet
 	bool					IsBurdened			() const;	// he neither leaps nor runs fast with it
 
 	void					Load				(LPCSTR section);
@@ -25,21 +26,18 @@ public:
 	void					remove_links		(CObject* object);
 
 private:
+	// it passes through him as long as it has not left his hands
 	struct SReleased {
 		CPhysicsShellHolder*	m_thing;
-		float				m_speed;		// in the last frame, 0 if he has only put it down
 		u32					m_end_time;
-		bool				m_passes;		// through him, as long as it has not left his hands
-		xr_vector<u16>		m_struck;		// everybody only once
 	};
 
 	virtual void			PhTune				(dReal step);
 	virtual void			PhDataUpdate		(dReal)		{}
 
 	Fvector					GetPlace			() const;
-	void					Release				(const Fvector& velocity, float speed);
+	void					Release				();
 	bool					UpdateReleased		(SReleased& released);	// false : there is nothing more to wait for
-	void					Strike				(SReleased& released, const Fvector& velocity);
 
 	CActor&					m_actor;
 	CPhysicsShellHolder*	m_thing				= 0;

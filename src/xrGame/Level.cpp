@@ -5,6 +5,7 @@
 #include "../xrEngine/IGame_Persistent.h"  
 #include "ParticlesObject.h"
 #include "Level.h"
+#include "thrown_things.h"
 #include "xrServer.h"
 #include "net_queue.h"
 #include "game_cl_base.h"
@@ -139,6 +140,7 @@ CLevel::CLevel():IPureClient	(Device.GetTimerGlobal())
 	
 	m_ph_commander				= xr_new<CPHCommander>();
 	m_ph_commander_scripts		= xr_new<CPHCommander>();
+	m_thrown_things				= xr_new<CThrownThings>();
 
 #ifdef DEBUG
 	m_bSynchronization			= false;
@@ -214,6 +216,7 @@ CLevel::~CLevel()
 	hud_zones_list = NULL;
 //	g_pGameLevel		= NULL;
 	Msg							("- Destroying level");
+	xr_delete					(m_thrown_things);
 
 	Engine.Event.Handler_Detach	(eEntitySpawn,	this);
 
@@ -502,6 +505,7 @@ void CLevel::OnFrame	()
 		MapManager().Update		();
 	// Inherited update
 	inherited::OnFrame		();
+	m_thrown_things->Update	();
 
 	// Draw client/server stats
 	if ( !g_dedicated_server && psDeviceFlags.test(rsStatistic))

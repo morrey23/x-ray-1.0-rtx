@@ -28,6 +28,7 @@ class	CClientSpawnManager;
 class	CGameObject;
 class	CAutosaveManager;
 class	CPHCommander;
+class	CThrownThings;
 class	CLevelDebug;
 class	CLevelSoundManager;
 class	CZoneList;
@@ -89,6 +90,7 @@ protected:
 
 	CPHCommander				*m_ph_commander;
 	CPHCommander				*m_ph_commander_scripts;
+	CThrownThings				*m_thrown_things;
 	
 	// level name
 	shared_str					m_name;
@@ -291,6 +293,7 @@ public:
 
 	IC CPHCommander					&ph_commander				();
 	IC CPHCommander					&ph_commander_scripts		();
+	IC CThrownThings				&thrown_things				()	{ return *m_thrown_things; }
 
 	// C/D
 	CLevel();

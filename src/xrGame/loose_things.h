@@ -27,7 +27,7 @@ bool					is_loose		(CPhysicsShellHolder* thing);		// in one piece
 bool					touches			(const CPhysicsShellHolder& thing, const CEntityAlive& entity);
 
 // the part of the health that it takes, 0 if it only rolls
-float					hit_power		(float mass, float speed);
+float					hit_power		(float mass, float speed, float max = .4f);
 
 // the part of its own health that a blow takes, by the speed that it has lost : a heavy crate is as brittle as a light one. 0 if it stands it
 float					break_power		(float energy, float mass);

@@ -8,13 +8,14 @@
 #include "PHObject.h"
 #include "../xrEngine/GameMtlLib.h"
 #include "entity_alive.h"
+#include "Level.h"
+#include "thrown_things.h"
 
 static LPCSTR const	s_section			= "loose_things";
 
 static const float	s_min_hit_speed		= 3.f;		// metres in a second
 static const float	s_hit_energy		= 2000.f;	// that takes the whole health, a crate of ten kilograms has four hundred
 static const float	s_min_hit_power		= .1f;
-static const float	s_max_hit_power		= .4f;
 static const float	s_strike_immunity	= .5f;		// of all the crates of the game
 static const float	s_body_radius		= .4f;		// of the one whom it hits
 static const float	s_body_height		= 1.2f;		// between their centers at most
@@ -35,6 +36,7 @@ float loose_things::body_gravity()
 static float get_hardness(const SGameMtl* material)
 {
 	static struct { LPCSTR m_name; float m_value; } const	kinds[] = {
+		{ "concrete_box", .4f },	// that is what the game says of its wooden crate
 		{ "metal", .7f }, { "barrel", .65f }, { "tin", .7f }, { "glass", .65f }, { "bottle", .65f }, { "tile", .6f }, { "rubber", .8f },
 		{ "concrete", .6f }, { "asphalt", .55f }, { "brick", .55f }, { "stone", .55f }, { "wood", .4f }, { "furniture", .4f }, { "shifer", .45f },
 		{ "earth", .25f }, { "grass", .2f }, { "gravel", .3f }, { "sand", .15f }, { "dirt", .25f }, { "cloth", .1f }, { "bush", .1f }, { "water", 0.f }, { "creature", .1f }, { "body", .1f }
@@ -60,6 +62,25 @@ static bool is_character(dGeomID geom)
 	return					data && data->ph_object && (data->ph_object->CastType() == CPHObject::tpCharacter);
 }
 
+static void on_character(const dContact& contact)
+{
+	static float const		min_fall_speed	= 3.f;
+	static float const		min_speed		= 5.f;		// who runs into a crate or shoves it aside sends it slower at his neighbours
+
+	bool const				first			= is_character(contact.geom.g1);
+	dGeomID const			geom			= first ? contact.geom.g2 : contact.geom.g1;
+	dxGeomUserData* const	data			= retrieveGeomUserData(geom);
+	CEntityAlive* const		victim			= smart_cast<CEntityAlive*>(retrieveGeomUserData(first ? contact.geom.g1 : contact.geom.g2)->ph_ref_object);
+	if (!victim || !data || !data->ph_ref_object || !dGeomGetBody(geom))
+		return;
+
+	// to him, the normal shows into the first one
+	Fvector const			velocity		= cast_fv(dBodyGetLinearVel(dGeomGetBody(geom)));
+	float const				speed			= velocity.dotproduct(cast_fv(contact.geom.normal))*(first ? 1.f : -1.f);
+	if ((speed > min_speed) || ((speed > 0.f) && (velocity.y < -min_fall_speed)))
+		Level().thrown_things().Fall(*data->ph_ref_object, *victim, velocity);
+}
+
 // for every contact of a loose thing
 static void on_contact(bool&, bool, dContact& contact, SGameMtl* first, SGameMtl* second)
 {
@@ -68,9 +89,11 @@ static void on_contact(bool&, bool, dContact& contact, SGameMtl* first, SGameMtl
 	static float const		min_speed	= READ_IF_EXISTS(pSettings, r_float, s_section, "bounce_min_speed", 1.f);
 	static float const		max_depth	= READ_IF_EXISTS(pSettings, r_float, s_section, "max_depth", .06f);
 
-	// whoever stands on it or walks into it has rules of his own
-	if (is_character(contact.geom.g1) || is_character(contact.geom.g2))
+	// whoever stands on it or walks into it has rules of his own, but it may come down upon him
+	if (is_character(contact.geom.g1) || is_character(contact.geom.g2)) {
+		on_character		(contact);
 		return;
+	}
 
 	contact.geom.depth		= _min(contact.geom.depth, max_depth);
 	contact.surface.mode	|= dContactRolling | dContactBounce;
@@ -134,9 +157,9 @@ bool loose_things::touches(const CPhysicsShellHolder& thing, const CEntityAlive&
 	return					(_abs(center.y - entity_center.y) <= s_body_height) && (center.distance_to_xz(entity_center) <= thing.Radius() + s_body_radius);
 }
 
-float loose_things::hit_power(float mass, float speed)
+float loose_things::hit_power(float mass, float speed, float max)
 {
-	return					speed < s_min_hit_speed ? 0.f : clampr(mass*_sqr(speed)/2.f/s_hit_energy, s_min_hit_power, s_max_hit_power);
+	return					speed < s_min_hit_speed ? 0.f : clampr(mass*_sqr(speed)/2.f/s_hit_energy, s_min_hit_power, max);
 }
 
 float loose_things::break_power(float energy, float mass)
