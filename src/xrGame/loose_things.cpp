@@ -170,6 +170,45 @@ float loose_things::break_power(float energy, float mass)
 	return					speed < min_speed ? 0.f : _sqr(speed/break_speed)/s_strike_immunity;
 }
 
+float loose_things::get_buoyancy(CPhysicsShellHolder* thing)
+{
+	static float const		water_density	= 1000.f;	// kilograms in a cubic metre
+	static float const		max_value		= 3.f;		// a tin would leap out of the water
+	static float const		body_value		= READ_IF_EXISTS(pSettings, r_float, s_section, "body_buoyancy", 1.15f);
+	if (!thing || !thing->PPhysicsShell())
+		return				0.f;
+	if (smart_cast<CEntityAlive*>(thing))
+		return				body_value;
+	if (!smart_cast<CPhysicObject*>(thing) && !get_explosive(thing))
+		return				0.f;
+
+	CPhysicsShell&			shell			= *thing->PPhysicsShell();
+	return					_min(water_density*shell.getVolume()/_max(shell.getMass(), EPS_L), max_value);
+}
+
+// the materials of the game do not say which of them is a liquid
+bool loose_things::is_water(const SGameMtl& material)
+{
+	static SGameMtl const* const	water		= GMLib.GetMaterialByIdx(GMLib.GetMaterialIdx("materials\\water"));
+	return					&material == water;
+}
+
+float loose_things::find_water_level(const Fvector& point, float depth)
+{
+	static float const		max_depth	= 5.f;		// no pond of the game is so deep
+	static CDB::COLLIDER	collider;
+	for (float const side : { 1.f, -1.f }) {
+		collider.ray_options(CDB::OPT_ONLYNEAREST);
+		collider.ray_query	(Level().ObjectSpace.GetStaticModel(), point, Fvector().set(0.f, side, 0.f), side > 0.f ? max_depth : depth);
+		if (!collider.r_count())
+			continue;
+
+		CDB::RESULT const&	hit			= *collider.r_begin();
+		return				is_water(*GMLib.GetMaterialByIdx(u16(Level().ObjectSpace.GetStaticTris()[hit.id].material))) ? point.y + side*hit.range : -flt_max;
+	}
+	return					-flt_max;
+}
+
 u32 loose_things::get_parts_time()
 {
 	static u32 const		value		= 1000*READ_IF_EXISTS(pSettings, r_u32, s_section, "parts_time", 60);

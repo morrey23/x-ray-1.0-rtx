@@ -4,6 +4,7 @@ class CPhysicsShell;
 class CPhysicsShellHolder;
 class CEntityAlive;
 class CExplosiveItem;
+struct SGameMtl;
 
 // Things of the level that lie loose : crates, barrels, chairs, tins. The player lifts and throws them, people kick them, and they hurt by one and the same rule
 namespace loose_things {
@@ -31,6 +32,11 @@ float					hit_power		(float mass, float speed, float max = .4f);
 
 // the part of its own health that a blow takes, by the speed that it has lost : a heavy crate is as brittle as a light one. 0 if it stands it
 float					break_power		(float energy, float mass);
+// so many times more than it weighs water bears it when it is under it whole : more than one floats, 0 if water does not bear such things at all
+float					get_buoyancy	(CPhysicsShellHolder* thing);
+bool					is_water		(const SGameMtl& material);
+// the surface over the point, or not deeper than that under it ; -flt_max if there is no water or something solid is between
+float					find_water_level	(const Fvector& point, float depth);
 // the pieces of a crate lie so long at least, milliseconds
 u32						get_parts_time	();
 

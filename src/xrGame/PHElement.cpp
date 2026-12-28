@@ -29,6 +29,7 @@
 #include "PHShell.h"
 #include "PHElement.h"
 #include "PHElementInline.h"
+#include "loose_things.h"
 extern CPHWorld*				ph_world;
 
 
@@ -58,6 +59,9 @@ CPHElement::CPHElement()																															//aux
 
 	k_w=default_k_w;
 	k_l=default_k_l;//1.8f;
+	m_buoyancy=0.f;
+	m_water_level=-flt_max;
+	m_water_step=0;
 	m_fratures_holder=NULL;
 	//b_enabled_onstep=false;
 	//m_flags.set(flEnabledOnStep,FALSE);
@@ -395,8 +399,33 @@ void CPHElement::PhTune(dReal step)
 	{
 		float const lift=ph_world->Gravity()-PhysicsRefObject()->EffectiveGravity();
 		if(!fis_zero(lift))dBodyAddForce(m_body,0.f,getMass()*lift,0.f);
+		ApplyWater();
 	}
 	VERIFY_BOUNDARIES2(cast_fv(dBodyGetPosition(m_body)),phBoundaries,PhysicsRefObject(),"PhTune body position");
+}
+void CPHElement::ApplyWater()
+{
+	static u16 const check_steps=5;
+	static float const drag=2.f,vertical_drag=4.f,angular_drag=2.f;	// parts of the speed in a second, it bobs some times and lies still
+
+	Fvector const center=cast_fv(dBodyGetPosition(m_body));
+	float low,high;
+	get_Extensions(Fvector().set(0.f,1.f,0.f),center.y,low,high);
+	if(u16(ph_world->StepsShortCnt()-m_water_step)>=check_steps)
+	{
+		m_water_step=ph_world->StepsShortCnt();
+		m_buoyancy=loose_things::get_buoyancy(PhysicsRefObject());
+		m_water_level=fis_zero(m_buoyancy) ? -flt_max : loose_things::find_water_level(center,_max(-low,0.f));
+	}
+	if(m_water_level<=center.y+low) return;
+
+	float const part=clampr((m_water_level-center.y-low)/_max(high-low,EPS_L),0.f,1.f);
+	float const mass=getMass()*part;
+	const dReal* velocity=dBodyGetLinearVel(m_body);
+	dBodyAddForce(m_body,-velocity[0]*mass*drag,mass*PhysicsRefObject()->EffectiveGravity()*m_buoyancy-velocity[1]*mass*vertical_drag,-velocity[2]*mass*drag);
+	const dReal* spin=dBodyGetAngularVel(m_body);
+	float const keep=1.f-angular_drag*part*fixed_step;
+	dBodySetAngularVel(m_body,spin[0]*keep,spin[1]*keep,spin[2]*keep);
 }
 void CPHElement::PhDataUpdate(dReal step){
 
