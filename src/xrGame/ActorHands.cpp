@@ -84,6 +84,9 @@ void CActorHands::Take(CObject* object)
 	m_thing->PPhysicsShell()->get_ElementByStoreOrder(0)->GetGlobalTransformDynamic(&transform);
 	m_turn.mul_43			(view.invert(), transform);
 
+	// awake before the next step looks for contacts : what lies on it has to notice that it goes
+	m_thing->PPhysicsShell()->Enable();
+
 	m_actor.SetWeaponHideState(INV_STATE_BLOCK_ALL, true);
 	Activate				();
 }
