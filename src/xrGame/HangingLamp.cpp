@@ -31,6 +31,10 @@ void CHangingLamp::Init()
 	ambient_bone = BI_NONE;
 	lanim = 0;
 	ambient_power = 0.f;
+	m_color.set(0.f, 0.f, 0.f, 1.f);
+	m_swing.set(0.f, 0.f, 0.f);
+	m_swing_speed.set(0.f, 0.f, 0.f);
+	m_shake_time = -flt_max;
 	light_render = 0;
 	light_ambient = 0;
 	glow_render = 0;
@@ -99,6 +103,7 @@ BOOL CHangingLamp::net_Spawn(CSE_Abstract* DC)
 	fBrightness = lamp->brightness;
 	clr.set(lamp->color);						clr.a = 1.f;
 	clr.mul_rgb(fBrightness);
+	m_color = clr;
 
 	light_render = ::Render->light_create();
 	light_render->set_shadow(!!lamp->flags.is(CSE_ALifeObjectHangingLamp::flCastShadow));
@@ -215,6 +220,7 @@ void CHangingLamp::UpdateCL()
 		else {
 			xf.set(XFORM());
 		}
+		UpdateSwing(xf);
 		light_render->set_rotation(xf.k, xf.i);
 		light_render->set_position(xf.c);
 		if (glow_render)glow_render->set_position(xf.c);
@@ -235,12 +241,18 @@ void CHangingLamp::UpdateCL()
 			light_ambient->set_position(xf.c);
 		}
 
+		float const			flicker = GetFlicker();
+		if (!lanim) {
+			Fcolor			color = m_color;
+			light_render->set_color(color.mul_rgb(flicker));
+			if (glow_render)	glow_render->set_color(color);
+		}
 		if (lanim) {
 			int frame;
 			u32 clr = lanim->CalculateBGR(Device.fTimeGlobal, frame); // возвращает в формате BGR
 			Fcolor					fclr;
 			fclr.set((float)color_get_B(clr), (float)color_get_G(clr), (float)color_get_R(clr), 1.f);
-			fclr.mul_rgb(fBrightness / 255.f);
+			fclr.mul_rgb(flicker * fBrightness / 255.f);
 			light_render->set_color(fclr);
 			if (glow_render)		glow_render->set_color(fclr);
 			if (light_ambient) {
@@ -297,12 +309,68 @@ void	CHangingLamp::Hit(SHit* pHDS)
 		);
 	BOOL	bWasAlive = Alive();
 
+	Sway(Fvector().sub(Position(), pHDS->dir), 1.5f);
 	if (m_pPhysicsShell) m_pPhysicsShell->applyHit(pHDS->p_in_bone_space, pHDS->dir, pHDS->impulse, pHDS->boneID, pHDS->hit_type);
 
 	if (pHDS->boneID == light_bone)fHealth = 0.f;
 	else	fHealth -= pHDS->damage()*100.f;
 
 	if (bWasAlive && (!Alive()))		TurnOff();
+}
+
+void CHangingLamp::Sway(const Fvector &from, float speed)
+{
+	Fvector		direction, velocity;
+	Center		(direction);
+	direction.sub(from).y = 0.f;
+	direction.normalize_safe();
+	m_shake_time = Device.fTimeGlobal;
+	if (!m_pPhysicsShell || !m_pPhysicsShell->isActive()) {
+		m_swing_speed.mad(direction, speed);
+		return;
+	}
+
+	m_pPhysicsShell->Enable();
+	for (u16 i = 0; i < m_pPhysicsShell->get_ElementsNumber(); ++i) {
+		CPhysicsElement &element = *m_pPhysicsShell->get_ElementByStoreOrder(i);
+		if (element.isFixed())
+			continue;
+		element.get_LinearVel(velocity);
+		element.set_LinearVel(velocity.mad(direction, speed));
+	}
+}
+
+void CHangingLamp::UpdateSwing(Fmatrix &light)
+{
+	static float const	length = .7f;					// of its wire
+	static float const	stiffness = 14.f, damping = .55f;	// one and a half second there and back, it calms down in about seven
+	static float const	max_way = .35f;
+	static float const	max_down = -.7f;				// what does not look down is fixed to a wall
+	if ((fis_zero(m_swing.square_magnitude(), EPS) && fis_zero(m_swing_speed.square_magnitude(), EPS)) || (light.k.y > max_down))
+		return;
+
+	float const			step = _min(Device.fTimeDelta, .05f);
+	m_swing_speed.mad	(m_swing, -stiffness*step).mul(1.f - damping*step);
+	m_swing.mad			(m_swing_speed, step);
+	if (m_swing.magnitude() > max_way)
+		m_swing.normalize().mul(max_way);
+
+	light.c.add			(m_swing);
+	light.k.mad			(m_swing, 1.f/length).normalize();
+	light.j.crossproduct(light.k, light.i).normalize();
+	light.i.crossproduct(light.j, light.k);
+}
+
+float CHangingLamp::GetFlicker() const
+{
+	static float const	duration = 1.1f, frequency = 23.f;
+	float const			time = Device.fTimeGlobal - m_shake_time;
+	if ((time < 0.f) || (time > duration))
+		return			1.f;
+
+	// it goes dark for moments, less and less often
+	float const			wave = _sin(time*frequency + float(ID()))*_sin(time*frequency*.37f);
+	return				wave > time/duration - .3f ? .15f + .5f*time/duration : 1.f;
 }
 
 static BONE_P_MAP bone_map = BONE_P_MAP();
