@@ -2,6 +2,7 @@
 class	CBlend;
 class	ENGINE_API	motion_marks;
 class	IKinematicsAnimated;
+class	CMotionDef;
 class	ik_anim_state
 {
 
@@ -12,7 +13,8 @@ class	ik_anim_state
 			const CBlend	*current_blend;
 public:
 						ik_anim_state	(  ): is_step( false ), do_glue( true ), is_idle(false), is_blending(false) ,current_blend( 0 )	{};
-			void		update			( IKinematicsAnimated *K, const	CBlend *b, u16 interval );
+			void		update			( IKinematicsAnimated *K, const	CBlend *b, u16 interval, bool low );	// low : the foot is near the ground in the motion
+static		bool		has_steps		( const CMotionDef &def );
 IC			bool		step			( ) const { return is_step; }
 IC			bool		glue			( ) const { return do_glue; }
 IC			bool		idle			( ) const { return is_idle; }
