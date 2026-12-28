@@ -140,6 +140,55 @@ CPhysicsShellHolder* CBaseMonster::find_thing_to_push(const Fvector& direction, 
 	return										0;
 }
 
+// It has nobody to fight and is bored. The nearest thing that it can move, on the same floor and with nothing between them
+CPhysicsShellHolder* CBaseMonster::find_toy()
+{
+	static const float		radius				= 9.f;
+	static const float		max_height			= .8f;
+	static const float		min_push_speed		= 4.f;		// of its whole strength, it plays with less
+
+	if (Random.randF() > READ_IF_EXISTS(pSettings, r_float, "loose_things_play", *monster_community->id(), 0.f))
+		return									0;
+
+	CPhysicsShellHolder*	result				= 0;
+	float					nearest				= radius;
+	xr_vector<CObject*>		objects;
+	Level().ObjectSpace.GetNearest				(objects, Position(), radius, this);
+	for (CObject* object : objects) {
+		CPhysicsShellHolder*	thing			= loose_things::get_thing(object, s_max_push_mass, s_min_push_radius, s_max_push_radius);
+		float const			distance			= thing ? Position().distance_to_xz(thing->Position()) : flt_max;
+		if ((distance >= nearest) || (_abs(thing->Position().y - Position().y) > max_height) || loose_things::get_explosive(thing))
+			continue;
+		if (loose_things::get_push_speed(*monster_community->id(), thing->PPhysicsShell()->getMass()) < min_push_speed)
+			continue;
+		if (!ai().level_graph().valid_vertex_id(ai().level_graph().check_position_in_direction(ai_location().level_vertex_id(), Position(), thing->Position())))
+			continue;
+
+		nearest									= distance;
+		result									= thing;
+	}
+	return										result;
+}
+
+void CBaseMonster::play_with(CPhysicsShellHolder& toy)
+{
+	static const float		strength			= .45f;		// a part of what it does in a fight
+	static const float		min_speed			= 1.8f, max_speed = 5.f;
+	static const float		max_side			= .6f;
+	static const float		lift				= .35f;
+	static const float		spin				= 4.f;
+
+	float const				speed				= clampr(strength*loose_things::get_push_speed(*monster_community->id(), toy.PPhysicsShell()->getMass()), min_speed, max_speed);
+	Fvector					push;
+	push.sub									(toy.Position(), Position()).y = 0.f;
+	push.normalize_safe							();
+	push.mad									(Fvector().set(push.z, 0.f, -push.x), Random.randF(-max_side, max_side)).normalize().mul(speed);
+	push.y										= lift*speed;
+	toy.PPhysicsShell()->Enable					();
+	toy.PPhysicsShell()->set_LinearVel			(push);
+	toy.PPhysicsShell()->set_AngularVel			(Fvector().random_dir().mul(spin));
+}
+
 void CBaseMonster::push_thing(CPhysicsShellHolder& thing, const Fvector& direction)
 {
 	static const float		min_aim_cos			= .6f;		// the enemy is nearly where it runs

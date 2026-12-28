@@ -19,7 +19,6 @@
 
 #define CStateMonsterRestAbstract CStateMonsterRest<_Object>
 
-#define TIME_DELAY_FUN	20000
 #define TIME_IDLE		60000
 
 TEMPLATE_SPECIALIZATION
@@ -46,7 +45,6 @@ void CStateMonsterRestAbstract::initialize()
 {
 	inherited::initialize	();
 
-	time_last_fun			= 0;
 	time_idle_selected		= Random.randI(2) ? 0 : time();
 	object->anomaly_detector().activate();
 }
@@ -70,6 +68,13 @@ void CStateMonsterRestAbstract::critical_finalize()
 TEMPLATE_SPECIALIZATION
 void CStateMonsterRestAbstract::execute()
 {
+	if ((prev_substate == eStateRest_Fun) ? !get_state(eStateRest_Fun)->check_completion() : ((prev_substate != eStateRest_Sleep) && get_state(eStateRest_Fun)->check_start_conditions())) {
+		select_state		(eStateRest_Fun);
+		get_state_current()->execute();
+		prev_substate		= current_substate;
+		return;
+	}
+
 	// check alife control
 	bool captured_by_smart_terrain = false;
 	
