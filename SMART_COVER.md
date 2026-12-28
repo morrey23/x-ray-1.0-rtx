@@ -37,6 +37,16 @@ All the numbers are in `[bloody_marks]` of `gamedata/config/system.ltx`; `blood_
 - **Jerks.** Some of the dead still jerk an arm or a leg for a few seconds, weaker and weaker. `twitch` in `entity_alive.cpp`.
 - **To take it alone:** `BodyPiece.*`, the parts of `entity_alive.*` above, `[bloody_marks]`, `particles_blood.xr`, the models and textures `gore\*`. The code asks nothing of the rays; it has been tried on R5 only.
 
+### Things and the physics
+
+The library is the same ODE of the original game, with rolling friction taken over from its newer versions. `xrGame.dll` and `ode.dll` have to be built and copied together: they share the structure of a contact.
+
+- **Things fall, fly and roll like things.** A crate, a barrel or a chair had twice the real gravity, lost two thirds of its speed in a second and could not turn faster than once and a half. Now it flies free, a barrel rolls to a stop, and how it bounces depends on both materials. The dead fall slower too. `src/xrGame/loose_things.cpp`, `[loose_things]` in `gamedata/config/system.ltx`.
+- **Weights.** A chair weighed 60 kilograms. The weights of chairs, buckets, crates and barrels are in `[loose_things_mass]` by the model, add yours there.
+- **Hands.** The key of use takes a crate, a barrel or a chair, up to 60 kilograms: the weapon goes away, the thing is carried before you. The fire throws it, the aim or the same key lets it go. A heavy one lags behind, is thrown not far and lets you neither run nor jump. What you have thrown hurts and stuns, by the same rule as a kick of a stalker. `CActorHands`, `loose_things::hit_power`; `hands_max_mass`, `hands_throw_energy` and the others may stand in the section of the actor.
+- **Every object may have its own gravity:** `EffectiveGravity` works for all its elements, `CPHElement::PhTune`.
+- **Feet.** The ground under a foot was looked for only in the motions with marks of the steps; 45 of the 92 motions of the legs have none, all of the wounded among them. Now a foot stands there when it is low in the motion. `ik_anim_state::has_steps`.
+
 ## Light and weather (the R5 renderer, rays on DX12)
 
 - **A grey day has light.** The clouds that are seen shine on the land, more from the side where the sun hides, so that things have a light side and a soft shadow, up to the sunset. `gamedata/shaders/r5/found.h`.
@@ -96,6 +106,16 @@ The library of the stalkers `gamedata/meshes/actors/stalker_animation.omf` is th
 - **Мухи** слетаются на того, кто давно лежит мёртвым. Улетают, если кто-то подошёл, в дождь, в бурю и ночью. Пока их только слышно, R5 ещё не рисует рой; `flies_time = 0` выключает. `CEntityAlive::UpdateFlies`, `flies_time`.
 - **Судороги.** У некоторых убитых ещё несколько секунд подёргиваются руки и ноги, всё слабее. `twitch` в `entity_alive.cpp`.
 - **Чтобы забрать отдельно:** `BodyPiece.*`, перечисленные части `entity_alive.*`, `[bloody_marks]`, `particles_blood.xr`, модели и текстуры `gore\*`. От лучей код не зависит, но проверен только на R5.
+
+**Вещи и физика**
+
+Библиотека та же, ODE из оригинальной игры, из новых версий взято трение качения. `xrGame.dll` и `ode.dll` собирайте и копируйте вместе: у них общая структура контакта.
+
+- **Вещи падают, летят и катятся как настоящие.** Тяжесть у ящика, бочки и стула была вдвое сильнее земной, за секунду терялось две трети скорости, а крутиться быстрее полутора оборотов в секунду они не могли. Теперь вещь летит свободно, бочка катится и останавливается, отскок зависит от обоих материалов. Убитые тоже падают плавнее. `src/xrGame/loose_things.cpp`, `[loose_things]` в `gamedata/config/system.ltx`.
+- **Вес.** Стул весил 60 кг. Вес стульев, вёдер, ящиков и бочек задан по модели в `[loose_things_mass]`, свои вещи добавляйте туда же.
+- **Руки.** Клавиша «использовать» берёт ящик, бочку или стул до 60 кг: оружие убирается, вещь несёшь перед собой. Огонь бросает, прицел или та же клавиша отпускает. Тяжёлая вещь отстаёт, летит недалеко и не даёт ни бежать, ни прыгать. Брошенное ранит и оглушает по тому же правилу, что и пинок сталкера. `CActorHands`, `loose_things::hit_power`; `hands_max_mass`, `hands_throw_energy` и другие числа можно задать в секции игрока.
+- **Своя тяжесть у каждого объекта:** `EffectiveGravity` действует на все его части, `CPHElement::PhTune`.
+- **Ступни.** Землю под ногой искали только в движениях с метками шагов, а у 45 из 92 движений ног меток нет, в том числе у всех раненых. Теперь там ступня ставится на землю, когда она в движении внизу. `ik_anim_state::has_steps`.
 
 **Свет и погода (рендер R5, лучи на DX12)**
 
