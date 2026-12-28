@@ -1,8 +1,8 @@
 # Where every feature came from / Откуда какая фича
 
-The new fight step by step, 524 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
+The new fight step by step, 532 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
 
-Новый бой по шагам, их 524, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
+Новый бой по шагам, их 532, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
 
 - [Smart covers without marks / Умные укрытия без разметки](#s1): 88
 - [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 29
@@ -14,10 +14,10 @@ The new fight step by step, 524 steps, so that anybody can take what they need. 
 - [Squads: plans, pairs, gestures, voices / Отряды: планы, двойки, жесты, голоса](#s8): 24
 - [Ranks, courage, fear / Ранги, смелость, страх](#s9): 21
 - [Snipers, shotguns, machine guns, accuracy / Снайперы, дробовики, пулемёты, меткость](#s10): 15
-- [Sight, light, torches, stealing up / Зрение, свет, фонарики, подкрадывание](#s11): 21
-- [Beasts / Звери](#s12): 16
+- [Sight, light, torches, stealing up / Зрение, свет, фонарики, подкрадывание](#s11): 22
+- [Beasts / Звери](#s12): 18
 - [Deaths, blood, limbs, flies / Смерть, кровь, оторванные руки и ноги, мухи](#s13): 38
-- [Things: barrels, kicks, search of bodies / Вещи: бочки, пинки, обыск](#s14): 11
+- [Things: barrels, kicks, search of bodies / Вещи: бочки, пинки, обыск](#s14): 14
 - [Life of the Zone / Жизнь Зоны](#s15): 2
 - [Animations and their tools / Анимации и инструменты к ним](#s16): 6
 - [Crashes and errors of the original / Вылеты и ошибки оригинала](#s17): 4
@@ -379,11 +379,12 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `stalker_combat_ac
 - [`065d5a1b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/065d5a1b7e55b5caef34204a4c0b95195e24a746) The torch of somebody who comes from behind gives him away for certain
 - [`8103138c`](https://github.com/morrey23/x-ray-1.0-rtx/commit/8103138cb0088378639d1e24a5a6e5dfdeb4681d) The room is seen in the tiles again: since walls throw back more light it was lost there. The air of a cellar is a third thinner
 - [`ef811497`](https://github.com/morrey23/x-ray-1.0-rtx/commit/ef8114970e49ef518277837ab0d6ebc61e149efb) Who hides behind his wall keeps the enemy that he fights with : he does not see him for a while, and another one called him to another wall again and again. CAI\_Stalker::keeps\_enemy
+- [`a8b6cd24`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a8b6cd247a50459dfb934b5f0a0351a08548cdda) Water bears what is lighter than it, and the dead float
 
 <a id="s12"></a>
 ## Beasts / Звери
 
-Files / файлы (`src/xrGame`): `ai/monsters/bloodsucker/bloodsucker.cpp`, `ai/monsters/basemonster/base_monster.cpp`, `ai/monsters/states/monster_state_attack_inline.h`, `patrol_path_params.cpp`, `ai/monsters/bloodsucker/bloodsucker.h`, `ai/monsters/bloodsucker/bloodsucker_vampire_execute.h`
+Files / файлы (`src/xrGame`): `ai/monsters/basemonster/base_monster.cpp`, `ai/monsters/basemonster/base_monster.h`, `ai/monsters/bloodsucker/bloodsucker.cpp`, `ai/monsters/basemonster/base_monster_startup.cpp`, `ai/monsters/group_states/group_state_rest_inline.h`, `ai/monsters/states/monster_state_attack_inline.h`
 
 - [`c4c97fef`](https://github.com/morrey23/x-ray-1.0-rtx/commit/c4c97fefc61eb4218e64539ad1688f27015c3177) Dogs hunt in packs: they foresee where the enemy runs, cut him off and come from different sides, guard the home and share a corpse; boars and fleshes go home the same way. From Clear Sky
 - [`d1b8895e`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d1b8895ed76ec9c9d8949a5b9923dd42b03dc0c1) Packs push each other aside, the three fires can be put out from a script; the lost link of the monsters is back
@@ -401,6 +402,8 @@ Files / файлы (`src/xrGame`): `ai/monsters/bloodsucker/bloodsucker.cpp`, `a
 - [`f40778c7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f40778c73c2eeee0e7ad56c0481bc0a2b2e8f049) In work: the body does not tear away from the bloodsucker on the run
 - [`f17e3da2`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f17e3da232b754eb2b3bf40f8856ad89c371cf7b) Boars, fleshes, pseudodogs, tushkanos and chimeras start from a bullet: their models have had the motions for it, one for each side, but nobody named them
 - [`177a5232`](https://github.com/morrey23/x-ray-1.0-rtx/commit/177a523211371ab7d1539e18dccb2ff38ebced36) A chimera comes to the level: her model names a bone for particles that it has not, and that was fatal. A script can tell a beast of its enemy too
+- [`40a451de`](https://github.com/morrey23/x-ray-1.0-rtx/commit/40a451de026e9ef693a6271e0c4defe29b11c1b0) Beasts send crates and barrels flying at their enemy, zombies strike them with their hand
+- [`b119ec61`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b119ec6198b24852450a3a0ec33ed44bfb766e63) Bored beasts play: a dog runs after a bucket, a boar kicks a chair
 
 <a id="s13"></a>
 ## Deaths, blood, limbs, flies / Смерть, кровь, оторванные руки и ноги, мухи
@@ -449,7 +452,7 @@ Files / файлы (`src/xrGame`): `entity_alive.cpp`, `entity_alive.h`, `gameda
 <a id="s14"></a>
 ## Things: barrels, kicks, search of bodies / Вещи: бочки, пинки, обыск
 
-Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_things.cpp`, `stalker_thing_actions.cpp`, `PhysicObject.cpp`, `stalker_combat_actions.cpp`, `stalker_combat_actions.h`, `stalker_combat_planner.cpp`
+Files / файлы (`src/xrGame`): `stalker_thing_actions.cpp`, `ai/stalker/ai_stalker_things.cpp`, `ActorHands.cpp`, `PhysicObject.cpp`, `Actor.h`, `ActorHands.h`
 
 - [`b9edfbbf`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b9edfbbf0d88fe39c445848763f933931112079c) A lost enemy is searched for and waited for in an ambush: the stalker comes to where he saw him last, hides near by for fifteen seconds and only then forgets him
 - [`d4fa723c`](https://github.com/morrey23/x-ray-1.0-rtx/commit/d4fa723ccebb30a97de4c8c5fae6c2a34d4cc117) Stalkers walk round boxes, barrels and other things that lie on their way: obstacle avoidance of Clear Sky over CStalkerMovementManager; a quad tree leaf does not lose its neighbours any more
@@ -462,6 +465,9 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_things.cpp`, `stalker_
 - [`9e76daa3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/9e76daa3fc477e16d5c8bd70a43cdd53eaea5986) He fires at the barrel that he has kicked from five metres, it burns while he goes back
 - [`15306a3f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/15306a3fb70798b178083e5b5855838b82f5b58e) He fires at the barrel till it burns, four seconds at most
 - [`f14eb01b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f14eb01be09676d90c75002058eb802fcb04fba1) The player takes a crate, a barrel or a chair, carries it before him and throws it
+- [`9d4097a2`](https://github.com/morrey23/x-ray-1.0-rtx/commit/9d4097a23d053e0cbcd5853e34d03f50ea92c5c7) Crates break by the speed of a blow, their planks lie for a minute and can be thrown
+- [`562325f5`](https://github.com/morrey23/x-ray-1.0-rtx/commit/562325f51d8a187ec40d6672ae254654f37b7c41) What flies hurts whoever it meets, and a crate from above comes down with its weight
+- [`9251659a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/9251659a83196063e1cdadcbcad2e636eeb9b1bf) A barrel that goes off sends the others flying, and they go off in the air
 
 <a id="s15"></a>
 ## Life of the Zone / Жизнь Зоны
@@ -599,6 +605,7 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_a
 - [`a7aa2784`](https://github.com/morrey23/x-ray-1.0-rtx/commit/a7aa2784eeae66801dc207950665384309e95daa) The check of the flame has the name of its neighbours
 - [`b767b2ae`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b767b2aebbd8fa6e2ae986c9a03b9ac705c8842f) The flies are switched off till R5 draws them
 - [`89044ea7`](https://github.com/morrey23/x-ray-1.0-rtx/commit/89044ea7c7ac2a6ec49ae0033e856d01af0e1df6) The flies are heard again, R5 does not draw them yet
+- [`b1a8bc97`](https://github.com/morrey23/x-ray-1.0-rtx/commit/b1a8bc9787303a3e26238b42449e30fb1f0254bb) The lamps swing and flicker when something goes off near them
 
 <a id="tools"></a>
 ## Scenes, measures and configs before a change / Сцены, замеры и конфиги до правки
@@ -685,3 +692,4 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_wound.cpp`, `stalker_a
 - [`56549590`](https://github.com/morrey23/x-ray-1.0-rtx/commit/56549590a32e240896fef3ddae9acff416d26e66) probe/covers: the rounds of the arena are two factions from the opposite corners
 - [`6f7d9558`](https://github.com/morrey23/x-ray-1.0-rtx/commit/6f7d95581bf70e52e1e45a2eca359f54f332edd0) probe/covers: five or six men in every squad of the arena
 - [`f48bc6a2`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f48bc6a239f93f17c6ffd1e479b3ec2927d37d43) probe/covers: the men of the arena get ammunition and a medkit when they have none, and take no notice of the onlooker
+- [`f7bcb54a`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f7bcb54a03d643640abb74cc614500555faa13dd) probe/covers: the trials of the physics, of the hands and of the water, a playground and a pond for the player
