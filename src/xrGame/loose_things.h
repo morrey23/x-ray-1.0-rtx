@@ -37,6 +37,9 @@ float					hit_power		(float mass, float speed, float min = .1f, float max = .4f)
 
 // the part of its own health that a blow takes, by the speed that it has lost : a heavy crate is as brittle as a light one. 0 if it stands it
 float					break_power		(float energy, float mass);
+// boards that are nailed over a passage, 0 if it is something else or if it does not break
+CPhysicsShellHolder*	get_board		(CObject* object);
+
 // so many times more than it weighs water bears it when it is under it whole : more than one floats, 0 if water does not bear such things at all
 float					get_buoyancy	(CPhysicsShellHolder* thing);
 bool					is_water		(const SGameMtl& material);

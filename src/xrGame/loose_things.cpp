@@ -2,6 +2,11 @@
 #include "loose_things.h"
 #include "PhysicObject.h"
 #include "ExplosiveItem.h"
+#include "PHCollisionDamageReceiver.h"
+#include "hit_immunity.h"
+#include "PHDestroyable.h"
+#include "damage_manager.h"
+#include "DestroyablePhysicsObject.h"
 #include "PhysicsShell.h"
 #include "PhysicsCommon.h"
 #include "ExtendedGeom.h"
@@ -179,6 +184,14 @@ float loose_things::break_power(float energy, float mass)
 	static float const		min_speed	= READ_IF_EXISTS(pSettings, r_float, s_section, "break_min_speed", 4.5f);
 	float const				speed		= _sqrt(2.f*energy/_max(mass, EPS_L));
 	return					speed < min_speed ? 0.f : _sqr(speed/break_speed)/s_strike_immunity;
+}
+
+CPhysicsShellHolder* loose_things::get_board(CObject* object)
+{
+	CDestroyablePhysicsObject*	board	= smart_cast<CDestroyablePhysicsObject*>(object);
+	if (!board || board->getDestroy() || !board->PPhysicsShell() || !board->PPhysicsShell()->isActive() || !board->ph_destroyable()->CanDestroy())
+		return				0;
+	return					board->PPhysicsShell()->get_ElementByStoreOrder(0)->isFixed() ? board : 0;
 }
 
 float loose_things::get_buoyancy(CPhysicsShellHolder* thing)

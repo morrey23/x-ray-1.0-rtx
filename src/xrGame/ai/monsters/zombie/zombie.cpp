@@ -201,16 +201,17 @@ void CZombie::push_things()
 	float const				distance		= direction.magnitude();
 	direction.normalize_safe				();
 	m_next_push_time						= Device.dwTimeGlobal + interval;
-	CPhysicsShellHolder*	thing			= find_thing_to_push(direction, reach, min_front_cos);
+	CPhysicsShellHolder*	board			= find_board(direction, reach);
+	CPhysicsShellHolder*	thing			= board ? board : find_thing_to_push(direction, reach, min_front_cos);
 	if (strikes) {
 		// somebody has pushed it aside
 		if (thing && (thing->ID() == m_struck_thing_id))
-			push_thing						(*thing, direction);
+			board ? break_board(*board, direction) : push_thing(*thing, direction);
 		m_struck_thing_id					= u16(-1);
 		return;
 	}
 
-	if (!thing || (distance < min_distance) || com_man().ta_is_active())
+	if (!thing || (!board && (distance < min_distance)) || com_man().ta_is_active())
 		return;
 
 	com_man().seq_run						(anim().get_motion_id(eAnimAttack));
