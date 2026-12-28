@@ -1299,6 +1299,8 @@ static void contactGetInfo1 (dxJointContact *j, dxJoint::Info1 *info)
     if (j->contact.surface.mu > 0) m += 2;
     if (j->contact.surface.mu == dInfinity) nub += 2;
   }
+  // two axes along the surface and one across it, a box lies on several contacts and needs none
+  if ((j->contact.surface.mode & dContactRolling) && (m == 3) && (nub == 0) && (j->contact.surface.rho > 0)) m += 3;
 
   j->the_m = m;
   info->m = m;
@@ -1447,6 +1449,21 @@ static void contactGetInfo2 (dxJointContact *j, dxJoint::Info2 *info)
     // set slip (constraint force mixing)
     if (j->contact.surface.mode & dContactSlip2)
       info->cfm[2] = j->contact.surface.slip2;
+  }
+
+  // rolling friction : the bodies must not turn over each other, as strongly as they are pressed together
+  if (j->the_m == 6) {
+    const dReal *axes[3] = { t1, t2, normal };
+    for (int k=0; k<3; k++) {
+      int row = (3+k)*s;
+      for (i=0; i<3; i++) {
+        info->J1a[row+i] = axes[k][i];
+        if (j->node[1].body) info->J2a[row+i] = -axes[k][i];
+      }
+      info->lo[3+k] = -j->contact.surface.rho;
+      info->hi[3+k] = j->contact.surface.rho;
+      info->findex[3+k] = 0;
+    }
   }
 }
 const float finit_big_force = 1.e5;
