@@ -15,6 +15,7 @@ static const float	s_min_hit_speed		= 3.f;		// metres in a second
 static const float	s_hit_energy		= 2000.f;	// that takes the whole health, a crate of ten kilograms has four hundred
 static const float	s_min_hit_power		= .1f;
 static const float	s_max_hit_power		= .4f;
+static const float	s_strike_immunity	= .5f;		// of all the crates of the game
 static const float	s_body_radius		= .4f;		// of the one whom it hits
 static const float	s_body_height		= 1.2f;		// between their centers at most
 
@@ -120,6 +121,11 @@ CPhysicsShellHolder* loose_things::get_thing(CObject* object, float max_mass, fl
 	return					(shell.getMass() <= max_mass) && (thing->Radius() >= min_radius) && (thing->Radius() <= max_radius) ? thing : 0;
 }
 
+bool loose_things::is_loose(CPhysicsShellHolder* thing)
+{
+	return					thing && thing->PPhysicsShell() && (thing->PPhysicsShell()->get_ElementsNumber() == 1) && smart_cast<CPhysicObject*>(thing);
+}
+
 bool loose_things::touches(const CPhysicsShellHolder& thing, const CEntityAlive& entity)
 {
 	Fvector					center, entity_center;
@@ -131,4 +137,18 @@ bool loose_things::touches(const CPhysicsShellHolder& thing, const CEntityAlive&
 float loose_things::hit_power(float mass, float speed)
 {
 	return					speed < s_min_hit_speed ? 0.f : clampr(mass*_sqr(speed)/2.f/s_hit_energy, s_min_hit_power, s_max_hit_power);
+}
+
+float loose_things::break_power(float energy, float mass)
+{
+	static float const		break_speed	= READ_IF_EXISTS(pSettings, r_float, s_section, "break_speed", 6.5f);
+	static float const		min_speed	= READ_IF_EXISTS(pSettings, r_float, s_section, "break_min_speed", 4.5f);
+	float const				speed		= _sqrt(2.f*energy/_max(mass, EPS_L));
+	return					speed < min_speed ? 0.f : _sqr(speed/break_speed)/s_strike_immunity;
+}
+
+u32 loose_things::get_parts_time()
+{
+	static u32 const		value		= 1000*READ_IF_EXISTS(pSettings, r_u32, s_section, "parts_time", 60);
+	return					value;
 }

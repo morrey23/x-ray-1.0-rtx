@@ -5,6 +5,7 @@
 #include "PhysicsShellHolder.h"
 #include "PhysicsShell.h"
 #include "PHWorld.h"
+#include "PHSkeleton.h"
 #include "ExtendedGeom.h"
 #include "PHMovementControl.h"
 #include "CharacterPhysicsSupport.h"
@@ -83,6 +84,10 @@ void CActorHands::Take(CObject* object)
 	view.rotateY			(-m_actor.cam_Active()->GetWorldYaw());
 	m_thing->PPhysicsShell()->get_ElementByStoreOrder(0)->GetGlobalTransformDynamic(&transform);
 	m_turn.mul_43			(view.invert(), transform);
+
+	// a plank does not vanish out of his hands
+	if (CPHSkeleton* skeleton = m_thing->PHSkeleton())
+		skeleton->ClearAutoRemove();
 
 	// awake before the next step looks for contacts : what lies on it has to notice that it goes
 	m_thing->PPhysicsShell()->Enable();

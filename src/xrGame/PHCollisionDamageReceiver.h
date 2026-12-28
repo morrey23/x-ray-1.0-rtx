@@ -11,6 +11,7 @@ using DAMAGE_CONTROLED_BONES_V = xr_vector<SControledBone>;
 using DAMAGE_BONES_I = DAMAGE_CONTROLED_BONES_V::iterator;
 struct SFind{u16 id;SFind(u16 _id){id=_id;};bool operator () (const SControledBone& cb){return cb.first==id;}};
 DAMAGE_CONTROLED_BONES_V m_controled_bones;
+u16 m_last_hit_step=0;	// of a loose thing : it meets the wall with several points in one step, that is one blow
 
 protected:
 	virtual CPhysicsShellHolder*		PPhysicsShellHolder			()																		=0;
@@ -18,6 +19,7 @@ protected:
 			void						Hit							(u16 source_id,u16 bone_id,float power,const Fvector &dir,Fvector &pos)	;
 			void						Clear						()																		;
 private:
+			void						SendHit						(u16 source_id,u16 bone_id,float power,const Fvector &dir,const Fvector &pos)	;
 			void						BoneInsert					(u16 id,float k)														;
 
 	IC		DAMAGE_BONES_I				FindBone					(u16 id)

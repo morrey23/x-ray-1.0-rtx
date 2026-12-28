@@ -21,10 +21,17 @@ CExplosiveItem*			get_explosive	(CObject* object);
 // a thing in one piece that nothing holds, 0 if it is too heavy, too large or no such thing
 CPhysicsShellHolder*	get_thing		(CObject* object, float max_mass, float min_radius, float max_radius);
 
+bool					is_loose		(CPhysicsShellHolder* thing);		// in one piece
+
 // it is so near to him that it strikes him
 bool					touches			(const CPhysicsShellHolder& thing, const CEntityAlive& entity);
 
 // the part of the health that it takes, 0 if it only rolls
 float					hit_power		(float mass, float speed);
+
+// the part of its own health that a blow takes, by the speed that it has lost : a heavy crate is as brittle as a light one. 0 if it stands it
+float					break_power		(float energy, float mass);
+// the pieces of a crate lie so long at least, milliseconds
+u32						get_parts_time	();
 
 }	// namespace loose_things
