@@ -19,6 +19,7 @@
 #include "PHMovementControl.h"
 #include "CharacterPhysicsSupport.h"
 #include "PhysicsShell.h"
+#include "loose_things.h"
 #include "ExplosiveItem.h"
 #include "PHWorld.h"
 #include "level.h"
@@ -45,12 +46,6 @@ static const u32	s_max_kick_time				= 3000;		// with the approach, if the end of
 static const float	s_kick_min_lift				= .15f;		// of the speed, on the ground the friction would stop it at once
 static const float	s_kick_max_lift				= .4f;
 static const float	s_roll_max_lift				= .7f;		// of what goes off, it has to come far
-static const float	s_thing_min_hit_speed		= 3.f;		// a thing that only rolls hurts nobody
-static const float	s_thing_hit_energy			= 2000.f;	// that takes the whole health, a crate of ten kilograms has four hundred
-static const float	s_thing_min_hit_power		= .1f;
-static const float	s_thing_max_hit_power		= .4f;
-static const float	s_thing_body_radius			= .4f;		// of the one whom it hits
-static const float	s_thing_body_height			= 1.2f;		// between their centers at most
 static const float	s_thing_shake				= .4f;		// of the camera
 
 CStalkerCombatActionKickThing::CStalkerCombatActionKickThing	(CAI_Stalker *object, LPCSTR action_name) :
@@ -220,7 +215,7 @@ void CStalkerCombatActionKickThing::kick				(CPhysicsShellHolder &thing)
 	float const							speed = CAI_Stalker::kick_speed(thing);
 	float const							time = (enemy ? thing.Position().distance_to_xz(enemy->Position()) : 0.f)/speed;
 	float const							max_lift = smart_cast<const CExplosiveItem*>(&thing) ? s_roll_max_lift : s_kick_max_lift;
-	float const							lift = clampr(ph_world->Gravity()*time/2.f,s_kick_min_lift*speed,max_lift*speed);
+	float const							lift = clampr(thing.EffectiveGravity()*time/2.f,s_kick_min_lift*speed,max_lift*speed);
 
 	CPhysicsShell						&shell = *thing.PPhysicsShell();
 	shell.Enable						();
@@ -251,17 +246,11 @@ void CStalkerCombatActionKickThing::update_hit		(CPhysicsShellHolder &thing)
 	m_thing_speed						= velocity.magnitude();
 
 	CEntityAlive						*enemy = const_cast<CEntityAlive*>(object().memory().enemy().selected());
-	if (!enemy || !enemy->g_Alive() || (speed < s_thing_min_hit_speed))
-		return;
-
-	Fvector								center, enemy_center;
-	thing.Center						(center);
-	enemy->Center						(enemy_center);
-	if ((_abs(center.y - enemy_center.y) > s_thing_body_height) || (center.distance_to_xz(enemy_center) > thing.Radius() + s_thing_body_radius))
-		return;
-
 	float const							mass = thing.PPhysicsShell()->getMass();
-	float const							power = clampr(mass*_sqr(speed)/2.f/s_thing_hit_energy,s_thing_min_hit_power,s_thing_max_hit_power);
+	float const							power = loose_things::hit_power(mass,speed);
+	if (!enemy || !enemy->g_Alive() || fis_zero(power) || !loose_things::touches(thing,*enemy))
+		return;
+
 	m_enemy_hit							= true;
 	hit									(*enemy,m_kick.m_direction,power,mass*speed,"bip01_spine1");
 	shake								(*enemy,m_kick.m_direction,s_thing_shake);

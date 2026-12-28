@@ -390,6 +390,12 @@ void CPHElement::PhTune(dReal step)
 	CPHContactBodyEffector* contact_effector=
 		(CPHContactBodyEffector*) dBodyGetData(m_body);
 	if(contact_effector)contact_effector->Apply();
+	// a car, a crate have a gravity of their own
+	if(PhysicsRefObject()&&dBodyIsEnabled(m_body)&&get_ApplyByGravity())
+	{
+		float const lift=ph_world->Gravity()-PhysicsRefObject()->EffectiveGravity();
+		if(!fis_zero(lift))dBodyAddForce(m_body,0.f,getMass()*lift,0.f);
+	}
 	VERIFY_BOUNDARIES2(cast_fv(dBodyGetPosition(m_body)),phBoundaries,PhysicsRefObject(),"PhTune body position");
 }
 void CPHElement::PhDataUpdate(dReal step){

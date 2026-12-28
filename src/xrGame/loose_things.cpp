@@ -1,0 +1,134 @@
+#include "stdafx.h"
+#include "loose_things.h"
+#include "PhysicObject.h"
+#include "ExplosiveItem.h"
+#include "PhysicsShell.h"
+#include "PhysicsCommon.h"
+#include "ExtendedGeom.h"
+#include "PHObject.h"
+#include "../xrEngine/GameMtlLib.h"
+#include "entity_alive.h"
+
+static LPCSTR const	s_section			= "loose_things";
+
+static const float	s_min_hit_speed		= 3.f;		// metres in a second
+static const float	s_hit_energy		= 2000.f;	// that takes the whole health, a crate of ten kilograms has four hundred
+static const float	s_min_hit_power		= .1f;
+static const float	s_max_hit_power		= .4f;
+static const float	s_body_radius		= .4f;		// of the one whom it hits
+static const float	s_body_height		= 1.2f;		// between their centers at most
+
+float loose_things::gravity()
+{
+	static float const		value		= READ_IF_EXISTS(pSettings, r_float, s_section, "gravity", 11.f);
+	return					value;
+}
+
+float loose_things::body_gravity()
+{
+	static float const		value		= READ_IF_EXISTS(pSettings, r_float, s_section, "body_gravity", 13.f);
+	return					value;
+}
+
+// how hard it is : two hard ones bounce off each other, earth and cloth swallow the blow
+static float get_hardness(const SGameMtl* material)
+{
+	static struct { LPCSTR m_name; float m_value; } const	kinds[] = {
+		{ "metal", .7f }, { "barrel", .65f }, { "tin", .7f }, { "glass", .65f }, { "bottle", .65f }, { "tile", .6f }, { "rubber", .8f },
+		{ "concrete", .6f }, { "asphalt", .55f }, { "brick", .55f }, { "stone", .55f }, { "wood", .4f }, { "furniture", .4f }, { "shifer", .45f },
+		{ "earth", .25f }, { "grass", .2f }, { "gravel", .3f }, { "sand", .15f }, { "dirt", .25f }, { "cloth", .1f }, { "bush", .1f }, { "water", 0.f }, { "creature", .1f }, { "body", .1f }
+	};
+	static xr_map<const SGameMtl*, float>	known;
+	auto const				found		= known.find(material);
+	if (found != known.end())
+		return				found->second;
+
+	float					result		= .35f;
+	for (auto const& kind : kinds)
+		if (strstr(*material->m_Name, kind.m_name)) {
+			result			= kind.m_value;
+			break;
+		}
+	known[material]			= result;
+	return					result;
+}
+
+static bool is_character(dGeomID geom)
+{
+	dxGeomUserData* const	data		= retrieveGeomUserData(geom);
+	return					data && data->ph_object && (data->ph_object->CastType() == CPHObject::tpCharacter);
+}
+
+// for every contact of a loose thing
+static void on_contact(bool&, bool, dContact& contact, SGameMtl* first, SGameMtl* second)
+{
+	static float const		rolling		= READ_IF_EXISTS(pSettings, r_float, s_section, "rolling_friction", .03f);
+	static float const		bounce		= READ_IF_EXISTS(pSettings, r_float, s_section, "bounce", 1.f);
+	static float const		min_speed	= READ_IF_EXISTS(pSettings, r_float, s_section, "bounce_min_speed", 1.f);
+	static float const		max_depth	= READ_IF_EXISTS(pSettings, r_float, s_section, "max_depth", .06f);
+
+	// whoever stands on it or walks into it has rules of his own
+	if (is_character(contact.geom.g1) || is_character(contact.geom.g2))
+		return;
+
+	contact.geom.depth		= _min(contact.geom.depth, max_depth);
+	contact.surface.mode	|= dContactRolling | dContactBounce;
+	contact.surface.rho		= rolling;
+	contact.surface.bounce	= bounce*get_hardness(first)*get_hardness(second);
+	contact.surface.bounce_vel	= min_speed;
+}
+
+void loose_things::setup_shell(CPhysicsShell& shell, LPCSTR visual)
+{
+	static float const		max_spin	= READ_IF_EXISTS(pSettings, r_float, s_section, "max_spin", 30.f);
+	// a door and a chain need what holds them back
+	if (shell.get_ElementsNumber() != 1)
+		return;
+
+	shell.set_DynamicLimits	(default_l_limit, max_spin);
+	shell.set_DynamicScales	(1.f, 1.f);
+	shell.add_ObjectContactCallback(on_contact);
+
+	if (!pSettings->section_exist("loose_things_mass") || !pSettings->line_exist("loose_things_mass", visual))
+		return;
+
+	CPhysicsElement&		element		= *shell.get_ElementByStoreOrder(0);
+	dMass&					mass		= *element.getMassTensor();
+	dMassAdjust				(&mass, pSettings->r_float("loose_things_mass", visual));
+	if (element.get_body())
+		dBodySetMass		(element.get_body(), &mass);
+}
+
+CExplosiveItem* loose_things::get_explosive(CObject* object)
+{
+	CExplosiveItem*			thing		= smart_cast<CExplosiveItem*>(object);
+	return					thing && !thing->H_Parent() && !thing->getDestroy() && (thing->CurrentParentID() == u16(-1)) && !thing->IsExploding() ? thing : 0;
+}
+
+CPhysicsShellHolder* loose_things::get_thing(CObject* object, float max_mass, float min_radius, float max_radius)
+{
+	CPhysicsShellHolder*	thing		= smart_cast<CPhysicObject*>(object);
+	if (!thing)
+		thing				= get_explosive(object);
+	if (!thing || thing->getDestroy() || !thing->PPhysicsShell())
+		return				0;
+
+	CPhysicsShell&			shell		= *thing->PPhysicsShell();
+	if (!shell.isActive() || (shell.get_ElementsNumber() != 1) || shell.get_ElementByStoreOrder(0)->isFixed())
+		return				0;
+
+	return					(shell.getMass() <= max_mass) && (thing->Radius() >= min_radius) && (thing->Radius() <= max_radius) ? thing : 0;
+}
+
+bool loose_things::touches(const CPhysicsShellHolder& thing, const CEntityAlive& entity)
+{
+	Fvector					center, entity_center;
+	thing.Center			(center);
+	entity.Center			(entity_center);
+	return					(_abs(center.y - entity_center.y) <= s_body_height) && (center.distance_to_xz(entity_center) <= thing.Radius() + s_body_radius);
+}
+
+float loose_things::hit_power(float mass, float speed)
+{
+	return					speed < s_min_hit_speed ? 0.f : clampr(mass*_sqr(speed)/2.f/s_hit_energy, s_min_hit_power, s_max_hit_power);
+}

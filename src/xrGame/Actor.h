@@ -64,6 +64,7 @@ class CActorMemory;
 class CActorStatisticMgr;
 
 class CLocationManager;
+class CActorHands;
 
 class	CActor: 
 	public CEntityAlive, 
@@ -426,6 +427,7 @@ protected:
 	shared_str				m_sDeadCharacterUseOrDragAction;
 	shared_str				m_sCarCharacterUseAction;
 	shared_str				m_sInventoryItemUseAction;
+	shared_str				m_sThingTakeAction;
 	shared_str				m_sInventoryBoxUseAction;
 
 	//режим подбирания предметов
@@ -791,6 +793,7 @@ private:
 
 private:
 	CLocationManager				*m_location_manager;
+	CActorHands						*m_hands;
 
 public:
 	IC		const CLocationManager	&locations					() const

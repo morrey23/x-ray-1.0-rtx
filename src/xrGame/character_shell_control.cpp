@@ -79,7 +79,9 @@ void  OnCharacterContactInDeath(bool& do_colide,bool bo1,dContact& c,SGameMtl * 
 void	character_shell_control::	set_start_shell_params		(CPhysicsShell	* sh) const
 {
 	
+	static float const	speed_scale	= READ_IF_EXISTS(pSettings,r_float,"loose_things","body_speed_scale",1.004f);
 	sh->SetAirResistance(skel_airr_lin_factor,skel_airr_ang_factor);
+	sh->set_DynamicScales(speed_scale,default_w_scale);
 	sh->add_ObjectContactCallback(OnCharacterContactInDeath);
 	sh->set_CallbackData((void*)this);
 

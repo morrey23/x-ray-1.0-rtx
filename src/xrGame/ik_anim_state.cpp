@@ -54,7 +54,14 @@ IC bool b_is_blending( const CBlend* current_blend, const CBlend* b )
 
 }
 
-void	ik_anim_state::update		( IKinematicsAnimated *K, const	CBlend *b, u16 i )
+// The motions of the wounded and some of the runs have no marks of the steps, they know only the legs
+bool	ik_anim_state::has_steps	( const CMotionDef &def )
+{
+	static const u16 legs_part = 0;
+	return !def.marks.empty() || ( def.bone_or_part == legs_part && !( def.flags & esmFX ) );
+}
+
+void	ik_anim_state::update		( IKinematicsAnimated *K, const	CBlend *b, u16 i, bool low )
 {
  //Andy	is_step = m && b && blend_in( *b, m->get_interval( i ) );
 	VERIFY( K );
@@ -70,7 +77,12 @@ void	ik_anim_state::update		( IKinematicsAnimated *K, const	CBlend *b, u16 i )
 	CMotionDef	&m_def_new = *K->LL_GetMotionDef( b->motionID );
 	
 	if( m_def_new.marks.size() <= i )
+	{
+		// it does not stick where it has come down, nobody knows the moment
+		is_step			= has_steps( m_def_new ) && low;
+		current_blend	= b;
 		return;
+	}
 
 	if( b_is_blending ( current_blend, b ) )
 	{

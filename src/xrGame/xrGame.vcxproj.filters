@@ -5154,6 +5154,12 @@
     <ClInclude Include="DestroyablePhysicsObject.h">
       <Filter>Core\Client\Objects\physics\DestroyablePhysicsObject</Filter>
     </ClInclude>
+    <ClInclude Include="loose_things.h">
+      <Filter>Core\Client\Objects\physics\PhysicObject</Filter>
+    </ClInclude>
+    <ClInclude Include="ActorHands.h">
+      <Filter>Core\Client\Objects\physics\PhysicObject</Filter>
+    </ClInclude>
     <ClInclude Include="PhysicObject.h">
       <Filter>Core\Client\Objects\physics\PhysicObject</Filter>
     </ClInclude>
@@ -8545,6 +8551,12 @@
     </ClCompile>
     <ClCompile Include="DestroyablePhysicsObject.cpp">
       <Filter>Core\Client\Objects\physics\DestroyablePhysicsObject</Filter>
+    </ClCompile>
+    <ClCompile Include="loose_things.cpp">
+      <Filter>Core\Client\Objects\physics\PhysicObject</Filter>
+    </ClCompile>
+    <ClCompile Include="ActorHands.cpp">
+      <Filter>Core\Client\Objects\physics\PhysicObject</Filter>
     </ClCompile>
     <ClCompile Include="PhysicObject.cpp">
       <Filter>Core\Client\Objects\physics\PhysicObject</Filter>

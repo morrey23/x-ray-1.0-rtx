@@ -961,10 +961,14 @@ void	CIKLimb::Update( CGameObject *O, const CBlend *b, const extrapolation::poin
 		collide_data.collided = false;
 		return;
 	}
-	anim_state.update( KinematicsAnimated(), b, get_id() );
-	
 	Fmatrix anim_foot; 
 	AnimGoal( anim_foot );
+
+	static const float step_height = .06f;
+	Fvector toe;
+	m_foot.ToePosition( toe );
+	anim_foot.transform_tiny( toe );
+	anim_state.update( KinematicsAnimated(), b, get_id(), toe.y < step_height );
 	
 	//Fmatrix current_foot;
 	//current_foot = m_foot.Kinematics( )->LL_GetTransform( m_bones[m_foot.ref_bone()] );

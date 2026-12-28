@@ -480,7 +480,6 @@ IC	size_t				CurrentTransmission					(){return m_current_transmission_num;}
 	void				ReleaseBreaks						();
 	void				Revert								();
 	float				EffectiveGravity					();
-	float				AntiGravityAccel					();
 	float				GravityFactorImpulse				();
 	void StartBreaking									();
 	void StopBreaking									();

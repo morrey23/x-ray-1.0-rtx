@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "actor.h"
+#include "ActorHands.h"
 #include "inventory.h"
 #include "weapon.h"
 #include "../xrEngine/CameraBase.h"
@@ -563,7 +564,7 @@ bool isActorAccelerated(u32 mstate, bool ZoomMode)
 
 bool CActor::CanAccelerate()
 {
-	bool can_accel = !conditions().IsLimping() && !character_physics_support()->movement()->PHCapture() &&
+	bool can_accel = !conditions().IsLimping() && !character_physics_support()->movement()->PHCapture() && !m_hands->IsBurdened() &&
 		(m_time_lock_accel < Device.dwTimeGlobal);
 
 	return can_accel;
@@ -585,7 +586,7 @@ bool CActor::CanSprint()
 
 bool CActor::CanJump()
 {
-	bool can_Jump = !character_physics_support()->movement()->PHCapture() && ((mstate_real & mcJump) == 0) &&
+	bool can_Jump = !character_physics_support()->movement()->PHCapture() && !m_hands->IsBurdened() && ((mstate_real & mcJump) == 0) &&
 		(m_fJumpTime <= 0.f) && !m_bJumpKeyPressed && !IsZoomAimingMode();
 
 	return can_Jump;

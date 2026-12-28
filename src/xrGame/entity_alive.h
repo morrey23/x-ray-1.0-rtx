@@ -95,6 +95,7 @@ public:
 	virtual	CIKLimbsController				*character_ik_controller	()						;
 	virtual SCollisionHitCallback			*get_collision_hit_callback	()						;
 	virtual bool							set_collision_hit_callback	(SCollisionHitCallback *cc);
+	virtual float							EffectiveGravity			()						;	// of the dead body
 protected:
 	DEFINE_VECTOR				(CWound*, WOUND_VECTOR, WOUND_VECTOR_IT);
 	WOUND_VECTOR				m_ParticleWounds;
