@@ -1337,6 +1337,7 @@
     <ClInclude Include="operator_condition_inline.h" />
     <ClInclude Include="BodyPiece.h" />
     <ClInclude Include="loose_things.h" />
+    <ClInclude Include="hanging_things.h" />
     <ClInclude Include="thrown_things.h" />
     <ClInclude Include="ActorHands.h" />
     <ClInclude Include="ParticlesObject.h" />
@@ -4099,6 +4100,7 @@
     <ClCompile Include="object_property_evaluators.cpp" />
     <ClCompile Include="BodyPiece.cpp" />
     <ClCompile Include="loose_things.cpp" />
+    <ClCompile Include="hanging_things.cpp" />
     <ClCompile Include="thrown_things.cpp" />
     <ClCompile Include="ActorHands.cpp" />
     <ClCompile Include="ParticlesObject.cpp" />

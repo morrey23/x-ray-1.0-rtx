@@ -2,6 +2,11 @@
 #include "loose_things.h"
 #include "PhysicObject.h"
 #include "ExplosiveItem.h"
+#include "PHCollisionDamageReceiver.h"
+#include "hit_immunity.h"
+#include "PHDestroyable.h"
+#include "damage_manager.h"
+#include "DestroyablePhysicsObject.h"
 #include "PhysicsShell.h"
 #include "PhysicsCommon.h"
 #include "ExtendedGeom.h"
@@ -15,7 +20,6 @@ static LPCSTR const	s_section			= "loose_things";
 
 static const float	s_min_hit_speed		= 3.f;		// metres in a second
 static const float	s_hit_energy		= 2000.f;	// that takes the whole health, a crate of ten kilograms has four hundred
-static const float	s_min_hit_power		= .1f;
 static const float	s_strike_immunity	= .5f;		// of all the crates of the game
 static const float	s_body_radius		= .4f;		// of the one whom it hits
 static const float	s_body_height		= 1.2f;		// between their centers at most
@@ -79,6 +83,12 @@ static void on_character(const dContact& contact)
 	float const				speed			= velocity.dotproduct(cast_fv(contact.geom.normal))*(first ? 1.f : -1.f);
 	if ((speed > min_speed) || ((speed > 0.f) && (velocity.y < -min_fall_speed)))
 		Level().thrown_things().Fall(*data->ph_ref_object, *victim, velocity);
+}
+
+void loose_things::on_fall(bool&, bool, dContact& contact, SGameMtl*, SGameMtl*)
+{
+	if (is_character(contact.geom.g1) != is_character(contact.geom.g2))
+		on_character		(contact);
 }
 
 // for every contact of a loose thing
@@ -163,9 +173,9 @@ bool loose_things::touches(const CPhysicsShellHolder& thing, const CEntityAlive&
 	return					(_abs(center.y - entity_center.y) <= s_body_height) && (center.distance_to_xz(entity_center) <= thing.Radius() + s_body_radius);
 }
 
-float loose_things::hit_power(float mass, float speed, float max)
+float loose_things::hit_power(float mass, float speed, float min, float max)
 {
-	return					speed < s_min_hit_speed ? 0.f : clampr(mass*_sqr(speed)/2.f/s_hit_energy, s_min_hit_power, max);
+	return					speed < s_min_hit_speed ? 0.f : clampr(mass*_sqr(speed)/2.f/s_hit_energy, min, max);
 }
 
 float loose_things::break_power(float energy, float mass)
@@ -174,6 +184,14 @@ float loose_things::break_power(float energy, float mass)
 	static float const		min_speed	= READ_IF_EXISTS(pSettings, r_float, s_section, "break_min_speed", 4.5f);
 	float const				speed		= _sqrt(2.f*energy/_max(mass, EPS_L));
 	return					speed < min_speed ? 0.f : _sqr(speed/break_speed)/s_strike_immunity;
+}
+
+CPhysicsShellHolder* loose_things::get_board(CObject* object)
+{
+	CDestroyablePhysicsObject*	board	= smart_cast<CDestroyablePhysicsObject*>(object);
+	if (!board || board->getDestroy() || !board->PPhysicsShell() || !board->PPhysicsShell()->isActive() || !board->ph_destroyable()->CanDestroy())
+		return				0;
+	return					board->PPhysicsShell()->get_ElementByStoreOrder(0)->isFixed() ? board : 0;
 }
 
 float loose_things::get_buoyancy(CPhysicsShellHolder* thing)
@@ -213,6 +231,13 @@ float loose_things::find_water_level(const Fvector& point, float depth)
 		return				is_water(*GMLib.GetMaterialByIdx(u16(Level().ObjectSpace.GetStaticTris()[hit.id].material))) ? point.y + side*hit.range : -flt_max;
 	}
 	return					-flt_max;
+}
+
+float loose_things::get_blast_impulse(float impulse, float mass)
+{
+	static float const		factor		= READ_IF_EXISTS(pSettings, r_float, s_section, "blast_factor", 2.2f);
+	static float const		max_speed	= READ_IF_EXISTS(pSettings, r_float, s_section, "max_blast_speed", 14.f);
+	return					_min(factor*impulse, max_speed*mass);
 }
 
 u32 loose_things::get_parts_time()

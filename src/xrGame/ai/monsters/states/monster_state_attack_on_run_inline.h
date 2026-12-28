@@ -116,8 +116,12 @@ Fvector CStateMonsterAttackOnRunAbstract::get_enemy_predicted_position()
 	static const float			max_time = 2.f, min_speed = 1.f, max_enemy_speed = 10.f;
 
 	CEntityAlive				*enemy = const_cast<CEntityAlive*>(object->EnemyMan.get_enemy());
+	// a bird and whoever dies at this moment have none
+	CCharacterPhysicsSupport	*support = enemy->character_physics_support();
 	Fvector						velocity;
-	enemy->character_physics_support()->movement()->GetCharacterVelocity(velocity);
+	velocity.set				(0.f, 0.f, 0.f);
+	if (support && support->movement() && support->movement()->CharacterExist())
+		support->movement()->GetCharacterVelocity(velocity);
 	velocity.y					= 0.f;
 	const float					enemy_speed = velocity.magnitude();
 	if (enemy_speed > max_enemy_speed)	velocity.mul(max_enemy_speed/enemy_speed);

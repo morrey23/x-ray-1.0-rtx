@@ -198,6 +198,8 @@ bounce_min_speed	= 1			; metres in a second
 max_depth		= 0.06			; metres, what has got deeper into another thing is not pushed out any faster
 break_speed		= 6.5			; metres in a second : a crate that meets a wall so fast breaks at once, slower blows add up
 break_min_speed	= 4.5			; a fall from the height of a table does no harm
+blast_factor	= 2.2			; so many times more strongly a blast flings a thing than in the original game
+max_blast_speed	= 14			; metres in a second, a chair would fly like a bullet
 parts_time		= 60			; seconds, the pieces of a crate lie so long at least, and what the player has carried stays
 body_gravity	= 13			; of the dead
 body_buoyancy	= 1.15			; more than one : the dead float. A thing floats if it weighs less than the water of its size
@@ -216,6 +218,22 @@ pseudodog		= 5
 zombie			= 9				; strikes them with its hand
 zombied			= 9				; a community of people, the others only kick what lies near when they think of it
 dog				= 3
+
+; half a ton on a rope, hanging_loads.script hangs it where people fight
+[hanging_load]:physic_object
+visual			= physics\rope\krane_01
+
+; what hangs on a rope : the bone that is fixed, the bone where a bullet, a knife or a blast tears the rope
+[hanging_things]
+physics\rope\krane_01			= link, bone03
+physics\rope\krane_02			= link, bone03
+physics\rope\krane_03			= link, bone03
+physics\rope\krane_05			= link, hook
+physics\rope\crane_platforma_stancia	= link, hook
+physics\rope\krane_box_escape	= bone01, bone05
+physics\rope\projector_02		= link, bone12
+physics\rope\projector_03		= link, bone02
+physics\rope\rope_01			= link, bone05
 
 ; how often a species that has no enemy begins to play with a light thing near it, when it looks round every quarter of a minute
 [loose_things_play]

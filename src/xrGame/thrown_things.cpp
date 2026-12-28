@@ -107,7 +107,8 @@ void CThrownThings::Fall(CPhysicsShellHolder& thing, CEntityAlive& victim, const
 
 void CThrownThings::Update(const SFall& fall)
 {
-	static const float		max_power	= .8f;		// a full barrel from the roof
+	static const float		max_power	= 3.f;		// a block of half a ton leaves no chance, nor does a full barrel from the roof
+	static const float		min_power	= .02f;		// chips do no harm, a beast that breaks through boards is covered with them
 	CPhysicsShellHolder*	object		= smart_cast<CPhysicsShellHolder*>(Level().Objects.net_Find(fall.m_id));
 	CEntityAlive*			victim		= smart_cast<CEntityAlive*>(Level().Objects.net_Find(fall.m_victim_id));
 	if (!object || !victim || !victim->g_Alive() || !object->PPhysicsShell())
@@ -127,7 +128,7 @@ void CThrownThings::Update(const SFall& fall)
 		thrower				= smart_cast<CEntityAlive*>(Level().Objects.net_Find(thing->m_thrower_id));
 	}
 
-	float const				power		= loose_things::hit_power(object->PPhysicsShell()->getMass(), fall.m_velocity.magnitude(), max_power);
-	if (!fis_zero(power))
+	float const				power		= loose_things::hit_power(object->PPhysicsShell()->getMass(), fall.m_velocity.magnitude(), 0.f, max_power);
+	if (power >= min_power)
 		Strike				(*object, *victim, thrower ? *thrower : *victim, fall.m_velocity, power);
 }

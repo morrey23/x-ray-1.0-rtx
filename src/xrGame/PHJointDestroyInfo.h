@@ -18,6 +18,7 @@ public:
 IC  dJointFeedback*		JointFeedback			(){return &m_joint_feedback;}
 
 IC	bool				Breaked					(){return m_breaked;};
+IC	void				Tear					(){m_breaked=true;}		// a bullet has met the rope, the force does not matter
 	bool				Update					();
 };
 

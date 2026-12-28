@@ -17,6 +17,7 @@
 #include "../../../loose_things.h"
 #include "../../../monster_community.h"
 #include "../../../thrown_things.h"
+#include "../../../Hit.h"
 #include "../../../PhysicsShell.h"
 #include "../../../PHMovementControl.h"
 #include "../../../CharacterPhysicsSupport.h"
@@ -104,7 +105,9 @@ void CBaseMonster::push_things()
 	if (direction.magnitude() < min_speed)
 		return;
 
-	if (CPhysicsShellHolder* thing = find_thing_to_push(direction.normalize(), reach))
+	if (CPhysicsShellHolder* board = find_board(direction.normalize(), reach))
+		break_board								(*board, direction);
+	else if (CPhysicsShellHolder* thing = find_thing_to_push(direction, reach))
 		push_thing								(*thing, direction);
 }
 
@@ -138,6 +141,38 @@ CPhysicsShellHolder* CBaseMonster::find_thing_to_push(const Fvector& direction, 
 			return								thing;
 	}
 	return										0;
+}
+
+CPhysicsShellHolder* CBaseMonster::find_board(const Fvector& direction, float reach)
+{
+	float const				max_distance		= character_physics_support()->movement()->FootRadius() + reach;
+	xr_vector<CObject*>		objects;
+	Level().ObjectSpace.GetNearest				(objects, Position(), Radius() + reach, this);
+	for (CObject* object : objects) {
+		CPhysicsShellHolder*	board			= loose_things::get_board(object);
+		if (!board)
+			continue;
+
+		Fvector				center;
+		float				low, high;
+		board->Center							(center);
+		board->PPhysicsShell()->get_Extensions	(direction, direction.dotproduct(Position()), low, high);
+		if ((high >= 0.f) && (low <= max_distance) && (Position().distance_to_xz(center) <= board->Radius() + max_distance))
+			return								board;
+	}
+	return										0;
+}
+
+void CBaseMonster::break_board(CPhysicsShellHolder& board, const Fvector& direction)
+{
+	static const float		power				= 3.f;		// the boards of the game bear one
+	static const float		impulse				= 5.f;		// for each kilogram
+
+	Fvector					blow				= direction;
+	SHit					hit					(power, blow, this, 0, Fvector().set(0.f, 0.f, 0.f), impulse*board.PPhysicsShell()->getMass(), ALife::eHitTypeStrike, 0.f, false);
+	hit.whoID									= ID();
+	hit.weaponID								= ID();
+	board.Hit									(&hit);
 }
 
 // It has nobody to fight and is bored. The nearest thing that it can move, on the same floor and with nothing between them

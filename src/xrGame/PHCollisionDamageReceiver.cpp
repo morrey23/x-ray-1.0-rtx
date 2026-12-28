@@ -81,7 +81,10 @@ void CPHCollisionDamageReceiver::CollisionCallback(bool& do_colide,bool bo1,dCon
 		return;
 	}
 
-	float const power=loose_things::break_power(energy,o_self->PPhysicsShell()->getMass());
+	// a nailed board does not give way, it takes the whole blow
+	static float const nailed_factor=2.5f;
+	bool const nailed=o_self->PPhysicsShell()->get_ElementByStoreOrder(0)->isFixed();
+	float const power=loose_things::break_power(nailed ? nailed_factor*energy : energy,o_self->PPhysicsShell()->getMass());
 	if(fis_zero(power)||dr->m_last_hit_step==ph_world->StepsShortCnt()) return;
 	dr->m_last_hit_step=ph_world->StepsShortCnt();
 	dr->SendHit(source_id,ud_self->bone_id,power,dir,pos);

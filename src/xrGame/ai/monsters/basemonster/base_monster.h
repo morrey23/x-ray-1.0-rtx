@@ -514,6 +514,8 @@ public:
 	CPhysicsShellHolder*			find_toy							();			// 0 if nothing light lies near or if it is not in the mood
 	void							play_with							(CPhysicsShellHolder &toy);
 protected:
+	CPhysicsShellHolder*			find_board							(const Fvector &direction, float reach);	// nailed over the passage before it
+	void							break_board							(CPhysicsShellHolder &board, const Fvector &direction);
 	void							push_thing							(CPhysicsShellHolder &thing, const Fvector &direction);	// at the enemy if he is there, or there
 
 	u32								m_next_push_time;
