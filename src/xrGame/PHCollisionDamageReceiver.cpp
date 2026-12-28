@@ -9,6 +9,11 @@
 #include "Physics.h"
 #include "xrMessages.h"
 #include "CharacterPhysicsSupport.h"
+#include "loose_things.h"
+#include "PHWorld.h"
+
+extern CPHWorld* ph_world;
+
 void CPHCollisionDamageReceiver::BoneInsert(u16 id,float k)
 {
 	R_ASSERT2(FindBone(id)==m_controled_bones.end(),"duplicate bone!");
@@ -69,8 +74,17 @@ void CPHCollisionDamageReceiver::CollisionCallback(bool& do_colide,bool bo1,dCon
 	Fvector dir;dir.set(*(Fvector*)c.geom.normal);
 	Fvector pos;
 	pos.sub(*(Fvector*)c.geom.pos,*(Fvector*)dGeomGetPosition(bo1 ? c.geom.g1:c.geom.g2));//it is not true pos in bone space
-	dr->Hit(source_id,ud_self->bone_id,E_NL(b1,b2,c.geom.normal)*damager_material_factor/dfs,dir,pos);
-	
+	float const energy=E_NL(b1,b2,c.geom.normal);
+	if(!loose_things::is_loose(o_self))
+	{
+		dr->Hit(source_id,ud_self->bone_id,energy*damager_material_factor/dfs,dir,pos);
+		return;
+	}
+
+	float const power=loose_things::break_power(energy,o_self->PPhysicsShell()->getMass());
+	if(fis_zero(power)||dr->m_last_hit_step==ph_world->StepsShortCnt()) return;
+	dr->m_last_hit_step=ph_world->StepsShortCnt();
+	dr->SendHit(source_id,ud_self->bone_id,power,dir,pos);
 }
 
 const static float hit_threthhold=5.f;
@@ -81,7 +95,11 @@ void CPHCollisionDamageReceiver::Hit(u16 source_id,u16 bone_id,float power,const
 	if(i==m_controled_bones.end())return;
 	power*=i->second;
 	if(power<hit_threthhold)return;
-	
+	SendHit(source_id,bone_id,power,dir,pos);
+}
+
+void CPHCollisionDamageReceiver::SendHit(u16 source_id,u16 bone_id,float power,const Fvector& dir,const Fvector &pos )
+{
 	NET_Packet		P;
 	CPhysicsShellHolder *ph=PPhysicsShellHolder();
 	SHit	HS;

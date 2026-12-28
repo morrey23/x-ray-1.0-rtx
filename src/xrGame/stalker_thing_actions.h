@@ -25,8 +25,6 @@ private:
 	CAI_Stalker::CKick	m_kick;
 	u32					m_slot;				// the weapon in his hands may change before the end
 	bool				m_thing_kicked;
-	bool				m_enemy_hit;
-	float				m_thing_speed;		// a moment ago, it loses it at the enemy
 	ref_sound			m_kick_sound;
 
 public:
@@ -45,7 +43,6 @@ private:
 			void		update_animation				(CBlend *blend);
 			void		kick							(CPhysicsShellHolder &thing);
 			void		play_kick_sound					(const CPhysicsShellHolder &thing);
-			void		update_hit						(CPhysicsShellHolder &thing);
 			void		watch							();		// how it flies, to fire at it when it is there
 			void		complete						();
 };

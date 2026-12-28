@@ -46,6 +46,9 @@ class CPHElement	:
 //	Fmatrix						m_inverse_local_transform;	//e				//bt
 	dReal						k_w;						//->to shell ??		//st
 	dReal						k_l;						//->to shell ??		//st
+	float						m_buoyancy;					// what water does with it, asked for anew every few steps
+	float						m_water_level;
+	u16							m_water_step;
 	//ObjectContactCallbackFun*	temp_for_push_out;			//->to shell ??		//aux
 	//u32							push_untill;				//->to shell ??		//st
 	Flags8						m_flags;					//
@@ -167,6 +170,7 @@ public:																																				//
 			void						StataticRootBonesCallBack				(CBoneInstance* B);
 			void						PhDataUpdate							(dReal step);																	//ph update
 			void						PhTune									(dReal step);																	//ph update
+			void						ApplyWater								()						;														// it is borne up and slowed down
 	virtual void						Update									();																				//called update CL visual influence
 //////////////////////////////////////////////////Dynamics////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

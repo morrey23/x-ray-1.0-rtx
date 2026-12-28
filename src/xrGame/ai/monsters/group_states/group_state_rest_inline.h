@@ -1,5 +1,6 @@
 #pragma once
 #include "../states/monster_state_rest_sleep.h"
+#include "../states/monster_state_rest_fun.h"
 #include "../states/state_move_to_restrictor.h"
 #include "../ai_monster_squad.h"
 #include "../ai_monster_squad_manager.h"
@@ -20,6 +21,7 @@ TEMPLATE_SPECIALIZATION
 CStateGroupRestAbstract::CStateGroupRest(_Object *obj) : inherited(obj)
 {
 	add_state(eStateRest_Sleep,				xr_new<CStateMonsterRestSleep<_Object> >(obj));
+	add_state(eStateRest_Fun,				xr_new<CStateMonsterRestFun<_Object> >(obj));
 	add_state(eStateCustomMoveToRestrictor, xr_new<CStateMonsterMoveToRestrictor<_Object> >(obj));
 	add_state(eStateRest_MoveToHomePoint,	xr_new<CStateMonsterRestMoveToHomePoint<_Object> >(obj));
 	add_state(eStateSmartTerrainTask,		xr_new<CStateMonsterSmartTerrainTask<_Object> >(obj));
@@ -60,6 +62,13 @@ void CStateGroupRestAbstract::critical_finalize()
 TEMPLATE_SPECIALIZATION
 void CStateGroupRestAbstract::execute()
 {
+	if ((prev_substate == eStateRest_Fun) ? !get_state(eStateRest_Fun)->check_completion() : ((prev_substate != eStateRest_Sleep) && (object->saved_state != eStateRest_Sleep) && get_state(eStateRest_Fun)->check_start_conditions())) {
+		select_state		(eStateRest_Fun);
+		get_state_current()->execute();
+		prev_substate		= current_substate;
+		return;
+	}
+
 	// check alife control
 
 	bool captured_by_smart_terrain = false;

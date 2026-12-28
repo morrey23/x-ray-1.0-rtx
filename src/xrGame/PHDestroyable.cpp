@@ -16,6 +16,7 @@
 #include "PHCollideValidator.h"
 #include "PHShell.h"
 #include "MathUtils.h"
+#include "loose_things.h"
 #ifdef DEBUG
 #include "PHWorld.h"
 #endif
@@ -319,7 +320,7 @@ void CPHDestroyable::NotificatePart(CPHDestroyableNotificate *dn)
 	
 		if(own_ini&&own_ini->section_exist("autoremove_parts"))
 		{
-			ps->SetAutoRemove(1000*(READ_IF_EXISTS(own_ini,r_u32,"autoremove_parts","time",ps->DefaultExitenceTime())));
+			ps->SetAutoRemove(_max(loose_things::get_parts_time(),1000*(READ_IF_EXISTS(own_ini,r_u32,"autoremove_parts","time",ps->DefaultExitenceTime()))));
 		}
 
 		if(new_ini&&new_ini->section_exist("autoremove"))

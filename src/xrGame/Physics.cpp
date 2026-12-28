@@ -23,6 +23,7 @@ extern CPHWorld *ph_world;
 ///////////////////////////////////////////////////////////////////
 
 #include "ExtendedGeom.h"
+#include "loose_things.h"
 //union dInfBytes dInfinityValue = {{0,0,0x80,0x7f}};
 PhysicsStepTimeCallback		*physics_step_time_callback				= 0;
 
@@ -82,6 +83,12 @@ public:
 	}
 };
 /////////////////////////////////////////////////////////////////////////////
+// CPHElement::ApplyWater does all with these
+IC bool is_borne(const SGameMtl& material,dxGeomUserData* data)
+{
+	return loose_things::is_water(material)&&data&&!(data->ph_object&&data->ph_object->CastType()==CPHObject::tpCharacter)&&!fis_zero(loose_things::get_buoyancy(data->ph_ref_object));
+}
+
 IC void add_contact_body_effector(dBodyID body,const dContact& c,SGameMtl* material)
 {
 	CPHContactBodyEffector* effector=(CPHContactBodyEffector*)dBodyGetData(body);
@@ -170,7 +177,7 @@ IC static int CollideIntoGroup(dGeomID o1, dGeomID o2,dJointGroupID jointGroup,C
 		{
 #pragma warning(push)
 #pragma warning(disable:4245)
-			if(material_1->Flags.test(SGameMtl::flSlowDown)&&!(usr_data_2->pushing_neg||usr_data_2->pushing_b_neg))
+			if(material_1->Flags.test(SGameMtl::flSlowDown)&&!(usr_data_2->pushing_neg||usr_data_2->pushing_b_neg)&&!is_borne(*material_1,usr_data_2))
 #pragma warning(pop)
 			{
 				dBodyID body=dGeomGetBody(g2);
@@ -197,7 +204,7 @@ IC static int CollideIntoGroup(dGeomID o1, dGeomID o2,dJointGroupID jointGroup,C
 		{
 #pragma warning(push)
 #pragma warning(disable:4245)
-			if(material_2->Flags.test(SGameMtl::flSlowDown)&&!(usr_data_1->pushing_neg||usr_data_1->pushing_b_neg))
+			if(material_2->Flags.test(SGameMtl::flSlowDown)&&!(usr_data_1->pushing_neg||usr_data_1->pushing_b_neg)&&!is_borne(*material_2,usr_data_1))
 #pragma warning(pop)
 			{
 

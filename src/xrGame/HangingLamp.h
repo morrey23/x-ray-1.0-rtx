@@ -33,8 +33,14 @@ private:
 
 	float			fHealth;
 	float			fBrightness;
+	Fcolor			m_color;
+	// the light of a lamp under the ceiling swings like a pendulum, its shade is a part of the level and stays. X and z of the way that it has gone, and their speed
+	Fvector			m_swing, m_swing_speed;
+	float			m_shake_time;
 	void			CreateBody(CSE_ALifeObjectHangingLamp	*lamp);
 	void			Init();
+			void	UpdateSwing			(Fmatrix &light);
+			float	GetFlicker			() const;		// a part of the brightness
 	void			RespawnInit();
 	bool			Alive() { return fHealth>0.f; }
 
@@ -61,6 +67,7 @@ public:
 	virtual BOOL	renderable_ShadowReceive() { return TRUE; }
 
 	virtual	void	Hit(SHit* pHDS);
+			void	Sway				(const Fvector &from, float speed);	// a blast far away, a bullet : it only swings
 	virtual void	net_Export(NET_Packet& P);
 	virtual void	net_Import(NET_Packet& P);
 	virtual BOOL	UsedAI_Locations();

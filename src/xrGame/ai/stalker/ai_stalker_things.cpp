@@ -57,7 +57,7 @@ bool CAI_Stalker::thinks_of_thing			(const CObject &thing) const
 	static const u32					period = 8000;
 
 	CRandom								random(s32(u32(ID())*73856093 ^ u32(thing.ID())*19349663 ^ (Device.dwTimeGlobal/period)*83492791));
-	return								(random.randF() < _sqr(rank_cover()));
+	return								(shoves_things() || (random.randF() < _sqr(rank_cover())));
 }
 
 // He takes no cover beside it and leaves the one that he has. A novice does not know that it may go off, and for the same thing he never does
@@ -171,7 +171,12 @@ void CAI_Stalker::watch_thing				(const CPhysicsShellHolder &thing)
 static const float	s_kick_reach				= .95f;		// from him to the thing that his sole meets, the same as in kick.js
 
 // metres in a second, the heavier the slower
-float CAI_Stalker::kick_speed				(const CPhysicsShellHolder &thing)
+bool CAI_Stalker::shoves_things			() const
+{
+	return								(!fis_zero(loose_things::get_push_speed(*CharacterInfo().Community().id())));
+}
+
+float CAI_Stalker::kick_speed				(const CPhysicsShellHolder &thing) const
 {
 	static const float					light_mass = 10.f, heavy_mass = 70.f;
 	static const float					light_speed = 9.f, heavy_speed = 5.f;
@@ -181,6 +186,9 @@ float CAI_Stalker::kick_speed				(const CPhysicsShellHolder &thing)
 		return							(roll_speed);
 
 	float const							mass = const_cast<CPhysicsShellHolder&>(thing).PPhysicsShell()->getMass();
+	if (shoves_things())
+		return							(loose_things::get_push_speed(*CharacterInfo().Community().id(),mass));
+
 	return								(light_speed + (heavy_speed - light_speed)*clampr((mass - light_mass)/(heavy_mass - light_mass),0.f,1.f));
 }
 
@@ -209,7 +217,7 @@ bool CAI_Stalker::reaches_thing				(const CPhysicsShellHolder &thing) const
 bool CAI_Stalker::find_kick					(const CPhysicsShellHolder &thing, CKick &result) const
 {
 	static const float					max_angle_cos = .87f;		// between his foot and the enemy
-	static const float					max_way = 1.5f, way_speed = 3.f;
+	static const float					way_speed = 3.f;
 	static const float					ready_time = .5f;			// he turns and swings his leg
 	static const float					min_burn_time = .8f;		// or it goes off at his foot
 	static const float					min_enemy_distance = 2.2f;	// nearer than that he strikes himself
@@ -227,8 +235,10 @@ bool CAI_Stalker::find_kick					(const CPhysicsShellHolder &thing, CKick &result
 		return							(false);
 
 	bool const							rolls = explosive != 0;
-	float const							max_distance = rolls ? roll_distance : 5.f;
-	float const							near_distance = rolls ? roll_distance : 3.f;	// so near to it he need not come nearer
+	bool const							shoves = shoves_things();
+	float const							max_way = shoves ? 4.f : 1.5f;
+	float const							max_distance = rolls || shoves ? roll_distance : 5.f;
+	float const							near_distance = rolls || shoves ? roll_distance : 3.f;	// so near to it he need not come nearer
 
 	Fvector								center;
 	thing.Center						(center);
@@ -290,7 +300,7 @@ bool CAI_Stalker::find_kick					(const CPhysicsShellHolder &thing, CKick &result
 bool CAI_Stalker::should_kick_thing			()
 {
 	static const float					search_interval = 400.f;	// of a man of the middle rank
-	static const float					search_radius = 2.5f;
+	float const							search_radius = shoves_things() ? 5.f : 2.5f;
 
 	if (Device.dwTimeGlobal < m_next_kick_time)
 		return							(thing_to_kick() != 0);

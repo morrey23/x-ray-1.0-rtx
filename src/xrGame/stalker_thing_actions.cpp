@@ -20,6 +20,7 @@
 #include "CharacterPhysicsSupport.h"
 #include "PhysicsShell.h"
 #include "loose_things.h"
+#include "thrown_things.h"
 #include "ExplosiveItem.h"
 #include "PHWorld.h"
 #include "level.h"
@@ -46,14 +47,11 @@ static const u32	s_max_kick_time				= 3000;		// with the approach, if the end of
 static const float	s_kick_min_lift				= .15f;		// of the speed, on the ground the friction would stop it at once
 static const float	s_kick_max_lift				= .4f;
 static const float	s_roll_max_lift				= .7f;		// of what goes off, it has to come far
-static const float	s_thing_shake				= .4f;		// of the camera
 
 CStalkerCombatActionKickThing::CStalkerCombatActionKickThing	(CAI_Stalker *object, LPCSTR action_name) :
 	inherited							(object,action_name),
 	m_slot								(0),
-	m_thing_kicked						(false),
-	m_enemy_hit							(false),
-	m_thing_speed						(0.f)
+	m_thing_kicked						(false)
 {
 }
 
@@ -62,8 +60,6 @@ void CStalkerCombatActionKickThing::initialize		()
 	inherited::initialize				();
 
 	m_thing_kicked						= false;
-	m_enemy_hit							= false;
-	m_thing_speed						= 0.f;
 
 	stop_fighting						();
 	m_storage->set_property				(eWorldPropertyStartedToKickThing,true);
@@ -107,8 +103,6 @@ void CStalkerCombatActionKickThing::execute			()
 
 	if (!kicks)
 		approach						(*thing);
-	else if (m_thing_kicked && !m_enemy_hit)
-		update_hit						(*thing);
 }
 
 void CStalkerCombatActionKickThing::approach			(const CPhysicsShellHolder &thing)
@@ -186,9 +180,6 @@ void CStalkerCombatActionKickThing::watch			()
 		return;
 	}
 
-	if (!m_enemy_hit)
-		update_hit						(*thing);
-
 	bool const							fires = fire_at_thing();
 	if (fires)
 		return;
@@ -212,18 +203,15 @@ void CStalkerCombatActionKickThing::kick				(CPhysicsShellHolder &thing)
 		m_kick							= kick;
 
 	const CEntityAlive					*enemy = object().memory().enemy().selected();
-	float const							speed = CAI_Stalker::kick_speed(thing);
+	float const							speed = object().kick_speed(thing);
 	float const							time = (enemy ? thing.Position().distance_to_xz(enemy->Position()) : 0.f)/speed;
 	float const							max_lift = smart_cast<const CExplosiveItem*>(&thing) ? s_roll_max_lift : s_kick_max_lift;
 	float const							lift = clampr(thing.EffectiveGravity()*time/2.f,s_kick_min_lift*speed,max_lift*speed);
 
-	CPhysicsShell						&shell = *thing.PPhysicsShell();
-	shell.Enable						();
-	shell.set_LinearVel					(Fvector().mul(m_kick.m_direction,speed).add(Fvector().set(0.f,lift,0.f)));
+	Level().thrown_things().Throw		(thing,Fvector().mul(m_kick.m_direction,speed).add(Fvector().set(0.f,lift,0.f)),object());
 	play_kick_sound						(thing);
 
 	m_thing_kicked						= true;
-	m_thing_speed						= speed;
 }
 
 void CStalkerCombatActionKickThing::play_kick_sound	(const CPhysicsShellHolder &thing)
@@ -235,26 +223,6 @@ void CStalkerCombatActionKickThing::play_kick_sound	(const CPhysicsShellHolder &
 
 	CLONE_MTL_SOUND						(m_kick_sound,pair,CollideSounds);
 	m_kick_sound.play_at_pos			(&object(),thing.Position());
-}
-
-// the damage of the engine is only for heavy things, and it does not know who has sent it
-void CStalkerCombatActionKickThing::update_hit		(CPhysicsShellHolder &thing)
-{
-	Fvector								velocity;
-	thing.PHGetLinearVell				(velocity);
-	float const							speed = _max(velocity.magnitude(),m_thing_speed);
-	m_thing_speed						= velocity.magnitude();
-
-	CEntityAlive						*enemy = const_cast<CEntityAlive*>(object().memory().enemy().selected());
-	float const							mass = thing.PPhysicsShell()->getMass();
-	float const							power = loose_things::hit_power(mass,speed);
-	if (!enemy || !enemy->g_Alive() || fis_zero(power) || !loose_things::touches(thing,*enemy))
-		return;
-
-	m_enemy_hit							= true;
-	hit									(*enemy,m_kick.m_direction,power,mass*speed,"bip01_spine1");
-	shake								(*enemy,m_kick.m_direction,s_thing_shake);
-	enemy->stun							(object().melee_stun_power(),object().Position());
 }
 
 void CStalkerCombatActionKickThing::complete			()

@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "HangingLamp.h"
 
 #include "explosive.h"
 
@@ -328,6 +329,18 @@ float CExplosive::TestPassEffect(const	Fvector	&source_p,	const	Fvector	&dir,flo
 	else return dist_factor;
 	return shoot_factor*dist_factor;
 }
+static void SwayLamps(const Fvector& pos)
+{
+	static float const						radius = 35.f, max_speed = 3.5f, near_distance = 5.f;	// they shake there as much as they can
+	xr_vector<CObject*>						objects;
+	Level().ObjectSpace.GetNearest			(objects, pos, radius, NULL);
+	for (CObject* object : objects)
+		if (CHangingLamp* lamp = smart_cast<CHangingLamp*>(object)) {
+			float const						distance = lamp->Position().distance_to(pos);
+			lamp->Sway						(pos, max_speed*_min(near_distance/_max(distance, EPS_L), 1.f)*(1.f - distance/radius));
+		}
+}
+
 void CExplosive::Explode()
 {
 	VERIFY(0xffff != Initiator());
@@ -382,6 +395,7 @@ void CExplosive::Explode()
 		wind.BlowSmoke(pos, m_fBlastRadius);
 		CBodyPiece::Blow(pos, m_fBlastRadius);
 		wind.AddBlast(pos, m_fBlastRadius * .36f, m_fBlastRadius * 6.f);
+		SwayLamps(pos);
 	}
 
 	//trace frags

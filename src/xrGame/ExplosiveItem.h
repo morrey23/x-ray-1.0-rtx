@@ -44,4 +44,6 @@ public:
 	virtual void				create_physic_shell		()											;
 	virtual float				EffectiveGravity		()											;
 
+private:
+			void				fly						(const Fvector &direction, float power)						;
 };

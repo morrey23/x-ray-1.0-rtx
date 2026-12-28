@@ -554,7 +554,8 @@ public:
 	void						watch_thing(const CPhysicsShellHolder &thing);
 	void						remember_explosive_thing(const CGameObject &thing) const;
 
-	static float				kick_speed(const CPhysicsShellHolder &thing);
+	float						kick_speed(const CPhysicsShellHolder &thing) const;
+	bool						shoves_things() const;		// he has no mind for covers, he sends all that lies before him at the enemy
 	bool						reaches_thing(const CPhysicsShellHolder &thing) const;
 	bool						find_kick(const CPhysicsShellHolder &thing, CKick &result) const;
 	bool						should_kick_thing();

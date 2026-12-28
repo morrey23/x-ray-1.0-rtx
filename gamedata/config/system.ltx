@@ -196,8 +196,36 @@ rolling_friction	= 0.03		; metres, the arm of the weight : the greater, the soon
 bounce			= 1				; 0 : nothing bounces. How much depends on both materials, a tin on concrete four tenths, a crate on earth a tenth
 bounce_min_speed	= 1			; metres in a second
 max_depth		= 0.06			; metres, what has got deeper into another thing is not pushed out any faster
+break_speed		= 6.5			; metres in a second : a crate that meets a wall so fast breaks at once, slower blows add up
+break_min_speed	= 4.5			; a fall from the height of a table does no harm
+parts_time		= 60			; seconds, the pieces of a crate lie so long at least, and what the player has carried stays
 body_gravity	= 13			; of the dead
+body_buoyancy	= 1.15			; more than one : the dead float. A thing floats if it weighs less than the water of its size
 body_speed_scale	= 1.004		; so many times slower with every step of a hundredth, there were 1.01 : two thirds of the speed in a second
+
+; metres in a second : so fast flies a crate of thirty kilograms that has been in the way of a beast, a lighter thing is faster. Whoever is not here goes round
+[loose_things_push]
+giant			= 14
+boar			= 10
+chimera			= 9
+flesh			= 8
+bloodsucker		= 8
+fracture		= 7
+snork			= 6
+pseudodog		= 5
+zombie			= 9				; strikes them with its hand
+zombied			= 9				; a community of people, the others only kick what lies near when they think of it
+dog				= 3
+
+; how often a species that has no enemy begins to play with a light thing near it, when it looks round every quarter of a minute
+[loose_things_play]
+dog				= 0.5
+pseudodog		= 0.4
+boar			= 0.35
+flesh			= 0.25
+snork			= 0.2
+chimera			= 0.2
+giant			= 0.1
 
 ; kilograms, the others weigh what is written in their models
 [loose_things_mass]
@@ -206,7 +234,23 @@ physics\decor\vedro_01		= 2
 physics\box\expl_dinamit		= 40
 physics\box\box_wood_01		= 30
 physics\box\box_wood_tara		= 12
+physics\box\prt\box_wood_01_prt1	= 4
+physics\box\prt\box_wood_01_prt2	= 4
+physics\box\prt\box_wood_01_prt3	= 4
+physics\box\prt\box_wood_01_prt4	= 4
+physics\box\prt\box_wood_01_prt5	= 4
+physics\box\prt\box_wood_01_prt6	= 4
+physics\box\prt\box_wood_01_prt7	= 4
+physics\box\prt\box_lab_02_prt1	= 0.4
+physics\box\prt\box_lab_02_prt2	= 0.4
+physics\box\prt\box_lab_02_prt3	= 0.4
+physics\box\prt\box_lab_02_prt4	= 0.4
+physics\box\prt\box_lab_02_prt5	= 0.4
+physics\box\prt\box_lab_02_prt6	= 0.4
+physics\box\prt\box_metall_01_prt1	= 5
+physics\box\prt\box_metall_01_prt2	= 3
 physics\box\box_metall_01		= 8
+physics\box\seif_01			= 1000
 physics\box\box_lab_01		= 12
 physics\box\box_lab_02		= 2
 physics\box\box_pak_01		= 10
