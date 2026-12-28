@@ -28,9 +28,9 @@ function boards.find()
 	end
 	say("boards of the level %d, openings where people walk %d", all, #boards.ids)
 end
--- how many of them are left over this opening
-local function left(p)
-	local n = 0 for i = 1, 65534 do local o = level.object_by_id(i) if o and o:section() == "physic_destroyable_object" and string.find(o:name(), "^%a+_physic_destroyable") and vector():set(o:position().x - p.x, 0, o:position().z - p.z):magnitude() < 1.6 and o:get_physics_shell() then n = n + 1 end end
+-- how many pieces lie at this opening : a board that is broken stays in the game for a while, only nobody sees it
+local function pieces(p)
+	local n = 0 for i = 1, 65534 do local o = level.object_by_id(i) if o and o:section() == "physic_destroyable_object" and not string.find(o:name(), "^%a+_physic_destroyable") and vector():set(o:position().x - p.x, 0, o:position().z - p.z):magnitude() < 6 then n = n + 1 end end
 	return n
 end
 -- it comes from one side, the player stands on the other
@@ -44,16 +44,16 @@ function boards.go(k, what)
 	if not side then say("nobody walks there") return end
 	db.actor:set_actor_position(V(side[1].x, side[1].y + 0.1, side[1].z)) db.actor:set_actor_direction(math.atan2(c.x - side[1].x, c.z - side[1].z)) wait(700)
 	local dir = V(c.x - side[2].x, 0, c.z - side[2].z) dir:normalize()
-	local before = left(p)
+	local before = pieces(p)
 	if what == "crate" then
-		for t = 1, 3 do local s = polygon.put_at("probe_box_wood_01", V(c.x - dir.x * 1.6, c.y + 0.1, c.z - dir.z * 1.6)) polygon.push(s, dir.x * 7, 0.4, dir.z * 7) wait(900) if left(p) < before then break end end
+		for t = 1, 3 do local s = polygon.put_at("probe_bochka_close_1", V(c.x - dir.x * 1.6, c.y + 0.1, c.z - dir.z * 1.6)) polygon.push(s, dir.x * 7, 0.4, dir.z * 7) wait(900) before = before + 1 if pieces(p) > before then break end end
 	else
 		local b = alife():create(what, side[2], side[3], db.actor:game_vertex_id()).id for i = 1, 40 do wait(50) if level.object_by_id(b) then break end end
 		local n = level.object_by_id(b) if n then n:make_object_visible_somewhen(db.actor) end
-		for i = 1, 110 do wait(100) if left(p) < before - 1 then break end end
-		n = level.object_by_id(b) if n then say("%s is %.1f m from the player", what, n:position():distance_to(db.actor:position())) alife():release(alife():object(b), true) end
+		for i = 1, 110 do wait(100) if pieces(p) > before + 8 then break end end
+		n = level.object_by_id(b) if n then say("%s is %.1f m from the player", what, n:position():distance_to(db.actor:position())) boards.last = b end
 	end
-	wait(400) local after = left(p) say("board %d against %s : there were %d, there are %d, %s", k, what, before, after, after < before and "BROKEN" or "they stand")
+	wait(400) local after = pieces(p) say("board %d against %s : pieces %d, %s", k, what, after - before, after > before and "BROKEN" or "they stand")
 end
 log("BOARDS loaded")
 -- for pictures : dead men who walk break out of a house, the player stands outside, a little aside. Before it boards.find
@@ -71,6 +71,6 @@ function boards.film(k, count, aside, far, kinds)
 		for j = 1, 40 do wait(50) if level.object_by_id(b) then break end end
 		local n = level.object_by_id(b) if n then n:make_object_visible_somewhen(db.actor) end table.insert(boards.men, b)
 	end
-	boards.door = c say("filming, boards %d", left(c))
-	local was = left(c) for i = 1, 900 do wait(20) local n = left(c) if n < was then say("a board has gone, %d are left", n) was = n end end say("film end")
+	boards.door = c say("filming")
+	for i = 1, 200 do wait(100) end say("film end, pieces %d", pieces(c))
 end
