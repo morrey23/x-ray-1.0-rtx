@@ -15,7 +15,6 @@ static LPCSTR const	s_section			= "loose_things";
 
 static const float	s_min_hit_speed		= 3.f;		// metres in a second
 static const float	s_hit_energy		= 2000.f;	// that takes the whole health, a crate of ten kilograms has four hundred
-static const float	s_min_hit_power		= .1f;
 static const float	s_strike_immunity	= .5f;		// of all the crates of the game
 static const float	s_body_radius		= .4f;		// of the one whom it hits
 static const float	s_body_height		= 1.2f;		// between their centers at most
@@ -79,6 +78,12 @@ static void on_character(const dContact& contact)
 	float const				speed			= velocity.dotproduct(cast_fv(contact.geom.normal))*(first ? 1.f : -1.f);
 	if ((speed > min_speed) || ((speed > 0.f) && (velocity.y < -min_fall_speed)))
 		Level().thrown_things().Fall(*data->ph_ref_object, *victim, velocity);
+}
+
+void loose_things::on_fall(bool&, bool, dContact& contact, SGameMtl*, SGameMtl*)
+{
+	if (is_character(contact.geom.g1) != is_character(contact.geom.g2))
+		on_character		(contact);
 }
 
 // for every contact of a loose thing
@@ -163,9 +168,9 @@ bool loose_things::touches(const CPhysicsShellHolder& thing, const CEntityAlive&
 	return					(_abs(center.y - entity_center.y) <= s_body_height) && (center.distance_to_xz(entity_center) <= thing.Radius() + s_body_radius);
 }
 
-float loose_things::hit_power(float mass, float speed, float max)
+float loose_things::hit_power(float mass, float speed, float min, float max)
 {
-	return					speed < s_min_hit_speed ? 0.f : clampr(mass*_sqr(speed)/2.f/s_hit_energy, s_min_hit_power, max);
+	return					speed < s_min_hit_speed ? 0.f : clampr(mass*_sqr(speed)/2.f/s_hit_energy, min, max);
 }
 
 float loose_things::break_power(float energy, float mass)

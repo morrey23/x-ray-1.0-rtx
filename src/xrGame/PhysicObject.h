@@ -40,6 +40,7 @@ public:
 	virtual	bool						is_ai_obstacle					() const																		;
 	virtual SCollisionHitCallback		*get_collision_hit_callback		()																				;
 	virtual bool						set_collision_hit_callback		(SCollisionHitCallback *cc)														;
+	virtual void						Hit								(SHit* hit)																		;
 	virtual float						EffectiveGravity				()																				;
 protected:
 	virtual void						SpawnInitPhysics				(CSE_Abstract	*D)																;

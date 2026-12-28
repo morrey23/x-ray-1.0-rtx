@@ -16,6 +16,7 @@ CPHJointDestroyInfo::CPHJointDestroyInfo(float break_force,float break_torque)
 
 bool CPHJointDestroyInfo::Update()
 {
+	if(m_breaked) return true;
 	dReal sq_breack_force=m_sq_break_force/phBreakCommonFactor;
 	if(dDOT(m_joint_feedback.f1,m_joint_feedback.f1)>sq_breack_force)
 	{

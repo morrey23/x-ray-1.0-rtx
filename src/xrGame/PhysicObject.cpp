@@ -2,6 +2,8 @@
 #include "physicobject.h"
 #include "PhysicsShell.h"
 #include "loose_things.h"
+#include "hanging_things.h"
+#include "Hit.h"
 #include "Physics.h"
 #include "xrserver_objects_alife.h"
 #include "Level.h"
@@ -129,6 +131,11 @@ void CPhysicObject::CreateSkeleton(CSE_ALifeObjectPhysic* po)
 	if(m_pPhysicsShell) return;
 	if(!Visual()) return;
 	LPCSTR	fixed_bones=*po->fixed_bones;
+	if(LPCSTR hanging=hanging_things::get_fixed_bones(*cNameVisual()))
+	{
+		if(!fixed_bones||!fixed_bones[0]) fixed_bones=hanging;
+		hanging_things::prepare(*smart_cast<IKinematics*>(Visual()),*cNameVisual());
+	}
 	m_pPhysicsShell=P_build_Shell(this,!po->_flags.test(CSE_PHSkeleton::flActive),fixed_bones);
 	ApplySpawnIniToPhysicShell(&po->spawn_ini(),m_pPhysicsShell,fixed_bones[0]!='\0');
 	ApplySpawnIniToPhysicShell(smart_cast<IKinematics*>(Visual())->LL_UserData(),m_pPhysicsShell,fixed_bones[0]!='\0');
@@ -276,7 +283,8 @@ BOOL CPhysicObject::net_SaveRelevant()
 
 bool CPhysicObject::is_ai_obstacle() const
 {
-	return							(true);
+	// people walk under a load that hangs
+	return							(!hanging_things::get_fixed_bones(*cNameVisual()));
 }
 
 BOOL CPhysicObject::UsedAI_Locations()
@@ -293,6 +301,13 @@ void CPhysicObject::InitServerObject(CSE_Abstract * D)
 	if(!l_tpALifePhysicObject)return;
 	l_tpALifePhysicObject->type			= u32(m_type);
 }
+void					CPhysicObject::	Hit							(SHit* hit)
+{
+	inherited::Hit(hit);
+	IKinematics* skeleton=smart_cast<IKinematics*>(Visual());
+	if(PPhysicsShell()&&skeleton) hanging_things::tear(*PPhysicsShell(),*skeleton,*cNameVisual(),*hit);
+}
+
 float					CPhysicObject::	EffectiveGravity			()
 {
 	return loose_things::gravity();

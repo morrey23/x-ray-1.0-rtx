@@ -1,0 +1,43 @@
+-- Loads that hang on a rope where people fight : a bullet into the rope, and half a ton comes down upon whoever is under it, see [hanging_things] of system.ltx
+-- Every place is the point of the ceiling where the rope is fixed. bind_stalker.script asks for them once on every level
+local places = {
+	l02_garbage = {
+		{ -51.00, 7.90, 11.00 },	-- the hangar
+	},
+	l04_darkvalley = {
+		{ 121.00, 8.00, -51.00 },
+		{ 121.00, 8.00, -75.00 },
+	},
+	l06_rostok = {
+		{ -109.00, 7.80, 157.00 },	-- over the ambush of the mercenaries
+		{ -131.00, 7.20, 159.00 },
+		{ -273.00, 8.40, 9.00 },
+	},
+	l08_yantar = {
+		{ 45.00, 9.70, -57.00 },	-- the factory of the zombied
+		{ 31.00, 6.50, 31.00 },
+		{ -199.00, -12.30, -49.00 },
+	},
+	l12_stancia = {
+		{ 369.00, 8.00, 29.00 },
+		{ 573.00, 0.00, -227.00 },
+	},
+}
+
+function hang()
+	local list = places[level.name()]
+	if not list then return end
+
+	-- those that hang already, and those that were torn
+	local known = {}
+	for i = 1, 65534 do
+		local o = alife():object(i)
+		if o and o:section_name() == "hanging_load" then table.insert(known, vector():set(o.position)) end
+	end
+
+	for _, p in ipairs(list) do
+		local place, free = vector():set(p[1], p[2], p[3]), true
+		for _, other in ipairs(known) do if other:distance_to(place) < 1 then free = false end end
+		if free then alife():create("hanging_load", place, db.actor:level_vertex_id(), db.actor:game_vertex_id()) end
+	end
+end

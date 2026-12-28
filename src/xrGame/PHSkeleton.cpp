@@ -14,6 +14,7 @@
 #include "ai_space.h"
 #include "game_graph.h"
 #include "PHDestroyable.h"
+#include "loose_things.h"
 #define F_MAX         3.402823466e+38F
 
 u32 CPHSkeleton::existence_time=5000;
@@ -352,6 +353,7 @@ void CPHSkeleton::UnsplitSingle(CPHSkeleton* SO)
 
 	if(!newPhysicsShell->isEnabled())O->processing_deactivate();
 	newPhysicsShell->set_PhysicsRefObject(O);
+	newPhysicsShell->add_ObjectContactCallback(loose_things::on_fall);
 	
 	m_unsplited_shels.erase(m_unsplited_shels.begin());
 	O->setVisible(TRUE);

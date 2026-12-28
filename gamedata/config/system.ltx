@@ -217,6 +217,22 @@ zombie			= 9				; strikes them with its hand
 zombied			= 9				; a community of people, the others only kick what lies near when they think of it
 dog				= 3
 
+; half a ton on a rope, hanging_loads.script hangs it where people fight
+[hanging_load]:physic_object
+visual			= physics\rope\krane_01
+
+; what hangs on a rope : the bone that is fixed, the bone where a bullet, a knife or a blast tears the rope
+[hanging_things]
+physics\rope\krane_01			= link, bone03
+physics\rope\krane_02			= link, bone03
+physics\rope\krane_03			= link, bone03
+physics\rope\krane_05			= link, hook
+physics\rope\crane_platforma_stancia	= link, hook
+physics\rope\krane_box_escape	= bone01, bone05
+physics\rope\projector_02		= link, bone12
+physics\rope\projector_03		= link, bone02
+physics\rope\rope_01			= link, bone05
+
 ; how often a species that has no enemy begins to play with a light thing near it, when it looks round every quarter of a minute
 [loose_things_play]
 dog				= 0.5
