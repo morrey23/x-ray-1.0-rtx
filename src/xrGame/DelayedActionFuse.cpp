@@ -27,6 +27,11 @@ float CDelayedActionFuse::Time()
 	if(!isActive())	return m_fTime;
 	else			return m_fTime-Device.fTimeGlobal;
 }
+void CDelayedActionFuse::Shorten(float time)
+{
+	VERIFY(isActive());
+	m_fTime=_min(m_fTime,Device.fTimeGlobal+time);
+}
 void CDelayedActionFuse::Initialize(float time,float critical_condition)
 {
 	if(isActive())		return;

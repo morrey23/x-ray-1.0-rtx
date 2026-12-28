@@ -19,6 +19,7 @@ ICF		bool	isActive				()																{return !!m_dafflags.test(flActive);}
 ICF		bool	isInitialized			()																{return !!m_dafflags.test(flInitialized);}
 		bool	Update					(float current_condition)										;
 		float	Time					()																;
+		void	Shorten					(float time)																	;	// it burns no longer than that
 protected:
 				CDelayedActionFuse		()																;
 virtual void	ChangeCondition			(float fDeltaCondition)											=0;
