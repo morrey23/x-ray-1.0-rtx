@@ -10,11 +10,12 @@ function bang.go(grenade)
 		local id = polygon.put_at("probe_" .. w[1], p) polygon.push(id, 0, -0.05, 0) ids[i] = { id, w[1], w[2] }
 	end
 	wait(1500) for i, w in ipairs(ids) do local o = level.object_by_id(w[1]) from[i] = V(0, 0, 0):set(o:position()) top[i] = 0 end
+	local function parts() local n = 0 for i = 1, 65534 do local o = level.object_by_id(i) if o and o:section() == "physic_destroyable_object" and o:position():distance_to(c) < 25 then n = n + 1 end end return n end local before = parts()
 	local g = objects.item(grenade or "grenade_f1", c.x, c.z, 0.2) for i = 1, 40 do wait(50) if level.object_by_id(g) then break end end wait(300) level.object_by_id(g):explode(0)
 	local far, till = {}, time_global() + 4500
 	while time_global() < till do
 		for i, w in ipairs(ids) do local o = level.object_by_id(w[1]) local s = o and o:get_physics_shell() if s then local v = V(0, 0, 0) s:get_linear_vel(v) top[i] = math.max(top[i], v:magnitude()) far[i] = o:position():distance_to(from[i]) else far[i] = -1 end end wait(15)
 	end
-	for i, w in ipairs(ids) do say("%s at %.1f m : %.1f m/s, %s", w[2], w[3], top[i], far[i] < 0 and "BROKEN" or string.format("has flown %.1f m", far[i])) end say("end")
+	for i, w in ipairs(ids) do say("%s at %.1f m : %.1f m/s, %s", w[2], w[3], top[i], (far[i] < 0 or (top[i] < 0.1 and string.find(w[2], "box_wood"))) and "in pieces" or string.format("has flown %.1f m", far[i])) end say("pieces of crates %d", parts() - before) say("end")
 end
 log("BANG loaded")

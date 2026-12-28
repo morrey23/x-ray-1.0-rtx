@@ -303,7 +303,9 @@ void CPhysicObject::InitServerObject(CSE_Abstract * D)
 }
 void					CPhysicObject::	Hit							(SHit* hit)
 {
-	inherited::Hit(hit);
+	SHit blow=*hit;
+	if(blow.hit_type==ALife::eHitTypeExplosion&&loose_things::is_loose(this)) blow.impulse=loose_things::get_blast_impulse(blow.impulse,PPhysicsShell()->getMass());
+	inherited::Hit(&blow);
 	IKinematics* skeleton=smart_cast<IKinematics*>(Visual());
 	if(PPhysicsShell()&&skeleton) hanging_things::tear(*PPhysicsShell(),*skeleton,*cNameVisual(),*hit);
 }

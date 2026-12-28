@@ -233,6 +233,13 @@ float loose_things::find_water_level(const Fvector& point, float depth)
 	return					-flt_max;
 }
 
+float loose_things::get_blast_impulse(float impulse, float mass)
+{
+	static float const		factor		= READ_IF_EXISTS(pSettings, r_float, s_section, "blast_factor", 2.2f);
+	static float const		max_speed	= READ_IF_EXISTS(pSettings, r_float, s_section, "max_blast_speed", 14.f);
+	return					_min(factor*impulse, max_speed*mass);
+}
+
 u32 loose_things::get_parts_time()
 {
 	static u32 const		value		= 1000*READ_IF_EXISTS(pSettings, r_u32, s_section, "parts_time", 60);

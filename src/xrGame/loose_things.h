@@ -45,6 +45,8 @@ float					get_buoyancy	(CPhysicsShellHolder* thing);
 bool					is_water		(const SGameMtl& material);
 // the surface over the point, or not deeper than that under it ; -flt_max if there is no water or something solid is between
 float					find_water_level	(const Fvector& point, float depth);
+// a blast flings a thing farther than it did, but none faster than max_blast_speed
+float					get_blast_impulse	(float impulse, float mass);
 // the pieces of a crate lie so long at least, milliseconds
 u32						get_parts_time	();
 
