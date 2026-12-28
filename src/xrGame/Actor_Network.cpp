@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "actor.h"
+#include "ActorHands.h"
 #include "Actor_Flags.h"
 #include "inventory.h"
 #include "xrserver_objects_alife_monsters.h"
@@ -749,6 +750,7 @@ void CActor::net_Destroy()
 
 void CActor::net_Relcase(CObject* O)
 {
+	m_hands->remove_links(O);
 
 	VERIFY(O);
 	CGameObject* GO = smart_cast<CGameObject*>(O);

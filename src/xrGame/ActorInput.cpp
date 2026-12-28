@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include <dinput.h>
 #include "Actor.h"
+#include "ActorHands.h"
 #include "Torch.h"
 #include "trade.h"
 #include "../xrEngine/CameraBase.h"
@@ -44,6 +45,13 @@ void CActor::IR_OnKeyboardPress(int cmd)
 
 	if (IsTalking())	return;
 	if (m_input_external_handler && !m_input_external_handler->authorized(cmd))	return;
+
+	// his weapon is away, he has something in his hands
+	if (m_hands->IsHolding() && ((cmd == kWPN_FIRE) || (cmd == kWPN_ZOOM)))
+	{
+		(cmd == kWPN_FIRE) ? m_hands->Throw() : m_hands->Drop();
+		return;
+	}
 	
 	switch (cmd)
 	{
@@ -363,6 +371,12 @@ void CActor::ActorUse()
 		return;
 	}
 				
+	if (m_hands->IsHolding())
+	{
+		m_hands->Drop			();
+		return;
+	}
+
 	if(character_physics_support()->movement()->PHCapture())
 		character_physics_support()->movement()->PHReleaseObject();
 
@@ -432,6 +446,8 @@ void CActor::ActorUse()
 					return;
 			}
 
+			if (RQ.range < inventory().GetTakeDist())
+				m_hands->Take		(RQ.O);
 		}
 	}
 }

@@ -31,6 +31,7 @@
 
 //
 #include "Actor.h"
+#include "ActorHands.h"
 #include "ActorAnimation.h"
 #include "actor_anim_defs.h"
 #include "HudItem.h"
@@ -202,12 +203,14 @@ CActor::CActor() : CEntityAlive()
 	m_dwILastUpdateTime		= 0;
 
 	m_location_manager		= xr_new<CLocationManager>(this);
+	m_hands					= xr_new<CActorHands>(this);
 	m_block_sprint_counter = 0;
 }
 
 
 CActor::~CActor()
 {
+	xr_delete				(m_hands);
 	xr_delete				(m_location_manager);
 
 	xr_delete				(m_memory);
@@ -271,6 +274,7 @@ void CActor::Load	(LPCSTR section )
 	material().Load				(section);
 	CInventoryOwner::Load		(section);
 	m_location_manager->Load	(section);
+	m_hands->Load				(section);
 
 	if (GameID() == eGameIDSingle)
 		OnDifficultyChanged		();
@@ -421,6 +425,7 @@ if(!g_dedicated_server)
 	m_sDeadCharacterUseOrDragAction	= "dead_character_use_or_drag";
 	m_sCarCharacterUseAction		= "car_character_use";
 	m_sInventoryItemUseAction		= "inventory_item_use";
+	m_sThingTakeAction				= "thing_take";
 	m_sInventoryBoxUseAction		= "inventory_box_use";
 	//---------------------------------------------------------------------
 	m_sHeadShotParticle	= READ_IF_EXISTS(pSettings,r_string,section,"HeadShotParticle",0);
@@ -939,6 +944,7 @@ float CActor::currentFOV()
 
 void CActor::UpdateCL	()
 {
+	m_hands->Update();
 	if(m_feel_touch_characters>0)
 	{
 		for(xr_vector<CObject*>::iterator it = feel_touch.begin(); it != feel_touch.end(); it++)
@@ -1317,6 +1323,8 @@ void CActor::shedule_Update	(u32 DT)
 
 				else if (inventory().m_pTarget && inventory().m_pTarget->CanTake() )
 					m_sDefaultObjAction = m_sInventoryItemUseAction;
+				else if (m_hands->CanTake(RQ.O))
+					m_sDefaultObjAction = m_sThingTakeAction;
 //.				else if (m_pInvBoxWeLookingAt)
 //.					m_sDefaultObjAction = m_sInventoryBoxUseAction;
 				else 
