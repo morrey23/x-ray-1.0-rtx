@@ -203,6 +203,20 @@ body_gravity	= 13			; of the dead
 body_buoyancy	= 1.15			; more than one : the dead float. A thing floats if it weighs less than the water of its size
 body_speed_scale	= 1.004		; so many times slower with every step of a hundredth, there were 1.01 : two thirds of the speed in a second
 
+; metres in a second : so fast flies a crate of thirty kilograms that has been in the way of a beast, a lighter thing is faster. Whoever is not here goes round
+[loose_things_push]
+giant			= 14
+boar			= 10
+chimera			= 9
+flesh			= 8
+bloodsucker		= 8
+fracture		= 7
+snork			= 6
+pseudodog		= 5
+zombie			= 9				; strikes them with its hand
+zombied			= 9				; a community of people, the others only kick what lies near when they think of it
+dog				= 3
+
 ; kilograms, the others weigh what is written in their models
 [loose_things_mass]
 physics\stul\stul_wood_01		= 6

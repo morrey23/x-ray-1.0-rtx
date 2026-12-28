@@ -30,6 +30,7 @@ public:
 	virtual bool	ability_hide_in_cover	 () {return false;}
 
 	virtual void	shedule_Update		(u32 dt);
+	virtual void	push_things			();		// it walks, so it strikes them with its hand
 	
 	static	void 	BoneCallback		(CBoneInstance *B);
 			void	vfAssignBones		();
@@ -45,6 +46,9 @@ public:
 	u32				time_dead_start;
 	u32				last_hit_frame;
 	u32				time_resurrect;
+
+	u16				m_struck_thing_id;		// its hand is on the way to it
+	u32				m_strike_time;
 
 	u8				fake_death_count;
 	float			health_death_threshold;

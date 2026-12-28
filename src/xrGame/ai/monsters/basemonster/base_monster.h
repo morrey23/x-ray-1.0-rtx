@@ -506,6 +506,14 @@ public:
 
 	void							update_pos							(const Fvector &offset);
 
+protected:
+	virtual void					push_things							();	// a crate in its way flies at the enemy
+	CPhysicsShellHolder*			find_thing_to_push					(const Fvector &direction, float reach, float min_front_cos = .5f);
+	bool							pushes_things						() const;	// its species is strong enough
+	void							push_thing							(CPhysicsShellHolder &thing, const Fvector &direction);	// at the enemy if he is there, or there
+
+	u32								m_next_push_time;
+
 private:
 	void							update_pos_by_grouping_behaviour	();
 

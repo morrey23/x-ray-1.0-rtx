@@ -37,6 +37,8 @@ void CBaseMonster::Load(LPCSTR section)
 	// load parameters from ".ltx" file
 	inherited::Load					(section);
 
+	m_next_push_time			= 0;
+
 	m_corpse_cover_evaluator		= xr_new<CMonsterCorpseCoverEvaluator>	(&movement().restrictions());
 	m_enemy_cover_evaluator			= xr_new<CCoverEvaluatorFarFromEnemy>	(&movement().restrictions());
 	m_cover_evaluator_close_point	= xr_new<CCoverEvaluatorCloseToEnemy>	(&movement().restrictions());

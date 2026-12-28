@@ -19,6 +19,8 @@ void					setup_shell		(CPhysicsShell& shell, LPCSTR visual);
 
 // it goes off when it is hit, and nobody has done it yet ; 0 if it is something else
 CExplosiveItem*			get_explosive	(CObject* object);
+// so fast a thing flies that this species or community has shoved, 0 if they do no such thing. If the weight is not said it is that of a crate
+float					get_push_speed	(LPCSTR who, float mass = 30.f);
 // a thing in one piece that nothing holds, 0 if it is too heavy, too large or no such thing
 CPhysicsShellHolder*	get_thing		(CObject* object, float max_mass, float min_radius, float max_radius);
 

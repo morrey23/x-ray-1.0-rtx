@@ -14,6 +14,13 @@
 #include "../../../ai_object_location.h"
 #include "../../../restricted_object.h"
 #include "../control_path_builder.h"
+#include "../../../loose_things.h"
+#include "../../../monster_community.h"
+#include "../../../thrown_things.h"
+#include "../../../PhysicsShell.h"
+#include "../../../PHMovementControl.h"
+#include "../../../CharacterPhysicsSupport.h"
+#include "../../../Level.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 // ¬ходные воздействи€ 
@@ -76,3 +83,82 @@ bool CBaseMonster::enemy_accessible()
 }
 
 
+
+static const float	s_max_push_mass			= 80.f;
+static const float	s_min_push_radius		= .1f, s_max_push_radius = 1.2f;	// of the thing
+
+// It runs at its enemy and does not go round what weighs less than it can move : a crate, a barrel, a chair flies before it, at him if he is there
+void CBaseMonster::push_things()
+{
+	static const u32		interval			= 100;
+	static const float		min_speed			= 2.5f;		// its own, whoever walks goes round
+	static const float		reach				= .5f;
+
+	if (!pushes_things() || !EnemyMan.get_enemy() || (Device.dwTimeGlobal < m_next_push_time))
+		return;
+
+	m_next_push_time							= Device.dwTimeGlobal + interval;
+	Fvector					direction;
+	character_physics_support()->movement()->GetCharacterVelocity	(direction);
+	direction.y									= 0.f;
+	if (direction.magnitude() < min_speed)
+		return;
+
+	if (CPhysicsShellHolder* thing = find_thing_to_push(direction.normalize(), reach))
+		push_thing								(*thing, direction);
+}
+
+bool CBaseMonster::pushes_things() const
+{
+	return										!fis_zero(loose_things::get_push_speed(*monster_community->id()));
+}
+
+// right before its body, 0 if there is none or if it flies there already
+CPhysicsShellHolder* CBaseMonster::find_thing_to_push(const Fvector& direction, float reach, float min_front_cos)
+{
+	static const float		min_push_speed		= 2.f;
+
+	float const				max_distance		= character_physics_support()->movement()->FootRadius() + reach;
+	xr_vector<CObject*>		objects;
+	Level().ObjectSpace.GetNearest				(objects, Position(), Radius() + reach, this);
+	for (CObject* object : objects) {
+		CPhysicsShellHolder*	thing			= loose_things::get_thing(object, s_max_push_mass, s_min_push_radius, s_max_push_radius);
+		if (!thing)
+			continue;
+
+		CPhysicsShell&		shell				= *thing->PPhysicsShell();
+		Fvector				way, velocity;
+		thing->Center							(way);
+		way.sub									(Position()).y = 0.f;
+		float				low, high;
+		shell.get_Extensions					(direction, direction.dotproduct(Position()), low, high);
+		shell.get_LinearVel						(velocity);
+		float const			speed				= loose_things::get_push_speed(*monster_community->id(), shell.getMass());
+		if ((low <= max_distance) && (way.normalize_safe().dotproduct(direction) >= min_front_cos) && (speed >= min_push_speed) && (velocity.dotproduct(direction) < speed/2.f))
+			return								thing;
+	}
+	return										0;
+}
+
+void CBaseMonster::push_thing(CPhysicsShellHolder& thing, const Fvector& direction)
+{
+	static const float		min_aim_cos			= .6f;		// the enemy is nearly where it runs
+	static const float		max_aim_distance	= 15.f;
+	static const float		min_lift			= .15f, max_lift = .5f;	// of the speed
+
+	float const				speed				= loose_things::get_push_speed(*monster_community->id(), thing.PPhysicsShell()->getMass());
+	Fvector					push				= direction;
+	float					lift				= min_lift*speed;
+	if (const CEntityAlive* enemy = EnemyMan.get_enemy()) {
+		Fvector				center, way;
+		thing.Center							(center);
+		way.sub									(enemy->Position(), center).y = 0.f;
+		float const			distance			= way.magnitude();
+		if ((distance < max_aim_distance) && (way.normalize_safe().dotproduct(direction) > min_aim_cos)) {
+			push								= way;
+			lift								= clampr(thing.EffectiveGravity()*distance/speed/2.f, min_lift*speed, max_lift*speed);
+		}
+	}
+	push.mul									(speed).y += lift;
+	Level().thrown_things().Throw				(thing, push, *this);
+}

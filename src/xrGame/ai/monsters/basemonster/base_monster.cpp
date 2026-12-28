@@ -169,6 +169,7 @@ void CBaseMonster::UpdateCL()
 	{
 		CStepManager::update();
 		update_pos_by_grouping_behaviour();
+		push_things();
 	}
 
 	control().update_frame();

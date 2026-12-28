@@ -123,6 +123,12 @@ void loose_things::setup_shell(CPhysicsShell& shell, LPCSTR visual)
 		dBodySetMass		(element.get_body(), &mass);
 }
 
+float loose_things::get_push_speed(LPCSTR who, float mass)
+{
+	static float const		crate_mass	= 30.f, max_speed = 14.f;
+	return					_min(READ_IF_EXISTS(pSettings, r_float, "loose_things_push", who, 0.f)*_sqrt(crate_mass/_max(mass, EPS_L)), max_speed);
+}
+
 CExplosiveItem* loose_things::get_explosive(CObject* object)
 {
 	CExplosiveItem*			thing		= smart_cast<CExplosiveItem*>(object);

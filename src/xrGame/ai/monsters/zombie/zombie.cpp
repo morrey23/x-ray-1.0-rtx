@@ -87,6 +87,7 @@ void CZombie::reinit()
 	fake_death_left			= fake_death_count;
 
 	active_triple_idx		= u8(-1);
+	m_struck_thing_id		= u16(-1);
 }
 
 void CZombie::reload(LPCSTR section)
@@ -181,6 +182,41 @@ void CZombie::shedule_Update(u32 dt)
 	}
 }
 
+
+void CZombie::push_things()
+{
+	static const u32		interval		= 1500;
+	static const u32		swing_time		= 450;		// of the hand
+	static const float		reach			= 1.7f;
+	static const float		min_front_cos	= .1f;		// all that it gets with its hand, it need not lie right on the way
+	static const float		min_distance	= 2.5f;		// nearer than that it strikes him himself
+
+	bool const				strikes			= m_struck_thing_id != u16(-1);
+	const CEntityAlive*		enemy			= EnemyMan.get_enemy();
+	if (!pushes_things() || !enemy || (Device.dwTimeGlobal < (strikes ? m_strike_time : m_next_push_time)))
+		return;
+
+	Fvector					direction;
+	direction.sub							(enemy->Position(), Position()).y = 0.f;
+	float const				distance		= direction.magnitude();
+	direction.normalize_safe				();
+	m_next_push_time						= Device.dwTimeGlobal + interval;
+	CPhysicsShellHolder*	thing			= find_thing_to_push(direction, reach, min_front_cos);
+	if (strikes) {
+		// somebody has pushed it aside
+		if (thing && (thing->ID() == m_struck_thing_id))
+			push_thing						(*thing, direction);
+		m_struck_thing_id					= u16(-1);
+		return;
+	}
+
+	if (!thing || (distance < min_distance) || com_man().ta_is_active())
+		return;
+
+	com_man().seq_run						(anim().get_motion_id(eAnimAttack));
+	m_struck_thing_id						= thing->ID();
+	m_strike_time							= Device.dwTimeGlobal + swing_time;
+}
 
 bool CZombie::fake_death_fall_down()
 {
