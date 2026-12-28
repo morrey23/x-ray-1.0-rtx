@@ -1,12 +1,12 @@
 # Where every feature came from / Откуда какая фича
 
-The new fight step by step, 519 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
+The new fight step by step, 524 steps, so that anybody can take what they need. Every step is a commit with its own change; the files are the ones that a feature touches most. A feature may lean on an earlier one, so look at the steps above it too.
 
-Новый бой по шагам, их 519, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
+Новый бой по шагам, их 524, чтобы можно было взять только нужное. Каждый шаг — отдельный коммит, рядом с фичей указаны её главные файлы. Фича может опираться на более раннюю, смотрите и шаги выше.
 
 - [Smart covers without marks / Умные укрытия без разметки](#s1): 88
-- [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 27
-- [Jumps, rolls, climbing / Прыжки, кувырки, залезание](#s3): 19
+- [Dash, sideways run, legs and turns / Рывок, бег боком, ноги и повороты](#s2): 29
+- [Jumps, rolls, climbing / Прыжки, кувырки, залезание](#s3): 21
 - [Grenades: throws and escape from them / Гранаты: броски и бегство от них](#s4): 17
 - [Smoke, blindness, stunning / Дым, слепота, оглушение](#s5): 17
 - [Launchers / Гранатомёты](#s6): 6
@@ -17,7 +17,7 @@ The new fight step by step, 519 steps, so that anybody can take what they need. 
 - [Sight, light, torches, stealing up / Зрение, свет, фонарики, подкрадывание](#s11): 21
 - [Beasts / Звери](#s12): 16
 - [Deaths, blood, limbs, flies / Смерть, кровь, оторванные руки и ноги, мухи](#s13): 38
-- [Things: barrels, kicks, search of bodies / Вещи: бочки, пинки, обыск](#s14): 10
+- [Things: barrels, kicks, search of bodies / Вещи: бочки, пинки, обыск](#s14): 11
 - [Life of the Zone / Жизнь Зоны](#s15): 2
 - [Animations and their tools / Анимации и инструменты к ним](#s16): 6
 - [Crashes and errors of the original / Вылеты и ошибки оригинала](#s17): 4
@@ -152,6 +152,8 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `ai/stalker/ai_sta
 - [`3c5f651f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/3c5f651f94a8669ec8ba8c5c9f6d1cebd2ff6bba) A lying man does not tremble: his body does not turn after his eyes
 - [`503f11c3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/503f11c3cabe8630ac8706dc7a1d81afeb051481) The game stood still when a man on his way pushed a chair and two points of the way lay one over the other: the chair got a speed of 0/0, and a body that is nowhere meets every triangle of the level in each step. No push without a direction; and the physics puts such a body back and names it, wherever it comes from
 - [`85411882`](https://github.com/morrey23/x-ray-1.0-rtx/commit/854118824513ab73bb6fa429efac5a74d79796e2) Some of the dead jerk an arm or a leg for a few seconds, weaker and weaker
+- [`53107157`](https://github.com/morrey23/x-ray-1.0-rtx/commit/531071579066215fbac2c35aaa4964fda666b320) The feet of the wounded are put on the ground too
+- [`66728cae`](https://github.com/morrey23/x-ray-1.0-rtx/commit/66728caef258bfbb35982e772937fe1e5ff62fbc) A thing that is taken is awake before the next step, what lies on it goes with it or falls
 
 <a id="s3"></a>
 ## Jumps, rolls, climbing / Прыжки, кувырки, залезание
@@ -177,6 +179,8 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker.h`, `smart_cover.cpp`,
 - [`4e3f4a39`](https://github.com/morrey23/x-ray-1.0-rtx/commit/4e3f4a39e86fd4adbdcb121fe54b479f6d64879e) The weapon does not jump from the hip to the eye and back while he starts and stops: it goes to the hip at once and rises only when he has had time to aim for a moment
 - [`01c60652`](https://github.com/morrey23/x-ray-1.0-rtx/commit/01c6065203f32a9b8a7ac4d38240757c71c045e1) An explosive barrel is kicked at an enemy from twelve metres too: it rolls to him and is fired at there
 - [`127bd460`](https://github.com/morrey23/x-ray-1.0-rtx/commit/127bd460e282b1d60f25104e95cb502318afb97f) Nobody jumps or rolls through a campfire or an anomaly
+- [`2bc59968`](https://github.com/morrey23/x-ray-1.0-rtx/commit/2bc5996855bfa463f7a76a5cc7a5869b737ede17) ODE: rolling friction of a contact, a barrel comes to rest
+- [`e61a7e1d`](https://github.com/morrey23/x-ray-1.0-rtx/commit/e61a7e1d376d8969dcae1233fb2e137419a25c8e) Crates, barrels and chairs fall, fly, roll and bounce like such things, and weigh as much
 
 <a id="s4"></a>
 ## Grenades: throws and escape from them / Гранаты: броски и бегство от них
@@ -457,6 +461,7 @@ Files / файлы (`src/xrGame`): `ai/stalker/ai_stalker_things.cpp`, `stalker_
 - [`f3144884`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f31448847008ddf51bf2b5ad74ef65930cc0fb36) An explosive barrel is kicked high enough to come to the enemy, it fell down half way
 - [`9e76daa3`](https://github.com/morrey23/x-ray-1.0-rtx/commit/9e76daa3fc477e16d5c8bd70a43cdd53eaea5986) He fires at the barrel that he has kicked from five metres, it burns while he goes back
 - [`15306a3f`](https://github.com/morrey23/x-ray-1.0-rtx/commit/15306a3fb70798b178083e5b5855838b82f5b58e) He fires at the barrel till it burns, four seconds at most
+- [`f14eb01b`](https://github.com/morrey23/x-ray-1.0-rtx/commit/f14eb01be09676d90c75002058eb802fcb04fba1) The player takes a crate, a barrel or a chair, carries it before him and throws it
 
 <a id="s15"></a>
 ## Life of the Zone / Жизнь Зоны
