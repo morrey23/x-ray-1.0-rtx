@@ -7,6 +7,8 @@
 #include "stdafx.h"
 
 #include "ExplosiveItem.h"
+#include "loose_things.h"
+#include "PhysicsShell.h"
 
 
 CExplosiveItem::CExplosiveItem(void)
@@ -23,6 +25,18 @@ void CExplosiveItem::Load(LPCSTR section)
 	m_flags.set								(FUsingCondition, TRUE);
 	CDelayedActionFuse::Initialize			(pSettings->r_float(section,"time_to_explode"),pSettings->r_float(section,"condition_to_explode"));
 	VERIFY(pSettings->line_exist			(section,"set_timer_particles"));
+}
+
+void CExplosiveItem::create_physic_shell()
+{
+	inherited::create_physic_shell			();
+	if (PPhysicsShell())
+		loose_things::setup_shell			(*PPhysicsShell(),*cNameVisual());
+}
+
+float CExplosiveItem::EffectiveGravity()
+{
+	return									(loose_things::gravity());
 }
 
 void CExplosiveItem::net_Destroy()

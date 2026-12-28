@@ -11,6 +11,7 @@
 #include "../../ExplosiveItem.h"
 #include "../../PhysicObject.h"
 #include "../../PhysicsShell.h"
+#include "../../loose_things.h"
 #include "../../smart_cover.h"
 #include "../../weapon.h"
 #include "../../inventory.h"
@@ -36,30 +37,13 @@
 
 using namespace StalkerSpace;
 
-// it goes off when it is hit, and nobody has done it yet
-static CExplosiveItem *get_explosive_thing	(CObject *object)
-{
-	CExplosiveItem						*thing = smart_cast<CExplosiveItem*>(object);
-	return								(thing && !thing->H_Parent() && !thing->getDestroy() && (thing->CurrentParentID() == u16(-1)) && !thing->IsExploding() ? thing : 0);
-}
-
 // a crate, a barrel, a chair : it lies loose, and his foot can send it flying
 static CPhysicsShellHolder *get_light_thing	(CObject *object)
 {
 	static const float					max_mass = 80.f;
 	static const float					min_radius = .2f, max_radius = 1.f;	// a barrel has .9
 
-	CPhysicsShellHolder					*thing = smart_cast<CPhysicObject*>(object);
-	if (!thing)
-		thing							= get_explosive_thing(object);
-	if (!thing || thing->getDestroy() || !thing->PPhysicsShell())
-		return							(0);
-
-	CPhysicsShell						&shell = *thing->PPhysicsShell();
-	if (!shell.isActive() || (shell.get_ElementsNumber() != 1) || shell.get_ElementByStoreOrder(0)->isFixed())
-		return							(0);
-
-	return								((shell.getMass() <= max_mass) && (thing->Radius() >= min_radius) && (thing->Radius() <= max_radius) ? thing : 0);
+	return								(loose_things::get_thing(object,max_mass,min_radius,max_radius));
 }
 
 static Fvector get_flat_direction			(const Fvector &start, const Fvector &finish)
@@ -153,7 +137,7 @@ const CExplosiveItem *CAI_Stalker::target_thing	()
 	xr_vector<CObject*>					objects;
 	Level().ObjectSpace.GetNearest		(objects,memory().memory_position(enemy),search_radius,this);
 	for (CObject *object : objects) {
-		CExplosiveItem					*thing = get_explosive_thing(object);
+		CExplosiveItem					*thing = loose_things::get_explosive(object);
 		if (!thing || thing->isActive() || !thinks_of_thing(*thing) || !can_fire_at_thing(*thing))
 			continue;
 
@@ -167,7 +151,7 @@ const CExplosiveItem *CAI_Stalker::target_thing	()
 
 CExplosiveItem *CAI_Stalker::thing_to_watch	() const
 {
-	CExplosiveItem						*thing = Device.dwTimeGlobal < m_thing_end_time ? get_explosive_thing(Level().Objects.net_Find(m_thing_id)) : 0;
+	CExplosiveItem						*thing = Device.dwTimeGlobal < m_thing_end_time ? loose_things::get_explosive(Level().Objects.net_Find(m_thing_id)) : 0;
 	return								(thing && !thing->isActive() ? thing : 0);
 }
 
@@ -176,7 +160,7 @@ void CAI_Stalker::watch_thing				(const CPhysicsShellHolder &thing)
 {
 	static const u32					watch_time = 4000;			// it burns after some rounds, not after the first one
 
-	if (!get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing)))
+	if (!loose_things::get_explosive(const_cast<CPhysicsShellHolder*>(&thing)))
 		return;
 
 	m_thing_id							= thing.ID();
@@ -193,7 +177,7 @@ float CAI_Stalker::kick_speed				(const CPhysicsShellHolder &thing)
 	static const float					light_speed = 9.f, heavy_speed = 5.f;
 	static const float					roll_speed = 10.f;			// what goes off has to come to the enemy, nobody can fire at it half way
 
-	if (get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing)))
+	if (loose_things::get_explosive(const_cast<CPhysicsShellHolder*>(&thing)))
 		return							(roll_speed);
 
 	float const							mass = const_cast<CPhysicsShellHolder&>(thing).PPhysicsShell()->getMass();
@@ -238,7 +222,7 @@ bool CAI_Stalker::find_kick					(const CPhysicsShellHolder &thing, CKick &result
 	if (!enemy || !enemy->g_Alive() || !memory().visual().visible_now(enemy))
 		return							(false);
 
-	CExplosiveItem						*explosive = get_explosive_thing(const_cast<CPhysicsShellHolder*>(&thing));
+	CExplosiveItem						*explosive = loose_things::get_explosive(const_cast<CPhysicsShellHolder*>(&thing));
 	if (explosive && explosive->isActive() && (explosive->Time() < min_burn_time))
 		return							(false);
 
@@ -324,7 +308,7 @@ bool CAI_Stalker::should_kick_thing			()
 		const CPhysicsShellHolder		*thing = get_light_thing(object);
 		CKick							kick;
 		// whoever has not lost his head sends one that burns already back to the enemy
-		CExplosiveItem					*explosive = get_explosive_thing(object);
+		CExplosiveItem					*explosive = loose_things::get_explosive(object);
 		bool const						burns = explosive && explosive->isActive();
 		if (!thing || (burns ? frightened() : !thinks_of_thing(*thing)) || !find_kick(*thing,kick))
 			continue;

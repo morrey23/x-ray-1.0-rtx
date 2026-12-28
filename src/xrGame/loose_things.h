@@ -1,0 +1,30 @@
+#pragma once
+
+class CPhysicsShell;
+class CPhysicsShellHolder;
+class CEntityAlive;
+class CExplosiveItem;
+
+// Things of the level that lie loose : crates, barrels, chairs, tins. The player lifts and throws them, people kick them, and they hurt by one and the same rule
+namespace loose_things {
+
+// Metres in a second in a second. People leap and grenades fly in a world with twice the real one, a crate falls like a crate : it is the EffectiveGravity of such things
+float					gravity			();
+float					body_gravity	();		// of the dead
+
+// For a thing in one piece. The engine takes a hundredth of the speed of every body away in every step, a thing that is thrown would fly as in water, and lets it turn hardly more than once in a second
+// It rolls to a stop, bounces as its material does, is not shot out of what it has got into, and weighs what is written in [loose_things_mass]
+void					setup_shell		(CPhysicsShell& shell, LPCSTR visual);
+
+// it goes off when it is hit, and nobody has done it yet ; 0 if it is something else
+CExplosiveItem*			get_explosive	(CObject* object);
+// a thing in one piece that nothing holds, 0 if it is too heavy, too large or no such thing
+CPhysicsShellHolder*	get_thing		(CObject* object, float max_mass, float min_radius, float max_radius);
+
+// it is so near to him that it strikes him
+bool					touches			(const CPhysicsShellHolder& thing, const CEntityAlive& entity);
+
+// the part of the health that it takes, 0 if it only rolls
+float					hit_power		(float mass, float speed);
+
+}	// namespace loose_things

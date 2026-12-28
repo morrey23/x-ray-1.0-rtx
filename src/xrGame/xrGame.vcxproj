@@ -1336,6 +1336,7 @@
     <ClInclude Include="operator_condition.h" />
     <ClInclude Include="operator_condition_inline.h" />
     <ClInclude Include="BodyPiece.h" />
+    <ClInclude Include="loose_things.h" />
     <ClInclude Include="ParticlesObject.h" />
     <ClInclude Include="ParticlesPlayer.h" />
     <ClInclude Include="particle_params.h" />
@@ -4095,6 +4096,7 @@
     </ClCompile>
     <ClCompile Include="object_property_evaluators.cpp" />
     <ClCompile Include="BodyPiece.cpp" />
+    <ClCompile Include="loose_things.cpp" />
     <ClCompile Include="ParticlesObject.cpp" />
     <ClCompile Include="ParticlesPlayer.cpp" />
     <ClCompile Include="particle_params.cpp" />

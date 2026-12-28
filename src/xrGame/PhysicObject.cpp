@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "physicobject.h"
 #include "PhysicsShell.h"
+#include "loose_things.h"
 #include "Physics.h"
 #include "xrserver_objects_alife.h"
 #include "Level.h"
@@ -249,6 +250,7 @@ void CPhysicObject::CreateBody(CSE_ALifeObjectPhysic* po) {
 
 	m_pPhysicsShell->mXFORM.set(XFORM());
 	m_pPhysicsShell->SetAirResistance(0.001f, 0.02f);
+	loose_things::setup_shell(*m_pPhysicsShell,*cNameVisual());
 	if(pKinematics)
 	{
 
@@ -290,6 +292,10 @@ void CPhysicObject::InitServerObject(CSE_Abstract * D)
 	CSE_ALifeObjectPhysic		*l_tpALifePhysicObject = smart_cast<CSE_ALifeObjectPhysic*>(D);
 	if(!l_tpALifePhysicObject)return;
 	l_tpALifePhysicObject->type			= u32(m_type);
+}
+float					CPhysicObject::	EffectiveGravity			()
+{
+	return loose_things::gravity();
 }
 SCollisionHitCallback*	CPhysicObject::	get_collision_hit_callback ()	
 {

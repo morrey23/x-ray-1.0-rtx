@@ -1349,28 +1349,16 @@ void CCar::TransmissionDown()
 
 }
 
-
-
+// its elements lift themselves, see EffectiveGravity
 void CCar::PhTune(dReal step)
 {
-	
-
-
-	for(u16 i=PPhysicsShell()->get_ElementsNumber();i!=0;i--)	
-	{
-		CPhysicsElement* e=PPhysicsShell()->get_ElementByStoreOrder(i-1);
-		if(e->isActive()&&e->isEnabled())dBodyAddForce(e->get_body(),0,e->getMass()*AntiGravityAccel(),0);
-	}
 }
+
 float CCar::EffectiveGravity()
 {
 	float g= ph_world->Gravity();
 	if(CPHUpdateObject::IsActive())g*=0.5f;
 	return g;
-}
-float CCar::AntiGravityAccel()
-{
-	return ph_world->Gravity()-EffectiveGravity();
 }
 float CCar::GravityFactorImpulse()
 {

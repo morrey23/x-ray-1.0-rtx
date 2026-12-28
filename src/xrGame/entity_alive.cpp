@@ -27,6 +27,7 @@
 #include "Actor.h"
 #include "../xrEngine/Environment.h"
 #include "../xrEngine/Wind.h"
+#include "loose_things.h"
 
 #define SMALL_ENTITY_RADIUS		0.6f
 #define BLOOD_VISIBLE_DISTANCE	100.f	// the renderer refuses marks that are farther
@@ -1482,6 +1483,11 @@ CPHSoundPlayer* CEntityAlive::ph_sound_player()
 	{
 		return NULL;
 	}
+}
+
+float					CEntityAlive::	EffectiveGravity				()
+{
+	return loose_things::body_gravity();
 }
 
 SCollisionHitCallback*	CEntityAlive::	get_collision_hit_callback		()
